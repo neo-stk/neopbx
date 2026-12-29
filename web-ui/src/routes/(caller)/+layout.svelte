@@ -667,7 +667,7 @@
 			{/if}
 			<CallHost />
 			<!-- Behind a call shown large the page keeps everything, out of reach until the call makes room -->
-			<main bind:this={main} id="main-content" class="page" tabindex="-1" inert={covered}>
+			<main bind:this={main} id="main-content" class="np-view" tabindex="-1" inert={covered}>
 				{#if ui.micPrompt && !live}<NoMicrophone />{:else}{@render children()}{/if}
 			</main>
 			{#if onPhone && !covered}<div class="bar"><PhoneBar here={place} /></div>{/if}
@@ -732,7 +732,7 @@
 		grid-area: top;
 		min-width: 0;
 	}
-	.page {
+	.np-view {
 		grid-area: page;
 		min-width: 0;
 		min-height: 0;

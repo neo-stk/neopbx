@@ -51,6 +51,19 @@ const TakeHeader = "X-NeoPBX-Take"
 // the call in the API by id instead of by the caller's number.
 const CallHeader = "X-NeoPBX-Call"
 
+// CallBackHeader is the SIP header on an INVITE of a call that may be the
+// emergency service calling back the person the device is of (callsBack). A
+// device at a blocked address rings for such a call and no other
+// (console/sipws).
+const (
+	CallBackHeader = "X-NeoPBX-Callback"
+	CallBackRings  = "rings"
+	// CallBackStays: the call also outlives the person's session on this device,
+	// which placed the emergency call (OwnCall.Kept), so the web caller leaves it
+	// up as they sign out.
+	CallBackStays = "stays"
+)
+
 // The errors of a move.
 var (
 	ErrMoveInProgress = errors.New("engine: the call is moving already")
@@ -859,8 +872,8 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 					return !l.Gone && l.Device.ExtensionID == extensionID && c.onHold(l)
 				})
 			}
-			if _, called := e.emergencyDevices[oc.DeviceID]; oc.DeviceID != "" {
-				oc.Kept = c.rec.Emergency || called && c.MayBeCallBack()
+			if oc.DeviceID != "" {
+				oc.Kept = c.rec.Emergency || c.calledForHelp(oc.DeviceID) && c.MayBeCallBack()
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)

@@ -132,8 +132,8 @@ what happens at the other end stay the same:
 - **No offer without an address.** Once Asterisk has had an offer without one, no later offer brings
   the call any sound. A dial made without a network gets a new offer when the server's challenge
   shows that the network carries. It waits up to 5 seconds for an address and fails without one,
-  before it rings anywhere. An emergency call leaves then all the same, without sound: whoever takes
-  it sees the number and can call back. A reconnect waits with its offer in the same way, for 30
+  before it rings anywhere. An emergency call leaves all the same, without sound, 5
+  seconds after it was dialled: whoever takes it sees the number and can call back. A reconnect waits with its offer in the same way, for 30
   seconds.
 - **A reconnect needs a connection that answers.** After an outage the old one can stall on for many
   seconds. When a `REGISTER` gets no answer within 2 seconds, a new one takes over before the offer
@@ -175,7 +175,9 @@ what happens at the other end stay the same:
   (`NoiseSuppressionController`) are explicit ports for native mobile integration.
 - **Network handoff**: consumes a `ConnectivityMonitor` stream for Wi-Fi, mobile data and offline
   changes, reconnecting the socket immediately and sending an ICE-restart re-INVITE with a 30
-  second recovery cap and 3 retry attempts.
+  second recovery cap and 3 retry attempts. Another change during that starts it over, with the
+  addresses of the new network. A hold or resume that comes meanwhile goes out with it or right
+  after its answer.
 - **Audio gating**: does not start OS call audio or open the microphone during `ringingIn` or
   `dialing`. Audio activates on `180`/`183` or `answer()`, and the microphone opens only when a
   call is answered.

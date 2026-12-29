@@ -172,11 +172,27 @@ func HoldsBlocked(limits []byte) bool {
 
 // emergencyDialled are the whole strings that dial an emergency number of
 // the configuration, as numbering.EmergencyKey leaves them, with an X for a
-// digit that may be any, and the codes that may stand before each. Behind an
-// outside line only one code is among them. It is a list for all countries
-// and companies: whether a number is one for the phone that calls is the
-// engine's and the failsafe's to say.
+// digit that may be any, and the codes that may stand before each. The module
+// takes codes off the start of a number alone, so the forms behind an outside
+// line are there with up to two of them: one that the phone adds and one that the
+// caller dials. With many countries and lines the list would get longer than
+// maxDialled that way, and they are there with one. It is a list for all countries and companies: whether a number is
+// one for the phone that calls is the engine's and the failsafe's to say.
 func emergencyDialled(e Emergency) (numbers, codes []string) {
+	if numbers, codes = emergencyDialledWith(e, true); len(numbers) > maxDialled {
+		numbers, codes = emergencyDialledWith(e, false)
+	}
+	return numbers, codes
+}
+
+// maxDialled is how long the list of emergencyDialled may get by the second code
+// behind an outside line. Asterisk reads the whole list at every change of the
+// address list.
+const maxDialled = 200_000
+
+// emergencyDialledWith is emergencyDialled with up to two codes behind an outside
+// line or with one. The first stops as soon as it is longer than maxDialled.
+func emergencyDialledWith(e Emergency, two bool) (numbers, codes []string) {
 	forms := map[string]bool{}
 	add := func(s string) {
 		if k, ok := numbering.EmergencyKey(s); ok && k != "" {
@@ -194,8 +210,19 @@ func emergencyDialled(e Emergency) (numbers, codes []string) {
 	coded := func(f string) bool {
 		return slices.ContainsFunc(codes, func(c string) bool { return len(f) > len(c) && strings.HasPrefix(f, c) && forms[f[len(c):]] })
 	}
+	behind := slices.Clone(codes)
+	if two {
+		for _, c := range codes {
+			for _, second := range codes {
+				behind = append(behind, c+second)
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for f := range forms {
+		if two && len(seen) > maxDialled {
+			break
+		}
 		plain := !coded(f)
 		if plain {
 			seen[f] = true
@@ -212,7 +239,7 @@ func emergencyDialled(e Emergency) (numbers, codes []string) {
 			if !plain {
 				continue
 			}
-			for _, c := range codes {
+			for _, c := range behind {
 				seen[pre+c+f] = true
 			}
 		}

@@ -2,12 +2,21 @@ package callflows
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/discord"
+	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -260,6 +269,87 @@ func TestADiscordStepRingsFirst(t *testing.T) {
 		return ev.Event == "port" && ev.NodeID == "talk" && ev.Port == "no_answer" && ev.Detail == "declined"
 	}) {
 		t.Errorf("the declined call went %+v", h.traces)
+	}
+	h.trunk.HangUp()
+	h.settle()
+	h.clean()
+}
+
+// A voice channel deleted while a call rings there sends the call on at the
+// step's way for a channel out of reach: from Discord's gateway through the
+// phone system's Discord service, the engine and the flow.
+func TestACallRingingInADeletedDiscordChannelGoesOnAtItsWay(t *testing.T) {
+	ctx := t.Context()
+	f, err := discordfake.New(discordfake.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.Close)
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	m := discord.NewManager(discord.Options{API: f.API(), Gateway: f.Gateway(), Log: log})
+	t.Cleanup(m.Close)
+	db := storetest.Migrated(t)
+	svc, err := discordcalls.New(discordcalls.Options{DB: db, Secret: "test-only-server-secret-of-some-length", Manager: m, API: f.API(), Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := svc.CheckToken(ctx, discordfake.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dept, err := access.DefaultDepartment(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var channel, bot int64
+	if err := db.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		if bot, err = discordcalls.CreateBot(ctx, tx, discordcalls.Bot{Name: "Fernhill bot", UserID: token.UserID, ApplicationID: token.ApplicationID}, token.Sealed, time.Now()); err != nil {
+			return err
+		}
+		x := discordcalls.NewChannel()
+		x.DepartmentID, x.BotID, x.GuildID, x.ChannelID = fmt.Sprint(dept), fmt.Sprint(bot), discordfake.GuildID, discordfake.ChannelSupport
+		x.Number, x.Name, x.ControlRole, x.OutsideAnyone = "850", "Support", discordfake.RoleSupport, true
+		channel, err = discordcalls.CreateChannel(ctx, tx, x, nil, time.Now())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(10 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("waited for %s", what)
+			}
+		}
+	}
+	until("the bot to connect", func() bool { return len(svc.Status(fmt.Sprint(bot)).Guilds) == 1 })
+
+	doc, err := ParseDocument([]byte(strings.Replace(discordFlow, `"channel_id":"5","alone_seconds":30`,
+		fmt.Sprintf(`"channel_id":"%d","alone_seconds":30,"enter":"ring","ring_seconds":60`, channel), 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, doc)
+	h.rt.Wait()
+	h.stop()
+	<-h.done
+	h.cfg.Discord = svc.Engine(func(*engine.Call, ...engine.Say) ([]string, error) { return nil, nil })
+	h.run()
+	svc.Connect(h.eng)
+	h.callIn()
+	until("the message about the call", func() bool { h.settle(); return len(f.Messages()) == 1 })
+	h.settle()
+	if h.bob.Ringing() {
+		t.Fatal("the call did not wait for an answer in Discord")
+	}
+	f.DeleteChannel(discordfake.GuildID, discordfake.ChannelSupport)
+	until("bob's phone to ring", func() bool { h.settle(); return h.bob.Ringing() })
+	if got := h.ports(); !strings.Contains(got, "talk.unavailable") {
+		t.Errorf("the call went %s", got)
 	}
 	h.trunk.HangUp()
 	h.settle()

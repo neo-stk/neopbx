@@ -8,7 +8,7 @@
 	import type { Component } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { callerFax, faxByMail, ownFaxNumber } from '#lib/caller/fax.svelte.ts';
+	import { callerFax, faxByMail } from '#lib/caller/fax.svelte.ts';
 	import FaxSettings from '#lib/caller/FaxSettings.svelte';
 	import IconBtn from '#lib/caller/IconBtn.svelte';
 	import Appearance from '#lib/caller/settings/Appearance.svelte';
@@ -42,8 +42,8 @@
 		if (topic && !page.params.topic) void goto(link('/phone/settings/' + topic), { replace: true });
 	});
 
-	/** Fax only for whoever has a fax number or may fax by mail */
-	const topics = $derived(TOPICS.filter((x) => x.id !== 'fax' || !!ownFaxNumber() || faxByMail.usable));
+	/** Fax for everybody who receives faxes or can send them */
+	const topics = $derived(TOPICS.filter((x) => x.id !== 'fax' || callerFax.available || faxByMail.usable));
 	const asked = $derived(topics.find((x) => x.id === page.params.topic) ?? null);
 	const topic = $derived(asked ?? (viewport.panes ? topics[0] : null));
 	const Part = $derived(topic?.part);

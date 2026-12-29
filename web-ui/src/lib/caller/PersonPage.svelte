@@ -125,6 +125,12 @@
 		voice.find((n) => samePhoneNumber(n.number, colleague?.number || party.number))?.number ||
 			(voice[0]?.number ?? '')
 	);
+	/** The numbers stand below, unless the one there is is the title already */
+	const listed = $derived(
+		!!entry?.email ||
+			numbers.length > 1 ||
+			(numbers.length === 1 && formatPhone(numbers[0]?.number ?? '') !== title)
+	);
 	const presence = $derived(colleague ? presenceOf(colleague) : null);
 	const sub = $derived(
 		joinParts(
@@ -245,7 +251,7 @@
 		{#if colleague && !own && caller.favouritesReady}
 			<IconBtn
 				label={t(favourite ? 'webcaller.favourites.remove' : 'webcaller.favourites.add')}
-				glyph="star"
+				glyph={favourite ? 'star_on' : 'star'}
 				pressed={favourite}
 				disabled={starring}
 				onclick={() => void star()}
@@ -334,7 +340,7 @@
 
 		{@render top?.()}
 
-		{#if numbers.length}
+		{#if listed}
 			<h3>{t('mobile.team.numbers')}</h3>
 			<ul class="numbers">
 				{#each numbers as n (n.number)}
@@ -343,28 +349,21 @@
 						{#if n.kind === 'fax'}
 							{#if faxNumber}
 								<button type="button" onclick={() => startFax(n.number)}
-									><span>{word}</span><span class="n">{formatPhone(n.number)}</span><Glyph
+									><span class="kind">{word}</span><span class="n">{formatPhone(n.number)}</span><Glyph
 										name="fax"
 										size={20}
 									/></button
 								>
 							{:else}
-								<div><span>{word}</span><span class="n">{formatPhone(n.number)}</span></div>
+								<div><span class="kind">{word}</span><span class="n">{formatPhone(n.number)}</span></div>
 							{/if}
 						{:else if own}
-							<div><span>{word}</span><span class="n">{formatPhone(n.number)}</span></div>
+							<div><span class="kind">{word}</span><span class="n">{formatPhone(n.number)}</span></div>
 						{:else}
-							<button
-								type="button"
-								aria-label={t('webcaller.contacts.call_kind', {
-									kind: joinParts([word, formatPhone(n.number)])
-								})}
-								disabled={!canCall()}
-								onclick={() => void ui.dial(n.number)}
-								><span>{word}</span><span class="n">{formatPhone(n.number)}</span><Glyph
-									name="call"
-									size={20}
-								/></button
+							<button type="button" disabled={!canCall()} onclick={() => void ui.dial(n.number)}
+								><span class="sr-only">{t('caller.dial.call')}</span><span class="kind">{word}</span><span
+									class="n">{formatPhone(n.number)}</span
+								><Glyph name="call" size={20} /></button
 							>
 						{/if}
 					</li>
@@ -373,7 +372,8 @@
 					<li>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 						<a href={`mailto:${entry.email}`}
-							><span>{t('webcaller.contacts.email')}</span><span class="n">{entry.email}</span></a
+							><span class="kind">{t('webcaller.contacts.email')}</span><span class="n">{entry.email}</span
+							></a
 						>
 					</li>
 				{/if}
@@ -386,7 +386,6 @@
 
 		{#if !own}
 			<PersonHistory
-				title={t('caller.person.with', { name: title })}
 				numbers={party.number || entry || colleague
 					? numbers.filter((n) => n.kind !== 'extension').map((n) => n.number)
 					: []}
@@ -472,7 +471,7 @@
 	.numbers button:disabled {
 		cursor: default;
 	}
-	.numbers li span:first-child,
+	.kind,
 	.numbers :global(.np-glyph) {
 		color: var(--np-ink-2);
 	}

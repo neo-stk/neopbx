@@ -244,6 +244,65 @@ func TestTheCallBackRingsWhatThePersonHasNow(t *testing.T) {
 	}
 }
 
+// The INVITE says that a call may be the emergency service calling back the
+// person of the device it rings: on every device of the extension that called and
+// on the ones the person has now, not on a colleague's, nor on any without an
+// emergency call or for a colleague's call. A device at a blocked address rings
+// for that mark alone (#3205). On the device that called it also says that the
+// call outlives the session.
+func TestTheInviteOfACallBackSaysSo(t *testing.T) {
+	marked := func(p *fake.Phone) string {
+		return p.Variables()["PJSIP_HEADER(add,"+CallBackHeader+")"]
+	}
+	h := callBackHarness(t)
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	phone := h.device(h.alice, "a9", fake.Behaviour{})
+	in := func(did string) {
+		t.Helper()
+		h.carrierA.CallIn(did, asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+	}
+	in("03023125002")
+	if !phone.Ringing() || marked(phone) != "" {
+		t.Fatalf("before any emergency call: rings %v, marked %q", phone.Ringing(), marked(phone))
+	}
+	h.carrierA.HangUp()
+	h.settle()
+	emergencyCall(t, h)
+	h.b1.Dial("201")
+	h.settle()
+	if !phone.Ringing() || marked(phone) != "" {
+		t.Errorf("a colleague calls: rings %v, marked %q", phone.Ringing(), marked(phone))
+	}
+	h.b1.HangUp()
+	h.settle()
+	in("03023125002")
+	if !phone.Ringing() || marked(phone) != CallBackRings || marked(h.a1) != CallBackStays {
+		t.Errorf("the call back: rings %v, marked %q, on the phone that called %q", phone.Ringing(), marked(phone), marked(h.a1))
+	}
+	h.carrierA.HangUp()
+	h.settle()
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "bob"}}
+	in("03023125002")
+	if !h.b1.Ringing() || marked(h.b1) != "" {
+		t.Errorf("a call to a colleague: rings %v, marked %q", h.b1.Ringing(), marked(h.b1))
+	}
+	h.carrierA.HangUp()
+	h.advance(EmergencyCallBackWindow + time.Minute)
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	in("03023125002")
+	if !phone.Ringing() || marked(phone) != "" {
+		t.Errorf("after the hour: rings %v, marked %q", phone.Ringing(), marked(phone))
+	}
+
+	moved, now := movedHarness(t, []string{"alice2"})
+	moved.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	moved.settle()
+	if !now.Ringing() || marked(now) != CallBackRings {
+		t.Errorf("the person's new device: rings %v, marked %q", now.Ringing(), marked(now))
+	}
+}
+
 // Whoever has the old extension now ends or sends away their own part of the
 // call back and never the person's, and a device that was taken away sends no
 // call on (#2858).
@@ -537,4 +596,55 @@ func TestTheCallBackSaysWhichExtensionItCameInFor(t *testing.T) {
 	}
 	h.carrierA.HangUp()
 	h.settle()
+}
+
+// The emergency service may call a device back for an hour after its call, also
+// while a colleague's later emergency call still has the department wait for
+// one. A call that began within the hour stays a call back as long as it lasts.
+func TestADeviceIsCalledBackWithinItsOwnHourAlone(t *testing.T) {
+	h := callBackHarness(t)
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	desk := h.device(h.alice, "a9", fake.Behaviour{})
+	ctx := t.Context()
+	callIn := func(mark string) {
+		t.Helper()
+		h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if got := h.a1.Variables()["PJSIP_HEADER(add,"+CallBackHeader+")"]; !h.a1.Ringing() || got != mark {
+			t.Fatalf("the phone that called rings %v, marked %q, want %q", h.a1.Ringing(), got, mark)
+		}
+		h.a1.Answer()
+		h.settle()
+	}
+	kept := func(want bool, when string) {
+		t.Helper()
+		own, err := h.eng.OwnCalls(ctx, Person{{ExtensionID: "alice"}})
+		if err != nil || len(own) != 1 || own[0].Kept != want {
+			t.Errorf("%s: %+v, %v, want kept %v", when, own, err, want)
+		}
+		devices, err := h.eng.EmergencyDevices(ctx)
+		if err != nil || devices["a1"].OnCall != want {
+			t.Errorf("%s: the device is on an emergency call %v, %v, want %v", when, devices["a1"].OnCall, err, want)
+		}
+		if n, err := h.eng.EndOtherCalls(ctx, "a1", nil); err != nil || (n == 0) != want {
+			t.Errorf("%s: ended %d calls, %v, want kept %v", when, n, err, want)
+		}
+		h.settle()
+	}
+	emergencyCall(t, h)
+	h.advance(50 * time.Minute)
+	callIn(CallBackStays)
+	h.b1.Dial("112")
+	h.advance(time.Minute)
+	h.b1.HangUp()
+	h.advance(15 * time.Minute)
+	kept(true, "the call back past the hour")
+	h.a1.HangUp()
+	h.carrierA.HangUp()
+	h.settle()
+	callIn("")
+	if got := desk.Variables()["PJSIP_HEADER(add,"+CallBackHeader+")"]; got != "" {
+		t.Errorf("another phone of hers is marked %q", got)
+	}
+	kept(false, "a call after her hour")
 }

@@ -126,6 +126,12 @@ export interface SipSession {
 	 * engine rings this device because it asked to take that call.
 	 */
 	readonly takeId: string | null;
+	/**
+	 * Whether the server's mark on an incoming INVITE (X-NeoPBX-Callback) says
+	 * that the emergency service may be calling back this device, and that the
+	 * call outlives the session.
+	 */
+	readonly callBack: boolean;
 	answer(stream: MediaStream): void;
 	/**
 	 * Mutes or unmutes the call's microphone in the SIP library, so a

@@ -1060,6 +1060,238 @@ func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
 	})
 }
 
+// A reading full of new mails does not get to one that waits, and still says
+// that one does.
+func TestAFullReadingSaysThatAMailStillWaits(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 500
+		m.save()
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		free := m.busy()
+		m.waits()
+		free()
+		for range mailPerPoll {
+			m.add(msg{auth: []string{dkimPass}}) // nothing to send: refused
+		}
+		m.waits()
+		if n := len(m.srv.Mails()); n != 1 || len(m.faxesOut()) != 0 {
+			t.Fatalf("%d mails left, %d faxes", n, len(m.faxesOut()))
+		}
+		m.poll()
+		if n := len(m.faxesOut()); n != 1 || m.s.MailStatus().LastError != "" {
+			t.Fatalf("%d faxes, last error %q", n, m.s.MailStatus().LastError)
+		}
+	})
+}
+
+func TestACopyCannotCancelAWaitingFax(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 1
+		m.save()
+		suffix, err := m.s.MailSecret(m.ctx, db, m.jana, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, withID := range []bool{true, false} {
+			raw := m.raw(msg{id: "copy@example.com", to: "fax+03023125417+" + suffix + "@fax.example.com", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+			if !withID {
+				raw = bytes.Replace(raw, []byte("Message-ID: <copy@example.com>\r\n"), nil, 1)
+			}
+			free := m.busy()
+			m.srv.Add(raw)
+			m.waits()
+			m.srv.Add(raw)
+			m.waits()
+			if len(m.srv.Mails()) != 2 || len(m.outcomes()) != i {
+				t.Fatalf("with id %v: copy acknowledged while waiting: %v", withID, m.outcomes())
+			}
+			free()
+			m.poll()
+			if len(m.faxesOut()) != i+1 || len(m.srv.Mails()) != 0 {
+				t.Fatalf("with id %v: %d faxes, outcomes %v", withID, len(m.faxesOut()), m.outcomes())
+			}
+			m.advance(2 * time.Hour)
+		}
+	})
+}
+
+func TestAnExpiredCorruptFaxStaysInTheMailboxWithoutAReply(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.s.SetMail(nil)
+		broken := msg{id: "broken@example.com", auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\nbroken")}}}
+		m.add(broken)
+		free := m.busy()
+		m.waits()
+		m.add(broken) // delivered again
+		free()
+		m.advance(mailWaits)
+		err := m.s.PollMail(m.ctx)
+		left := m.srv.Mails()
+		if !errors.Is(err, ErrMailSkipped) || len(left) != 2 || !left[0].Seen || left[0].Deleted || !left[1].Seen || left[1].Deleted || len(m.outcomes()) != 0 {
+			t.Fatalf("poll: %v, left %d, outcomes %v", err, len(left), m.outcomes())
+		}
+	})
+}
+
+func TestAnAutomaticReplyTakesNoPlaceWhileFaxesWait(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 2
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		m.add(msg{auth: []string{dkimPass}, headers: []string{"Auto-Submitted: auto-replied"}})
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailAutomatic, MailQueued, MailQueued}) || len(refusals(m.sinkMails())) != 0 {
+			t.Fatalf("outcomes %v", got)
+		}
+	})
+}
+
+func TestExpiredFaxesWaitOnlyOncePerPoll(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		for range 6 {
+			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		free := m.busy()
+		defer free()
+		m.waits()
+		m.advance(mailWaits)
+		// Six full waits take 9 s, one and five short ones 2 s.
+		m.s.o.ConvertWait = 1500 * time.Millisecond
+		start := time.Now()
+		m.poll()
+		if took := time.Since(start); took > 6*time.Second || len(refusals(m.sinkMails())) != 6 || len(m.srv.Mails()) != 0 {
+			t.Fatalf("final attempts took %s, outcomes %v", took, m.outcomes())
+		}
+	})
+}
+
+func TestRestartKeepsTheOriginalFaxDeadline(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		m.set.MaxPerHour = 1
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.advance(mailWaits - time.Minute)
+		m.s = New(m.s.o)
+		if err := m.s.Reload(m.ctx); err != nil {
+			t.Fatal(err)
+		}
+		free = m.busy()
+		defer free()
+		m.add(send)
+		m.waits()
+		m.advance(time.Minute)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailTooMany, MailBusy}) || len(refusals(m.sinkMails())) != 2 {
+			t.Fatalf("after restart: outcomes %v", got)
+		}
+	})
+}
+
+// another starts a second mail server, whose mails have the same UIDs, and
+// returns what makes the service read the first or the second one.
+func (m *mailFixture) another() (first, second func()) {
+	use := func(srv *imaptest.Server) func() {
+		return func() {
+			m.srv, m.s.o.MailRootCAs = srv, srv.Roots
+			m.set.Host, m.set.Port = srv.Host, srv.Port
+			m.save()
+		}
+	}
+	return use(m.srv), use(imaptest.Start(m.t, imaptest.Options{User: m.set.Username, Password: imapPassword}))
+}
+
+// A mail in another mailbox has its own three tries.
+func TestFailedTriesBelongToTheirMailbox(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		first, second := m.another()
+		tries := func(aside bool) {
+			t.Helper()
+			if err := m.s.PollMail(m.ctx); err == nil || errors.Is(err, ErrMailSkipped) != aside {
+				t.Fatalf("the try ended with %v, want it set aside %v", err, aside)
+			}
+		}
+		bad := msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}}
+		m.add(bad)
+		tries(false)
+		tries(false)
+		second()
+		m.add(bad)
+		tries(false)
+		first()
+		tries(true)
+	})
+}
+
+// A mail in another mailbox waits an hour of its own.
+func TestAWaitBelongsToItsMailbox(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		first, second := m.another()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		free := m.busy()
+		defer free()
+		m.add(send)
+		m.waits()
+		m.advance(mailWaits)
+		second()
+		m.add(send)
+		m.waits()
+		first()
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailBusy}) {
+			t.Fatalf("outcomes %v, want the first mailbox's mail alone refused", got)
+		}
+	})
+}
+
+// A mail whose sender is no longer proven once a converter is free, such as
+// after a new secret, is no stranger's: it stays in the mailbox.
+func TestAMailNoLongerProvenAfterItsWaitIsSetAside(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		secret, err := m.s.MailSecret(m.ctx, db, m.jana, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.add(msg{to: "fax+03023125417+" + secret + "@fax.example.com", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		free := m.busy()
+		m.waits()
+		free()
+		if _, err := m.s.MailSecret(m.ctx, db, m.jana, true); err != nil {
+			t.Fatal(err)
+		}
+		err = m.s.PollMail(m.ctx)
+		left := m.srv.Mails()
+		if !errors.Is(err, ErrMailSkipped) || len(left) != 1 || !left[0].Seen || left[0].Deleted || len(m.outcomes()) != 0 {
+			t.Fatalf("poll: %v, left %+v, outcomes %v", err, left, m.outcomes())
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.

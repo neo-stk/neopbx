@@ -910,10 +910,18 @@ func (f *Fake) serveGateway(w http.ResponseWriter, r *http.Request) {
 			}
 		case 6:
 			var res struct {
+				Token     string `json:"token"`
 				SessionID string `json:"session_id"`
 				Seq       int64  `json:"seq"`
 			}
 			_ = json.Unmarshal(p.D, &res)
+			f.mu.Lock()
+			refused := f.refused
+			f.mu.Unlock()
+			if refused || res.Token != Token {
+				ws.Close(4004, "Authentication failed.")
+				return
+			}
 			f.resumes.Add(1)
 			g.session = res.SessionID
 			g.seq = res.Seq

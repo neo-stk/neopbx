@@ -48,6 +48,9 @@ type CallSnapshot struct {
 	RingingForIDs []string
 	// WakeDevices lists the sleeping devices offered this ring attempt.
 	WakeDevices []string
+	// CallsBackDevices are those of WakeDevices that the emergency service may
+	// be calling back on (callBackMark).
+	CallsBackDevices []string
 	// DeclinedWake lists sleeping devices whose extension declined this call on another device.
 	DeclinedWake []string
 	// WakeCaller is who a woken device shows: the caller, or while someone

@@ -109,6 +109,8 @@ export const BackupStatus = v.object({
 export type BackupStatus = v.InferOutput<typeof BackupStatus>;
 
 export const BackupSchedule = v.object({
+	/** Names what is saved, for setBackupSchedule */
+	revision: v.string(),
 	enabled: v.boolean(),
 	frequency: v.picklist(['hourly', 'daily', 'weekly']),
 	time: v.string(),
@@ -355,8 +357,13 @@ export interface ScheduleBody {
 	passphrase?: string;
 }
 
-export function setBackupSchedule(body: ScheduleBody): Promise<BackupSchedule> {
-	return api(wrapped(BackupSchedule), '/api/backups/schedule', { method: 'PUT', body });
+/** The body is the whole schedule: one made on an older copy than `revision` names is refused with 412 changed_meanwhile */
+export function setBackupSchedule(body: ScheduleBody, revision: string): Promise<BackupSchedule> {
+	return api(wrapped(BackupSchedule), '/api/backups/schedule', {
+		method: 'PUT',
+		body,
+		headers: { 'If-Match': `"${revision}"` }
+	});
 }
 
 export function listBackupTargets(signal?: AbortSignal): Promise<BackupTargetPage> {

@@ -180,3 +180,76 @@ func TestSavesOnOneCopyAtTheSameMomentOneGoesThrough(t *testing.T) {
 		}
 	})
 }
+
+// Two admins have the backup schedule of a new server open. One turns the
+// backups on, the other changes only the time on the copy from before, which
+// says off: the backups stay on.
+func TestAScheduleSavedOnAnOlderCopyDoesNotTurnBackupsOff(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		const path = "/api/backups/schedule"
+		on := func(what string) string {
+			t.Helper()
+			return `"` + owner.do("GET", path, nil).want(t, 200, what).data()["revision"].(string) + `"`
+		}
+		old := on("the schedule nobody saved yet")
+		body := map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "keep_count": 7, "keep_days": 30}
+		owner.headers = map[string]string{"If-Match": old}
+		saved := owner.do("PUT", path, body).want(t, 200, "turned on").data()
+		stale := map[string]any{"enabled": false, "frequency": "daily", "time": "03:30", "keep_count": 7, "keep_days": 30}
+		if a := owner.do("PUT", path, stale).want(t, 412, "the time on the older copy"); a.code() != "changed_meanwhile" {
+			t.Errorf("code %s", a.code())
+		}
+		got := owner.do("GET", path, nil).want(t, 200, "after it").data()
+		if got["enabled"] != true || got["time"] != "02:30" || got["next_run_at"] == nil || got["revision"] != saved["revision"] {
+			t.Errorf("after the refused save: %v", got)
+		}
+		body["time"] = "03:30"
+		owner.headers = map[string]string{"If-Match": on("loaded again")}
+		owner.do("PUT", path, body).want(t, 200, "the time on what holds")
+		// Without a copy, as from a script, it saves as before
+		owner.headers = nil
+		owner.do("PUT", path, stale).want(t, 200, "without If-Match")
+	})
+}
+
+// Somebody is asked whether a shared box with so many messages may go. A
+// message that comes in before they answer, also one that takes another's
+// place, keeps the box and all its messages.
+func TestASharedBoxGoesOnlyWithTheMessagesSomebodyWasAskedAbout(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		id := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "600", "name": "Support"}).want(t, 201, "shared box").data()["id"].(string)
+		path := "/api/voicemail/boxes/" + id
+		if _, there := owner.do("GET", path, nil).want(t, 200, "read").data()["messages_revision"]; there {
+			t.Error("the revision is in an answer nobody asked it for")
+		}
+		asked := func(count float64) *client {
+			t.Helper()
+			b := owner.do("GET", path+"?messages_revision=true", nil).want(t, 200, "the question").data()
+			if b["total_messages"] != count {
+				t.Fatalf("asked about %v messages, want %v", b["total_messages"], count)
+			}
+			c := *owner
+			c.headers = map[string]string{"If-Match": `"` + b["messages_revision"].(string) + `"`}
+			return &c
+		}
+		empty := asked(0)
+		first := leaveMessage(t, s, id, "201")
+		if a := empty.do("DELETE", path, nil).want(t, 412, "a message came in"); a.code() != "changed_meanwhile" {
+			t.Errorf("code %s", a.code())
+		}
+		one := asked(1)
+		second := leaveMessage(t, s, id, "202")
+		owner.do("DELETE", "/api/voicemail/messages/"+first, nil).want(t, 200, "the first message goes")
+		one.do("DELETE", path, nil).want(t, 412, "as many messages, another one")
+		page := owner.do("GET", path+"/messages", nil).want(t, 200, "the messages").data()
+		if items := page["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != second {
+			t.Errorf("messages after the refused deletions: %v", page)
+		}
+		asked(1).do("DELETE", path, nil).want(t, 200, "with the message it has")
+		owner.do("GET", path, nil).want(t, 404, "the box after it")
+	})
+}

@@ -7,10 +7,12 @@ import {
 	browserHearsOnly,
 	cutSockets,
 	deviceState,
+	emergencyCallBack,
 	expectCallState,
 	logConsole,
 	newestCallId,
 	phone,
+	phoneDo,
 	serveAdasProfile,
 	shot,
 	signIn,
@@ -59,7 +61,7 @@ async function openApp(page: Page, state = 'registered'): Promise<void> {
 }
 
 /** Signs out from the sheet behind the person's name in the menu, and says yes to the question. */
-async function signOut(page: Page): Promise<void> {
+async function signOutFromMenu(page: Page): Promise<void> {
 	await page.locator('.np-menu .me').click();
 	await page.locator('[data-sheet="me"]').getByRole('button', { name: 'Sign out' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
@@ -117,7 +119,7 @@ test('signing out during a call ends it on the phone too, not only in the browse
 }) => {
 	await openApp(page);
 	const { far } = await dialFromField(page, '202', 'b1');
-	await signOut(page);
+	await signOutFromMenu(page);
 	// The BYE went out before the server closed the socket with the session:
 	// the phone hangs up within the step's 20 s, not after Asterisk's 45 s
 	// of no audio
@@ -133,7 +135,7 @@ for (const [what, leave] of [
 		async (page: Page) => {
 			const second = await page.context().newPage();
 			await openApp(second, 'other_tab');
-			await signOut(second);
+			await signOutFromMenu(second);
 		}
 	],
 	// Ended through the API: no tab is told
@@ -405,7 +407,7 @@ test('an emergency call outlives the sign-out: only the call with Mute and Hang 
 	await incoming.do('answer');
 	await expectCallState(page, id, 'active');
 
-	await signOut(page);
+	await signOutFromMenu(page);
 	const only = page.getByTestId('emergency-only');
 	await expect(only).toBeVisible();
 	await expect(page.getByRole('button')).toHaveCount(2);
@@ -491,6 +493,50 @@ test('112 goes out from an address an admin blocked, and no other call', async (
 		await shot(page, 'emergency-blocked-address');
 		await incoming.do('hangup');
 		await expectCallState(page, id, 'ended');
+	} finally {
+		await blockBrowser(false);
+	}
+});
+
+// The emergency service calls back there, and signing out leaves that call on
+// the page: the server ends no session at a blocked address, so the person
+// stays signed in and talks on.
+test('at a blocked address the call back rings, and signing out leaves it with audio both ways', async ({
+	page
+}) => {
+	await blockBrowser(true);
+	try {
+		await openApp(page);
+		const operator = phone('operator');
+		const pad = page.getByRole('group', { name: 'Keys' });
+		for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.locator('.np-call-button').click();
+		const id = await newestCallId(page);
+		const incoming = await operator.waitCall();
+		await incoming.do('answer');
+		await expectCallState(page, id, 'active');
+		await incoming.do('hangup');
+		await expectCallState(page, id, 'ended');
+
+		const serviceTone = await emergencyCallBack();
+		await expect.poll(() => newestCallId(page), { timeout: 20_000 }).not.toBe(id);
+		const back = await newestCallId(page);
+		await expectCallState(page, back, 'ringing_in');
+		await phoneDo(page, 'answer', back);
+		await expectCallState(page, back, 'active');
+		await browserHearsOnly(page, back, serviceTone);
+
+		const refused = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout'));
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Sign out' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+		expect((await refused).status()).toBe(403);
+		// Longer than several checks of the socket
+		await page.waitForTimeout(3000);
+		await expectCallState(page, back, 'active');
+		await browserHearsOnly(page, back, serviceTone);
+		await phoneDo(page, 'hangup', back);
+		await expectCallState(page, back, 'ended');
 	} finally {
 		await blockBrowser(false);
 	}

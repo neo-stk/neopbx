@@ -261,6 +261,9 @@ func (s *Service) ringing(ctx context.Context, c *engine.CallSnapshot, at time.T
 		} else if !added {
 			continue
 		}
+		if slices.Contains(c.CallsBackDevices, strconv.FormatInt(t.device, 10)) {
+			s.noteCallBack(t, handle, c.ID)
+		}
 		active[t.device] = waitingCall{handle: handle, at: at, state: "ringing"}
 		s.deliver(t, protocol.IncomingCall, handle)
 	}

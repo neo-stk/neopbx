@@ -292,6 +292,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Werkt zodra het gesprek is aangenomen';
 
   @override
+  String get callKeyUnconfirmed => 'Je toetsinvoer is mogelijk niet aangekomen.';
+
+  @override
   String callMicChanged(String name) {
     return 'Microfoon gewijzigd naar $name';
   }

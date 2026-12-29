@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -218,6 +219,54 @@ func TestAMessageIsForwardedToTheOfferedBoxesOnly(t *testing.T) {
 			}
 		}
 		ben.do("POST", "/api/voicemail/messages/"+msg+"/forward", map[string]any{"box_id": boxes["202"]}).want(t, 201, "forward to a colleague")
+	})
+}
+
+// In multi-company mode a call reaches only the boxes the calling directory
+// knows, so it reads them again after each change of a box: a shared one, and
+// the one made for a new extension after the directory's reading.
+func TestTheDirectoryKnowsABoxAsSoonAsItIsThere(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		d := s.srv.Deps()
+		company := func(id string) string {
+			t.Helper()
+			r, err := d.Calling.Directory().Routing(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.Departments[engine.Ref{Kind: voicemail.KindVoicemail, ID: id}]
+		}
+		refresh := func() {
+			t.Helper()
+			if err := d.Voicemail.Refresh(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refresh()
+		company("")
+		box := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "302", "name": "Support", "department_id": dept}).want(t, 201, "shared box").data()["id"].(string)
+		if got := company(box); got != dept {
+			t.Errorf("a new shared box lies in company %q, want %q", got, dept)
+		}
+		owner.do("DELETE", "/api/voicemail/boxes/"+box, nil).want(t, 200, "remove the box")
+		refresh()
+		if got := company(box); got != "" {
+			t.Errorf("a deleted box still lies in company %q", got)
+		}
+
+		owner.do("POST", "/api/extensions", map[string]any{"number": "215", "name": "Lobby", "department_id": dept}).want(t, 201, "extension")
+		company("") // the directory's reading, before the box is made
+		refresh()
+		var id int64
+		if err := db.QueryRow(t.Context(), `SELECT b.id FROM voicemail_boxes b JOIN extensions e ON e.id = b.extension_id WHERE e.number = '215'`).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if got := company(idString(id)); got != dept {
+			t.Errorf("a new extension's box lies in company %q, want %q", got, dept)
+		}
 	})
 }
 

@@ -17600,6 +17600,17 @@
           { "session": [] },
           { "apiToken": [] }
         ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The `revision` of the copy the change was made on. When the schedule changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -17650,6 +17661,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "412": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "422": { "$ref": "#/components/responses/Error" },
@@ -37608,6 +37622,15 @@
               "type": "string"
             },
             "description": "The box's id."
+          },
+          {
+            "name": "messages_revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Answers `messages_revision` too, for the question before the box is deleted."
           }
         ],
         "responses": {
@@ -37842,6 +37865,15 @@
               "type": "string"
             },
             "description": "The box's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The `messages_revision` of the box the person was asked about. When a message came in or went since, nothing is deleted (412 `changed_meanwhile`); without the header the box goes with every message it has."
           }
         ],
         "responses": {
@@ -37874,6 +37906,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -47747,7 +47782,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`; the server tries it again every hour. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0, send it again. Those that failed come behind the ones no request tried yet, so stop when nothing was deleted and only the same ones fail.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`; the server tries it again every hour. Filters need `to`: a recording that started after it, or whose call ended after it, stays. Only a delete by the ids of a `dry_run` is exact: the same filters also take a recording that was still being saved at the dry run and is finished by now. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0, send it again. Those that failed come behind the ones no request tried yet, so stop when nothing was deleted and only the same ones fail.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -47811,7 +47846,7 @@
                   },
                   "dry_run": {
                     "type": "boolean",
-                    "description": "Count what matches and delete nothing."
+                    "description": "Delete nothing. With filters, `items` names every match as `pending`. Send these as `ids`, up to 200 at a time, to delete them and no others."
                   }
                 }
               }
@@ -71306,6 +71341,16 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "409": {
+            "description": "The server takes over right now (`standby_busy`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -79319,6 +79364,7 @@
       "BackupSchedule": {
         "type": "object",
         "required": [
+          "revision",
           "enabled",
           "frequency",
           "time",
@@ -79333,6 +79379,10 @@
         ],
         "additionalProperties": false,
         "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Names what is saved, for `If-Match` of a change."
+          },
           "enabled": { "type": "boolean" },
           "frequency": { "enum": ["hourly", "daily", "weekly"] },
           "time": { "type": "string" },
@@ -95084,6 +95134,10 @@
           "new_messages": {
             "type": "integer",
             "minimum": 0
+          },
+          "messages_revision": {
+            "type": "string",
+            "description": "Names the messages `total_messages` counts. Only when `messages_revision` was asked for."
           },
           "total_messages": {
             "type": "integer",

@@ -285,6 +285,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callKeyOffUntilAnswered => '接通后可用';
 
   @override
+  String get callKeyUnconfirmed => '对方可能未收到您在拨号键盘上的输入。';
+
+  @override
   String callMicChanged(String name) {
     return '麦克风已切换为 $name';
   }
@@ -5205,6 +5208,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callKeyOffUntilAnswered => '接通後可用';
+
+  @override
+  String get callKeyUnconfirmed => '對方可能未收到您在撥號鍵盤上的輸入。';
 
   @override
   String callMicChanged(String name) {

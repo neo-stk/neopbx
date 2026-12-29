@@ -431,6 +431,9 @@ class CallEngine {
     required bool microphoneOptional,
     required bool waitForSocket,
   }) async {
+    // An emergency call has one time for every search for an address, the one
+    // before the first INVITE included
+    final limit = microphoneOptional ? _Limit(_addressWait) : null;
     if (!microphoneOptional) {
       await _holdOthers(exceptId: null, turnedTo: turn);
     }
@@ -443,7 +446,7 @@ class CallEngine {
 
     final String offer;
     try {
-      offer = await pc.createOffer();
+      offer = await pc.createOffer(until: limit?.over);
     } catch (e) {
       await pc.close();
       rethrow;
@@ -475,7 +478,10 @@ class CallEngine {
         initialState: CallState.dialing,
         peerConnection: pc,
         fallbackNumber: target,
-      )..microphoneOptional = microphoneOptional;
+      )
+        ..microphoneOptional = microphoneOptional
+        ..addressLimit = limit
+        ..offer = offer;
       call = created;
       if (microphoneOptional || identical(_turnedTo, turn)) {
         _turnedTo = created;
@@ -862,7 +868,10 @@ class CallEngine {
     call.putAside = false;
     call.localHold = false;
     call.holdAsked = false;
-    call.state = _talkingState(call);
+    final recovering = call.recovering;
+    if (!recovering) {
+      call.state = _talkingState(call);
+    }
     _activeCallId = call.id;
     await pc.attachLocalTrack(mic);
     if (!call.holdTaken) {
@@ -871,9 +880,10 @@ class CallEngine {
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
 
-    // The server takes one re-INVITE at a time
+    // The server takes one re-INVITE at a time. A reconnect sends the
+    // current direction itself, also when it changed while waiting.
     await call.holdUnderWay;
-    if (call.isEnded || call.localHold) {
+    if (call.isEnded || call.localHold || recovering || call.recovering) {
       return;
     }
     final dir =
@@ -1001,6 +1011,36 @@ class CallEngine {
       return;
     }
 
+    final sent = _sendDtmf(call, normalized, call.sendingDtmf);
+    call.sendingDtmf = sent;
+    try {
+      await sent;
+    } on SipTransactionException {
+      // The keys of a call that is over are nobody's loss.
+      if (!call.isEnded) {
+        rethrow;
+      }
+    } finally {
+      if (identical(call.sendingDtmf, sent)) {
+        call.sendingDtmf = null;
+      }
+    }
+  }
+
+  /// Sends [normalized] once the keys before it are out: one that waits for
+  /// SIP must not follow a later one that went with the sound. When a key
+  /// fails, the ones behind it are dropped with it, a menu would take them for
+  /// something else.
+  Future<void> _sendDtmf(
+    _ManagedCall call,
+    String normalized,
+    Future<void>? previous,
+  ) async {
+    await previous;
+    if (call.isEnded || call.isAside) {
+      return;
+    }
+    const spacing = Duration(milliseconds: 170);
     final pc = call.peerConnection;
     final sentViaRtp = pc != null &&
         !_muted &&
@@ -1010,18 +1050,19 @@ class CallEngine {
           interToneGapMs: 70,
         );
     if (sentViaRtp) {
+      // They are only queued: the next keys would replace the ones WebRTC has
+      // yet to play.
+      await Future<void>.delayed(spacing * normalized.length);
       return;
     }
 
     // Fallback to SIP INFO (`application/dtmf-relay`).
     for (var i = 0; i < normalized.length; i++) {
-      if (call.isEnded) {
+      if (call.isEnded || call.isAside) {
         return;
       }
-      await call.session.sendDtmfInfo(normalized[i], durationMs: 100);
-      if (i + 1 < normalized.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 170));
-      }
+      await call.session.sendDtmfInfo(normalized[i]);
+      await Future<void>.delayed(spacing);
     }
   }
 
@@ -1665,6 +1706,13 @@ class CallEngine {
       if (hasCalls) {
         for (final call in _liveCalls()) {
           if (call.isEstablished || call.state == CallState.connecting) {
+            call.networkChanged.complete();
+            call.networkChanged = Completer<void>();
+            if (call.recovering) {
+              // Begun on the network before: it starts over with this one
+              call.iceRestartAttempts = 0;
+              _limitRecovery(call);
+            }
             _markCallReconnecting(call);
           }
         }
@@ -1686,6 +1734,11 @@ class CallEngine {
     }
     call.recovering = true;
     call.state = CallState.reconnecting;
+    _limitRecovery(call);
+    _emit();
+  }
+
+  void _limitRecovery(_ManagedCall call) {
     call.recoveryTimer?.cancel();
     call.recoveryTimer = Timer(_config.recoveryTimeout, () {
       if (call.isEnded) {
@@ -1694,7 +1747,38 @@ class CallEngine {
       unawaited(_finishCall(call, CallEndReason.lostNetwork));
       unawaited(call.session.hangup());
     });
+  }
+
+  /// The call is back.
+  void _endRecovery(_ManagedCall call, CallPeerConnection pc) {
+    call.recovering = false;
+    if (pc.iceState == PeerIceState.connected ||
+        pc.iceState == PeerIceState.completed) {
+      call.iceRestartAttempts = 0;
+    }
+    call.recoveryTimer?.cancel();
+    call.recoveryTimer = null;
+    call.state = _talkingState(call);
     _emit();
+  }
+
+  /// The call is back, only the hold or resume that came meanwhile is not
+  /// taken. A hold stays here; a call the server still holds is shown so, and
+  /// can be resumed again.
+  Future<void> _giveUpCorrection(
+    _ManagedCall call,
+    CallPeerConnection pc,
+  ) async {
+    if (call.isEnded) {
+      return;
+    }
+    if (call.holdTaken && !call.localHold) {
+      call.localHold = true;
+      await _silence(call, pc);
+    }
+    if (!call.isEnded) {
+      _endRecovery(call, pc);
+    }
   }
 
   void _recoverReconnectingCalls() {
@@ -1718,21 +1802,31 @@ class CallEngine {
     }
     call.recoveryInFlight = true;
     var alive = newSocket;
+    var restartIce = true;
+    var corrections = 0;
     try {
       while (!call.isEnded &&
           call.recovering &&
           _registration == RegistrationState.registered) {
-        if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
+        if (restartIce &&
+            call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
           await _finishCall(call, CallEndReason.lostNetwork);
           unawaited(call.session.hangup());
           return;
         }
         try {
+          final networkChanged = call.networkChanged;
           final dir = _desiredOfferDirection(call);
           final offer = await pc.createReInviteOffer(
             direction: dir,
-            iceRestart: true,
+            iceRestart: restartIce,
           );
+          if (networkChanged.isCompleted) {
+            // These addresses are of the network before
+            alive = false;
+            restartIce = true;
+            continue;
+          }
           if (!hasAddress(offer)) {
             // Still no network: the recovery's own limit ends the wait
             await Future<void>.delayed(_config.reconnectMin);
@@ -1743,32 +1837,66 @@ class CallEngine {
           // new one takes over, and its registration goes on with this
           alive = alive ||
               (await _ua?.checkAlive(const Duration(seconds: 2)) ?? false);
-          if (!alive || call.isEnded) {
+          if (call.isEnded) {
             return;
           }
-          call.iceRestartAttempts++;
-          final answer = await call.session.sendReInvite(offer);
-          call.holdTaken =
-              dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
+          if (networkChanged.isCompleted) {
+            // Changed during that check, its new socket can be up already
+            alive = false;
+            restartIce = true;
+            continue;
+          }
+          if (!alive) {
+            return;
+          }
+          if (_isHold(dir) != _isHold(_desiredOfferDirection(call))) {
+            // Put on hold or resumed while the addresses were looked for
+            continue;
+          }
+          if (restartIce) {
+            call.iceRestartAttempts++;
+          }
+          // An answer to the old socket never comes
+          final answer = await Future.any(<Future<String?>>[
+            call.session.sendReInvite(offer),
+            networkChanged.future.then((_) => null),
+          ]);
+          if (answer == null) {
+            alive = false;
+            restartIce = true;
+            continue;
+          }
+          call.holdTaken = _isHold(dir);
           if (call.isEnded) {
             return;
           }
           if (answer.isNotEmpty) {
             await pc.setRemoteAnswer(answer);
           }
-          call.recovering = false;
-          if (pc.iceState == PeerIceState.connected ||
-              pc.iceState == PeerIceState.completed) {
-            call.iceRestartAttempts = 0;
+          if (call.isEnded) {
+            return;
           }
-          call.recoveryTimer?.cancel();
-          call.recoveryTimer = null;
-          call.state = _talkingState(call);
-          _emit();
+          if (_isHold(dir) != _isHold(_desiredOfferDirection(call))) {
+            // The addresses are agreed. The hold or resume that came during
+            // the answer goes out without another ICE restart, with time of
+            // its own.
+            restartIce = false;
+            _limitRecovery(call);
+            continue;
+          }
+          _endRecovery(call, pc);
           return;
         } on SipTransactionException catch (e) {
+          if (!restartIce &&
+              e.statusCode != 481 &&
+              !e.connectionLost &&
+              ++corrections >= 3) {
+            await _giveUpCorrection(call, pc);
+            return;
+          }
           // Non-recoverable SIP error (for example 481 Call/Transaction Does Not Exist).
           if (e.statusCode >= 400 &&
+              (restartIce || e.statusCode == 481) &&
               e.statusCode != 408 &&
               e.statusCode != 491 &&
               e.statusCode != 500 &&
@@ -1782,7 +1910,8 @@ class CallEngine {
             unawaited(call.session.hangup());
             return;
           }
-          if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
+          if (restartIce &&
+              call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
             await _finishCall(
               call,
               CallEndReason.lostNetwork,
@@ -1794,6 +1923,10 @@ class CallEngine {
           }
           await Future<void>.delayed(_config.reconnectMin);
         } catch (_) {
+          if (!restartIce) {
+            await _giveUpCorrection(call, pc);
+            return;
+          }
           if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
             await _finishCall(call, CallEndReason.lostNetwork);
             unawaited(call.session.hangup());
@@ -1913,18 +2046,40 @@ class CallEngine {
   /// A new offer for a dial, once there is an address in it: when the network
   /// is back, WebRTC finds it only seconds later. Without one after 5 seconds
   /// the dial fails before it rings anywhere. An emergency call leaves then
-  /// without sound: whoever takes it sees the number and can call back.
+  /// without sound: whoever takes it sees the number and can call back. Its 5
+  /// seconds began when it was dialled.
   Future<String> _offerWithAddress(_ManagedCall call) async {
-    var offer = '';
-    for (var tries = 0; tries < 10 && !call.isEnded; tries++) {
-      offer = await call.peerConnection!.createOffer(iceRestart: true);
-      if (hasAddress(offer)) {
-        return offer;
+    final emergencyLimit = call.addressLimit;
+    final limit = emergencyLimit ?? _Limit(_addressWait);
+    try {
+      while (!limit.isOver && !call.isEnded) {
+        try {
+          call.offer = await call.peerConnection!.createOffer(
+            iceRestart: true,
+            until: limit.over,
+          );
+          if (hasAddress(call.offer)) {
+            return call.offer;
+          }
+        } on Object {
+          // WebRTC refused: the offer before it is still there.
+        }
+        if (!limit.isOver) {
+          await Future.any(<Future<void>>[
+            Future<void>.delayed(const Duration(milliseconds: 500)),
+            limit.over,
+          ]);
+        }
       }
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+    } finally {
+      // The emergency call's runs on: cancelled, it would never be over, and
+      // another search would have no end
+      if (emergencyLimit == null) {
+        limit.cancel();
+      }
     }
     if (call.microphoneOptional && !call.isEnded) {
-      return offer;
+      return call.offer;
     }
     throw const SipTransactionException('No network', connectionLost: true);
   }
@@ -2120,6 +2275,7 @@ class CallEngine {
     call.sipStatusCode = sipStatusCode;
     call.sipReasonPhrase = sipReasonPhrase;
     call.endedAt = _config.clock();
+    call.addressLimit?.cancel();
     _muteIdleMicrophone();
     await call.closePeerConnection();
     if (identical(_turnedTo, call)) {
@@ -2233,6 +2389,9 @@ class CallEngine {
     }
     return CallState.answered;
   }
+
+  static bool _isHold(SdpDirection dir) =>
+      dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
 
   SdpDirection _desiredOfferDirection(_ManagedCall call) {
     final onHold = call.localHold && !call.holdAsked;
@@ -2836,6 +2995,26 @@ class CallEngine {
   }
 }
 
+/// How long a dial waits for an address.
+const Duration _addressWait = Duration(seconds: 5);
+
+/// A time that runs out. A timer, not the clock: the clock can jump just when
+/// the network is back.
+class _Limit {
+  _Limit(Duration time) {
+    _timer = Timer(time, _over.complete);
+  }
+
+  late final Timer _timer;
+  final Completer<void> _over = Completer<void>();
+
+  Future<void> get over => _over.future;
+
+  bool get isOver => _over.isCompleted;
+
+  void cancel() => _timer.cancel();
+}
+
 class _ManagedCall {
   _ManagedCall({
     required this.id,
@@ -2865,6 +3044,12 @@ class _ManagedCall {
 
   /// Placed with the microphone optional: it goes on when capture fails.
   bool microphoneOptional = false;
+
+  /// How long an emergency call may look for an address, from its dial on.
+  _Limit? addressLimit;
+
+  /// The last offer made for a dial.
+  String offer = '';
   bool microphoneMissing = false;
 
   /// The microphone went away during the call; it is back when it
@@ -2900,8 +3085,15 @@ class _ManagedCall {
   /// On hold here, or on its way there before it is up.
   bool get isAside => (localHold || putAside) && !holdAsked;
 
+  /// Completes when the phone goes to another network. The next change has its
+  /// own.
+  Completer<void> networkChanged = Completer<void>();
+
   /// The last hold sent; it completes with the server's answer, also a refusal.
   Future<void>? holdUnderWay;
+
+  /// The last keypad entry on this call, including any earlier entries.
+  Future<void>? sendingDtmf;
 
   /// Sends a refused hold once more ([CallEngine.hold]).
   Timer? holdTimer;

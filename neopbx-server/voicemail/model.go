@@ -138,12 +138,15 @@ type Box struct {
 	// others keep their row and get nothing from the box (#766).
 	Listeners []string `json:"-"`
 	// Counts and what is recorded.
-	NewMessages   int        `json:"new_messages"`
-	TotalMessages int        `json:"total_messages"`
-	SizeBytes     int64      `json:"size_bytes"`
-	Greetings     []string   `json:"greetings"`
-	CreatedAt     httpx.Time `json:"created_at"`
-	UpdatedAt     httpx.Time `json:"updated_at"`
+	NewMessages   int `json:"new_messages"`
+	TotalMessages int `json:"total_messages"`
+	// MessagesRevision names the messages TotalMessages counts, only in the
+	// answer a deletion is confirmed with (MessagesRevision).
+	MessagesRevision string     `json:"messages_revision,omitempty"`
+	SizeBytes        int64      `json:"size_bytes"`
+	Greetings        []string   `json:"greetings"`
+	CreatedAt        httpx.Time `json:"created_at"`
+	UpdatedAt        httpx.Time `json:"updated_at"`
 
 	pinHash  string
 	failures int

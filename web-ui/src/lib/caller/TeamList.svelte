@@ -10,7 +10,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { lamp } from '#lib/webcaller/lamp.ts';
 	import Avatar from './Avatar.svelte';
-	import { canCall, takesCall, transferable } from './handover.ts';
+	import { canCall, takesCall, transferable, transferFromRow } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import { colleagueParty } from './party.ts';
 	import { presenceOf } from './people.ts';
@@ -40,7 +40,7 @@
 				label: t('caller.person.transfer_to', { name: c.name }),
 				glyph: 'transfer' as const,
 				disabled: !takesCall(running, c).now,
-				onclick: () => ui.sendNow(running, c.number, c.name)
+				onclick: () => void transferFromRow(running, c.number, c.name)
 			};
 		const rings = lamp(c).pickup;
 		return {

@@ -24,6 +24,8 @@ type discordSource struct {
 	pin      string
 	wrong    map[string]int
 	admits   int
+	// admitting runs while a caller is let in.
+	admitting func()
 }
 
 func (s *discordSource) DiscordChannel(_ context.Context, id string) (DiscordChannel, bool, error) {
@@ -37,6 +39,9 @@ func (s *discordSource) Admit(_ context.Context, ch DiscordChannel, c DiscordCal
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.admits++
+	if s.admitting != nil {
+		s.admitting()
+	}
 	if c.Internal {
 		return s.allowExt[c.ExtensionID], "person " + c.ExtensionID, nil
 	}

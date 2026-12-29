@@ -13,7 +13,7 @@
 	import Btn from './Btn.svelte';
 	import Chips from './Chips.svelte';
 	import { bookVersion, contacts } from './contacts.svelte.ts';
-	import { canCall, transferable } from './handover.ts';
+	import { canCall, transferable, transferFromRow } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import { entryParty } from './party.ts';
 	import Row from './Row.svelte';
@@ -46,7 +46,7 @@
 					word: t('caller.call.transfer'),
 					label: t('caller.person.transfer_to', { name }),
 					glyph: 'transfer' as const,
-					onclick: () => ui.sendNow(running, n, name)
+					onclick: () => void transferFromRow(running, n, name)
 				}
 			: {
 					word: t('caller.dial.call'),

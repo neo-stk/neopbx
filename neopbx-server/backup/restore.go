@@ -23,6 +23,9 @@ import (
 const (
 	restoreDirName = "restore"
 	planFile       = "plan.json"
+	// rolledBackFile is the plan of a restore that is rolled back, until
+	// its copies are gone.
+	rolledBackFile = "rolled-back.json"
 	lastFile       = "last.json"
 	attemptFile    = "attempt.json"
 	stagedDirName  = "staged"
@@ -145,6 +148,9 @@ func Stage(ctx context.Context, env Env, path string, o StageOptions) (*Staged, 
 		return nil, err
 	} else if p != nil {
 		return nil, ErrPending
+	}
+	if _, err := finishRollback(cfg.DataDir); err != nil {
+		return nil, err
 	}
 	if err := CheckRestoreTarget(ctx, env); err != nil {
 		return nil, err
@@ -355,13 +361,20 @@ var mountPoint = func(dir string) bool {
 	return false
 }
 
+// planRevision marks a plan that was written once, with its request, and
+// whose rollback leaves the staged copies alone until it is done, so that a
+// missing one says the swap moved it in.
+const planRevision = 1
+
 // Plan is a prepared restore and how far its swap went. It lives in
 // DATA_DIR/restore/plan.json from Prepare until the swap is done or rolled
 // back.
 type Plan struct {
 	AttemptID string `json:"attempt_id"`
 	// State is "prepared", "swapping" or "committed".
-	State    string           `json:"state"`
+	State string `json:"state"`
+	// Revision is planRevision, 0 in a plan of 1.3.0 or older.
+	Revision int              `json:"revision,omitempty"`
 	Backup   RestoredBackup   `json:"backup"`
 	Parts    []part           `json:"parts"`
 	Postgres *postgresRestore `json:"postgres,omitempty"`
@@ -369,6 +382,11 @@ type Plan struct {
 	// "" for none (an empty install).
 	SafetyBackup string    `json:"safety_backup"`
 	PreparedAt   time.Time `json:"prepared_at"`
+	Request
+}
+
+// Request is who asked for a restore, and what for.
+type Request struct {
 	// RequestedBy and RequestedByID name who asked for the restore, for
 	// the audit entry the server writes once it is done.
 	RequestedBy   string `json:"requested_by"`
@@ -417,12 +435,13 @@ type RestoredBackup struct {
 
 // Prepare puts every staged part next to its place on disk and writes the
 // plan; the swap is Apply's. safetyBackup is the id of the backup of the
-// install made before ("" for none).
-func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Plan, error) {
+// install made before ("" for none). The plan is written once and whole: from
+// then on the next start swaps the backup in, and after an error it never does.
+func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Request) (*Plan, error) {
 	cfg := env.Config
 	m := s.Manifest
 	p := &Plan{
-		AttemptID: rand.Text(), State: "prepared", SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
+		AttemptID: rand.Text(), State: "prepared", Revision: planRevision, Request: by, SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
 			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...)},
 	}
@@ -747,12 +766,39 @@ func TakeFailedAttempt(dataDir string) (*Attempt, error) {
 // back when it did not. How it ended is kept for LastAttempt.
 func Apply(ctx context.Context, env Env) (*Result, error) {
 	p, err := readPlan(env.Config.DataDir)
-	if err != nil || p == nil {
+	if err != nil {
 		return nil, err
+	}
+	if p == nil {
+		// Rolled back, and stopped before that was kept for LastAttempt
+		if p, err = finishRollback(env.Config.DataDir); err != nil || p == nil {
+			return nil, err
+		}
+		recordAttempt(env, p, nil, ErrInterrupted)
+		return nil, ErrInterrupted
 	}
 	res, err := apply(ctx, env)
 	recordAttempt(env, p, res, err)
 	return res, err
+}
+
+// ApplyNow is Apply for a command that prepared the restore itself and says
+// how it ended. One whose swap could not begin, such as on a full disk, is
+// dropped: reported as failed, it must not run at the server's next start.
+func ApplyNow(ctx context.Context, env Env) (*Result, error) {
+	res, err := Apply(ctx, env)
+	if err == nil {
+		return res, nil
+	}
+	p, readErr := readPlan(env.Config.DataDir)
+	if readErr != nil || p == nil || p.State != "prepared" {
+		return nil, err
+	}
+	if cErr := Cancel(env.Config.DataDir); cErr != nil {
+		return nil, fmt.Errorf("%w. The prepared restore could not be dropped either (%v): the server's next start runs it", err, cErr)
+	}
+	recordAttempt(env, p, nil, err)
+	return nil, err
 }
 
 func apply(ctx context.Context, env Env) (*Result, error) {
@@ -787,7 +833,13 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 			return nil, fmt.Errorf("finish the interrupted restore: %w", err)
 		}
 	case "prepared":
-		p.State = "swapping"
+		if p.Revision == 0 && p.RequestedBy == "" {
+			// Up to 1.3.0 a second write added who asked. Without it the
+			// restore was reported as failed, or the server stopped before
+			// it was prepared
+			return nil, undo(cfg.DataDir, p, ErrInterrupted)
+		}
+		p.State, p.Revision = "swapping", planRevision
 		if err := writePlan(cfg.DataDir, p); err != nil {
 			return nil, err
 		}
@@ -1020,14 +1072,21 @@ func moveMissing(from, to string) error {
 // files on disk rather than by the plan alone, so a rollback that a crash
 // interrupts runs again safely at the next start: a part's old copy exists
 // until it is back in place, and its staged copy until the swap moved it
-// in. It reports the first step that failed; the caller then keeps the
-// plan and both sets of files.
+// in. The staged copies the swap did not reach stay for that next start. It
+// reports the first step that failed; the caller then keeps the plan and
+// both sets of files.
 func rollback(p *Plan) error {
 	var errs []error
 	keep := func(err error) {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
+	}
+	// The swap goes part by part: the first one the plan does not call
+	// swapped may be in place all the same, those after it never are
+	next := 0
+	for next < len(p.Parts) && (p.Parts[next].Swapped || p.Parts[next].Inside) {
+		next++
 	}
 	for i := len(p.Parts) - 1; i >= 0; i-- {
 		pt := p.Parts[i]
@@ -1037,14 +1096,19 @@ func rollback(p *Plan) error {
 			continue
 		}
 		old := pt.Target + oldSuffix
-		staged := pt.staged()
+		created := !pt.HadTarget && (pt.Swapped || i == next && !present(pt.staged()))
 		switch {
 		case present(old):
 			// The install's copy waits beside the backup's: it goes back
 			keep(os.RemoveAll(pt.Target))
 			keep(os.Rename(old, pt.Target))
 			_ = hit("rolled back " + pt.Name)
-		case !pt.HadTarget && (pt.Swapped || !present(staged)):
+		case created && !pt.Swapped && p.Revision == 0:
+			// Up to 1.3.0 a rollback removed the staged copies as it went:
+			// this may as well be the install's own, which the swap never
+			// reached
+			log.Printf("WARN: %s stays as it is: the interrupted restore does not say whether it is the backup's", pt.Target)
+		case created:
 			// Nothing was there before the swap, and the staged copy was
 			// moved in (also when a crash came before the plan said so):
 			// what is there is the backup's
@@ -1056,7 +1120,7 @@ func rollback(p *Plan) error {
 				keep(os.Rename(c+oldSuffix, c))
 			}
 		}
-		keep(os.RemoveAll(staged))
+		syncDir(filepath.Dir(pt.Target))
 	}
 	return errors.Join(errs...)
 }
@@ -1065,13 +1129,32 @@ func rollback(p *Plan) error {
 // the rollback cannot finish, it keeps the plan and both sets of files, so
 // the next start tries again, and says so.
 func undo(dataDir string, p *Plan, cause error) error {
-	if err := rollback(p); err != nil {
+	err := rollback(p)
+	if err == nil {
+		// The plan goes before the staged copies do: a rollback that runs
+		// again without them would take the install's files for the backup's
+		err = os.Rename(filepath.Join(restoreDir(dataDir), planFile), filepath.Join(restoreDir(dataDir), rolledBackFile))
+	}
+	if err != nil {
 		// Not wrapping cause: the start must stop, not run on half the
 		// files (ErrInterrupted lets it run)
 		return fmt.Errorf("%v; rolling the restore back failed too (%w). The plan and both sets of files are kept: fix the cause and start the server again, which tries again", cause, err)
 	}
+	syncDir(restoreDir(dataDir))
+	_ = hit("rolled back")
 	cleanup(dataDir, p)
 	return cause
+}
+
+// finishRollback removes the copies of a restore that was rolled back when
+// the server stopped before they were gone, and returns its plan, nil for
+// none.
+func finishRollback(dataDir string) (*Plan, error) {
+	p, err := readPlanFile(dataDir, rolledBackFile)
+	if p != nil {
+		cleanup(dataDir, p)
+	}
+	return p, err
 }
 
 // cleanup removes the copies a restore left and its folder, but the
@@ -1081,6 +1164,7 @@ func cleanup(dataDir string, p *Plan) {
 		if !pt.Inside || !pt.keepOld {
 			_ = os.RemoveAll(pt.staged())
 		}
+		_ = hit("cleaned " + pt.Name)
 		if !pt.keepOld {
 			_ = os.RemoveAll(pt.Target + oldSuffix)
 		}
@@ -1091,6 +1175,7 @@ func cleanup(dataDir string, p *Plan) {
 	dir := restoreDir(dataDir)
 	_ = os.RemoveAll(filepath.Join(dir, stagedDirName))
 	_ = os.Remove(filepath.Join(dir, planFile))
+	_ = os.Remove(filepath.Join(dir, rolledBackFile))
 }
 
 func postgresCommitted(ctx context.Context, env Env, id string) (bool, error) {
@@ -1107,8 +1192,10 @@ func postgresCommitted(ctx context.Context, env Env, id string) (bool, error) {
 	return postgresRestored(ctx, db, id)
 }
 
-func readPlan(dataDir string) (*Plan, error) {
-	raw, err := os.ReadFile(filepath.Join(restoreDir(dataDir), planFile))
+func readPlan(dataDir string) (*Plan, error) { return readPlanFile(dataDir, planFile) }
+
+func readPlanFile(dataDir, name string) (*Plan, error) {
+	raw, err := os.ReadFile(filepath.Join(restoreDir(dataDir), name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -1117,12 +1204,15 @@ func readPlan(dataDir string) (*Plan, error) {
 	}
 	var p Plan
 	if err := json.Unmarshal(raw, &p); err != nil {
-		return nil, fmt.Errorf("the restore plan %s does not read: %w", filepath.Join(restoreDir(dataDir), planFile), err)
+		return nil, fmt.Errorf("the restore plan %s does not read: %w", filepath.Join(restoreDir(dataDir), name), err)
 	}
 	return &p, nil
 }
 
 func writePlan(dataDir string, p *Plan) error {
+	if err := hit("write " + p.State + " plan"); err != nil {
+		return err
+	}
 	raw, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err
@@ -1141,18 +1231,18 @@ func writeFileAtomic(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
 	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := f.Close(); err != nil {
-		return err
+	if err == nil {
+		err = os.Rename(tmp, path)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	syncDir(filepath.Dir(path))
@@ -1277,12 +1367,4 @@ func copyFile(src, dst string, mode fs.FileMode) error {
 		return err
 	}
 	return os.Chmod(dst, mode)
-}
-
-// SavePlan writes a changed plan back, before its swap started.
-func SavePlan(dataDir string, p *Plan) error {
-	if p.State != "prepared" {
-		return ErrPending
-	}
-	return writePlan(dataDir, p)
 }

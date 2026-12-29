@@ -178,6 +178,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.hangupNotSent ||
     CallNoticeKind.hangupDropped ||
     CallNoticeKind.actionNotSent ||
+    CallNoticeKind.keyUnconfirmed ||
     CallNoticeKind.replyNotSent ||
     CallNoticeKind.emergencyNotPlaced ||
     CallNoticeKind.emergencyMayNotBeOut => true,
@@ -186,6 +187,11 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
 
   void _queueNotice(CallNotice notice) {
     final shown = _shown?.notice;
+    // When several keys expire together, one warning covers the sequence.
+    if (notice.kind == CallNoticeKind.keyUnconfirmed &&
+        (shown?.kind == notice.kind || _waiting.any((n) => n.kind == notice.kind))) {
+      return;
+    }
     // The socket is back: the emergency call that may not have gone out goes
     // on, and so does its notice
     if (notice.kind == CallNoticeKind.emergencyBack) {
@@ -288,6 +294,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.addFailed => notice.detail ?? l10n.callAddUnavailable(notice.targetName ?? ''),
     CallNoticeKind.hangupNotSent => l10n.callHangupNotSent,
     CallNoticeKind.actionNotSent => l10n.callActionNotSent,
+    CallNoticeKind.keyUnconfirmed => l10n.callKeyUnconfirmed,
     CallNoticeKind.replyNotSent => l10n.chatSendFailed,
     CallNoticeKind.hangupSent => l10n.callHangupSent,
     CallNoticeKind.hangupDropped => l10n.callHangupDropped,

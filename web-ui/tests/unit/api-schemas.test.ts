@@ -891,6 +891,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'PromptSet',
 		'PromptSetPage'
 	],
+	'history.ts': ['HistoryEvent', 'HistoryEventPage'],
 	'prompts.ts': [
 		'PromptRecording',
 		'PromptSound',

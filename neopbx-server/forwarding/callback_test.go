@@ -3,6 +3,7 @@ package forwarding_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -497,4 +498,47 @@ func TestAnEmergencyCallBackThatRingsAtARestartStaysThePersons(t *testing.T) {
 	}
 	h.carrier.HangUp()
 	h.assertClean()
+}
+
+// A sleeping app the emergency service may be calling back on is named beside
+// the others that are woken, and the INVITE it gets once it answers has the mark
+// of a call back. A colleague's call within the hour has neither.
+func TestAWokenAppsCallBackIsMarked(t *testing.T) {
+	h := newHarness(t)
+	app := h.device(h.alice, "a-app", fake.Behaviour{})
+	app.SetOnline(false)
+	h.wakeable["a-app"] = true
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	h.a1.HangUp()
+	h.advance(10 * time.Minute)
+	for _, tc := range []struct {
+		name string
+		call func()
+		mark string
+		back []string
+	}{
+		{"a colleague's call", func() { h.b1.Dial("201") }, "", nil},
+		{"the call back", func() { h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil) }, engine.CallBackRings, []string{"a-app"}},
+	} {
+		app.SetOnline(false)
+		tc.call()
+		h.settle()
+		live, err := h.eng.Calls(t.Context())
+		if err != nil || len(live) != 1 || !slices.Equal(live[0].WakeDevices, []string{"a-app"}) || !slices.Equal(live[0].CallsBackDevices, tc.back) {
+			t.Fatalf("%s: live %+v, %v", tc.name, live, err)
+		}
+		app.SetOnline(true)
+		if _, err := h.eng.AnswerPending(t.Context(), engine.AnswerPendingRequest{CallID: live[0].ID, ExtensionID: "alice", DeviceID: "a-app"}); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		h.settle()
+		if got := app.Variables()["PJSIP_HEADER(add,"+engine.CallBackHeader+")"]; !app.Ringing() || got != tc.mark {
+			t.Errorf("%s: the app rings %v, marked %q, want %q", tc.name, app.Ringing(), got, tc.mark)
+		}
+		h.b1.HangUp()
+		h.carrier.HangUp()
+		h.settle()
+	}
 }

@@ -226,8 +226,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 					continue
 				}
 				id := l.Device.ID
-				_, was := e.emergencyDevices[id]
-				if !c.rec.Emergency && !(was && c.MayBeCallBack()) {
+				if !c.rec.Emergency && !(c.calledForHelp(id) && c.MayBeCallBack()) {
 					continue
 				}
 				d := EmergencyDevice{OnCall: true, Until: now.Add(EmergencyCallBackWindow)}
@@ -340,6 +339,28 @@ func (c *Call) calledForHelpAt(extensionID string) bool {
 		}
 	}
 	return false
+}
+
+// calledForHelp reports whether the device made an emergency call and the hour
+// the emergency service may call it back in was still open when this call began.
+// The memory holds a device longer than that (pruneEmergencyDevices).
+func (c *Call) calledForHelp(deviceID string) bool {
+	d, ok := c.e.emergencyDevices[deviceID]
+	return ok && d.recent(c.rec.StartedAt)
+}
+
+// callBackMark says in CallBackHeader that the call may be the emergency service
+// calling back the person of a device it rings: the device placed the emergency
+// call, somebody did from its extension, or it rings because its person did so
+// elsewhere (devicesToRing). "" for any other call.
+func (c *Call) callBackMark(dev Device) string {
+	if c.calledForHelp(dev.ID) && c.MayBeCallBack() {
+		return CallBackStays
+	}
+	if _, elsewhere := c.calledBackAt[dev.ID]; c.calledForHelpAt(dev.ExtensionID) || elsewhere && c.MayBeCallBack() {
+		return CallBackRings
+	}
+	return ""
 }
 
 // goneExtensionOf is the extension that is no longer there and made an

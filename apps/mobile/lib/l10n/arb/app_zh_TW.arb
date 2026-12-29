@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "通話恢復後可再次使用",
   "callKeyOffTwoCalls": "僅一通通話時可用：請先合併或結束另一通",
   "callKeyOffUntilAnswered": "接通後可用",
+  "callKeyUnconfirmed": "對方可能未收到您在撥號鍵盤上的輸入。",
   "callMicChanged": "麥克風已切換為 {name}",
   "callMicChangedUnnamed": "麥克風已切換為電腦的預設裝置",
   "callMicMissing": "麥克風已關閉：對方聽不到你的聲音。",

@@ -1,6 +1,6 @@
 <!--
   The few fields of a fax to send: To (a number, or a name that finds
-  contacts with a fax number), From when the person reads several boxes,
+  contacts, their fax numbers first), From when the person reads several boxes,
   the documents in order (drop them or choose them), the cover page with
   a subject and a note, and the sentence that says why the fax would be
   refused.
@@ -12,6 +12,7 @@
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import LineRow from '#lib/caller/LineRow.svelte';
+	import { KIND_KEY } from '#lib/webcaller/contacts.ts';
 	import type { FaxSend } from './send.svelte.ts';
 
 	interface Props {
@@ -64,15 +65,19 @@
 					oninput={() => send.typed()}
 				/>
 				{#if send.matches.length}
-					<ul class="matches" aria-label={t('caller.fax.contacts')}>
-						{#each send.matches as m (m.name + m.number)}
+					<ul class="matches" aria-label={t('webcaller.nav.contacts')}>
+						{#each send.matches as m, i (i)}
 							<li>
 								<button type="button" onclick={() => send.pick(m)}
-									><strong>{m.name}</strong><span>{phoneText(m.number)}</span></button
+									><strong>{m.name}</strong><span
+										>{m.kind ? `${t(KIND_KEY[m.kind])} ` : ''}{phoneText(m.number)}</span
+									></button
 								>
 							</li>
 						{/each}
 					</ul>
+				{:else if send.nobody}
+					<p class="nobody" role="status">{t('webcaller.contacts.no_match')}</p>
 				{/if}
 			{/if}
 		</div>
@@ -237,7 +242,13 @@
 	strong {
 		font-weight: 500;
 	}
+	.nobody {
+		margin: 0;
+		color: var(--np-ink-2);
+	}
 	.matches {
+		max-height: 260px;
+		overflow: auto;
 		margin: 0;
 		padding: 0;
 		border-top: 1px solid var(--np-line);

@@ -250,6 +250,9 @@
 		flex-direction: column;
 		gap: var(--np-space-2);
 		min-height: 0;
+		/* Room for a field's focus ring, which the edge would cut */
+		margin: 0 -4px;
+		padding: 4px;
 		overflow: auto;
 		scrollbar-width: thin;
 	}

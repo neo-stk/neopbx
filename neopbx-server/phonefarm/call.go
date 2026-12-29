@@ -200,6 +200,11 @@ func (p *Phone) Dial(ctx context.Context, target string) (*Call, error) {
 	return p.dial(ctx, target)
 }
 
+// DialWithHeader is Dial with one more header on the INVITE.
+func (p *Phone) DialWithHeader(ctx context.Context, target, name, value string) (*Call, error) {
+	return p.dial(ctx, target, sip.NewHeader(name, value))
+}
+
 func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) (*Call, error) {
 	p.mu.Lock()
 	closed := p.closed

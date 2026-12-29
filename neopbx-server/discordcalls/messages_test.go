@@ -187,6 +187,15 @@ func (w *messageWorld) state(s engine.DiscordCallState, change func(*engine.Disc
 	w.on(w.call)
 }
 
+// answeredBy gives the channel another answering role.
+func (w *messageWorld) answeredBy(role string) {
+	w.t.Helper()
+	if _, err := w.db.Exec(context.Background(), `UPDATE discord_channels SET control_role = ?`, role); err != nil {
+		w.t.Fatal(err)
+	}
+	w.svc.Invalidate()
+}
+
 func button(t *testing.T, m discordfake.Message, label string) string {
 	t.Helper()
 	for _, b := range m.Buttons {
@@ -320,9 +329,18 @@ func TestARingingCallGoesOnWhenItsPlaceInDiscordIsGone(t *testing.T) {
 		"the voice channel is deleted":             {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelSupport) }, true},
 		"the answering role is deleted":            {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport) }, true},
 		"the bot is removed from the phone system": {func(w *messageWorld) { w.svc.Manager().SetBots(nil) }, true},
-		"another voice channel is deleted":         {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelLounge) }, false},
-		"another role is deleted":                  {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSilent) }, false},
-		"the server is unavailable":                {func(w *messageWorld) { w.fake.ServerUnavailable(discordfake.GuildID) }, false},
+		"Discord refuses the bot":                  {func(w *messageWorld) { w.fake.RefuseToken(true); w.fake.DropGateway() }, true},
+		"the role the channel has by now is deleted": {func(w *messageWorld) {
+			w.answeredBy(discordfake.RoleSilent)
+			w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSilent)
+		}, true},
+		"the role the channel had before is deleted": {func(w *messageWorld) {
+			w.answeredBy(discordfake.RoleSilent)
+			w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport)
+		}, false},
+		"another voice channel is deleted": {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelLounge) }, false},
+		"another role is deleted":          {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSilent) }, false},
+		"the server is unavailable":        {func(w *messageWorld) { w.fake.ServerUnavailable(discordfake.GuildID) }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -80,6 +80,7 @@
   "callKeyOffReconnecting": "mobile.call.key_off_reconnecting",
   "callKeyOffTwoCalls": "mobile.call.key_off_two_calls",
   "callKeyOffUntilAnswered": "mobile.call.key_off_until_answered",
+  "callKeyUnconfirmed": "mobile.call.key_unconfirmed",
   "callMicChanged": "mobile.call.mic_changed",
   "callMicChangedUnnamed": "mobile.call.mic_changed_unnamed",
   "callMicMissing": "mobile.call.mic_missing",

@@ -285,6 +285,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callKeyOffUntilAnswered => '통화가 연결되면 사용할 수 있습니다';
 
   @override
+  String get callKeyUnconfirmed => '키패드 입력이 상대방에게 전달되지 않았을 수 있습니다.';
+
+  @override
   String callMicChanged(String name) {
     return '마이크가 $name(으)로 바뀌었습니다';
   }

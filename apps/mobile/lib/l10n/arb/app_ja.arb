@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "通話が復帰すると再び使えます",
   "callKeyOffTwoCalls": "通話が1件のときに使えます。先にもう一方を統合するか終了してください",
   "callKeyOffUntilAnswered": "通話がつながると使えます",
+  "callKeyUnconfirmed": "キーパッドでの入力が相手に届いていない可能性があります。",
   "callMicChanged": "マイクを {name} に切り替えました",
   "callMicChangedUnnamed": "マイクをコンピューターの既定に切り替えました",
   "callMicMissing": "マイクがオフです。相手にはあなたの声が聞こえません。",

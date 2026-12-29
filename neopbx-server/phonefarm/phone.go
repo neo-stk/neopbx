@@ -173,6 +173,8 @@ type Phone struct {
 	codecs  []audioCodec
 	aor     sip.Uri
 	contact sip.ContactHeader
+	// contactURI is what REGISTER writes instead of contact (RegisterAs)
+	contactURI string
 
 	ua     *sipgo.UserAgent
 	srv    *sipgo.Server
@@ -695,6 +697,13 @@ func (p *Phone) register(ctx context.Context, expires time.Duration) error {
 	return nil
 }
 
+// RegisterAs is Register with the URI of the Contact as the test writes it,
+// which the phone's registrations keep from then on.
+func (p *Phone) RegisterAs(ctx context.Context, contactURI string) error {
+	p.contactURI = contactURI
+	return p.Register(ctx)
+}
+
 // registerOnce sends a REGISTER and returns how long the registrar granted
 // the registration.
 func (p *Phone) registerOnce(ctx context.Context, expires time.Duration) (time.Duration, error) {
@@ -720,8 +729,12 @@ func (p *Phone) registerOnce(ctx context.Context, expires time.Duration) (time.D
 	req.AppendHeader(to)
 	req.AppendHeader(&callID)
 	req.AppendHeader(&sip.CSeqHeader{SeqNo: cseq, MethodName: sip.REGISTER})
-	contact := p.contact
-	req.AppendHeader(&contact)
+	if p.contactURI != "" {
+		req.AppendHeader(sip.NewHeader("Contact", "<"+p.contactURI+">"))
+	} else {
+		contact := p.contact
+		req.AppendHeader(&contact)
+	}
 	req.AppendHeader(sip.NewHeader("Expires", strconv.Itoa(int(expires/time.Second))))
 	p.prepare(req)
 

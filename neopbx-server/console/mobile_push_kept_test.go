@@ -40,6 +40,15 @@ func (s *endpointSource) Model(ctx context.Context) (pbx.Model, error) {
 // moment only, nobody else gets it, and no wake goes out once its sign-in
 // ended.
 func TestTheCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T) {
+	theCallBackWakesAnAppWhoseDeviceWasTakenAway(t, false)
+}
+
+// The same with the phone at an address an admin blocked.
+func TestTheCallBackWakesAnAppAtABlockedAddress(t *testing.T) {
+	theCallBackWakesAnAppWhoseDeviceWasTakenAway(t, true)
+}
+
+func theCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T, blocked bool) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		relay := newFakeRelay(t)
 		dir := t.TempDir()
@@ -160,7 +169,12 @@ func TestTheCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T) {
 			t.Fatalf("wake %+v", wake)
 		}
 		pending := "/api/me/devices/" + device + "/push/pending?handle=" + wake.Handle
+		other, otherAccess := signIn("vera")
 		reader := s.client("192.0.2.61")
+		app.ip = reader.ip
+		if blocked {
+			blockForEmergencies(t, s, db, reader.ip)
+		}
 		reader.headers["Authorization"] = "Device " + newCredential()
 		reader.do("GET", pending, nil).want(t, 401, "another credential")
 		reader.headers["Authorization"] = "Device " + credential
@@ -171,7 +185,6 @@ func TestTheCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T) {
 		call := items[0].(map[string]any)["item_id"].(string)
 
 		answer := "/api/me/calls/" + call + "/answer"
-		other, otherAccess := signIn("vera")
 		credentials(other, otherAccess, "another phone of hers", 409)
 		other.request("POST", answer, otherAccess, "", map[string]any{"device_id": device}).want(t, 409, "another phone of hers answers")
 		if got := credentials(app, access, "her app while it is woken", 200); got["device_id"] != device || got["password"] != password {

@@ -797,6 +797,13 @@ func (a *discordApp) enter(c *Call) {
 // the caller hears ringing until somebody accepts, declines or the time is
 // up. With a sound for it the bot goes into the channel meanwhile.
 func (a *discordApp) ring(c *Call) {
+	// The caller may have spent a while with the PIN: who can answer is asked
+	// again
+	ctx, cancel := c.e.command()
+	if ch, ok, err := a.cfg(c).Source.DiscordChannel(ctx, a.ch.ID); err == nil {
+		a.ch.Answerable = ok && ch.Answerable
+	}
+	cancel()
 	if !a.ch.Answerable || !a.ch.Message || a.cfg(c).OnCall == nil {
 		c.Logger().Warn("a call cannot ring in a Discord channel: no message goes out, or nobody may answer it", "channel", a.ch.Number)
 		a.refuse(c, "discord.no_message")

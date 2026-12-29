@@ -288,6 +288,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'يعمل بعد الرد على المكالمة';
 
   @override
+  String get callKeyUnconfirmed => 'ربما لم يصل ما أدخلته بلوحة الأرقام.';
+
+  @override
   String callMicChanged(String name) {
     return 'تم تغيير الميكروفون إلى $name';
   }

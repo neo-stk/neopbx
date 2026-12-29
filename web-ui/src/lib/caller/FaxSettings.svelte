@@ -1,8 +1,8 @@
 <!--
-  Settings, Fax: the person's own fax number
-  (the number faxes to their box arrive on and theirs go out with), and,
-  when mail to fax is on, the address they write to instead, with Copy
-  and a new address that ends the old one. Nothing shows without either.
+  Settings, Fax: the person's own fax number (the number faxes to their
+  box arrive on and theirs go out with), the other boxes they read with
+  the number of each, and, when mail to fax is on, the address they write
+  to instead, with Copy and a new address that ends the old one.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -19,6 +19,8 @@
 	});
 
 	const number = $derived(ownFaxNumber());
+	/** The boxes they read besides their own */
+	const others = $derived(callerFax.boxes.filter((b) => b.kind !== 'user' || (!number && !!b.number)));
 	const mail = $derived(faxByMail.usable ? faxByMail.me : null);
 	let renewing = $state(false);
 
@@ -52,29 +54,31 @@
 	}
 </script>
 
-{#if number || mail}
-	<div>
-		{#if number}
-			<div class="fact">
-				<span class="key">{t('caller.fax.my_number')}</span>
-				<span class="value">{formatPhone(number)}</span>
-			</div>
-		{/if}
-		{#if mail}
-			<div class="fact">
-				<span class="key">{t('caller.fax.by_mail')}</span>
-				<span class="value address">{mail.personal_address}</span>
-			</div>
-			<p class="quiet">
-				{t(mail.number_in === 'subject' ? 'fax.mail_hint_subject' : 'fax.mail_hint_address', {
-					box: mail.box_name
-				})}
-			</p>
-			<div class="actions">
-				<Btn onclick={() => void copy()}>{t('actions.copy')}</Btn>
-				<Btn disabled={renewing} onclick={() => void renew()}>{t('fax.mail_renew')}</Btn>
-			</div>
-		{/if}
+{#if number}
+	<div class="fact">
+		<span class="key">{t('caller.fax.my_number')}</span>
+		<span class="value">{formatPhone(number)}</span>
+	</div>
+{/if}
+{#each others as b (b.id)}
+	<div class="fact">
+		<span class="key">{callerFax.boxName(b)}</span>
+		<span class="value">{b.fax_number ? formatPhone(b.fax_number) : b.number}</span>
+	</div>
+{/each}
+{#if mail}
+	<div class="fact">
+		<span class="key">{t('caller.fax.by_mail')}</span>
+		<span class="value address">{mail.personal_address}</span>
+	</div>
+	<p class="quiet">
+		{t(mail.number_in === 'subject' ? 'fax.mail_hint_subject' : 'fax.mail_hint_address', {
+			box: mail.box_name
+		})}
+	</p>
+	<div class="actions">
+		<Btn variant="plain" onclick={() => void copy()}>{t('actions.copy')}</Btn>
+		<Btn variant="plain" disabled={renewing} onclick={() => void renew()}>{t('fax.mail_renew')}</Btn>
 	</div>
 {/if}
 

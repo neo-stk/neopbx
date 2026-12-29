@@ -137,7 +137,12 @@ func TestTheNumbersForBlockedAddressesAreTheEmergencyNumbersAlone(t *testing.T) 
 		read := numbering.EmergencyReadingOf([]*numbering.Plan{plan}, lines)
 		tried := 0
 		for form := range plan.EmergencyForms() {
-			for _, code := range append([]string{"", codes[0] + codes[len(codes)-1]}, codes...) {
+			// How many codes a form has itself
+			own := 0
+			if slices.ContainsFunc(codes, func(c string) bool { return len(form) > len(c) && strings.HasPrefix(form, c) }) {
+				own = 1
+			}
+			for _, code := range append([]string{"", codes[0] + codes[len(codes)-1], codes[len(codes)-1] + codes[0], codes[0] + codes[0]}, codes...) {
 				for _, pre := range []string{"", "9", "8", "7", "642", "42", "0"} {
 					for cut := range len(form) {
 						for _, n := range []string{code + pre + form[cut:], pre + code + form[cut:], code + pre + form[cut:] + "0"} {
@@ -146,8 +151,9 @@ func TestTheNumbersForBlockedAddressesAreTheEmergencyNumbersAlone(t *testing.T) 
 							if want {
 								tried++
 							}
-							// Behind an outside line only one code is read
-							if got && !want || want && !got && strings.HasPrefix(n, code) {
+							// Behind an outside line two codes are read, the form's own included
+							three := own == 1 && code != "" && !slices.Contains(codes, code)
+							if got && !want || want && !got && (strings.HasPrefix(n, code+pre) || !three) {
 								t.Fatalf("%s: %q passes %v, is an emergency number %v", country, n, got, want)
 							}
 						}
@@ -194,5 +200,32 @@ func TestTheAddressListGoesToTheModuleOnlyWhenItReadsIt(t *testing.T) {
 	cfg.Blocked.Networks = []string{"127.0.0.0/16"}
 	if _, err := Render(cfg); err == nil {
 		t.Error("the server's own address is blocked")
+	}
+}
+
+// The list stays under its limit: where two codes behind an outside line would
+// take it above that, it has one there.
+func TestTheListHoldsOneCodeBehindALineWhereTwoWouldMakeItTooLong(t *testing.T) {
+	lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8"}, {Prefix: "7"}, {Prefix: "6"}, {Prefix: "0"}}
+	for _, tc := range []struct {
+		name      string
+		countries []string
+		lines     []numbering.OutsideLine
+		two       bool
+	}{
+		{"Germany with five lines", []string{"DE"}, lines, true},
+		{"every country with one line", numbering.Countries(), lines[:1], true},
+		{"every country with five lines", numbering.Countries(), lines, false},
+	} {
+		numbers, _ := emergencyDialled(Emergency{Countries: tc.countries, OutsideLines: tc.lines})
+		if len(numbers) > maxDialled {
+			t.Errorf("%s: %d numbers", tc.name, len(numbers))
+		}
+		if !slices.Contains(numbers, "9112") || !slices.Contains(numbers, "9#31#112") {
+			t.Errorf("%s: 112 behind the line or a code behind it is missing", tc.name)
+		}
+		if got := slices.Contains(numbers, "9#31#*31#112"); got != tc.two {
+			t.Errorf("%s: two codes behind the line %v, want %v", tc.name, got, tc.two)
+		}
 	}
 }

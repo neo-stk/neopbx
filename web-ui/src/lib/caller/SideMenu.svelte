@@ -71,7 +71,7 @@
 		type="button"
 		class="me"
 		aria-haspopup="dialog"
-		aria-label={word ? joinParts([name, word]) : name}
+		aria-label={narrow ? joinParts([name, ...(word ? [word] : [])]) : undefined}
 		onclick={(e) => ui.openSheet('me', e.currentTarget)}
 	>
 		<span class="face"

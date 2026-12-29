@@ -43,20 +43,22 @@ beforeEach(() => {
 		items: [
 			event({ recorded: true }),
 			event({ id: 'c2', failed: true, seconds: 0 }),
+			event({ id: 'c3', line: 'Support line', seconds: 545 }),
 			event({ id: 'v1', kind: 'voicemail', seconds: 24 }),
 			event({ id: 'f1', kind: 'fax', direction: 'out', pages: 2 }),
 			event({ id: 'm1', kind: 'message', text: 'At my desk until five', conversation_id: '7' })
 		],
-		total: 5
+		total: 6
 	});
 });
 afterEach(() => cleanup());
 
-const props = { title: 'With Family Kohl', numbers: ['+493023125418'], extensionId: '', calls: [] };
+const props = { numbers: ['+493023125418'], extensionId: '', calls: [] };
 
 test('calls, voicemail, faxes and messages in words; a fax and a message lead to theirs', async () => {
 	render(PersonHistory, props);
 	expect(await screen.findByText('Called you, 0:32')).toBeVisible();
+	expect(screen.getByText('Called you on Support line, 9:05')).toBeVisible();
 	expect(screen.getByText('Missed call')).toBeVisible();
 	expect(screen.getByText('Voicemail, 0:24')).toBeVisible();
 	expect(screen.getByRole('link', { name: /Fax sent, 2 pages/ })).toHaveAttribute(
@@ -76,7 +78,7 @@ test.each([
 ])('a recorded call opens with its recording: %s', async (state, sentence) => {
 	recording = state;
 	render(PersonHistory, props);
-	await fireEvent.click(await screen.findByRole('button', { name: /Called you/ }));
+	await fireEvent.click(await screen.findByRole('button', { name: /Called you, 0:32/ }));
 	if (sentence) {
 		expect(await screen.findByText(sentence)).toBeVisible();
 		expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();

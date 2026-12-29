@@ -512,6 +512,13 @@ func (h *handlers) getBox(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.URL.Query().Get("messages_revision") == "true" {
+		var err error
+		if b.MessagesRevision, b.TotalMessages, err = vm.MessagesRevision(r.Context(), h.d.Store, b.ID); err != nil {
+			fail(w, r, "read the box's messages", err)
+			return
+		}
+	}
 	kit.OK(w, r, b)
 }
 
@@ -658,6 +665,9 @@ func (h *handlers) promptLanguages() []string {
 	return h.d.Media.Library().Catalogue.Languages
 }
 
+// deleteBox answers DELETE /api/voicemail/boxes/{id}. With If-Match, the
+// messages_revision the person was asked with, a box that has other messages by
+// now stays.
 func (h *handlers) deleteBox(w http.ResponseWriter, r *http.Request) {
 	b, ok := h.box(w, r, reachListen)
 	if !ok {
@@ -669,7 +679,20 @@ func (h *handlers) deleteBox(w http.ResponseWriter, r *http.Request) {
 	}
 	var files []string
 	if !h.write(w, r, "delete the box", func(tx *store.Tx) error {
-		var err error
+		// Holds a message back that is saved right now
+		if err := routeutil.LockRow(r.Context(), tx, "voicemail_boxes", b.ID); errors.Is(err, routeutil.ErrChangedMeanwhile) {
+			return vm.ErrBoxNotFound
+		} else if err != nil {
+			return err
+		}
+		rev, n, err := vm.MessagesRevision(r.Context(), tx, b.ID)
+		if err != nil {
+			return err
+		}
+		if !routeutil.MatchesVersion(r, rev) {
+			return routeutil.ErrChangedMeanwhile
+		}
+		b.TotalMessages = n
 		if files, err = vm.DeleteBox(r.Context(), tx, b); err != nil {
 			return err
 		}

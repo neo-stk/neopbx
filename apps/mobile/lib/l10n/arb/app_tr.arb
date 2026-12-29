@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Arama geri gelince yeniden çalışır",
   "callKeyOffTwoCalls": "Tek aramayla çalışır: önce diğerini birleştir veya sonlandır",
   "callKeyOffUntilAnswered": "Arama yanıtlanınca çalışır",
+  "callKeyUnconfirmed": "Tuşlama karşı tarafa ulaşmamış olabilir.",
   "callMicChanged": "Mikrofon {name} olarak değişti",
   "callMicChangedUnnamed": "Mikrofon bilgisayarın varsayılanına değişti",
   "callMicMissing": "Mikrofonun kapalı: karşı taraf seni duyamıyor.",

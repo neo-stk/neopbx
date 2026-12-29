@@ -386,7 +386,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("FATAL: voicemail: %v", err)
 		return exitFailed
 	}
-	calls.OnChange(vm.Changed)
+	vm.Follow(calls)
 	vm.SetStatuses(statuses)
 	registry.Add("voicemail", func(ctx context.Context) {
 		if err := vm.Run(ctx); err != nil {

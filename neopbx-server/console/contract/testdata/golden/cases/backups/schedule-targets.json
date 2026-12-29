@@ -45,6 +45,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "?data.revision"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -56,6 +59,7 @@
       "leave_out": [],
       "next_run_at": "<time>",
       "passphrase_set": true,
+      "revision": "<volatile>",
       "target_ids": [],
       "time": "02:30",
       "time_zone": "Europe/Berlin",

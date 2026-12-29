@@ -345,6 +345,57 @@ describe('Delete all messages', () => {
 	});
 });
 
+describe('Deleting a shared mailbox', () => {
+	test('asks again with the messages there are now when one came in before the answer', async () => {
+		session.permissions = ['voicemail.view', 'voicemail.edit'];
+		const shared = {
+			...boxFixture.data,
+			id: '9',
+			kind: 'shared',
+			extension_id: null,
+			number: '600',
+			name: 'Support'
+		};
+		let there = 0;
+		const deleted: string[] = [];
+		vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input), 'http://localhost');
+			if (url.pathname === '/api/voicemail/boxes')
+				return json({
+					success: true,
+					data: { items: [{ ...shared, total_messages: 0 }], total: 1, limit: 50, offset: 0 }
+				});
+			if (url.pathname !== '/api/voicemail/boxes/9')
+				return json({ success: false, error: '', code: 'not_found' }, 404);
+			if (init?.method !== 'DELETE') {
+				expect(url.search).toBe('?messages_revision=true');
+				return json({
+					success: true,
+					data: { ...shared, total_messages: there, messages_revision: `with-${there}` }
+				});
+			}
+			const version = (init.headers as Record<string, string>)['If-Match'] ?? '';
+			deleted.push(version);
+			return version === `"with-${there}"`
+				? json({ success: true })
+				: json({ success: false, error: 'changed', code: 'changed_meanwhile' }, 412);
+		});
+		render(DialogHost);
+		render(BoxesPage);
+		await fireEvent.click(await screen.findByRole('button', { name: /600 Support/ }));
+		await fireEvent.click(await screen.findByRole('menuitem', { name: vm.box_delete_menu }));
+		expect(await screen.findByText(/^Delete 600 Support with its 0 messages/)).toBeInTheDocument();
+		there = 1;
+		await fireEvent.click(screen.getByRole('button', { name: vm.box_delete }));
+		expect(
+			await screen.findByText(/changed meanwhile.*Delete 600 Support with its 1 messages/)
+		).toBeInTheDocument();
+		expect(deleted).toEqual(['"with-0"']);
+		await fireEvent.click(screen.getByRole('button', { name: vm.box_delete }));
+		await waitFor(() => expect(deleted).toEqual(['"with-0"', '"with-1"']));
+	});
+});
+
 describe('Player', () => {
 	test('names the player and reports the first play only', async () => {
 		const onplay = vi.fn();

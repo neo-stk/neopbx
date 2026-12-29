@@ -15,7 +15,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
-	import { deleteBox, listBoxes, purgeMessages, type Box } from '#lib/api/voicemail.ts';
+	import { deleteBox, getBoxToDelete, listBoxes, purgeMessages, type Box } from '#lib/api/voicemail.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -136,18 +136,28 @@
 		void loadChoices();
 	}
 
-	async function remove(b: Box) {
-		const ok = await confirm({
-			title: t('voicemail.box_delete_title'),
-			message: t('voicemail.box_delete_confirm', { name: boxLabel(b), count: b.total_messages }),
-			confirmLabel: t('voicemail.box_delete'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
+	/** Asks with the number of messages the box has now, and again when that changed before the answer */
+	async function remove({ id }: Box) {
 		try {
-			await deleteBox(b.id);
-			toast.success(t('voicemail.box_deleted', { name: boxLabel(b) }));
+			for (let changed = false; ; changed = true) {
+				const b = await getBoxToDelete(id);
+				const question = t('voicemail.box_delete_confirm', { name: boxLabel(b), count: b.total_messages });
+				const ok = await confirm({
+					title: t('voicemail.box_delete_title'),
+					message: changed ? `${t('voicemail.box_messages_changed')} ${question}` : question,
+					confirmLabel: t('voicemail.box_delete'),
+					confirmIcon: ICONS.delete,
+					danger: true
+				});
+				if (!ok) break;
+				try {
+					await deleteBox(b);
+					toast.success(t('voicemail.box_deleted', { name: boxLabel(b) }));
+					break;
+				} catch (err) {
+					if (!(err instanceof ApiError && err.code === 'changed_meanwhile')) throw err;
+				}
+			}
 			void load();
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('voicemail.action_failed'));

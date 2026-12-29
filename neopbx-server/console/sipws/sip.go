@@ -20,6 +20,7 @@ var (
 	errHeaderFolded = errors.New("a folded header line")
 	errLineEnd      = errors.New("a header line that does not end in CRLF")
 	errTwice        = errors.New("a message with From, To or Content-Length twice")
+	errContact      = errors.New("a Contact that brings headers of its own")
 	errFrame        = errors.New("a frame that is not one whole message")
 )
 
@@ -68,6 +69,10 @@ func oneMessage(frame []byte) (first string, headers []string, err error) {
 // checkFromBrowser decides whether a message the browser sent may go to
 // Asterisk on the socket of the device whose SIP user is username.
 //
+// A Contact with headers behind a "?" (RFC 3261, 19.1.1) is refused in every
+// message: Asterisk writes them into the INVITEs it sends to that address, where
+// the engine's own headers stand, such as the mark of a call back.
+//
 // Keep-alives (CRLF) and responses pass. A request must be one of methods; a request that is not
 // inside a dialog (its To has no tag) must name the device's user in From,
 // because Asterisk finds the endpoint by that user; and credentials in
@@ -84,6 +89,9 @@ func checkFromBrowser(msg []byte, username string) error {
 	first, headers, err := oneMessage(msg)
 	if err != nil {
 		return err
+	}
+	if bringsHeaders(headers) {
+		return errContact
 	}
 	if strings.HasPrefix(first, "SIP/2.0 ") {
 		return nil
@@ -139,6 +147,23 @@ func checkFromBrowser(msg []byte, username string) error {
 		return errFromUser
 	}
 	return nil
+}
+
+// bringsHeaders reports whether a Contact has a "?", plain or escaped as %3f, which
+// no client of NeoPBX writes there. One on a folded line counts too.
+func bringsHeaders(headers []string) bool {
+	contact := false
+	for _, line := range headers {
+		if line != "" && line[0] != ' ' && line[0] != '\t' {
+			name, _, _ := strings.Cut(line, ":")
+			name = strings.ToLower(strings.TrimSpace(name))
+			contact = name == "contact" || name == "m"
+		}
+		if contact && (strings.Contains(line, "?") || strings.Contains(strings.ToLower(line), "%3f")) {
+			return true
+		}
+	}
+	return false
 }
 
 // addressPart returns the URI of a From or To value without its display

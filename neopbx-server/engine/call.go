@@ -120,6 +120,9 @@ type Leg struct {
 	// hangupLost: Asterisk did not answer a hang-up of the leg, and may still carry
 	// it out (OutboundDial.connect).
 	hangupLost bool
+	// hangupAt is when Asterisk was asked to, or last stood still since: how much
+	// longer it may do so counts from then (hangupReadFor).
+	hangupAt time.Time
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
 	asking bool
@@ -537,6 +540,9 @@ type Call struct {
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
 	adoptFailed  bool
+	// adoptRang is the last one when it says that the call rings: it stands while
+	// the call is connected (connecting).
+	adoptRang string
 	// adoptOn are the channels the last snapshot was written on.
 	adoptOn []asterisk.ChannelID
 	// takingOver is set while the application of an adopted call is made
@@ -1178,6 +1184,9 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		dialVars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
 	}
+	if mark := c.callBackMark(dev); mark != "" {
+		dialVars["PJSIP_HEADER(add,"+CallBackHeader+")"] = mark
+	}
 	for k, v := range vars {
 		dialVars[k] = v
 	}
@@ -1335,7 +1344,7 @@ func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	case errors.Is(err, asterisk.ErrNotFound):
 		l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause}, c.e.now())
 	case unanswered(err):
-		l.hangupLost = true
+		l.hangupLost, l.hangupAt = true, c.e.now()
 	}
 }
 
@@ -2234,7 +2243,7 @@ func (c *Call) snapshot() CallSnapshot {
 		ID: c.ID, State: c.state, From: c.rec.From, To: c.rec.To, Direction: c.rec.Direction,
 		DepartmentID: c.rec.DepartmentID, TrunkID: c.rec.TrunkID, Emergency: c.rec.Emergency, HelpLine: c.helpLine,
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
-		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
+		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), CallsBackDevices: c.callsBackSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
 		Adding: c.addState(), joined: c.joinedParts(),
 	}

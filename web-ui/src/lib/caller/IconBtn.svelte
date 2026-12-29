@@ -52,7 +52,10 @@
 		color: var(--np-ink-2);
 		cursor: pointer;
 	}
-	.np-icon-btn[aria-pressed='true'],
+	/* On by its icon (the filled star), not by a box around it */
+	.np-icon-btn[aria-pressed='true'] {
+		color: var(--np-ink);
+	}
 	.np-icon-btn[aria-expanded='true'] {
 		background: var(--np-hover);
 		color: var(--np-ink);

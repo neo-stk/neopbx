@@ -122,8 +122,10 @@ func (h *handlers) remove(r *http.Request, run *recording.Removal, row recording
 
 // deleteMany answers POST /api/recordings/delete: the recordings ids
 // names, or those the filters match that the person may delete. Filters
-// need to, the moment the person looked: a recording made after it was
-// never confirmed and stays. dry_run counts and deletes nothing.
+// need to, the moment the person looked: a recording that started after it,
+// or whose call ended after it, stays. dry_run deletes nothing and names the
+// matches. Only a delete by these ids is exact: the same filters also match a
+// recording that was still being saved at the dry run and is finished by now.
 func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs         []string    `json:"ids"`
@@ -188,8 +190,24 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 		// Only what may go is matched, so the count is the one to confirm
 		cond, args := authn.Grants(r).Scope("recording.delete").SQL("r.department_id")
-		f.Also = "(" + cond + ") AND r.state IN (?, ?)"
-		f.AlsoArgs = append(args, recording.StateReady, recording.StateFailed)
+		// A call that is known to have ended after to was not there to see
+		// either. When a recording was finished is not kept, so one that was
+		// being saved at to matches now (the ids of a dry run do not have it)
+		f.Also = "(" + cond + ") AND r.state IN (?, ?) AND (r.ended_at IS NULL OR r.ended_at < ?)"
+		f.AlsoArgs = append(args, recording.StateReady, recording.StateFailed, store.TimeValue(in.To.Time))
+		if in.DryRun {
+			ids, err := recording.MatchingIDs(ctx, h.d.Store, f)
+			if err != nil {
+				routeutil.Internal(w, r, "preview recordings", err)
+				return
+			}
+			for _, id := range ids {
+				out.Items = append(out.Items, bulkItem{id, resultPending})
+			}
+			out.Matched, out.Remaining = len(ids), len(ids)
+			kit.OK(w, r, out)
+			return
+		}
 		var err error
 		if rows, out.Matched, err = recording.List(ctx, h.d.Store, f); err != nil {
 			routeutil.Internal(w, r, "list recordings", err)
@@ -197,10 +215,7 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.DryRun {
-		out.Remaining = out.Matched
-		if !filters {
-			out.Remaining = len(rows)
-		}
+		out.Remaining = len(rows)
 		kit.OK(w, r, out)
 		return
 	}

@@ -85,8 +85,11 @@ abstract interface class CallPeerConnection {
   Future<void> attachLocalTrack(LocalAudioTrack? track);
 
   /// Creates an SDP offer with Opus first, then G.711, sets it locally and
-  /// waits for non-trickle ICE candidate gathering.
-  Future<String> createOffer({bool iceRestart = false});
+  /// waits for non-trickle ICE candidate gathering, [until] at the longest.
+  Future<String> createOffer({
+    bool iceRestart = false,
+    Future<void>? until,
+  });
 
   /// Applies a remote SDP offer to this peer connection.
   Future<void> setRemoteOffer(String sdp);

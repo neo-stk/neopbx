@@ -24,6 +24,16 @@ final faxRepositoryProvider = Provider<FaxRepository?>((ref) {
   return ServerFaxRepository(connection);
 });
 
+/// The faxes to show: none while [faxControllerProvider] still has those of the
+/// phone system that was on screen before.
+final faxListProvider = Provider<AsyncValue<FaxState>>((ref) {
+  final faxes = ref.watch(faxControllerProvider);
+  final system = ref.watch(_faxSystemProvider);
+  final of = faxes.value?.system;
+  if (of == null || of == system) return faxes;
+  return faxes.hasError && !faxes.isLoading ? AsyncError(faxes.error!, faxes.stackTrace!) : const AsyncLoading();
+});
+
 /// The time the fax list's dates are seen from (tests fix it).
 final faxClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -104,6 +114,7 @@ class FaxUnreadCount extends Notifier<int> {
 @immutable
 class FaxState {
   const FaxState({
+    this.system,
     this.boxes = const [],
     this.boxId,
     this.query = '',
@@ -111,6 +122,9 @@ class FaxState {
     this.total = 0,
     this.loadingMore = false,
   });
+
+  /// The phone system they are of.
+  final String? system;
 
   /// The boxes the person reads.
   final List<FaxBoxInfo> boxes;
@@ -144,6 +158,7 @@ class FaxState {
     int? total,
     bool? loadingMore,
   }) => FaxState(
+    system: system,
     boxes: boxes ?? this.boxes,
     boxId: boxId == null ? this.boxId : boxId(),
     query: query ?? this.query,
@@ -188,6 +203,7 @@ class FaxController extends AsyncNotifier<FaxState> {
 
   @override
   Future<FaxState> build() async {
+    final system = ref.watch(_faxSystemProvider);
     final repo = await faxRepositoryOnceConnected(ref);
     if (repo == null) return const FaxState();
     ref.listen(faxLiveChangesProvider, (_, next) {
@@ -203,7 +219,7 @@ class FaxController extends AsyncNotifier<FaxState> {
     final boxes = await repo.myBoxes();
     final page = await repo.list(limit: pageSize);
     if (gen != _gen) return state.value ?? const FaxState();
-    return FaxState(boxes: boxes, items: page.items, total: page.total);
+    return FaxState(system: system, boxes: boxes, items: page.items, total: page.total);
   }
 
   /// Loads again after an error, over a new connection when none could be made.

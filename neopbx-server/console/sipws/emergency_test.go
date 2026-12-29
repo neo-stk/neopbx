@@ -284,6 +284,13 @@ func TestASocketFromABlockedAddressIsThereForAnEmergencyCall(t *testing.T) {
 			return strings.HasPrefix(m, "SIP/2.0 480 ") && strings.Contains(m, "Call-ID: rings\r\n")
 		})
 	})
+	// The engine knows that a call may be the call back, also for a device that
+	// placed no emergency call
+	marked := strings.Replace(rings, "Call-ID: ", engine.CallBackHeader+": "+engine.CallBackRings+"\r\nCall-ID: ", 1)
+	toBrowser(t, r, marked)
+	if got := next(t, c); got != marked {
+		t.Errorf("for a call back to another device of the person the browser got %q", got)
+	}
 	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {}})
 	toBrowser(t, r, rings)
 	if got := next(t, c); got != rings {

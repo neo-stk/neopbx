@@ -552,7 +552,7 @@ test.describe('the sender', () => {
 		if (sendable > 1) await expect(sender.getByLabel('From')).toHaveValue(/.+/);
 		else await expect(sender.getByLabel('From')).toHaveCount(0);
 		await sender.getByLabel('To').fill('Fern');
-		await sender.getByRole('button', { name: /Fernhill Supplies/ }).click();
+		await sender.getByRole('button', { name: /Fernhill Supplies.*Fax/ }).click();
 		await sender.locator('input[type=file]').setInputFiles([
 			{ name: 'first.png', mimeType: 'image/png', buffer: PNG },
 			{ name: 'second.png', mimeType: 'image/png', buffer: PNG }

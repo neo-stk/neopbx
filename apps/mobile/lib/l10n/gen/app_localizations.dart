@@ -625,6 +625,12 @@ abstract class AppLocalizations {
   /// **'Works once the call is answered'**
   String get callKeyOffUntilAnswered;
 
+  /// Product key mobile.call.key_unconfirmed
+  ///
+  /// In en, this message translates to:
+  /// **'Your keypad entry may not have gone through.'**
+  String get callKeyUnconfirmed;
+
   /// Product key mobile.call.mic_changed
   ///
   /// In en, this message translates to:

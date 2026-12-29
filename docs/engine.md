@@ -515,7 +515,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
   kept for the takeover that follows, also when Asterisk does not tell it again, until another client had
   the application. A caller without a
   line whose snapshot nobody could read waits for it, since only the snapshot tells whether lines are
-  left to try. The doubt outlives a reconnect, also one after another client had the application; then
+  left to try. When one more channel turns out to be the call's, the takeover is tried again at once with
+  that one too. The doubt outlives a reconnect, also one after another client had the application; then
   nothing but the call in doubt is taken over or ended.
 - An Asterisk that stands still holds the takeover up only briefly: after two commands in a row that
   ran out, each further one of that look gets a twentieth of the command timeout (at least 50 ms)
@@ -528,7 +529,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
-  up. When the bridge cannot be read, both sides are added again, and a refusal does not end the
+  up. When Asterisk does not tell on which line a paired channel is, it is asked every 3 seconds, also while the
+  caller talks, and the call counts on that line from then on (`Call.learnLine`). When the bridge cannot be read, both sides are added again, and a refusal does not end the
   call. Two marked channels that talk in their call's bridge but cannot be paired stay up without
   the engine; it asks every 3 seconds, beside the loop, and ends the one that is left once the other
   hung up. While Asterisk does not tell about that bridge, two marked channels of the application count
@@ -564,6 +566,17 @@ nobody told about, or, while the two are being connected, as a channel that has 
 other side hangs up, the call ends. The engine asks for the channel every 3 seconds,
 beside the loop, until Asterisk has told for half a minute (`hangupReadFor`) that it is there. From then on the
 end of the line ends the call as always.
+
+The same holds after a restart. The call's snapshot says of the line since when its hang-up is out (`hangup_at`,
+moved on while Asterisk stands still), from the moment Asterisk is asked until that half minute is over, and keeps
+the dial's place while the caller talks on the line. The next server goes on with that time, also after several
+restarts, but watches a line that is still there for 10 seconds at least (`hangupWatchFor`). It builds the dial from
+the place only when the line goes (`Engine.dialAgainAt`). When the line was gone as the server started, nobody saw
+why: if the server began within the half minute, the call goes on with its next hop too, as long as the caller is
+there (`Engine.lineCut`, `adoptSnapshot.afterLineCut`), however late Asterisk tells the state. So it does when the
+line goes just as the server takes the call over (`whyLineLeft`). A recording of the talk ends there. Else, also with
+a time that is missing or still to come, a line that is gone ends the call as any other. A server that does not know
+the time takes the call over as it always did, and the end of the line ends the call.
 
 The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at

@@ -24,7 +24,6 @@
 	import { whenText } from './when.ts';
 
 	interface Props {
-		title: string;
 		numbers: readonly string[];
 		extensionId: string;
 		calls: readonly HistoryRow[];
@@ -32,7 +31,7 @@
 		without?: string;
 	}
 
-	let { title, numbers, extensionId, calls, without = '' }: Props = $props();
+	let { numbers, extensionId, calls, without = '' }: Props = $props();
 
 	const PAGE = 20;
 	let items = $state.raw<HistoryEvent[]>([]);
@@ -127,10 +126,9 @@
 					return e.failed ? t('caller.person.you_called_none') : t('caller.person.you_called', { time });
 				if (e.failed)
 					return e.line ? t('caller.recent.line_missed_on', { line: e.line }) : t('webcaller.push.missed');
-				return joinParts([
-					t('caller.person.called_you', { time }),
-					...(e.line ? [t('caller.recent.line_incoming_on', { line: e.line })] : [])
-				]);
+				return e.line
+					? t('caller.person.called_you_on', { line: e.line, time })
+					: t('caller.person.called_you', { time });
 		}
 	}
 
@@ -179,7 +177,7 @@
 {/snippet}
 
 {#if phase !== 'ready' || shown.length}
-	<h3 class="title">{title}</h3>
+	<h3 class="title">{t('caller.person.recent')}</h3>
 {/if}
 {#if phase === 'loading'}
 	<ListState state="loading" />

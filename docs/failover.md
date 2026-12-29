@@ -36,8 +36,14 @@ check the manifest, the version, every checksum, the passphrase and the database
 in its backup folder and deletes the one before. A file whose manifest is another backup's than its
 name says is refused. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
 (20 GiB), and a larger one is not fetched: the sync fails and its error names the setting. Set it
-higher on the standby when the active server's backups are larger. While the
-server is a standby, its target cannot be deleted (409 `backup_target_used_by_standby`).
+higher on the standby when the active server's backups are larger.
+
+The backup counts for the source it came from: the active server's address, the target, and the
+place that target points at. When one of them changes, or the role, the standby drops the backup and
+the failed health checks, syncs at once, and does not take over until it has checked a backup of the
+new source. That one replaces the old one in the backup folder. While the server takes over, the
+settings cannot be changed (409 `standby_busy`). While the server is a standby, its target cannot be
+deleted (409 `backup_target_used_by_standby`).
 
 The database also holds which devices stay reachable for the call back after an emergency call
 ([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)), sealed with

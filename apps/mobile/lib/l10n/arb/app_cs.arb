@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Bude fungovat, až se hovor obnoví",
   "callKeyOffTwoCalls": "Funguje s jedním hovorem: nejprve druhý spojte nebo ukončete",
   "callKeyOffUntilAnswered": "Funguje, jakmile je hovor přijat",
+  "callKeyUnconfirmed": "Zadání z číselníku se možná nepřeneslo.",
   "callMicChanged": "Mikrofon změněn na {name}",
   "callMicChangedUnnamed": "Mikrofon změněn na výchozí mikrofon počítače",
   "callMicMissing": "Mikrofon je vypnutý: druhá strana vás neslyší.",

@@ -140,7 +140,10 @@ log. An INVITE to one of the section's numbers goes on to the check of its passw
 up keeps its ACK, BYE, hold and keys. REFER and `Replaces` are refused, since they lead to another call.
 `security.Part` writes the same networks and the same exceptions as for the ACL, at most 100000 together,
 and `astconf` the numbers: every whole form of an emergency number of the server's countries, also behind
-an outside line, and the codes that may stand before one.
+an outside line with up to two codes that hide or show the number behind it, and the codes that may stand
+before one. With so many countries and outside lines that the list would get longer than 200,000 numbers,
+it has one code behind a line. Asterisk reads a list of 191,000 in about a quarter of a second and needs
+about 50 MB for it.
 
 That list is for the whole server. Whether a number is an emergency number **for the phone that calls**
 the call engine decides: the dial plan hands it the address a call came from, and from a blocked one it
@@ -151,13 +154,22 @@ engine the failsafe takes emergency numbers only, as always.
 **The web caller and the apps** reach Asterisk through the server. At an address an admin or a feed
 blocked, whoever is signed in gets what the call needs and nothing else: the page `/phone` with its files,
 its start (`/api/console/bootstrap`, `/api/console/strings`, `/api/webcaller/me`), the SIP login
-(`/api/webcaller/credentials`, `/api/app/sip-credentials`), the app's renewal of its sign-in
+(`/api/webcaller/credentials`, `/api/app/sip-credentials`), the relay the sound may need
+(`/api/media/ice-servers`), the emergency numbers and whether a dialled string is one
+(`/api/emergency/numbers`, `/api/emergency/check`), the app's renewal of its sign-in
 (`/api/app/refresh`) and the SIP socket (`callsEmergency` in `console/routes/security`). The socket carries
 the registration and calls, which the engine checks as above, and no other request, also no call with
 `Replaces`. What counts is the address the client sent the call from, even when it is gone or back from
 somewhere else by the time the engine asks. When nobody knows that address, only an emergency call goes on.
-Other people's calls don't ring there; the emergency service that calls back does. Nobody can sign in from
-there. After failed sign-ins or failed SIP requests the web caller and the apps go on as
+Other people's calls don't ring there; the emergency service that calls back does, on every device of the
+person who called: the engine marks such an INVITE with `X-NeoPBX-Callback`. The socket takes no `Contact`
+with headers in its URI, since Asterisk writes those into the INVITEs it sends there.
+
+A phone app that sleeps there is woken for that call and takes it: it reads the call with the handle of its
+wake (`/api/me/devices/{id}/push/pending`) and answers it (`/api/me/calls/{id}/answer`) from the sign-in that
+was woken (`mobilepush/callback.go`). Any other call that wakes it can be neither read nor answered there.
+
+Nobody can sign in from there. After failed sign-ins or failed SIP requests the web caller and the apps go on as
 [above](#the-address-list).
 
 **Who holds the list.** `pbx/blocks.go` moves it so that somebody always does:

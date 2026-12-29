@@ -79,7 +79,10 @@ func (h *handlers) standbyAnswer(ctx context.Context) (Standby, error) {
 	if v, ok, err := h.d.Store.GetConfig(ctx, failover.PassphraseKey); err == nil && ok && v != "" {
 		out.PassphraseSet = true
 	}
-	st := h.standby.State()
+	st, err := h.standby.Current(ctx)
+	if err != nil {
+		return Standby{}, err
+	}
 	out.State = StandbyState{BackupID: st.BackupID, BackupVersion: st.BackupVersion, SyncError: st.SyncError, Active: st.Active,
 		Failures: st.Failures, BackupCreatedAt: routeutil.TimeOrNil(st.BackupCreatedAt), SyncedAt: routeutil.TimeOrNil(st.SyncedAt),
 		ProbedAt: routeutil.TimeOrNil(st.ProbedAt), TookOverAt: routeutil.TimeOrNil(st.TookOverAt)}
@@ -169,10 +172,7 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 		}
 		sealed = &v
 	}
-	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := failover.Save(ctx, tx, s, time.Now()); err != nil {
-			return err
-		}
+	err = h.standby.Change(ctx, s, func(tx *store.Tx) error {
 		if sealed != nil {
 			if err := setConfig(ctx, tx, failover.PassphraseKey, *sealed); err != nil {
 				return err
@@ -182,6 +182,10 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 			Details: map[string]any{"role": s.Role, "active_url": s.ActiveURL, "auto_take_over": s.AutoTakeOver,
 				"passphrase_changed": sealed != nil}})
 	})
+	if errors.Is(err, failover.ErrBusy) {
+		h.standbyFail(w, r, err)
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "standby", err)
 		return
@@ -237,7 +241,7 @@ func (h *handlers) syncStandby(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) takeOver(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	st := h.standby.State()
+	st, _ := h.standby.Current(ctx)
 	// A takeover that goes through restores the active server's backup
 	// at the restart, which replaces this database: the restore carries
 	// the takeover, and the start writes its entry into the restored

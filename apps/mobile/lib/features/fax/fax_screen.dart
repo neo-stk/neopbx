@@ -50,7 +50,7 @@ class _FaxScreenState extends ConsumerState<FaxScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.neo;
-    final async = ref.watch(faxControllerProvider);
+    final async = ref.watch(faxListProvider);
     final controller = ref.read(faxControllerProvider.notifier);
 
     if (async.isLoading && !async.hasValue) {

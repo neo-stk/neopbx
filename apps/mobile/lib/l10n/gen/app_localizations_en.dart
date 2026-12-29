@@ -289,6 +289,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Works once the call is answered';
 
   @override
+  String get callKeyUnconfirmed => 'Your keypad entry may not have gone through.';
+
+  @override
   String callMicChanged(String name) {
     return 'Microphone changed to $name';
   }
