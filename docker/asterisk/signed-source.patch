@@ -1,0 +1,130 @@
+A phone or browser that changes its network during a call is heard again, however long it sent
+nothing (#3314). For Asterisk 24.0.0, res_rtp_asterisk.c.
+On a call with ICE and DTLS-SRTP the signature of a packet says whose it is. There strict RTP
+follows the other side to its new address once a packet from there passed its signature check. Until
+then nothing changes. A stream's first address is learned as before, and bundled streams use the keys
+of their transport. On every encrypted call a packet counts once. Calls without DTLS-SRTP, among them
+all phones and lines with plain RTP or with keys in the SDP, keep strict RTP as it is. Where Asterisk
+sends to is ICE's choice and does not follow this address.
+Applies to the pristine release on its own.
+
+--- a/res/res_rtp_asterisk.c
++++ b/res/res_rtp_asterisk.c
+@@ -6875,8 +6875,10 @@
+ #endif
+ 
+ 	/* If this is encrypted then decrypt the payload */
+-	if ((*rtcpheader & 0xC0) && res_srtp && srtp && res_srtp->unprotect(
+-		    srtp, rtcpheader, &len, 1 | (srtp_replay_protection << 1)) < 0) {
++	if ((*rtcpheader & 0xC0) && res_srtp && srtp && (res_srtp->unprotect(
++		    srtp, rtcpheader, &len, 1 | (srtp_replay_protection << 1)) < 0
++		/* A packet counts once */
++		|| len == (int) size)) {
+ 	   return &ast_null_frame;
+ 	}
+ 
+@@ -7987,8 +7989,10 @@
+ 	struct frame_list frames;
+ 
+ 	/* If this payload is encrypted then decrypt it using the given SRTP instance */
+-	if ((*read_area & 0xC0) && res_srtp && srtp && res_srtp->unprotect(
+-		    srtp, read_area, &res, 0 | (srtp_replay_protection << 1)) < 0) {
++	if ((*read_area & 0xC0) && res_srtp && srtp && (res_srtp->unprotect(
++		    srtp, read_area, &res, 0 | (srtp_replay_protection << 1)) < 0
++		/* A packet counts once */
++		|| res == length)) {
+ 		return &ast_null_frame;
+ 	}
+ 
+@@ -8412,10 +8416,48 @@
+ 
+ #endif
+ 
++/*!
++ * \internal
++ * \brief Whether the packets of a transport carry the signature of the other side
++ *
++ * The keys come from the DTLS handshake of this very call, so a signature says whose packet it
++ * is. With ICE the address changes whenever the network of a phone does.
++ *
++ * \param transport The RTP session that owns the socket, not one bundled into it
++ * \param srtp The SRTP session of the transport
++ */
++static int rtp_source_is_signed(const struct ast_rtp *transport, const struct ast_srtp *srtp)
++{
++#if defined(HAVE_PJPROJECT) && defined(HAVE_OPENSSL) && (OPENSSL_VERSION_NUMBER >= 0x10001000L) && !defined(OPENSSL_NO_SRTP)
++	return res_srtp && srtp && transport->ice && transport->dtls.ssl
++		&& transport->dtls.connection == AST_RTP_DTLS_CONNECTION_EXISTING;
++#else
++	return 0;
++#endif
++}
++
++/*!
++ * \internal
++ * \brief Decrypt a packet if it passes the check of its signature, for which it counts once
++ *
++ * A packet that passed has lost its signature, so it is shorter. The session is never made anew
++ * for this check (flag 2).
++ *
++ * \return The length of the decrypted packet, or 0
++ */
++static int rtp_decrypt_signed(struct ast_srtp *srtp, unsigned char *packet, int length)
++{
++	int left = length;
++
++	return res_srtp->unprotect(srtp, packet, &left, 0 | (1 << 1)) > 0 && left < length ? left : 0;
++}
++
+ /*! \pre instance is locked */
+ static struct ast_frame *ast_rtp_read(struct ast_rtp_instance *instance, int rtcp)
+ {
+ 	struct ast_rtp *rtp = ast_rtp_instance_get_data(instance);
++	struct ast_rtp *transport = rtp;
++	enum strict_rtp_state strict_rtp_state;
+ 	struct ast_srtp *srtp;
+ 	RAII_VAR(struct ast_rtp_instance *, child, NULL, rtp_instance_unlock);
+ 	struct ast_sockaddr addr;
+@@ -8533,8 +8575,41 @@
+ 		child = NULL;
+ 	}
+ 
++	strict_rtp_state = rtp->strict_rtp_state;
++	if (strict_rtp_state != STRICT_RTP_OPEN && !ast_sockaddr_isnull(&rtp->strict_rtp_address)
++		&& rtp_source_is_signed(transport, srtp)) {
++		/*
++		 * The signature says whose packet it is, so nothing has to be learned from its address,
++		 * and there is no time after which it is too late: a muted phone that changes its network
++		 * sends nothing until long after. A packet from another address than the last is checked
++		 * first, and changes nothing until it has passed. A stream without an address yet learns
++		 * its first one below.
++		 */
++		if (ast_sockaddr_cmp(&rtp->strict_rtp_address, &addr)) {
++			int decrypted = rtp_decrypt_signed(srtp, read_area, res);
++
++			if (!decrypted) {
++				ast_debug_rtp(1, "(%p) RTP %p -- Received packet from %s, dropping it: it did not pass the signature check.\n",
++					instance, rtp, ast_sockaddr_stringify(&addr));
++				return &ast_null_frame;
++			}
++			ast_debug_rtp(1, "(%p) RTP %p -- Strict RTP switching to %s, which sent a signed packet\n",
++				instance, rtp, ast_sockaddr_stringify(&addr));
++			ast_sockaddr_copy(&rtp->strict_rtp_address, &addr);
++			rtp->strict_rtp_state = STRICT_RTP_CLOSED;
++			if (rtp->recv_buffer) {
++				/* The buffer takes encrypted packets only: go on with the next one */
++				return &ast_null_frame;
++			}
++			/* Played as it is now */
++			res = decrypted;
++			srtp = NULL;
++		}
++		strict_rtp_state = STRICT_RTP_OPEN;
++	}
++
+ 	/* If strict RTP protection is enabled see if we need to learn the remote address or if we need to drop the packet */
+-	switch (rtp->strict_rtp_state) {
++	switch (strict_rtp_state) {
+ 	case STRICT_RTP_LEARN:
+ 		/*
+ 		 * Scenario setup:

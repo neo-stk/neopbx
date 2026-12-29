@@ -3,6 +3,14 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Web callers and apps are heard after a change of the network
+
+Somebody who changes their network during a call while muted, for example from Wi-Fi to mobile data, is heard again when
+they turn the microphone back on. This starts once this version's Asterisk runs. With Docker and Kubernetes it comes with
+the update. An update from the console doesn't bring it to a native install: run
+`sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment, because calls end then. Until then **Hold** and
+**Resume** in the apps brings the sound back.
+
 ## Only an owner changes the mail server and where sign-ins go
 
 System administrators still see these settings, but only an owner changes them: the mail server, the console address, the
