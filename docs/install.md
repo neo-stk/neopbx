@@ -594,8 +594,14 @@ sudo bash /opt/neopbx/neopbx-docker.sh restore FILE --passphrase-file /root/neop
 
 `backup` makes a backup while NeoPBX runs, into `data/neopbx/backups` or the folder `NEOPBX_BACKUP_DIR` names, with `.env` when it has a
 passphrase. `restore` stops the server, restores FILE (after a safety backup) and starts it again;
-Asterisk keeps running. Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
-that copies them to a folder, an SFTP server or S3 storage. [backup.md](backup.md) describes what a
+Asterisk keeps running. Without a passphrase the backup holds no keys and only restores on this server, or with this
+server's secret. To be able to start over on a new machine, make one with a passphrase, copy it off this one and keep
+the passphrase apart from it.
+
+Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
+that copies them to a folder, an SFTP server or S3 storage. A system admin may make backups there (`backup.run`).
+Setting a passphrase, downloading a backup with keys, setting up targets, uploading and restoring take
+`backup.restore`, which only the owner has by default. [backup.md](backup.md) describes what a
 backup holds, the passphrase and the rules of a restore.
 
 ## Uninstall
@@ -817,10 +823,10 @@ settings the file lacks, checks the folders and:
 
 1. The server, when its binary changed (`--force`: also when not): it checks that the disk has room
    for a copy of the SQLite database, writes the new binary and a copy of the one that runs beside
-   it, stops the server, renames both into place (the one before stays as `neopbx-server.prev`), and
-   starts it. Without room in `/opt` the server is not stopped, and when a later step fails before
-   the start, the server before runs again. The new server works on a copy of the
-   database until it is healthy, and then keeps the one from before in
+   it, stops the server, renames both into place (the one before stays as `neopbx-server.prev`;
+   `--force` with the same binary leaves that one alone), and starts it. Without room in `/opt` the
+   server is not stopped, and when a later step fails before the start, the server before runs again.
+   The new server works on a copy of the database until it is healthy, and then keeps the one from before in
    `/var/lib/neopbx/before-update` ([updates.md](updates.md#the-database-at-an-update)). When the server does not
    answer `GET /api/health` within `--timeout` (240 seconds), or systemd restarted it three
    times, it rolls back: the binary before goes back, with the database from before the update, the server starts
@@ -876,12 +882,18 @@ anyway.
 sudo NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server backup --passphrase-file /root/neopbx-passphrase --out /root
 ```
 
-The server keeps running. The backup holds the database (SQLite or PostgreSQL), the recordings,
-voicemail, uploaded prompts and music, and with a passphrase also the server's keys and settings.
+The server keeps running. The backup holds the database (SQLite or PostgreSQL), Asterisk's `custom/` folder, the
+recordings of calls and meetings, voicemail, faxes, chat files, uploaded prompts and music, and with a passphrase also
+the server's keys and settings.
 Without one it only restores on the same server, or with the old server's secret. With PostgreSQL
 the machine needs `pg_dump`, at least as new as the database server
 ([backup.md](backup.md#postgresql)). Copy the file to another machine and keep the passphrase
-apart from it. Backups by a schedule and to a target are under Admin › Settings › Backup and updates.
+apart from it. Backups by a schedule and to a target are under Admin › Settings › Backup and updates; who may do what
+there is the same as [in the Docker install](#backup).
+
+A copy of the folders is no replacement: the data lies in several of them
+([Where everything lives](#where-everything-lives)), not in `/var/lib/neopbx` alone, a copy of an SQLite database that
+is in use can be damaged, and with PostgreSQL the database is in none of them.
 
 To move to a new machine, install NeoPBX there, copy the file and the passphrase to it, then:
 

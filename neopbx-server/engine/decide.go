@@ -106,6 +106,14 @@ type TrunkChoice struct {
 	added, transferred, helpLine bool
 	// last marks the last hop of an emergency call (DialTrunk).
 	last bool
+	// waited marks a hop of an emergency call that has its turn again after the short
+	// first round, with its whole ring time (OutboundDial.owe); silent says that it was
+	// dialled in that round and said nothing, not that Asterisk refused it, and turn is
+	// its place in the route. rang says that it rang when it was left. byAddress dials the server's address, which Asterisk does
+	// not refuse for a check without an answer, and atLast says that this is the call's
+	// last resort for the hop.
+	waited, silent, rang, byAddress, atLast bool
+	turn                                    int
 }
 
 // Decision is what happens to a number one extension dials.
@@ -222,7 +230,7 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		return d, nil
 	}
 	dest, err := dir.ResolveNumber(ctx, d.Dialled)
-	if dev.Only != "" && (err == nil && dest.Kind != dev.Only || errors.Is(err, ErrUnknown)) {
+	if (dev.Only != "" || own && u.EmergencyOnly) && (err == nil && dest.Kind != dev.Only || errors.Is(err, ErrUnknown)) {
 		d.Kind, d.Number = DecideBarred, d.Dialled
 		return d, nil
 	}

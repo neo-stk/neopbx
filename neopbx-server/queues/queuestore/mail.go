@@ -13,6 +13,7 @@ import (
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // DigestEvery is how often the callers who waited past the SLA or hung up
@@ -125,7 +126,7 @@ func (ms *MailSender) language(r supervisor) string {
 func (ms *MailSender) render(r supervisor, x Queue, m mailOne, base string) (pbxmail.Mail, error) {
 	lang := ms.language(r)
 	t := func(key string, vars i18n.Vars) string { return ms.I18n.T(lang, key, vars) }
-	zone := time.UTC
+	zone := serverzone.Location()
 	if r.zone != "" {
 		if z, err := time.LoadLocation(r.zone); err == nil {
 			zone = z

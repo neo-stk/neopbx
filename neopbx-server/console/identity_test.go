@@ -292,6 +292,36 @@ func TestProviderAccountRulesLinkByEmailRefuseCollisionsAndWithoutProvisioning(t
 	})
 }
 
+// The stored client secret stays with the provider it was saved for: another
+// issuer or token address brings its own, or nothing changes.
+func TestTheClientSecretIsSavedForItsProviderOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"token_url": "https://login.fernhill-it.example/token"})
+		save := func(in map[string]any) answer { return owner.do("PATCH", "/api/settings/oidc/providers/"+id, in) }
+		for name, in := range map[string]map[string]any{
+			"token address":            {"token_url": "https://login.elsewhere.example/token"},
+			"token address taken away": {"token_url": ""},
+			"issuer":                   {"issuer_url": "https://login.elsewhere.example"},
+		} {
+			if a := save(in); a.status != 400 || a.code() != "client_secret_required" {
+				t.Errorf("another %s: %d %s", name, a.status, a.raw)
+			}
+		}
+		v := owner.do("GET", "/api/settings/oidc/providers/"+id, nil).want(t, 200, "provider").data()
+		if v["token_url"] != "https://login.fernhill-it.example/token" || v["issuer_url"] != p.URL {
+			t.Errorf("the provider after the refusals: %v", v)
+		}
+		save(map[string]any{"name": "Fernhill SSO", "issuer_url": p.URL, "token_url": "https://login.fernhill-it.example/token"}).want(t, 200, "the same addresses")
+		save(map[string]any{"token_url": "https://login.elsewhere.example/token", "client_secret": "another-one"}).want(t, 200, "with its secret")
+		save(map[string]any{"client_secret": ""}).want(t, 200, "no secret")
+		save(map[string]any{"token_url": ""}).want(t, 200, "nothing stored")
+	})
+}
+
 func TestProviderSecretIsSealedWriteOnlyAndNotInTheAuditLog(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -367,8 +397,8 @@ func TestProviderSettingsCheckPermissionsAndSystemRoleRules(t *testing.T) {
 		}
 		created := map[string]any{"name": "Second Login", "issuer_url": p.URL, "client_id": p.ClientID, "allowed_networks": []string{"127.0.0.1"},
 			"group_map": rules}
-		if a := sina.do("POST", "/api/settings/oidc/providers", created); a.status != 403 || a.code() != "only_owner_assigns" {
-			t.Errorf("a system admin adds a provider that maps a system role: %d %s", a.status, a.raw)
+		if a := sina.do("POST", "/api/settings/oidc/providers", created); a.status != 403 || a.code() != "owner_only_setting" {
+			t.Errorf("a system admin adds a provider: %d %s", a.status, a.raw)
 		}
 		owner.do("PATCH", "/api/settings/oidc/providers/"+id, map[string]any{"group_map": rules}).want(t, 200, "the owner maps it")
 		// The system admin may still change other things, and keeps the rule
@@ -1001,5 +1031,83 @@ func TestProviderSignInRedirectsStayUnderTheConsolesBasePath(t *testing.T) {
 		if u == nil || u.Query().Get("post_logout_redirect_uri") != "http://example.com/pbx/login" {
 			t.Errorf("sign-out address: %v", out)
 		}
+	})
+}
+
+// A token without the groups claim means no groups, but where the signed token
+// says that there are too many, or a provider that sends them granted less than
+// it was asked for, a sign-in changes no roles.
+func TestRolesFollowTheGroupsOnlyWhenTheProviderNamesThem(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"scopes": "openid profile email groups"})
+		ip := 0
+		signIn := func(edit func(*fakeoidc.Person)) (role string, signedIn bool) {
+			t.Helper()
+			who := ben
+			who.Groups = []string{"phone-managers"}
+			if edit != nil {
+				edit(&who)
+			}
+			ip++
+			c := s.client(fmt.Sprintf("192.0.2.%d", 100+ip))
+			providerSignIn(t, c, p, id, who)
+			err := db.QueryRow(t.Context(), `SELECT m.role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE a.username = ?`, ben.Username).Scan(&role)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return role, c.do("GET", "/api/me", nil).status == 200
+		}
+		want := func(what, role string, in bool, edit func(*fakeoidc.Person)) {
+			t.Helper()
+			if got, signedIn := signIn(edit); got != role || signedIn != in {
+				t.Errorf("%s: %s, signed in %v; want %s, %v", what, got, signedIn, role, in)
+			}
+		}
+		none := func(who *fakeoidc.Person) { who.NoGroups = true }
+
+		// Nobody knows yet whether this provider sends groups at all
+		p.Granted = "openid profile email"
+		want("a provider that never sent groups", "user", true, none)
+		p.Granted = ""
+		want("the groups", "manager", true, nil)
+		for range 2 {
+			want("too many groups", "manager", true, func(who *fakeoidc.Person) { who.ManyGroups = true })
+		}
+		if n := auditCount(t, db, "account.roles_kept"); n != 1 {
+			t.Errorf("%d entries about roles that stayed", n)
+		}
+		p.Granted = "openid profile email"
+		want("less granted, no groups", "manager", false, none)
+		want("less granted, but the groups", "manager", true, nil)
+		p.Granted = ""
+		want("nothing said of what was granted, no groups", "manager", false, none)
+		p.Granted = "groups email openid profile"
+		want("all granted, no groups", "user", true, none)
+		p.Granted = "openid profile email"
+		want("less granted, and nothing to change", "user", true, none)
+		// Nor does somebody new get an account
+		for _, granted := range []string{"openid profile email", ""} {
+			p.Granted = granted
+			lea := fakeoidc.Person{Subject: "sub-lea", Username: "lea", Name: "Lea Brandt", NoGroups: true}
+			c := s.client("192.0.2.99")
+			providerSignIn(t, c, p, id, lea)
+			var n int
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM accounts WHERE username = 'lea'`).Scan(&n); err != nil || n != 0 || c.do("GET", "/api/me", nil).status == 200 {
+				t.Errorf("somebody new with %q granted: %d accounts %v", granted, n, err)
+			}
+		}
+		p.Granted = ""
+		want("the groups again", "manager", true, nil)
+		want("an empty list", "user", true, func(who *fakeoidc.Person) { who.Groups = []string{} })
+
+		// Another set of scopes: what the provider sends has to be seen anew
+		want("the groups once more", "manager", true, nil)
+		owner.do("PATCH", "/api/settings/oidc/providers/"+id, map[string]any{"scopes": "openid profile email groups phone"}).want(t, 200, "scopes")
+		p.Granted = "openid profile email"
+		want("after a change of the scopes", "user", true, none)
 	})
 }

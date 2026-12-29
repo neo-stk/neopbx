@@ -19,6 +19,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -79,6 +80,8 @@ type stack struct {
 	noSockets atomic.Bool        // the WebSocket gets nowhere
 	grace     time.Duration
 	check     func(context.Context, []string)
+	called    calledLine
+	broken    atomic.Bool // passwords cannot be opened
 }
 
 func newStack(t *testing.T, quic bool) *stack {
@@ -109,7 +112,7 @@ func (st *stack) start(t *testing.T, addr string, udp int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := New(Options{Grace: st.grace, Ports: row, Check: st.check, DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
+	svc := New(Options{Secrets: plainSecrets{broken: &st.broken}, LineCalled: st.called.note, Grace: st.grace, Ports: row, Check: st.check, DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
 		Pins: func() []string { return []string{st.serverPin} }, ResetKey: []byte("test-only reset key"),
 		Provisioning: func(kind byte, c net.Conn) {
 			// The phones' listener: TLS with the server's certificate,
@@ -207,6 +210,7 @@ type office struct {
 	foreign   int64
 	stop      context.CancelFunc
 	gatewayIP netip.Addr
+	forgets   time.Duration // ForgetAfter
 }
 
 var offices atomic.Int32
@@ -258,23 +262,27 @@ func (st *stack) office(t *testing.T) *office {
 		t.Fatalf("state %o in a folder of %o", info.Mode().Perm(), dinfo.Mode().Perm())
 	}
 	o.site = site
+	o.restart(t)
+	waitFor(t, "the gateway is connected", func() bool { return st.svc.State(site.ID).Connected && o.gw.Status().Connected })
+	return o
+}
+
+// restart starts the office's gateway, anew after stop.
+func (o *office) restart(t *testing.T) {
+	t.Helper()
 	o.gw = &gateway.Gateway{Dir: o.dir, LAN: o.gatewayIP, Bind: o.gatewayIP, Version: "0.0.1", NoPnP: true,
-		QUICTimeout: time.Second, Backoff: 50 * time.Millisecond}
+		QUICTimeout: time.Second, Backoff: 50 * time.Millisecond, ForgetAfter: o.forgets}
 	gctx, gcancel := context.WithCancel(context.Background())
-	o.stop = gcancel
 	done := make(chan struct{})
+	o.stop = func() { gcancel(); <-done }
+	gw := o.gw
 	go func() {
 		defer close(done)
-		if err := o.gw.Run(gctx); err != nil {
+		if err := gw.Run(gctx); err != nil {
 			t.Errorf("the gateway stopped: %v", err)
 		}
 	}()
-	t.Cleanup(func() {
-		gcancel()
-		<-done
-	})
-	waitFor(t, "the gateway is connected", func() bool { return st.svc.State(site.ID).Connected && o.gw.Status().Connected })
-	return o
+	t.Cleanup(o.stop)
 }
 
 // phone is a UDP socket on 127.0.0.3 that speaks to the gateway.
@@ -528,7 +536,7 @@ func (p *tcpPhone) send(s string) {
 	}
 }
 
-// read reads one message without a body.
+// read reads one message.
 func (p *tcpPhone) read() *sbc.Message {
 	p.t.Helper()
 	p.c.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -542,6 +550,11 @@ func (p *tcpPhone) read() *sbc.Message {
 	}
 	m, err := sbc.ParseMessage([]byte(head))
 	if err != nil {
+		p.t.Fatal(err)
+	}
+	n, _ := strconv.Atoi(m.Header("Content-Length"))
+	m.Body = make([]byte, n)
+	if _, err := io.ReadFull(p.r, m.Body); err != nil {
 		p.t.Fatal(err)
 	}
 	return m

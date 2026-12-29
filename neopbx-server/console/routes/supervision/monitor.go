@@ -405,9 +405,12 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "call.control")
 		return
 	}
-	by := ownID
+	by, byDept := ownID, call.DepartmentID
 	if mine {
 		by = ringing
+	}
+	if by == ownID && hasOwn {
+		byDept = idText(own.DepartmentID)
 	}
 	var opts []engine.ControlOption
 	if in.ExtensionID != "" && in.ExtensionID != by {
@@ -421,10 +424,17 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, "", calling.ErrExtensionNotFound)
 			return
 		}
-		by, opts = in.ExtensionID, append(opts, engine.ForAnother())
+		by, byDept, opts = in.ExtensionID, idText(xdept), append(opts, engine.ForAnother())
 	}
 	if by == "" {
 		fail(w, r, "", calling.ErrExtensionNotFound)
+		return
+	}
+	var dir *calling.Directory
+	if h.d.Calling != nil {
+		dir = h.d.Calling.Directory()
+	}
+	if routeutil.RefuseCallAs(w, r, dir, by, byDept, in.Number) {
 		return
 	}
 	if err := h.d.PBX.Engine().Divert(r.Context(), call.ID, in.Number, by, opts...); err != nil {

@@ -91,6 +91,7 @@ func (m *Manager) dialMobile(c *engine.Call, mo *mobileOffer) bool {
 			continue
 		}
 		mo.leg = leg
+		c.LeaveSilent(leg, mo.d.Trunks[mo.next:])
 		return true
 	}
 	return false

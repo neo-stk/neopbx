@@ -208,6 +208,14 @@ when the database is on another disk. Then it stops the server and sets the newe
 `neopbx.db.before-rollback-TIME`. The script removes that file once the version before has come up. When it does
 not, the file is the database again.
 
+Right before and after that the newer server's binary runs `way-back` (`subcommands_wayback.go`), as after a
+restore ([backup.md](backup.md)): every sign-in and open link of the database put back ends, revoked API tokens
+stay revoked, disabled accounts stay disabled and deleted ones come back disabled, and its audit log says who
+went back. The Docker manager does the same with the update's image. When it fails, the way back goes on and the
+script says to look through the accounts and tokens. `rollback --undo` does it with the database it takes back:
+its sign-ins end, tokens revoked meanwhile stay revoked, and accounts disabled meanwhile stay disabled. An update that puts its own database back after a failure
+does not do this. Passwords, roles and second factors are the ones from before the update.
+
 No server removes it at a start, since after a cut it may be the only one with the newest data. It goes when
 `rollback --undo` takes it back, or 14 days after the cut, by the server or the script's next run. 1.0.0 and
 1.1.0-rc.2 don't know the name: while one of them runs after a cut, the file stays until the script runs again.

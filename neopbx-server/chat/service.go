@@ -43,6 +43,9 @@ type Options struct {
 	// Scanner checks uploads; nil uses the clamd address of the settings,
 	// or none.
 	Scanner Scanner
+	// OwnSockets are the sockets of NeoPBX's own programs, which the clamd
+	// address may not lead to.
+	OwnSockets []string
 	// DiskSpace measures the disk of a folder: its size and free space.
 	// Nil measures the real disk; tests stand in for it.
 	DiskSpace func(path string) (total, free int64, err error)
@@ -69,6 +72,8 @@ type Options struct {
 type Service struct {
 	o    Options
 	wake chan struct{}
+	// scanSoon wakes RunScanCheck.
+	scanSoon chan struct{}
 
 	mu       sync.Mutex
 	typingAt map[string]time.Time
@@ -105,7 +110,7 @@ func New(o Options) *Service {
 			return total, free, err
 		}
 	}
-	return &Service{o: o, wake: make(chan struct{}, 1), typingAt: map[string]time.Time{}}
+	return &Service{o: o, wake: make(chan struct{}, 1), scanSoon: make(chan struct{}, 1), typingAt: map[string]time.Time{}}
 }
 
 // DB is the store the service works on.

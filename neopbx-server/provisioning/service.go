@@ -523,6 +523,8 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		ResyncMinutes: set.ResyncMinutes,
 		KeyTransfer:   firstString(ps.KeyTransfer, set.KeyTransfer),
 		DoorCode:      dev.DoorCode,
+		DNDOn:         dev.DNDOn,
+		DNDOff:        dev.DNDOff,
 	}
 	if p.Lines[0].DisplayName == "" {
 		p.Lines[0].DisplayName = dev.Extension

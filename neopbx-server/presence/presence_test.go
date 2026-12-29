@@ -402,6 +402,15 @@ func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
 		t.Errorf("201 presence %+v", p)
 	}
 
+	// Another status with the same message and the same state in Asterisk
+	st[o.mira] = Status{State: "meeting", Message: "Back at one"}
+	s.StatusChanged()
+	s.step(o.ctx)
+	if p, _ := l.port.Presence("300"); p.Subtype != "meeting" {
+		t.Errorf("300 presence after the change %+v", p)
+	}
+	_ = presenceEvents(t, sub)
+
 	// Ben's DND ends: the state follows, and the bus says so.
 	delete(st, o.ben)
 	s.StatusChanged()

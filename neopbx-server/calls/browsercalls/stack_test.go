@@ -679,10 +679,7 @@ func playwrightImage(t *testing.T, ui string) string {
 // is uploaded first.
 func runPlaywright(t *testing.T, sb *sandbox.Sandbox, ui, network string, env map[string]string, grep string, repeat int, projects ...string) {
 	t.Helper()
-	limit := 20 * time.Minute
-	if repeat > 1 {
-		limit = time.Duration(repeat) * 5 * time.Minute
-	}
+	limit := max(20*time.Minute, time.Duration(repeat)*5*time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	image := playwrightImage(t, ui)

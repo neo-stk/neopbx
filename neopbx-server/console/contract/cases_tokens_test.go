@@ -8,7 +8,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
-// API tokens: each turn makes a read-only token, uses it without cookies,
+// API tokens: each turn proves its password, makes a read-only token, uses it without cookies,
 // and revokes it. The token is a secret: it is masked in every answer.
 func init() {
 	bearer := map[string]string{"Authorization": "Bearer {secret:token}"}
@@ -17,16 +17,20 @@ func init() {
 		contract.Case{Name: "list-all", Path: "/api/tokens", Query: url.Values{"all": {"1"}}},
 		contract.Case{Name: "current-session", Path: "/api/tokens/current"},
 		contract.Case{
-			Name: "create-without-name", Method: "POST", Path: "/api/tokens",
+			Name: "create-without-name", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body: map[string]any{"read_only": true}, BadBody: "name is required", Roles: contract.Roles("owner"),
 		},
 		contract.Case{
-			Name: "create-expiry-too-far", Method: "POST", Path: "/api/tokens",
+			Name: "create-expiry-too-far", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:  map[string]any{"name": "Wallboard script", "expires_at": "2099-01-01T00:00:00.000Z"},
 			Roles: contract.Roles("owner"),
 		},
 		contract.Case{
-			Name: "create", Method: "POST", Path: "/api/tokens",
+			Name: "create-without-step-up", Method: "POST", Path: "/api/tokens",
+			Body: map[string]any{"name": "Wallboard script", "permissions": []string{"account.view"}, "read_only": true},
+		},
+		contract.Case{
+			Name: "create", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body: map[string]any{
 				"name": "Wallboard script", "permissions": []string{"account.view"}, "read_only": true,
 			},

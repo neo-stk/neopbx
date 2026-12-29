@@ -35,7 +35,8 @@
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite } from '#lib/state/session.svelte.ts';
+	import NotAsThem from '#lib/shell/NotAsThem.svelte';
+	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -61,13 +62,14 @@
 	const PAGE_SIZE = 50;
 
 	const canEdit = canWrite('chat.edit');
-	const seesVisitors = can('chat.view') || can('chat.edit');
+	// The visitors are closed like the chats while an admin is signed in as somebody
+	const seesVisitors = (can('chat.view') || can('chat.edit')) && !session.impersonation;
 	const allowed = can('chat.edit') || seesVisitors;
 
 	const tab = $derived.by<'widgets' | 'visitors' | 'blocks'>(() => {
 		if (!can('chat.edit')) return 'visitors';
 		const raw = page.url.searchParams.get('tab');
-		if (raw === 'visitors') return 'visitors';
+		if (raw === 'visitors' && seesVisitors) return 'visitors';
 		if (raw === 'blocks') return 'blocks';
 		return 'widgets';
 	});
@@ -389,7 +391,7 @@
 {/snippet}
 
 {#if !allowed}
-	<NoAccess />
+	{#if session.impersonation}<NotAsThem />{:else}<NoAccess />{/if}
 {:else}
 	<div class="page page-wide live-chat-page">
 		<div class="page-head">
@@ -411,7 +413,7 @@
 				label={t('server.nav.live_chat')}
 				tabs={[
 					{ id: 'widgets', label: t('live_chat.tab_widgets') },
-					{ id: 'visitors', label: t('live_chat.tab_visitors') },
+					...(seesVisitors ? [{ id: 'visitors', label: t('live_chat.tab_visitors') }] : []),
 					{ id: 'blocks', label: t('live_chat.tab_blocks') }
 				]}
 				value={tab}

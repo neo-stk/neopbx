@@ -160,6 +160,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEmergencyTitle => 'Emergency call';
 
   @override
+  String get callEmergencyUsePhone => 'The emergency call has not gone out yet. Use another phone if you can.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Waiting for the connection, $seconds s left';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Answered on another device.';
 
   @override
@@ -3062,6 +3070,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Change the status with the office hours';
+
+  @override
+  String get forwardingFollowHoursHint => 'A status set by hand holds until the office hours change next.';
+
+  @override
   String get forwardingFrom => 'From';
 
   @override
@@ -3131,6 +3145,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account has no extension, so it has no status or forwarding. Ask an administrator for one.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Office hours';
+
+  @override
+  String get forwardingPickPlace => 'Pick a destination';
+
+  @override
   String get forwardingPush => 'Notify the apps of incoming calls';
 
   @override
@@ -3148,6 +3168,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Log out of my queues';
+
+  @override
+  String get forwardingRebound => 'Ring here again when nobody answers there';
 
   @override
   String get forwardingRingDevices => 'Ring my devices';
@@ -3194,6 +3217,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forwardingSendTo => 'Send the calls to';
 
   @override
+  String get forwardingSkipHolidays => 'Not on holidays';
+
+  @override
   String get forwardingStatusCustom1 => 'Lunch';
 
   @override
@@ -3203,15 +3229,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forwardingTargetBusy => 'Busy signal';
 
   @override
+  String get forwardingTargetCallFlow => 'Call flow';
+
+  @override
   String get forwardingTargetExtension => 'Another extension';
 
   @override
   String get forwardingTargetExternal => 'Outside number';
 
   @override
+  String get forwardingTargetFax => 'Fax box';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'A rule of $status misses its extension or number.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Choose an extension or enter a number.';
@@ -3221,6 +3256,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nowhere, end the call';
+
+  @override
+  String get forwardingTargetQueue => 'Queue';
+
+  @override
+  String get forwardingTargetRingGroup => 'Ring group';
+
+  @override
+  String get forwardingTargetUnknown => 'A destination you cannot see';
 
   @override
   String get forwardingTargetVoicemail => 'Voicemail';
@@ -3234,16 +3278,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'During breaks';
+
+  @override
   String get forwardingWhenBusy => 'When busy';
 
   @override
   String get forwardingWhenBusyHint => 'When you take no more calls or decline one.';
 
   @override
+  String get forwardingWhenClosed => 'Outside office hours';
+
+  @override
+  String get forwardingWhenHoliday => 'On holidays';
+
+  @override
   String get forwardingWhenNoAnswer => 'When nobody answers';
 
   @override
   String get forwardingWhenNoAnswerHint => 'After the ring time, or at once when no device rings.';
+
+  @override
+  String get forwardingWhenOpen => 'During office hours';
+
+  @override
+  String get forwardingWhenTimes => 'On days and at times';
 
   @override
   String get forwardingWhenUnregistered => 'When no device is online';

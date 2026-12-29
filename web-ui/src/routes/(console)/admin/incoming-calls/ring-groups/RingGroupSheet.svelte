@@ -19,6 +19,7 @@
 	} from '#lib/api/ringgroups.ts';
 	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
 	import { destOf, destValue, boxTargets, type Target } from '#lib/ivr/menu.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -66,7 +67,11 @@
 	const strategyChoices = $derived(
 		STRATEGIES.map((s) => ({ value: s, title: t(STRATEGY_KEY[s]), description: t(STRATEGY_HINT_KEY[s]) }))
 	);
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	/** A new group goes where the person may add one */
+	const mine = $derived(startDepartments('ringgroup.edit', departments).list);
+	const departmentOptions = $derived(
+		(adding ? mine : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
 
 	// Office hours (#316): where calls go while they are not open
 	const showHours = can('officehours.view');
@@ -99,7 +104,7 @@
 		initial: untrack(() => ({
 			name: group?.name ?? '',
 			number: group?.number ?? '',
-			department_id: group?.department_id ?? departments[0]?.id ?? '',
+			department_id: group?.department_id ?? '',
 			strategy: (group?.strategy ?? 'ring_all') as Strategy,
 			ring_seconds: String(group?.ring_seconds ?? 20),
 			destination: fromDestination(group?.no_answer_destination ?? null),
@@ -129,7 +134,8 @@
 				break_destination: v.schedule_id ? destOf(v.breakTo) : null,
 				holiday_destination: v.schedule_id ? destOf(v.holiday) : null
 			};
-			if (departments.length > 1 && v.department_id) body.department_id = v.department_id;
+			const department = v.department_id || mine[0]?.id;
+			if (department) body.department_id = department;
 			let saved: RingGroup;
 			if (group) {
 				const changes: RingGroupFields = {};
@@ -194,13 +200,15 @@
 					bind:value={form.values.number}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if departmentOptions.length > 1}
 			<Field label={t('ring_groups.field_department')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
 						class="rg-department"
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={
+							() => form.values.department_id || mine[0]?.id || '', (id) => (form.values.department_id = id)
+						}
 					/>{/snippet}
 			</Field>
 		{/if}

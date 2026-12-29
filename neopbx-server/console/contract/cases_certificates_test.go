@@ -31,7 +31,7 @@ func init() {
 			Roles: sysAdmin,
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Certificate script", "permissions": []string{"server.config"}},
 			Roles:         admin,
 			Capture:       map[string]string{"certs_token_id": "data.item.id"},

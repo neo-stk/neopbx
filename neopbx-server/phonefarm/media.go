@@ -74,8 +74,6 @@ type dtmfJob struct {
 
 type ssrcState struct {
 	base, highest uint32 // extended sequence numbers
-	cycles        uint32
-	lastSeq       uint16
 	received      int
 	lastEventTS   uint32
 	haveEvent     bool
@@ -103,6 +101,7 @@ type mediaSession struct {
 	sending   bool // the negotiated direction lets this side send
 	paused    bool // a test stopped sending packets on purpose
 	muted     bool // packets carry silence instead of the tone
+	sendWith  func(pkt []byte, from *net.UDPConn, to *net.UDPAddr)
 	tones     []float64
 	osc       oscillator
 	jobs      []*dtmfJob
@@ -133,8 +132,9 @@ type mediaSession struct {
 	dtls        *dtlsMedia
 	dtlsStarted bool
 
-	stop chan struct{}
-	wg   sync.WaitGroup
+	stop     chan struct{}
+	received chan struct{} // closed when the last receive loop is over
+	wg       sync.WaitGroup
 }
 
 func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, stack DTLSStack, logf func(string, ...any)) (*mediaSession, error) {
@@ -169,8 +169,8 @@ func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, sta
 	case DTLSSRTP:
 		m.dtls = newDTLSMedia(stack)
 	}
-	m.wg.Add(2)
-	go m.receiveLoop()
+	m.startReceivingLocked()
+	m.wg.Add(1)
 	go m.sendLoop()
 	return m, nil
 }
@@ -189,12 +189,60 @@ func (m *mediaSession) close() {
 		close(j.done)
 	}
 	m.jobs = nil
+	conn := m.conn
 	m.mu.Unlock()
-	_ = m.conn.Close()
+	_ = conn.Close()
 	if m.dtls != nil {
 		_ = m.dtls.in.Close()
 	}
 	m.wg.Wait()
+}
+
+// socket is the media socket and its address.
+func (m *mediaSession) socket() (*net.UDPConn, *net.UDPAddr) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.conn, m.laddr
+}
+
+// move replaces the media socket by one with another port. With restart the
+// next offer has a new ICE login.
+func (m *mediaSession) move(restart bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	select {
+	case <-m.stop:
+		return errors.New("phonefarm: media is closed")
+	default:
+	}
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: m.laddr.IP})
+	if err != nil {
+		return fmt.Errorf("phonefarm: open RTP socket: %w", err)
+	}
+	old := m.conn
+	m.conn, m.laddr = conn, conn.LocalAddr().(*net.UDPAddr)
+	if restart {
+		m.dtls.login, m.dtls.restart = newICELogin(), true
+	}
+	m.logf("media: moved to %s", m.laddr)
+	m.startReceivingLocked()
+	return old.Close()
+}
+
+// startReceivingLocked reads from the media socket, once the loop of the
+// socket before is over: the decoders take one packet at a time.
+func (m *mediaSession) startReceivingLocked() {
+	conn, before, done := m.conn, m.received, make(chan struct{})
+	m.received = done
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		defer close(done)
+		if before != nil {
+			<-before
+		}
+		m.receiveLoop(conn)
+	}()
 }
 
 // secured tells whether audio goes only as SRTP.
@@ -207,7 +255,8 @@ func (m *mediaSession) notifyLocked() {
 
 // offer builds the local SDP for an offer with the given codecs.
 func (m *mediaSession) localSDP(codecs []audioCodec, dir Direction, id, version uint64) *sdpAudio {
-	s := &sdpAudio{sessionID: id, version: version, addr: m.laddr.IP, port: m.laddr.Port, direction: dir, ptime: 20}
+	_, at := m.socket()
+	s := &sdpAudio{sessionID: id, version: version, addr: at.IP, port: at.Port, direction: dir, ptime: 20}
 	for _, c := range codecs {
 		s.formats = append(s.formats, sdpFormat{pt: c.payloadType(), name: string(c.codec()), clock: c.clockRate()})
 	}
@@ -395,7 +444,7 @@ func (m *mediaSession) sendLoop() {
 		}
 		m.mu.Lock()
 		pkts := m.nextPacketsLocked(pcm, buf)
-		remote := m.remote
+		remote, conn, sendWith := m.remote, m.conn, m.sendWith
 		if m.enc != nil {
 			for i, p := range pkts {
 				sp, err := m.enc.EncryptRTP(nil, p, nil)
@@ -411,10 +460,11 @@ func (m *mediaSession) sendLoop() {
 		}
 		m.mu.Unlock()
 		for _, p := range pkts {
-			if _, err := m.conn.WriteToUDP(p, remote); err != nil {
-				if errors.Is(err, net.ErrClosed) {
-					return
-				}
+			if sendWith != nil {
+				sendWith(p, conn, remote)
+				continue
+			}
+			if _, err := conn.WriteToUDP(p, remote); err != nil && !errors.Is(err, net.ErrClosed) { // the media ended or moved
 				m.logf("media: send failed: %v", err)
 			}
 		}
@@ -562,12 +612,11 @@ func (m *mediaSession) queueDTMF(ctx context.Context, keys string, mode DTMFMode
 }
 
 // receiveLoop reads RTP until the socket closes.
-func (m *mediaSession) receiveLoop() {
-	defer m.wg.Done()
+func (m *mediaSession) receiveLoop(conn *net.UDPConn) {
 	buf := make([]byte, 2048)
 	var pcm []int16
 	for {
-		n, from, err := m.conn.ReadFromUDP(buf)
+		n, from, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
 				return
@@ -576,7 +625,7 @@ func (m *mediaSession) receiveLoop() {
 		}
 		now := time.Now()
 		pkt := buf[:n]
-		if m.dtls != nil && n > 1 && m.receiveMuxed(pkt, from) {
+		if m.dtls != nil && n > 1 && m.receiveMuxed(conn, pkt, from) {
 			continue
 		}
 		if n < 12 || pkt[0]>>6 != 2 {
@@ -718,17 +767,12 @@ func (m *mediaSession) countLocked(from string, ssrc uint32, seq uint16) {
 	}
 	st := m.ssrcs[ssrc]
 	if st == nil {
-		st = &ssrcState{base: uint32(seq), highest: uint32(seq), lastSeq: seq}
+		st = &ssrcState{base: uint32(seq), highest: uint32(seq)}
 		m.ssrcs[ssrc] = st
 		m.stats.SSRCs = len(m.ssrcs)
-	} else {
-		if seq < st.lastSeq && st.lastSeq-seq > 0x8000 {
-			st.cycles += 1 << 16
-		}
-		if ext := st.cycles | uint32(seq); ext > st.highest {
-			st.highest = ext
-		}
-		st.lastSeq = seq
+	} else if ahead := int16(seq - uint16(st.highest)); ahead > 0 {
+		// The nearer way round: a late packet from before a wrap is behind
+		st.highest += uint32(ahead)
 	}
 	st.received++
 	lost := 0

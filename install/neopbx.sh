@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.4.1-dev.6"
+VERSION="1.4.1-dev.39"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,13 +28,13 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.4.1-dev.6"
-PIN_COMMIT="e2b720ef8bf7006e26cf1a861305b93c360447d4"
-PIN_SERVER_AMD64="sha256:1e5832d50ace78b7100a64b5baa860641297b04e7393ee6895453f478cd339cb"
-PIN_SERVER_ARM64="sha256:71c73f24a29b8288fab62ddd27dacbb4edbe6a76912d9f498dc5245b82e4f597"
-PIN_ASTERISK_REF="24.0.0-b2ee9753e4bb"
-PIN_ASTERISK_AMD64="sha256:0bb32413dccb6ec0380954ba64d7f62e22dcf82344fe5826790742c6c2fe3fcc"
-PIN_ASTERISK_ARM64="sha256:6736c3125094383394eaf9069cdd3f66188314d63a263f206adfe4a3ffe46423"
+PIN_VERSION="1.4.1-dev.39"
+PIN_COMMIT="5c5dc9587f215868b2df70a0f2394eec26111717"
+PIN_SERVER_AMD64="sha256:aa8805fbd4dc6b65954b2a187d01843b13e1afeb300796c149614d3cf361fd28"
+PIN_SERVER_ARM64="sha256:fe969dbae2e0ad180814f7774f8c3a25b8ec2638ea98859f7a68212c1e7d149a"
+PIN_ASTERISK_REF="24.0.0-97e897fb324e"
+PIN_ASTERISK_AMD64="sha256:df8546c4bb5e67be56aed855598a6d90bfddf17f599514dff949ea7a4fd3e0ab"
+PIN_ASTERISK_ARM64="sha256:a2376e24c4fb93b989fe80848e51470a6dc9266b63260d3dc284105b83b87267"
 # ---- End of the pinned build ----
 
 REGISTRY=ghcr.io
@@ -415,9 +415,10 @@ NEOPBX_RTP_PORT_END=10999
 
 # Meetings with video in the browser (docs/meetings.md): on runs LiveKit,
 # which an update fetches and checks. Open its UDP media range and its TCP
-# port in the firewall. Dial-in by phone and recordings need the Docker
-# install for now.
+# port in the firewall. Dial-in by phone runs LiveKit SIP and Valkey too.
+# Recordings need the Docker install for now.
 # NEOPBX_MEETINGS=off
+# NEOPBX_MEETINGS_DIAL_IN=off
 # NEOPBX_MEETINGS_RTC_PORT_START=50000
 # NEOPBX_MEETINGS_RTC_PORT_END=50999
 # NEOPBX_MEETINGS_RTC_TCP_PORT=7881
@@ -1402,8 +1403,8 @@ renew_keeper() {
 # ---- Meetings: LiveKit (#506) ----
 # With NEOPBX_MEETINGS on, the native install runs LiveKit, the meetings'
 # SFU, from its release binary, pinned here by version and SHA-256. Dial-in
-# by phone (LiveKit SIP) and recordings (Egress) need the Docker install
-# for now (#2257). The unit runs as a user systemd makes for each start
+# by phone has units of its own (below); recordings (Egress) need the Docker
+# install for now (#2257). The unit runs as a user systemd makes for each start
 # (DynamicUser), which cannot read the server's data or settings. Before
 # each start a step of the unit that runs as root copies livekit.yaml,
 # which the server writes, into the unit's own runtime folder, which only
@@ -1473,8 +1474,8 @@ meetings_live() {
 	echo "$n"
 }
 
-# check_meetings, before anything changes: dial-in by phone and recordings
-# run in the Docker install only; the ICE TCP port is one LiveKit can bind
+# check_meetings, before anything changes: recordings run in the Docker
+# install only, and dial-in by phone needs its builds; the ICE TCP port is one LiveKit can bind
 # without a capability; and meetings turned off end live ones only with
 # --force, like a restart of LiveKit
 check_meetings() {
@@ -1504,7 +1505,9 @@ check_meetings() {
 		# Dial-in runs natively with LiveKit SIP's and Valkey's builds at hand
 		[ "$key" != NEOPBX_MEETINGS_DIAL_IN ] || ! bundled_ready || continue
 		if on_off "$key"; then
-			die "$key is on, and the native install runs meetings without dial-in by phone and recordings for now (#2257)." \
+			local what=recordings
+			[ "$key" != NEOPBX_MEETINGS_DIAL_IN ] || what="dial-in by phone on this machine"
+			die "$key is on, and the native install runs meetings without $what for now (#2257)." \
 				"Set it off in $ENV_FILE, or install NeoPBX with Docker for them: install.sh without --native (docs/meetings.md)."
 		fi
 	done
@@ -3161,6 +3164,7 @@ cmd_install() {
 	fi
 	say "  Settings: $ENV_FILE"
 	say "  Manage:   sudo bash $OPT/neopbx.sh status | update | logs | stop | start"
+	https_on && return
 	say ""
 	say "The console speaks plain HTTP. Put a reverse proxy with HTTPS in front of it before"
 	say "people sign in from other machines; the web caller needs HTTPS (docs/install.md)."
@@ -3624,6 +3628,21 @@ restore_db() {
 	return 1
 }
 
+# end_sign_ins BIN MADE COMMAND...: puts another database into place with COMMAND
+# (restore_db, into_place FILE), with the server stopped. The newer server's
+# binary carries over what has ended since that one was kept (MADE), and ends its
+# sign-ins. The way back goes on without that.
+end_sign_ins() {
+	local bin=$1 made=$2 noted=true run
+	shift 2
+	run=$$-$(date -u +%s)
+	ask_server "$bin" way-back before --run "$run" --kept-at "$made" || noted=false
+	"$@" || return 1
+	if ! ask_server "$bin" way-back after --run "$run" || [ "$noted" = false ]; then
+		warn "Not every sign-in of this database could be ended. Look through the accounts, API tokens and app sign-ins once the server runs."
+	fi
+}
+
 # undo_restore: what set_aside put away is the database again. What stood in
 # its place goes: a second copy, or the only one back to where it was. It
 # fails, and says where the database lies, when it cannot.
@@ -3900,6 +3919,21 @@ came_late() {
 	[ "$SNAPSHOT_MADE" = false ] && [ "$(copy_info at)" = "$COPY_BEFORE" ] && [ "$(running_version)" = "$NEW_SERVER_VERSION" ]
 }
 
+# drop_older SHA256: the new server runs, so the binary from before the one
+# before goes. When --force put the same binary in again, which SHA256 names, it
+# stays the way back; without one there is none.
+drop_older() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	if [ "$1" != "$(sha256 "$bin")" ]; then
+		rm -f "$bin.older"
+	elif [ -f "$bin.older" ]; then
+		mv -f "$bin.older" "$bin.prev"
+	else
+		rm -f "$bin.prev"
+	fi
+}
+
 # update_server: the new binary, and back to the old one when it does not
 # come up
 update_server() {
@@ -3964,12 +3998,16 @@ update_server() {
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
-		rm -f "$bin.older"
+		drop_older "$have"
+		if [ "$have" = "$(sha256 "$bin")" ]; then
+			ok "The server runs $NEW_SERVER_VERSION again, with the same binary"
+			return
+		fi
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
 		return
 	fi
 	if came_late; then
-		rm -f "$bin.older"
+		drop_older "$have"
 		warn "The server $NEW_SERVER_VERSION came up only now. It stays: it has changed the database, and there is no copy to go back to."
 		return
 	fi
@@ -4223,7 +4261,7 @@ cmd_undo() {
 	own_database "$db" || die "The database cannot be taken back. $runs"
 	since=${file##*.before-rollback-} since=${since%%-*}
 	since=${since:0:4}-${since:4:2}-${since:6:2}T${since:9:2}:${since:11:2}:${since:13:2}Z
-	say "The database in place took over at $since, with the server $now. $LOST It lies beside for 14 days."
+	say "The database in place took over at $since, with the server $now. $LOST It lies beside for 14 days. Everybody signs in again."
 	ask "Take back the database from before the rollback, with the server $with?" || die "Nothing changed."
 	step "Taking back $file"
 	systemctl stop "$SERVER_UNIT" || true
@@ -4241,7 +4279,7 @@ cmd_undo() {
 		ASIDE=""
 		stay_as_before "The binary could not be changed."
 	fi
-	if into_place "$file"; then
+	if end_sign_ins "$bin" "$since" into_place "$file"; then
 		state_set server_version "$with"
 		state_set server_sha256 "$(sha256 "$bin")"
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
@@ -4316,7 +4354,7 @@ cmd_rollback() {
 		[ "$swap" = true ] || target=$bin
 		[ "$(opens_copy "$target" "$file")" != no ] ||
 			die "The copy from $made cannot be opened by $before: a newer version had changed the database when it was made. $runs" "$(way_on)"
-		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update. $LOST"
+		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update. $LOST Everybody signs in again. Passwords and roles are the ones from then."
 		if [ "$swap" = true ]; then
 			ask "Go back from $now to $before with this copy?" || die "Nothing changed."
 		else
@@ -4346,7 +4384,9 @@ cmd_rollback() {
 	fi
 	# The database first: with the binary from before and the newer database
 	# the server would not start
-	if [ "$WITH_DATABASE" = true ] && ! restore_db; then
+	local newer=$bin
+	[ "$swap" = true ] || newer=$bin.prev
+	if [ "$WITH_DATABASE" = true ] && ! end_sign_ins "$newer" "$made" restore_db; then
 		stay_as_before "The copy of the database could not be put back."
 	fi
 	if [ "$swap" = true ]; then

@@ -54,6 +54,7 @@ export const ERROR_KEY: Record<ErrorCode, string> = {
 	device_disabled: 'softphone.error.device_disabled',
 	device_removed: 'softphone.error.device_removed',
 	signed_out: 'softphone.error.signed_out',
+	viewing_as: 'softphone.error.viewing_as',
 	replaced: 'softphone.error.replaced',
 	registration_refused: 'softphone.error.registration_refused',
 	unsupported_browser: 'softphone.error.unsupported_browser',
@@ -66,6 +67,9 @@ export const ERROR_KEY: Record<ErrorCode, string> = {
 	device_limit: 'softphone.error.device_limit',
 	server: 'softphone.error.server'
 };
+
+/** Trying again changes nothing about these. */
+export const NO_RETRY: readonly ErrorCode[] = ['no_extension', 'unsupported_browser', 'viewing_as'];
 
 /** What the call screen tells the person for a moment (#2356): the apps' words. */
 export const NOTICE_KEY: Record<NoticeCode, string> = {

@@ -470,9 +470,13 @@ class _FakeSipUa implements ce.SipUserAgent {
     );
     sessions.add(session);
     onCreated?.call(session);
+    if (answersInvites) scheduleMicrotask(() => onDelivery?.call(session.id, ce.SipDelivery.inviteAnswered));
     await inviteSent?.future;
     return session;
   }
+
+  /// Whether the server says at once that it has a call (100 Trying).
+  bool answersInvites = true;
 
   /// Holds an INVITE whose call the engine knows already, when set.
   Completer<void>? inviteSent;
@@ -572,6 +576,15 @@ class _FakeApiCaller implements ApiCaller {
 
   List<Map<String, Object?>> ownDevices = <Map<String, Object?>>[];
   List<Map<String, Object?>> ownCalls = <Map<String, Object?>>[];
+
+  /// Holds the answers with [ownCalls], when set.
+  Completer<void>? ownCallsGate;
+
+  /// How many times [ownCalls] was asked for.
+  int get ownCallReads => requests.where((r) => r.method == 'GET' && r.path == '/api/me/calls').length;
+
+  /// How many of the next reads of [ownCalls] find none.
+  int missOwnCalls = 0;
 
   /// How many of the next reads of [ownCalls] fail.
   int failOwnCalls = 0;
@@ -697,8 +710,10 @@ class _FakeApiCaller implements ApiCaller {
       return <String, Object?>{'items': ownDevices, 'total': ownDevices.length, 'limit': 50, 'offset': 0};
     }
     if (method == 'GET' && path == '/api/me/calls') {
+      await ownCallsGate?.future;
       if (failOwnCalls > 0 && failOwnCalls-- > 0) throw const ApiException(ApiFailure.network);
-      return <String, Object?>{'items': ownCalls, 'total': ownCalls.length, 'limit': 20, 'offset': 0};
+      final items = missOwnCalls > 0 && missOwnCalls-- > 0 ? const <Object?>[] : ownCalls;
+      return <String, Object?>{'items': items, 'total': items.length, 'limit': 20, 'offset': 0};
     }
     if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/fax')) {
       if (takeFaxError != null) throw takeFaxError!;
@@ -887,6 +902,22 @@ class _FakePushApi implements PushServerApi {
     if (beforeReply != null) await beforeReply!();
     return items[handle] ?? const [];
   }
+}
+
+/// A phone's secure storage; the states of the [locked] phone systems can't be
+/// read, as before the phone was unlocked, nor written unless [writable].
+class _PushSecretStore extends MemorySecretStore {
+  Set<String> locked = const {};
+  bool writable = false;
+
+  bool _isLocked(String key) => locked.any((id) => key == PushService.stateKey(id));
+
+  @override
+  Future<String?> read(String key) async => _isLocked(key) ? throw StateError('locked') : super.read(key);
+
+  @override
+  Future<void> write(String key, String value) async =>
+      _isLocked(key) && !writable ? throw StateError('locked') : super.write(key, value);
 }
 
 class _FakePushAlerts implements PushAlertSink {
@@ -1249,7 +1280,13 @@ void main() {
     late Set<String> refusing;
     late int uaStarts;
     late MobileCallService service;
-    late MobileCallService Function({Duration phoneMissingAfter, Duration phoneRetryAfter, Duration removeLimit}) build;
+    late MobileCallService Function({
+      Duration phoneMissingAfter,
+      Duration phoneRetryAfter,
+      Duration removeLimit,
+      Duration ownCallsAgain,
+    })
+    build;
     // Phone systems with a sign-out that waits for their last call
     late Set<String> signingOut;
     late Duration statisticsEvery;
@@ -1294,6 +1331,7 @@ void main() {
             phoneMissingAfter = const Duration(seconds: 15),
             phoneRetryAfter = const Duration(seconds: 5),
             removeLimit = const Duration(seconds: 10),
+            ownCallsAgain = const Duration(seconds: 10),
           }) => MobileCallService(
             telecom: telecom,
             permissions: permissions,
@@ -1305,6 +1343,8 @@ void main() {
             phoneRetryAfter: phoneRetryAfter,
             removeLimit: removeLimit,
             qualityRetryDelay: Duration.zero,
+            ringLookAgain: const Duration(milliseconds: 5),
+            ownCallsAgain: ownCallsAgain,
             tickInterval: const Duration(hours: 1),
             wakeRegistrationTimeout: const Duration(seconds: 2),
             idleUnregisterAfter: const Duration(milliseconds: 40),
@@ -1881,6 +1921,150 @@ void main() {
       uas['fernhill']!.simulateServerRestart();
       await _pumpMicrotasks();
     }
+
+    test('an emergency call the server says nothing to may not have gone out, until it answers (#3219)', () async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+      await sync([_system('fernhill')]);
+      dialer.canDialResult = false;
+      final ua = uas['fernhill']!..answersInvites = false;
+      await service.call('203');
+      await service.call('112');
+      // The answer to the ordinary call dialled just before is no answer to it
+      ua.onDelivery?.call(ua.sessions.first.id, ce.SipDelivery.inviteAnswered);
+      await _pumpMicrotasks();
+      notices.clear();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(notices, isEmpty, reason: 'told before the few seconds were over');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut]);
+      ua.onDelivery?.call(ua.sessions.last.id, ce.SipDelivery.inviteAnswered);
+      await _pumpMicrotasks();
+      expect(notices.last.kind, CallNoticeKind.emergencyBack);
+      service.hangUp();
+      await _pumpMicrotasks();
+      notices.clear();
+
+      ua.answersInvites = true;
+      await service.call('112');
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem]);
+    });
+
+    // While no phone system can place it, an emergency call is on the call
+    // screen all the same (#3219)
+    group('an emergency call that waits for the connection', () {
+      late Future<void> placed;
+
+      Future<_FakeSipUa> dial({String? fromTheCar}) async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        dialer.canDialResult = false;
+        final ua = uas['fernhill']!..simulateServerRestart();
+        await _pumpMicrotasks();
+        if (fromTheCar != null) {
+          telecom.simulateSystemOutgoingCall(callId: fromTheCar, handle: '112');
+          placed = Future<void>.value();
+        } else {
+          placed = service.call('112');
+        }
+        await _pumpMicrotasks();
+        return ua;
+      }
+
+      test('is shown at once with the time left, and is the call itself once it is out', () async {
+        final ua = await dial();
+        final waiting = service.current!;
+        expect((waiting.party.number, waiting.phase, waiting.waitsForConnection), ('112', CallPhase.outgoing, true));
+        expect(waiting.emergencyWait!.left, const Duration(milliseconds: 300));
+        expect(ua.dialedTargets, isEmpty);
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, ['112']);
+        expect(service.current?.party.number, '112');
+        expect(service.current?.waitsForConnection, isFalse);
+        expect(service.current?.emergencyWait, isNull);
+      });
+
+      test('goes with the notice that it was not placed', () async {
+        await dial();
+        await placed;
+        await _pumpMicrotasks();
+        expect(service.current, isNull);
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+      });
+
+      for (final (how, reason) in const [
+        ('hung up here', null),
+        ('hung up in the car', tc.TelecomEndReason.localEnded),
+        ('refused by the phone', tc.TelecomEndReason.failed),
+      ]) {
+        final goesOut = reason == tc.TelecomEndReason.failed;
+        test('$how, it ${goesOut ? 'goes out all the same' : 'does not go out any more'}', () async {
+          final ua = await dial(fromTheCar: 'car-1');
+          reason == null ? service.hangUp() : telecom.simulateSystemEnd('car-1', reason: reason);
+          await _pumpMicrotasks();
+          expect(service.current?.waitsForConnection ?? false, goesOut);
+          ua.simulateSocketBack();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(ua.dialedTargets, goesOut ? ['112'] : isEmpty);
+          // Ended by the phone, for a cellular call as from the car, the person is told
+          final told = notices.map((x) => x.kind).contains(CallNoticeKind.emergencyNotPlaced);
+          expect(told, reason == tc.TelecomEndReason.localEnded);
+          expect(telecom.activeCalls, isEmpty);
+        });
+      }
+
+      test('keeps the connection awake for it when the person leaves the app', () async {
+        service.pushReachable = (_) => true;
+        final ua = await dial();
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(ua.stopped, isFalse);
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, ['112']);
+      });
+
+      test('hung up in the moment the connection is back, it does not go out', () async {
+        final ua = await dial();
+        ua.simulateSocketBack();
+        service.hangUp();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, isEmpty);
+        expect(service.current, isNull);
+      });
+
+      test('hung up as it is being placed, it ends', () async {
+        final ua = await dial();
+        // The engine knows no call yet
+        media.whileMakingPeerConnection = service.hangUp;
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.sessions.every((s) => s.hungUp), isTrue);
+        expect(service.current, isNull);
+      });
+
+      test('is a line on the screen of a call that is up', () async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        await service.call('203');
+        await _pumpMicrotasks();
+        await uas['fernhill']!.sessions.single.simulateRemoteAnswer();
+        await dial();
+        expect(service.current?.party.number, '203');
+        expect(service.current?.emergencyWait?.number, '112');
+        expect(service.current?.waitsForConnection, isFalse);
+        // Its Hang up is that call's
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.sessions.single.hungUp, isTrue);
+        expect(service.current?.waitsForConnection, isTrue);
+      });
+    });
 
     test('an emergency call ringing in a restart says after a few seconds that it may not have gone out', () async {
       await ringingEmergencyInRestart();
@@ -3699,6 +3883,31 @@ void main() {
       expect(telecom.ringPreferences, (soundPath: null, vibrate: true), reason: "the phone's own ring tone");
     });
 
+    for (final platform in [TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.iOS]) {
+      test('ring preferences: no ring tone file is written on ${platform.name}, only Android plays one', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final telecom = tc.FakeTelecom();
+        final written = <RingToneChoice>[];
+        final local = MobileCallService(
+          telecom: telecom,
+          permissions: permissions,
+          phoneDialer: dialer,
+          connectivity: connectivity,
+          tonePlayer: tones,
+          ringToneFile: (choice) async {
+            written.add(choice);
+            return '${choice.name}.wav';
+          },
+        );
+        addTearDown(local.dispose);
+        await local.applySettings(const CallSettings(ringTone: RingToneChoice.classic, vibration: false));
+        await _pumpMicrotasks();
+        expect(written, isEmpty);
+        expect(telecom.ringPreferences, (soundPath: null, vibrate: false));
+      });
+    }
+
     test('ring preferences: a ring tone file still being written does not replace newer settings', () async {
       final telecom = tc.FakeTelecom();
       final pending = <RingToneChoice, Completer<String>>{};
@@ -3886,6 +4095,174 @@ void main() {
       service.takeAsFax();
       await _pumpMicrotasks();
       expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
+    });
+
+    group('a call that rings while the phone changes its network (#3346)', () {
+      late _FakeApiCaller api;
+      late _FakeSipSession ring;
+
+      Future<void> rings({bool listed = true}) async {
+        api = _FakeApiCaller()
+          ..deviceId = 'dev-app-1'
+          ..ownCalls = [if (listed) ownCall(id: 'srv-1', number: '201')];
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        ring = uas['fernhill']!.simulateIncoming(number: '201', serverCallId: 'srv-1');
+        await _pumpMicrotasks();
+        expect(service.current?.phase, CallPhase.incoming);
+        uas['fernhill']!.simulateSocketDrop();
+        await _pumpMicrotasks();
+      }
+
+      Future<void> back({required bool rings, bool again = true}) async {
+        if (again) uas['fernhill']!.onRegistered?.call();
+        // Longer than all looks take, and as long as a busy machine needs
+        for (var i = 0; i < (rings ? 5 : 200) && service.current != null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(ring.hungUp, !rings);
+        expect(service.current?.phase, rings ? CallPhase.incoming : null);
+      }
+
+      test('ends when the server no longer has it, as a missed one', () async {
+        await rings();
+        api.ownCalls = [];
+        await back(rings: false);
+        // Never as a refusal, which would end it on the person's other devices
+        expect(ring.lastRejectStatus, 480);
+        expect(telecom.calls.values.single.endReason, tc.TelecomEndReason.unanswered);
+      });
+
+      test('ends too when the first looks fail', () async {
+        await rings();
+        api
+          ..ownCalls = []
+          ..failOwnCalls = 3;
+        await back(rings: false);
+      });
+
+      test('rings on while the server has it, also when one look misses it', () async {
+        await rings();
+        await back(rings: true);
+        uas['fernhill']!.simulateSocketDrop();
+        await _pumpMicrotasks();
+        // The read at the registration, and the first look
+        api.missOwnCalls = 2;
+        await back(rings: true);
+        expect(api.missOwnCalls, 0);
+      });
+
+      test('ends also when the caller gives up later and nothing says so', () async {
+        await rings();
+        await back(rings: true);
+        api.ownCalls = [];
+        await back(rings: false, again: false);
+      });
+
+      test('rings on when the server never listed it', () async {
+        await rings(listed: false);
+        await back(rings: true);
+      });
+
+      test('ends at once when the server lists others and not this one', () async {
+        await rings();
+        api.ownCalls = [ownCall(id: 'srv-2', number: '202')];
+        final watch = Stopwatch()..start();
+        await back(rings: false);
+        expect(ring.lastRejectStatus, 480);
+        expect(api.ownCallReads, lessThan(15), reason: '${watch.elapsed}');
+      });
+
+      test('rings on while a server that just started lists no calls', () async {
+        await rings();
+        // The registration's read, a few looks, then the call again
+        api.missOwnCalls = 6;
+        await back(rings: true);
+        expect(api.missOwnCalls, 0);
+      });
+
+      for (final (after, event) in [
+        ('a failed look', () => api.failOwnCalls = 1),
+        ('another connection', () => uas['fernhill']!.onStep?.call(ce.SipStep.socketOpen, 1, null)),
+      ]) {
+        test('an empty list counts anew after $after', () async {
+          await rings();
+          api.ownCalls = [];
+          uas['fernhill']!.onRegistered?.call();
+          // Each time before the list was empty for long enough (75 ms)
+          for (var i = 0; i < 12; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            event();
+          }
+          expect(ring.hungUp, isFalse);
+          await back(rings: false, again: false);
+        });
+      }
+
+      test('nothing is looked at while the server restarts', () async {
+        await rings();
+        await back(rings: true);
+        uas['fernhill']!.simulateServerRestart();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        final reads = api.ownCallReads;
+        api.ownCalls = [];
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(api.ownCallReads, reads);
+        expect(ring.hungUp, isFalse);
+        uas['fernhill']!.onStep?.call(ce.SipStep.registerAnswer, 1, 200);
+        await back(rings: false, again: false);
+      });
+
+      test('what may be the emergency service calling back rings on', () async {
+        api = _FakeApiCaller()
+          ..deviceId = 'dev-app-1'
+          ..ownCalls = [
+            {...ownCall(id: 'srv-1', number: '201'), 'may_be_callback': true},
+          ];
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        ring = uas['fernhill']!.simulateIncoming(number: '201', serverCallId: 'srv-1');
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketDrop();
+        api.ownCalls = [ownCall(id: 'srv-2', number: '202')];
+        await back(rings: true);
+      });
+
+      test('two registrations in a row look once', () async {
+        await rings();
+        final gate = api.ownCallsGate = Completer<void>();
+        final reads = api.ownCallReads;
+        uas['fernhill']!.onRegistered?.call();
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketDrop();
+        await _pumpMicrotasks();
+        uas['fernhill']!.onRegistered?.call();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        // Two reads at the registrations, and one look that waits for its answer
+        expect(api.ownCallReads - reads, 3);
+        gate.complete();
+        await back(rings: true, again: false);
+      });
+    });
+
+    test('calls the server could not list are asked for again, so none stays that ended meanwhile (#3346)', () async {
+      await service.dispose();
+      service = build(ownCallsAgain: const Duration(milliseconds: 5));
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [ownCall(id: 'srv-1', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      api
+        ..ownCalls = []
+        ..failOwnCalls = 3;
+      final reads = api.ownCallReads;
+      service.handleLiveMessage('fernhill', LiveMessage('call.ended', now, const {'type': 'call.ended'}));
+      for (var i = 0; i < 200 && api.ownCallReads < reads + 4; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(api.ownCallReads, reads + 4);
     });
 
     test('a ringing call says which queue or which former extension it came in on (#2881)', () async {
@@ -4323,12 +4700,16 @@ void main() {
       expect(service.current?.consulting, isTrue);
       expect(service.current?.onHoldCall?.number, '201');
       expect(service.current?.party.number, '203');
+      final second = service.current?.id;
 
       // Swap switches active and held calls (and does not feedback-loop through Telecom).
       service.swap();
       await _pumpMicrotasks();
       expect(service.current?.party.number, '201');
       expect(service.current?.onHoldCall?.number, '203');
+      // Each call has an id of its own, by which its sheets know it (#3345)
+      expect(service.current?.id, isNotEmpty);
+      expect(service.current?.id, isNot(second));
 
       // System-originated swap (from CallKit / Android Telecom) also swaps cleanly back.
       final tid201 = telecom.activeCalls.firstWhere((c) => c.handle == '201').callId;
@@ -4337,6 +4718,7 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.party.number, '203');
       expect(service.current?.onHoldCall?.number, '201');
+      expect(service.current?.id, second);
 
       // Swap back to 201 active before joining.
       service.swap();
@@ -4602,7 +4984,7 @@ void main() {
     group('push (docs/mobile.md, "Push")', () {
       late _FakePushApi pushApi;
       late _FakePushAlerts alerts;
-      late MemorySecretStore secrets;
+      late _PushSecretStore secrets;
       late List<(String, String)> recordedKeys;
       late PushService push;
 
@@ -4610,16 +4992,19 @@ void main() {
         Set<String> signedIn = const {'fernhill'},
         Duration ringPoll = const Duration(milliseconds: 20),
         DateTime Function()? clock,
+        bool connected = true,
+        PreferencesStore? preferences,
       }) async {
         push = PushService(
           telecom: telecom,
           calls: service,
           secrets: secrets,
-          apiFor: (id) async => signedIn.contains(id) ? pushApi : null,
+          apiFor: (id) async => connected && signedIn.contains(id) ? pushApi : null,
           recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
           alerts: alerts,
           ringPoll: ringPoll,
           clock: clock,
+          preferences: preferences,
         );
         push.syncSystems(signedIn);
         await push.start();
@@ -4637,7 +5022,7 @@ void main() {
       setUp(() {
         pushApi = _FakePushApi();
         alerts = _FakePushAlerts();
-        secrets = MemorySecretStore();
+        secrets = _PushSecretStore();
         recordedKeys = [];
       });
 
@@ -5087,6 +5472,98 @@ void main() {
         push.syncSystems(const <String>{});
         await _pumpMicrotasks(12);
         expect(telecom.config.pushServerIds, isEmpty);
+      });
+
+      // The state of a phone system as an earlier run stored it.
+      void stored(String id, String serverId) => secrets.values[PushService.stateKey(id)] = jsonEncode(
+        PushSystemState(deviceId: 'dev-app-1', credential: 'c-$id', serverId: serverId).toJson(),
+      );
+
+      test('before the phone was unlocked the app hands over no list, and the whole one after it', () async {
+        stored('fernhill', 'srv-fernhill');
+        stored('harbour', 'srv-harbour');
+        secrets.locked = {'fernhill', 'harbour'};
+        await telecom.configure(const tc.TelecomConfig(pushServerIds: ['srv-fernhill', 'srv-harbour']));
+        await service.setPushServerIds(const ['srv-fernhill', 'srv-harbour']);
+
+        // Its list of phone systems reads as empty then, and their states not at all
+        await startPush(signedIn: const {}, connected: false);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        push.syncSystems(const {'fernhill', 'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+
+        secrets.locked = {};
+        push.syncSystems(const {'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-harbour']);
+        push.syncSystems(const {});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, isEmpty, reason: 'signed out of the last one in this run');
+      });
+
+      test('a phone system whose state cannot be read still rings, and so do the others', () async {
+        stored('fernhill', 'srv-fernhill');
+        stored('harbour', 'srv-harbour');
+        final preferences = MemoryPreferencesStore();
+        await startPush(signedIn: const {'fernhill'}, connected: false, preferences: preferences);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
+        await push.dispose();
+
+        secrets.locked = {'fernhill'};
+        await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false, preferences: preferences);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+
+        // The next push reads it again
+        secrets.locked = {};
+        stored('fernhill', 'srv-fernhill-2');
+        await telecom.simulatePush(
+          const tc.PushWakePayload(handle: 'h-1', serverId: 'srv-harbour', kind: tc.PushWakeKind.incomingCall),
+        );
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill-2', 'srv-harbour']);
+      });
+
+      test('a state that stays unreadable is replaced by a new registration', () async {
+        secrets
+          ..locked = {'fernhill'}
+          ..writable = true;
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(push.isRegistered('fernhill'), isTrue);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
+      });
+
+      test('a call push of an unknown id asks the phone systems for theirs, once in ten minutes', () async {
+        var now = DateTime.utc(2026, 12, 7, 10);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        final before = pushApi.registered.length;
+        pushApi.serverId = 'srv-new';
+        // As the iPhone tells it: nothing rings
+        Future<void> unknown(String handle) async {
+          telecom.simulateUnknownPush(
+            tc.PushWakePayload(handle: handle, serverId: 'srv-unknown', kind: tc.PushWakeKind.incomingCall),
+          );
+          await _pumpMicrotasks(12);
+        }
+
+        await unknown('h-1');
+        expect(pushApi.registered.length, greaterThan(before));
+        expect(telecom.config.pushServerIds, ['srv-new']);
+        expect(telecom.calls, isEmpty);
+
+        pushApi.serverId = 'srv-newer';
+        final asked = pushApi.registered.length;
+        await push.confirmReach('fernhill');
+        await _pumpMicrotasks(12);
+        final confirmed = pushApi.registered.length;
+        expect(confirmed, greaterThan(asked));
+        await unknown('h-2');
+        expect(pushApi.registered.length, confirmed);
+        now = now.add(const Duration(minutes: 10));
+        await unknown('h-3');
+        expect(pushApi.registered.length, greaterThan(confirmed));
       });
 
       Future<void> Function({required bool offline, ApiException? error}) controlReplies() {
@@ -5590,6 +6067,29 @@ void main() {
       service.connectPhone('fernhill');
       await until(() => told().isEmpty);
       expect(uas['fernhill'], isNot(same(removed)));
+    });
+
+    test('the connection hears of another network before its phone does, and not of none (#3336)', () async {
+      final system = _system('fernhill');
+      final told = <int>[];
+      final connection = ServerConnection(
+        address: system.address,
+        cookies: CookieJar({'neopbx.sid': 'session-cookie-secret'}),
+        caller: _FakeApiCaller(),
+        openLive: () => Completer<WebSocket>().future,
+        onNetworkChanged: () => told.add(uas['fernhill']!.reconnectCalls),
+      );
+      addTearDown(connection.close);
+      await service.syncSystems([system], activeSystemId: system.id, connectionFor: (_) async => connection);
+      await _pumpMicrotasks();
+      final before = uas['fernhill']!.reconnectCalls;
+      connectivity.emit(const ce.NetworkStatus.online(ce.NetworkType.mobile));
+      await _pumpMicrotasks();
+      expect(told, [before]);
+      expect(uas['fernhill']!.reconnectCalls, before + 1);
+      connectivity.emit(const ce.NetworkStatus.offline());
+      await _pumpMicrotasks();
+      expect(told, hasLength(1));
     });
 
     test('a phone another copy took tries once when the app opens and once on a new network', () async {

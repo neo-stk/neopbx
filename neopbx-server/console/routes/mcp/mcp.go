@@ -35,7 +35,8 @@ func Register(d *kit.Deps) *Endpoint {
 	}
 	e.m = m
 	if d.Config != nil {
-		e.origin = ws.OriginPolicy{Allowed: d.Config.WSAllowedOrigins, Host: d.Config.TrustProxy.Host}
+		e.origin = ws.OriginPolicy{Allowed: d.Config.WSAllowedOrigins, Host: d.Config.TrustProxy.Host,
+			HTTPS: func(r *http.Request, _ string) bool { return kit.Secure(r) }}
 	}
 	d.Router.Post("/api/mcp", e.serve, d.RequireAuth)
 	return e

@@ -17,7 +17,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
 import { deleteNumbers, makeExtension, ownerApi } from '../extensions/actions.ts';
-import { write } from '../stack.ts';
+import { makeToken, write } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -470,10 +470,7 @@ test.describe('the handsets of a multi-cell DECT manager', () => {
 		const own = await makeExtension(baseURL!, '271', 'Warehouse gate');
 		await makeExtension(baseURL!, '272', 'Warehouse office');
 		const s = await ownerApi(baseURL!);
-		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
-			name: 'e2e handsets',
-			permissions: ['device.view', 'device.edit']
-		});
+		const token = await makeToken(s, 'e2e handsets', ['device.view', 'device.edit']);
 		const auth = { headers: { Authorization: `Bearer ${token.token}` } };
 		const made = (await (
 			await s.ctx.post('/api/phones', {

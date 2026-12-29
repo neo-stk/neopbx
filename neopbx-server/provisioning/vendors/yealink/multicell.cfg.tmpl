@@ -87,6 +87,10 @@ account.{{.N}}.password = {{v .Password}}
 account.{{.N}}.sip_server.template = {{.Template}}
 account.{{.N}}.srtp_encryption = {{.SRTP}}
 account.{{.N}}.dtmf.type = 1
+{{- if $.DNDAccount}}
+account.{{.N}}.dnd.on_code = {{vc $.DNDOn}}
+account.{{.N}}.dnd.off_code = {{vc $.DNDOff}}
+{{- end}}
 {{- if .VoicemailNumber}}
 voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
 account.{{.N}}.subscribe_mwi = 1

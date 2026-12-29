@@ -163,6 +163,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callEmergencyTitle => 'Hätäpuhelu';
 
   @override
+  String get callEmergencyUsePhone => 'Hätäpuhelu ei ole vielä lähtenyt. Käytä toista puhelinta, jos voit.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Odotetaan yhteyttä, $seconds s jäljellä';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Vastattu toisella laitteella.';
 
   @override
@@ -3072,6 +3080,12 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Vaihda tila aukioloaikojen mukaan';
+
+  @override
+  String get forwardingFollowHoursHint => 'Käsin asetettu tila pätee, kunnes aukioloajat seuraavan kerran vaihtuvat.';
+
+  @override
   String get forwardingFrom => 'Alkaen';
 
   @override
@@ -3141,6 +3155,12 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tililläsi ei ole alanumeroa, joten sillä ei ole tilaa eikä siirtoja. Pyydä sellaista ylläpitäjältä.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Aukioloajat';
+
+  @override
+  String get forwardingPickPlace => 'Valitse kohde';
+
+  @override
   String get forwardingPush => 'Ilmoita sovelluksille saapuvista puheluista';
 
   @override
@@ -3158,6 +3178,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Kirjaa minut ulos jonoistani';
+
+  @override
+  String get forwardingRebound => 'Soita täällä uudelleen, jos siellä ei vastata';
 
   @override
   String get forwardingRingDevices => 'Soita laitteisiini';
@@ -3204,6 +3227,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get forwardingSendTo => 'Lähetä puhelut';
 
   @override
+  String get forwardingSkipHolidays => 'Ei pyhäpäivinä';
+
+  @override
   String get forwardingStatusCustom1 => 'Lounas';
 
   @override
@@ -3213,15 +3239,24 @@ class AppLocalizationsFi extends AppLocalizations {
   String get forwardingTargetBusy => 'Varattu-ääni';
 
   @override
+  String get forwardingTargetCallFlow => 'Puhelunkulku';
+
+  @override
   String get forwardingTargetExtension => 'Toinen alanumero';
 
   @override
   String get forwardingTargetExternal => 'Ulkoinen numero';
 
   @override
+  String get forwardingTargetFax => 'Faksilaatikko';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Tilan $status säännöstä puuttuu alanumero tai numero.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Valikko';
 
   @override
   String get forwardingTargetMissing => 'Valitse alanumero tai anna numero.';
@@ -3231,6 +3266,15 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Ei minnekään, lopeta puhelu';
+
+  @override
+  String get forwardingTargetQueue => 'Jono';
+
+  @override
+  String get forwardingTargetRingGroup => 'Soittoryhmä';
+
+  @override
+  String get forwardingTargetUnknown => 'Kohde, jota et näe';
 
   @override
   String get forwardingTargetVoicemail => 'Vastaaja';
@@ -3244,16 +3288,31 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Taukojen aikana';
+
+  @override
   String get forwardingWhenBusy => 'Kun varattu';
 
   @override
   String get forwardingWhenBusyHint => 'Kun et ota enempää puheluita tai hylkäät puhelun.';
 
   @override
+  String get forwardingWhenClosed => 'Aukioloaikojen ulkopuolella';
+
+  @override
+  String get forwardingWhenHoliday => 'Pyhäpäivinä';
+
+  @override
   String get forwardingWhenNoAnswer => 'Kun kukaan ei vastaa';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Soittoajan jälkeen tai heti, jos mikään laite ei soi.';
+
+  @override
+  String get forwardingWhenOpen => 'Aukioloaikana';
+
+  @override
+  String get forwardingWhenTimes => 'Tiettyinä päivinä ja aikoina';
 
   @override
   String get forwardingWhenUnregistered => 'Kun mikään laite ei ole verkossa';

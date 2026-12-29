@@ -403,6 +403,7 @@ CarNotice? _notice(Ref ref) {
 CarCall? _carCall(CallViewState? s) {
   if (s == null) return null;
   final phase = switch (s.phase) {
+    _ when s.waitsForConnection => CarCallPhase.reconnecting,
     CallPhase.incoming => CarCallPhase.incoming,
     CallPhase.outgoing => CarCallPhase.outgoing,
     CallPhase.active => CarCallPhase.active,

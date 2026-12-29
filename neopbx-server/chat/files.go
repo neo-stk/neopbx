@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -16,14 +17,17 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -161,12 +165,34 @@ func cleanName(name string) string {
 	if name == "" || name == "." || name == ".." {
 		name = "file"
 	}
-	if runes(name) > 120 {
-		ext := filepath.Ext(name)
-		stem, end := []rune(strings.TrimSuffix(name, ext)), []rune(ext)
-		name = string(stem[:min(len(stem), 100)]) + string(end[:min(len(end), 20)])
+	return shortName(name)
+}
+
+// How long a file's name may be, and what stays of a longer one's stem and
+// ending. Counted in UTF-16 units, as the apps and Windows count a name.
+const (
+	maxNameUnits    = 120
+	keptStemUnits   = 100
+	keptEndingUnits = 20
+)
+
+// shortName shortens a long name in front of its ending.
+func shortName(name string) string {
+	if len(utf16.Encode([]rune(name))) <= maxNameUnits {
+		return name
 	}
-	return name
+	ext := filepath.Ext(name)
+	return firstUnits(strings.TrimSuffix(name, ext), keptStemUnits) + firstUnits(ext, keptEndingUnits)
+}
+
+// firstUnits is as much of s as fits in n UTF-16 units, in whole characters.
+func firstUnits(s string, n int) string {
+	for i, r := range s {
+		if n -= utf16.RuneLen(r); n < 0 {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 // dimensions reads a picture's size, nil when it cannot.
@@ -192,8 +218,8 @@ func webpSize(b []byte) (*int, *int) {
 	var w, h int
 	switch string(b[12:16]) {
 	case "VP8X":
-		w = 1 + int(b[24]) | int(b[25])<<8 | int(b[26])<<16
-		h = 1 + int(b[27]) | int(b[28])<<8 | int(b[29])<<16
+		w = 1 + (int(b[24]) | int(b[25])<<8 | int(b[26])<<16)
+		h = 1 + (int(b[27]) | int(b[28])<<8 | int(b[29])<<16)
 	case "VP8L":
 		bits := binary.LittleEndian.Uint32(b[21:25])
 		w = int(bits&0x3FFF) + 1
@@ -219,6 +245,62 @@ type Scanner interface {
 type Clamd struct {
 	Address string
 	Timeout time.Duration
+	// NotSockets are the sockets of other programs on this server, which
+	// are never a clamd.
+	NotSockets []string
+}
+
+// clamdNetworks are where a clamd runs besides public addresses: this
+// server and its own networks. ssrfguard refuses the rest of what is not
+// public (link-local, multicast) and the cloud metadata addresses always.
+var clamdNetworks = []netip.Prefix{
+	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128"),
+	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("fc00::/7"),
+}
+
+// dial connects to the address, checked where the connection goes.
+func (c Clamd) dial(ctx context.Context, address string) (net.Conn, error) {
+	if !strings.HasPrefix(address, "/") {
+		return ssrfguard.Policy{Allowed: clamdNetworks}.Dialer(5*time.Second).DialContext(ctx, "tcp", address)
+	}
+	at, err := os.Stat(address)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range c.NotSockets {
+		if other, err := os.Stat(p); err == nil && os.SameFile(at, other) {
+			return nil, fmt.Errorf("%s is not clamd's socket", address)
+		}
+	}
+	d := net.Dialer{Timeout: 5 * time.Second}
+	return d.DialContext(ctx, "unix", address)
+}
+
+// ping asks whether a clamd answers at the address, and says where it
+// answered.
+func (c Clamd) ping(ctx context.Context, deadline time.Time) (string, error) {
+	conn, err := c.dial(ctx, c.Address)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(deadline)
+	if _, err := conn.Write([]byte("zPING\x00")); err != nil {
+		return "", err
+	}
+	reply, err := bufio.NewReader(io.LimitReader(conn, 64)).ReadString(0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	if strings.TrimRight(reply, "\x00\n ") != "PONG" {
+		return "", errors.New("no clamd answers there")
+	}
+	if strings.HasPrefix(c.Address, "/") {
+		return c.Address, nil
+	}
+	return conn.RemoteAddr().String(), nil
 }
 
 // Scan sends data to clamd.
@@ -227,17 +309,17 @@ func (c Clamd) Scan(ctx context.Context, data []byte) (bool, string, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	network := "tcp"
-	if strings.HasPrefix(c.Address, "/") {
-		network = "unix"
+	deadline := time.Now().Add(timeout)
+	at, err := c.ping(ctx, deadline)
+	if err != nil {
+		return false, "", err
 	}
-	d := net.Dialer{Timeout: 5 * time.Second}
-	conn, err := d.DialContext(ctx, network, c.Address)
+	conn, err := c.dial(ctx, at)
 	if err != nil {
 		return false, "", err
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(timeout))
+	_ = conn.SetDeadline(deadline)
 	if _, err := conn.Write([]byte("zINSTREAM\x00")); err != nil {
 		return false, "", err
 	}
@@ -276,7 +358,7 @@ func (s *Service) scanner(st Settings) Scanner {
 		return s.o.Scanner
 	}
 	if st.ClamdAddress != "" {
-		return Clamd{Address: st.ClamdAddress}
+		return Clamd{Address: st.ClamdAddress, NotSockets: s.o.OwnSockets}
 	}
 	return nil
 }
@@ -351,6 +433,7 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 		infected, sig, err := sc.Scan(ctx, data)
 		if err != nil {
 			logging.Logf("chat", "ERROR: the malware check of an upload: %v", err)
+			s.CheckScannerSoon()
 			return File{}, ErrScanFailed
 		}
 		if infected {
@@ -487,7 +570,7 @@ func filesOf(ctx context.Context, q store.Querier, message int64) ([]File, error
 		if err := rows.Scan(&id, &f.Name, &f.MediaType, &f.SizeBytes, &w, &h); err != nil {
 			return nil, err
 		}
-		f.ID, f.URL = idText(id), fileURL(id)
+		f.ID, f.Name, f.URL = idText(id), shortName(f.Name), fileURL(id)
 		if w.Valid && h.Valid {
 			wi, hi := int(w.Int64), int(h.Int64)
 			f.Width, f.Height = &wi, &hi
@@ -524,7 +607,7 @@ func (s *Service) ReadFile(ctx context.Context, v Viewer, id int64) (OpenFile, e
 			}
 			return OpenFile{}, err
 		}
-	} else if !uploader.Valid || uploader.Int64 != v.AccountID {
+	} else if !uploader.Valid || uploader.Int64 != v.AccountID || !v.OwnChats() {
 		return OpenFile{}, ErrFileNotFound
 	}
 	data, err := os.ReadFile(s.filePath(token))
@@ -534,7 +617,7 @@ func (s *Service) ReadFile(ctx context.Context, v Viewer, id int64) (OpenFile, e
 	if err != nil {
 		return OpenFile{}, err
 	}
-	return OpenFile{Name: name, MediaType: mediaType, Data: data}, nil
+	return OpenFile{Name: shortName(name), MediaType: mediaType, Data: data}, nil
 }
 
 func fileTokens(ctx context.Context, q store.Querier, query string, args ...any) ([]string, error) {

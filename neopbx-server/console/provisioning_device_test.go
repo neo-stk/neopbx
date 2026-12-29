@@ -233,6 +233,10 @@ func TestANewPhoneMakesItsDeviceAndLeavesNoneWhenRefused(t *testing.T) {
 		if n := devices(own); n != 1 {
 			t.Fatalf("%d devices after the refused phone, want 1", n)
 		}
+		if a := mia.do("POST", "/api/phones", map[string]any{"mac": "001565aabb21", "model": "yealink-t54w",
+			"new_device": map[string]any{"extension_id": own, "name": strings.Repeat("x", 81)}}); a.status != 400 || a.code() != "name_invalid" {
+			t.Errorf("a new device with a name too long: %d %s", a.status, a.raw)
+		}
 		// Another department's extension, and both kinds of device at once.
 		if a := mia.do("POST", "/api/phones", map[string]any{"mac": "001565aabb21", "model": "yealink-t54w",
 			"new_device": map[string]any{"extension_id": other}}); a.status != 400 || a.code() != "device_not_found" {

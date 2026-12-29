@@ -225,6 +225,19 @@
   "@callEmergencyTitle": {
     "description": "Product key mobile.call.emergency_title"
   },
+  "callEmergencyUsePhone": "The emergency call has not gone out yet. Use another phone if you can.",
+  "@callEmergencyUsePhone": {
+    "description": "Product key mobile.call.emergency_use_phone"
+  },
+  "callEmergencyWaiting": "Waiting for the connection, {seconds} s left",
+  "@callEmergencyWaiting": {
+    "description": "Product key mobile.call.emergency_waiting",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "callEndAnsweredElsewhere": "Answered on another device.",
   "@callEndAnsweredElsewhere": {
     "description": "Product key softphone.end.answered_elsewhere"
@@ -4485,6 +4498,14 @@
       }
     }
   },
+  "forwardingFollowHours": "Change the status with the office hours",
+  "@forwardingFollowHours": {
+    "description": "Product key forwarding.follow_hours"
+  },
+  "forwardingFollowHoursHint": "A status set by hand holds until the office hours change next.",
+  "@forwardingFollowHoursHint": {
+    "description": "Product key forwarding.follow_hours_hint"
+  },
   "forwardingFrom": "From",
   "@forwardingFrom": {
     "description": "Product key forwarding.from"
@@ -4574,6 +4595,14 @@
   "@forwardingNoExtension": {
     "description": "Product key forwarding.no_extension"
   },
+  "forwardingOfficeHoursTitle": "Office hours",
+  "@forwardingOfficeHoursTitle": {
+    "description": "Product key ivr.hours_title"
+  },
+  "forwardingPickPlace": "Pick a destination",
+  "@forwardingPickPlace": {
+    "description": "Product key callrules.dest_pick"
+  },
   "forwardingPush": "Notify the apps of incoming calls",
   "@forwardingPush": {
     "description": "Product key forwarding.push"
@@ -4597,6 +4626,10 @@
   "forwardingQueuesLogOut": "Log out of my queues",
   "@forwardingQueuesLogOut": {
     "description": "Product key forwarding.queues_log_out"
+  },
+  "forwardingRebound": "Ring here again when nobody answers there",
+  "@forwardingRebound": {
+    "description": "Product key forwarding.rebound"
   },
   "forwardingRingDevices": "Ring my devices",
   "@forwardingRingDevices": {
@@ -4654,6 +4687,10 @@
   "@forwardingSendTo": {
     "description": "Product key forwarding.send_to"
   },
+  "forwardingSkipHolidays": "Not on holidays",
+  "@forwardingSkipHolidays": {
+    "description": "Product key forwarding.skip_holidays"
+  },
   "forwardingStatusCustom1": "Lunch",
   "@forwardingStatusCustom1": {
     "description": "Product key forwarding.status_custom_1"
@@ -4666,6 +4703,10 @@
   "@forwardingTargetBusy": {
     "description": "Product key forwarding.target_busy"
   },
+  "forwardingTargetCallFlow": "Call flow",
+  "@forwardingTargetCallFlow": {
+    "description": "Product key callrules.kind_call_flow"
+  },
   "forwardingTargetExtension": "Another extension",
   "@forwardingTargetExtension": {
     "description": "Product key forwarding.target_extension"
@@ -4673,6 +4714,10 @@
   "forwardingTargetExternal": "Outside number",
   "@forwardingTargetExternal": {
     "description": "Product key forwarding.target_external"
+  },
+  "forwardingTargetFax": "Fax box",
+  "@forwardingTargetFax": {
+    "description": "Product key callrules.kind_fax"
   },
   "forwardingTargetIncomplete": "A rule of {status} misses its extension or number.",
   "@forwardingTargetIncomplete": {
@@ -4682,6 +4727,10 @@
         "type": "String"
       }
     }
+  },
+  "forwardingTargetMenu": "Menu",
+  "@forwardingTargetMenu": {
+    "description": "Product key callrules.kind_ivr_menu"
   },
   "forwardingTargetMissing": "Choose an extension or enter a number.",
   "@forwardingTargetMissing": {
@@ -4694,6 +4743,18 @@
   "forwardingTargetNone": "Nowhere, end the call",
   "@forwardingTargetNone": {
     "description": "Product key forwarding.target_none"
+  },
+  "forwardingTargetQueue": "Queue",
+  "@forwardingTargetQueue": {
+    "description": "Product key callrules.kind_queue"
+  },
+  "forwardingTargetRingGroup": "Ring group",
+  "@forwardingTargetRingGroup": {
+    "description": "Product key callrules.kind_ring_group"
+  },
+  "forwardingTargetUnknown": "A destination you cannot see",
+  "@forwardingTargetUnknown": {
+    "description": "Product key ivr.target_unknown"
   },
   "forwardingTargetVoicemail": "Voicemail",
   "@forwardingTargetVoicemail": {
@@ -4715,6 +4776,10 @@
       }
     }
   },
+  "forwardingWhenBreak": "During breaks",
+  "@forwardingWhenBreak": {
+    "description": "Product key forwarding.when_break"
+  },
   "forwardingWhenBusy": "When busy",
   "@forwardingWhenBusy": {
     "description": "Product key forwarding.when_busy"
@@ -4723,6 +4788,14 @@
   "@forwardingWhenBusyHint": {
     "description": "Product key forwarding.when_busy_hint"
   },
+  "forwardingWhenClosed": "Outside office hours",
+  "@forwardingWhenClosed": {
+    "description": "Product key incoming.step4_closed"
+  },
+  "forwardingWhenHoliday": "On holidays",
+  "@forwardingWhenHoliday": {
+    "description": "Product key incoming.on_holidays"
+  },
   "forwardingWhenNoAnswer": "When nobody answers",
   "@forwardingWhenNoAnswer": {
     "description": "Product key forwarding.when_no_answer"
@@ -4730,6 +4803,14 @@
   "forwardingWhenNoAnswerHint": "After the ring time, or at once when no device rings.",
   "@forwardingWhenNoAnswerHint": {
     "description": "Product key forwarding.when_no_answer_hint"
+  },
+  "forwardingWhenOpen": "During office hours",
+  "@forwardingWhenOpen": {
+    "description": "Product key incoming.step2_open"
+  },
+  "forwardingWhenTimes": "On days and at times",
+  "@forwardingWhenTimes": {
+    "description": "Product key forwarding.when_times"
   },
   "forwardingWhenUnregistered": "When no device is online",
   "@forwardingWhenUnregistered": {

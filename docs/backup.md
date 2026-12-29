@@ -10,7 +10,7 @@ server itself. A restore puts the whole install back, on the same server or on a
 | Group | What | When |
 |---|---|---|
 | `database` | SQLite: a copy made with `VACUUM INTO`, consistent while the server writes. PostgreSQL: `pg_dump` of the server's schema, plain SQL without owners and grants. | Always |
-| `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
+| `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on, and on a standby server |
 | `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets, and `NEOPBX_MEDIA_DIR/menu-greetings/`, the uploaded greetings of IVR menus (#2948); the sound packs come back from the packs at the next start | Always |
 | `music` | `NEOPBX_MEDIA_DIR/moh/`, the uploaded music on hold (#2916); the link to the default music pack is made at the next start | Always |
 | `meeting_recordings` | `NEOPBX_MEETINGS_RECORDINGS_DIR` and `DATA_DIR/meeting-recordings-waiting` (#2916). A file something wrote to in the last minute is a recording that still runs and is left out | Unless left out |
@@ -85,8 +85,22 @@ The rules:
   PostgreSQL.
 - A server that has accounts gets a safety backup first. On PostgreSQL this requires `pg_dump`.
   The safety backup includes keys only if you supply a passphrase for the restore.
-- Every session ends. The accounts, passwords and second factors are the backup's; API tokens stay
-  as the backup has them.
+- Every session, app sign-in, open password link, app invitation and address change ends. The accounts,
+  roles, passwords and second factors are the backup's.
+- What ended on this server since the backup stays ended (`backup/ended.go`, `restore_ended.go`). A revoked API
+  token stays revoked. A disabled account stays disabled, a deleted one comes back disabled, and a removed
+  passkey stays removed; an administrator can enable the accounts again, and the directory's check enables those it had
+  disabled once their entry is back. Whoever asked for the restore and the
+  last owner who can sign in stay on. The server reads this from its own database right before the swap.
+  After a second restore before the server has started again it still goes by the database from before the first one.
+- The entry `backup.restored` in the audit log names these accounts and counts the API tokens
+  and passkeys (`stays_ended`). `earlier_state` in it says whether the backup was an earlier state of
+  that database: the newest audit entry of the backup is in its audit log. When it is false, as on a new or another
+  server, with a backup older than the audit log or with the safety backup of a restore, only tokens and accounts
+  disabled after the backup are carried over: look through the accounts. When the database could not be read, the
+  server's log says so too.
+- A disabled account's phones call emergency numbers only. When the desk of somebody who was deleted has a new
+  person since the backup, link their account to the extension again after the restore.
 - The ARI password is restored only into an install that has none: it binds the server to the
   Asterisk next to it.
 - The settings file is never swapped in, since it holds this machine's addresses and paths. It is
@@ -112,9 +126,11 @@ the database names them. The server deletes none of it for that reason (`neopbx-
   notes the time between the backup and now as lost. So a database that was put back by hand is noticed
   too, from the first version with the mark on. Stop the server before you put one back, and keep `DATA_DIR`:
   a copy less than ten minutes old, put back on a server that was killed, is not noticed.
-- **It keeps.** A restore of this server's own backup that brings the folder of voicemail, faxes,
+- **It keeps.** A restore of an earlier state of this server's data that brings the folder of voicemail, faxes,
   recordings, prompts or chat files moves what the old folder has and the backup does not into the new one
-  (`Item.KeepNewer`). For 30 days nothing deletes a file without an entry, and what is taken back does not
+  (`Item.KeepNewer`). That is a backup made here (`server_id` in the manifest, `DATA_DIR/server-id`), or one that is
+  no newer than a restored one of the same server (`DATA_DIR/restore/carries.json`). A backup of the other server of a
+  takeover is none, although both have the same secret: what it does not have may have been deleted there. For 30 days nothing deletes a file without an entry, and what is taken back does not
   go for its age.
 - **It lists.** Once an hour the server looks through its folders and all enabled backup targets.
   **Settings**, **Backup and updates** shows **Files without an entry** (`GET /api/backups/found-files`), and Admin
@@ -158,8 +174,8 @@ that file (`backup/copies/proof.go`, #2945):
 
 A server that is restored without its keys has another secret, so its older copies are only listed then.
 
-A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
-server's disk get no entry at all.
+A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), or comes
+from the other server of a takeover, the files on this server's disk get no entry at all.
 
 | | Deleted | Kept |
 |---|---|---|
@@ -213,6 +229,10 @@ signature its server made is refused as damaged. Only a backup from before the s
 payload: the time it was made, the parts in it and the database's migrations must be the ones in the manifest, and
 the database is always the payload's own (`database/neopbx.db` or `database/neopbx.sql`).
 
+A backup without a passphrase that holds keys or a settings file is refused, as no server makes one. A standby
+server, where nobody types a name, takes only backups its passphrase or a signature vouches for
+([failover.md](failover.md#what-is-copied-and-how)).
+
 The audit log names who, which target, which backup and `unsigned` in `backup.restore_started`, and
 in `backup.restored` in the restored database.
 
@@ -265,7 +285,8 @@ far back, such as from daily to hourly with the same number, takes a signed-in p
 are never removed by the schedule. On a target that several servers share, each counts and removes only the
 backups it made itself (#2915): the server reads the start of each scheduled backup there, whose manifest
 names the server's secret and is signed with it. One it cannot read stays. Those from before backups were
-signed go once enough signed ones are newer, or for their age. While another server with the
+signed, and those the other server of a takeover made with the same secret, go once enough of the server's own are
+newer, or for their age. While another server with the
 same id uses the target, none is removed ([below](#two-servers-with-the-same-id)). A run that falls into a time the server was down is skipped, not
 made up.
 
@@ -485,7 +506,7 @@ log, so restrict access to that log.
 | Route | Command | Permission |
 |---|---|---|
 | `GET /api/backups` | `neopbx backups list` | backup.view |
-| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore with a passphrase |
+| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore and a step-up with a passphrase |
 | `GET /api/backups/status` | `neopbx backups status` | backup.view |
 | `GET /api/backups/{id}` | `neopbx backups get` | backup.view |
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
@@ -496,9 +517,9 @@ log, so restrict access to that log.
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
 | `GET /api/backup-targets/{id}/backups` | `neopbx backups target-backups` | backup.restore |
 | `POST /api/backup-targets/{id}/backups/{backup}/restore` | none: only a signed-in person after a step-up | backup.restore |
-| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets |
+| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets; step-up to set or remove a passphrase or change the targets |
 | `GET /api/backup-targets`, `/{id}` | `neopbx backups target-list`, `target-get` | backup.view |
-| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore |
+| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore; step-up to add or change one |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
 /api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of

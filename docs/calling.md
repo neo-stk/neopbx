@@ -580,6 +580,8 @@ At call time the engine tries the trunks in order (`engine.OutboundDial`):
   (401, 403, 407 and 603, which Asterisk gives as cause 21) falls over too
   (`engine.Config.TrunkHeld`): the provider may refuse a line that is not signed in for those
   seconds.
+- A provider that sends nothing back within 4 seconds, 8 over TCP and TLS, loses the call to the next server or
+  trunk that can take it ([lines.md](lines.md#a-second-server)).
 - The trunk's leg is made without a caller channel, with the caller ID in `CONNECTEDLINE(...)`:
   chan_pjsip writes From and P-Asserted-Identity from the outgoing channel's connected line. A
   provider that reads P-Preferred-Identity gets it through `PJSIP_HEADER(add,...)`.
@@ -924,7 +926,9 @@ the provider's calls in common, or the same SIP domain. Trunks that name the pro
 host names count too when the names lead to exactly the same addresses, both right after one of the two
 trunks is saved and now (#2728, `calling/samehosts.go`). A save does not wait for that lookup (#2798): it
 runs in the background a second after the last save, once for all trunks saved together, and until it is
-done a new name agrees with none. A trunk whose save was not looked up before the server stopped is looked
+done a new name agrees with none. For those seconds, and as long as the new name gets no answer, a call on
+that trunk that names no number is refused as at a shared provider, since nothing says yet whose it is
+(#2810); the other trunks keep taking theirs. A trunk whose save was not looked up before the server stopped is looked
 up at the next start. When the resolver gives no answer within 3 seconds, the trunk's page says so
 (`names_unanswered`) and the name agrees with none until an answer comes: the server asks again once a
 minute. The server looks agreeing names up again at every reading of the
@@ -1137,6 +1141,11 @@ entry (`extension.created`, `device.password_revealed`, `trunk.updated`, `outbou
 `emergency.updated`, `call.started`, ...). openapi.json describes every route; the command line
 has the groups `extensions`, `devices`, `numbers`, `trunks`, `dids`, `call-rules`, `emergency` and
 `calls`.
+
+A `PATCH` of a trunk, a DID, a queue or a schedule with `If-Match` set to the `updated_at` of the copy the change was made on is
+refused with 412 `changed_meanwhile` when somebody saved the record since. The console sends it, with
+only the fields that changed: it reads the record again and puts them on top, and asks first when the
+other person changed the same field.
 
 `POST /api/calls` is the seed of call control: it rings the extension's device (or all of them)
 and, once one answers, dials the number from there with every rule of a dialled call. A person may

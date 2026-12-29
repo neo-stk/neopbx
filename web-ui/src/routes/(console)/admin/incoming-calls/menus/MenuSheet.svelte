@@ -9,6 +9,7 @@
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { createMenu, freeNumbers, type IVRMenu } from '#lib/api/ivr.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -26,9 +27,11 @@
 
 	let { departments, onclose, onsaved }: Props = $props();
 
+	/** A new one goes where the person may add one */
+	const mine = $derived(startDepartments('ivr.edit', departments));
 	const departmentOptions = $derived([
-		{ value: '', label: t('ivr.department_default') },
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(mine.start ? [] : [{ value: '', label: t('ivr.department_default') }]),
+		...mine.list.map((d) => ({ value: d.id, label: d.name }))
 	]);
 	const languageOptions = $derived([
 		{ value: '', label: t('ivr.language_department') },
@@ -46,7 +49,7 @@
 				...v,
 				number: v.number.trim(),
 				name: v.name.trim(),
-				department_id: v.department_id || undefined
+				department_id: v.department_id || mine.start || undefined
 			});
 			toast.success(t('ivr.added_done', { name: saved.name, number: saved.number }));
 			onsaved(saved);
@@ -56,7 +59,7 @@
 
 	let suggestions = $state<string[]>([]);
 	$effect(() => {
-		const dept = form.values.department_id;
+		const dept = form.values.department_id || mine.start;
 		const ctrl = new AbortController();
 		freeNumbers(dept, ctrl.signal).then(
 			(n) => (suggestions = n),
@@ -83,12 +86,14 @@
 					bind:value={form.values.name}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if mine.list.length > 1}
 			<Field label={t('ivr.department')} width="host">
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={
+							() => form.values.department_id || mine.start, (id) => (form.values.department_id = id)
+						}
 					/>{/snippet}
 			</Field>
 		{/if}

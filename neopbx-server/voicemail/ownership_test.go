@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -287,5 +288,19 @@ func TestCallingOutOfTheMenuStaysWithTheExtension(t *testing.T) {
 	h.assign(sales, "")
 	if moved := h.assign(support, "ben"); moved.ID != first.ID || moved.DialOut {
 		t.Errorf("Ben's box on the other extension: %d (was %d), dialling out %v", moved.ID, first.ID, moved.DialOut)
+	}
+}
+
+// SQLite's lower() leaves Ü as it is, so a search for ü has to find it too.
+func TestSearchesFindABoxWithACapitalUmlaut(t *testing.T) {
+	h := newHarness(t)
+	x, _ := h.extension("201", "Übergabe Nord", "a1", fake.Behaviour{})
+	h.box(x)
+	all := access.Scope{All: true}
+	if list, _, err := ListBoxes(h.ctx, h.db, all, BoxFilter{Search: "übergabe"}, 10, 0); err != nil || len(list) != 1 {
+		t.Errorf("boxes %+v %v", list, err)
+	}
+	if list, _, err := ListForwardTargets(h.ctx, h.db, all, 0, false, nil, "übergabe", 10, 0); err != nil || len(list) != 1 {
+		t.Errorf("forward targets %+v %v", list, err)
 	}
 }

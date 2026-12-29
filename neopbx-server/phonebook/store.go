@@ -496,6 +496,38 @@ func find(ctx context.Context, q store.Querier, e164, digits, cond string, args 
 	return id, kind, err == nil, err
 }
 
+// Names gives the names the books the viewer sees have for E.164 numbers:
+// the personal book first, then the company book; the oldest entry wins. Only
+// a whole number counts.
+func Names(ctx context.Context, q store.Querier, v Viewer, numbers []string) (map[string]string, error) {
+	names := map[string]string{}
+	if len(numbers) == 0 {
+		return names, nil
+	}
+	args := make([]any, len(numbers))
+	for i, n := range numbers {
+		args[i] = n
+	}
+	cond, seen := v.visible("")
+	rows, err := q.Query(ctx, `SELECT n.number, p.first_name, p.last_name, p.company FROM phonebook_numbers n JOIN phonebook_entries p ON p.id = n.entry_id
+		WHERE n.number IN (?`+strings.Repeat(",?", len(numbers)-1)+`) AND `+cond+` ORDER BY CASE p.scope WHEN 'personal' THEN 0 ELSE 1 END, p.id`, append(args, seen...)...)
+	if err != nil {
+		return nil, fmt.Errorf("read the names of numbers: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var number string
+		var e Entry
+		if err := rows.Scan(&number, &e.FirstName, &e.LastName, &e.Company); err != nil {
+			return nil, err
+		}
+		if names[number] == "" {
+			names[number] = e.Name()
+		}
+	}
+	return names, rows.Err()
+}
+
 // Book lists every entry of one book the viewer sees, for an export.
 func Book(ctx context.Context, q store.Querier, v Viewer, scope string, department int64) ([]Entry, error) {
 	cond, args := v.visible(scope)

@@ -60,7 +60,7 @@ func init() {
 		},
 		contract.Case{Name: "code-without-step-up", Method: "POST", Path: "/api/bridges/{bridge}/code"},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Bridge script", "permissions": []string{"trunk.edit"}},
 			Roles:         admin,
 			Capture:       map[string]string{"bridge_token_id": "data.item.id"},

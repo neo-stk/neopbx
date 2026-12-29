@@ -9,17 +9,72 @@ import '../../l10n/l10n.dart';
 import '../dialpad/dial_contacts.dart';
 import '../dialpad/dial_controller.dart';
 import '../team/pictures.dart';
+import 'call_providers.dart';
 import 'call_state.dart';
+
+/// A sheet of the call [id]. It closes with that call, and when another one
+/// takes its place on the screen: what is picked in it would go there.
+/// [ringing] sheets close when the call is answered, too.
+Future<void> _showCallSheet(
+  BuildContext context, {
+  required String id,
+  required Widget Function(BuildContext context, bool bottom) builder,
+  bool ringing = false,
+  BuildContext? anchor,
+}) => showNeoSheet<void>(
+  context: context,
+  anchor: anchor,
+  builder: (context, bottom) => _OfCall(id: id, ringing: ringing, child: builder(context, bottom)),
+);
+
+class _OfCall extends ConsumerStatefulWidget {
+  const _OfCall({required this.id, required this.ringing, required this.child});
+
+  /// Empty for a sample of the gallery, which is no call.
+  final String id;
+  final bool ringing;
+  final Widget child;
+
+  @override
+  ConsumerState<_OfCall> createState() => _OfCallState();
+}
+
+class _OfCallState extends ConsumerState<_OfCall> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.id.isEmpty) return;
+    // By hand: ref.listen says nothing while a page covers the sheet, such as
+    // the one of a second call
+    ref.listenManual(currentCallProvider, (_, next) {
+      final call = next.value;
+      final over = call?.id != widget.id || widget.ringing && call?.phase != CallPhase.incoming;
+      if (over) WidgetsBinding.instance.addPostFrameCallback((_) => _close());
+    }, fireImmediately: true);
+  }
+
+  void _close() {
+    final route = mounted ? ModalRoute.of(context) : null;
+    // Not active: the person closed it in this moment
+    if (route == null || !route.isActive) return;
+    route.isCurrent ? route.navigator?.pop() : route.navigator?.removeRoute(route);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// Transfer: pick a colleague, then Send now or Ask first.
 Future<void> showTransferSheet(
   BuildContext context, {
+  required String id,
   required String name,
   required CallActions actions,
   bool callBack = false,
   BuildContext? anchor,
-}) => showNeoSheet<void>(
-  context: context,
+}) => _showCallSheet(
+  context,
+  id: id,
   anchor: anchor,
   builder: (context, bottom) => ColleagueSheet(
     bottom: bottom,
@@ -56,11 +111,13 @@ Future<void> showTransferSheet(
 /// Add a person: pick a colleague, then Add to call.
 Future<void> showAddPersonSheet(
   BuildContext context, {
+  required String id,
   required CallActions actions,
   bool callBack = false,
   BuildContext? anchor,
-}) => showNeoSheet<void>(
-  context: context,
+}) => _showCallSheet(
+  context,
+  id: id,
   anchor: anchor,
   builder: (context, bottom) => ColleagueSheet(
     bottom: bottom,
@@ -176,8 +233,9 @@ Future<void> showMoveSheet(
   required CallViewState state,
   required CallActions actions,
   BuildContext? anchor,
-}) => showNeoSheet<void>(
-  context: context,
+}) => _showCallSheet(
+  context,
+  id: state.id,
   anchor: anchor,
   builder: (context, bottom) => MoveSheet(state: state, actions: actions, bottom: bottom),
 );
@@ -247,8 +305,9 @@ Future<void> showAudioSheet(
   required ValueListenable<CallViewState> live,
   required CallActions actions,
   BuildContext? anchor,
-}) => showNeoSheet<void>(
-  context: context,
+}) => _showCallSheet(
+  context,
+  id: live.value.id,
   anchor: anchor,
   builder: (context, bottom) => AudioSheet(live: live, actions: actions, bottom: bottom),
 );
@@ -302,12 +361,17 @@ class AudioSheet extends StatelessWidget {
 }
 
 /// The keypad during a call: its keys send tones.
-Future<void> showKeypadSheet(BuildContext context, {required CallActions actions, BuildContext? anchor}) =>
-    showNeoSheet<void>(
-      context: context,
-      anchor: anchor,
-      builder: (context, bottom) => KeypadSheet(actions: actions, bottom: bottom),
-    );
+Future<void> showKeypadSheet(
+  BuildContext context, {
+  required String id,
+  required CallActions actions,
+  BuildContext? anchor,
+}) => _showCallSheet(
+  context,
+  id: id,
+  anchor: anchor,
+  builder: (context, bottom) => KeypadSheet(actions: actions, bottom: bottom),
+);
 
 class KeypadSheet extends StatefulWidget {
   const KeypadSheet({required this.actions, super.key, this.bottom = true});
@@ -401,11 +465,14 @@ class _KeypadSheetState extends State<KeypadSheet> {
 /// call.
 Future<void> showReplySheet(
   BuildContext context, {
+  required String id,
   required String name,
   required CallActions actions,
   BuildContext? anchor,
-}) => showNeoSheet<void>(
-  context: context,
+}) => _showCallSheet(
+  context,
+  id: id,
+  ringing: true,
   anchor: anchor,
   builder: (context, bottom) => ReplySheet(name: name, actions: actions, bottom: bottom),
 );

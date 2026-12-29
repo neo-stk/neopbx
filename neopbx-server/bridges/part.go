@@ -38,6 +38,7 @@ func TrunkConfig(b Bridge, password string) astconf.Trunk {
 func EngineTrunk(b Bridge, serverID string) engine.Trunk {
 	t := engine.Trunk{
 		ID: b.TrunkID(), Name: b.Name, Enabled: b.Enabled, Inbound: b.Inbound, Outbound: b.Outbound, CallLimit: b.CallLimit,
+		Connects:      b.Transport != string(astconf.TransportUDP),
 		InboundSource: "request_uri",
 		Bridge: &engine.BridgeLink{Prefix: b.Prefix, SendPrepend: b.SendPrepend, Exposed: b.Exposed, LocalID: serverID,
 			MaxHops: b.MaxHops, Outside: b.OutsideCalls,

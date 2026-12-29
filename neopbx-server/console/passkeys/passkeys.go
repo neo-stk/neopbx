@@ -315,6 +315,11 @@ func Add(ctx context.Context, q store.Querier, proof signinproof.Proof, n NewPas
 	if err != nil {
 		return nil, fmt.Errorf("passkeys: add: %w", err)
 	}
+	// An authenticator app still being set up was begun with less proof than
+	// the account asks for from now on: it starts again
+	if _, err := q.Exec(ctx, `UPDATE accounts SET totp_pending_secret = '' WHERE id = ?`, n.AccountID); err != nil {
+		return nil, fmt.Errorf("passkeys: add: %w", err)
+	}
 	return Get(ctx, q, n.AccountID, id)
 }
 

@@ -411,7 +411,7 @@ func (s *Service) backNow() (seen, due []string, more bool) {
 		return nil, nil, len(s.st.back) > 0
 	}
 	for r, d := range s.st.back {
-		ask := d.asked < backAsks && s.st.contacts.Unreachable(r)
+		ask := d.asked < backAsks && (s.st.contacts.Unreachable(r) || s.st.contacts.Unsure(r) && !s.st.online[r])
 		if !ask && !d.seen {
 			d.seen, seen = true, append(seen, strings.TrimPrefix(r, engine.EndpointPrefix))
 		}
@@ -466,7 +466,7 @@ func (s *Service) wait(ctx context.Context, d time.Duration) bool {
 func (s *Service) takeContacts(ev asterisk.ContactsListed) {
 	s.mu.Lock()
 	if ev.Failed {
-		s.st.contacts.List(nil)
+		s.st.contacts.Fail(ev.Contacts)
 	} else {
 		s.st.contacts.List(ev.Contacts)
 	}
@@ -528,11 +528,12 @@ func (s *Service) registered(resource string) bool {
 	return s.st.online[resource] || s.st.contacts.Unchecked(resource) || s.keptAway(resource)
 }
 
-// keptAway reports whether Asterisk calls a device unreachable only because the
-// server restarted: the SIP keeper holds its connection. Called with s.mu held.
+// keptAway reports whether Asterisk calls a device unreachable, or may, only
+// because the server restarted: the SIP keeper holds its connection. Called with
+// s.mu held.
 func (s *Service) keptAway(resource string) bool {
 	_, kept := s.st.kept[resource]
-	return kept && s.st.contacts.Refused(resource)
+	return kept && (s.st.contacts.Refused(resource) || s.st.contacts.Unsure(resource))
 }
 
 // registeredLocked are the endpoints registered is true for. Called with s.mu

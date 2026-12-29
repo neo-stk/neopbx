@@ -1,5 +1,6 @@
 <!--
-  New API token (token.create, in a browser session only). A name, what it
+  New API token (token.create, in a browser session only, after a step-up
+  the page's StepUpHost asks for). A name, what it
   may do (all of one's own permissions at every use, or the ones chosen
   here, grouped by area), read only, and when it ends. The answer carries
   the token once: the sheet then shows it with Copy and says that it will
@@ -11,6 +12,7 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { NO_SECTION_KEY, PERMISSION_KEY, PERMISSION_SECTION, SECTION_KEY } from '#lib/people/labels.ts';
 	import { TOKEN_EXPIRY_DAYS, tokenExpiry } from '#lib/people/people.ts';
+	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -55,13 +57,15 @@
 				v.access === 'scoped' && !v.permissions.length ? t('tokens.permissions_required') : undefined
 		}),
 		submit: async (v) => {
-			created = await createToken({
-				name: v.name.trim(),
-				full: v.access === 'full',
-				...(v.access === 'scoped' ? { permissions: v.permissions } : {}),
-				read_only: v.read_only,
-				expires_at: tokenExpiry(v.days, Date.now())
-			});
+			created = await withStepUp(() =>
+				createToken({
+					name: v.name.trim(),
+					full: v.access === 'full',
+					...(v.access === 'scoped' ? { permissions: v.permissions } : {}),
+					read_only: v.read_only,
+					expires_at: tokenExpiry(v.days, Date.now())
+				})
+			);
 			oncreated();
 		}
 	});

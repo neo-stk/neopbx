@@ -456,6 +456,18 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 				t.Errorf("key %d: %+v, want %+v", i+1, d.Keys[i], want[i])
 			}
 		}
+		// The phone's own do not disturb button dials the status codes, and
+		// nothing when one of the two cannot be dialled (#2624)
+		if d.DNDOn != "*32" || d.DNDOff != "*30" {
+			t.Errorf("the do not disturb button dials %q and %q", d.DNDOn, d.DNDOff)
+		}
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE feature_codes SET enabled = 0 WHERE feature = 'status.available'`)
+			return err
+		})
+		if d, err := f.s.Device(f.ctx, dev); err != nil || d.DNDOn != "" || d.DNDOff != "" {
+			t.Errorf("without a code that ends it the button dials %q and %q, %v", d.DNDOn, d.DNDOff, err)
+		}
 		if d.Country != "" {
 			t.Fatalf("a device at no site has the country %q", d.Country)
 		}

@@ -33,6 +33,13 @@ type Trunk struct {
 	Enabled  bool
 	Inbound  bool
 	Outbound bool
+	// Connects: calls go to the provider over TCP or TLS, which open a connection
+	// first, so its first word may take longer.
+	Connects bool
+	// Address and SecondAddress are the SIP addresses of the line's servers
+	// (astconf.Trunk.Address): an emergency call can go there when Asterisk refuses
+	// the line for a check without an answer.
+	Address, SecondAddress string
 	// CallLimit is how many calls the trunk carries at once, inbound and
 	// outbound together; 0 for no limit.
 	CallLimit int
@@ -52,8 +59,9 @@ type Trunk struct {
 	Servers []string
 	// SameAs are the lines at the same provider under other host names
 	// (#2728). MayBeSame are those that were and whose names lead to
-	// different addresses now, or to none: no call crosses between them,
-	// and none that names no line counts as this one's own.
+	// different addresses now, or to none, and every other line while this
+	// one's own names had no answer yet: no call crosses between them, and
+	// none that names no line counts as this one's own.
 	SameAs, MayBeSame []string
 	// NetworkHeader is the header that carries the caller's number for
 	// the network: "pai" (Asterisk's send_pai), "ppi" (the engine adds

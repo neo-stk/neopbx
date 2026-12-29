@@ -42,6 +42,58 @@ test('as the pop-out phone it shows the dial pad with no call, stays open and di
 	expect(hide).not.toHaveBeenCalled();
 });
 
+test('Enter presses the delete key Tab reached, and calls after a click on it', async () => {
+	mini.dialer = true;
+	const dial = vi.spyOn(ui, 'dial').mockResolvedValue(true);
+	render(MiniHost, { win: window });
+	for (const key of ['2', '0', '2', '2']) await fireEvent.keyDown(document.body, { key });
+	const erase = screen.getByRole('button', { name: 'Delete the last character' });
+	await fireEvent.keyDown(document.body, { key: 'Tab' });
+	erase.focus();
+	// Not prevented: the browser clicks the button
+	expect(await fireEvent.keyDown(erase, { key: 'Enter' })).toBe(true);
+	expect(dial).not.toHaveBeenCalled();
+	await fireEvent.pointerDown(erase);
+	await fireEvent.click(erase);
+	expect(await fireEvent.keyDown(erase, { key: 'Enter' })).toBe(false);
+	expect(dial).toHaveBeenCalledExactlyOnceWith('202');
+});
+
+test('a number typed after the delete key was used from the keyboard is called with Enter', async () => {
+	mini.dialer = true;
+	const dial = vi.spyOn(ui, 'dial').mockResolvedValue(true);
+	render(MiniHost, { win: window });
+	await fireEvent.keyDown(document.body, { key: '5' });
+	const erase = screen.getByRole('button', { name: 'Delete the last character' });
+	await fireEvent.keyDown(document.body, { key: 'Tab' });
+	erase.focus();
+	expect(await fireEvent.keyDown(erase, { key: 'Enter' })).toBe(true);
+	await fireEvent.click(erase);
+	for (const key of ['1', '1', '2']) await fireEvent.keyDown(document.body, { key });
+	const again = screen.getByRole('button', { name: 'Delete the last character' });
+	again.focus();
+	expect(await fireEvent.keyDown(again, { key: 'Enter' })).toBe(false);
+	expect(dial).toHaveBeenCalledExactlyOnceWith('112');
+});
+
+test('Enter on Decline does not answer the ringing call; Enter elsewhere does', async () => {
+	caller.phone = {
+		snapshot: {
+			registration: 'registered',
+			muted: false,
+			calls: [{ id: 'r1', state: 'ringing_in', remote: { number: '201', name: 'Lea Brandt' } }]
+		},
+		currentCall: null
+	} as unknown as SoftphoneState;
+	const answer = vi.spyOn(ui, 'answer').mockResolvedValue(undefined);
+	render(MiniHost, { win: window });
+	const decline = screen.getByRole('button', { name: 'Decline' });
+	expect(await fireEvent.keyDown(decline, { key: 'Enter' })).toBe(true);
+	expect(answer).not.toHaveBeenCalled();
+	await fireEvent.keyDown(document.body, { key: 'Enter' });
+	expect(answer).toHaveBeenCalledOnce();
+});
+
 test('with a call only, the mini window closes once no call is left', () => {
 	mini.dialer = false;
 	const hide = vi.spyOn(mini, 'hide');

@@ -114,6 +114,8 @@ const (
 	CodeFailoverActiveDown = "failover.active_down"
 	CodeFailoverActiveBack = "failover.active_back"
 	CodeFailoverTookOver   = "failover.took_over"
+	// The standby's own takeover did not work, such as when its hook failed.
+	CodeFailoverTakeoverFailed = "failover.takeover_failed"
 	// The directory check disabled accounts whose entry is gone, enabled
 	// them again when it came back, or held back because the directory
 	// answered for too many entries at once that they are gone
@@ -132,51 +134,60 @@ const (
 	// phones that sign in with their own password and kept working
 	// (console/identity, rule 2).
 	CodeLinkedPhonesKept = "accounts.linked_phones_kept"
+	// A remote site called an emergency number over a line of its own while
+	// the server was away, or tried to (details: site, number, address, user:
+	// what the phone called itself, which nobody checked).
+	CodeSiteEmergencyCall       = "site.emergency_call"
+	CodeSiteEmergencyCallFailed = "site.emergency_call_failed"
 )
 
 // Codes lists every code with its level and source.
 var Codes = map[string][2]string{
-	CodeServerStarted:        {LevelInfo, SourceServer},
-	CodeServerStopped:        {LevelInfo, SourceServer},
-	CodeAsteriskConnected:    {LevelInfo, SourceAsterisk},
-	CodeAsteriskLost:         {LevelError, SourceAsterisk},
-	CodeAsteriskOutdated:     {LevelWarning, SourceAsterisk},
-	CodeTrunkUp:              {LevelInfo, SourceTrunk},
-	CodeTrunkDown:            {LevelWarning, SourceTrunk},
-	CodeCertificateRenewed:   {LevelInfo, SourceCertificate},
-	CodeCertificateFailed:    {LevelError, SourceCertificate},
-	CodeCertificateWarning:   {LevelWarning, SourceCertificate},
-	CodeBackupFailed:         {LevelError, SourceBackup},
-	CodeAddressBlocked:       {LevelWarning, SourceSecurity},
-	CodeRequestsLimited:      {LevelWarning, SourceSecurity},
-	CodeScheduledReportFails: {LevelWarning, SourceReports},
-	CodeReportRecipientsFail: {LevelWarning, SourceReports},
-	CodeUpdateAvailable:      {LevelInfo, SourceUpdates},
-	CodeUpdateInstalled:      {LevelInfo, SourceUpdates},
-	CodeUpdateRolledBack:     {LevelError, SourceUpdates},
-	CodeUpdateFailed:         {LevelError, SourceUpdates},
-	CodeStorageLow:           {LevelWarning, SourceStorage},
-	CodeStorageFull:          {LevelError, SourceStorage},
-	CodeStorageOK:            {LevelInfo, SourceStorage},
-	CodeClockWrong:           {LevelWarning, SourceServer},
-	CodeClockOK:              {LevelInfo, SourceServer},
-	CodeRecordingFull:        {LevelError, SourceStorage},
-	CodeRecordingRoom:        {LevelInfo, SourceStorage},
-	CodeMessageLost:          {LevelError, SourceStorage},
-	CodeMessageNoRoom:        {LevelError, SourceStorage},
-	CodeMessageNoNotice:      {LevelError, SourceStorage},
-	CodeCertificateExpiring:  {LevelWarning, SourceCertificate},
-	CodeAuthorityExpiring:    {LevelWarning, SourceCertificate},
-	CodeFailoverSyncFailed:   {LevelError, SourceFailover},
-	CodeFailoverActiveDown:   {LevelWarning, SourceFailover},
-	CodeFailoverActiveBack:   {LevelInfo, SourceFailover},
-	CodeFailoverTookOver:     {LevelWarning, SourceFailover},
-	CodeDirectoryDisabled:    {LevelWarning, SourceAccounts},
-	CodeDirectoryEnabled:     {LevelInfo, SourceAccounts},
-	CodeDirectoryCheckHeld:   {LevelWarning, SourceAccounts},
-	CodeDirectoryUnchecked:   {LevelWarning, SourceAccounts},
-	CodeDirectorySyncHeld:    {LevelWarning, SourceAccounts},
-	CodeLinkedPhonesKept:     {LevelWarning, SourceAccounts},
+	CodeServerStarted:          {LevelInfo, SourceServer},
+	CodeServerStopped:          {LevelInfo, SourceServer},
+	CodeAsteriskConnected:      {LevelInfo, SourceAsterisk},
+	CodeAsteriskLost:           {LevelError, SourceAsterisk},
+	CodeAsteriskOutdated:       {LevelWarning, SourceAsterisk},
+	CodeTrunkUp:                {LevelInfo, SourceTrunk},
+	CodeTrunkDown:              {LevelWarning, SourceTrunk},
+	CodeCertificateRenewed:     {LevelInfo, SourceCertificate},
+	CodeCertificateFailed:      {LevelError, SourceCertificate},
+	CodeCertificateWarning:     {LevelWarning, SourceCertificate},
+	CodeBackupFailed:           {LevelError, SourceBackup},
+	CodeAddressBlocked:         {LevelWarning, SourceSecurity},
+	CodeRequestsLimited:        {LevelWarning, SourceSecurity},
+	CodeScheduledReportFails:   {LevelWarning, SourceReports},
+	CodeReportRecipientsFail:   {LevelWarning, SourceReports},
+	CodeUpdateAvailable:        {LevelInfo, SourceUpdates},
+	CodeUpdateInstalled:        {LevelInfo, SourceUpdates},
+	CodeUpdateRolledBack:       {LevelError, SourceUpdates},
+	CodeUpdateFailed:           {LevelError, SourceUpdates},
+	CodeStorageLow:             {LevelWarning, SourceStorage},
+	CodeStorageFull:            {LevelError, SourceStorage},
+	CodeStorageOK:              {LevelInfo, SourceStorage},
+	CodeClockWrong:             {LevelWarning, SourceServer},
+	CodeClockOK:                {LevelInfo, SourceServer},
+	CodeRecordingFull:          {LevelError, SourceStorage},
+	CodeRecordingRoom:          {LevelInfo, SourceStorage},
+	CodeMessageLost:            {LevelError, SourceStorage},
+	CodeMessageNoRoom:          {LevelError, SourceStorage},
+	CodeMessageNoNotice:        {LevelError, SourceStorage},
+	CodeCertificateExpiring:    {LevelWarning, SourceCertificate},
+	CodeAuthorityExpiring:      {LevelWarning, SourceCertificate},
+	CodeFailoverSyncFailed:     {LevelError, SourceFailover},
+	CodeFailoverActiveDown:     {LevelWarning, SourceFailover},
+	CodeFailoverActiveBack:     {LevelInfo, SourceFailover},
+	CodeFailoverTookOver:       {LevelWarning, SourceFailover},
+	CodeFailoverTakeoverFailed: {LevelError, SourceFailover},
+	CodeDirectoryDisabled:      {LevelWarning, SourceAccounts},
+	CodeDirectoryEnabled:       {LevelInfo, SourceAccounts},
+	CodeDirectoryCheckHeld:     {LevelWarning, SourceAccounts},
+	CodeDirectoryUnchecked:     {LevelWarning, SourceAccounts},
+	CodeDirectorySyncHeld:      {LevelWarning, SourceAccounts},
+	CodeLinkedPhonesKept:       {LevelWarning, SourceAccounts},
+
+	CodeSiteEmergencyCall:       {LevelWarning, SourceServer},
+	CodeSiteEmergencyCallFailed: {LevelError, SourceServer},
 }
 
 // Event is one entry of the event log.

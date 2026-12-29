@@ -800,7 +800,8 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 	parts := append(before, sayWith("voicemail.greetings_menu", map[string]prompts.Value{
 		"key_unavailable": key(keyGreetUnavailable), "key_busy": key(keyGreetBusy), "key_name": key(keyGreetName)}),
 		sayWith("voicemail.temporary_option", map[string]prompts.Value{"key": key(keyGreetTemporary)}))
-	if m.box.TemporaryGreeting {
+	temporary := m.box.temporaryOn(m.s.Now())
+	if temporary {
 		parts = append(parts, sayWith("voicemail.temporary_off_option", map[string]prompts.Value{"key": key(keyTemporaryOff)}))
 	}
 	parts = append(parts, sayWith("voicemail.back_to_menu", map[string]prompts.Value{"key": key(keyBack)}))
@@ -811,7 +812,7 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 			m.silences = 0
 			m.greetKind = kinds[k]
 			m.say(c, m.recordGreeting, say("voicemail.record_after_tone"), say("tone.beep"))
-		case k == keyTemporaryOff && m.box.TemporaryGreeting:
+		case k == keyTemporaryOff && temporary:
 			m.silences = 0
 			m.temporaryOff(c)
 		case k == keyBack:
@@ -849,8 +850,8 @@ func (m *menu) greetingRecorded(c *engine.Call) {
 			m.greetingsMenu(c, say("error.technical"))
 			return
 		}
-		if kind == GreetingTemporary {
-			m.box.TemporaryGreeting = true
+		if kind == GreetingTemporary && !m.box.temporaryOn(m.s.Now()) {
+			m.box.TemporaryGreeting, m.box.TemporaryUntil = true, nil
 		}
 		m.greetingsMenu(c, say("voicemail.greeting_saved"))
 	})
@@ -1095,7 +1096,7 @@ func (s *Service) checkPIN(ctx context.Context, boxID int64, pin string) (pinRes
 	if err != nil {
 		return pinWrong, err
 	}
-	if free && st.hash != "" && s.pins.Match(st.hash, pin) {
+	if free && st.hash != "" && !st.off && s.pins.Match(st.hash, pin) {
 		return pinOK, pinPassed(ctx, s.o.DB, boxID)
 	}
 	locked, err := lockSpent(ctx, s.o.DB, boxID, set.PINMaxFailures, time.Duration(set.PINLockoutSeconds)*time.Second, now)

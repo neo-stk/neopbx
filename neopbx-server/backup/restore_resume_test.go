@@ -6,8 +6,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // crashAt runs Apply and stops it like a crash at the step.
@@ -278,6 +284,192 @@ func TestARestoreStoppedWhileItsCopiesAreRemovedKeepsTheFiles(t *testing.T) {
 		}
 		if left := leftovers(t, b.dir); len(left) > 0 {
 			t.Errorf("copies left: %v", left)
+		}
+	})
+}
+
+// Right before the swap the restore keeps what the database it replaces knows of
+// revoked and disabled access, once, for the start that finishes it.
+func TestARestoreKeepsWhatTheDatabaseBeforeKnew(t *testing.T) {
+	eachDialect(t, func(t *testing.T, dialect string) {
+		path := backupWithCustomFiles(t, dialect)
+		b := newInstall(t, dialect)
+		now := store.TimeValue(time.Now())
+		id, err := b.env.Store.Insert(context.Background(), `INSERT INTO accounts (username, status, created_at, updated_at) VALUES ('mia', 'disabled', ?, ?)`, now, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.env.Store.Exec(context.Background(), `INSERT INTO api_tokens (public_id, token_hash, account_id, name, created_at, revoked_at) VALUES ('p', 'h', ?, 'n', ?, ?)`, id, now, now); err != nil {
+			t.Fatal(err)
+		}
+		prepared(t, b, path)
+		if _, err := Apply(context.Background(), b.env); err != nil {
+			t.Fatal(err)
+		}
+		e, err := TakeEnded(b.cfg().DataDir)
+		if err != nil || e == nil || !e.Accounts[id].Disabled || e.RevokedTokens["h"].IsZero() {
+			t.Fatalf("kept %+v %v", e, err)
+		}
+		if e, err := TakeEnded(b.cfg().DataDir); e != nil || err != nil {
+			t.Errorf("kept twice: %+v %v", e, err)
+		}
+	})
+}
+
+// A restore that is rolled back leaves nothing of what the database knew of ended
+// access, also when the start stops right after the rollback.
+func TestARolledBackRestoreForgetsWhatTheDatabaseKnew(t *testing.T) {
+	path := backupWithCustomFiles(t, "sqlite")
+	for name, stops := range map[string][]string{"at once": {"moved database"}, "after another stop": {"moved database", "rolled back"}} {
+		t.Run(name, func(t *testing.T) {
+			b := newInstall(t, "sqlite")
+			prepared(t, b, path)
+			ended := filepath.Join(restoreDir(b.cfg().DataDir), endedFile)
+			for i, stop := range stops {
+				crashAt(t, b, stop)
+				if i == 0 && !present(ended) {
+					t.Fatal("the restore kept nothing")
+				}
+			}
+			if _, err := Apply(t.Context(), b.env); !errors.Is(err, ErrInterrupted) {
+				t.Fatal(err)
+			}
+			if present(ended) {
+				t.Error("what the database knew is still there")
+			}
+		})
+	}
+}
+
+// Two restores before the server has started again: the note of what had ended
+// here is the first one's until a start takes it, whichever backup is the older
+// one. The first restore's result waits for that start too, unless the second
+// one takes its place.
+func TestASecondRestoreBeforeTheStartKeepsWhatEndedHere(t *testing.T) {
+	stop := errors.New("stopped")
+	for _, second := range []struct{ name, step string }{{"commits", ""}, {"is rolled back", "moved "}, {"cannot begin", "write swapping plan"}} {
+		for _, order := range []struct {
+			name string
+			of   [2]int
+		}{{"an older backup, then a newer one", [2]int{0, 1}}, {"a newer backup, then an older one", [2]int{1, 0}}} {
+			t.Run(order.name+" that "+second.name, func(t *testing.T) {
+				eachDialect(t, func(t *testing.T, dialect string) {
+					b := newInstall(t, dialect)
+					ctx := t.Context()
+					exec := func(query string, args ...any) {
+						t.Helper()
+						if _, err := b.env.Store.Exec(ctx, query, args...); err != nil {
+							t.Fatal(err)
+						}
+					}
+					days := func(n int) time.Time { return time.Now().UTC().AddDate(0, 0, -n) }
+					made := store.TimeValue(days(9))
+					mia, err := b.env.Store.Insert(ctx, `INSERT INTO accounts (username, status, created_at, updated_at) VALUES ('mia', 'active', ?, ?)`, made, made)
+					if err != nil {
+						t.Fatal(err)
+					}
+					exec(`INSERT INTO api_tokens (public_id, token_hash, account_id, name, created_at) VALUES ('p', 'h', ?, 'n', ?)`, mia, made)
+					var backups [2]*Info
+					for i, ago := range []int{6, 3} {
+						exec(`INSERT INTO audit_log (at, actor_name, via, action) VALUES (?, 'olivia', 'session', ?)`, store.TimeValue(days(ago)), "entry."+strconv.Itoa(i))
+						b.env.Now = func() time.Time { return days(ago) }
+						if backups[i], err = Create(ctx, b.env, CreateOptions{Passphrase: testPassphrase}); err != nil {
+							t.Fatal(err)
+						}
+					}
+					b.env.Now = nil
+					now := store.TimeValue(days(1))
+					exec(`UPDATE accounts SET status = 'disabled', disabled_at = ? WHERE id = ?`, now, mia)
+					exec(`UPDATE api_tokens SET revoked_at = ?`, now)
+					exec(`INSERT INTO audit_log (at, actor_name, via, action) VALUES (?, 'olivia', 'session', 'account.disabled')`, now)
+
+					first, then := backups[order.of[0]], backups[order.of[1]]
+					prepared(t, b, first.Path)
+					if _, err := ApplyNow(ctx, b.env); err != nil {
+						t.Fatal(err)
+					}
+					b.open()
+					prepared(t, b, then.Path)
+					if second.step != "" {
+						failpoint = func(step string) error {
+							if strings.HasPrefix(step, second.step) {
+								return stop
+							}
+							return nil
+						}
+					}
+					_, err = ApplyNow(ctx, b.env)
+					failpoint = nil
+					want := then
+					if second.step != "" {
+						want = first
+						if !errors.Is(err, stop) {
+							t.Fatalf("the second restore: %v", err)
+						}
+					} else if err != nil {
+						t.Fatal(err)
+					}
+					if p, err := Pending(b.cfg().DataDir); p != nil || err != nil {
+						t.Fatalf("a plan is left: %+v %v", p, err)
+					}
+
+					// The start
+					b.open()
+					if res, err := TakeResult(b.cfg().DataDir); err != nil || res == nil || res.Backup.ID != want.Manifest.ID {
+						t.Errorf("the restore the start finishes: %+v %v, want %s", res, err, want.Manifest.ID)
+					}
+					var status string
+					if err := b.env.Store.QueryRow(ctx, `SELECT status FROM accounts WHERE id = ?`, mia).Scan(&status); err != nil || status != "active" {
+						t.Errorf("the account in the backup is %q %v", status, err)
+					}
+					e, err := TakeEnded(b.cfg().DataDir)
+					if err != nil || e == nil {
+						t.Fatalf("nothing is kept: %v", err)
+					}
+					var last AuditMark
+					var at httpx.Time
+					if err := b.env.Store.QueryRow(ctx, `SELECT id, at, action FROM audit_log ORDER BY at DESC, id DESC LIMIT 1`).Scan(&last.ID, &at, &last.Action); err != nil {
+						t.Fatal(err)
+					}
+					last.At = at.Time
+					if !e.Accounts[mia].Disabled || e.RevokedTokens["h"].IsZero() || !e.Earlier(last) {
+						t.Errorf("kept: disabled %v, revoked %v, an earlier state %v", e.Accounts[mia].Disabled, !e.RevokedTokens["h"].IsZero(), e.Earlier(last))
+					}
+				})
+			})
+		}
+	}
+}
+
+// A restore that cannot begin leaves no note, neither at a start, which tries
+// again at the next one, nor once it is dropped.
+func TestARestoreThatCannotBeginLeavesNoNote(t *testing.T) {
+	eachDialect(t, func(t *testing.T, dialect string) {
+		path := backupWithCustomFiles(t, dialect)
+		b := newInstall(t, dialect)
+		prepared(t, b, path)
+		ended := filepath.Join(restoreDir(b.cfg().DataDir), endedFile)
+		wrote := false
+		failpoint = func(step string) error {
+			if step == "write swapping plan" {
+				wrote = present(ended)
+				return errors.New("disk full")
+			}
+			return nil
+		}
+		_, err := Apply(t.Context(), b.env)
+		failpoint = nil
+		if err == nil || !wrote || present(ended) {
+			t.Errorf("the start: %v, a note before it stopped %v, after it %v", err, wrote, present(ended))
+		}
+		if p, err := Pending(b.cfg().DataDir); p == nil || err != nil {
+			t.Fatalf("the restore no longer waits: %v", err)
+		}
+		if err := Cancel(b.cfg().DataDir); err != nil {
+			t.Fatal(err)
+		}
+		if left, _ := filepath.Glob(filepath.Join(restoreDir(b.cfg().DataDir), "*")); slices.ContainsFunc(left, func(f string) bool { return !strings.HasPrefix(filepath.Base(f), attemptFile) }) {
+			t.Errorf("left after it was dropped: %v", left)
 		}
 	})
 }

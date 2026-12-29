@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -159,7 +160,7 @@ func TestAHangupFromBeforeARestartDoesNotEndTheCall(t *testing.T) {
 			h.restart(nil)
 			h.ast.HoldEvents(line)
 			hangsUpLate(t, h, line)
-			h.advance(recheckEvery + readsOn)
+			h.advance(recheckEvery + whyWaits)
 		},
 		"while they talk, and it is carried out meanwhile": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
 			h.carrierA.Answer()
@@ -686,4 +687,158 @@ func TestTheTimeOfAHangupCountsFromWhenItGotNoAnswer(t *testing.T) {
 	})
 	wantDials(t, h, "1 2")
 	h.overAndClean()
+}
+
+// Asterisk tells about the channels of an emergency call as the server starts, and not
+// the call's state, so the caller is taken over with the line alone. Nobody knows then
+// whether a hang-up of it is out: when it goes for one, the call goes on with the next
+// line, and once Asterisk has told the state for long enough its end ends the call.
+func TestALineGoesOfACallWhoseStateWasNotTold(t *testing.T) {
+	for name, tc := range map[string]struct {
+		goes  func(t *testing.T, h *routingHarness, line asterisk.ChannelID)
+		dials string
+	}{
+		"while it is not told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			hangsUpLate(t, h, line)
+			h.ast.Stall("get global variable", -forGood)
+		}, "1 2"},
+		"just after it is told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.ast.Stall("get global variable", -forGood)
+			h.advance(2 * time.Second)
+			hangsUpLate(t, h, line)
+		}, "1 2"},
+		"long after it is told": {func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.ast.Stall("get global variable", -forGood)
+			h.advance(hangupReadFor + 2*recheckEvery)
+			hangsUpLate(t, h, line)
+		}, "1"},
+		"and the other side hung up": {func(_ *testing.T, h *routingHarness, _ asterisk.ChannelID) {
+			h.carrierA.HangUp()
+			h.ast.Stall("get global variable", -forGood)
+		}, "1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, line := leftAsItAnswers(t)
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() { h.ast.Stall("get global variable", forGood) })
+			h.advance(hangupReadFor + 5*time.Second)
+			wantTalk(t, h, h.carrierA, "while the state is not told")
+			tc.goes(t, h, line)
+			h.settle()
+			if wantDials(t, h, tc.dials); tc.dials == "1" {
+				if h.a1.Calls() != 0 {
+					t.Errorf("the call did not end: %v", h.ast.Leftovers())
+				}
+				h.advance(time.Minute)
+				h.assertClean()
+				return
+			}
+			h.carrierB.Answer()
+			h.settle()
+			wantTalk(t, h, h.carrierB, "after the hang-up")
+			h.overAndClean()
+		})
+	}
+}
+
+// So does one whose line only rings, and fails.
+func TestALineFailsOfACallWhoseStateWasNotTold(t *testing.T) {
+	for _, only := range []bool{false, true} {
+		h := silentHarness(t, time.Hour)
+		if only {
+			onlyLines(h, "1")
+		}
+		h.restart(func() { h.ast.Stall("get global variable", forGood) })
+		h.advance(emergencyPairWait + time.Second)
+		h.ast.Stall("get global variable", -forGood)
+		h.carrierA.SetNumber("112", answers)
+		h.carrierA.Refuse(asterisk.CauseCongestion)
+		h.advance(2 * time.Second)
+		next := h.carrierB
+		if only {
+			next = h.carrierA
+		}
+		wantTalk(t, h, next, "after its line failed")
+		h.overAndClean()
+	}
+}
+
+// Nobody told the state of a call that talks, and the server restarts once more: the
+// line that is gone then was hung up by the other side for all anybody knows, and the
+// caller is not put through again.
+func TestALineOfAnUntoldCallThatIsGoneAfterAnotherRestart(t *testing.T) {
+	h := silentHarness(t, time.Second)
+	wantTalk(t, h, h.carrierA, "before the restarts")
+	h.restart(func() { h.ast.Stall("get global variable", forGood) })
+	h.advance(5 * time.Second)
+	wantTalk(t, h, h.carrierA, "while the state is not told")
+	h.restart(func() { h.carrierA.HangUp() })
+	h.advance(time.Minute)
+	h.ast.Stall("get global variable", -forGood)
+	h.advance(emergencyPairWait + 2*stockAgain)
+	if wantDials(t, h, "1"); h.a1.Calls() != 0 {
+		t.Errorf("the call did not end: %v", h.ast.Leftovers())
+	}
+	h.assertClean()
+}
+
+// The line of a call goes in the instant in which the caller is connected to it. Its
+// events say why, a moment later: for the old hang-up the call goes on, and when the
+// other side hung up it ends as answered.
+func TestWhyALineGoesAsItIsConnected(t *testing.T) {
+	for _, untold := range []bool{false, true} {
+		for _, hungUp := range []bool{false, true} {
+			t.Run(fmt.Sprintf("untold %v, the other side hung up %v", untold, hungUp), func(t *testing.T) {
+				h, line := leftAsItAnswers(t)
+				savedWith(t, h, `"hangup_at":`)
+				port := &goesAsItEnters{Port: h.ast}
+				h.restart(func() {
+					h.cfg.Asterisk = port
+					if untold {
+						h.ast.Stall("get global variable", forGood)
+					}
+					h.carrierA.Answer()
+					goes := func() { hangsUpLate(t, h, line) }
+					if hungUp {
+						goes = func() { h.carrierA.HangUp() }
+					}
+					port.goes = func() { h.ast.HoldEvents(line); goes() }
+				})
+				h.advance(whyWaits / 2)
+				wantDials(t, h, "1")
+				h.ast.ReleaseEvents(line)
+				h.settle()
+				if untold {
+					h.ast.Stall("get global variable", -forGood)
+				}
+				if hungUp {
+					if rec := h.call("c1"); rec.Outcome != OutcomeAnswered || rec.EndedBy != EndedByCallee || h.a1.Calls() != 0 {
+						t.Errorf("record %+v", rec)
+					}
+				}
+				h.advance(2 * whyWaits)
+				if hungUp {
+					wantDials(t, h, "1")
+				} else {
+					wantDials(t, h, "1 2")
+				}
+				h.overAndClean()
+			})
+		}
+	}
+}
+
+// goesAsItEnters is an Asterisk whose line goes as it is put into the bridge.
+type goesAsItEnters struct {
+	asterisk.Port
+	goes func()
+}
+
+func (p *goesAsItEnters) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, id asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	if f := p.goes; f != nil && id == "c1-1" {
+		p.goes = nil
+		f()
+	}
+	return p.Port.AddToBridge(ctx, bridge, id, opts)
 }

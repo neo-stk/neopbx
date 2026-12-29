@@ -1,6 +1,7 @@
 package fax
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -54,13 +55,15 @@ func (h *handlers) mailView(m fax.MailSettings) mailView {
 		MaxPerHour: m.MaxPerHour, PollSeconds: m.PollSeconds, Delete: m.Delete, LastPollAt: st.LastPollAt, LastError: st.LastError}
 }
 
+// mailSettings reads the settings. A saved password that does not open any
+// more is missing in them, so a new one can be saved over it.
 func (h *handlers) mailSettings(w http.ResponseWriter, r *http.Request) (fax.MailSettings, bool) {
 	if h.s.Sealer() == nil {
 		fail(w, r, "", fax.ErrMailOff)
 		return fax.MailSettings{}, false
 	}
 	m, err := fax.LoadMailSettings(r.Context(), h.d.Store, h.s.Sealer())
-	if err != nil {
+	if err != nil && !errors.Is(err, fax.ErrMailPasswordRequired) {
 		routeutil.Internal(w, r, "mail to fax", err)
 		return m, false
 	}
@@ -138,6 +141,10 @@ func (h *handlers) setMail(w http.ResponseWriter, r *http.Request) {
 	num(&m.MaxPerHour, in.MaxPerHour, "max_per_hour")
 	num(&m.PollSeconds, in.PollSeconds, "poll_seconds")
 	flag(&m.Delete, in.Delete, "delete")
+	if m.Enabled && old.Enabled && old.Password == "" && in.Password == nil {
+		fail(w, r, "", fax.ErrMailPasswordRequired)
+		return
+	}
 	m, err := fax.CheckMail(m)
 	if err != nil {
 		fail(w, r, "", err)
@@ -167,6 +174,10 @@ func (h *handlers) setMail(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) checkMail(w http.ResponseWriter, r *http.Request) {
 	m, ok := h.mailSettings(w, r)
 	if !ok {
+		return
+	}
+	if m.Enabled && m.Password == "" {
+		fail(w, r, "", fax.ErrMailPasswordRequired)
 		return
 	}
 	if m.Host == "" || m.Username == "" || m.Password == "" {

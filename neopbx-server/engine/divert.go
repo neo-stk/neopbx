@@ -90,8 +90,9 @@ func (c *Call) TakeRedirect(leg *Leg, x Extension) bool {
 		return false
 	}
 	leg.redirectSeen = true
-	if leg.Device.Only != "" || leg.Device.ExtensionID != x.ID || c.ringsSomebodyElse(x.ID) {
-		// A device that was taken away hands no call on, and nobody takes
+	if leg.Device.Only != "" || x.EmergencyOnly || leg.Device.ExtensionID != x.ID || c.ringsSomebodyElse(x.ID) {
+		// A device that was taken away, or whose person's account is disabled,
+		// hands no call on, and nobody takes
 		// the emergency service's call back from the others it rings
 		return false
 	}

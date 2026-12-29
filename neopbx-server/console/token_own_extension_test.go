@@ -2,12 +2,15 @@ package console
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -304,5 +307,113 @@ func TestAScopedTokenReadsNoChatOfTheOwnExtension(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company mode on")
 		check("two companies")
+	})
+}
+
+// A person's chats reach their browser session, their full token and a
+// token whose permissions name one of the chat; a token made for something
+// else neither reads them nor writes in the person's name.
+func TestAScopedTokenReachesTheChatsOnlyWithAChatPermission(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		mia := s.addUser(owner, "mia", main, "manager")
+		ben := s.addUser(owner, "ben", main, "user")
+		miaC := s.login("mia", "mia-password", "192.0.2.197")
+		start := func(body map[string]any) string {
+			t.Helper()
+			return miaC.do("POST", "/api/chat/conversations", body).want(t, 201, "start").data()["id"].(string)
+		}
+		direct := start(map[string]any{"kind": "direct", "account_id": ben})
+		group := start(map[string]any{"kind": "group", "title": "Moving day", "account_ids": []string{ben}})
+		now := store.TimeValue(time.Now())
+		sms, err := db.Insert(t.Context(), `INSERT INTO chat_conversations (kind, department_id, channel, channel_address, state, assignee_id,
+			created_at, updated_at) VALUES ('external', ?, 'sms', '+493023125100', 'active', ?, ?, ?)`, main, mia, now, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		team := ""
+		for _, it := range miaC.do("GET", "/api/chat/conversations?show=team", nil).want(t, 200, "team chats").items() {
+			if c := it.(map[string]any); c["kind"] == "department" {
+				team = c["id"].(string)
+			}
+		}
+		upload, err := db.Insert(t.Context(), `INSERT INTO chat_files (token, uploader_id, name, media_type, size_bytes, scan, created_at)
+			VALUES ('0123456789abcdef', ?, 'plan.pdf', 'application/pdf', 5, 'skipped', ?)`, mia, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := "/api/chat/files/" + strconv.FormatInt(upload, 10)
+		path := filepath.Join(s.srv.deps.Config.MediaDir, chat.FilesFolder, "01", "0123456789abcdef")
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("%PDF-"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		all := []string{direct, group, team, strconv.FormatInt(sms, 10)}
+		for _, id := range all[:3] {
+			miaC.do("POST", "/api/chat/conversations/"+id+"/messages", map[string]any{"body": "The keys are at the desk"}).want(t, 201, "write")
+		}
+		token := func(body map[string]any) *client {
+			c := s.client("192.0.2.198")
+			c.bearer = miaC.do("POST", "/api/tokens", body).want(t, 201, "token").data()["token"].(string)
+			return c
+		}
+
+		other := token(map[string]any{"name": "phonebook", "permissions": []string{"phonebook.view"}})
+		if a := other.do("GET", "/api/chat/conversations", nil).want(t, 200, "list"); len(a.items()) != 0 || a.data()["total"] != 0.0 {
+			t.Errorf("the list for the phonebook's token: %s", a.raw)
+		}
+		if a := other.do("GET", "/api/chat/search?q=keys", nil).want(t, 200, "search"); len(a.items()) != 0 {
+			t.Errorf("the search for the phonebook's token: %s", a.raw)
+		}
+		if a := other.do("GET", "/api/chat/unread", nil).want(t, 200, "unread"); a.data()["conversations"] != 0.0 {
+			t.Errorf("the unread numbers for the phonebook's token: %s", a.raw)
+		}
+		for _, id := range all {
+			for method, path := range map[string]string{"GET": "/messages", "POST": "/messages", "PATCH": "", "DELETE": ""} {
+				body := map[string]any{"POST": map[string]any{"body": "Hello"}, "PATCH": map[string]any{"muted": true}}[method]
+				if a := other.do(method, "/api/chat/conversations/"+id+path, body); a.status != 404 {
+					t.Errorf("the phonebook's token on %s %s%s: %d %s", method, id, path, a.status, a.raw)
+				}
+			}
+		}
+		if a := other.do("GET", file, nil); a.status != 404 {
+			t.Errorf("an upload not sent yet for the phonebook's token: %d %s", a.status, a.raw)
+		}
+		for _, r := range []struct {
+			method, path string
+			body         any
+		}{
+			{"POST", "/api/chat/conversations", map[string]any{"kind": "group", "title": "News", "account_ids": []string{ben}}},
+			{"POST", "/api/chat/conversations", map[string]any{"kind": "direct", "account_id": ben}},
+			{"POST", "/api/chat/files", map[string]any{}},
+			{"GET", "/api/chat/people", nil},
+			{"GET", "/api/chat/preferences", nil},
+			{"PATCH", "/api/chat/preferences", map[string]any{"digest_mail": false}},
+		} {
+			if a := other.do(r.method, r.path, r.body); a.status != 403 || a.code() != "permission_denied" {
+				t.Errorf("the phonebook's token on %s %s: %d %s", r.method, r.path, a.status, a.raw)
+			}
+		}
+
+		for name, c := range map[string]*client{
+			"session":   miaC,
+			"full":      token(map[string]any{"name": "full", "full": true}),
+			"chat.view": token(map[string]any{"name": "chats", "permissions": []string{"chat.view"}}),
+			"chat.edit": token(map[string]any{"name": "supervisor", "permissions": []string{"chat.edit"}}),
+		} {
+			if n := len(c.do("GET", "/api/chat/conversations", nil).want(t, 200, name+" lists").items()); n != len(all) {
+				t.Errorf("%s lists %d chats, want %d", name, n, len(all))
+			}
+			for _, id := range all {
+				c.do("GET", "/api/chat/conversations/"+id+"/messages", nil).want(t, 200, name+" reads")
+			}
+			c.do("POST", "/api/chat/conversations/"+direct+"/messages", map[string]any{"body": "Hello from " + name}).want(t, 201, name+" writes")
+			c.do("GET", "/api/chat/people", nil).want(t, 200, name+" finds people")
+			c.do("GET", file, nil).want(t, 200, name+" opens an upload not sent yet")
+		}
 	})
 }

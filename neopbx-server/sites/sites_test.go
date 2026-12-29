@@ -588,3 +588,44 @@ func TestAPhonesLongNameIsCutToWholeCharacters(t *testing.T) {
 		}
 	})
 }
+
+func TestTheAudioPortsHaveRoomForTwoCalls(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		create := func(ports string) (id int64, err error) {
+			err = f.tx(func(tx *store.Tx) error {
+				id, err = Create(f.ctx, tx, Site{Name: "Office", DepartmentID: &f.dept, Settings: sbc.Settings{MediaPorts: ports}})
+				return err
+			})
+			return id, err
+		}
+		if _, err := create("20001-20004"); !errors.Is(err, ErrSettings) {
+			t.Errorf("one pair from an even port: %v", err)
+		}
+		id, err := create("20001-20005")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A site saved with such a range before keeps it until it changes
+		if _, err := db.Exec(f.ctx, `UPDATE sites SET settings = ? WHERE id = ?`, settingsJSON(sbc.Settings{MediaPorts: "20001-20004"}), id); err != nil {
+			t.Fatal(err)
+		}
+		update := func(change func(*Site)) error {
+			return f.tx(func(tx *store.Tx) error {
+				s, err := Get(f.ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				change(&s)
+				_, err = Update(f.ctx, tx, s)
+				return err
+			})
+		}
+		if err := update(func(s *Site) { s.Name = "Branch" }); err != nil {
+			t.Errorf("a new name: %v", err)
+		}
+		if err := update(func(s *Site) { s.Settings.MediaPorts = "20003-20006" }); !errors.Is(err, ErrSettings) {
+			t.Errorf("another range with one pair: %v", err)
+		}
+	})
+}

@@ -730,6 +730,7 @@ func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
+	h.d.AccessChanged()
 	h.answer(w, r, a.ID)
 }
 
@@ -752,6 +753,7 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
+	h.d.AccessChanged()
 	h.answer(w, r, a.ID)
 }
 
@@ -1270,6 +1272,7 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "panel access", err)
 		return
 	}
+	h.d.AccessChanged()
 	rows, _ := access.PanelRows(ctx, h.d.Store, access.AccountSubject(a.ID))
 	kit.OK(w, r, PanelAccess{Sections: rows})
 }

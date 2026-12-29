@@ -76,7 +76,7 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP" \
+	"NEOPBX_HOST NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 check "an existing file gets the HTTPS keys commented out, so an update does not turn HTTPS on" \
 	"# NEOPBX_HTTPS=on|# NEOPBX_HTTPS_PORT=443|# NEOPBX_HTTP_PORT=80|# NEOPBX_PLAIN_HOST=127.0.0.1|off" \
@@ -1006,6 +1006,13 @@ for case in "0.0.8 yes" "0.0.9 no" " no"; do
 	check "--undo with the Asterisk of [${case% *}] names the command for the right build: ${case##* }" "0.0.9 0.0.8 new ${case##* }" \
 		"$(binary_version "$B") $(binary_version "$B.prev") $(cat "$D/neopbx.db") $(grep -q 'Asterisk is still the build of 0.0.8. To put in the one that belongs to 0.0.9: sudo bash /opt/neopbx/neopbx.sh update --download' <<<"$out" && echo yes || echo no)"
 done
+# The sign-ins of the database that is taken back end, in one run around the swap
+cut_off ""
+# shellcheck disable=SC2016 # go_back runs it
+go_back 'UNDO=true; opener() { echo before; }; ask_server() { shift; echo "$(cat "$D/neopbx.db") $*" >>"$D/asked"; }' >/dev/null
+check "--undo notes what has ended before the swap and ends the sign-ins after it, in the same run" yes \
+	"$(grep -qE '^old way-back before --run ([0-9]+-[0-9]+) --kept-at [0-9TZ:-]+ new way-back after --run \1$' <<<"$(grep way-back "$D/asked" | xargs)" && echo yes || echo no)"
+rm -f "$D/asked"
 state_set asterisk_changed_by ""
 rm -rf "$D"/neopbx.db.before-* "$ROOT/opt/neopbx/asterisk.prev"
 # A new server that comes up after the script gave up (#3130)
@@ -1126,6 +1133,21 @@ for step in 'starts_on_its_own() { false; }' \
 		"$(grep -q 'runs 0.0.9 again' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands | sed 's/stop stop/stop/')"
 	rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
 done
+# --force puts the same binary in again: the version before stays the way back
+fake_server "$B.prev" 0.0.7
+# shellcheck disable=SC2329
+out=$( (
+	set -e
+	systemctl() { :; }
+	restarts() { echo 0; }
+	wait_server() { return 0; }
+	write_system_files() { :; }
+	NEW_SERVER=$work/s2 NEW_SERVER_VERSION=0.0.9 FORCE=true
+	update_server
+) 2>&1)
+check "a forced update to the same binary keeps the version before" "0 0.0.9 0.0.7 no" \
+	"$? $(binary_version "$B") $(binary_version "$B.prev") $([ -e "$B.older" ] && echo yes || echo no)"
+rm -rf "$B.prev" "$D/before-update" "$D"/neopbx.db.before-rollback-*
 rm -f "$units" "$B.prev"
 cp "$work/s1" "$B.prev"
 # So does every other call of systemctl: with the new program in place the

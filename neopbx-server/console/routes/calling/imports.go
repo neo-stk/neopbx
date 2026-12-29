@@ -234,6 +234,9 @@ func (h *handlers) importExtensions(w http.ResponseWriter, r *http.Request) {
 					return v, routeutil.Cell("ring_seconds", "import_value_unknown", kit.Vars{"value": s, "values": "0 - 600"})
 				}
 			}
+			if err := mayLink(r, tx, x); err != nil {
+				return v, refusal(err, extensionField(err))
+			}
 			id, err := h.s.CreateExtension(ctx, tx, x)
 			if err != nil {
 				return v, refusal(err, extensionField(err))

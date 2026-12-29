@@ -133,6 +133,11 @@ apply recorder-time.patch
 # after a minute, so calls leave over it soon after its provider is back (#3224).
 apply line-check.patch
 
+# A phone or browser that changes its network during a call is heard again, however
+# long it sent nothing: on a call with ICE and DTLS-SRTP the signature of a packet
+# says whose it is, not the address it comes from (#3314).
+apply signed-source.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).

@@ -333,7 +333,10 @@ refusals.
 A status code answers, plays a short tone (1400 Hz) and hangs up; the call is journalled with the
 outcome `feature`. An admin changes a code or switches it off (`PATCH /api/feature-codes/{id}`,
 server.config); a code starts with `*` or `#`, has 2 to 8 characters, and a new or changed code
-may not start another one or be started by one (`feature_code_invalid`). Switching a code that
+may not start another one or be started by one when the shorter of the two takes digits after it
+(`feature_code_invalid`). So `*21` can switch a forward off beside `*21*` and a number: the engine takes a
+code that is dialled whole first. A phone whose own dial plan sends a finished code at once may send the
+shorter one too early; the sheet of the code says so. Switching a code that
 overlaps another on or off is not refused for the overlap. The engine reads emergency numbers and the codes that hide or show the caller's number
 (`#31#`, `*31#`) before any dial code, so a code is refused (`feature_code_invalid`) when it:
 

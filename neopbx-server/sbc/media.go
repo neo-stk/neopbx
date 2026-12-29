@@ -350,6 +350,13 @@ func (m *Media) Learn(flow string, msg *Message) {
 	}
 }
 
+// SetAdvertise changes the address the SDP names, for the calls to come.
+func (m *Media) SetAdvertise(a netip.Addr) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Advertise = a
+}
+
 // Rewrite takes a message from the tunnel for this end's own party: what
 // it says about its call, and it points the SDP at the sessions' sockets,
 // opening them. A line that gets none names a port nobody listens on, so

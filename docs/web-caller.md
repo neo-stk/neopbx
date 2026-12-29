@@ -57,7 +57,8 @@ JsSIP and the packages it brings (sdp-transform, events, debug, ms) are MIT and 
 console's port. It answers only an upgrade that:
 
 - comes from the console's origin (or one of `NEOPBX_WS_ALLOWED_ORIGINS`), checked by the socket
-  registry;
+  registry. A page over plain http at the server's name is another origin when the request came
+  over https or the console's saved address is https at that name;
 - carries the session cookie of an active session of an active account, not one that signs in as
   someone else and not one that must set up a second factor first, from an address the console's
   allow list takes;
@@ -166,7 +167,14 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     and the app rings. When many apps come back at once, ten are checked every tenth of a second.
   - An app that does not come back while the keeper holds its connection, or does not answer Asterisk
     within 5 seconds of its first check, counts as not registered: the call takes that rule.
+  - When Asterisk does not list its contacts after the server connected, the server goes on with what
+    Asterisk's events tell. An app they told nothing of may be unreachable, so a call to it waits the
+    same way, and the server has it checked once it is back.
   - The app counts as registered meanwhile, in the presence too.
+
+  The server also has an app checked whose line stood still and goes on with the same socket
+  ([#3299](https://github.com/neo-stk/neopbx/issues/3299)): it answers a check later than the 3
+  seconds Asterisk waits. That happens at most every 30 seconds per socket.
 
   Desk phones connect to Asterisk directly, so a restart of the server does not touch them.
 - `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
@@ -280,10 +288,18 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     (an emergency number says it was not placed), and its CANCEL goes out on the next socket. An
     answer that still comes, also after a later failed attempt or for a call cancelled in the
     restart, gets its ACK and BYE.
-  - A call that rings while the app gives up its socket itself (a network change) keeps its
-    dialog: the app closes the old socket with 4010, so the keeper keeps Asterisk's side for the
-    new one, and the answer comes there. With no answer at all for 3 minutes it ends with its
-    CANCEL ([#2370](https://github.com/neo-stk/neopbx/issues/2370)).
+  - A call that rings, here or there, while the app gives up its socket itself (a network change)
+    keeps its dialog: the app closes the old socket with 4010, so the keeper keeps Asterisk's side
+    for the new one, and the answer or the caller's hang-up comes there. A call placed here with no
+    answer at all for 3 minutes ends with its CANCEL
+    ([#2370](https://github.com/neo-stk/neopbx/issues/2370)).
+  - What the server sends while the app has no network is lost with the old socket. So once the app
+    is registered again, it reads the person's own calls while a call rings here. One the server
+    listed before and that two reads in a row miss ends here as missed
+    ([#3346](https://github.com/neo-stk/neopbx/issues/3346)). An empty list counts only after 15
+    seconds in which every read was empty, none failed and the socket stayed the same: a server that
+    just started may not know its calls yet. Nothing is read while the server restarts. An emergency
+    call, and one that may be the emergency service calling back, rings until the server ends it.
   - An emergency number that rings while its socket is down says after 5 seconds that it may not
     have gone out and to use another phone if possible, until the socket is back or "not placed"
     replaces it. Emergency notices stay until closed; other notices wait behind them.
@@ -296,7 +312,8 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
 ## Credentials of a web device
 
 `POST /api/webcaller/credentials` requires the person's own browser session. An administrator
-using Sign in as cannot use it. It answers the device's SIP user `dev-<device_id>`, its password, the
+using Sign in as cannot use it (403 `not_while_impersonating`), and the web caller says that this
+browser cannot make or take calls then, without Try again. It answers the device's SIP user `dev-<device_id>`, its password, the
 extension, the display name, the device's name and its client's kind, the host for SIP URIs and
 when the password stops working. Every browser, desktop app and phone app install is a device of
 its own: the client sends its kept client id (`client_id`, `client_kind` as `web`, `desktop` or
@@ -380,6 +397,11 @@ What happens when the socket closes and the client may come back:
 - A request Asterisk sends while the socket is down (the far end hangs up) fails; Asterisk ends
   its side, and the browser's re-INVITE later gets 481 and the call ends as `network`.
 - The audio does not use the socket and keeps running where its path still works.
+- After the ICE restart Asterisk sends to the address ICE chose. The server follows the call's
+  sound to the browser's new address once a packet from there passed its signature check
+  (DTLS-SRTP), also after minutes of a muted microphone, and a packet counts once
+  (`docker/asterisk/signed-source.patch`, #3314). On a phone or line without DTLS-SRTP a new
+  address counts at the start of the call and after a re-INVITE.
 
 A client that is gone can no longer send its BYE, so the server ends its calls
 ([#1834](https://github.com/neo-stk/neopbx/issues/1834)): the call engine hangs up what the device
@@ -740,9 +762,9 @@ menu's counts of chats and voicemail, which the desktop app's badges show too.
 | The dial pad | Opens beside the field, on a phone it is the page Keypad (`/phone`). With nothing typed it offers the redial and what the clipboard holds. Smart paste: where the browser lets the page read the clipboard without asking (Chromium once the person allowed it, the desktop app), a number on it waits as a row "Number from clipboard" that calls it; elsewhere, unless the person forbade it or there is no number to paste, the word Paste reads the clipboard on a click, which also works on a phone without a keyboard. Both follow the phone app's rules (`lib/caller/smartpaste.ts`, cases in `tests/fixtures/smart-paste.json`): Paste takes a number from a sentence, a `tel:` or `sip:` link, an emergency number or an extension; the offer is only a clear phone number of six digits and more, never a date, a link, or a sign-in code or TAN (four to eight digits that do not start with 0 or +, also written in groups such as "482 913"). |
 | A call | A bar under the field: who, the number and the time (a click opens their page), Show the call large, Mute, Hold, Keypad, Transfer and Hang up; the page below stays usable. The team, the contacts and a person's page offer Transfer, whose menu has Transfer now and Ask first (`TransferButton.svelte`). It stands beside the place of Call and never in it, so a click that comes a moment after the call began or ended does nothing else; whoever is on the call has none. With the emergency service on the line the person stays: the call is not handed on, not part of a transfer that asked first and not parked, nobody is added, and no row or person page calls somebody else, which would put it on hold (`lib/caller/emergency-call.ts`); the field still calls. The engine itself lets the people on such a call hand it on ([transfers.md](transfers.md)). Large, the call has every action as a round key with its word: also Camera (on a call between two web devices that may carry video), Add person, Record, Audio, Move this call, Take as fax and Mini window. A key that works again in a moment (ringing out, reconnecting, Transfer and Add person during a second call) stays dimmed in its place, one the server or the browser cannot do is not drawn. On a phone the call covers the screen and shrinks to a strip; it has no mini window there. A door's camera, a picture from the far side and an emergency call the other side cannot hear open the call large by themselves; made small again, the bar still says that the emergency service cannot hear the person, with Turn on microphone, and so does the mini window. The quality bars and their sentence show only when the call goes bad. Other calls are rows in the same place: one that rings during the call, with the line it came on (Hold and answer, Decline, and Voicemail where it can go there), one on hold (Swap, Join where the engine can join, Transfer after Ask first), one on another device of the person (Take it here) and parked ones (Take back). After Join the call is named by everyone in it ("Jonas Weber and Lukas Meyer"), read again from the engine on each call event while it lasts; a call moved here from another browser is named by its far party. A call that never came about or was cut short says why under the field ("This number does not exist.", "The line was busy.", "The connection was lost.") until the next key, call or click. |
 | A call that rings | With no other call up it fills the page with Answer and Decline; the page behind it stays as it was. While the person types somewhere it is a row instead and takes no focus, so nothing they write is covered, lost or taken for an answer. |
-| Calls (`/phone/recent`; `/phone` except on a phone) | The journal of one's own extension (`GET /api/calls?own=true`) by day, All or Missed; To follow up, with their count, while one's queues have abandoned calls (Call back, Mark handled; the menu counts one's own missed calls only), Recorded while there are recorded calls. Calls in a row with the same party are one row with their number, a missed one never hides among answered ones. `/phone/history` leads here. |
+| Calls (`/phone/recent`; `/phone` except on a phone) | The journal of one's own extension (`GET /api/calls?own=true`) by day, All or Missed, each number named by the phonebooks as they are now, else as at the time of the call; To follow up, with their count, while one's queues have abandoned calls (Call back, Mark handled; the menu counts one's own missed calls only), Recorded while there are recorded calls. Calls in a row with the same party are one row with their number, a missed one never hides among answered ones. `/phone/history` leads here. |
 | People (`/phone/team`, `/phone/contacts`) | Team: the colleagues with their presence, favourites on top, with Pick up while a call rings there. Contacts: both phonebooks in one list ([phonebook.md](phonebook.md#in-the-web-caller)). |
-| The page of a person | The same wherever somebody is met, in the calls, the team, the contacts, the voicemail, a chat, a fax or the field (`lib/caller/PersonPage.svelte`): Call or Pick up, during a call Transfer beside it, Chat with a colleague, SMS, Fax and Edit as far as each is possible, every number (each can be called), what a lookup provider knows, and under Recent what happened with them. A colleague comes from the people of the system: whoever holds `extension.edit` gets a link to their page in Admin, and everybody can keep a contact of their own for them; both are in the menu beside the star. |
+| The page of a person | The same wherever somebody is met, in the calls, the team, the contacts, the voicemail, a chat, a fax or the field (`lib/caller/PersonPage.svelte`): Call or Pick up, during a call Transfer beside it, Chat with a colleague, SMS, Fax and Edit as far as each is possible, every number (each can be called), what a lookup provider knows, and under Recent what happened with them. A colleague comes from the people of the system: whoever holds `extension.edit` gets a link to their page in Admin, and everybody can keep a contact of their own for them; both are in the menu beside the star. The name of a number comes from the phonebooks (`GET /api/phonebook`), whatever the age of the call, and a contact saved here names its numbers at once. The lookup, which knows the providers' contacts too, is asked only while the server answers it: for a call of today's extension that ended within a day ([phonebook.md](phonebook.md)). |
 | Recent, on that page | `GET /api/me/history` with the other side's numbers and extension: one's own calls, the voicemail and faxes of the boxes one reads, and the messages of the chats one may read, newest first. It shows nothing those lists leave out: a caller who hid their number is not among the calls of that number. A recorded call and a voicemail message open in place with their player, a fax and a message lead to theirs. |
 | Chat (`/phone/chat`) | The conversations over the shared `ChatState` (`lib/caller/chat.svelte.ts`): New conversation, a search that opens on demand, an agent's filter, and beside them the open thread with day-grouped bubbles, live presence, Call, attachments and conversation actions. The name of the other side opens their page over the thread, which keeps what was typed. |
 | Voicemail (`/phone/voicemail`) | The messages of one's own box (`GET /api/voicemail/my-boxes`, then its messages), all, new or heard; a message opens on the page of whoever left it, with its play bar (playing marks it heard), the transcript the speech part made (docs/speech.md) and Delete. |

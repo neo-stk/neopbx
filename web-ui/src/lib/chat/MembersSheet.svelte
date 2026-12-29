@@ -40,6 +40,8 @@
 	let { conversation: c, me, onclose }: Props = $props();
 
 	let members = $state.raw<ChatMember[]>([]);
+	/** The reader's own role now: it changes when they hand the group on */
+	const role = $derived(members.find((m) => m.id === me)?.role ?? c.role);
 	let loading = $state(true);
 	let loadError = $state('');
 	let status = $state('');
@@ -165,9 +167,9 @@
 							label={m.online ? t('chat.online') : t('chat.offline')}
 						/>{/snippet}
 					{#snippet actions()}
-						{#if c.kind === 'group' && m.id !== me && (c.role === 'owner' || (c.role === 'admin' && m.role === 'member'))}
+						{#if c.kind === 'group' && m.id !== me && (role === 'owner' || (role === 'admin' && m.role === 'member'))}
 							<MenuButton label={t('chat.member_actions', { name: m.name })} kebab align="end">
-								{#if c.role === 'owner' && m.role === 'member'}
+								{#if role === 'owner' && m.role === 'member'}
 									<MenuItem
 										icon="verified_user"
 										onselect={() =>
@@ -177,7 +179,7 @@
 											)}>{t('chat.make_admin')}</MenuItem
 									>
 								{/if}
-								{#if c.role === 'owner' && m.role === 'admin'}
+								{#if role === 'owner' && m.role === 'admin'}
 									<MenuItem
 										icon="person"
 										onselect={() =>
@@ -187,7 +189,7 @@
 											)}>{t('chat.make_member')}</MenuItem
 									>
 								{/if}
-								{#if c.role === 'owner'}
+								{#if role === 'owner'}
 									<MenuItem
 										icon="key"
 										onselect={() =>

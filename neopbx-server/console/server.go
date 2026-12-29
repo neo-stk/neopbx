@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/cdr"
@@ -316,7 +317,7 @@ func New(o Options) (*Server, error) {
 	}
 	sockets := ws.New(ws.Options{
 		Subject: o.Seams.SocketSubject,
-		Origins: ws.OriginPolicy{Allowed: cfg.WSAllowedOrigins, Host: cfg.TrustProxy.Host},
+		Origins: ws.OriginPolicy{Allowed: cfg.WSAllowedOrigins, Host: cfg.TrustProxy.Host, HTTPS: overHTTPS(cfg, auth)},
 	})
 	set := limits.NewSet(limits.Options{
 		ClientIP: cfg.TrustProxy.ClientIP,
@@ -373,7 +374,7 @@ func New(o Options) (*Server, error) {
 		o.Jobs.Add("status schedule", func(ctx context.Context) { fw.Run(ctx, 0) })
 		if o.Fax == nil {
 			o.Fax = fax.New(fax.Options{DB: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), SpoolDir: cfg.AsteriskSpoolDir, I18n: o.I18n, Bus: o.Bus,
-				Zone: cfg.TimeZone, Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage },
+				Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage },
 				MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 			if err := o.Fax.Reload(context.Background()); err != nil {
 				return nil, err
@@ -686,6 +687,18 @@ func New(o Options) (*Server, error) {
 	bindMCP(s)
 	s.handler = s.measured(o.Metrics)
 	return s, nil
+}
+
+// overHTTPS answers whether browsers reach this server at a host over
+// https, for the origin policy of the sockets: the request came over https,
+// or the console's saved address says so for that host, behind a proxy that
+// NEOPBX_TRUST_PROXY does not name. Another name or address of the server
+// over plain http, such as one in the local network, goes on as before.
+func overHTTPS(cfg *config.Config, auth *authn.Service) func(*http.Request, string) bool {
+	return func(r *http.Request, host string) bool {
+		return cfg.TrustProxy.Scheme(r) == "https" ||
+			auth != nil && strings.EqualFold(strings.TrimSuffix(auth.MailURL(r.Context()), ":443"), "https://"+host)
+	}
 }
 
 // userKey is the signed-in identity as the rate limiters' key.

@@ -82,6 +82,9 @@ func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
 		identity.ErrSyncNeedsSearch: "api_errors.directory_sync_needs_search",
 		identity.ErrProviderInUse:   "api_errors.provider_in_use",
 		identity.ErrProviderMissing: "api_errors.provider_not_found",
+		identity.ErrBindPassword:    "api_errors.directory_password_required",
+		identity.ErrClientSecret:    "api_errors.client_secret_required",
+		identity.ErrOwnerSetting:    "api_errors.owner_only_setting",
 		identity.ErrIconInvalid:     "api_errors.icon_invalid",
 		identity.ErrIconTooLarge:    "api_errors.icon_too_large",
 	}
@@ -91,7 +94,7 @@ func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
 			switch e {
 			case identity.ErrNameTaken, identity.ErrProviderInUse:
 				status = http.StatusConflict
-			case identity.ErrOwnerOnly:
+			case identity.ErrOwnerOnly, identity.ErrOwnerSetting:
 				status = http.StatusForbidden
 			case identity.ErrProviderMissing:
 				status = http.StatusNotFound
@@ -108,7 +111,7 @@ func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
 // checker is what the saving account may map: system roles only for the
 // owner.
 func checker(r *http.Request) identity.Checker {
-	return identity.Checker{MayAssignSystem: authn.Grants(r).CanAssignSystemRole()}
+	return identity.Checker{MayAssignSystem: authn.Grants(r).CanAssignSystemRole(), Owner: signinsettings.IsOwner(r)}
 }
 
 // providerView is a provider as the API answers it. The client secret is
@@ -338,6 +341,9 @@ func (h *handlers) answerProvider(w http.ResponseWriter, r *http.Request, id int
 }
 
 func (h *handlers) createProvider(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	var in providerInput
 	if !kit.Bind(w, r, &in) {
 		return
@@ -462,6 +468,7 @@ func (h *handlers) updateProvider(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	saved := p
 	changed, err := in.apply(&p, h.id.Sealer().Seal)
 	if err != nil {
 		if !settingError(w, r, err) {
@@ -469,11 +476,29 @@ func (h *handlers) updateProvider(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	// Before linkAllowed asks the issuer. UpdateProvider holds the checked
+	// addresses against the ones that are saved by then
+	if !identity.SameAddresses(saved, p) && !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	if p.LinkByEmail && (slices.Contains(changed, "link_by_email") || slices.Contains(changed, "issuer_url")) && !h.linkAllowed(w, r, p) {
 		return
 	}
 	ctx := r.Context()
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		// As it is now: the stored secret and the address it is for belong
+		// together
+		var found bool
+		var err error
+		if p, found, err = identity.GetProvider(ctx, tx, p.ID); err != nil {
+			return err
+		}
+		if !found {
+			return identity.ErrProviderMissing
+		}
+		if changed, err = in.apply(&p, h.id.Sealer().Seal); err != nil {
+			return err
+		}
 		if err := lifecycle.KeepOwner(ctx, tx, func() error {
 			return identity.UpdateProvider(ctx, tx, signinsettings.ProofOf(r), p, checker(r), h.id.Now())
 		}); err != nil {
@@ -560,6 +585,19 @@ func (h *handlers) discover(w http.ResponseWriter, r *http.Request) {
 	}
 	if !kit.Bind(w, r, &in) {
 		return
+	}
+	// Whoever does not change a provider's addresses asks the saved ones only
+	if !signinsettings.IsOwner(r) {
+		known, err := identity.KnownAddresses(r.Context(), h.d.Store, identity.Provider{IssuerURL: strings.TrimSpace(in.IssuerURL),
+			AuthorizationURL: strings.TrimSpace(in.AuthorizationURL), TokenURL: strings.TrimSpace(in.TokenURL),
+			UserinfoURL: strings.TrimSpace(in.UserinfoURL), JWKSURL: strings.TrimSpace(in.JWKSURL), EndSessionURL: strings.TrimSpace(in.EndSessionURL)})
+		if err != nil {
+			routeutil.Internal(w, r, "providers", err)
+			return
+		}
+		if !known && !signinsettings.OwnerOnly(w, r) {
+			return
+		}
 	}
 	nets, err := ssrfguard.ParseNetworks(in.AllowedNetworks)
 	if err != nil {
@@ -904,6 +942,10 @@ func (h *handlers) testDirectory(w http.ResponseWriter, r *http.Request) {
 		if !settingError(w, r, err) {
 			routeutil.Internal(w, r, "directory", err)
 		}
+		return
+	}
+	// Whoever does not change the connection tests the saved one only
+	if !identity.SameConnection(saved, d) && !signinsettings.OwnerOnly(w, r) {
 		return
 	}
 	// A test of another server than the saved one carries its own bind

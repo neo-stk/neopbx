@@ -36,7 +36,7 @@
 		type ScheduleOpenDay,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
-	import { formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
+	import { dayKey, formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
@@ -55,6 +55,7 @@
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
+	import { poll } from '#lib/state/live.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -74,6 +75,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { changedFields, saveOnTop } from '#lib/util/edits.ts';
 	import ScheduleSheet from '../ScheduleSheet.svelte';
 	import FollowDialog from './FollowDialog.svelte';
 	import HolidayDialog from './HolidayDialog.svelte';
@@ -96,6 +98,17 @@
 	/** The server's country: its sets come first and open */
 	let home = $state('DE');
 
+	/** What the save button saves; the name, the override and the rest save on their own */
+	const daysOf = (s: Schedule) => ({
+		hours: s.hours,
+		breaks: s.breaks,
+		holidays: s.holidays,
+		holiday_sets: s.holiday_sets,
+		open_days: s.open_days
+	});
+	/** The copy the week and the days were filled from */
+	let base: Schedule | null = null;
+
 	const form = createForm({
 		initial: {
 			hours: [] as Schedule['hours'],
@@ -111,33 +124,32 @@
 			return { hours: bad ? t('officehours.week_invalid') : undefined };
 		},
 		submit: async (v) => {
-			if (!schedule) return;
-			try {
-				const saved = await updateSchedule(schedule.id, v);
-				schedule = saved;
-				void loadCalendar();
-				return {
-					hours: saved.hours,
-					breaks: saved.breaks,
-					holidays: saved.holidays,
-					holiday_sets: saved.holiday_sets,
-					open_days: saved.open_days
-				};
-			} catch (err) {
+			if (!base) return;
+			const { id } = base;
+			const result = await saveOnTop({
+				record: base,
+				mine: v,
+				valuesOf: daysOf,
+				send: (mine, s) => updateSchedule(s.id, changedFields(mine, daysOf(s)), s.updated_at),
+				read: () => getSchedule(id)
+			}).catch((err: unknown) => {
 				throw new FormError(failureText(err, t('officehours.save_failed')) ?? '');
-			}
+			});
+			schedule = base = 'fresh' in result ? result.fresh : result.saved;
+			void loadCalendar();
+			if ('saved' in result) return daysOf(result.saved);
+			form.reset(daysOf(result.fresh));
+			form.values = result.values;
+			throw new FormError(t('errors.changed_meanwhile'));
 		}
 	});
 
+	/** Shows a schedule; a week or days being changed stay, on the copy they were made on */
 	function fill(s: Schedule) {
 		schedule = s;
-		form.reset({
-			hours: s.hours,
-			breaks: s.breaks,
-			holidays: s.holidays,
-			holiday_sets: s.holiday_sets,
-			open_days: s.open_days
-		});
+		if (base?.id === s.id && form.dirty) return;
+		base = s;
+		form.reset(daysOf(s));
 	}
 
 	/** What follows the hours, read again; a week that is being changed stays as it is */
@@ -150,14 +162,24 @@
 	}
 
 	async function load() {
+		const asked = id;
 		try {
-			fill(await getSchedule(id));
+			const s = await getSchedule(asked);
+			if (asked !== id) return;
+			fill(s);
 			loadError = null;
 			notFound = false;
 		} catch (err) {
+			if (asked !== id) return;
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('officehours.load_failed');
 		}
+	}
+
+	/** Open or closed now, which changes on its own with the clock */
+	async function loadState() {
+		const now = await getSchedule(id);
+		if (schedule?.id === now.id) schedule = { ...schedule, state: now.state, override: now.override };
 	}
 
 	$effect(() => {
@@ -165,8 +187,11 @@
 		void id;
 		untrack(() => {
 			schedule = null;
+			calendar = [];
+			picked = null;
 			void load().then(() => void loadCalendar());
 		});
+		return poll(loadState, { every: 30_000, immediate: false });
 	});
 
 	$effect(() => {
@@ -200,29 +225,42 @@
 
 	/* ── The holidays of a year as they fall ── */
 
-	const thisYear = new Date().getFullYear();
-	let year = $state(thisYear);
+	/** The year now where the schedule applies, not where the browser is */
+	const thisYear = $derived(Number(dayKey(Date.now(), { timeZone: schedule?.state.time_zone }).slice(0, 4)));
+	let picked = $state<number | null>(null);
+	const year = $derived(picked ?? thisYear);
 	let calendar = $state.raw<HolidayDate[]>([]);
 	let calendarLoading = $state(true);
 	let calendarError = $state<string | null>(null);
 
+	let calendarAsked = 0;
+
 	async function loadCalendar() {
 		if (!schedule) return;
+		const asked = ++calendarAsked;
 		calendarLoading = true;
 		try {
-			calendar = (await listScheduleHolidays(schedule.id, year)).items;
+			const { items } = await listScheduleHolidays(schedule.id, year);
+			if (asked !== calendarAsked) return;
+			calendar = items;
 			calendarError = null;
 		} catch (err) {
+			if (asked !== calendarAsked) return;
 			calendarError = err instanceof Error && err.message ? err.message : t('officehours.calendar_failed');
 		} finally {
-			calendarLoading = false;
+			if (asked === calendarAsked) calendarLoading = false;
 		}
 	}
 
-	const yearOptions = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({
-		value: y,
-		label: String(y)
-	}));
+	function showYear(y: number) {
+		picked = y;
+		calendar = [];
+		void loadCalendar();
+	}
+
+	const yearOptions = $derived(
+		[thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ value: y, label: String(y) }))
+	);
 	const setName = (sid: string) => sets.find((s) => s.id === sid)?.name ?? sid;
 
 	/* ── Now: open or close by hand ── */
@@ -498,7 +536,7 @@
 			<span class="muted zone">{schedule.state.time_zone.replace(/_/g, ' ')}</span>
 			{#if canOverride}
 				<div class="override-actions">
-					{#if schedule.override}
+					{#if schedule.state.reason === 'override'}
 						<Button size="sm" class="resume" icon={ICONS.reset} onclick={() => void resume()}
 							>{t('officehours.resume')}</Button
 						>
@@ -607,8 +645,7 @@
 					width="short"
 					aria-label={t('officehours.year')}
 					options={yearOptions}
-					bind:value={year}
-					onchange={() => void loadCalendar()}
+					bind:value={() => year, showYear}
 				/>
 			</div>
 			<Table

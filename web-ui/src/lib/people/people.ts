@@ -36,8 +36,9 @@ export function rankOf(key: string, roles: readonly Role[]): number {
 
 /**
  * The department roles to offer when adding an account or a member: every
- * department role (built-in and custom) below the person's own rank; the
- * owner may give every one. The server decides per department; this only
+ * department role (built-in and custom) below the person's own rank that
+ * holds nothing their own role and the built-in user role lack; the built-in
+ * system administrator gives every one, and so does the owner. The server decides per department; this only
  * leaves out what it would refuse anyway.
  */
 export function assignableRoles(
@@ -48,8 +49,16 @@ export function assignableRoles(
 		? roles.filter((r) => r.scope === 'department').map((r) => ({ key: r.key, rank: r.rank }))
 		: DEPARTMENT_ROLES.map((key) => ({ key, rank: RANK[key] ?? 0 }));
 	const mine = rankOf(me.role, roles);
+	const own = roles.find((r) => r.key === me.role);
+	const everybody = roles.find((r) => r.key === 'user')?.permissions ?? [];
+	const holds = (key: string) =>
+		!own ||
+		own.key === 'system_admin' ||
+		!roles
+			.find((r) => r.key === key)
+			?.permissions.some((p) => !own.permissions.includes(p) && !everybody.includes(p));
 	return list
-		.filter((r) => me.isOwner || r.rank < mine)
+		.filter((r) => me.isOwner || (r.rank < mine && holds(r.key)))
 		.sort((a, b) => b.rank - a.rank || a.key.localeCompare(b.key));
 }
 
@@ -247,19 +256,6 @@ export function rangeProblem(start: string, end: string): 'both' | 'digits' | 'l
 	return null;
 }
 
-/**
- * The members of `next` whose value differs from `before`, for a PATCH
- * that sends only what the person changed (a company admin may not send
- * the range or the published flag at all in multi-company mode, P22)
- */
-export function changedOnly<T extends Record<string, unknown>>(before: Partial<T>, next: T): Partial<T> {
-	const out: Partial<T> = {};
-	for (const key of Object.keys(next) as (keyof T)[]) {
-		if (before[key] !== next[key]) out[key] = next[key];
-	}
-	return out;
-}
-
 /** Seconds as whole minutes for a field, and back */
 export const toMinutes = (seconds: number): number => Math.round(seconds / 60);
 export const fromMinutes = (minutes: number): number => Math.round(minutes * 60);
@@ -337,17 +333,4 @@ export function undoPermissions(
 		else back.delete(c.field);
 	}
 	return [...back].sort();
-}
-
-/**
- * A form after the record was loaded again (a live resync): the fresh
- * values, with each field the person edited since the last load (`mine`
- * differs from `was`) kept as they typed it, so nothing unsaved is lost.
- */
-export function keepEdits<T extends object>(fresh: T, mine: T, was: T): T {
-	const out = { ...fresh };
-	for (const key of Object.keys(fresh) as (keyof T)[]) {
-		if (JSON.stringify(mine[key]) !== JSON.stringify(was[key])) out[key] = mine[key];
-	}
-	return out;
 }

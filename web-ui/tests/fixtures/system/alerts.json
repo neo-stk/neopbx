@@ -40,7 +40,12 @@
 			{
 				"key": "failover",
 				"on": false,
-				"codes": ["failover.sync_failed", "failover.active_down", "failover.took_over"]
+				"codes": [
+					"failover.sync_failed",
+					"failover.active_down",
+					"failover.took_over",
+					"failover.takeover_failed"
+				]
 			}
 		],
 		"to_admins": true,

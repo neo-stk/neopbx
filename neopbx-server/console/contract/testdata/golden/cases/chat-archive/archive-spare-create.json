@@ -7,7 +7,10 @@
    "kind": "folder",
    "name": "Chat archive spare",
    "path": "/srv/neopbx-chat-spare"
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

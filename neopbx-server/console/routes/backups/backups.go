@@ -7,9 +7,10 @@
 // and a target is where backups leave the server: both, and a schedule's
 // passphrase, need backup.restore, the owner's by default; with
 // backup.run alone a backup holds no keys and goes only to the targets
-// someone with backup.restore set up. Download, upload and restore hand over or replace the
-// whole install, so a browser session needs a step-up for them; an API
-// token does not (decision P26). Every change writes an audit entry.
+// someone with backup.restore set up. A browser session needs a step-up
+// for download, upload and restore, for a backup with keys, for a new or
+// changed target, and for a passphrase or other targets of the schedule; an
+// API token does not (decision P26). Every change writes an audit entry.
 package backups
 
 import (
@@ -42,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 )
 
@@ -97,11 +99,11 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backups/schedule", h.schedule, view)
 	d.Router.Put("/api/backups/schedule", h.setSchedule, run)
 	d.Router.Get("/api/backup-targets", h.targets, view)
-	d.Router.Post("/api/backup-targets", h.createTarget, restore)
+	d.Router.Post("/api/backup-targets", h.createTarget, restore, a.StepUpForSessions)
 	d.Router.Get("/api/backup-targets/{id}", h.target, view)
 	// The backup target of a standby with automatic take-over is a
 	// sign-in setting (signinsettings, decision P151a)
-	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, restore, a.StepUpForSessions, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
 	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
 	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, restore, signinsettings.Tests(signinsettings.AreaStandbyTarget))
 	// Reading a target takes its stored credentials to it, as the test does
@@ -193,7 +195,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch code {
 	case "backup_not_found", "backup_target_not_found":
 		status = http.StatusNotFound
-	case "backup_busy", "restore_pending", "backup_exists":
+	case "backup_busy", "restore_pending", "backup_exists", "backup_used_by_standby":
 		status = http.StatusConflict
 	case "backup_too_large":
 		status = http.StatusRequestEntityTooLarge
@@ -489,7 +491,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.backup_name_long", "backup_name_long")
 		return
 	}
-	if in.Passphrase != "" && !needsRestore(w, r) {
+	if in.Passphrase != "" && (!needsRestore(w, r) || !h.steppedUp(w, r)) {
 		return
 	}
 	ids, ok := parseIDs(in.TargetIDs)
@@ -514,6 +516,14 @@ func needsRestore(w http.ResponseWriter, r *http.Request) bool {
 	}
 	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.permission_denied", kit.Vars{"permission": "backup.restore"}), "permission_denied")
 	return false
+}
+
+// steppedUp asks a browser session for a step-up as StepUpForSessions does
+// and reports whether the request may go on.
+func (h *handlers) steppedUp(w http.ResponseWriter, r *http.Request) bool {
+	ok := false
+	h.a.StepUpForSessions(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { ok = true })).ServeHTTP(w, r)
+	return ok
 }
 
 // stepUpProbe is the range of the console's check whether a download
@@ -581,7 +591,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, backup.ErrBusy)
 		return
 	}
-	if err := backup.Delete(h.d.Config.BackupDir, id); err != nil {
+	if err := h.svc.DeleteBackup(r.Context(), id); err != nil {
 		fail(w, r, err)
 		return
 	}
@@ -760,20 +770,13 @@ func revisionOf(s backup.Schedule) string {
 func (h *handlers) scheduleOf(s backup.Schedule, passphraseSet bool) Schedule {
 	out := Schedule{Revision: revisionOf(s), Enabled: s.Enabled, Frequency: s.Frequency, Time: s.Time, Weekday: s.Weekday, KeepCount: s.KeepCount,
 		KeepDays: s.KeepDays, LeaveOut: append([]string{}, s.LeaveOut...), TargetIDs: []string{},
-		PassphraseSet: passphraseSet, TimeZone: h.zone()}
+		PassphraseSet: passphraseSet, TimeZone: serverzone.Name()}
 	for _, id := range s.TargetIDs {
 		out.TargetIDs = append(out.TargetIDs, routeutil.IDText(id))
 	}
 	_, _, next := h.svc.Status()
 	out.NextRunAt = routeutil.TimeOrNil(next)
 	return out
-}
-
-func (h *handlers) zone() string {
-	if h.d.Config != nil && h.d.Config.TimeZone != nil {
-		return h.d.Config.TimeZone.String()
-	}
-	return "UTC"
 }
 
 // schedule answers GET /api/backups/schedule.
@@ -821,7 +824,7 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	// While a saved passphrase stays, the scheduled backups hold the keys:
 	// where they go then needs backup.restore too. Removing the passphrase
-	// needs nothing more.
+	// needs no other right.
 	keeping := h.a.Keeping()
 	defer keeping.Done()
 	cur, err := h.svc.Schedule(r.Context())
@@ -840,13 +843,19 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "save the schedule", routeutil.ErrChangedMeanwhile)
 		return
 	}
-	if in.Passphrase == nil && passphraseSet && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+	moved := !sameIDs(cur.TargetIDs, ids)
+	if in.Passphrase == nil && passphraseSet && moved && !needsRestore(w, r) {
 		return
 	}
 	next := backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
 		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}
 	if err := next.Check(); err != nil {
 		fail(w, r, err)
+		return
+	}
+	// Other targets take it with and without a passphrase. So does removing
+	// a saved passphrase: the backups go out unencrypted from then on
+	if (moved || in.Passphrase != nil && (*in.Passphrase != "" || passphraseSet)) && !h.steppedUp(w, r) {
 		return
 	}
 	keep := []authn.Keep{authn.KeepDays("keep_count", cur.KeepCount, next.KeepCount), authn.KeepDays("keep_days", cur.KeepDays, next.KeepDays),

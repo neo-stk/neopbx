@@ -154,7 +154,7 @@ func init() {
 		contract.Case{Name: "block-before-step-up", Method: "POST", Path: "/api/live-chat/visitors/{visitor}/block",
 			Body: map[string]any{"hours": 2, "reason": "spam"}},
 		contract.Case{
-			Name: "block-token", Method: "POST", Path: "/api/tokens",
+			Name: "block-token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:  map[string]any{"name": "Live chat blocks", "permissions": []string{"chat.view", "chat.edit"}},
 			Roles: owner, Capture: map[string]string{"block_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"block_token": "data.token"}, PlainIDs: true,

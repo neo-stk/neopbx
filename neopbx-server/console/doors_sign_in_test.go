@@ -204,7 +204,7 @@ func TestSigningInAsSomebodyWhoOpensADoorNeedsTheDoorRight(t *testing.T) {
 			return owner.do("POST", "/api/extensions", in).want(t, 201, number).data()["id"].(string)
 		}
 		theirs, door := ext("201", uma), ext("211", "")
-		ext("202", vic)
+		his := ext("202", vic)
 		c := s.login("clerk", "clerk-password", "192.0.2.181")
 		c.stepUp("clerk-password")
 		as := func(c *client, id string) answer {
@@ -256,6 +256,19 @@ func TestSigningInAsSomebodyWhoOpensADoorNeedsTheDoorRight(t *testing.T) {
 			t.Error("the owner is not signed in as uma")
 		}
 		forward(owner).want(t, 200, "forwarding with the right")
+
+		// Vic got the extension after it was listed: it opens nothing for him yet,
+		// and where its calls go still takes the admin's own door right
+		if _, err := db.Exec(t.Context(), `INSERT INTO door_people (door_id, extension_id, account_id) VALUES (?, ?, ?)`,
+			mustID(t, door), mustID(t, his), mustID(t, uma)); err != nil {
+			t.Fatal(err)
+		}
+		if me(c) != "vic" {
+			t.Fatal("not signed in as vic any more")
+		}
+		if a := c.do("PATCH", "/api/extensions/"+his+"/forwarding", map[string]any{"mobile_number": "+493023125091"}); a.status != 403 || a.code() != "extension_opens_door" {
+			t.Errorf("signed in as vic without the right: %d %s", a.status, a.raw)
+		}
 	})
 }
 

@@ -10,7 +10,7 @@
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can } from '#lib/state/session.svelte.ts';
+	import { can, session } from '#lib/state/session.svelte.ts';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import ContactsTab from './ContactsTab.svelte';
 	import GeneralTab from './GeneralTab.svelte';
@@ -18,15 +18,15 @@
 
 	const TABS = ['general', 'quick-replies', 'contacts'] as const;
 	type Tab = (typeof TABS)[number];
-	const tab = $derived<Tab>(
-		(TABS as readonly string[]).includes(page.url.searchParams.get('tab') ?? '')
-			? (page.url.searchParams.get('tab') as Tab)
-			: 'general'
-	);
+	const tab = $derived.by<Tab>(() => {
+		const wanted = TABS.find((x) => x === page.url.searchParams.get('tab')) ?? 'general';
+		return wanted === 'contacts' && session.impersonation ? 'general' : wanted;
+	});
 	const tabs = $derived([
 		{ id: 'general', label: t('chat.settings.tab_general') },
 		{ id: 'quick-replies', label: t('chat.settings.tab_quick_replies') },
-		{ id: 'contacts', label: t('chat.settings.tab_contacts') }
+		// Who wrote is closed like the chats while an admin is signed in as somebody
+		...(session.impersonation ? [] : [{ id: 'contacts', label: t('chat.settings.tab_contacts') }])
 	]);
 
 	function choose(id: string) {

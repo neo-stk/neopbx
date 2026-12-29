@@ -68,6 +68,16 @@ func Signed(env Env, m *Manifest) bool {
 	return m.Encrypted || m.Signature != "" && secretFor(env, m) != ""
 }
 
+// Vouched refuses a backup nothing vouches for (ErrUnsigned), and one whose
+// signature is wrong or missing. It is for a server that restores by itself,
+// where nobody types the backup's name.
+func Vouched(env Env, m *Manifest) error {
+	if !Signed(env, m) {
+		return ErrUnsigned
+	}
+	return checkSignature(secretFor(env, m), m)
+}
+
 // confirmed refuses a backup nothing vouches for, unless somebody typed its
 // name.
 func (m *Manifest) confirmed(signed bool, typed string) error {
@@ -151,6 +161,19 @@ func (s *Service) openRemote(ctx context.Context, id int64) (target.Target, Targ
 	end := func() { once.Do(func() { _ = tg.Close() }) }
 	stop := context.AfterFunc(ctx, end)
 	return tg, row, func() { stop(); end() }, nil
+}
+
+// CheckRemote reads the start of a backup on a target as a restore from there
+// does, without fetching the file: the manifest, its signature and its
+// version, and with a passphrase whether that opens it.
+func CheckRemote(ctx context.Context, env Env, tg target.Target, name string, passphrase *string) (*Manifest, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	b, err := (&Service{env: env}).remoteHead(ctx, tg, name, passphrase)
+	if err != nil {
+		return nil, err
+	}
+	return b.Manifest, checkVersion(env, b.Manifest)
 }
 
 // remoteHead reads and checks the manifest of a file on a target and says
@@ -549,8 +572,8 @@ type disk struct {
 }
 
 // diskOf is the file system of a folder, or of its closest parent that
-// exists; nil when it cannot be read.
-func diskOf(dir string) *disk {
+// exists; nil when it cannot be read. A variable for the tests.
+var diskOf = func(dir string) *disk {
 	for {
 		var st syscall.Stat_t
 		var fs syscall.Statfs_t

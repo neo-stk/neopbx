@@ -60,6 +60,8 @@ type ProofOfWork struct {
 	key  []byte
 	mu   sync.Mutex
 	used map[string]time.Time
+	// swept is when the expired tokens last left used
+	swept time.Time
 }
 
 // DefaultPoWBits is the work of the built-in challenge.
@@ -145,7 +147,9 @@ func (p *ProofOfWork) VerifyHarder(widgetID int64, token, answer string, extra i
 	if _, seen := p.used[parts[3]]; seen {
 		return ErrChallengeFailed
 	}
-	if len(p.used) > 50000 {
+	// Expired tokens leave at most once a minute
+	if len(p.used) > 50000 && now.Sub(p.swept) >= time.Minute {
+		p.swept = now
 		for k, t := range p.used {
 			if now.After(t) {
 				delete(p.used, k)

@@ -159,6 +159,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEmergencyTitle => '緊急通報';
 
   @override
+  String get callEmergencyUsePhone => '緊急通報はまだ発信されていません。できれば別の電話を使ってください。';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return '接続を待っています、残り $seconds 秒';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => '別のデバイスで応答されました。';
 
   @override
@@ -3020,6 +3028,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => '営業時間に合わせてステータスを変更';
+
+  @override
+  String get forwardingFollowHoursHint => '手動で設定したステータスは、営業時間が次に切り替わるまで有効です。';
+
+  @override
   String get forwardingFrom => '開始';
 
   @override
@@ -3085,6 +3099,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get forwardingNoExtension => 'あなたのアカウントには内線がないため、ステータスも転送もありません。管理者に内線を頼んでください。';
 
   @override
+  String get forwardingOfficeHoursTitle => '営業時間';
+
+  @override
+  String get forwardingPickPlace => '宛先を選択';
+
+  @override
   String get forwardingPush => '着信をアプリに通知する';
 
   @override
@@ -3101,6 +3121,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => '自分のキューからログアウト';
+
+  @override
+  String get forwardingRebound => '転送先で誰も出ないときはここをもう一度鳴らす';
 
   @override
   String get forwardingRingDevices => '自分の端末を鳴らす';
@@ -3145,6 +3168,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get forwardingSendTo => '着信の転送先';
 
   @override
+  String get forwardingSkipHolidays => '祝日を除く';
+
+  @override
   String get forwardingStatusCustom1 => '昼休み';
 
   @override
@@ -3154,15 +3180,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get forwardingTargetBusy => '話中音';
 
   @override
+  String get forwardingTargetCallFlow => 'コールフロー';
+
+  @override
   String get forwardingTargetExtension => '別の内線';
 
   @override
   String get forwardingTargetExternal => '外線番号';
 
   @override
+  String get forwardingTargetFax => 'ファクスボックス';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status のルールに内線か番号がありません。';
   }
+
+  @override
+  String get forwardingTargetMenu => 'メニュー';
 
   @override
   String get forwardingTargetMissing => '内線を選ぶか、番号を入力してください。';
@@ -3172,6 +3207,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => '転送しない、通話を終える';
+
+  @override
+  String get forwardingTargetQueue => 'キュー';
+
+  @override
+  String get forwardingTargetRingGroup => '着信グループ';
+
+  @override
+  String get forwardingTargetUnknown => '表示権限のない転送先';
 
   @override
   String get forwardingTargetVoicemail => 'ボイスメール';
@@ -3185,16 +3229,31 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => '休憩中';
+
+  @override
   String get forwardingWhenBusy => '話中のとき';
 
   @override
   String get forwardingWhenBusyHint => 'ほかの着信を受けないとき、または着信を拒否したとき。';
 
   @override
+  String get forwardingWhenClosed => '営業時間外';
+
+  @override
+  String get forwardingWhenHoliday => '休日';
+
+  @override
   String get forwardingWhenNoAnswer => '誰も応答しないとき';
 
   @override
   String get forwardingWhenNoAnswerHint => '呼び出し時間の後、またはどの端末も鳴らないときはすぐに。';
+
+  @override
+  String get forwardingWhenOpen => '営業時間中';
+
+  @override
+  String get forwardingWhenTimes => '曜日と時刻で指定';
 
   @override
   String get forwardingWhenUnregistered => 'オンラインの端末がないとき';

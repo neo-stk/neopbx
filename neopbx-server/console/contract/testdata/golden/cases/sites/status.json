@@ -127,6 +127,7 @@
       "bytes_out": 0,
       "connected": false,
       "connected_since": null,
+      "emergency_line": null,
       "last_refusal": null,
       "media_sessions": 0,
       "packets_in": 0,

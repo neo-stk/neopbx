@@ -277,8 +277,10 @@ func (h *handlers) getUpdates(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, h.updateStatus(r.Context(), h.updates.Status()))
 }
 
+// checkUpdates looks for a release. The look goes on without the page: one
+// it ended would say on the next visit that the look failed.
 func (h *handlers) checkUpdates(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)
 	defer cancel()
 	st := h.updates.Check(ctx)
 	h.announce(ctx, st)
@@ -286,9 +288,10 @@ func (h *handlers) checkUpdates(w http.ResponseWriter, r *http.Request) {
 }
 
 // installUpdate installs the newest release (binary), or asks the root
-// unit to (native).
+// unit to (native). It goes on when the page that asked is left or loaded
+// again.
 func (h *handlers) installUpdate(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
 	defer cancel()
 	actor := authn.Actor(r)
 	// The audit entry goes first: a binary install ends the process.

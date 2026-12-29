@@ -72,7 +72,8 @@ If the directory gives two people the same id, the account that already has it k
 other person can still sign in at their own DN, but the account does not take the shared id.
 An account the job follows by its DN alone is gone when another account's entry, found by its id,
 now sits at its DN: its own entry left and another person's entry moved into its place. The job
-disables it like any account whose entry is gone, which ends its sessions, tokens and SIP logins.
+disables it like any account whose entry is gone, which ends its sessions and tokens, and
+leaves its extension's phones emergency calls only ([accounts.md](accounts.md)).
 An id value that a colleague's entry carries too disables nobody: the owner's entry is still at
 its own DN.
 
@@ -296,6 +297,15 @@ role is never given or taken this way.
 
 When the directory cannot say a person's groups (the group search fails), the sign-in goes on and
 the roles stay as they are. A person without an account cannot sign in until the groups can be read.
+
+A provider's token without the groups claim means no groups, as an empty list does. Two cases differ:
+
+- The signed ID token names the claim in `_claim_names`, as Microsoft Entra ID does for a person in more
+  than 200 groups. The roles stay as they are, also when the person left a group, and the audit log says so once a
+  day (`account.roles_kept`). A new account gets the default.
+- The provider has sent the claim before, and this time it granted fewer scopes than the server asks for, or its
+  token answer does not name the granted scopes. When the sign-in would change the person's roles or make a new
+  account, it is refused (`provider_refused`). An owner gets in.
 
 A directory group matches a rule by its full DN (when the rule is written as a DN of several
 parts), by its CN, or by the group name a group search found. A provider group matches by its
@@ -605,11 +615,34 @@ fields that changed, never their values.
 | `GET /api/settings/ldap` | integration.view |
 | `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test`, `POST /api/settings/ldap/sync` | integration.edit |
 
+### What only an owner changes
+
+These decide where sign-ins, password links and passwords go. They change only with an owner's session or token, else
+403 `owner_only_setting` (`signinsettings.OwnerOnly`):
+
+- the mail server: host, port, **Connection**, user name and password;
+- the console address and the certificate's host name;
+- a provider's issuer and endpoints, and adding a provider;
+- the directory's connection: host, port, **Security**, certificate check and authority, the service account and its
+  password, base DN, person filter, direct bind DN, and the attributes of the user name and the entry id;
+- while a group map gives a system role: how groups are read, which is the provider's groups claim, or the directory's
+  group search (base DN, filter and name attribute).
+
+The permissions `backup.restore` and `server.ssh` reach all of this too: a restore replaces every setting and account, and
+SSH gives root. By default only owners hold them, so an owner gives them to a system administrator only on purpose.
+
+Whoever has `server.config` or `integration.edit` still sees them, without the secrets, and changes everything else. They
+send the test mail through the saved mail server, test the saved directory, and test the discovery of a saved provider.
+Without an owner at hand, root on the server gives one a new password: `neopbx-server reset-password USERNAME`, with
+`--sign-in-here` for an owner who signs in through a provider or the directory (see above).
+
 A test of the directory connection (`POST /api/settings/ldap/test`) lays the settings in the request
-over the saved ones and connects. When it names another host, port, connection type, certificate
+over the saved ones and connects. When it names another host, port, **Security**, certificate
 check or certificate authority than the saved one, it needs the bind password in the request (400
 `directory_password_required`), for a browser session and a token alike: the stored password goes
-only to the server it was saved for (decision P151b). When it finds the person but the search of
+only to the server it was saved for (decision P151b). A save (`PATCH /api/settings/ldap`) follows the
+same rule, and a change of a provider's issuer or token address needs its client secret in the
+request (400 `client_secret_required`). When it finds the person but the search of
 their groups fails, it answers with the directory's words for that.
 
 Changes need a step-up in a browser session. An API token with the permission, as the command line
@@ -656,8 +689,9 @@ holders yet, are not affected.
 
 When an account without a system role gets one, through the console, a new account made with one,
 or a directory's or provider's group mapping, what others set up to sign in as it ends in the same
-transaction (decisions P151e, P151f): its browser and app sign-ins, its open password links, app
-invitations and address changes waiting for their link end, and its address counts as confirmed
+transaction (decisions P151e, P151f): its browser and app sign-ins, its API tokens (not the browser
+extension's, which hold no rights; the tokens end too when a system administrator becomes an owner), its open password links, app invitations and address changes
+waiting for their link end, and its address counts as confirmed
 only when its holder confirmed it through the mailed link (or set it up as the first owner). A
 sign-in that brings the role through a mapping keeps the session it opens. The person's phone app
 stops ringing until they sign in to it again; a call that is up stays up. A password reset of an

@@ -397,6 +397,18 @@ abstract class AppLocalizations {
   /// **'Emergency call'**
   String get callEmergencyTitle;
 
+  /// Product key mobile.call.emergency_use_phone
+  ///
+  /// In en, this message translates to:
+  /// **'The emergency call has not gone out yet. Use another phone if you can.'**
+  String get callEmergencyUsePhone;
+
+  /// Product key mobile.call.emergency_waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the connection, {seconds} s left'**
+  String callEmergencyWaiting(String seconds);
+
   /// Product key softphone.end.answered_elsewhere
   ///
   /// In en, this message translates to:
@@ -5497,6 +5509,18 @@ abstract class AppLocalizations {
   /// **'{when}: callers from outside'**
   String forwardingExternalCallers(String when);
 
+  /// Product key forwarding.follow_hours
+  ///
+  /// In en, this message translates to:
+  /// **'Change the status with the office hours'**
+  String get forwardingFollowHours;
+
+  /// Product key forwarding.follow_hours_hint
+  ///
+  /// In en, this message translates to:
+  /// **'A status set by hand holds until the office hours change next.'**
+  String get forwardingFollowHoursHint;
+
   /// Product key forwarding.from
   ///
   /// In en, this message translates to:
@@ -5623,6 +5647,18 @@ abstract class AppLocalizations {
   /// **'Your account has no extension, so it has no status or forwarding. Ask an administrator for one.'**
   String get forwardingNoExtension;
 
+  /// Product key ivr.hours_title
+  ///
+  /// In en, this message translates to:
+  /// **'Office hours'**
+  String get forwardingOfficeHoursTitle;
+
+  /// Product key callrules.dest_pick
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a destination'**
+  String get forwardingPickPlace;
+
   /// Product key forwarding.push
   ///
   /// In en, this message translates to:
@@ -5658,6 +5694,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log out of my queues'**
   String get forwardingQueuesLogOut;
+
+  /// Product key forwarding.rebound
+  ///
+  /// In en, this message translates to:
+  /// **'Ring here again when nobody answers there'**
+  String get forwardingRebound;
 
   /// Product key forwarding.ring_devices
   ///
@@ -5743,6 +5785,12 @@ abstract class AppLocalizations {
   /// **'Send the calls to'**
   String get forwardingSendTo;
 
+  /// Product key forwarding.skip_holidays
+  ///
+  /// In en, this message translates to:
+  /// **'Not on holidays'**
+  String get forwardingSkipHolidays;
+
   /// Product key forwarding.status_custom_1
   ///
   /// In en, this message translates to:
@@ -5761,6 +5809,12 @@ abstract class AppLocalizations {
   /// **'Busy signal'**
   String get forwardingTargetBusy;
 
+  /// Product key callrules.kind_call_flow
+  ///
+  /// In en, this message translates to:
+  /// **'Call flow'**
+  String get forwardingTargetCallFlow;
+
   /// Product key forwarding.target_extension
   ///
   /// In en, this message translates to:
@@ -5773,11 +5827,23 @@ abstract class AppLocalizations {
   /// **'Outside number'**
   String get forwardingTargetExternal;
 
+  /// Product key callrules.kind_fax
+  ///
+  /// In en, this message translates to:
+  /// **'Fax box'**
+  String get forwardingTargetFax;
+
   /// Product key forwarding.target_incomplete
   ///
   /// In en, this message translates to:
   /// **'A rule of {status} misses its extension or number.'**
   String forwardingTargetIncomplete(String status);
+
+  /// Product key callrules.kind_ivr_menu
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get forwardingTargetMenu;
 
   /// Product key forwarding.target_missing
   ///
@@ -5797,6 +5863,24 @@ abstract class AppLocalizations {
   /// **'Nowhere, end the call'**
   String get forwardingTargetNone;
 
+  /// Product key callrules.kind_queue
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get forwardingTargetQueue;
+
+  /// Product key callrules.kind_ring_group
+  ///
+  /// In en, this message translates to:
+  /// **'Ring group'**
+  String get forwardingTargetRingGroup;
+
+  /// Product key ivr.target_unknown
+  ///
+  /// In en, this message translates to:
+  /// **'A destination you cannot see'**
+  String get forwardingTargetUnknown;
+
   /// Product key forwarding.target_voicemail
   ///
   /// In en, this message translates to:
@@ -5815,6 +5899,12 @@ abstract class AppLocalizations {
   /// **'Until {at}, then {status}'**
   String forwardingUntilLine(String at, String status);
 
+  /// Product key forwarding.when_break
+  ///
+  /// In en, this message translates to:
+  /// **'During breaks'**
+  String get forwardingWhenBreak;
+
   /// Product key forwarding.when_busy
   ///
   /// In en, this message translates to:
@@ -5827,6 +5917,18 @@ abstract class AppLocalizations {
   /// **'When you take no more calls or decline one.'**
   String get forwardingWhenBusyHint;
 
+  /// Product key incoming.step4_closed
+  ///
+  /// In en, this message translates to:
+  /// **'Outside office hours'**
+  String get forwardingWhenClosed;
+
+  /// Product key incoming.on_holidays
+  ///
+  /// In en, this message translates to:
+  /// **'On holidays'**
+  String get forwardingWhenHoliday;
+
   /// Product key forwarding.when_no_answer
   ///
   /// In en, this message translates to:
@@ -5838,6 +5940,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After the ring time, or at once when no device rings.'**
   String get forwardingWhenNoAnswerHint;
+
+  /// Product key incoming.step2_open
+  ///
+  /// In en, this message translates to:
+  /// **'During office hours'**
+  String get forwardingWhenOpen;
+
+  /// Product key forwarding.when_times
+  ///
+  /// In en, this message translates to:
+  /// **'On days and at times'**
+  String get forwardingWhenTimes;
 
   /// Product key forwarding.when_unregistered
   ///

@@ -6,7 +6,9 @@
 // integration.edit connects, replaces and removes it, and a browser
 // session needs a step-up for that. Its token is write-only. Channels
 // belong to a department: discord.view reads them, discord.edit changes
-// them and ends their calls. Every change writes an audit entry.
+// them and ends their calls. In multi-company mode the first channel of a
+// company in a Discord server also takes integration.edit (mayUse). Every
+// change writes an audit entry.
 package discord
 
 import (
@@ -227,11 +229,7 @@ type botInput struct {
 
 // reload runs the saved bots after a change, outside the request.
 func (h *handlers) reload() {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		_ = h.svc.Reload(ctx)
-	}()
+	go func() { _ = h.svc.Reload(context.Background()) }()
 }
 
 func (h *handlers) createBot(w http.ResponseWriter, r *http.Request) {
@@ -365,6 +363,32 @@ func (h *handlers) testBot(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, res)
 }
 
+// mayUse reports whether the person may use the Discord server guild for
+// channels of the departments: any of the bots' in single-company mode; with
+// several companies on this server whoever may connect bots, and a
+// department's own admin where the company has a channel already.
+func (h *handlers) mayUse(r *http.Request, guild string, departments access.Scope) (bool, error) {
+	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	if err != nil || !multi || authn.Grants(r).HasSystem("integration.edit") {
+		return err == nil, err
+	}
+	return discordcalls.UsesServer(r.Context(), h.d.Store, guild, departments)
+}
+
+// mayPlace refuses a channel of a department in a Discord server the person
+// may not use for it, and reports whether the request may go on.
+func (h *handlers) mayPlace(w http.ResponseWriter, r *http.Request, x discordcalls.Channel) bool {
+	ok, err := h.mayUse(r, x.GuildID, access.Scope{IDs: []int64{parseID(x.DepartmentID)}})
+	if err != nil {
+		routeutil.Internal(w, r, "discord server", err)
+		return false
+	}
+	if !ok {
+		routeutil.ForbiddenServer(w, r, "integration.edit")
+	}
+	return ok
+}
+
 // serverView is a Discord server one of the bots is in.
 type serverView struct {
 	BotID   string `json:"bot_id"`
@@ -382,6 +406,14 @@ func (h *handlers) servers(w http.ResponseWriter, r *http.Request) {
 	out := []serverView{}
 	for _, b := range bots {
 		for _, g := range h.svc.Status(b.ID).Guilds {
+			ok, err := h.mayUse(r, g.ID, authn.Grants(r).Scope("discord.edit"))
+			if err != nil {
+				routeutil.Internal(w, r, "discord servers", err)
+				return
+			}
+			if !ok {
+				continue
+			}
 			out = append(out, serverView{BotID: b.ID, BotName: b.Name, ID: g.ID, Name: g.Name})
 		}
 	}
@@ -400,7 +432,24 @@ type voiceChannelView struct {
 	Hidden bool `json:"hidden"`
 }
 
+// mayRead refuses a Discord server the person may not use, as one no bot is
+// in, and reports whether the request may go on.
+func (h *handlers) mayRead(w http.ResponseWriter, r *http.Request) bool {
+	ok, err := h.mayUse(r, r.PathValue("guild_id"), authn.Grants(r).Scope("discord.edit"))
+	if err != nil {
+		routeutil.Internal(w, r, "discord server", err)
+		return false
+	}
+	if !ok {
+		fail(w, r, "", discordcalls.ErrChannelInvalid)
+	}
+	return ok
+}
+
 func (h *handlers) voiceChannels(w http.ResponseWriter, r *http.Request) {
+	if !h.mayRead(w, r) {
+		return
+	}
 	list, err := h.svc.VoiceChannels(r.PathValue("bot_id"), r.PathValue("guild_id"))
 	if err != nil {
 		fail(w, r, "channels", err)
@@ -429,6 +478,9 @@ func (h *handlers) voiceChannels(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) roles(w http.ResponseWriter, r *http.Request) {
+	if !h.mayRead(w, r) {
+		return
+	}
 	list, err := h.svc.Roles(r.PathValue("bot_id"), r.PathValue("guild_id"))
 	if err != nil {
 		fail(w, r, "roles", err)
@@ -546,6 +598,9 @@ func (h *handlers) createChannel(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "discord.edit")
 		return
 	}
+	if !h.mayPlace(w, r, x) {
+		return
+	}
 	if err := h.svc.Describe(&x); err != nil {
 		fail(w, r, "describe", err)
 		return
@@ -620,6 +675,9 @@ func (h *handlers) updateChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if !authn.Grants(r).HasIn("discord.edit", parseID(x.DepartmentID)) {
 		routeutil.Forbidden(w, r, "discord.edit")
+		return
+	}
+	if (x.GuildID != before.GuildID || x.DepartmentID != before.DepartmentID) && !h.mayPlace(w, r, x) {
 		return
 	}
 	if x.BotID != before.BotID || x.GuildID != before.GuildID || x.ChannelID != before.ChannelID {

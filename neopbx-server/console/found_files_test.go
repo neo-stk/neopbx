@@ -115,7 +115,7 @@ func (w *lostWorld) archived(id string, age time.Duration) {
 // putBack tells the server at its start that the database is from ago.
 func (w *lostWorld) putBack(ago time.Duration) {
 	w.t.Helper()
-	if _, err := found.Look(w.t.Context(), w.db, w.t.TempDir(), "0011223344556677", w.clock.Now().Add(-ago), w.clock.Now()); err != nil {
+	if _, err := found.Look(w.t.Context(), w.db, w.t.TempDir(), "0011223344556677", w.clock.Now().Add(-ago), false, w.clock.Now()); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -286,7 +286,7 @@ func TestARestoreKeepsAndListsTheFilesItsDatabaseDoesNotKnow(t *testing.T) {
 		if err := db.DeleteConfig(ctx, "backup.database_mark"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := found.Look(ctx, db, t.TempDir(), "0011223344556677", w.clock.Now().Add(-60*day), w.clock.Now().Add(-31*day)); err != nil {
+		if _, err := found.Look(ctx, db, t.TempDir(), "0011223344556677", w.clock.Now().Add(-60*day), false, w.clock.Now().Add(-31*day)); err != nil {
 			t.Fatal(err)
 		}
 		w.housekeeping()

@@ -307,6 +307,7 @@ func callCommand(cmd *Command, o *options, env *Env) int {
 	if cmd.List && o.all {
 		res, err = c.allPages(context.Background(), req)
 	} else {
+		req.save = o.output
 		res, err = c.do(context.Background(), req)
 	}
 	if err != nil {

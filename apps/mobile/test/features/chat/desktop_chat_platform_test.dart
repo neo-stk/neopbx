@@ -92,6 +92,19 @@ void main() {
     expect(ran.single, ['Windows', 'https://fernhill.example/offer']);
   });
 
+  test('only a stored file that ends as its name does is opened, and only a document or picture', () async {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
+      final chat = DesktopChatPlatform(run: run, platform: platform, directory: dir.path, openOnWindows: openOnWindows);
+      Future<bool> opens(String stored, String name) =>
+          chat.openFile(received(stored).path, mimeType: 'text/plain', fileName: name);
+      expect(await opens('7_notes.log', 'notes.txt'), isFalse, reason: '$platform');
+      expect(await opens('7_notes.zip', 'notes.zip'), isFalse, reason: '$platform');
+      expect(ran, isEmpty, reason: '$platform');
+      expect(await opens('7_Notes.TXT', 'Notes.TXT'), isTrue, reason: '$platform');
+      ran.clear();
+    }
+  });
+
   test('the cache and drafts live in the app\'s own folder', () async {
     final chat = DesktopChatPlatform(run: run, platform: TargetPlatform.linux, directory: dir.path);
     expect((await chat.cacheRoot())!.path, '${dir.path}${Platform.pathSeparator}chat-cache');

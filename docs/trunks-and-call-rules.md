@@ -71,7 +71,8 @@ take the ones chosen in the sheet. An emergency number or a help line is refused
 destinations the person may see (`GET /api/destinations`). That list reads the number space and
 the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
-once it reserves numbers.
+once it reserves numbers. `for_department` keeps what a record of that department may point at: in
+multi-company mode the department's own, else all of them. `GET /api/announcements` takes it too.
 
 ## The number's name on ringing phones
 

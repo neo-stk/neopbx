@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -225,6 +226,12 @@ var (
 	ErrSyncNeedsSearch = errors.New("directory_sync_needs_search")
 	ErrProviderInUse   = errors.New("provider_in_use")
 	ErrProviderMissing = errors.New("provider_not_found")
+	// ErrBindPassword and ErrClientSecret refuse a save that would send a
+	// stored password or secret to another server than it was saved for
+	ErrBindPassword = errors.New("directory_password_required")
+	ErrClientSecret = errors.New("client_secret_required")
+	// ErrOwnerSetting refuses a change only an owner makes (signinsettings.OwnerOnly)
+	ErrOwnerSetting = errors.New("owner_only_setting")
 )
 
 var claimShape = regexp.MustCompile(`^[A-Za-z0-9_.:/-]{1,100}$`)
@@ -265,11 +272,27 @@ func checkURL(raw string, allowHTTP, required bool, err error) (string, error) {
 	return raw, nil
 }
 
+// KnownAddresses reports whether a saved provider has the addresses of p.
+func KnownAddresses(ctx context.Context, q store.Querier, p Provider) (bool, error) {
+	list, _, err := ListProviders(ctx, q, 1000, 0)
+	return slices.ContainsFunc(list, func(s Provider) bool { return SameAddresses(s, p) }), err
+}
+
 // Checker answers what the mapping checks need from the request: whether
 // the saving account may give system roles.
 type Checker struct {
 	// MayAssignSystem is set for the owner.
 	MayAssignSystem bool
+	// Owner is set for an owner, who alone changes the addresses of a provider
+	// and the directory's connection (ErrOwnerSetting).
+	Owner bool
+}
+
+// SameAddresses reports whether two settings of a provider send people, and the
+// server, to the same addresses.
+func SameAddresses(a, b Provider) bool {
+	return a.IssuerURL == b.IssuerURL && a.AuthorizationURL == b.AuthorizationURL && a.TokenURL == b.TokenURL &&
+		a.UserinfoURL == b.UserinfoURL && a.JWKSURL == b.JWKSURL && a.EndSessionURL == b.EndSessionURL
 }
 
 // checkMapping refuses rules with an unknown role or department, the
@@ -421,6 +444,9 @@ func CreateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	if err := signinproof.Require(proof); err != nil {
 		return 0, err
 	}
+	if !c.Owner {
+		return 0, ErrOwnerSetting
+	}
 	p, err := checkProvider(ctx, tx, p, c)
 	if err != nil {
 		return 0, err
@@ -445,7 +471,9 @@ func CreateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 }
 
 // UpdateProvider saves a provider. Only the owner may change the rules
-// that give system roles; other rules keep any system rules as they were.
+// that give system roles; other rules keep any system rules as they were. A
+// change of the issuer or the token address needs a new client secret
+// (ErrClientSecret); p is the provider as read in tx, with the changes.
 func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Provider, c Checker, now time.Time) error {
 	if err := signinproof.Require(proof); err != nil {
 		return err
@@ -475,6 +503,20 @@ func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	if err != nil {
 		return err
 	}
+	if !c.Owner {
+		mapped, err := systemRulesOf(ctx, tx, old.Mapping.Rules)
+		if err != nil {
+			return err
+		}
+		if !SameAddresses(old, p) || len(mapped) > 0 && p.ClaimGroups != old.ClaimGroups {
+			return ErrOwnerSetting
+		}
+	}
+	// The stored client secret goes to the token address, typed or found at the
+	// issuer, it was saved for and to no other (decision P151b)
+	if p.SealedSecret != "" && p.SealedSecret == old.SealedSecret && (p.IssuerURL != old.IssuerURL || p.TokenURL != old.TokenURL) {
+		return ErrClientSecret
+	}
 	if err := nameFree(ctx, tx, p.Name, p.ID); err != nil {
 		return err
 	}
@@ -493,6 +535,11 @@ func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	}
 	// A refresh token goes only to the provider and client that made it,
 	// and none is kept while the server does not ask
+	if !sameGranter(p, old) || p.Scopes != old.Scopes || p.ClaimGroups != old.ClaimGroups {
+		if err := store.DropConfig(ctx, tx, groupsKey(p.ID)); err != nil {
+			return err
+		}
+	}
 	if p.RefreshCheckHours == 0 || !sameGranter(p, old) {
 		if _, err := tx.Exec(ctx, `DELETE FROM oidc_refresh_tokens WHERE provider_id = ?`, p.ID); err != nil {
 			return err

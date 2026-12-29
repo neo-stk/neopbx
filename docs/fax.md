@@ -1371,10 +1371,12 @@ reason, is set aside as below. Mark it unread once that is put right: it is then
 mail, and one that is refused again without having waited is deleted, with or without an answer.
 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
-tried at the next reading, and the reading goes on with the next mail. After three failures it is
-set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
-is `fax_mail_skipped`. Mark it unread to have it tried again. A mail whose header alone is larger
-than that limit is set aside the same way at once, and the reading goes on. A refused mail's log
+tried again after 1, 2, 4 and so on minutes, and the reading goes on with the next mail. Once it has
+failed for an hour it is set aside: marked read, not deleted, also with `delete` on, and the last
+reading's error is `fax_mail_skipped`. The audit log has an entry for each such mail
+(`fax.mail_set_aside`) with its sender and the reason, and the person hears that the
+server could not make a fax of it. Mark it unread to have it tried again. A mail whose header alone
+is larger than that limit is set aside the same way at once, without a mail to anyone. A refused mail's log
 line says which part of the proof was missing: no header of the trusted server, no check that
 passed, only a DMARC pass, the trusted server's headers disagreeing, or the line a signature did not cover.
 
@@ -1412,9 +1414,11 @@ Taking mail over SMTP directly, without a mailbox, is #775.
 | `delete` | on | Delete handled mails; off only marks them read |
 
 `GET/PATCH /api/fax/mail-to-fax` (`server.config`, step-up for sessions) also answers the last
-reading (`last_poll_at`, `last_error`). `POST /api/fax/mail-to-fax/check` signs in and opens the
+reading (`last_poll_at`, `last_error`). A saved password that does not open any more, after the server
+secret changed, shows there as `fax_mail_password_required` until it is entered again. `POST /api/fax/mail-to-fax/check` signs in and opens the
 folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address with their secret
-(made on first use), which the console shows in the form to send a fax;
+(made on first use, and again when the saved one does not open any more after the server secret
+changed; the old address then stops working), which the console shows in the form to send a fax;
 `POST /api/fax/mail-to-fax/me/secret` makes a new one and ends the old. Both give the secret only to
 a request that may send from the person's own box: a read-only API token and a limited one without
 `fax.send` get the address without it. An admin signed in as the person gets no address. The CLI has them as

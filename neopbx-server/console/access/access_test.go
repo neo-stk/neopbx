@@ -265,10 +265,14 @@ func TestWhoMayManageWhom(t *testing.T) {
 				t.Errorf("%s: %v", c.name, got)
 			}
 		}
-		if !mgr.CanAssign(30, w.d2) || mgr.CanAssign(40, w.d2) || mgr.CanAssign(10, w.d3) {
+		holds := func(p ...string) auth.Set { return auth.NewSet(p...) }
+		if !mgr.CanAssign(30, holds("route.edit", "call.control"), w.d2) || mgr.CanAssign(40, nil, w.d2) || mgr.CanAssign(10, nil, w.d3) {
 			t.Error("a manager gives roles up to its own rank or outside its department")
 		}
-		if !admin.CanAssign(40, w.d3) || admin.CanAssignSystemRole() || !owner.CanAssignSystemRole() {
+		if mgr.CanAssign(30, holds("door.edit"), w.d2) {
+			t.Error("a manager gives a right they do not hold")
+		}
+		if !admin.CanAssign(40, holds("recording.view"), w.d3) || admin.CanAssignSystemRole() || !owner.CanAssignSystemRole() {
 			t.Error("system role assignment")
 		}
 	})

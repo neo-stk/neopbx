@@ -8,7 +8,10 @@
    "permissions": [
     "extension.view"
    ]
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

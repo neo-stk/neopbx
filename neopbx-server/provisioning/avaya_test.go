@@ -146,6 +146,12 @@ func TestAvayaScripts(t *testing.T) {
 		}
 	}
 
+	// A phone keeps what its file leaves out: off is written too
+	p.Network.LLDP = false
+	if s, _, _ = render(files[2]); strings.Join(s["LLDP_ENABLED"], ",") != "0" {
+		t.Errorf("LLDP off: LLDP_ENABLED = %q", s["LLDP_ENABLED"])
+	}
+
 	p.Server.TLSMinVersion = "1.3"
 	if _, err := d.Render(files[2], RenderInput{Profile: &p, Model: m, MAC: mac}); err == nil {
 		t.Error("TLS 1.3 was accepted")

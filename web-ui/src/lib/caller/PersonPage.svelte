@@ -21,7 +21,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
-	import { can } from '#lib/state/session.svelte.ts';
+	import { can, session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { contactOf, hasDetails } from '#lib/webcaller/contact.ts';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
@@ -38,15 +38,15 @@
 		samePhoneNumber
 	} from './chat-peer.ts';
 	import ContactForm from './ContactForm.svelte';
-	import { bookVersion } from './contacts.svelte.ts';
+	import { bookChanged, bookVersion } from './contacts.svelte.ts';
 	import { callerFax } from './fax.svelte.ts';
-	import { recentRows } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import IconBtn from './IconBtn.svelte';
 	import { leavesCall } from './menu.svelte.ts';
 	import { colleagueOf, type Party } from './party.ts';
 	import { presenceOf } from './people.ts';
+	import { recent } from './recent.svelte.ts';
 	import PersonHistory from './PersonHistory.svelte';
 	import PresenceMark from './PresenceMark.svelte';
 	import TransferButton from './TransferButton.svelte';
@@ -86,10 +86,10 @@
 			.catch(() => undefined);
 		return () => ac.abort();
 	});
-	// What a lookup provider knows about the number (docs/lookup.md); the server answers for numbers one had a call with
+	// What a lookup provider knows about the number (docs/lookup.md); the server answers around a call.
+	// The phonebooks are read above, whatever the age of the call
 	$effect(() => {
-		if (party.number && !colleague && recentRows().some((r) => r.callback === party.number))
-			void caller.lookup(party.number);
+		if (party.number && !colleague && recent.answersLookup(party.number)) void caller.lookup(party.number);
 	});
 	const contact = $derived(party.contact ?? contactOf(caller.names[party.number]));
 
@@ -163,7 +163,7 @@
 	/* Chat with a colleague, SMS to a number outside */
 	let chatPeer = $state.raw<ChatPersonResult | null>(null);
 	$effect(() => {
-		const ext = own ? '' : (colleague?.number ?? '');
+		const ext = own || session.impersonation ? '' : (colleague?.number ?? '');
 		chatPeer = null;
 		if (!ext) return;
 		const ac = new AbortController();
@@ -236,17 +236,21 @@
 		entry = e;
 		filling = false;
 		ui.say(t(created ? 'webcaller.contacts.added' : 'webcaller.contacts.saved', { name: e.display_name }));
-		changed();
+		caller.contactSaved(e);
+		bookChanged();
 	}
 	function added(c: LookupContact) {
 		filling = false;
 		ui.say(t('webcaller.contacts.added_at', { name: c.name || c.company, provider: c.provider_name }));
-		changed();
+		caller.contactAdded(c, party.number);
+		bookChanged();
 	}
-	/** Lists and calls name them by the contact as it is now */
-	function changed() {
-		bookVersion.at++;
-		for (const n of numbers) if (caller.names[n.number]) void caller.lookupAgain(n.number);
+	function deleted() {
+		if (entry) caller.contactGone(entry.id);
+		entry = null;
+		filling = false;
+		bookChanged();
+		if (party.entry) ui.selected = null;
 	}
 </script>
 
@@ -313,12 +317,7 @@
 			initial={prefillContact(name, party.number || (colleague?.number ?? ''))}
 			onsaved={saved}
 			onadded={added}
-			ondeleted={() => {
-				entry = null;
-				filling = false;
-				changed();
-				if (party.entry) ui.selected = null;
-			}}
+			ondeleted={deleted}
 			oncancel={() => {
 				filling = false;
 				if (!party.number && !party.entry && !colleague) ui.selected = null;

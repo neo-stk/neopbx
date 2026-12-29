@@ -26,7 +26,7 @@ type checkedLines struct {
 	held  map[string]chan bool
 }
 
-func (l *checkedLines) answers(ctx context.Context, endpoint string) (bool, error) {
+func (l *checkedLines) answers(ctx context.Context, endpoint string, _ bool) (bool, error) {
 	l.mu.Lock()
 	l.asked = append(l.asked, endpoint)
 	up, held := !l.away[endpoint], l.held[endpoint]
@@ -102,6 +102,14 @@ func waitAnswered(t *testing.T, h *routingHarness, endpoint string) {
 			t.Fatalf("%s did not answer its check", endpoint)
 		}
 	}
+}
+
+// staysAway has every later check of a line find it gone at once.
+func (l *checkedLines) staysAway(endpoint string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.away[endpoint] = true
+	delete(l.held, endpoint)
 }
 
 func (l *checkedLines) count() int {
@@ -361,7 +369,9 @@ func TestARingingLineIsKeptWhileTheRefusedOnesAreChecked(t *testing.T) {
 			if h.carrierB.Calls() != 1 {
 				t.Fatal("line 2 was hung up before the check was over")
 			}
-			l.tell("trk-1", up)
+			if l.tell("trk-1", up); !up {
+				l.staysAway("trk-1")
+			}
 			if up {
 				h.advance(2 * time.Second)
 				wantDials(t, h, "1 2 1")
@@ -431,6 +441,7 @@ func TestTheChecksOfRefusedLinesKeepTheOrderAndWaitForNoSlowOne(t *testing.T) {
 		h.clk.Advance(lineOrderFor)
 		h.handled()
 		l.tell("trk-1", false)
+		l.staysAway("trk-1")
 		h.advance(2*time.Minute - time.Second)
 		if wantDials(t, h, "1 2 2"); h.carrierB.Calls() != 1 {
 			t.Fatal("the last line was cut before the outbound ring time")
@@ -470,7 +481,7 @@ func TestALineRefusedAfterItsCheckKeepsItsPlace(t *testing.T) {
 	h.stopEngine()
 	var mu sync.Mutex
 	asked := 0
-	h.cfg.LineAnswers = func(_ context.Context, endpoint string) (bool, error) {
+	h.cfg.LineAnswers = func(_ context.Context, endpoint string, _ bool) (bool, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if endpoint == "trk-1" {
@@ -530,7 +541,7 @@ func TestACallThatNoCheckHelpsEndsAsBefore(t *testing.T) {
 			onlyLines(h, "1")
 			checks := 0
 			h.stopEngine()
-			h.cfg.LineAnswers = func(context.Context, string) (bool, error) { checks++; return tc.up, nil }
+			h.cfg.LineAnswers = func(context.Context, string, bool) (bool, error) { checks++; return tc.up, nil }
 			h.startEngine()
 			h.a1.Dial(tc.number)
 			h.advance(time.Second)
@@ -778,7 +789,7 @@ func TestALineIsCheckedAnewWhenAsteriskStoodStill(t *testing.T) {
 		h.carrierB.SetNumber("112", rings)
 		var checks atomic.Int64
 		h.stopEngine()
-		h.cfg.LineAnswers = func(ctx context.Context, _ string) (bool, error) {
+		h.cfg.LineAnswers = func(ctx context.Context, _ string, _ bool) (bool, error) {
 			n := checks.Add(1) - int64(stands)
 			if n <= 0 {
 				h.clk.Advance(lineCheckFor - time.Millisecond)
@@ -965,7 +976,7 @@ func TestALineRefusedAfterTheChecksHasTheirTimeOnly(t *testing.T) {
 			h.carrierA.SetNumber("112", rings)
 			tell, checks := make(chan bool), atomic.Int64{}
 			h.stopEngine()
-			h.cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
+			h.cfg.LineAnswers = func(ctx context.Context, endpoint string, _ bool) (bool, error) {
 				if endpoint == "trk-2" {
 					if checks.Add(1) == 1 {
 						return true, nil // and still refused
@@ -1122,7 +1133,7 @@ func TestALineThatWaitedForAHangUpIsCheckedOnceMore(t *testing.T) {
 	var checks atomic.Int64
 	h.stopEngine()
 	h.cfg.Asterisk = port
-	h.cfg.LineAnswers = func(_ context.Context, endpoint string) (bool, error) {
+	h.cfg.LineAnswers = func(_ context.Context, endpoint string, _ bool) (bool, error) {
 		if checks.Add(1) == 2 {
 			l.comesBack(endpoint)
 		}
@@ -1147,9 +1158,9 @@ func TestALineThatWaitedForAHangUpIsCheckedOnceMore(t *testing.T) {
 	h.overAndClean()
 }
 
-// A line that failed its check is not in the call's state any more, also while
-// another one is still checked.
-func TestALineThatFailedItsCheckLeavesTheState(t *testing.T) {
+// A line that failed its check stays in the call's state, also while another one is still
+// checked: the next server checks it again (#3262).
+func TestALineThatFailedItsCheckStaysInTheState(t *testing.T) {
 	h, third, l := checkedHarness(t, "trk-1", "trk-2")
 	third.SetNumber("112", rings)
 	l.hold("trk-1", "trk-2")
@@ -1159,7 +1170,7 @@ func TestALineThatFailedItsCheckLeavesTheState(t *testing.T) {
 	l.waitAsked(t, 2)
 	savedWith(t, h, refusedLine1)
 	l.tell("trk-1", false)
-	savedWith(t, h, `"left":[{"line":"2","refused":true}]`)
+	savedWith(t, h, `"left":[{"line":"2","refused":true},{"line":"1","no_location":true,"refused":true}]`)
 	l.tell("trk-2", false)
 	h.settle()
 	wantDials(t, h, "1 2 3")
@@ -1269,7 +1280,7 @@ type oneLinePort struct {
 }
 
 func (p *oneLinePort) Originate(ctx context.Context, req asterisk.OriginateRequest) (asterisk.Channel, error) {
-	if strings.Contains(req.Endpoint, "@trk-") {
+	if strings.Contains(req.Endpoint, "trk-") {
 		p.limit = req.Timeout
 		for _, left := range p.h.ast.Leftovers() {
 			if strings.Contains(left, "PJSIP/trk-") {
@@ -1280,7 +1291,7 @@ func (p *oneLinePort) Originate(ctx context.Context, req asterisk.OriginateReque
 	return p.Port.Originate(ctx, req)
 }
 
-// Lines that ring, refuse, answer, are gone or only looked it, with a second server
+// Lines that ring, refuse, answer, say nothing for a while, are gone or only looked it, with a second server
 // or the caller's location, checks that take their time, an Asterisk that stands
 // still during one or does not answer a dial, a connection that drops, restarts and
 // callers who hang up, by chance: no line is dialled beside another or for a call
@@ -1305,6 +1316,7 @@ func emergencyCallByChance(t *testing.T, seed uint64) {
 		kinds
 	)
 	rng := rand.New(rand.NewPCG(seed, 3224))
+	silence := rand.New(rand.NewPCG(seed, 3262)) // of its own: the calls stay as they were
 	one := func(in int) bool { return rng.IntN(in) == 0 }
 	h, _, l := checkedHarness(t)
 	h.stopEngine()
@@ -1317,7 +1329,7 @@ func emergencyCallByChance(t *testing.T, seed uint64) {
 	h.cfg.EmergencyLocation = func(string) string { return fifthAvenue }
 	onSecond := one(3)
 	h.cfg.OnSecondServer = func(string) bool { return onSecond }
-	h.cfg.LineAnswers = func(ctx context.Context, endpoint string) (bool, error) {
+	h.cfg.LineAnswers = func(ctx context.Context, endpoint string, _ bool) (bool, error) {
 		mu.Lock()
 		k, wait, shook, stood := kind[endpoint], slow[endpoint], again[endpoint], stands[endpoint]
 		if stood {
@@ -1346,7 +1358,7 @@ func emergencyCallByChance(t *testing.T, seed uint64) {
 		return true, nil
 	}
 	h.startEngine()
-	reachable, desc := false, ""
+	reachable, desc, silent := false, "", map[string]bool{}
 	onlyLines(h, []string{"1", "2", "3"}[:1+rng.IntN(3)]...)
 	for _, id := range []string{"1", "2", "3"} {
 		tr, ok := h.r.Trunks[id]
@@ -1359,15 +1371,22 @@ func emergencyCallByChance(t *testing.T, seed uint64) {
 			h.ast.AddPhone(hops[1], asterisk.Party{}, answers)
 		}
 		tr.SendsLocation = one(3)
+		tr.Address, tr.SecondAddress = "sip:203.0.113.10:5060", "sip:203.0.113.11:5060"
 		h.r.Trunks[id] = tr
 		for _, hop := range hops {
 			k := rng.IntN(kinds)
 			kind[hop], slow[hop], stands[hop] = k, time.Duration(rng.IntN(3))*time.Second/2, one(6)
 			b := map[int]fake.Behaviour{ringing: rings, backRings: rings, refusing: refuses, backRefuses: refuses,
 				answering: answers, back: answers, shaky: answers, gone: answers}[k]
+			if silence.IntN(3) == 0 {
+				// Its server says nothing at first, or never
+				wait := time.Duration(silence.IntN(200)) * time.Second
+				b, silent[hop] = backAfter(h, wait, b), true
+				desc += fmt.Sprintf(" silent %s", wait)
+			}
 			h.ast.Phone(hop).SetNumber("112", b)
 			h.ast.Phone(hop).SetOnline(k <= answering)
-			reachable = reachable || k == answering || k == back || k == shaky
+			reachable = reachable || !silent[hop] && (k == answering || k == back || k == shaky)
 			desc += fmt.Sprintf(" %s:%d", hop, k)
 			if tr.SendsLocation {
 				if one(2) {
@@ -1471,16 +1490,16 @@ func emergencyCallByChance(t *testing.T, seed uint64) {
 	case hungUp:
 	case slices.ContainsFunc(dials, func(line string) bool {
 		k := kind["trk-"+line]
-		return restartAt < 0 && dropAt < 0 && (k == refusing || k == gone) && len(h.ast.Phone("trk-"+line).Dials()) > 1
+		return restartAt < 0 && dropAt < 0 && !silent["trk-"+line] && (k == refusing || k == gone) && len(h.ast.Phone("trk-"+line).Dials()) > 1
 	}):
 		t.Errorf("%s: a line that failed was dialled again: %v", desc, dials)
 	case reachable && !talks():
 		t.Errorf("%s: the call reached no line: %v", desc, dials)
-	case !reachable && !over():
+	case !reachable && !talks() && !over():
 		t.Errorf("%s: the call never ends: %v", desc, dials)
-	case !reachable:
+	case !reachable && !talks():
 		for hop, k := range kind {
-			if k != gone && turns(hop) == 0 {
+			if k != gone && !silent[hop] && turns(hop) == 0 {
 				t.Errorf("%s: the call ended and %s had no turn: %v", desc, hop, dials)
 			}
 		}
@@ -1545,7 +1564,7 @@ func TestALineAsteriskNeverDialsEndsTheCall(t *testing.T) {
 	h.stopEngine()
 	port := &refusesInTurn{Port: h.ast}
 	h.cfg.Asterisk = port
-	h.cfg.LineAnswers = func(context.Context, string) (bool, error) { return true, nil }
+	h.cfg.LineAnswers = func(context.Context, string, bool) (bool, error) { return true, nil }
 	h.startEngine()
 	h.a1.Dial("112")
 	h.handled()

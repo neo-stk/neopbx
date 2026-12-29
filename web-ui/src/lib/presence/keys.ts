@@ -56,13 +56,15 @@ export const VALUE_HINT_KEY: Partial<Record<KeyKind, string>> = {
 	status: 'presence.value_hint_status'
 };
 
+const lineOk = (line: number) => Number.isInteger(line) && line >= 1 && line <= 16;
+
 /** What is wrong with a key, as a language key, or null */
 export function keyProblem(k: KeyInput): string | null {
 	if (k.label.trim().length > MAX_LABEL || /[\p{Cc}]/u.test(k.label)) return 'api_errors.key_label_invalid';
 	if (needsTarget(k.kind) && !k.extension_id) return 'api_errors.key_target_missing';
 	const re = VALUE_PATTERNS[k.kind];
 	if (re && !re.test(k.value.trim())) return 'api_errors.key_value_invalid';
-	if (!Number.isInteger(k.line) || k.line < 1 || k.line > 16) return 'api_errors.key_line_invalid';
+	if (k.kind === 'line' && !lineOk(k.line)) return 'api_errors.key_line_invalid';
 	return null;
 }
 
@@ -78,7 +80,7 @@ export function clean(k: KeyInput): KeyInput {
 		label: k.label.trim(),
 		extension_id: needsTarget(k.kind) ? k.extension_id : null,
 		value: needsValue(k.kind) ? k.value.trim() : '',
-		line: k.line || 1
+		line: lineOk(k.line) ? k.line : 1
 	};
 }
 
@@ -98,6 +100,15 @@ export function put<T>(list: readonly T[], index: number, item: T): T[] {
 /** The list without the key at index */
 export function without<T>(list: readonly T[], index: number): T[] {
 	return list.filter((_, i) => i !== index);
+}
+
+/**
+ * Where a key is in a list that changed since: at its old place, else where
+ * the same key is now, or -1 when it was changed or removed.
+ */
+export function find(list: readonly KeyInput[], key: KeyInput, index: number): number {
+	const same = (k: KeyInput | undefined) => JSON.stringify(k) === JSON.stringify(key);
+	return same(list[index]) ? index : list.findIndex(same);
 }
 
 /**

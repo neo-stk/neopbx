@@ -588,6 +588,10 @@ type sipState struct {
 	expires    time.Duration
 	// invite: an INVITE went either way on the socket
 	invite bool
+	// late: the client answered a check too late (cameBack); toldBack is
+	// when that was said last
+	late     bool
+	toldBack time.Time
 }
 
 // busy reports whether the socket carries a call or a request: an INVITE
@@ -701,6 +705,9 @@ func (s *sipState) saw(msg []byte, fromClient bool, now time.Time) bool {
 	}
 	// A final answer to the other side's request
 	if fromClient {
+		// One not known any more was asked long ago (pruneLocked)
+		asked, ok := s.fromServer[key]
+		s.late = s.late || h.cseqMethod == "OPTIONS" && (!ok || now.Sub(asked) >= checkGivenUp)
 		delete(s.fromServer, key)
 		return false
 	}
@@ -714,6 +721,30 @@ func (s *sipState) saw(msg []byte, fromClient bool, now time.Time) bool {
 		return false
 	}
 	s.registered, s.expires = now, time.Duration(h.expires)*time.Second
+	return true
+}
+
+// checkGivenUp is when Asterisk gives a check up (OPTIONS, qualify_timeout) and
+// calls the device unreachable until the next one, a minute later. backEvery is
+// how often cameBack says it at most: on a line that is always this slow every
+// answer comes too late.
+const (
+	checkGivenUp = 3 * time.Second
+	backEvery    = 30 * time.Second
+)
+
+// cameBack reports that the client answered a check of Asterisk's too late: its
+// line stood still and goes on again, with the socket and the registration it
+// had, and Asterisk still calls it unreachable (#3299).
+func (s *sipState) cameBack(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	late := s.late
+	s.late = false
+	if !late || !s.toldBack.IsZero() && now.Sub(s.toldBack) < backEvery {
+		return false
+	}
+	s.toldBack = now
 	return true
 }
 

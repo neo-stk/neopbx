@@ -215,6 +215,19 @@ func chatSettingsAreTheServersAndNeedASystemRoleAndAStepUp(t *testing.T, s *live
 		t.Errorf("the owner without a step-up: %d %s", a.status, a.raw)
 	}
 	owner.stepUp(ownerPassword)
+	// The scanner's address is a setting of the server: chat.edit alone
+	// saves the others and sends this one as it is
+	owner.do("PATCH", "/api/chat/settings", map[string]any{"clamd_address": "127.0.0.1:3310"}).want(t, 200, "the owner sets the scanner")
+	chatOnly := s.client("192.0.2.222")
+	chatOnly.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "Chat settings", "permissions": []string{"chat.edit"}}).
+		want(t, 201, "a token for the chat").data()["token"].(string)
+	if a := chatOnly.do("PATCH", "/api/chat/settings", map[string]any{"clamd_address": "127.0.0.1:6379"}); a.status != 403 || a.code() != "permission_denied" {
+		t.Errorf("another scanner with chat.edit alone: %d %s", a.status, a.raw)
+	}
+	if st := chatOnly.do("PATCH", "/api/chat/settings", map[string]any{"clamd_address": "127.0.0.1:3310", "edit_minutes": 45}).want(t, 200, "the rest with chat.edit").data(); st["clamd_address"] != "127.0.0.1:3310" || st["edit_minutes"] != float64(45) {
+		t.Errorf("the settings %v", st)
+	}
+	owner.do("PATCH", "/api/chat/settings", map[string]any{"clamd_address": "", "edit_minutes": 60}).want(t, 200, "no scanner")
 	if a := owner.do("PATCH", "/api/chat/settings", map[string]any{"retention_days": -1}); a.status != 400 || a.code() != "chat_settings_invalid" {
 		t.Errorf("a negative retention: %d %s", a.status, a.raw)
 	}

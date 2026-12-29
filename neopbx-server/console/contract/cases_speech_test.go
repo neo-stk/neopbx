@@ -34,7 +34,7 @@ func init() {
 			Body: map[string]any{"transcribe_recordings": false},
 		},
 		contract.Case{
-			Name: "settings-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "settings-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:          map[string]any{"name": "Speech script", "permissions": []string{"server.config"}},
 			Capture:       map[string]string{"speech_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"speech_token": "data.token"},

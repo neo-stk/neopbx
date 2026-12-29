@@ -76,6 +76,20 @@ func TestThePINLimitHoldsForCallsAtTheSameMoment(t *testing.T) {
 				t.Fatalf("%s: the right PIN gives %d, want %d (%v)", what, res, want, err)
 			}
 		}
+		// A disabled account's PIN opens nothing, and does again once it is on
+		person, err := db.Insert(ctx, `INSERT INTO accounts (username, status, created_at, updated_at) VALUES ('clara', 'disabled', ?, ?)`, stamp, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `UPDATE extensions SET account_id = ? WHERE id = ?`, person, ext); err != nil {
+			t.Fatal(err)
+		}
+		check(pinWrong, "a disabled account")
+		if _, err := db.Exec(ctx, `UPDATE accounts SET status = 'active' WHERE id = ?`, person); err != nil {
+			t.Fatal(err)
+		}
+		check(pinOK, "an enabled account")
+
 		const limit = 5 // the default
 		// The tries are used up and the server stopped before it locked
 		// the box: they stay used up

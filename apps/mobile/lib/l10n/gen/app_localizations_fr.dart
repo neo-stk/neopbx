@@ -165,6 +165,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callEmergencyTitle => 'Appel d\'urgence';
 
   @override
+  String get callEmergencyUsePhone =>
+      'L\'appel d\'urgence n\'est pas encore parti. Utilisez un autre téléphone si vous le pouvez.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'En attente de la connexion, encore $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Répondu sur un autre appareil.';
 
   @override
@@ -3088,6 +3097,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Changer le statut avec les horaires';
+
+  @override
+  String get forwardingFollowHoursHint =>
+      'Un statut choisi à la main reste jusqu\'au prochain changement des horaires.';
+
+  @override
   String get forwardingFrom => 'De';
 
   @override
@@ -3158,6 +3174,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre compte n\'a pas de poste, donc ni statut ni renvoi. Demandez-en un à un administrateur.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Horaires';
+
+  @override
+  String get forwardingPickPlace => 'Choisir une destination';
+
+  @override
   String get forwardingPush => 'Notifier les applications des appels entrants';
 
   @override
@@ -3175,6 +3197,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Me déconnecter de mes files';
+
+  @override
+  String get forwardingRebound => 'Refaire sonner ici si personne ne répond là-bas';
 
   @override
   String get forwardingRingDevices => 'Faire sonner mes appareils';
@@ -3221,6 +3246,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get forwardingSendTo => 'Envoyer les appels vers';
 
   @override
+  String get forwardingSkipHolidays => 'Pas les jours fériés';
+
+  @override
   String get forwardingStatusCustom1 => 'Pause déjeuner';
 
   @override
@@ -3230,15 +3258,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get forwardingTargetBusy => 'Tonalité occupée';
 
   @override
+  String get forwardingTargetCallFlow => 'Flux d\'appels';
+
+  @override
   String get forwardingTargetExtension => 'Un autre poste';
 
   @override
   String get forwardingTargetExternal => 'Numéro externe';
 
   @override
+  String get forwardingTargetFax => 'Boîte de fax';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Une règle de $status n\'a pas de poste ou de numéro.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Choisissez un poste ou saisissez un numéro.';
@@ -3248,6 +3285,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nulle part, terminer l\'appel';
+
+  @override
+  String get forwardingTargetQueue => 'File';
+
+  @override
+  String get forwardingTargetRingGroup => 'Groupe d\'appel';
+
+  @override
+  String get forwardingTargetUnknown => 'Une destination que tu ne peux pas voir';
 
   @override
   String get forwardingTargetVoicemail => 'Messagerie vocale';
@@ -3261,16 +3307,31 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Pendant les pauses';
+
+  @override
   String get forwardingWhenBusy => 'Si occupé';
 
   @override
   String get forwardingWhenBusyHint => 'Quand vous ne prenez plus d\'appels ou en refusez un.';
 
   @override
+  String get forwardingWhenClosed => 'Hors horaires d’ouverture';
+
+  @override
+  String get forwardingWhenHoliday => 'Les jours fériés';
+
+  @override
   String get forwardingWhenNoAnswer => 'Si personne ne répond';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Après la durée de sonnerie, ou tout de suite si aucun appareil ne sonne.';
+
+  @override
+  String get forwardingWhenOpen => 'Pendant les horaires';
+
+  @override
+  String get forwardingWhenTimes => 'Certains jours et à certaines heures';
 
   @override
   String get forwardingWhenUnregistered => 'Si aucun appareil n\'est connecté';

@@ -163,6 +163,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get callEmergencyTitle => 'Chamada de emergência';
 
   @override
+  String get callEmergencyUsePhone => 'A chamada de emergência ainda não saiu. Usa outro telefone se puderes.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'À espera da ligação à rede, faltam $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Atendida noutro dispositivo.';
 
   @override
@@ -3079,6 +3087,12 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Mudar o estado com o horário';
+
+  @override
+  String get forwardingFollowHoursHint => 'Um estado definido à mão vale até à próxima mudança do horário.';
+
+  @override
   String get forwardingFrom => 'Das';
 
   @override
@@ -3149,6 +3163,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sua conta não tem ramal, por isso não tem status nem reencaminhamento. Peça um a um administrador.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Horário';
+
+  @override
+  String get forwardingPickPlace => 'Escolha um destino';
+
+  @override
   String get forwardingPush => 'Avisar as apps de chamadas recebidas';
 
   @override
@@ -3166,6 +3186,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Sair das minhas filas';
+
+  @override
+  String get forwardingRebound => 'Voltar a tocar aqui se ninguém atender lá';
 
   @override
   String get forwardingRingDevices => 'Fazer tocar os meus dispositivos';
@@ -3212,6 +3235,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get forwardingSendTo => 'Enviar as chamadas para';
 
   @override
+  String get forwardingSkipHolidays => 'Exceto nos feriados';
+
+  @override
   String get forwardingStatusCustom1 => 'Almoço';
 
   @override
@@ -3221,15 +3247,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get forwardingTargetBusy => 'Sinal de ocupado';
 
   @override
+  String get forwardingTargetCallFlow => 'Fluxo de chamadas';
+
+  @override
   String get forwardingTargetExtension => 'Outro ramal';
 
   @override
   String get forwardingTargetExternal => 'Número externo';
 
   @override
+  String get forwardingTargetFax => 'Caixa de fax';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Falta o ramal ou o número numa regra de $status.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Escolha um ramal ou indique um número.';
@@ -3239,6 +3274,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Para nenhum lado, terminar a chamada';
+
+  @override
+  String get forwardingTargetQueue => 'Fila';
+
+  @override
+  String get forwardingTargetRingGroup => 'Grupo de toque';
+
+  @override
+  String get forwardingTargetUnknown => 'Um destino que não podes ver';
 
   @override
   String get forwardingTargetVoicemail => 'Correio de voz';
@@ -3252,16 +3296,31 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Durante as pausas';
+
+  @override
   String get forwardingWhenBusy => 'Se ocupado';
 
   @override
   String get forwardingWhenBusyHint => 'Quando não aceita mais chamadas ou recusa uma.';
 
   @override
+  String get forwardingWhenClosed => 'Fora do horário de funcionamento';
+
+  @override
+  String get forwardingWhenHoliday => 'Em feriados';
+
+  @override
   String get forwardingWhenNoAnswer => 'Se ninguém atender';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Depois do tempo de toque, ou logo se nenhum dispositivo tocar.';
+
+  @override
+  String get forwardingWhenOpen => 'No horário de funcionamento';
+
+  @override
+  String get forwardingWhenTimes => 'Em dias e horas';
 
   @override
   String get forwardingWhenUnregistered => 'Se nenhum dispositivo estiver ligado';

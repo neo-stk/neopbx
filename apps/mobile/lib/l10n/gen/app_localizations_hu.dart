@@ -164,6 +164,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callEmergencyTitle => 'Segélyhívás';
 
   @override
+  String get callEmergencyUsePhone => 'A segélyhívás még nem ment ki. Ha tudsz, használj másik telefont.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Várakozás a kapcsolatra, még $seconds mp';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Egy másik eszközön fogadták.';
 
   @override
@@ -3075,6 +3083,12 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Állapot váltása a nyitvatartás szerint';
+
+  @override
+  String get forwardingFollowHoursHint => 'A kézzel beállított állapot a nyitvatartás következő váltásáig érvényes.';
+
+  @override
   String get forwardingFrom => 'Ettől';
 
   @override
@@ -3144,6 +3158,12 @@ class AppLocalizationsHu extends AppLocalizations {
       'A fiókodnak nincs mellékállomása, így állapota és átirányítása sincs. Kérj egyet egy rendszergazdától.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Nyitvatartás';
+
+  @override
+  String get forwardingPickPlace => 'Válassz célt';
+
+  @override
   String get forwardingPush => 'Értesítsd az alkalmazásokat a bejövő hívásokról';
 
   @override
@@ -3161,6 +3181,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Kijelentkezés a várólistáimból';
+
+  @override
+  String get forwardingRebound => 'Csörögjön újra itt, ha ott senki sem veszi fel';
 
   @override
   String get forwardingRingDevices => 'Csengessenek az eszközeim';
@@ -3207,6 +3230,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get forwardingSendTo => 'A hívások küldése ide';
 
   @override
+  String get forwardingSkipHolidays => 'Ünnepnapokon nem';
+
+  @override
   String get forwardingStatusCustom1 => 'Ebéd';
 
   @override
@@ -3216,15 +3242,24 @@ class AppLocalizationsHu extends AppLocalizations {
   String get forwardingTargetBusy => 'Foglaltjelzés';
 
   @override
+  String get forwardingTargetCallFlow => 'Hívásfolyam';
+
+  @override
   String get forwardingTargetExtension => 'Másik mellékállomás';
 
   @override
   String get forwardingTargetExternal => 'Külső szám';
 
   @override
+  String get forwardingTargetFax => 'Faxdoboz';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'A(z) $status egyik szabályából hiányzik a mellékállomás vagy a szám.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menü';
 
   @override
   String get forwardingTargetMissing => 'Válassz mellékállomást, vagy adj meg egy számot.';
@@ -3234,6 +3269,15 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Sehová, a hívás vége';
+
+  @override
+  String get forwardingTargetQueue => 'Várólista';
+
+  @override
+  String get forwardingTargetRingGroup => 'Csengetési csoport';
+
+  @override
+  String get forwardingTargetUnknown => 'Nem látható cél';
 
   @override
   String get forwardingTargetVoicemail => 'Hangposta';
@@ -3247,16 +3291,31 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Szünetekben';
+
+  @override
   String get forwardingWhenBusy => 'Ha foglalt';
 
   @override
   String get forwardingWhenBusyHint => 'Ha nem fogadsz több hívást, vagy elutasítasz egyet.';
 
   @override
+  String get forwardingWhenClosed => 'Nyitvatartáson kívül';
+
+  @override
+  String get forwardingWhenHoliday => 'Ünnepnapokon';
+
+  @override
   String get forwardingWhenNoAnswer => 'Ha senki nem veszi fel';
 
   @override
   String get forwardingWhenNoAnswerHint => 'A csengetési idő után, vagy azonnal, ha egy eszköz sem csenget.';
+
+  @override
+  String get forwardingWhenOpen => 'Nyitvatartás alatt';
+
+  @override
+  String get forwardingWhenTimes => 'Napokon és időpontokban';
 
   @override
   String get forwardingWhenUnregistered => 'Ha egy eszköz sincs online';

@@ -153,8 +153,9 @@ String? ringToneSoundFile(RingToneChoice choice) =>
 
 typedef RingToneFileWriter = Future<String> Function(RingToneChoice choice);
 
-/// Writes the synthesized ring tone to the app's temporary folder (written
-/// again whenever the setting is applied, so a cleared cache does no harm).
+/// Writes the synthesized ring tone to the app's temporary folder. Only Android
+/// uses it (written again whenever the setting is applied, so a cleared cache
+/// does no harm).
 Future<String> writeRingToneFile(RingToneChoice choice) async {
   final dir = Directory('${Directory.systemTemp.path}/neopbx-ring');
   await dir.create(recursive: true);

@@ -137,8 +137,9 @@ func Parse(raw []byte, lim Limits) (*Message, error) {
 		out.Signatures = append(out.Signatures, parseSignature(v))
 	}
 	dec := mime.WordDecoder{CharsetReader: charsetReader}
+	addresses := mail.AddressParser{WordDecoder: &dec}
 	out.MessageID = strings.Trim(strings.TrimSpace(h.Get("Message-Id")), "<>")
-	if list, err := h.AddressList("From"); err == nil {
+	if list, err := addresses.ParseList(h.Get("From")); err == nil {
 		out.Froms = len(list)
 		if len(list) > 0 {
 			out.From = strings.ToLower(list[0].Address)
@@ -151,13 +152,13 @@ func Parse(raw []byte, lim Limits) (*Message, error) {
 	}
 	for _, key := range []string{"Delivered-To", "X-Original-To"} {
 		for _, v := range h[key] {
-			if a, err := mail.ParseAddress(strings.TrimSpace(v)); err == nil {
+			if a, err := addresses.Parse(strings.TrimSpace(v)); err == nil {
 				out.Envelope = append(out.Envelope, strings.ToLower(a.Address))
 			}
 		}
 	}
 	for _, key := range []string{"To", "Cc"} {
-		if list, err := h.AddressList(key); err == nil {
+		if list, err := addresses.ParseList(h.Get(key)); err == nil {
 			for _, a := range list {
 				addr := strings.ToLower(a.Address)
 				if key == "To" {

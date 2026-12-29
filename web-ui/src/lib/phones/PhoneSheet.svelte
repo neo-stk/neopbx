@@ -20,10 +20,8 @@
 	import { untrack } from 'svelte';
 	import {
 		createPhone,
-		listDevices,
 		listExtensions,
 		updatePhone,
-		type Device,
 		type DiscoveredPhone,
 		type Extension,
 		type Phone,
@@ -33,6 +31,7 @@
 	import { createDevice, type DeviceSecret } from '#lib/api/extensions.ts';
 	import { getDeviceKeys, type DeviceKey } from '#lib/api/presence.ts';
 	import KeysPast from './KeysPast.svelte';
+	import { ExtensionDevices } from './extension-devices.svelte.ts';
 	import MacScanner from './MacScanner.svelte';
 	import { barcodeFormats } from './barcode.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -87,7 +86,6 @@
 	const adding = phone === null;
 
 	let extensions = $state.raw<Extension[]>([]);
-	let devices = $state.raw<Device[]>([]);
 	let extensionsError = $state(false);
 
 	$effect(() => {
@@ -140,7 +138,10 @@
 				name: v.vendor === OTHER && !v.name.trim() ? t('phones.name_required') : undefined,
 				extension: adding && !v.extension ? t('phones.extension_required') : undefined,
 				device:
-					adding && v.vendor !== OTHER && v.device_choice === 'existing' && !v.device
+					v.extension &&
+					v.vendor !== OTHER &&
+					v.device_choice === 'existing' &&
+					!devices.has(v.extension, v.device)
 						? t('phones.device_required')
 						: undefined,
 				vlan_id:
@@ -239,25 +240,13 @@
 		}
 	});
 
-	// The extension's devices, for picking one
-	$effect(() => {
-		const ext = form.values.extension;
-		if (!ext) {
-			devices = [];
-			return;
+	// The extension's devices, for picking one; without an extension a phone keeps its device
+	const devices: ExtensionDevices = new ExtensionDevices(() => form.values.extension, {
+		picked: () => (form.values.device = form.values.extension ? '' : (phone?.device_id ?? '')),
+		loaded: (list) => {
+			form.values.device = list[0]?.id ?? '';
+			if (adding && !list.length) form.values.device_choice = 'new';
 		}
-		const ctrl = new AbortController();
-		listDevices(ext, ctrl.signal).then(
-			(list) => {
-				devices = list.filter((d) => d.kind === 'desk_phone' || d.kind === 'adapter' || d.kind === 'sip');
-				untrack(() => {
-					if (!devices.some((d) => d.id === form.values.device)) form.values.device = devices[0]?.id ?? '';
-					if (!devices.length) form.values.device_choice = 'new';
-				});
-			},
-			() => (devices = [])
-		);
-		return () => ctrl.abort();
 	});
 
 	const vendorOptions = $derived([
@@ -319,7 +308,7 @@
 			label: t('phones.extension_line', { number: e.number, name: e.name })
 		}))
 	]);
-	const deviceOptions = $derived(devices.map((d) => ({ value: d.id, label: d.name })));
+	const deviceOptions = $derived(devices.list.map((d) => ({ value: d.id, label: d.name })));
 	const languageOptions = $derived([
 		{ value: '', label: t('phones.language_default') },
 		...(session.raw?.lang.available ?? []).map((l) => ({ value: l.code, label: l.native }))
@@ -465,7 +454,10 @@
 					bind:value={form.values.device_choice}
 				/>
 			{/if}
-			{#if !other && form.values.extension && form.values.device_choice === 'existing' && deviceOptions.length}
+			{#if !other && form.values.extension && form.values.device_choice === 'existing' && devices.failed}
+				<p class="mac-read" role="alert">{t('extensions.devices_failed')}</p>
+				<div><Button size="sm" onclick={() => devices.retry()}>{t('errors.try_again')}</Button></div>
+			{:else if !other && form.values.extension && form.values.device_choice === 'existing' && (deviceOptions.length || form.errors.device)}
 				<Field label={t('phones.device')} error={form.errors.device}>
 					{#snippet children(f)}<Select
 							{...f}

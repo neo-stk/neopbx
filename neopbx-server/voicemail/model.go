@@ -381,19 +381,8 @@ func cleanName(name string) (string, error) {
 	return name, nil
 }
 
-// temporaryActive reports whether the temporary greeting plays at t.
-func (b Box) temporaryActive(t time.Time) bool {
-	if !b.TemporaryGreeting || !b.hasGreeting(GreetingTemporary) {
-		return false
-	}
-	return b.TemporaryUntil == nil || t.Before(b.TemporaryUntil.Time)
-}
-
-func (b Box) hasGreeting(kind string) bool {
-	for _, g := range b.Greetings {
-		if g == kind {
-			return true
-		}
-	}
-	return false
+// temporaryOn reports whether the temporary greeting is on at t: once its
+// time is over it is off, whatever the box still says.
+func (b Box) temporaryOn(t time.Time) bool {
+	return b.TemporaryGreeting && (b.TemporaryUntil == nil || t.Before(b.TemporaryUntil.Time))
 }

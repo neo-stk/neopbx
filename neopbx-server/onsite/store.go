@@ -203,6 +203,9 @@ func nullable(site int64) any {
 
 // Describe fills in who called and from where, by the ids of the notice.
 func Describe(ctx context.Context, q store.Querier, n *Notice) error {
+	if n.DeviceID == 0 && n.Site != 0 {
+		return nil // a phone at a site that nobody knows (#2868)
+	}
 	var site sql.NullInt64
 	var kind string
 	err := q.QueryRow(ctx, `SELECT e.number, COALESCE(NULLIF(e.name, ''), TRIM(COALESCE(a.first_name, '') || ' ' || COALESCE(a.last_name, ''))), d.name, d.kind,

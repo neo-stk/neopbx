@@ -17,11 +17,14 @@
 	let {
 		code,
 		name,
+		others,
 		onclose,
 		onsaved
 	}: {
 		code: FeatureCode;
 		name: string;
+		/** The codes of the other features */
+		others: string[];
 		onclose: () => void;
 		onsaved: (c: FeatureCode) => void;
 	} = $props();
@@ -41,6 +44,14 @@
 			);
 		}
 	});
+
+	/** A code of another feature that this one starts, or that starts it (*21 beside *21*) */
+	const alike = $derived.by(() => {
+		const typed = form.values.code.trim();
+		return typed.length < 2
+			? undefined
+			: others.find((o) => o !== typed && (o.startsWith(typed) || typed.startsWith(o)));
+	});
 </script>
 
 <Sheet
@@ -55,7 +66,7 @@
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
 		<Field
 			label={t('dialcodes.col_code')}
-			hint={t('dialcodes.code_hint')}
+			hint={alike ? t('dialcodes.starts_alike', { code: alike }) : t('dialcodes.code_hint')}
 			error={form.errors.code}
 			width="short"
 			required

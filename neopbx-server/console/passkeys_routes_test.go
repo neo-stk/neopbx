@@ -335,3 +335,30 @@ func TestPasskeySignInNeedsAVerifiedPersonAndAnActiveAccount(t *testing.T) {
 		c.do("GET", "/api/me", nil).want(t, 401, "no session for a disabled account")
 	})
 }
+
+// Setting up an authenticator app takes the step-up of the second factor the
+// account has. A setup that began before the first passkey starts again.
+func TestAFirstPasskeyEndsTheSetupOfAnAuthenticatorApp(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.https = true
+		s.addUser(owner, "ben", defaultDepartment(t, owner), "user")
+		c := s.login("ben", "ben-password", "192.0.2.171")
+		c.https = true
+		waiting := c.do("POST", "/api/me/second-factor/totp", nil).want(t, 200, "begin the setup").data()["secret"].(string)
+		other := s.login("ben", "ben-password", "192.0.2.172")
+		other.https = true
+		other.stepUp("ben-password")
+		addPasskey(t, other, passkeytest.New(pbxOrigin), "Phone").want(t, 201, "passkey")
+		confirm := func() answer {
+			return c.do("POST", "/api/me/second-factor/totp/confirm", map[string]any{"code": totp(t, s, waiting, 0)})
+		}
+		if a := confirm(); a.status != 409 || a.code() != "totp_not_started" {
+			t.Errorf("the setup from before the passkey: %d %s", a.status, a.raw)
+		}
+		if a := c.do("POST", "/api/me/second-factor/totp", nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("a new setup without a step-up: %d %s", a.status, a.raw)
+		}
+	})
+}

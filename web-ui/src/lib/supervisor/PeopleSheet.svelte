@@ -45,8 +45,15 @@
 	let loadError = $state<string | null>(null);
 	let generation = 0;
 
+	type Change = Pick<ExtensionStatus, 'extension_id' | 'status' | 'until'> & { message?: string };
+	/** What changed while the list loads, by extension: the answer may be from before it */
+	let meanwhile: Record<string, Change> = {};
+
 	async function load(status: StatusValue | '') {
 		const gen = ++generation;
+		clearTimeout(soon);
+		soon = undefined;
+		meanwhile = {};
 		loading = true;
 		try {
 			const page = await everyPage((offset) => listStatuses({ status, limit: LIMIT, offset }));
@@ -54,6 +61,8 @@
 			rows = page.items;
 			total = page.total;
 			loadError = null;
+			loading = false;
+			for (const change of Object.values(meanwhile)) follow(change);
 		} catch (err) {
 			if (gen !== generation) return;
 			loadError = err instanceof Error && err.message ? err.message : t('forwarding.list_failed');
@@ -67,22 +76,36 @@
 		untrack(() => void load(status));
 	});
 
+	/** Many statuses change at once at the end of a day: they are asked for together */
+	let soon: ReturnType<typeof setTimeout> | undefined;
+	function loadSoon() {
+		soon ??= setTimeout(() => void load(filter), 300);
+	}
+	$effect(() => () => clearTimeout(soon));
+
+	function follow(change: Change) {
+		// A running load is never replaced: with many changes no answer would ever be taken
+		if (loading) meanwhile[change.extension_id] = change;
+		// Someone who changes to the status shown is not among its rows yet
+		else if (change.status === filter && !rows.some((r) => r.extension_id === change.extension_id))
+			loadSoon();
+		rows = rows.map((r) => (r.extension_id === change.extension_id ? { ...r, ...change } : r));
+	}
+
 	// A status someone sets shows at once, without asking the server again
 	$effect(() =>
 		onConsoleEvents((e) => {
 			if (e.type !== 'extension.status') return;
-			const st = e.status as { extension_id?: unknown; status?: unknown; message?: unknown } | undefined;
+			const st = e.status as
+				{ extension_id?: unknown; status?: unknown; message?: unknown; until?: unknown } | undefined;
 			if (typeof st?.extension_id !== 'string' || typeof st.status !== 'string') return;
 			if (!(STATUSES as readonly string[]).includes(st.status)) return;
-			rows = rows.map((r) =>
-				r.extension_id === st.extension_id
-					? {
-							...r,
-							status: st.status as StatusValue,
-							message: typeof st.message === 'string' ? st.message : r.message
-						}
-					: r
-			);
+			follow({
+				extension_id: st.extension_id,
+				status: st.status as StatusValue,
+				until: typeof st.until === 'string' && st.until ? st.until : null,
+				...(typeof st.message === 'string' && { message: st.message })
+			});
 		})
 	);
 

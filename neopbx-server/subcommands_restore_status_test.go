@@ -56,3 +56,16 @@ func TestTheLocalCommandSaysHowTheLatestRestoreEnded(t *testing.T) {
 		t.Errorf("a failed restore after a good one: %d %q", code, out)
 	}
 }
+
+// A backup that waits for the next start is named, also after an earlier
+// restore.
+func TestTheLocalCommandNamesThePreparedBackupAfterAnEarlierRestore(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("NEOPBX_DATA_DIR", data)
+	writeRestoreFile(t, data, "attempt.json", backup.Attempt{BackupID: "neopbx-20261214-023000-scheduled-1a2b3c", Outcome: "rolled_back", Code: "restore_failed"})
+	writeRestoreFile(t, data, "plan.json", backup.Plan{State: "prepared", Backup: backup.RestoredBackup{ID: "neopbx-20261215-023000-scheduled-1a2b3c"}})
+	var out, errOut strings.Builder
+	if code := runRestore([]string{"--status"}, strings.NewReader(""), &out, &errOut); code != exitOK || !strings.Contains(out.String(), "neopbx-20261215-023000-scheduled-1a2b3c is prepared") {
+		t.Errorf("%d %q %q", code, out.String(), errOut.String())
+	}
+}

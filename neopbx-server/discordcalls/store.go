@@ -857,6 +857,19 @@ func DeleteChannel(ctx context.Context, tx *store.Tx, id int64) (calling.Release
 	return rel, calling.Release(ctx, tx, KindDiscordChannel, id)
 }
 
+// UsesServer reports whether one of the departments has a channel in the
+// Discord server guild. With several companies on this server a Discord
+// server belongs to the companies somebody with integration.edit made a
+// channel in it for: only there may a department's own admin list its voice
+// channels and add more. It asks for the Discord server alone, as every bot
+// in it can serve a channel.
+func UsesServer(ctx context.Context, q store.Querier, guild string, departments access.Scope) (bool, error) {
+	cond, args := departments.SQL("department_id")
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM discord_channels WHERE guild_id = ? AND `+cond, append([]any{guild}, args...)...).Scan(&n)
+	return n > 0, err
+}
+
 // insideAllowed reports whether people of dept may use the channel, apart
 // from their permission.
 func (x Channel) insideAllowed(dept int64, multi bool) bool {

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { request, type APIRequestContext } from '@playwright/test';
+import { e2ePassword } from './roles.ts';
 
 export interface ApiSession {
 	ctx: APIRequestContext;
@@ -80,6 +81,16 @@ export async function write<T>(
 			...(body === undefined ? {} : { data: body })
 		})
 	);
+}
+
+/** An API token of the session's account, which takes a step-up first */
+export async function makeToken(
+	s: ApiSession,
+	name: string,
+	permissions: string[]
+): Promise<{ item: { id: string }; token: string }> {
+	await write(s, 'POST', '/api/auth/step-up', { password: e2ePassword() });
+	return write(s, 'POST', '/api/tokens', { name, permissions });
 }
 
 /** A name nobody has yet, for accounts a test makes */

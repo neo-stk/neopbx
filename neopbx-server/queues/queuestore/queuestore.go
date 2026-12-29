@@ -469,7 +469,7 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, li
 	for i := range out {
 		ids[i] = out[i].ID
 	}
-	byQueue, err := agentsOf(ctx, q, ids)
+	byQueue, err := agentsOf(ctx, q, ids, "")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -480,20 +480,28 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, li
 }
 
 func agents(ctx context.Context, q store.Querier, id int64) ([]Agent, error) {
-	byQueue, err := agentsOf(ctx, q, []int64{id})
+	byQueue, err := agentsOf(ctx, q, []int64{id}, "")
+	return byQueue[id], err
+}
+
+// AgentsForUpdate reads a queue's agents and holds their logins until the
+// transaction ends.
+func AgentsForUpdate(ctx context.Context, tx *store.Tx, id int64) ([]Agent, error) {
+	byQueue, err := agentsOf(ctx, tx, []int64{id}, tx.Pick("", " FOR UPDATE OF a"))
 	return byQueue[id], err
 }
 
 // agentsOf reads the agents of the queues with one query, by queue, each
-// queue's in their order; a queue without agents has an empty list.
-func agentsOf(ctx context.Context, q store.Querier, ids []int64) (map[int64][]Agent, error) {
+// queue's in their order; a queue without agents has an empty list. lock is
+// the clause that holds the rows, "" for none.
+func agentsOf(ctx context.Context, q store.Querier, ids []int64, lock string) (map[int64][]Agent, error) {
 	out := make(map[int64][]Agent, len(ids))
 	for _, id := range ids {
 		out[id] = []Agent{}
 	}
 	in, args := store.In(ids)
 	rows, err := q.Query(ctx, `SELECT a.queue_id, a.extension_id, e.number, e.name, a.skill, a.logged_in, a.login_changed_at FROM queue_agents a
-		JOIN extensions e ON e.id = a.extension_id WHERE a.queue_id IN `+in+` ORDER BY a.queue_id, a.position`, args...)
+		JOIN extensions e ON e.id = a.extension_id WHERE a.queue_id IN `+in+` ORDER BY a.queue_id, a.position`+lock, args...)
 	if err != nil {
 		return nil, err
 	}

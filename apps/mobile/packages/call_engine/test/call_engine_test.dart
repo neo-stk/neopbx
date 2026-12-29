@@ -771,6 +771,33 @@ void main() {
       });
     });
 
+    test('says once that the server has an outgoing call (#3219)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(clock: () => DateTime.utc(2026, 12, 29));
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        final answers = <String>[];
+        final sub = h.engine.deliveries
+            .where((d) => d.what == SipDelivery.inviteAnswered)
+            .listen((d) => answers.add(d.callId));
+
+        h.server.dropOutgoingInvites = true;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 5));
+        expect(answers, isEmpty);
+        h.server
+          ..dropOutgoingInvites = false
+          ..sendEarlyMedia183 = true;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 5));
+        expect(answers, [h.engine.state.calls.last.id]);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test(
         'a server restart (4012, the keeper holds it) keeps the phone ready and registers again '
         'within seconds, without a backoff (#2311)', () {
@@ -1885,7 +1912,10 @@ void main() {
 
     List<SipDelivery> deliveriesOf(_TestHarness h) {
       final seen = <SipDelivery>[];
-      h.engine.deliveries.listen((d) => seen.add(d.what));
+      h.engine.deliveries
+        // That a call went out is every call's
+        .where((d) => d.what != SipDelivery.inviteAnswered)
+        .listen((d) => seen.add(d.what));
       return seen;
     }
 
@@ -2160,6 +2190,30 @@ void main() {
             statusCode: 200, sdp: buildTestSdp());
         async.elapse(const Duration(seconds: 1));
         expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a call that rings here goes on through a network change: the old '
+        'socket says it comes back, and the caller who gives up ends it on '
+        'the new one (#3346)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = h.server.sendIncomingInvite(callId: 'in-network');
+        async.flushMicrotasks();
+        final old = h.server.activeSocket!;
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 3));
+        expect(old.clientCloseCode, sipCloseComingBack);
+        expect(h.server.activeSocket, isNot(same(old)));
+        expect(h.engine.state.callById(callId)?.state, CallState.ringingIn);
+        h.server.sendCancelForIncoming(callId);
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(callId)?.state, CallState.ended);
 
         unawaited(h.dispose());
         async.flushMicrotasks();
@@ -2791,22 +2845,30 @@ void main() {
       async.flushMicrotasks();
     }
 
-    test('stays on hold when the server refuses it, asks once more and resumes',
-        () {
+    test(
+        'stays on hold when the server refuses it, asks again with longer '
+        'pauses until it is taken, and resumes (#3329)', () {
       fakeAsync((async) {
         final (:h, :first, :second, :media) =
-            talkingAndRinging(async, [491, 491]);
+            talkingAndRinging(async, [491, 491, 500, 491]);
+        final asked = <int>[];
+        final begun = async.elapsed;
         answer(h, second, async);
         expectAside(h, first, media);
         expect(h.engine.state.callById(second)?.state, CallState.answered);
         expect(h.media.createdPeers.last.attachedTrack, isNotNull);
-        expect(h.server.clientReInvites, hasLength(1));
 
-        async.elapse(const Duration(seconds: 1));
-        expect(h.server.clientReInvites, hasLength(2));
-        expect(h.server.clientReInvites.last.direction, SdpDirection.sendonly);
-        async.elapse(const Duration(seconds: 10));
-        expect(h.server.clientReInvites, hasLength(2));
+        for (var s = 0; s <= 120; s++) {
+          while (asked.length < h.server.clientReInvites.length) {
+            asked.add((async.elapsed - begun).inSeconds);
+          }
+          async.elapse(const Duration(seconds: 1));
+        }
+        expect(asked, [0, 1, 3, 7, 15]);
+        expect(
+          h.server.clientReInvites.map((r) => r.direction).toSet(),
+          {SdpDirection.sendonly},
+        );
         expectAside(h, first, media);
 
         unawaited(h.engine.resume(first));
@@ -2815,6 +2877,36 @@ void main() {
         expect(media.attachedTrack, isNotNull);
         expect(media.remoteAudioEnabled, isTrue);
         expectAside(h, second, h.media.createdPeers.last);
+        done(h, async);
+      });
+    });
+
+    test(
+        'a hold the server never takes is asked for every 30 seconds in the '
+        'end, and no more once the call is over', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, List.filled(100, 488));
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 61));
+        final asked = h.server.clientReInvites.length;
+        async.elapse(const Duration(seconds: 300));
+        expect(h.server.clientReInvites, hasLength(asked + 10));
+        expectAside(h, first, media);
+        unawaited(h.engine.hangup(first));
+        async.elapse(const Duration(seconds: 100));
+        expect(h.server.clientReInvites, hasLength(asked + 10));
+        done(h, async);
+      });
+    });
+
+    test('a hold is not asked for again when the server has no such call', () {
+      fakeAsync((async) {
+        final (:h, first: _, :second, media: _) =
+            talkingAndRinging(async, [491, 481, 491]);
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 100));
+        expect(h.server.clientReInvites, hasLength(2));
         done(h, async);
       });
     });
@@ -2874,6 +2966,23 @@ void main() {
       expect(media.remoteAudioEnabled, isTrue);
       expect(media.receives, isTrue);
     }
+
+    test(
+        'an emergency call is asked for its hold once: refused, it stays heard '
+        'on both sides and nothing more goes out (#3329)', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, List.filled(100, 488), emergency: true);
+        answer(h, second, async);
+        int asked() =>
+            h.server.clientReInvites.where((r) => r.callId == first).length;
+        expect(asked(), 1);
+        async.elapse(const Duration(seconds: 120));
+        expect(asked(), 1);
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
 
     test('comes back also when the server refuses every request', () {
       fakeAsync((async) {
@@ -3453,7 +3562,10 @@ void main() {
               h.server.nextReInviteErrorStatuses.addAll([488, 488, 488, 488]);
             }
             async.elapse(const Duration(seconds: 40));
-            expect(sent(), [before, for (var i = 0; i < (refused ? 3 : 1); i++) after]);
+            // A hold is asked for until the server takes it (#3329): here the
+            // fifth time. A resume it refuses waits for the person
+            final times = !refused ? 1 : (back ? 3 : 5);
+            expect(sent(), [before, for (var i = 0; i < times; i++) after]);
             expect(h.server.byeCount, 0);
             if (back && !refused) {
               expectTalking(h, first, media);

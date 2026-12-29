@@ -68,6 +68,9 @@ const (
 	MailPDFOff        = "pdf_unsupported"
 	MailRecipient     = "recipient_invalid"
 	MailBusy          = "fax_busy"
+	// MailFailed is a mail set aside after a fault of the server: a reason for
+	// its sender, no outcome.
+	MailFailed = "failed"
 )
 
 // mailState is what the API shows of the last reading of the mailbox.
@@ -75,8 +78,17 @@ type mailState struct {
 	mu  sync.Mutex
 	at  time.Time
 	err string
-	// fails counts failures by mailbox, UIDVALIDITY and UID.
-	fails map[string]int
+	// fails are the mails that failed, by mailbox, UIDVALIDITY and UID.
+	fails map[string]mailFail
+}
+
+// mailFail is a mail that failed n times since a time, last with cause, and
+// is not tried before next. person is whose it is, once that was proven.
+type mailFail struct {
+	n           int
+	since, next time.Time
+	cause       error
+	person      taken
 }
 
 // mailWait is a mail of an account that waits for a converter since a
@@ -137,7 +149,10 @@ func (s *Service) RunMail(ctx context.Context) {
 		wait := time.Minute
 		if s.o.Sealer != nil {
 			set, err := LoadMailSettings(ctx, s.o.DB, s.o.Sealer)
-			if err == nil && set.Enabled {
+			if err != nil && !errors.Is(err, ErrMailPasswordRequired) && ctx.Err() == nil {
+				logging.Logf("fax", "WARN: mail to fax: read the settings: %v", err)
+			}
+			if set.Enabled {
 				wait = time.Duration(set.PollSeconds) * time.Second
 				if err := s.PollMail(ctx); err != nil && ctx.Err() == nil {
 					logging.Logf("fax", "WARN: mail to fax: %v", err)
@@ -245,11 +260,18 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 	if err := r.keepWaits(ctx, uids); err != nil {
 		return err
 	}
+	r.keepFails(uids)
 	start := time.Now()
 	var due, pending, waiting []newMail
 	for _, uid := range uids {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if f, ok := r.fail(uid); ok && s.now().Before(f.next) {
+			if r.err == nil {
+				r.err = f.cause
+			}
+			continue
 		}
 		if w, ok := r.waits[uid]; ok {
 			m := newMail{uid: uid, account: w.account, key: w.key, waited: true, last: s.now().Sub(w.since) >= mailWaits}
@@ -270,7 +292,7 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 		if cut {
 			// A header larger than a fax may be is no fax: the mail is
 			// set aside at once, and the reading goes on (#2566).
-			if err := r.setAside(ctx, uid, fmt.Errorf("its header is larger than %d bytes", limit)); err != nil {
+			if err := r.setAside(ctx, uid, fmt.Errorf("its header is larger than %d bytes", limit), taken{}, false); err != nil {
 				return err
 			}
 			continue
@@ -278,7 +300,7 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 		try := mailTry{header: true, screen: true}
 		account, keep, err := r.take(ctx, head, &try)
 		if err != nil {
-			if err := r.failed(ctx, uid, err); err != nil {
+			if err := r.failed(ctx, uid, err, try.person); err != nil {
 				return err
 			}
 			continue
@@ -316,8 +338,10 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 // mails; the rest wait for the next reading.
 const mailLookBudget = 30 * time.Second
 
-// mailTries is how often a mail may fail before it is set aside.
-const mailTries = 3
+// mailFails is how long a mail that fails is tried again before it is set
+// aside: a fault of the server may take a while to end. Between two tries it
+// waits a minute, then twice as long each time.
+const mailFails = time.Hour
 
 // reading is one reading of the mailbox.
 type reading struct {
@@ -431,13 +455,13 @@ func (r *reading) takeAll(ctx context.Context, limit int, mails []newMail) error
 			}
 			reserved[m.key] = m.uid
 		case errors.Is(err, errNoMailReply):
-			aside := func(ctx context.Context, uid uint32) error { return r.setAside(ctx, uid, err) }
+			aside := func(ctx context.Context, uid uint32) error { return r.setAside(ctx, uid, err, try.person, false) }
 			if err := aside(ctx, m.uid); err != nil {
 				return err
 			}
 			settled[m.uid] = aside
 		case err != nil:
-			if err := r.failed(ctx, m.uid, err); err != nil {
+			if err := r.failed(ctx, m.uid, err, try.person); err != nil {
 				return err
 			}
 		default:
@@ -583,43 +607,104 @@ func (r *reading) finish(ctx context.Context, uid uint32, flags ...string) error
 
 func (r *reading) key(uid uint32) string { return idText(int64(r.validity)) + "/" + idText(int64(uid)) }
 
+// fail is what is known of a mail that failed before.
+func (r *reading) fail(uid uint32) (mailFail, bool) {
+	r.s.mail.mu.Lock()
+	defer r.s.mail.mu.Unlock()
+	f, ok := r.s.mail.fails[r.mailbox+r.key(uid)]
+	return f, ok
+}
+
+// keepFails forgets the failures of this mailbox's mails that are no longer
+// among uids: one that is marked unread later has its hour again.
+func (r *reading) keepFails(uids []uint32) {
+	there := make(map[string]bool, len(uids))
+	for _, uid := range uids {
+		there[r.mailbox+r.key(uid)] = true
+	}
+	r.s.mail.mu.Lock()
+	defer r.s.mail.mu.Unlock()
+	for k := range r.s.mail.fails {
+		if strings.HasPrefix(k, r.mailbox) && !there[k] {
+			delete(r.s.mail.fails, k)
+		}
+	}
+}
+
 // failed notes a mail that could not be handled. It stays new and is
-// tried at the next reading (the table of taken mails keeps it from going
-// out twice), and the reading goes on with the next mail. After mailTries
-// failures it is marked read, not deleted, so it no longer holds up the
-// mails after it and an admin can still look at it.
-func (r *reading) failed(ctx context.Context, uid uint32, cause error) error {
+// tried again later (the table of taken mails keeps it from going out
+// twice), and the reading goes on with the next mail. Once it failed for
+// mailFails it is set aside and its sender is told.
+func (r *reading) failed(ctx context.Context, uid uint32, cause error, person taken) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	k := r.mailbox + r.key(uid)
 	r.s.mail.mu.Lock()
 	if r.s.mail.fails == nil {
-		r.s.mail.fails = map[string]int{}
+		r.s.mail.fails = map[string]mailFail{}
 	}
-	r.s.mail.fails[k]++
-	n := r.s.mail.fails[k]
-	if n >= mailTries {
-		delete(r.s.mail.fails, k)
+	now := r.s.now()
+	f, again := r.s.mail.fails[k]
+	if !again {
+		f.since = now
 	}
+	f.n, f.cause = f.n+1, cause
+	f.next = now.Add(min(time.Minute<<min(f.n-1, 6), mailFails))
+	if person.account.id != 0 {
+		f.person = person
+	}
+	r.s.mail.fails[k] = f
 	r.s.mail.mu.Unlock()
-	if n < mailTries {
-		logging.Logf("fax", "WARN: mail to fax: mail %s failed (try %d): %v", r.key(uid), n, cause)
+	if now.Sub(f.since) < mailFails {
+		logging.Logf("fax", "WARN: mail to fax: mail %s failed (try %d): %v", r.key(uid), f.n, cause)
 		if r.err == nil {
 			r.err = cause
 		}
 		return nil
 	}
-	return r.setAside(ctx, uid, fmt.Errorf("failed %d times: %w", n, cause))
+	return r.setAside(ctx, uid, fmt.Errorf("failed %d times: %w", f.n, cause), f.person, true)
 }
 
-// setAside marks a mail that can never be taken read, without deleting
-// it, so it no longer holds up the mails after it and an admin can still
-// look at it.
-func (r *reading) setAside(ctx context.Context, uid uint32, cause error) error {
+// setAside marks a mail that cannot be taken read, without deleting it, so it
+// no longer holds up the mails after it and an admin can still look at it.
+// The audit log keeps whose it is, and with tell its sender gets a mail.
+func (r *reading) setAside(ctx context.Context, uid uint32, cause error, person taken, tell bool) error {
+	if err := r.s.noteAside(ctx, r.set, cause, person, tell); err != nil {
+		return err
+	}
 	logging.Logf("fax", "WARN: mail to fax: mail %s is set aside, marked read: %v", r.key(uid), cause)
 	r.skipped = true
 	return r.finish(ctx, uid, `\Seen`)
+}
+
+// noteAside writes the audit entry of a mail that is set aside and tells its
+// sender, whom person names once the sender was proven.
+func (s *Service) noteAside(ctx context.Context, set MailSettings, cause error, person taken, tell bool) error {
+	tell = tell && person.account.id != 0 && s.ready(ctx)
+	person.outcome = MailFailed
+	var m mail.Mail
+	if tell {
+		var err error
+		if m, err = s.refusalMail(set, person); err != nil {
+			return err
+		}
+	}
+	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		if tell {
+			if err := s.o.Mail.Enqueue(ctx, tx, m); errors.Is(err, mail.ErrAddress) {
+				tell = false
+			} else if err != nil {
+				return err
+			}
+		}
+		return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: "fax.mail_set_aside", TargetType: "fax",
+			Details: map[string]any{"from": person.sender, "reason": cutText(cause.Error(), 300), "answered": tell}})
+	})
+	if err == nil && tell {
+		s.o.Mail.Wake()
+	}
+	return err
 }
 
 // rawKey identifies a mail by its bytes: the same mail fetched again.
@@ -1006,7 +1091,8 @@ func newSecret() string {
 	return string(b)
 }
 
-// MailSecret returns a person's secret, made on first use. renew makes a
+// MailSecret returns a person's secret, made on first use and again when
+// the server's secret does not open the stored one any more. renew makes a
 // new one, which ends the old.
 func (s *Service) MailSecret(ctx context.Context, q store.Querier, accountID int64, renew bool) (string, error) {
 	if s.o.Sealer == nil {
@@ -1015,11 +1101,15 @@ func (s *Service) MailSecret(ctx context.Context, q store.Querier, accountID int
 	if !renew {
 		var sealed string
 		err := q.QueryRow(ctx, `SELECT secret FROM fax_mail_secrets WHERE account_id = ?`, accountID).Scan(&sealed)
-		if err == nil {
-			return s.o.Sealer.Open(sealed)
-		}
-		if !isNoRows(err) {
+		if err != nil && !isNoRows(err) {
 			return "", err
+		}
+		if err == nil {
+			secret, err := s.o.Sealer.Open(sealed)
+			if err == nil {
+				return secret, nil
+			}
+			logging.Logf("fax", "WARN: mail to fax: the secret of account %d does not open, it gets a new one: %v", accountID, err)
 		}
 	}
 	secret := newSecret()
@@ -1044,6 +1134,7 @@ func (s *Service) secretMatches(ctx context.Context, accountID int64, got string
 	}
 	want, err := s.o.Sealer.Open(sealed)
 	if err != nil {
+		logging.Logf("fax", "WARN: mail to fax: the secret of account %d does not open: %v", accountID, err)
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(strings.ToLower(got)), []byte(want)) == 1
@@ -1091,6 +1182,8 @@ type mailTry struct {
 	// in key when the header alone identifies it.
 	screen bool
 	key    string
+	// person is the mail with whose it is, once that is proven.
+	person taken
 	// busy reports a converter timeout even when a final refusal went out.
 	busy bool
 	// wait is how long the mail waits for a converter, waited says it did
@@ -1174,6 +1267,9 @@ func (r *reading) take(ctx context.Context, raw []byte, try *mailTry) (account i
 			}
 		}
 		return 0, false, s.refuse(ctx, set, t)
+	}
+	if !m.Automatic {
+		try.person = t
 	}
 	// Automatic mail never reserves a converter or a place in the hourly
 	// allowance. Fetch it whole only when its key needs the body.
@@ -1446,7 +1542,7 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 // MailAnswered are the refusals a sender hears about, with the codes of a
 // number the routing refuses (engine.DecisionKind).
 var MailAnswered = []string{MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument,
-	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, MailBusy, "barred", "blocked", "refused", "no_route", "unknown_number"}
+	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, MailBusy, MailFailed, "barred", "blocked", "refused", "no_route", "unknown_number"}
 
 // MailErrors are the refusals of the routes of mail to fax and the errors
 // of the last reading.
@@ -1457,7 +1553,7 @@ var MailErrors = []*Problem{ErrMailSettingsInvalid, ErrMailProofRequired, ErrMai
 func MailReasonKey(code string) string {
 	switch code {
 	case MailDMARCOnly, MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument, MailUnsupported,
-		MailTooManyPages, MailCorrupt, MailPDFOff:
+		MailTooManyPages, MailCorrupt, MailPDFOff, MailFailed:
 		return "server.mail.fax_mail_refused.reason." + code
 	case MailBusy:
 		return "api_errors." + code
@@ -1484,7 +1580,12 @@ func (s *Service) refusalMail(set MailSettings, t taken) (mail.Mail, error) {
 		}
 	}
 	reason := s.t(lang, MailReasonKey(t.outcome), nil)
-	c := brandmail.Content{Lang: lang, RTL: rtl(lang), Heading: subject, Paragraphs: []string{lead, reason, how}, Preheader: reason,
+	paragraphs := []string{lead, reason, how}
+	if t.outcome == MailFailed {
+		// Nothing was wrong with what the person wrote
+		paragraphs = paragraphs[:2]
+	}
+	c := brandmail.Content{Lang: lang, RTL: rtl(lang), Heading: subject, Paragraphs: paragraphs, Preheader: reason,
 		Footer: s.footer(context.Background(), lang)}
 	text, html, err := brandmail.Render(c)
 	if err != nil {

@@ -116,6 +116,16 @@ func TestThePrinterSaysItIsAnIPPEverywherePrinterOfFaxPages(t *testing.T) {
 	}
 }
 
+func TestALongJobNameIsCutBetweenCharacters(t *testing.T) {
+	p := testPrinter(&docs{}, 1<<20)
+	a := decoded(t, p.Handle(request(opCreateJob, []Attr{aName("job-name", strings.Repeat("ü", 200))}, nil, nil), ctx))
+	id := toInt32(a.Find(tagJob, "job-id").First())
+	got := decoded(t, p.Handle(request(opGetJobAttributes, []Attr{aInt("job-id", id)}, nil, nil), ctx))
+	if name := got.Find(tagJob, "job-name").Str(); name != strings.Repeat("ü", 127) {
+		t.Errorf("the name is %q", name)
+	}
+}
+
 func TestAPrintoutReachesTheAppPlainAndCompressed(t *testing.T) {
 	d := &docs{}
 	p := testPrinter(d, 50<<20)

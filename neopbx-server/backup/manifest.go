@@ -55,6 +55,9 @@ type Manifest struct {
 	// sealed values need (Fingerprint), so a restore can tell whether the
 	// install has it.
 	SecretFingerprint string `json:"secret_fingerprint"`
+	// ServerID is the server that made it (ServerIDFile), "" in a backup
+	// from before it.
+	ServerID string `json:"server_id,omitempty"`
 	// Contents are the groups in the backup: database, keys,
 	// settings_file and the items' groups. LeftOut are groups the admin
 	// left out or that the backup could not hold, with the reason.

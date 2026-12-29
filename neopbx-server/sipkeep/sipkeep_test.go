@@ -584,3 +584,30 @@ func TestADrainingKeeperEndsWithItsLastConnection(t *testing.T) {
 		t.Fatal("the keeper did not end with its last connection")
 	}
 }
+
+// A browser that goes again while the waiting messages are sent leaves the
+// rest waiting, and only the rest counts.
+func TestWhatWasSentWaitsNoMore(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		_, _, _ = c.Read(r.Context())
+		_ = c.CloseNow()
+	}))
+	defer srv.Close()
+	c, _, err := websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	// More than the sockets hold
+	first, big := []byte("first"), make([]byte, 64<<20)
+	h := &held{k: &Keeper{}, device: "w1", bufSize: len(first) + len(big),
+		buf: []message{{websocket.MessageText, first}, {websocket.MessageBinary, big}}}
+	h.attach(c, 1)
+	if len(h.buf) != 1 || h.bufSize != len(big) {
+		t.Errorf("%d messages with %d bytes wait, want 1 with %d", len(h.buf), h.bufSize, len(big))
+	}
+}

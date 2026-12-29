@@ -408,3 +408,22 @@ func TestASettingsReadFailureKeepsTheBackoff(t *testing.T) {
 		t.Errorf("the rate limit is gone after a failed settings read: %+v", h.acme)
 	}
 }
+
+// A directory that was set up again at the same address does not know the
+// account any more: the server registers a new one and orders with it.
+func TestAnAccountTheDirectoryForgotIsMadeAgain(t *testing.T) {
+	f := newACMEFixture(t)
+	if err := f.m.store.saveJSON(SourceACME, accountFile, account{Directory: f.dir.srv.URL + "/dir", URL: f.dir.srv.URL + "/account/old", Email: "admin@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	f.dir.answer(http.StatusBadRequest, "urn:ietf:params:acme:error:accountDoesNotExist", "")
+	f.start(t, f.m)
+	f.settle(t)
+	var acct account
+	if err := f.m.store.loadJSON(SourceACME, accountFile, &acct); err != nil || acct.URL != f.dir.srv.URL+"/account/1" {
+		t.Errorf("the kept account is %+v, %v", acct, err)
+	}
+	if n, orders := f.dir.accounts.Load(), f.dir.orders.Load(); n != 1 || orders != 2 {
+		t.Errorf("%d accounts and %d orders, want one new account and the order again", n, orders)
+	}
+}

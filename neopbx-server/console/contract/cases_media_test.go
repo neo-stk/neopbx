@@ -36,7 +36,7 @@ func init() {
 			Body: map[string]any{"stun_server": "stun.example.net:3479"},
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Media script", "permissions": []string{"server.config"}},
 			Roles:         admin,
 			Capture:       map[string]string{"media_token_id": "data.item.id"},

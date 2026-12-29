@@ -180,8 +180,9 @@ type Config struct {
 	// answer, and reports whether its provider answers now (#3224): Asterisk
 	// refuses to dial such a line, also for an emergency call. It runs beside
 	// the loop until ctx ends, for several lines at once. An error says that
-	// Asterisk stood still, so nobody knows. Nil checks none.
-	LineAnswers func(ctx context.Context, endpoint string) (bool, error)
+	// Asterisk stood still, so nobody knows. With anew what Asterisk knew before
+	// does not count: the line said nothing to a call (#3262). Nil checks none.
+	LineAnswers func(ctx context.Context, endpoint string, anew bool) (bool, error)
 	// OutboundRingTimeout is how long an outside number may ring. The
 	// default is two minutes.
 	OutboundRingTimeout time.Duration
@@ -349,6 +350,9 @@ type Engine struct {
 	// theirs says that the last connect came after another client had the
 	// application: channels no call knows may be that client's.
 	theirs bool
+	// stockAt is when the engine last compared its calls with Asterisk
+	// (takeStock).
+	stockAt time.Time
 	// silences counts the commands in a row that ran out while the engine looks for
 	// calls to take over (command), nil at any other time.
 	silences *int
@@ -376,6 +380,8 @@ type Engine struct {
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
+	// linesDown says since when a line's check gets no answer, by its endpoint.
+	linesDown map[string]time.Time
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
 	endWatchers []func(*Call)
@@ -442,6 +448,10 @@ type mediaRef struct {
 // ErrStopped is returned by Sync and Calls when the engine does not run.
 var ErrStopped = errors.New("engine: stopped")
 
+// ErrCallsUnknown is returned by OwnCalls while the engine may not know every
+// call that is up ([Engine.callsUnknown]).
+var ErrCallsUnknown = errors.New("engine: the calls that are up are not known yet")
+
 // New returns an engine. It does nothing until Run.
 func New(cfg Config) (*Engine, error) {
 	if cfg.Asterisk == nil || cfg.Directory == nil || cfg.Journal == nil {
@@ -495,6 +505,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		dests:         cfg.Destinations,
 		trunkFailures: map[string]trunkFailure{},
+		linesDown:     map[string]time.Time{},
 		cfg:           cfg,
 		port:          cfg.Asterisk,
 		clock:         cfg.Clock,
@@ -809,13 +820,19 @@ func (e *Engine) handle(ev asterisk.Event) {
 	switch ev := ev.(type) {
 	case asterisk.ContactStatusChange:
 		e.contacts.Note(ev)
+		if res := ev.Endpoint.Resource; strings.HasPrefix(res, TrunkEndpointPrefix) {
+			if ev.Contact.Status != asterisk.ContactUnreachable {
+				delete(e.linesDown, res)
+			} else if _, known := e.linesDown[res]; !known {
+				e.linesDown[res] = e.now()
+			}
+		}
 		if id, ok := strings.CutPrefix(ev.Endpoint.Resource, EndpointPrefix); ok {
 			e.keptReached(id)
 		}
 	case asterisk.ContactsListed:
 		if ev.Failed {
-			// The events have to do until a list comes
-			e.contacts.List(nil)
+			e.contacts.Fail(ev.Contacts)
 		} else {
 			e.contacts.List(ev.Contacts)
 		}
@@ -823,6 +840,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		return
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()
+		clear(e.linesDown)
 	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
@@ -1153,6 +1171,23 @@ func (e *Engine) forgetCall(c *Call) {
 	e.forgetSnoops(c)
 }
 
+// ringsAtMost is how long a phone rings for a call at most: the apps, and the
+// phones' own call screens, end it after two minutes.
+const ringsAtMost = 2 * time.Minute
+
+// callsUnknown says that a call may be up of which the engine knows nothing. After
+// a start until it has taken the calls over from Asterisk, also when Asterisk
+// answers only later or not at all. Then, for as long as such a call may ring:
+// after another client had the application, and while Asterisk does not say which
+// call a channel belongs to. A single call that is not taken over yet is known by
+// what was saved of it (savedOwnCalls). Loop only.
+func (e *Engine) callsUnknown() bool {
+	if !e.adopted {
+		return true
+	}
+	return e.now().Sub(e.stockAt) < ringsAtMost && (e.theirs || e.untoldChannels())
+}
+
 // stockAgain is how long the engine waits before it asks Asterisk again for
 // what it could not read after a connect.
 const stockAgain = 5 * time.Second
@@ -1164,6 +1199,7 @@ const stockAgain = 5 * time.Second
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
 	e.theirs = !ours
+	e.stockAt = e.now()
 	// The questions about what is in doubt went with the last connection
 	about := slices.Collect(maps.Keys(e.doubts))
 	if ours && len(about) > 0 {
@@ -1173,7 +1209,7 @@ func (e *Engine) takeStock(ours bool) {
 		for _, d := range about {
 			// What the other client did with the call nobody knows: only what
 			// Asterisk tells from now on counts
-			d.known = nil
+			d.known, d.saved = nil, nil
 			e.askDoubt(d)
 		}
 	}
@@ -1301,6 +1337,8 @@ calls:
 			ch, err := e.port.Channel(ctx, leg.Channel)
 			cancel()
 			switch {
+			case errors.Is(err, asterisk.ErrNotFound) && c.unsure != nil && c.unsure.leg == leg:
+				c.unsure.gone(c)
 			case errors.Is(err, asterisk.ErrNotFound):
 				cause := leg.Cause
 				if cause == 0 {

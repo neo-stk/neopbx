@@ -43,8 +43,7 @@
   {
    "roles": [
     "user",
-    "receptionist",
-    "manager"
+    "receptionist"
    ],
    "status": 403,
    "headers": {
@@ -75,6 +74,7 @@
   {
    "roles": [
     "group_admin",
+    "manager",
     "system_admin",
     "owner"
    ],

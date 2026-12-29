@@ -11597,7 +11597,7 @@
         "operationId": "saveAccountSettings",
         "tags": ["me"],
         "summary": "Change the sign-in settings",
-        "description": "Needs a step-up. An allow list without the caller's own address is refused (409 `allow_from_locks_you_out`), and so is a console address on another host than the certificate's host name while the server serves HTTPS itself (409 `console_address_mismatch`); `neopbx-server console-allow-from clear` clears it on the server.",
+        "description": "Needs a step-up. An allow list without the caller's own address is refused (409 `allow_from_locks_you_out`), and so is a console address on another host than the certificate's host name while the server serves HTTPS itself (409 `console_address_mismatch`); `neopbx-server console-allow-from clear` clears it on the server. Only an owner changes public_url (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] }
@@ -11796,7 +11796,7 @@
         "operationId": "createToken",
         "tags": ["tokens"],
         "summary": "Make an API token",
-        "description": "Full (follows the creator) or scoped to permissions the creator holds, optionally read-only, with an end within a year. Browser sessions only.",
+        "description": "Full (follows the creator) or scoped to permissions the creator holds, optionally read-only, with an end within a year. Browser sessions only, after a step-up (403 `step_up_required`).",
         "x-permission": "token.create",
         "security": [
           { "session": [] }
@@ -15201,7 +15201,7 @@
         "operationId": "updateCertificateSettings",
         "tags": ["certificates"],
         "summary": "Change the certificate settings",
-        "description": "Saves the settings given: the public host name, the ACME account's mail address, directory and challenge, the files of the source `files`, the warning days and SIP over TLS. An empty text removes the saved value, so the environment applies again. A new public host makes a new self-signed certificate and, with ACME, a new order. A browser session needs a step-up first (`step_up_required`); an API token with the permission does not. Needs the permission `server.config`. A public host name other than the host of the console address is refused while the server serves HTTPS itself (409 `console_address_mismatch`); without one, the console address on a host name gives it, and with HTTPS on the console address follows it.",
+        "description": "Saves the settings given: the public host name, the ACME account's mail address, directory and challenge, the files of the source `files`, the warning days and SIP over TLS. An empty text removes the saved value, so the environment applies again. A new public host makes a new self-signed certificate and, with ACME, a new order. A browser session needs a step-up first (`step_up_required`); an API token with the permission does not. Needs the permission `server.config`. A public host name other than the host of the console address is refused while the server serves HTTPS itself (409 `console_address_mismatch`); without one, the console address on a host name gives it, and with HTTPS on the console address follows it. Only an owner changes public_host (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -15571,7 +15571,7 @@
         "operationId": "saveMailSettings",
         "tags": ["mail"],
         "summary": "Change the mail settings",
-        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
+        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name. Only an owner changes host, port, security, username and password (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -16448,7 +16448,7 @@
         "operationId": "createOIDCProvider",
         "tags": ["identity"],
         "summary": "Add an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Only an owner adds one (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16568,7 +16568,7 @@
         "operationId": "discoverOIDCProvider",
         "tags": ["identity"],
         "summary": "Test a provider's discovery",
-        "description": "Reads the discovery document and the key set of an issuer, saved or not, through the same guard as a sign-in. Nothing is saved. 502 `target_not_allowed`, `target_tls_failed` or `discovery_failed`, 504 `target_timeout`.",
+        "description": "Reads the discovery document and the key set of an issuer, saved or not, through the same guard as a sign-in. Nothing is saved. 502 `target_not_allowed`, `target_tls_failed` or `discovery_failed`, 504 `target_timeout`. Whoever is no owner tests the addresses of a saved provider only (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16727,7 +16727,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. A change of issuer_url or token_url needs client_secret in the request while one is stored (400 `client_secret_required`). Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in. Only an owner changes issuer_url and the other addresses (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -17044,7 +17044,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. A change of host, port, security, skip_verify or ca_certificate needs bind_password in the request while one is stored (400 `directory_password_required`). Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in. Only an owner changes the connection: host, port, security, skip_verify, ca_certificate, bind_dn, bind_password, base_dn, user_filter, direct_bind_dn, attr_username and attr_entry_id (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -17230,7 +17230,7 @@
         "operationId": "testLDAPSettings",
         "tags": ["identity"],
         "summary": "Test the directory",
-        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`.",
+        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`. Whoever is no owner tests the saved connection only (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -17416,7 +17416,7 @@
         "operationId": "createBackup",
         "tags": ["backups"],
         "summary": "Make a backup",
-        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
+        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone), and in a browser session a step-up (403 `step_up_required`); an API token needs none (decision P26). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17594,7 +17594,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. In a browser session setting one, removing it and changing `target_ids` need a step-up (403 `step_up_required`). Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17955,7 +17955,7 @@
         "operationId": "deleteBackup",
         "tags": ["backups"],
         "summary": "Delete a backup",
-        "description": "Removes the file from the server's backup folder; copies on targets stay. Needs `backup.run`.",
+        "description": "Removes the file from the server's backup folder; copies on targets stay. The backup a standby server takes over with is refused with 409 `backup_used_by_standby`. Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -18156,7 +18156,7 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -18296,7 +18296,7 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. The place of another target is refused with 409 `backup_target_same_place`. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. The place of another target is refused with 409 `backup_target_same_place`. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -19349,7 +19349,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device), `name_invalid` (the new device's name), `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`; 412 `changed_meanwhile` (the new device's extension moved to another department meanwhile). A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -19414,6 +19414,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -20206,6 +20207,15 @@
           { "apiToken": [] }
         ],
         "parameters": [
+          {
+            "name": "for_department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only what a record of this department may use: in multi-company mode the department's own, else all of them."
+          },
           {
             "name": "limit",
             "in": "query",
@@ -22673,7 +22683,8 @@
               "type": "string"
             },
             "description": "The device's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The `revision` of the list the change was made on. When the keys changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -22755,6 +22766,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -23273,6 +23287,15 @@
             "description": "Only this department's."
           },
           {
+            "name": "for_department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only what a record of this department may use: in multi-company mode the department's own, else all of them."
+          },
+          {
             "name": "ref",
             "in": "query",
             "required": false,
@@ -23718,7 +23741,8 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -23789,6 +23813,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -25023,7 +25048,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -25145,6 +25171,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -27522,7 +27551,7 @@
                 "false"
               ]
             },
-            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then. An outside number that is in a phonebook one sees has the name from there, else the one of the time of the call."
           },
           {
             "name": "extension_id",
@@ -30004,7 +30033,7 @@
           "statuses"
         ],
         "summary": "Change a dial code",
-        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "Codes: feature_code_invalid (the form, a code that starts another one and takes digits after it, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "server.config",
         "security": [
           {
@@ -31681,7 +31710,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -31785,6 +31815,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -35613,7 +35646,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -35922,6 +35956,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -53321,7 +53358,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",
@@ -53530,7 +53567,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",
@@ -57190,7 +57227,7 @@
           "fax"
         ],
         "summary": "Change the settings of mail to fax",
-        "description": "Changes the fields given. A browser session needs a step-up; an API token does not (decision P26). The password is sealed and never answered. 422 `fax_mail_settings_invalid`, `fax_mail_proof_required` (on without a trusted server and without secrets), `fax_mail_password_required` (a new host, port, security or user name without the password).",
+        "description": "Changes the fields given. A browser session needs a step-up; an API token does not (decision P26). The password is sealed and never answered. 422 `fax_mail_settings_invalid`, `fax_mail_proof_required` (on without a trusted server and without secrets), `fax_mail_password_required` (a new host, port, security or user name without the password, or, while mail to fax is on, a saved password that does not open any more).",
         "x-permission": "server.config",
         "security": [
           {
@@ -57343,7 +57380,7 @@
           "fax"
         ],
         "summary": "Sign in to the fax mailbox",
-        "description": "Signs in with the stored settings and opens the folder, without reading mail. 409 `fax_mail_off` without stored settings; 502 `fax_mail_connect_failed`, `fax_mail_login_failed` or `fax_mail_folder_missing`.",
+        "description": "Signs in with the stored settings and opens the folder, without reading mail. 409 `fax_mail_off` without stored settings; 422 `fax_mail_password_required` when mail to fax is on and the saved password does not open any more; 502 `fax_mail_connect_failed`, `fax_mail_login_failed` or `fax_mail_folder_missing`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -57411,7 +57448,7 @@
           "fax"
         ],
         "summary": "Read how I send faxes by mail",
-        "description": "The address the signed-in person writes to, with their secret, made on first use. A read-only API token and a limited one without fax.send get the address without the secret, an admin signed in as the person gets no address. 409 `fax_mail_off` on a server without a secret.",
+        "description": "The address the signed-in person writes to, with their secret, made on first use and again when the saved one does not open any more. A read-only API token and a limited one without fax.send get the address without the secret, an admin signed in as the person gets no address. 409 `fax_mail_off` on a server without a secret.",
         "security": [
           {
             "session": []
@@ -61678,6 +61715,271 @@
         }
       }
     },
+    "/api/sites/{id}/emergency-line": {
+      "put": {
+        "operationId": "setSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Set a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. The site's gateway calls the emergency numbers over this line while it can't reach the server. Codes: site_line_address_invalid, site_line_invalid.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The IP address of the device with the line, in the site's own network."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "Its SIP port over UDP, 1 to 65535; 5060 when left out."
+                  },
+                  "user": {
+                    "type": "string",
+                    "description": "The user name the device asks for; empty for none."
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "description": "The password the device asks for; empty for none. Left out, it stays as long as the address, the port and the user name do."
+                  },
+                  "calls": {
+                    "type": "integer",
+                    "description": "How many calls the line takes at once, 1 to 30; 1 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Remove a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. Emergency calls from the site need the connection to the server again. Code: site_line_none.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/sites/{id}/emergency-line/test": {
+      "post": {
+        "operationId": "testSiteEmergencyLine",
+        "tags": [
+          "sites"
+        ],
+        "summary": "Make a test call over a site's own emergency line",
+        "description": "From a system role. A browser session needs a step-up; an API token does not. The gateway calls the number over the line, plays a tone for a few seconds and hangs up; how it went is in the site's status. At most 10 within 24 hours for a site. Codes: site_line_none, site_line_test_number, site_line_gateway, site_line_test_running, site_line_test_limit.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "description": "The number to call, as a phone on the line dials it. Not an emergency number."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SiteLineStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/sites/{id}/unpair": {
       "post": {
         "operationId": "unpairSite",
@@ -62177,7 +62479,7 @@
           "chat"
         ],
         "summary": "List conversations",
-        "description": "The conversations the signed-in account may read, the newest first: its direct and group conversations, the conversation of each of its departments (made the first time), and the external conversations it took, that wait for it (an extension, ring group or queue it is in, with chat.view in their department), or that it supervises (chat.edit). 400 `chat_show_invalid`.",
+        "description": "The conversations the signed-in account may read, the newest first: its direct and group conversations, the conversation of each of its departments (made the first time), and the external conversations it took, that wait for it (an extension, ring group or queue it is in, with chat.view in their department), or that it supervises (chat.edit). 400 `chat_show_invalid`. A scoped API token gets them only when it names `chat.view` or `chat.edit`; the other routes of a conversation answer it 404 otherwise.",
         "security": [
           {
             "session": []
@@ -62290,7 +62592,7 @@
           "chat"
         ],
         "summary": "Start a conversation",
-        "description": "kind direct with account_id answers the conversation with that person, made when there is none (201) or as it is (200). kind group with title and account_ids makes a group with the account as its owner. kind external with channel sms, number_id (an SMS number of a department where the account holds chat.view), to (a number as people dial it) and an optional first body starts an SMS conversation the account owns; an open one with the same person is answered instead. People must be in a department the account reaches, never across companies. Writes `chat.conversation_created`. 400 `chat_kind_invalid`, `chat_self`, `chat_title_invalid`, `chat_members_invalid`, `chat_too_many_members`, `chat_crosses_companies`, `chat_number_invalid`; 404 `chat_person_not_found`, `chat_sms_number_not_found`; 409 `chat_channel_off`, `chat_contact_opted_out`.",
+        "description": "kind direct with account_id answers the conversation with that person, made when there is none (201) or as it is (200). kind group with title and account_ids makes a group with the account as its owner. kind external with channel sms, number_id (an SMS number of a department where the account holds chat.view), to (a number as people dial it) and an optional first body starts an SMS conversation the account owns; an open one with the same person is answered instead. People must be in a department the account reaches, never across companies. Writes `chat.conversation_created`. 400 `chat_kind_invalid`, `chat_self`, `chat_title_invalid`, `chat_members_invalid`, `chat_too_many_members`, `chat_crosses_companies`, `chat_number_invalid`; 404 `chat_person_not_found`, `chat_sms_number_not_found`; 409 `chat_channel_off`, `chat_contact_opted_out`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64091,7 +64393,7 @@
           "chat"
         ],
         "summary": "Upload a file to send",
-        "description": "A multipart form with the field file: PDF, Office and OpenDocument files, plain text and CSV, PNG, JPEG, GIF and WebP, whose content matches the name, up to `chat.max_file_bytes`; with a clamd set, checked for malware. A message takes it within a day (file_ids), or it is deleted. Writes `chat.file_uploaded`, or `chat.file_refused` for malware. 400 `chat_upload_missing`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`; 422 `chat_file_infected`; 503 `chat_scan_failed`.",
+        "description": "A multipart form with the field file: PDF, Office and OpenDocument files, plain text and CSV, PNG, JPEG, GIF and WebP, whose content matches the name, up to `chat.max_file_bytes`; with a clamd set, checked for malware. A message takes it within a day (file_ids), or it is deleted. Writes `chat.file_uploaded`, or `chat.file_refused` for malware. 400 `chat_upload_missing`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`; 422 `chat_file_infected`; 503 `chat_scan_failed`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64410,7 +64712,7 @@
           "chat"
         ],
         "summary": "List the people one may chat with",
-        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook.",
+        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64549,7 +64851,7 @@
           "chat"
         ],
         "summary": "Show the own chat settings",
-        "description": "Needs no permission.",
+        "description": "A session needs no permission. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -64602,7 +64904,7 @@
           "chat"
         ],
         "summary": "Change the own chat settings",
-        "description": "digest_mail turns the mails about missed messages on or off. Writes `chat.preferences_changed`.",
+        "description": "digest_mail turns the mails about missed messages on or off. Writes `chat.preferences_changed`. A scoped API token needs `chat.view` or `chat.edit` (403 permission_denied).",
         "security": [
           {
             "session": []
@@ -65274,7 +65576,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too. Another clamd_address also needs server.config from a system role (403 permission_denied).",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -65757,7 +66059,15 @@
                     "type": "string"
                   },
                   "destination": {
-                    "$ref": "#/components/schemas/Destination"
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where its messages go: an extension, ring group or queue; null for none (only supervisors see them then)."
                   },
                   "enabled": {
                     "type": "boolean"
@@ -71370,7 +71680,7 @@
           "system"
         ],
         "summary": "Take the newest backup now",
-        "description": "Looks at the target now and takes and checks a newer backup of the active server.",
+        "description": "Looks at the target now and takes and checks a newer backup of the active server. When it leaves a file out and the standby has a checked backup, the answer is 200 and `state.sync_error` names the file.",
         "x-permission": "server.config",
         "security": [
           {
@@ -72116,6 +72426,7 @@
           "discord"
         ],
         "summary": "List the Discord servers the bots are in",
+        "description": "In multi-company mode only those in which a department of the caller has a channel; whoever holds integration.edit gets all of them.",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72168,6 +72479,7 @@
           "discord"
         ],
         "summary": "List a Discord server's voice channels",
+        "description": "In multi-company mode a server that GET /api/discord/servers does not list answers 400 `discord_channel_invalid`.",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72239,7 +72551,7 @@
         }
       }
     },
-    "/api/discord/servers/{bot_id}/{guild_id}/roles": {"get": {"operationId": "listDiscordRoles", "tags": ["discord"], "summary": "List a Discord server's roles", "x-permission": "discord.edit", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The bot's id."}, {"name": "guild_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The Discord server's id."}], "responses": {"200": {"description": "Done.", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data"], "additionalProperties": false, "properties": {"success": {"const": true}, "data": {"$ref": "#/components/schemas/DiscordRolePage"}}}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/SignInRequired"}, "403": {"$ref": "#/components/responses/Forbidden"}, "409": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
+    "/api/discord/servers/{bot_id}/{guild_id}/roles": {"get": {"operationId": "listDiscordRoles", "tags": ["discord"], "summary": "List a Discord server's roles", "description": "In multi-company mode a server that GET /api/discord/servers does not list answers 400 `discord_channel_invalid`.", "x-permission": "discord.edit", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The bot's id."}, {"name": "guild_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "The Discord server's id."}], "responses": {"200": {"description": "Done.", "content": {"application/json": {"schema": {"type": "object", "required": ["success", "data"], "additionalProperties": false, "properties": {"success": {"const": true}, "data": {"$ref": "#/components/schemas/DiscordRolePage"}}}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/SignInRequired"}, "403": {"$ref": "#/components/responses/Forbidden"}, "409": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
     "/api/discord/sounds/{sound}": {"get": {"operationId": "getDiscordSound", "tags": ["discord"], "summary": "Listen to a standard sound", "description": "What people in a Discord channel hear with the standard sound. 404 `not_found` for another name.", "security": [{"session": []}, {"apiToken": []}], "parameters": [{"name": "sound", "in": "path", "required": true, "schema": {"type": "string", "enum": ["join", "leave", "ring"]}, "description": "A caller joins, a caller leaves, a call rings."}], "responses": {"200": {"description": "The sound as 16 kHz mono WAV.", "content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}}}, "401": {"$ref": "#/components/responses/SignInRequired"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/RateLimited"}}}},
     "/api/discord/channels": {
       "get": {
@@ -72321,7 +72633,7 @@
           "discord"
         ],
         "summary": "Set up a Discord channel callers can dial",
-        "description": "Needs discord.edit in the channel's department. The bot must see the voice channel.",
+        "description": "Needs discord.edit in the channel's department. The bot must see the voice channel. In multi-company mode the first channel of a department in a Discord server needs integration.edit too (403 permission_denied).",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -72535,6 +72847,7 @@
           "discord"
         ],
         "summary": "Change a Discord channel and who may call into it",
+        "description": "In multi-company mode a new guild_id or department_id follows the rule of a new channel.",
         "x-permission": "discord.edit",
         "security": [
           {
@@ -81920,6 +82233,7 @@
           "extension_name",
           "can_edit",
           "max_keys",
+          "revision",
           "keys"
         ],
         "description": "A device's keys, with what the console shows about the device.",
@@ -81950,6 +82264,10 @@
           },
           "max_keys": {
             "type": "integer"
+          },
+          "revision": {
+            "type": "string",
+            "description": "Names the keys of this answer. Sent as If-Match with a PUT, a save on an older list is refused with 412 `changed_meanwhile`."
           },
           "keys": {
             "type": "array",
@@ -85943,7 +86261,7 @@
           },
           "overlaps": {
             "type": "string",
-            "description": "The feature of another code that this one starts or that starts it, saved before one check covered intercom and office hours; empty for none. A new or changed code that would overlap another is refused."
+            "description": "The feature of another code that this one starts or that starts it, where the shorter one takes digits after it; saved before one check covered intercom and office hours. Empty for none. A new or changed code that would overlap another is refused."
           },
           "emergency_clash": {
             "type": "boolean",
@@ -88625,6 +88943,7 @@
               "number_emergency",
               "phone_config_not_loaded",
               "site_emergency_line",
+              "site_own_line",
               "asterisk_outdated",
               "opus_missing",
               "sip_requests_limited",
@@ -88658,6 +88977,8 @@
               "backup_targets_same_place",
               "backup_target_other_server",
               "standby_sync_failed",
+              "standby_takeover_unfinished",
+              "malware_check_failing",
               "voicemail_wrong_pins",
               "phone_identity_changed",
               "phone_certificate_ended",
@@ -99260,11 +99581,12 @@
               "fax_mail_connect_failed",
               "fax_mail_login_failed",
               "fax_mail_folder_missing",
+              "fax_mail_password_required",
               "fax_mail_off",
               "fax_mail_skipped",
               "fax_busy"
             ],
-            "description": "Why the last reading failed; empty when it worked. `fax_busy`: mails wait until the server has turned other files into faxes."
+            "description": "Why the last reading failed; empty when it worked. `fax_busy`: mails wait until the server has turned other files into faxes. `fax_mail_password_required`: the saved password does not open any more, `password_set` is false."
           }
         }
       },
@@ -100644,7 +100966,7 @@
           },
           "media_ports": {
             "type": "string",
-            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range."
+            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range. At least four, counted from the first even one."
           },
           "provisioning_port": {
             "type": "integer",
@@ -100696,7 +101018,8 @@
           "transport",
           "connected_since",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "emergency_line"
         ],
         "additionalProperties": false,
         "properties": {
@@ -100812,6 +101135,10 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "emergency_line": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SiteEmergencyLine" }],
+            "description": "The emergency line of the site's own; null for none."
           }
         },
         "description": "A remote site and its gateway (docs/sbc.md)."
@@ -100914,6 +101241,127 @@
         },
         "description": "What a gateway gets for its code."
       },
+      "SiteEmergencyLine": {
+        "type": "object",
+        "required": [
+          "address",
+          "port",
+          "user",
+          "has_password",
+          "calls"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The IP address of the device with the line, in the site's own network."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "user": {
+            "type": "string",
+            "description": "The user name the device asks for; empty for none."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "Whether a password is set. Nothing gives it out again."
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "How many calls the line takes at once."
+          }
+        },
+        "description": "A line of a site's own for emergency calls while its gateway can't reach the server (docs/sbc.md)."
+      },
+      "SiteLineStatus": {
+        "type": "object",
+        "required": [
+          "state",
+          "status",
+          "checked_at",
+          "test"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "silent",
+              "refused",
+              "unknown",
+              "outdated_gateway"
+            ],
+            "description": "What the gateway's check every minute found: the device answers, doesn't answer, or refuses the user name and password. unknown while the gateway is away or has not checked yet, outdated_gateway for a gateway that needs an update first."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The SIP status the device refused with; 0 for none."
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "test": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteLineTest"
+              }
+            ],
+            "description": "The last test call since the server started; null for none."
+          }
+        }
+      },
+      "SiteLineTest": {
+        "type": "object",
+        "required": [
+          "number",
+          "at",
+          "outcome",
+          "reason",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "",
+              "answered",
+              "failed"
+            ],
+            "description": "Empty while the call runs."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why there was no call: busy, no_line or emergency_number; empty otherwise."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The SIP status the line refused the call with; 0 for none."
+          }
+        }
+      },
       "SiteStatus": {
         "type": "object",
         "required": [
@@ -100931,7 +101379,8 @@
           "bytes_in",
           "bytes_out",
           "refusals",
-          "last_refusal"
+          "last_refusal",
+          "emergency_line"
         ],
         "additionalProperties": false,
         "properties": {
@@ -101015,6 +101464,10 @@
                 "$ref": "#/components/schemas/SiteRefusal"
               }
             ]
+          },
+          "emergency_line": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SiteLineStatus" }],
+            "description": "How the site's own emergency line is; null without one."
           }
         },
         "description": "The tunnel of a site, from the server's memory."

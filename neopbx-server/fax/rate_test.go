@@ -21,3 +21,27 @@ func TestAnEarlierTopSpeedIsTheOneFaxesRanAt(t *testing.T) {
 		}
 	}
 }
+
+// One saved field that is not good any more takes none of the others along:
+// a server that keeps its faxes for good would start to delete them.
+func TestABadSettingLeavesTheOthers(t *testing.T) {
+	db := storetest.Migrated(t)
+	if err := store.PutConfig(t.Context(), db, SettingsKey, `{"retention_days":0,"archive_target_id":"nas","forward":"domains",
+		"forward_domains":["example.com"],"max_pages":"many","attempts":7}`, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	set, err := LoadSettings(t.Context(), db)
+	if err != nil || set.RetentionDays != 0 || set.ArchiveTargetID != "" || !set.ForwardAllowed("a@example.com") || set.ForwardAllowed("a@example.org") ||
+		set.MaxPages != DefaultSettings().MaxPages || set.Attempts != 7 || set.DetectNewNumbers != DetectOff {
+		t.Errorf("%+v, %v", set, err)
+	}
+	// These two do not fall back to a default that deletes or allows more
+	if err := store.PutConfig(t.Context(), db, SettingsKey, `{"retention_days":9999,"forward":"domains",
+		"forward_domains":["example.com","bad domain"],"attempts":7}`, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	set, err = LoadSettings(t.Context(), db)
+	if err != nil || set.RetentionDays != 0 || set.Forward != ForwardOff || set.Attempts != 7 {
+		t.Errorf("%+v, %v", set, err)
+	}
+}

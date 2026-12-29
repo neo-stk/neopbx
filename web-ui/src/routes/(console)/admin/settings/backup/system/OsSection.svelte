@@ -47,11 +47,14 @@
 	});
 	const changed = $derived(Object.keys(change).length > 0);
 
+	/** Fills the fields; one the person changed and did not save yet stays */
 	function take(v: OSView) {
+		const was = os?.settings;
+		const now = v.settings;
+		if (!was || start === was.window_start) start = now.window_start;
+		if (!was || length === was.window_hours) length = now.window_hours;
+		if (!was || restart === was.restart) restart = now.restart;
 		os = v;
-		start = v.settings.window_start;
-		length = v.settings.window_hours;
-		restart = v.settings.restart;
 	}
 	$effect(() => {
 		getOS()

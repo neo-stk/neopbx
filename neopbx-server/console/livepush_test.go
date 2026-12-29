@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -515,5 +516,41 @@ func TestExtensionStatusAndChatOnlineLiveEventsAndPeerExtension(t *testing.T) {
 		aliceSock2.close()
 		waitEvent(carolSock, isChatOnline(aliceID, false), "carol gets alice chat.online=false in multi-company")
 		expectNoEvent(bobSock, isChatOnline(aliceID, false), "bob gets alice chat.online=false across companies")
+	})
+}
+
+// The console's saved address says that browsers reach the server over
+// https, also behind a proxy it does not know: a page over plain http at that
+// address opens no socket. The server's other addresses go on as before.
+func TestASocketOfAnHTTPSConsoleTakesNoPlainHTTPPage(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		opens := func(host, origin string) bool {
+			t.Helper()
+			owner.headers = map[string]string{"Host": host, "Origin": origin, "Connection": "Upgrade", "Upgrade": "websocket",
+				"Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": base64.StdEncoding.EncodeToString([]byte("the sample nonce"))}
+			defer func() { owner.headers = map[string]string{} }()
+			// Past the origin the recorder is no connection to take over
+			return owner.do("GET", "/ws/console-events", nil).status != 403
+		}
+		if !opens("pbx.example.com", "http://pbx.example.com") {
+			t.Error("a server on plain http refuses its own page")
+		}
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.example.com"}).want(t, 200, "the console's address")
+		for _, c := range []struct {
+			host, origin string
+			want         bool
+		}{
+			{"pbx.example.com", "https://pbx.example.com", true},
+			{"pbx.example.com", "http://pbx.example.com", false},
+			{"192.0.2.5:8080", "http://192.0.2.5:8080", true},
+			{"192.0.2.5:8080", "http://pbx.example.com", false},
+		} {
+			if got := opens(c.host, c.origin); got != c.want {
+				t.Errorf("host %s, page %s: opens %v, want %v", c.host, c.origin, got, c.want)
+			}
+		}
 	})
 }

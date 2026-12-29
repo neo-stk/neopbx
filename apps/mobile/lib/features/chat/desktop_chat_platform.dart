@@ -17,7 +17,8 @@ import 'chat_platform.dart';
 /// - A received file is marked as downloaded from the internet before the
 ///   system's program opens it (#2172), as a browser marks what it downloads:
 ///   Windows' Zone.Identifier stream (zone 3, the internet) and macOS'
-///   quarantine attribute. Linux has no such mark.
+///   quarantine attribute. Linux has no such mark. Documents and pictures
+///   open, everything else can only be saved ([isSafeToOpenAttachment]).
 /// - Files to send are picked with the system's file dialog and stay where
 ///   they are: nothing deletes the person's own file after it was sent.
 /// - There is no camera and no photo picker that removes a photo's details;
@@ -75,7 +76,9 @@ class DesktopChatPlatform implements ChatPlatform {
 
   @override
   Future<bool> openFile(String localPath, {required String mimeType, required String fileName}) async {
-    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType)) return false;
+    if (!isSafeToOpenAttachment(fileName: fileName, mimeType: mimeType, path: localPath, platform: _system)) {
+      return false;
+    }
     if (!File(localPath).existsSync()) return false;
     // Opened only once it carries the mark: the system's program then treats it as a download
     if (!await markDownloaded(localPath)) return false;

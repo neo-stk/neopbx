@@ -164,6 +164,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callEmergencyTitle => 'Apel de urgență';
 
   @override
+  String get callEmergencyUsePhone => 'Apelul de urgență nu a plecat încă. Folosește alt telefon dacă poți.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Se așteaptă conexiunea, încă $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Preluat pe alt dispozitiv.';
 
   @override
@@ -3076,6 +3084,12 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Schimbă starea după programul de lucru';
+
+  @override
+  String get forwardingFollowHoursHint => 'O stare setată manual rămâne până la următoarea schimbare a programului.';
+
+  @override
   String get forwardingFrom => 'De la';
 
   @override
@@ -3146,6 +3160,12 @@ class AppLocalizationsRo extends AppLocalizations {
       'Contul tău nu are interior, deci nici stare sau redirecționare. Cere unul unui administrator.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Program de lucru';
+
+  @override
+  String get forwardingPickPlace => 'Alege o destinație';
+
+  @override
   String get forwardingPush => 'Anunță aplicațiile despre apelurile primite';
 
   @override
@@ -3163,6 +3183,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Deconectează-mă din cozile mele';
+
+  @override
+  String get forwardingRebound => 'Sună din nou aici dacă acolo nu răspunde nimeni';
 
   @override
   String get forwardingRingDevices => 'Fă să sune dispozitivele mele';
@@ -3209,6 +3232,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get forwardingSendTo => 'Trimite apelurile către';
 
   @override
+  String get forwardingSkipHolidays => 'Nu în zilele de sărbătoare';
+
+  @override
   String get forwardingStatusCustom1 => 'Prânz';
 
   @override
@@ -3218,15 +3244,24 @@ class AppLocalizationsRo extends AppLocalizations {
   String get forwardingTargetBusy => 'Ton de ocupat';
 
   @override
+  String get forwardingTargetCallFlow => 'Flux de apeluri';
+
+  @override
   String get forwardingTargetExtension => 'Alt interior';
 
   @override
   String get forwardingTargetExternal => 'Număr extern';
 
   @override
+  String get forwardingTargetFax => 'Căsuță de fax';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Unei reguli din $status îi lipsește interiorul sau numărul.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Meniu';
 
   @override
   String get forwardingTargetMissing => 'Alege un interior sau introdu un număr.';
@@ -3236,6 +3271,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nicăieri, încheie apelul';
+
+  @override
+  String get forwardingTargetQueue => 'Coadă';
+
+  @override
+  String get forwardingTargetRingGroup => 'Grup de apel';
+
+  @override
+  String get forwardingTargetUnknown => 'O destinație pe care nu o poți vedea';
 
   @override
   String get forwardingTargetVoicemail => 'Mesagerie vocală';
@@ -3249,16 +3293,31 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'În pauze';
+
+  @override
   String get forwardingWhenBusy => 'Când e ocupat';
 
   @override
   String get forwardingWhenBusyHint => 'Când nu mai accepți apeluri sau respingi unul.';
 
   @override
+  String get forwardingWhenClosed => 'În afara programului';
+
+  @override
+  String get forwardingWhenHoliday => 'În sărbători';
+
+  @override
   String get forwardingWhenNoAnswer => 'Când nu răspunde nimeni';
 
   @override
   String get forwardingWhenNoAnswerHint => 'După timpul de sunare, sau imediat dacă nu sună niciun dispozitiv.';
+
+  @override
+  String get forwardingWhenOpen => 'În timpul programului';
+
+  @override
+  String get forwardingWhenTimes => 'În anumite zile și la anumite ore';
 
   @override
   String get forwardingWhenUnregistered => 'Când niciun dispozitiv nu e conectat';

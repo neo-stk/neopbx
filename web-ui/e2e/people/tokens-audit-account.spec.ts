@@ -10,6 +10,8 @@ import { openMore } from '../settings/actions.ts';
 test.skip(process.env.NEOPBX_FIXTURES !== '1', 'the sample data is the fixture server’s');
 
 test.describe('API tokens', () => {
+	test.use({ allowProblems: [/http 403: POST .*\/api\/tokens$|status of 403/] });
+
 	test('lists the tokens with what they may do, and axe finds nothing', async ({ page }) => {
 		await open(page, '/admin/settings/integrations/tokens', 'Settings');
 		await expect(page.getByRole('row', { name: /Backup script/ })).toContainText('All my permissions');
@@ -17,10 +19,13 @@ test.describe('API tokens', () => {
 		await expectNoAxeViolations(page);
 	});
 
-	test('a scoped token is sent with its permissions and its secret is shown once', async ({ page }) => {
+	test('a scoped token is sent with its permissions after the step-up and its secret is shown once', async ({
+		page
+	}) => {
 		await open(page, '/admin/settings/integrations/tokens', 'Settings');
-		const sent = nextRequest(page, 'POST', /^\/api\/tokens$/);
 		await createToken(page, 'Reports export', ['Run reports']);
+		const sent = nextRequest(page, 'POST', /^\/api\/tokens$/);
+		await stepUp(page, 'correct horse');
 		expect(bodyOf(await sent)).toMatchObject({
 			name: 'Reports export',
 			full: false,

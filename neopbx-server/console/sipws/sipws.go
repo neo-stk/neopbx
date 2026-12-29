@@ -231,6 +231,8 @@ type Proxy struct {
 	// kept are the devices whose socket stayed open for an emergency call
 	// (emergency.go)
 	kept map[string]keptDevice
+	// noting are the devices whose last seen time is being saved (noteSeen)
+	noting map[string]bool
 	// leavingWait and goingAwayWait override the constants, for tests
 	leavingWait   time.Duration
 	goingAwayWait time.Duration
@@ -292,7 +294,8 @@ type DeviceCalls interface {
 	EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error)
 	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
 	KeptLogin(ctx context.Context, owner string) (pbx.KeptLogin, bool)
-	// DeviceBack says that a device's socket is attached to Asterisk again.
+	// DeviceBack says that a device's socket is attached to Asterisk again, or
+	// goes on after its line stood still.
 	DeviceBack(deviceID string)
 }
 
@@ -308,6 +311,17 @@ func (p *Proxy) EndCallsThrough(calls DeviceCalls) {
 
 // endCallsTimeout bounds the wait for the engine's hang-ups.
 const endCallsTimeout = 5 * time.Second
+
+// deviceBack says that a device can be reached again, so that Asterisk looks at
+// once and not a minute later.
+func (p *Proxy) deviceBack(deviceID string) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls != nil {
+		calls.DeviceBack(deviceID)
+	}
+}
 
 // goneForGood reports whether the server closed the socket with a code every
 // client takes as final and ends its calls on: signed out, the device
@@ -750,6 +764,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	dialed := time.Now()
 	ast, via, keeperSocket, moving, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	took := time.Since(dialed)
 	held := via == viaKeeper
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
@@ -773,21 +788,43 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	if moving != nil {
 		p.watchRegister(moving, dev.ID, l)
 	}
-	p.mu.Lock()
-	calls := p.deviceCalls
-	p.mu.Unlock()
-	if calls != nil {
-		calls.DeviceBack(dev.ID)
-	}
-	p.devices.Seen(r.Context(), dev.ID)
+	p.deviceBack(dev.ID)
+	p.noteSeen(dev.ID)
 	p.metrics.Opened()
 	// The socket's number ties its lines together: how it reached Asterisk,
 	// its first message each way, and how long its end took (#2311)
-	logging.Logf("sipws", "device %s: socket open (#%d, %s in %s)", dev.ID, l.n, via, ms(time.Since(dialed)))
+	logging.Logf("sipws", "device %s: socket open (#%d, %s in %s)", dev.ID, l.n, via, ms(took))
 	p.run(l, ss, dev)
 	p.remove(dev.ID, l)
 	p.metrics.Closed(l.reason)
 	logging.Logf("sipws", "device %s: socket closed (%s, #%d)%s", dev.ID, l.reason, l.n, endDetail(l.reason))
+}
+
+// seenTimeout bounds saving when a device was last seen.
+const seenTimeout = 30 * time.Second
+
+// noteSeen saves when the device was last seen beside its socket: a store that
+// is slow to write holds up no registration and no call. A device that comes back
+// while its last one still waits adds none, so a client that connects again and
+// again leaves no queue.
+func (p *Proxy) noteSeen(deviceID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.noting[deviceID] {
+		return
+	}
+	if p.noting == nil {
+		p.noting = map[string]bool{}
+	}
+	p.noting[deviceID] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), seenTimeout)
+		defer cancel()
+		p.devices.Seen(ctx, deviceID)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.noting, deviceID)
+	}()
 }
 
 // endDetail says more about a reason in the log: a PC that went to sleep or
@@ -1232,6 +1269,10 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		if !sent {
 			sent = true
 			logging.Logf("sipws", "device %s: socket #%d: first message to Asterisk after %s", dev.ID, l.n, ms(p.now().Sub(opened)))
+		}
+		if l.sip.cameBack(p.now()) {
+			logging.Logf("sipws", "device %s: socket #%d: its line stood still and goes on", dev.ID, l.n)
+			p.deviceBack(dev.ID)
 		}
 	}
 	l.ending.Store(true)

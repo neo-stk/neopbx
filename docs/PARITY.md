@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 333 |
-| done | 147 |
+| planned | 332 |
+| done | 148 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -25,7 +25,7 @@ it names exist and pass.
 | 2 | Web caller | 22 | 8 |
 | 3 | Groups and call centre | 73 | 33 |
 | 4 | Voicemail, recording, fax | 31 | 11 |
-| 5 | Desk phones | 34 | 3 |
+| 5 | Desk phones | 34 | 4 |
 | 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 11 |
 | 8 | Chat and messaging | 26 | 1 |
@@ -133,7 +133,7 @@ it names exist and pass.
 | PHN-19 | Phone logo | planned | 5 |  |  |
 | PHN-20 | Directory refresh interval | planned | 5 |  |  |
 | PHN-21 | Queue ringtones | planned | 5 |  |  |
-| PHN-22 | DND key remap | planned | 5 | `go:TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys` | A status key (kind status) dials the code of its status on every model. Not built yet: the phone's own DND button. |
+| PHN-22 | DND key remap | done | 5 | `go:TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys`<br>`go:TestTheDoNotDisturbButtonDialsTheStatusCodes` | A status key (kind status) dials the code of its status on every model. The phone's own DND button dials the same codes on the Yealink, Grandstream, Snom and ALE phones whose maker documents a setting for it. |
 | PHN-23 | BLF keys | planned | 5 | `e2e:adds a BLF key, moves it up and removes it again`<br>`go:TestAChangeOfModelChangesTheFiles`<br>`go:TestDeviceKeysBelongToTheirPersonAndShowOnlyWhatTheyMaySee`<br>`go:TestKeysAreCheckedNumberedAndKeptInOrder`<br>`go:TestNewKeysTellThePhoneAndOpenNoWindow` | Line, BLF, speed dial, DTMF, intercom, voicemail, park, queue login and status keys, expansion modules. Provisioning writes the device's keys and tells the phone when they change. |
 | PHN-24 | Default BLF transfer method | done | 5 | `go:TestTheTransferMethodReachesEachMakersFile` | Blind or attended for every phone and per phone, on Yealink, Snom and Grandstream desk phones; a real phone has to confirm it. |
 | PHN-25 | Hot desking phones | done | 5 | `e2e:says what a desk calls while nobody is logged in`<br>`go:TestAPhoneLogsInWithTheCodeAndThePINAndOutWithTheCodeAlone`<br>`go:TestASharedDeskPhoneRingsForWhoLoggedIn`<br>`go:TestASharedPhoneHoldsItsPersonAndNothingOfThemAfterwards`<br>`go:TestASharedPhoneIsToldWhoUsesIt`<br>`go:TestASharedPhoneSubscribesAsItsPerson`<br>`go:TestAnIdleSharedPhoneCallsEmergencyNumbersAlone`<br>`go:TestWrongPINsLockTheExtensionOut` | Shared desk phones log in with *77*&lt;extension> and PIN or the first key, out with *77* or that key. The phone's files hold the person's keys, name and language while they are logged in; idle it shows its hot desk number and calls emergency numbers alone, unless an admin lets it call what its extension may. |

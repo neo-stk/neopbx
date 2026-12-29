@@ -444,7 +444,8 @@ class IncomingCallScreen extends StatelessWidget {
             Builder(
               builder: (anchor) => NeoTextButton(
                 label: l10n.callReply,
-                onPressed: () => showReplySheet(context, name: party.name, actions: actions, anchor: anchor),
+                onPressed: () =>
+                    showReplySheet(context, id: state.id, name: party.name, actions: actions, anchor: anchor),
               ),
             ),
           ],
@@ -637,6 +638,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
     // A fax call has no controls: nobody holds, transfers or records a fax
     // machine. Hang up stays (docs/fax.md, "Fax calls are not recorded").
     if (state.fax != null) return const [];
+    // Nor has a call that is not out yet
+    if (state.waitsForConnection) return const [];
     return [
       _Key(
         icon: state.muted ? NeoIcons.micOff : NeoIcons.mic,
@@ -660,7 +663,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         label: l10n.keypad,
         enabled: talking,
         whyOff: whyTalking,
-        onPressed: (anchor) => showKeypadSheet(context, actions: actions, anchor: anchor),
+        onPressed: (anchor) => showKeypadSheet(context, id: state.id, actions: actions, anchor: anchor),
       ),
       if (audioKey)
         _Key(
@@ -694,6 +697,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             ? actions.completeTransfer()
             : showTransferSheet(
                 context,
+                id: state.id,
                 name: state.party.name,
                 actions: actions,
                 callBack: state.mayBeCallBack,
@@ -706,7 +710,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         enabled: answered && !two,
         whyOff: two ? l10n.callKeyOffTwoCalls : why(),
         onPressed: (anchor) =>
-            showAddPersonSheet(context, actions: actions, callBack: state.mayBeCallBack, anchor: anchor),
+            showAddPersonSheet(context, id: state.id, actions: actions, callBack: state.mayBeCallBack, anchor: anchor),
       ),
       if (state.recordAllowed)
         _Key(
@@ -785,12 +789,20 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       timeText = l10n.callReconnecting('${state.reconnectingFor.inSeconds}');
     } else if (held) {
       timeText = l10n.callOnHold(formatClock(state.heldFor));
+    } else if (state.waitsForConnection) {
+      timeText = l10n.callEmergencyWaiting('${state.emergencyWait!.left.inSeconds}');
     } else if (outgoing) {
       timeText = state.ringingOut ? l10n.callStateRingingOut : l10n.callStateDialing;
     } else {
       timeText = formatClock(state.elapsed);
     }
+    final emergencyWait = state.emergencyWait;
     final notes = [
+      if (emergencyWait != null) ...[
+        if (!state.waitsForConnection)
+          ('${emergencyWait.number}: ${l10n.callEmergencyWaiting('${emergencyWait.left.inSeconds}')}', c.amber),
+        (l10n.callEmergencyUsePhone, c.amber),
+      ],
       if (state.signInAfterCall && !moved) (l10n.signInSessionAfterCall, c.amber),
       if (state.microphoneMissing && !moved) (l10n.callMicMissing, c.amber),
       if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
@@ -896,7 +908,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
               Semantics(
                 // A screen reader says it as soon as the call is without
                 // its microphone.
-                liveRegion: text == l10n.callMicMissing,
+                liveRegion: text == l10n.callMicMissing || text == l10n.callEmergencyUsePhone,
                 child: Text(
                   text,
                   textAlign: TextAlign.center,

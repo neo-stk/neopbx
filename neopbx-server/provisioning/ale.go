@@ -69,6 +69,7 @@ type aleData struct {
 	AdminPassword, NTP   string
 	NTPSeconds           int
 	UTCOffset, Location  string
+	DNDOn, DNDOff        string
 }
 
 // aleKeyTypes are the program key types of a Myriad phone ("Program Key
@@ -97,7 +98,7 @@ func aleView(v *Vendor, _ FileSpec, in RenderInput, warn func(string, ...any)) (
 	if err != nil {
 		return nil, err
 	}
-	d := aleData{ModelName: m.Name, MACColons: FormatMAC(in.MAC), AdminPassword: p.AdminPassword}
+	d := aleData{ModelName: m.Name, MACColons: FormatMAC(in.MAC), AdminPassword: p.AdminPassword, DNDOn: p.DNDOn, DNDOff: p.DNDOff}
 	transport := map[string]int{TransportUDP: 0, TransportTCP: 1, TransportTLS: 2}[p.Server.Transport]
 	srtp := map[string]int{SRTPOff: 0, SRTPOptional: 1, SRTPRequired: 2}[p.Server.SRTP]
 	for i := range m.Lines {

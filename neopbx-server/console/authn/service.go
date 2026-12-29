@@ -318,7 +318,7 @@ func (s *Service) Housekeeping(h *housekeeping.Service) {
 			return 24 * time.Hour
 		}
 		return set.Lockout
-	}})
+	}, Unless: s.codesCounted})
 	h.Add(housekeeping.Rule{Name: "audit log", Table: "audit_log", Column: "at",
 		Keep: func(context.Context) time.Duration { return auditlog.RetentionDays * 24 * time.Hour }})
 }

@@ -117,17 +117,25 @@ type Leg struct {
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
 	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
+	// mark is what CallerVar says of the caller of an emergency call.
+	mark string
 	// hangupLost: Asterisk did not answer a hang-up of the leg, and may still carry
 	// it out (OutboundDial.connect).
 	hangupLost bool
 	// hangupAt is when Asterisk was asked to, or last stood still since: how much
 	// longer it may do so counts from then (hangupReadFor).
 	hangupAt time.Time
-	// asking: a try is out. The events of its channel wait in early until
-	// Asterisk's answer says whether it is the leg's (dialled).
+	// asking: a try is out, or the hang-up of a silent leg. The events of its channel
+	// wait in early until Asterisk's answer says whether it is the leg's (dialled), or
+	// whether the leg is gone (leaveLeg).
 	asking bool
 	early  []asterisk.Event
-	index  int // position in the call record's Legs
+	// rest are the lines left for the leg when its own says nothing, word the timer of
+	// that question, and leftSilent says that it was left (LeaveSilent).
+	rest       []TrunkChoice
+	word       *timer
+	leftSilent bool
+	index      int // position in the call record's Legs
 	// cameOn is the line whose endpoint the channel is on, when the call
 	// is another line's (Trunk): a provider that did not say which (#2708).
 	cameOn string
@@ -257,7 +265,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		}
 		l.gone(now)
 	case asterisk.ChannelDestroyed:
-		if ev.Cause != 0 {
+		if ev.Cause != 0 && !l.leftSilent {
 			l.Cause = ev.Cause
 		}
 		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
@@ -746,10 +754,10 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel, source string) {
 }
 
 // mayPlace reports whether the device may dial the number at all
-// (Device.Only): an emergency number always, and what cannot be looked up
+// (Device.Only, Extension.EmergencyOnly): an emergency number always, and what cannot be looked up
 // goes on, so the failsafe sees it.
 func (e *Engine) mayPlace(dev Device, from Extension, number string) bool {
-	if dev.Only == "" {
+	if dev.Only == "" && !from.EmergencyOnly {
 		return true
 	}
 	ctx, cancel := e.command()
@@ -1540,6 +1548,12 @@ func (c *Call) cancelTimers() {
 	for name := range c.timers {
 		c.Cancel(name)
 	}
+	for _, l := range c.legs {
+		if l.word != nil {
+			c.e.cancel(l.word)
+			l.word = nil
+		}
+	}
 }
 
 // Enter moves the call into an application. The current one leaves
@@ -1786,6 +1800,7 @@ func (c *Call) Connect(leg *Leg) {
 	if stopTone {
 		c.ringingTone = false
 	}
+	c.markCaller(callerConnected)
 	if c.app != nil {
 		old := c.app
 		c.app = nil
@@ -1837,21 +1852,20 @@ func (c *Call) bridgeTwo(leg *Leg) error {
 // the call as failed.
 func (c *Call) notConnected(leg *Leg, err error) {
 	if u := c.unsure; u != nil && u.leg == leg && errors.Is(err, asterisk.ErrNotInApplication) && leg.bridge != c.bridge {
-		// The old hang-up is being carried out: the channel left the application
-		// and is gone in a moment
+		// The channel left the application and is gone in a moment, for the old
+		// hang-up or as the other side hung up
 		c.hangupBeside(leg, asterisk.CauseNormal, "")
-		if c.lineCut(leg, nil) {
-			return
-		}
+		c.app = &connecting{leg: leg}
+		u.gone(c)
+		return
 	}
 	if errors.Is(err, asterisk.ErrNotFound) && c.bridgeAlive {
 		for _, l := range []*Leg{c.caller, leg} {
 			if c.channelGone(l.Channel) {
-				if l == leg && c.unsure != nil {
-					l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseNormal}, c.e.now())
-					if c.lineCut(l, nil) {
-						return
-					}
+				if u := c.unsure; l == leg && u != nil && u.leg == leg {
+					c.app = &connecting{leg: leg}
+					u.gone(c)
+					return
 				}
 				c.endAnswered(leg, l)
 				return

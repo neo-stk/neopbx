@@ -100,6 +100,8 @@ sip_account.{{.N}}.dtmf_transport_method = rfc2833
 sip_account.{{$n}}.codec_priority.{{inc $i}} = {{$c}}
 {{- end}}
 sip_account.{{.N}}.mwi_enable = {{.MWI}}
+sip_account.{{.N}}.access_code_dnd_on = {{if $.DNDOn}}{{t $.DNDOn}}{{else}}%NULL{{end}}
+sip_account.{{.N}}.access_code_dnd_off = {{if $.DNDOff}}{{t $.DNDOff}}{{else}}%NULL{{end}}
 {{- if .Voicemail}}
 sip_account.{{.N}}.access_code_retrieve_voicemail = {{t .Voicemail}}
 {{- end}}

@@ -20,7 +20,7 @@
 	} from '#lib/api/presence.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import KeySheet from '#lib/presence/KeySheet.svelte';
-	import { KIND_KEY, move, put, targetText, toInput, without } from '#lib/presence/keys.ts';
+	import { KIND_KEY, find, move, put, targetText, toInput, without } from '#lib/presence/keys.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -32,8 +32,10 @@
 	import States from '#lib/ui/States.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import { FormError } from '#lib/ui/form.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { isChangedMeanwhile } from '#lib/util/edits.ts';
 
 	const id = $derived(page.params.id ?? '');
 
@@ -79,26 +81,47 @@
 		return () => ctrl.abort();
 	});
 
-	/** Saves the list; on a refusal the page says why and keeps what it had */
-	async function save(next: KeyInput[], done: string) {
+	const inputs = $derived((data?.keys ?? []).map(toInput));
+
+	/**
+	 * Saves the list with one change: to the key at index, or at the end for
+	 * -1. When somebody else changed the list meanwhile, the change goes on
+	 * the list that holds now, unless they changed the same key: then the page
+	 * shows it, and a second try replaces it. On a refusal the page keeps what
+	 * it had. `done` gets the place the key had.
+	 */
+	async function save(
+		index: number,
+		change: (list: KeyInput[], index: number) => KeyInput[],
+		done: (index: number) => string
+	) {
+		if (!data) return;
 		busy = true;
 		try {
-			data = await setDeviceKeys(id, next);
-			line = { message: done, tone: 'ok' };
+			const key = inputs[index];
+			let at = index;
+			try {
+				data = await setDeviceKeys(id, change(inputs, at), data.revision);
+			} catch (err) {
+				if (!isChangedMeanwhile(err)) throw err;
+				data = await getDeviceKeys(id);
+				if (key) at = find(inputs, key, index);
+				if (key && at < 0) throw new FormError(t('errors.changed_meanwhile'));
+				data = await setDeviceKeys(id, change(inputs, at), data.revision);
+			}
+			line = { message: done(at), tone: 'ok' };
 		} finally {
 			busy = false;
 		}
 	}
 
-	async function act(next: KeyInput[], done: string) {
+	async function act(...what: Parameters<typeof save>) {
 		try {
-			await save(next, done);
+			await save(...what);
 		} catch (err) {
 			line = { message: failureText(err, t('presence.save_failed')) ?? '', tone: 'error' };
 		}
 	}
-
-	const inputs = $derived((data?.keys ?? []).map(toInput));
 
 	async function remove(index: number, k: DeviceKey) {
 		const ok = await confirm({
@@ -108,7 +131,7 @@
 			confirmIcon: ICONS.delete,
 			danger: true
 		});
-		if (ok) await act(without(inputs, index), t('presence.key_removed', { position: k.position }));
+		if (ok) await act(index, without, (at) => t('presence.key_removed', { position: at + 1 }));
 	}
 
 	const columns = $derived<Column<DeviceKey>[]>([
@@ -144,14 +167,21 @@
 			icon="expand_less"
 			disabled={busy || index === 0}
 			onselect={() =>
-				void act(move(inputs, index, -1), t('presence.key_moved', { position: k.position - 1 }))}
-			>{t('presence.move_up')}</MenuItem
+				void act(
+					index,
+					(list, at) => move(list, at, -1),
+					(at) => t('presence.key_moved', { position: at })
+				)}>{t('presence.move_up')}</MenuItem
 		>
 		<MenuItem
 			icon="expand_more"
 			disabled={busy || index === inputs.length - 1}
-			onselect={() => void act(move(inputs, index, 1), t('presence.key_moved', { position: k.position + 1 }))}
-			>{t('presence.move_down')}</MenuItem
+			onselect={() =>
+				void act(
+					index,
+					(list, at) => move(list, at, 1),
+					(at) => t('presence.key_moved', { position: at + 2 })
+				)}>{t('presence.move_down')}</MenuItem
 		>
 		<MenuItem class="act-remove" icon={ICONS.delete} danger onselect={() => void remove(index, k)}
 			>{t('presence.remove_key_menu')}</MenuItem
@@ -213,13 +243,15 @@
 			{targets}
 			onclose={() => (editing = null)}
 			onsave={(k) => {
-				const index = editing ?? -1;
-				const next = put(inputs, index, k);
+				// A key somebody else removed meanwhile comes back at the end
+				const index = editing !== null && editing < inputs.length ? editing : -1;
 				return save(
-					next,
-					index < 0
-						? t('presence.key_added', { position: next.length })
-						: t('presence.key_saved', { position: index + 1 })
+					index,
+					(list, at) => put(list, at, k),
+					(at) =>
+						at < 0
+							? t('presence.key_added', { position: data?.keys.length ?? 0 })
+							: t('presence.key_saved', { position: at + 1 })
 				);
 			}}
 		/>

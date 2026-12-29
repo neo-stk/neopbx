@@ -28,6 +28,10 @@ type Behaviour struct {
 	// fails as unavailable.
 	Unreachable      bool
 	UnreachableAfter time.Duration
+	// Hears says when the far end takes a packet, nil for always: a call reaches it
+	// with the first INVITE, or one of those SIP repeats after 0.5, 1.5, 3.5, 7.5,
+	// 15.5 and 31.5 seconds. Without one the dial fails as with Unreachable.
+	Hears func(at time.Time) bool
 	// Progress makes the phone send a session progress (SIP 183) and never
 	// say that it rings.
 	Progress bool
@@ -126,6 +130,9 @@ func (f *Fake) phoneForLocked(endpoint string) *Phone {
 	tech, resource, ok := strings.Cut(endpoint, "/")
 	if !ok || tech != "PJSIP" {
 		return nil
+	}
+	if name, _, ok := strings.Cut(resource, "/"); ok && f.phones[name] != nil {
+		return f.phones[name] // a line by its address
 	}
 	if _, trunk, ok := strings.Cut(resource, "@"); ok {
 		return f.phones[trunk]

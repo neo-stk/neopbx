@@ -65,6 +65,17 @@ class CallFax {
   int get hashCode => Object.hash(incoming, boxId, boxName, stage, page, pagesDone, pageCount);
 }
 
+/// An emergency call that has not gone out: it waits for the connection.
+@immutable
+class EmergencyWait {
+  const EmergencyWait({required this.number, required this.left});
+
+  final String number;
+
+  /// After this time the app gives it up.
+  final Duration left;
+}
+
 /// Where a call is.
 enum CallPhase {
   /// Ringing here, not answered yet.
@@ -277,6 +288,7 @@ class CallViewState {
   const CallViewState({
     required this.party,
     required this.phase,
+    this.id = '',
     this.line,
     this.elapsed = Duration.zero,
     this.heldFor = Duration.zero,
@@ -316,10 +328,15 @@ class CallViewState {
     this.takeFaxAllowed = false,
     this.mayBeCallBack = false,
     this.door,
+    this.emergencyWait,
   });
 
   final CallParty party;
   final CallPhase phase;
+
+  /// Which call this is, the same as long as it lasts; empty in the gallery's
+  /// samples and once it has moved to another device.
+  final String id;
 
   /// The line it came in on, such as "the Support line"; null for a call to
   /// the person's own extension.
@@ -433,6 +450,13 @@ class CallViewState {
 
   /// The other side is a door station this person may open.
   final CallDoor? door;
+
+  /// An emergency call that waits for the connection. Without another call
+  /// this state is that call ([waitsForConnection]); else it is a line on the
+  /// other one's screen.
+  final EmergencyWait? emergencyWait;
+
+  bool get waitsForConnection => emergencyWait != null && id.isEmpty;
 }
 
 /// What the call screens can ask for. The call engine implements it; the

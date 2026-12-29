@@ -70,6 +70,10 @@ type Case struct {
 	// without any cookie.
 	NoSession bool
 	NoCookies bool
+	// StepUp sends the request from a second browser of the role that has
+	// just proved its password, so the role's own browser stays without a
+	// step-up for the cases after it.
+	StepUp bool
 	// PlainIDs keeps every id of the answer as "<id>": its ids are of a
 	// kind no variable holds, and one that happens to equal a variable
 	// of another kind would take its name, so a seed change would rewrite
@@ -616,6 +620,9 @@ func (c *Case) info() RequestInfo {
 	if c.NoCookies {
 		info.Notes = append(info.Notes, "no cookies")
 	}
+	if c.StepUp {
+		info.Notes = append(info.Notes, "after a step-up")
+	}
 	if c.FollowRedirects {
 		info.Notes = append(info.Notes, "redirects followed")
 	}
@@ -820,6 +827,17 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 		}
 		return browsers[role]
 	}
+	proven := map[Role]*Session{}
+	provenBrowser := func(t *testing.T, role Role) *Session {
+		if proven[role] == nil {
+			sess := s.Client.NewSession(role)
+			if err := sess.signInWithStepUp(); err != nil {
+				t.Fatal(err)
+			}
+			proven[role] = sess
+		}
+		return proven[role]
+	}
 	captured := map[string]bool{}
 	for _, c := range group.Cases {
 		for name := range c.CaptureSecret {
@@ -847,6 +865,9 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 						actor = c.As
 					}
 					sess := browser(t, actor)
+					if c.StepUp && actor != SignedOut {
+						sess = provenBrowser(t, actor)
+					}
 					if err := c.compute(tn); err != nil {
 						t.Fatalf("%s", s.redact(err.Error()))
 					}
@@ -882,6 +903,13 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 				})
 			}
 		})
+	}
+	// They leave nothing behind for the groups after this one, such as a
+	// session more in a list
+	for role, sess := range proven {
+		if a := sess.Do(Request{Method: http.MethodPost, Path: "/api/auth/logout", Body: []byte("{}"), ContentType: "application/json"}); a.Status != http.StatusOK {
+			t.Errorf("sign out %s: status %d %s", role, a.Status, a.Failed)
+		}
 	}
 	s.flush(t, slots)
 }

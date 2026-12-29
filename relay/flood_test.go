@@ -161,3 +161,53 @@ func TestFloodingPartyCannotTakeHonestCallWakes(t *testing.T) {
 		t.Fatalf("provider got %d wakes, want %d", got, floodSent+32)
 	}
 }
+
+// New phone systems of many addresses register as fast as the relay lets
+// them: 1000 IPv6 /64 of one /48, 3000 /48 of one /32 and one address in each
+// of 200 IPv4 networks. Meanwhile a phone system in a network of its own, IPv4
+// or IPv6, registers every ten seconds and gets its id each time.
+func TestRegistrationsAreSharedByNetwork(t *testing.T) {
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	svc, err := relay.New(relay.Options{
+		MasterKey:      make([]byte, 32),
+		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
+		Now:            func() time.Time { return now },
+		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := svc.Handler()
+	var many []string
+	for i := range 1000 {
+		many = append(many, fmt.Sprintf("2001:db8:1:%x::1", i))
+	}
+	for i := range 3000 {
+		many = append(many, fmt.Sprintf("2001:db9:%x::1", i))
+	}
+	for i := range 200 {
+		many = append(many, fmt.Sprintf("198.18.%d.1", i))
+	}
+	registered := 0
+	for second := 0; second < 60; second += 2 {
+		for _, from := range many {
+			for range 5 {
+				if _, code := register(t, h, from); code != http.StatusCreated {
+					break
+				}
+				registered++
+			}
+		}
+		if second%10 == 0 {
+			for _, from := range []string{fmt.Sprintf("192.0.%d.10", second), fmt.Sprintf("2001:dba:%x::1", second)} {
+				if _, code := register(t, h, from); code != http.StatusCreated {
+					t.Errorf("second %d: a phone system of another network got HTTP %d", second, code)
+				}
+			}
+		}
+		now = now.Add(2 * time.Second)
+	}
+	if registered == 0 || registered > 3600+60*20 {
+		t.Errorf("the relay gave %d ids in a minute, want at most its budget", registered)
+	}
+}

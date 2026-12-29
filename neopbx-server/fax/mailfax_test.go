@@ -982,24 +982,36 @@ func TestRefusedMailsCountTowardTheHourlyLimit(t *testing.T) {
 	})
 }
 
-// A mail that fails without a refusal does not stop the mails after it,
-// and after three failures it is set aside, read and kept (#789).
-func TestAFailingMailIsSetAsideAfterThreeTries(t *testing.T) {
+// A mail that fails without a refusal does not stop the mails after it. It is
+// tried for an hour, then set aside, read and kept, with an audit entry and a
+// mail to its sender (#789, #2566).
+func TestAFailingMailIsTriedForAnHourAndItsSenderIsTold(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
-		bad := m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}})
+		m.set.Delete = true
+		m.save()
+		bad := m.add(msg{subject: "For the bakery", auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}})
 		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
-		for i := 1; i <= 3; i++ {
-			err := m.s.PollMail(m.ctx)
-			if i < 3 && (err == nil || errors.Is(err, ErrMailSkipped)) {
-				t.Fatalf("reading %d: %v", i, err)
-			}
-			if i == 3 && !errors.Is(err, ErrMailSkipped) {
-				t.Fatalf("reading %d: %v", i, err)
+		start, tries := m.now, 0
+		for ; m.now.Sub(start) < mailFails; m.advance(time.Minute) {
+			if err := m.s.PollMail(m.ctx); err == nil || errors.Is(err, ErrMailSkipped) {
+				t.Fatalf("a reading after %v: %v", m.now.Sub(start), err)
 			}
 			if n := len(m.faxesOut()); n != 1 {
-				t.Fatalf("reading %d: %d faxes", i, n)
+				t.Fatalf("%d faxes, want the other mail's", n)
 			}
+			m.s.mail.mu.Lock()
+			for _, f := range m.s.mail.fails {
+				tries = f.n
+			}
+			m.s.mail.mu.Unlock()
+		}
+		if tries != 6 || len(refusals(m.sinkMails())) != 0 {
+			t.Fatalf("%d tries within the hour, %d mails to the sender", tries, len(refusals(m.sinkMails())))
+		}
+		m.advance(10 * time.Minute)
+		if err := m.s.PollMail(m.ctx); !errors.Is(err, ErrMailSkipped) {
+			t.Fatalf("after an hour: %v", err)
 		}
 		if st := m.s.MailStatus(); st.LastError != ErrMailSkipped.Code {
 			t.Fatalf("last error %q", st.LastError)
@@ -1008,9 +1020,40 @@ func TestAFailingMailIsSetAsideAfterThreeTries(t *testing.T) {
 		if len(left) != 1 || left[0].UID != bad || !left[0].Seen || left[0].Deleted {
 			t.Fatalf("left %+v", left)
 		}
+		told := refusals(m.sinkMails())
+		if len(told) != 1 || told[0].To != "jana@example.com" || !strings.Contains(told[0].Text, m.s.t("en", "server.mail.fax_mail_refused.reason.failed", nil)) ||
+			strings.Contains(told[0].Text, m.s.t("en", "server.mail.fax_mail_refused.how_address", nil)) {
+			t.Fatalf("the sender is told %+v", told)
+		}
+		var details string
+		if err := db.QueryRow(m.ctx, `SELECT details FROM audit_log WHERE action = 'fax.mail_set_aside'`).Scan(&details); err != nil ||
+			!strings.Contains(details, "jana@example.com") {
+			t.Fatalf("audit entry %q, %v", details, err)
+		}
 		if err := m.s.PollMail(m.ctx); err != nil {
 			t.Fatalf("the reading after: %v", err)
 		}
+	})
+}
+
+// A mail somebody took out of the unread ones starts its hour anew when it is
+// unread again.
+func TestAMailMarkedUnreadAgainHasItsHourAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}})
+		fails := func() {
+			t.Helper()
+			if err := m.s.PollMail(m.ctx); err == nil || errors.Is(err, ErrMailSkipped) {
+				t.Fatalf("a failing mail: %v", err)
+			}
+		}
+		fails()
+		m.srv.See()
+		m.poll()
+		m.advance(2 * mailFails)
+		m.srv.Unsee()
+		fails()
 	})
 }
 
@@ -1045,7 +1088,7 @@ func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
 		m.s.o.ConvertWait = 10 * time.Millisecond
 		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		free := m.busy()
-		for range mailTries + 1 {
+		for range 4 {
 			m.waits()
 			m.advance(10 * time.Minute)
 		}
@@ -1221,8 +1264,8 @@ func (m *mailFixture) another() (first, second func()) {
 	return use(m.srv), use(imaptest.Start(m.t, imaptest.Options{User: m.set.Username, Password: imapPassword}))
 }
 
-// A mail in another mailbox has its own three tries.
-func TestFailedTriesBelongToTheirMailbox(t *testing.T) {
+// A failing mail in another mailbox has an hour of its own.
+func TestFailuresBelongToTheirMailbox(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		first, second := m.another()
@@ -1235,7 +1278,7 @@ func TestFailedTriesBelongToTheirMailbox(t *testing.T) {
 		bad := msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}}
 		m.add(bad)
 		tries(false)
-		tries(false)
+		m.advance(mailFails)
 		second()
 		m.add(bad)
 		tries(false)
@@ -1436,4 +1479,25 @@ func TestAMailWithAHugeHeaderIsSetAsideAndTheReadingGoesOn(t *testing.T) {
 			t.Fatalf("the reading after: %v", err)
 		}
 	})
+}
+
+// A saved password that the server's secret does not open any more shows as
+// the last reading's error.
+func TestAPasswordThatDoesNotOpenIsReported(t *testing.T) {
+	m := newMailFixture(t, storetest.Migrated(t))
+	other, err := auth.NewSealer(strings.Repeat("o", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.s.SetSealer(other)
+	ctx, cancel := context.WithCancel(m.ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); m.s.RunMail(ctx) }()
+	defer func() { cancel(); <-done }()
+	for end := time.Now().Add(10 * time.Second); m.s.MailStatus().LastError == "" && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := m.s.MailStatus(); st.LastError != ErrMailPasswordRequired.Code {
+		t.Fatalf("status %+v", st)
+	}
 }

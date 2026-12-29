@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -61,7 +62,7 @@ func (s *Service) QuickReplies(ctx context.Context, v Viewer, f QuickReplyFilter
 	}
 	if q := strings.TrimSpace(f.Search); q != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
-		cond += ` AND (LOWER(title) LIKE ? ESCAPE '\' OR LOWER(body) LIKE ? ESCAPE '\')`
+		cond += ` AND (` + store.LowerFor("title", q) + ` LIKE ? ESCAPE '\' OR ` + store.LowerFor("body", q) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
@@ -133,6 +134,18 @@ func (f *quickReplyFields) apply(in QuickReplyInput) error {
 	return nil
 }
 
+// checkDepartment refuses a department that does not exist.
+func (f *quickReplyFields) checkDepartment(ctx context.Context, q store.Querier) error {
+	if !f.dept.Valid {
+		return nil
+	}
+	_, found, err := access.GetDepartment(ctx, q, f.dept.Int64)
+	if err == nil && !found {
+		return ErrQuickReplyInvalid
+	}
+	return err
+}
+
 func (s *Service) mayEditQuickReplies(v Viewer, dept sql.NullInt64) bool {
 	if !dept.Valid {
 		return v.Grants.HasSystem(PermSupervisor)
@@ -158,6 +171,9 @@ func (s *Service) CreateQuickReply(ctx context.Context, v Viewer, act auditlog.A
 	}
 	var out QuickReply
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		if err := f.checkDepartment(ctx, tx); err != nil {
+			return err
+		}
 		now := store.TimeValue(s.now())
 		var dept any
 		if f.dept.Valid {
@@ -203,6 +219,9 @@ func (s *Service) UpdateQuickReply(ctx context.Context, v Viewer, act auditlog.A
 		}
 		if !s.mayEditQuickReplies(v, f.dept) {
 			return ErrForbidden
+		}
+		if err := f.checkDepartment(ctx, tx); err != nil {
+			return err
 		}
 		var dept any
 		if f.dept.Valid {

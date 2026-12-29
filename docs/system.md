@@ -51,16 +51,20 @@ The recording part stops new recordings when its disk has less free space than i
 Call records, certificates, sign-in codes and signed requests between servers need the right time.
 The server asks the servers of `NEOPBX_NTP_SERVERS` every hour, and every five minutes while the
 clock is wrong: further off than `NEOPBX_NTP_MAX_SKEW_MS` (2000). Each question carries a number by
-chance that the answer has to send back. `NEOPBX_TIMESYNC=off` ends the
-check. The result is
+chance that the answer has to send back. All servers are asked at the same time, and the answer nearest
+to the server's own clock counts: a time server that is wrong itself raises no alarm. When none
+answers, the operating system's word that it keeps its clock right counts as `ok`, with `os` as the
+time server and no offset. After a SIGHUP with other servers or another largest offset the clock is
+checked at once. `NEOPBX_TIMESYNC=off` ends the check. The result is
 
 - on Admin home while the clock is wrong, and under More system settings;
 - `GET /api/system/clock` (`neopbx server clock`): `ok`, `wrong`, `unknown` (no time server
   answered) or `off`, the offset and the time server;
 - `clock` in `GET /api/health`, without changing its `status`;
 - `clock.wrong` and `clock.ok` in the event log, the first of them mailed;
-- the metrics `neopbx_clock_offset_milliseconds` (positive when this server is behind) and
-  `neopbx_clock_ok`, both NaN while no time server answered.
+- the metrics `neopbx_clock_offset_milliseconds` (positive when this server is behind), NaN while no
+  time server answered, and `neopbx_clock_ok`, NaN while the operating system does not say that its
+  clock is right either.
 
 ## System notifications
 
@@ -77,7 +81,7 @@ The server mails its admins about events of the event log. Each topic is a set o
 | `backup_failed` | `backup.failed` | no: the backup part mails failures itself |
 | `attack` | `security.address_blocked` | no: the attack protection mails its own notice |
 | `updates` | `update.available`, `update.rolled_back`, `update.failed` | yes |
-| `failover` | `failover.sync_failed`, `failover.active_down`, `failover.took_over` | yes |
+| `failover` | `failover.sync_failed`, `failover.active_down`, `failover.took_over`, `failover.takeover_failed` | yes |
 | `accounts` | `accounts.directory_disabled`, `accounts.directory_check_held`, `accounts.directory_unchecked`, `accounts.linked_phones_kept` | yes |
 
 The settings (`GET` and `PUT /api/settings/alerts`, server_config `alerts.settings`): which

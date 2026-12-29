@@ -3,6 +3,7 @@ package certs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -332,6 +333,48 @@ func TestFilesAreReadAgainWhenTheyChange(t *testing.T) {
 	f.m.Refresh(context.Background())
 	if b, _ := f.m.Active(); b.Info.Fingerprint != next {
 		t.Error("the renewed files were not read")
+	}
+}
+
+// Files that could not be read are read once they can be, though neither
+// their times nor their sizes change with their rights.
+func TestFilesThatCouldNotBeReadAreTriedAgain(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every file")
+	}
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "fullchain.pem"), filepath.Join(dir, "privkey.pem")
+	f := newFixture(t, func(s *Settings) { s.PublicHost = host; s.CertFile, s.KeyFile = cert, key; s.Source = SourceFiles })
+	leaf, inter, _, k := f.ca.leaf(t, []string{host}, leafOpts{})
+	if err := errors.Join(os.WriteFile(cert, cat(leaf, inter), 0o644), os.WriteFile(key, k, 0)); err != nil {
+		t.Fatal(err)
+	}
+	f.m.Refresh(t.Context())
+	if _, src := f.m.Active(); src == SourceFiles {
+		t.Fatal("the key was read without the right to")
+	}
+	if err := os.Chmod(key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.m.Refresh(t.Context())
+	if _, src := f.m.Active(); src != SourceFiles {
+		t.Errorf("after the rights were fixed %s serves", src)
+	}
+	stored := f.m.store.sourceDir(SourceUploaded)
+	b, err := Parse(cat(leaf, inter), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(f.m.store.Save(SourceUploaded, b), os.Chmod(filepath.Join(stored, KeyFile), 0)); err != nil {
+		t.Fatal(err)
+	}
+	f.m.Refresh(t.Context())
+	if err := errors.Join(f.m.CheckSource(SourceUploaded, f.m.settings), os.Chmod(filepath.Join(stored, KeyFile), 0o600)); problemCode(err) == "" {
+		t.Fatalf("an import nobody may read: %v", err)
+	}
+	f.m.Refresh(t.Context())
+	if err := f.m.CheckSource(SourceUploaded, f.m.settings); err != nil {
+		t.Errorf("the import is not taken after its owner is right: %v", err)
 	}
 }
 

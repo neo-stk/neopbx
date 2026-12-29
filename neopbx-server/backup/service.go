@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -350,7 +351,7 @@ func ErrorCode(err error) string {
 		{ErrNotFound, "backup_not_found"}, {ErrLeaveOut, "backup_leave_out"}, {ErrTargetNotFound, "backup_target_not_found"},
 		{ErrTooLarge, "backup_too_large"}, {ErrExists, "backup_exists"}, {ErrSpeechStalled, "backup_speech_stalled"},
 		{ErrSpeechFailed, "backup_speech_failed"}, {ErrUnsigned, "backup_unsigned"}, {ErrNoSpace, "backup_no_space"},
-		{ErrForeign, "backup_secret_missing"}, {target.ErrHostKey, "backup_target_host_key"},
+		{ErrForeign, "backup_secret_missing"}, {ErrUsedByStandby, "backup_used_by_standby"}, {target.ErrHostKey, "backup_target_host_key"},
 	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
@@ -456,6 +457,12 @@ func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions,
 		if err != nil {
 			return err
 		}
+		// The active server's backup is none of this schedule's
+		kept, err := StandbyBackup(ctx, s.env.Store)
+		if err != nil {
+			return err
+		}
+		list = slices.DeleteFunc(list, func(in Info) bool { return in.Manifest.ID == kept })
 		for _, old := range Expired(list, KindScheduled, keepCount, time.Duration(keepDays)*24*time.Hour, s.clock.Now()) {
 			if old.Manifest.ID == info.Manifest.ID {
 				continue
@@ -555,8 +562,10 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
 	op.BackupID, op.Unsigned = info.Manifest.ID, !signed
 	snapshot := *op
+	s.mu.Unlock()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()

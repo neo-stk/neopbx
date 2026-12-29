@@ -16,6 +16,7 @@ import {
 	splitList,
 	usesSkills,
 	waitedSeconds,
+	withLogins,
 	ownQueueStateKey
 } from '../../../src/lib/queues/queues.ts';
 
@@ -188,10 +189,24 @@ describe('the queue form', () => {
 			schedule_id: '12',
 			supervisor_mails: ['callback_failed', 'abandoned'],
 			agents: [
-				{ extension_id: '8', skill: 2, logged_in: false },
-				{ extension_id: '7', skill: 1, logged_in: true }
+				{ extension_id: '8', skill: 2 },
+				{ extension_id: '7', skill: 1 }
 			]
 		});
+		f.agents = f.agents.map((a) => ({ ...a, logged_in: !a.logged_in }));
+		expect(changesFrom(queue, f).agents).toEqual([
+			{ extension_id: '8', skill: 2, logged_in: true },
+			{ extension_id: '7', skill: 1, logged_in: false }
+		]);
+	});
+
+	test('an agent who signed out while the form was open stays signed out', () => {
+		const before = formFrom(queue);
+		const now = formFrom({ ...queue, agents: queue.agents.map((a) => ({ ...a, logged_in: false })) });
+		expect(withLogins(before, now, before).agents.map((a) => a.logged_in)).toEqual([false, false]);
+		// A box ticked in the form stays as ticked
+		const mine = { ...before, agents: before.agents.map((a) => ({ ...a, logged_in: true })) };
+		expect(withLogins(mine, now, before).agents.map((a) => a.logged_in)).toEqual([false, true]);
 	});
 
 	test('starts a new queue with the server defaults', () => {

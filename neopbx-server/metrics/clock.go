@@ -23,7 +23,7 @@ func newClockMetrics(reg prometheus.Registerer) *ClockMetrics {
 		}),
 		ok: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "neopbx_clock_ok",
-			Help: "1 while the clock is within the largest offset (NEOPBX_NTP_MAX_SKEW_MS), 0 while it is not; NaN while no time server answered",
+			Help: "1 while the clock is within the largest offset (NEOPBX_NTP_MAX_SKEW_MS), or no time server answered and the operating system keeps it right; 0 while it is further off; NaN while neither says anything",
 		}),
 	}
 	m.offset.Set(math.NaN())
@@ -41,20 +41,20 @@ func (c *Collector) Clock() *ClockMetrics {
 }
 
 // Checked records a check's result.
-func (m *ClockMetrics) Checked(state string, offsetMS int64) {
+func (m *ClockMetrics) Checked(st timesync.Status) {
 	if m == nil {
 		return
 	}
-	switch state {
-	case timesync.StateOK, timesync.StateWrong:
-		m.offset.Set(float64(offsetMS))
-		if state == timesync.StateOK {
-			m.ok.Set(1)
-		} else {
-			m.ok.Set(0)
-		}
-	default:
-		m.offset.Set(math.NaN())
-		m.ok.Set(math.NaN())
+	offset, ok := math.NaN(), math.NaN()
+	if st.OffsetKnown() {
+		offset = float64(st.OffsetMS)
 	}
+	switch st.State() {
+	case timesync.StateOK:
+		ok = 1
+	case timesync.StateWrong:
+		ok = 0
+	}
+	m.offset.Set(offset)
+	m.ok.Set(ok)
 }

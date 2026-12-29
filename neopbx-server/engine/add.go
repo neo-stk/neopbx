@@ -295,6 +295,7 @@ func (c *Call) dialAddTrunk(a *adding) bool {
 			continue
 		}
 		a.legs = append(a.legs, leg)
+		c.LeaveSilent(leg, a.d.Trunks[a.next:])
 		return true
 	}
 	return false
@@ -323,6 +324,9 @@ func (c *Call) addEvent(leg *Leg) {
 		c.endAdd(AddNoAnswer)
 		return
 	case a.winner != nil:
+		return
+	case a.extension == "" && leg != a.legs[len(a.legs)-1]:
+		// A line that was left: the next one has the call already
 		return
 	case a.extension == "":
 		if leg.State != LegUp && leg.Failover() && c.dialAddTrunk(a) {

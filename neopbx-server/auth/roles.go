@@ -52,7 +52,9 @@ var all = func() []string {
 	return out
 }()
 
-// Roles are the built-in roles from the highest rank down.
+// Roles are the built-in roles from the highest rank down. The defaults of
+// the department roles are nested: each holds everything the ones below it hold,
+// so whoever may give one gives nothing they do not have (access.CanAssign).
 var Roles = []Role{
 	{Key: RoleOwner, System: true, Rank: 100, Defaults: all, Ceiling: all, Fixed: true},
 	{Key: RoleSystemAdmin, System: true, Rank: 90,
@@ -63,12 +65,12 @@ var Roles = []Role{
 		Ceiling:  all},
 	{Key: RoleManager, Rank: 40, Ceiling: departmentPermissions(), Defaults: []string{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",
-		"department.view", "department.members", "role.view", "role.assign",
+		"department.view", "department.edit", "department.members", "role.view", "role.assign",
 		"extension.view", "extension.edit", "extension.delete", "device.view", "device.edit",
 		"presence.view", "status.edit", "forwarding.edit", "officehours.view", "officehours.edit", "officehours.override",
 		"ringgroup.view", "ringgroup.edit", "queue.view", "queue.edit", "queue.agents",
 		"ivr.view", "ivr.edit", "callflow.view", "callflow.edit", "prompt.view", "prompt.edit",
-		"phonebook.view", "phonebook.edit", "lookup.search", "trunk.view", "number.view", "route.view",
+		"phonebook.view", "phonebook.edit", "lookup.search", "trunk.view", "number.view", "number.edit", "route.view", "route.edit",
 		"parking.view", "parking.edit", "conference.view", "conference.edit", "conference.moderate",
 		"call.view", "call.control", "call.listen", "recording.view", "recording.delete", "recording.edit",
 		"voicemail.view", "voicemail.edit", "fax.view", "fax.send", "fax.edit", "report.view", "report.schedule",
@@ -79,12 +81,12 @@ var Roles = []Role{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",
 		"department.view", "department.edit", "department.members", "role.view", "role.assign",
 		"extension.view", "extension.edit", "extension.delete", "device.view", "device.edit",
-		"presence.view", "officehours.view", "officehours.edit",
+		"presence.view", "status.edit", "officehours.view", "officehours.edit", "officehours.override",
 		"ringgroup.view", "ringgroup.edit", "queue.view", "queue.edit",
 		"ivr.view", "ivr.edit", "callflow.view", "callflow.edit", "prompt.view", "prompt.edit",
 		"phonebook.view", "phonebook.edit", "lookup.search", "trunk.view", "number.view", "number.edit",
 		"route.view", "route.edit", "parking.view", "parking.edit", "conference.view", "conference.edit",
-		"conference.moderate", "call.view", "fax.view", "fax.send", "fax.edit", "chat.view", "chat.edit",
+		"conference.moderate", "call.view", "call.control", "fax.view", "fax.send", "fax.edit", "chat.view", "chat.edit",
 		"meeting.view", "discord.view", "discord.edit", "discord.use", "token.create", "audit.view",
 	}},
 	{Key: RoleReceptionist, Rank: 20, Ceiling: without(departmentPermissions(), adminOnly...), Defaults: []string{

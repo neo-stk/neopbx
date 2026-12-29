@@ -188,6 +188,43 @@ check "a rightly signed release of another version under the asked one's name is
 	"$? $(grep -q 'The files at v9.9.9 are those of another release. Nothing was changed.' <<<"$out" && echo yes || echo no)"
 out=$( (fetch_release 9.9.8 "$got") 2>&1)
 check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
+# update --release: the release's manager runs, its status is the update's, and
+# its folder goes, also when the release is refused. Its folder stays as long as
+# it runs, also when the script that started it is told to end.
+cat >"$rel/neopbx-docker.sh" <<EOF
+VERSION="9.9.9"
+kill -TERM "\$PPID"
+sleep 0.3
+[ -e "\$0" ] || echo "without its folder"
+echo "manager \$*"
+exit 7
+EOF
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign "$work/k.pem"
+mkdir -p "$work/tmp"
+release_to() { (export TMPDIR=$work/tmp; RELEASE=$1; ARGS=(update --release "$1" --yes); update_to_release) >"$work/ran" 2>/dev/null; }
+release_to 9.9.9
+check "an update to a release runs its manager and leaves no folder" "7 manager update --yes --pull --dir $DIR 0" \
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+release_to 9.9.8
+check "a refused release leaves no folder either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
+# install.sh --release the same
+installer_to() {
+	(
+		export TMPDIR=$work/tmp
+		key=$RELEASE_KEY
+		# shellcheck source=install/install.sh
+		. "$install/install.sh"
+		RELEASE_KEY=$key RELEASE=$1
+		install_release
+		run_manager "$SCRIPT_DIR/neopbx-docker.sh" update "${PASS[@]}"
+	) >"$work/ran" 2>/dev/null
+}
+installer_to 9.9.9
+check "install.sh --release runs the release's manager and leaves no folder" "7 manager update --pull 0" \
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+installer_to 9.9.8
+check "install.sh leaves no folder of a refused release either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
 unset -f curl
 RELEASE_KEY=$real_key
 for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 yes" \
@@ -526,6 +563,24 @@ half() {
 	) 2>&1
 }
 check "a failed install says how to start again" yes "$(grep -q 'uninstall --yes' <<<"$(half images)" && echo yes || echo no)"
+# Without compose.yml an uninstall names the containers itself: all of them
+out=$( (
+	need_root() { :; }
+	need_docker() { :; }
+	realnet_timer_off() { :; }
+	remove_docker_updater() { :; }
+	# shellcheck disable=SC2329 # cmd_uninstall runs it
+	docker() { [ "$1 $2" != "rm -f" ] || echo "$*" >>"$work/rm"; [ "$1" != inspect ] || echo sha256:1; }
+	# shellcheck disable=SC2030,SC2034 # neopbx-docker.sh's, for this one run
+	DIR=$work/gone ASSUME_YES=true PURGE=false
+	mkdir -p "$DIR"
+	cmd_uninstall
+) 2>&1)
+missed=""
+while read -r c; do
+	grep -qE -- " $c( |\$)" "$work/rm" || missed="$missed $c"
+done < <(sed -n 's/^    container_name: //p' "$install/compose.yml")
+check "an uninstall without compose.yml removes every container" "" "$missed"
 check "a refused port check leaves nothing to clean up" no "$(grep -q 'uninstall --yes' <<<"$(half ports)" && echo yes || echo no)"
 
 # --- The data folders, as root ---
@@ -581,6 +636,7 @@ check "a target goes with stop, start and logs only" "ERROR: \"server\" goes wit
 check "--images-from and --pull together are refused" "ERROR: Use --images-from or --pull, not both." "$(COMMAND="" IMAGES_FROM="" PULL=false args install --pull --images-from /x)"
 check "an owner name the server refuses is refused" "ERROR: --owner takes 1 to 64 lower-case letters, digits, dots, dashes, underscores and @, starting with a letter or digit." \
 	"$(COMMAND="" OWNER=owner args install --owner 'x","role":"y')"
+# shellcheck disable=SC2031 # DIR is this run's own
 check "a relative install folder becomes absolute" "$PWD/rel/opt" "$( (COMMAND="" && parse_args status --dir rel/opt/ && echo "$DIR") 2>&1)"
 check "an unknown option is refused" "ERROR: Unknown argument: --nope" "$(COMMAND="" args install --nope | head -n 1)"
 check "restore takes the file after it" "/tmp/b.tar|/tmp/p" "$( (COMMAND="" RESTORE_FILE="" PASSPHRASE_FILE="" && parse_args restore /tmp/b.tar --passphrase-file /tmp/p --yes && echo "$RESTORE_FILE|$PASSPHRASE_FILE") 2>&1)"
@@ -898,7 +954,8 @@ NO_BACKUP=false
 # Asterisk counts at each ask (space separated; "fail" for no answer),
 # wb_restores what each restore returns, wb_healthy whether the server
 # comes up after a failed restore.
-wb_calls="0" wb_restores="0" wb_healthy=true
+# wb_way is whether the update's server can note and end the sign-ins.
+wb_calls="0" wb_restores="0" wb_healthy=true wb_way=true
 wb_rollback() {
 	# shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 	(
@@ -919,6 +976,7 @@ wb_rollback() {
 		# A compose file with one keeper; two_keepers has its own tests
 		two_keepers() { return 1; }
 		image_of() { echo "ghcr.io/x/$1:dev"; }
+		way_back_run() { echo r1; }
 		docker() {
 			case "$1 $2" in
 			"inspect -f") echo sha256:ast-new ;;
@@ -932,6 +990,7 @@ wb_rollback() {
 		}
 		compose() {
 			echo "compose $*" >>"$work/wb.log"
+			case "$*" in *" way-back "*) [ "$wb_way" = true ]; return ;; esac
 			if [ "$1" = run ]; then
 				local rc
 				rc=$(cut -d' ' -f1 <"$work/wb.restores")
@@ -964,6 +1023,9 @@ check "without a way back the rollback refuses" "1 yes" "$? $(grep -q 'There is 
 ASSUME_YES=true
 restore_old="docker tag sha256:srv-old ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is"
 start_old="compose up -d --no-deps --force-recreate server"
+way_back="compose run --rm --no-deps -T server neopbx-server way-back"
+stop="compose stop server|docker tag sha256:srv-new ghcr.io/x/server:dev|$way_back before --run r1 --kept-at 2026-12-17T10:00:00Z"
+end="docker tag sha256:srv-new ghcr.io/x/server:dev|$way_back after --run r1|docker tag sha256:srv-old ghcr.io/x/server:dev"
 ast_back="docker tag sha256:ast-old ghcr.io/x/asterisk:dev|compose up -d --no-deps --force-recreate asterisk"
 
 # The question says what goes and what is kept where, also with --yes
@@ -978,11 +1040,11 @@ touch -d 2026-12-17T12:00:00Z "$media/recordings/2026/new.ogg"
 wb_calls="0" wb_restores="0"
 wb_way_back
 check "the rollback restores with the server from before, starts it, then puts Asterisk back" \
-	"compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+	"$stop|$restore_old|$end|$start_old|$ast_back" "$(wb_rollback)"
 check "the question counts what came since the update" yes \
 	"$(grep -q 'Since then: 3 call(s) in the journal, 1 voicemail(s), 0 fax(es), 2 recording(s), 5 chat message(s).' "$work/wb.out" && echo yes || echo no)"
-check "and says revoked tokens work again and where the files go" yes \
-	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
+check "and says that everyone signs in again and where the files go" yes \
+	"$(grep -q 'a password changed since then works again, and everyone signs in again. A token revoked' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
 aside=$work/wayback-data/after-update-2026-12-17T100000Z
 check "the files made since the update are kept beside the data" "recordings/2026/new.ogg voicemail/1/new.wav" \
 	"$(cd "$aside" && find . -type f | sed 's#^\./##' | sort | xargs)"
@@ -1000,11 +1062,18 @@ check "and when that fails it is said" "yes yes" \
 check "and the way back is used up, the backup kept" "||b3.tar yes" \
 	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
 
+# The server goes back also when the sign-ins cannot be ended, and that is said
+wb_way=false
+wb_way_back
+check "without the sign-ins ended the server goes back all the same" "$stop|$restore_old|$end|$start_old|$ast_back yes" \
+	"$(wb_rollback) $(grep -q 'Look through the accounts and API tokens' "$work/wb.out" && echo yes || echo no)"
+wb_way=true
+
 # Calls that start while the server goes back keep Asterisk as it is
 wb_calls="0" wb_restores="0"
 wb_way_back
 printf '2\n' >"$work/wb.calls"
-check "calls up at Asterisk's step: the server goes back, Asterisk stays" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "calls up at Asterisk's step: the server goes back, Asterisk stays" "$stop|$restore_old|$end|$start_old" "$(wb_rollback)"
 check "and says how to finish, keeping Asterisk's way back" "yes |sha256:ast-old" \
 	"$(grep -q 'keeps its image from after the update while 2 call(s) are up' "$work/wb.out" && echo yes || echo no) $(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)"
 printf '0\n' >"$work/wb.calls"
@@ -1012,7 +1081,7 @@ check "the next rollback, with no call up, puts Asterisk back alone" "$ast_back"
 check "and Asterisk's way back is used up" "" "$(rollback_get ROLLBACK_ASTERISK)"
 wb_way_back
 printf 'fail\n' >"$work/wb.calls"
-check "a count that fails counts as calls up" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "a count that fails counts as calls up" "$stop|$restore_old|$end|$start_old" "$(wb_rollback)"
 check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_ASTERISK)"
 
 # The restore with the server from before fails when the update's
@@ -1020,7 +1089,7 @@ check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_AS
 wb_calls="0" wb_restores="1 0"
 wb_way_back
 check "an old server without --database-as-is leaves the restore to the new one, then the old one starts" \
-	"compose stop server|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is|docker tag sha256:srv-old ghcr.io/x/server:dev|$start_old|$ast_back" \
+	"$stop|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is|docker tag sha256:srv-old ghcr.io/x/server:dev|$end|$start_old|$ast_back" \
 	"$(wb_rollback)"
 # Both fail: the new server starts again, and the message says how it is
 wb_restores="1 1" wb_healthy=true
@@ -1054,7 +1123,7 @@ check "a SQLite database has one, under any name in the data folder" "[some] [so
 	"$(size_of "") $(size_of sqlite:///var/lib/neopbx/own.db) $(size_of postgresql://neopbx@db/neopbx)"
 rm "$D/neopbx.db" "$D/own.db"
 wb_way_back
-check "the rollback of a PostgreSQL install goes through" "compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+check "the rollback of a PostgreSQL install goes through" "$stop|$restore_old|$end|$start_old|$ast_back" "$(wb_rollback)"
 size_of "" >/dev/null
 echo x >"$D/neopbx.db"
 wb_way_back

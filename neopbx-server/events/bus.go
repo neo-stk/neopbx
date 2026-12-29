@@ -34,9 +34,10 @@ const (
 )
 
 // TypeAccessChanged says who belongs where changed: a membership, a
-// system role, an extension's person or multi-company mode (#766). What
-// keeps an account's grants, its extension or a company's view drops it:
-// the event sockets, the presence world and the voicemail lamps.
+// system role, what a role may do, whether an account is active, an extension's
+// person or multi-company mode (#766). What keeps an account's grants, its
+// extension or a company's view drops it: the event sockets, the presence
+// world, the voicemail lamps and the conversations agents hold.
 const TypeAccessChanged Type = "access_changed"
 
 // Event is one notification.

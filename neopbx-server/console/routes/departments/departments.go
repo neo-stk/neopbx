@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -454,7 +455,15 @@ func (h *handlers) setMember(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.role_not_department", "role_invalid")
 		return
 	}
-	if !authn.Grants(r).CanAssign(info.Rank(), d.ID) {
+	held := auth.Set{}
+	if in.Role != current {
+		// The role somebody has already stays theirs
+		if held, err = access.RoleHolds(ctx, h.d.Store, info); err != nil {
+			routeutil.Internal(w, r, "role", err)
+			return
+		}
+	}
+	if !authn.Grants(r).CanAssign(info.Rank(), held, d.ID) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.role_above_yours", "permission_denied")
 		return
 	}

@@ -162,6 +162,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callEmergencyTitle => 'Екстрений виклик';
 
   @override
+  String get callEmergencyUsePhone => 'Екстрений виклик ще не пішов. Якщо можеш, скористайся іншим телефоном.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Очікування з\'єднання, ще $seconds с';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Прийнято на іншому пристрої.';
 
   @override
@@ -3070,6 +3078,12 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Змінювати статус за робочим часом';
+
+  @override
+  String get forwardingFollowHoursHint => 'Статус, установлений вручну, діє до наступної зміни робочого часу.';
+
+  @override
   String get forwardingFrom => 'З';
 
   @override
@@ -3138,6 +3152,12 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ваш обліковий запис не має внутрішнього номера, тож і статусу та переадресації немає. Попросіть його в адміністратора.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Робочий час';
+
+  @override
+  String get forwardingPickPlace => 'Виберіть призначення';
+
+  @override
   String get forwardingPush => 'Сповіщати застосунки про вхідні дзвінки';
 
   @override
@@ -3155,6 +3175,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Вийти з моїх черг';
+
+  @override
+  String get forwardingRebound => 'Дзвонити знову тут, якщо там ніхто не відповість';
 
   @override
   String get forwardingRingDevices => 'Дзвонити на мої пристрої';
@@ -3201,6 +3224,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get forwardingSendTo => 'Надсилати дзвінки на';
 
   @override
+  String get forwardingSkipHolidays => 'Не у святкові дні';
+
+  @override
   String get forwardingStatusCustom1 => 'Обід';
 
   @override
@@ -3210,15 +3236,24 @@ class AppLocalizationsUk extends AppLocalizations {
   String get forwardingTargetBusy => 'Сигнал «зайнято»';
 
   @override
+  String get forwardingTargetCallFlow => 'Сценарій дзвінків';
+
+  @override
   String get forwardingTargetExtension => 'Інший внутрішній номер';
 
   @override
   String get forwardingTargetExternal => 'Зовнішній номер';
 
   @override
+  String get forwardingTargetFax => 'Факсова скринька';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'У правилі статусу $status бракує внутрішнього номера або номера.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Меню';
 
   @override
   String get forwardingTargetMissing => 'Виберіть внутрішній номер або введіть номер.';
@@ -3228,6 +3263,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Нікуди, завершити дзвінок';
+
+  @override
+  String get forwardingTargetQueue => 'Черга';
+
+  @override
+  String get forwardingTargetRingGroup => 'Група дзвінків';
+
+  @override
+  String get forwardingTargetUnknown => 'Ціль, яку ти не бачиш';
 
   @override
   String get forwardingTargetVoicemail => 'Голосова пошта';
@@ -3241,16 +3285,31 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Під час перерв';
+
+  @override
   String get forwardingWhenBusy => 'Коли зайнято';
 
   @override
   String get forwardingWhenBusyHint => 'Коли ви не приймаєте більше дзвінків або відхиляєте один.';
 
   @override
+  String get forwardingWhenClosed => 'Поза годинами роботи';
+
+  @override
+  String get forwardingWhenHoliday => 'У свята';
+
+  @override
   String get forwardingWhenNoAnswer => 'Коли ніхто не відповідає';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Після часу дзвінка або одразу, якщо жоден пристрій не дзвонить.';
+
+  @override
+  String get forwardingWhenOpen => 'У години роботи';
+
+  @override
+  String get forwardingWhenTimes => 'У певні дні та години';
 
   @override
   String get forwardingWhenUnregistered => 'Коли жоден пристрій не в мережі';

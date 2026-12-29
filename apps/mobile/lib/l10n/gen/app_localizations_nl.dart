@@ -163,6 +163,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callEmergencyTitle => 'Noodoproep';
 
   @override
+  String get callEmergencyUsePhone => 'De noodoproep is nog niet uitgegaan. Gebruik een andere telefoon als dat kan.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Wachten op de verbinding, nog $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Op een ander apparaat aangenomen.';
 
   @override
@@ -3082,6 +3090,12 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'De status met de openingstijden wijzigen';
+
+  @override
+  String get forwardingFollowHoursHint => 'Een zelf gekozen status geldt tot de openingstijden weer wisselen.';
+
+  @override
   String get forwardingFrom => 'Van';
 
   @override
@@ -3153,6 +3167,12 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je account heeft geen toestel, dus geen status en geen doorschakeling. Vraag een beheerder erom.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Openingstijden';
+
+  @override
+  String get forwardingPickPlace => 'Kies een bestemming';
+
+  @override
   String get forwardingPush => 'De apps melden dat er een gesprek binnenkomt';
 
   @override
@@ -3170,6 +3190,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Afmelden bij mijn wachtrijen';
+
+  @override
+  String get forwardingRebound => 'Hier opnieuw laten overgaan als daar niemand opneemt';
 
   @override
   String get forwardingRingDevices => 'Mijn apparaten laten bellen';
@@ -3216,6 +3239,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get forwardingSendTo => 'Gesprekken sturen naar';
 
   @override
+  String get forwardingSkipHolidays => 'Niet op feestdagen';
+
+  @override
   String get forwardingStatusCustom1 => 'Lunch';
 
   @override
@@ -3225,15 +3251,24 @@ class AppLocalizationsNl extends AppLocalizations {
   String get forwardingTargetBusy => 'Bezettoon';
 
   @override
+  String get forwardingTargetCallFlow => 'Belstroom';
+
+  @override
   String get forwardingTargetExtension => 'Ander toestel';
 
   @override
   String get forwardingTargetExternal => 'Extern nummer';
 
   @override
+  String get forwardingTargetFax => 'Faxbox';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Bij een regel van $status ontbreekt het toestel of het nummer.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Kies een toestel of vul een nummer in.';
@@ -3243,6 +3278,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nergens heen, gesprek beëindigen';
+
+  @override
+  String get forwardingTargetQueue => 'Wachtrij';
+
+  @override
+  String get forwardingTargetRingGroup => 'Belgroep';
+
+  @override
+  String get forwardingTargetUnknown => 'Een bestemming die je niet kunt zien';
 
   @override
   String get forwardingTargetVoicemail => 'Voicemail';
@@ -3256,16 +3300,31 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Tijdens pauzes';
+
+  @override
   String get forwardingWhenBusy => 'Bij in gesprek';
 
   @override
   String get forwardingWhenBusyHint => 'Als je geen gesprekken meer aanneemt of er een weigert.';
 
   @override
+  String get forwardingWhenClosed => 'Buiten openingstijd';
+
+  @override
+  String get forwardingWhenHoliday => 'Op feestdagen';
+
+  @override
   String get forwardingWhenNoAnswer => 'Als niemand opneemt';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Na de beltijd, of meteen als geen apparaat belt.';
+
+  @override
+  String get forwardingWhenOpen => 'Tijdens openingstijd';
+
+  @override
+  String get forwardingWhenTimes => 'Op dagen en tijden';
 
   @override
   String get forwardingWhenUnregistered => 'Als geen apparaat online is';

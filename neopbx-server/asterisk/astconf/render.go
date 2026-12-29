@@ -1033,6 +1033,21 @@ func proxyURI(t Trunk) string {
 	return sipURI("", t.OutboundProxy, t.OutboundProxyPort, t.Transport) + ";lr"
 }
 
+// Address is where calls go out to over the line, or over its second server: the
+// contact its endpoint has. "" for a line whose other side signs in here.
+func (t Trunk) Address(second bool) string {
+	if second {
+		if t.Second == nil {
+			return ""
+		}
+		t = t.atSecond()
+	}
+	if t.Mode == TrunkPeer || t.Host == "" {
+		return ""
+	}
+	return sipURI("", t.Host, t.Port, t.Transport)
+}
+
 // sipURI builds "sip:[user@]host[:port][;transport=x]".
 func sipURI(user, host string, port int, t Transport) string {
 	h := host

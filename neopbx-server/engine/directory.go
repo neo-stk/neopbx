@@ -39,6 +39,10 @@ type Extension struct {
 	// "national" only numbers of the server's country, "internal" none.
 	// Emergency calls are never barred.
 	OutboundCalls string
+	// EmergencyOnly says that its person's account is disabled: the calls placed
+	// from its phones reach emergency numbers alone. Its phones stay registered
+	// and ring, and its forwards and voicemail go on.
+	EmergencyOnly bool
 	// ForwardedCaller is what a call it forwards to an outside number shows:
 	// ForwardedShowsCaller, ForwardedShowsOwn, or "" for the server's choice.
 	ForwardedCaller string

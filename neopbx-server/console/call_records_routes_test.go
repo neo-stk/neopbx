@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -82,6 +83,17 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 			}
 		}
 
+		// A journal retention that cannot be read deletes nothing: the files can
+		// still be kept for another time
+		if err := db.SetConfig(t.Context(), calling.KeyRetentionDays, "many"); err != nil {
+			t.Fatal(err)
+		}
+		script.do("PATCH", path, map[string]any{"keep_days": 0}).want(t, 200, "as long as the journal")
+		if a := script.do("PATCH", path, map[string]any{"keep_days": 3650}); a.status != 403 {
+			t.Errorf("a token ends for ever: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", path, map[string]any{"keep_days": 3650}).want(t, 200, "a number of days")
+
 		attention := func() string { return string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw) }
 		if strings.Contains(attention(), "call_records_not_written") {
 			t.Error("Admin home names an output that works")
@@ -103,12 +115,12 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		if !strings.Contains(log, `"keep_days":3650`) {
 			t.Errorf("the audit log does not say how long the files are kept: %s", log)
 		}
-		if strings.Count(log, `"call_records.settings_updated"`) != 1 || strings.Count(log, `"call_records.resent"`) != 1 {
+		if strings.Count(log, `"call_records.settings_updated"`) != 3 || strings.Count(log, `"call_records.resent"`) != 1 {
 			t.Errorf("audit log: %s", log)
 		}
 		owner.do("PATCH", path, map[string]any{"mode": "socket", "host": "127.0.0.1", "port": port, "tls": false}).want(t, 200, "another target")
 		if log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw); strings.Count(log, `"call_records.target_changed"`) != 1 ||
-			strings.Count(log, `"call_records.settings_updated"`) != 1 {
+			strings.Count(log, `"call_records.settings_updated"`) != 3 {
 			t.Errorf("audit log after a change of the target: %s", log)
 		}
 	})

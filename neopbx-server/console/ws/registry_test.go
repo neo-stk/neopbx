@@ -154,6 +154,33 @@ func TestOriginPolicy(t *testing.T) {
 	}
 }
 
+// On a server browsers reach over https the page at http://<host> is another
+// one. An https page always passes: behind a proxy the request may look like
+// plain http.
+func TestOriginPolicyOfAnHTTPSServer(t *testing.T) {
+	over := func(yes bool) func(*http.Request, string) bool {
+		return func(*http.Request, string) bool { return yes }
+	}
+	for name, c := range map[string]struct {
+		url         string
+		p           OriginPolicy
+		http, https bool
+	}{
+		"TLS at the server":     {"https://pbx.example.com/ws/live", OriginPolicy{}, false, true},
+		"TLS at a proxy":        {"http://pbx.example.com/ws/live", OriginPolicy{HTTPS: over(true)}, false, true},
+		"plain http":            {"http://pbx.example.com/ws/live", OriginPolicy{HTTPS: over(false)}, true, true},
+		"plain http in Allowed": {"https://pbx.example.com/ws/live", OriginPolicy{Allowed: []string{"http://pbx.example.com"}}, true, true},
+	} {
+		for origin, want := range map[string]bool{"http://pbx.example.com": c.http, "https://pbx.example.com": c.https} {
+			r := httptest.NewRequest("GET", c.url, nil)
+			r.Header.Set("Origin", origin)
+			if got, _ := c.p.Allow(r); got != want {
+				t.Errorf("%s, origin %s: %v, want %v", name, origin, got, want)
+			}
+		}
+	}
+}
+
 func TestAPersonsOldestSocketOfAKindIsClosedOverTheLimit(t *testing.T) {
 	reg := New(Options{Subject: func(r *http.Request) string { return "ada" }})
 	reg.Handle("/ws/echo", echo)

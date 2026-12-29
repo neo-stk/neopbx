@@ -107,17 +107,17 @@ func (e *Engine) keptReached(deviceID string) {
 }
 
 // allKeptReached is keptReached for every kept app, after Asterisk's list of
-// contacts came.
+// contacts came or failed.
 func (e *Engine) allKeptReached() {
 	for id := range e.kept {
 		e.keptReached(id)
 	}
 }
 
-// refused reports whether Asterisk refuses to dial a device, or may, since its
-// list of contacts is not there yet.
+// refused reports whether Asterisk refuses to dial a device, or may: its list of
+// contacts is not there yet, or failed and no event told of the device since (#3377).
 func (e *Engine) refused(resource string) bool {
-	return e.contacts.Refused(resource) || e.cfg.ListsContacts && !e.contacts.Listed()
+	return e.contacts.Refused(resource) || e.cfg.ListsContacts && (!e.contacts.Listed() || e.contacts.Unsure(resource))
 }
 
 // deferIfKept keeps a dial to an app that is not back from the server's restart

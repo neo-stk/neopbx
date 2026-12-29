@@ -25,6 +25,8 @@ type Hello struct {
 	Host       string `json:"host"`
 	Arch       string `json:"arch"`
 	LANAddress string `json:"lan_address"`
+	// Can is what the gateway knows beyond the first version (CanLine).
+	Can []string `json:"can,omitempty"`
 }
 
 // Settings are the gateway's settings, set in the console and pushed over
@@ -105,8 +107,7 @@ func (s Settings) Validate() error {
 	return nil
 }
 
-// ParsePortRange reads "20000-20999": an even first port and room for at
-// least two calls (each media session takes two ports).
+// ParsePortRange reads "20000-20999": at least four ports.
 func ParsePortRange(s string) (lo, hi int, err error) {
 	a, b, ok := strings.Cut(strings.TrimSpace(s), "-")
 	if !ok {
@@ -120,6 +121,14 @@ func ParsePortRange(s string) (lo, hi int, err error) {
 	return lo, hi, nil
 }
 
+// RoomForTwoCalls reports whether the audio ports, empty for the default,
+// have room for two calls: each takes an even port and the next one. A
+// gateway also runs with a range saved before that has room for one.
+func (s Settings) RoomForTwoCalls() bool {
+	lo, hi, err := ParsePortRange(s.WithDefaults().MediaPorts)
+	return err == nil && hi-(lo+lo%2) >= 3
+}
+
 // Welcome is the server's answer to a good Hello, and the body of a
 // config frame later.
 type Welcome struct {
@@ -130,6 +139,11 @@ type Welcome struct {
 	// hex, current and newer; the gateway saves them (docs/sbc.md, "Trust
 	// in the server").
 	Pins []string `json:"pins"`
+	// Line is the site's own emergency line, nil without one.
+	Line *EmergencyLine `json:"emergency_line,omitempty"`
+	// KeepLine says that the server could not read the line now: the gateway keeps
+	// the one it has.
+	KeepLine bool `json:"keep_emergency_line,omitempty"`
 }
 
 // Stats is what a gateway reports every 30 seconds.

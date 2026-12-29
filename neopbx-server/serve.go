@@ -322,23 +322,18 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// The clock check's settings; SIGHUP gives it the saved ones again
 	clockConfig := func(c *config.Config) timesync.Config {
 		return timesync.Config{
-			Servers: c.NTPServers, Interval: time.Hour,
-			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond, TrustOSNTP: true,
+			Servers: c.NTPServers,
+			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond,
 			OnStatus: func(st timesync.Status) {
-				mc.Clock().Checked(st.State(), st.OffsetMS)
+				mc.Clock().Checked(st)
 				bus.Publish(events.Event{Type: eventlog.ClockChecked, Payload: st})
 			},
 		}
 	}
 	var clockCheck *timesync.Service
 	if cfg.TimeSync {
-		clock := timesync.NewService(clockConfig(cfg))
-		clockCheck = clock
-		registry.Add("clock check", func(ctx context.Context) {
-			clock.Start(ctx)
-			<-ctx.Done()
-			clock.Stop()
-		})
+		clockCheck = timesync.NewService(clockConfig(cfg))
+		registry.Add("clock check", clockCheck.Run)
 	}
 
 	// The prompt catalogue is in the binary; the media folder holds the
@@ -410,7 +405,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("WARN: pdftoppm and pdfinfo (poppler-utils) are not installed: PDF files cannot be sent as faxes, images still can")
 	}
 	faxes := fax.New(fax.Options{DB: db, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db), SpoolDir: cfg.AsteriskSpoolDir, I18n: bundle, Bus: bus,
-		Zone: cfg.TimeZone, DefaultLanguage: bundle.Default, Rasterizer: renderer, MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
+		DefaultLanguage: bundle.Default, Rasterizer: renderer, MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 	if err := faxes.Reload(ctx); err != nil {
 		log.Printf("WARN: fax: %v", err)
 	}
@@ -556,7 +551,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	if failover.IsStandby(saved) {
 		siteSecret = ""
 	}
-	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices)
+	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices, calls, feats.onsite.Tell)
 	defer siteSrv.close()
 	certManager.SetChanged(func() {
 		if link != nil {
@@ -800,6 +795,6 @@ func standbyLeavesAsteriskOff(saved map[string]string, cfg *config.Config) bool 
 	if !failover.IsStandby(saved) || !cfg.Asterisk {
 		return false
 	}
-	cfg.Asterisk = false
+	cfg.Asterisk, cfg.AsteriskWaits = false, true
 	return true
 }

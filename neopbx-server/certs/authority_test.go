@@ -29,7 +29,7 @@ func trusts(authorities []*x509.Certificate, b *Bundle, host string, at time.Tim
 }
 
 func TestTheOwnAuthoritySignsServerCertificatesAlone(t *testing.T) {
-	s, now := NewStore(t.TempDir()), time.Now()
+	s, now := NewStore(t.TempDir()), time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 	b, err := s.SelfSigned("pbx.example.com", now)
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestTheOwnAuthoritySignsServerCertificatesAlone(t *testing.T) {
 }
 
 func TestPhonesHoldTheNextAuthorityBeforeItSigns(t *testing.T) {
-	s, start := NewStore(t.TempDir()), time.Now()
+	s, start := NewStore(t.TempDir()), time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 	have := func(at time.Time) []*x509.Certificate {
 		t.Helper()
 		list, err := s.authorities(at)
@@ -212,4 +212,14 @@ func TestTrustNamesWhatChecksTheCertificateInUse(t *testing.T) {
 			t.Errorf("%d authorities", len(got.Authorities))
 		}
 	})
+}
+
+// An authority ends before the clocks of old phones do in 2038, as long as
+// that leaves it time before the next one is due.
+func TestAnAuthorityEndsBeforeTheClocksOfOldPhones(t *testing.T) {
+	for made, end := range map[int]int{2026: 2036, 2029: 2037, 2034: 2037, 2036: 2046, 2039: 2049} {
+		if got := authorityEnd(time.Date(made, 6, 1, 0, 0, 0, 0, time.UTC)).Year(); got != end {
+			t.Errorf("one made in %d ends in %d, want %d", made, got, end)
+		}
+	}
 }

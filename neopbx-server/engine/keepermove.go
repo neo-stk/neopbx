@@ -271,7 +271,7 @@ func (c *Call) originateDeferred(d deferredDial) {
 		return
 	}
 	var err error
-	if d.kept && c.e.contacts.Refused(d.l.Device.Resource()) {
+	if d.kept && c.e.refused(d.l.Device.Resource()) {
 		// Asterisk would refuse it with two errors in its log (#255)
 		err = ErrNotRegistered
 	} else {

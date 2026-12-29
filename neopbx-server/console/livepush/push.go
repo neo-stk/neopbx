@@ -227,7 +227,7 @@ func (c *client) set(g *access.Grants, extension string) {
 
 // queue keeps the newest message per key until the next flush.
 func (c *client) queue(m *live.Message) {
-	if m.Audience.OwnOnly && c.impersonating {
+	if c.impersonating && (m.Audience.OwnOnly || live.OfMessages(m.Type)) {
 		return
 	}
 	g, ext := c.who()

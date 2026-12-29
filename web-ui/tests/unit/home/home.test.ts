@@ -556,6 +556,30 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'standby_takeover_unfinished',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { since: '2026-12-22T01:30:00.000Z', error: 'the disk is full' }
+			},
+			title: 'The takeover is not finished',
+			detail: `The hook script moved the address to this server on ${formatDateTime('2026-12-22T01:30:00.000Z')}. This server goes on by itself until it has taken over, so the old server must not run beside it. If you moved the address back, turn off "Take over by itself". the disk is full`,
+			action: 'Open standby settings'
+		},
+		{
+			item: {
+				kind: 'malware_check_failing',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/messaging',
+				details: { since: '2026-12-22T01:30:00.000Z', error: 'connection refused' }
+			},
+			title: 'Chat files cannot be checked for malware',
+			detail: `Every file sent in a chat has been refused since ${formatDateTime('2026-12-22T01:30:00.000Z')}. connection refused`,
+			action: 'Open Chat settings'
+		},
+		{
+			item: {
 				kind: 'voicemail_wrong_pins',
 				severity: 'warning',
 				count: 1,
@@ -814,6 +838,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, and 144 reaches nobody.',
 			action: 'Open emergency calls'
+		},
+		{
+			item: {
+				kind: 'site_own_line',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/sites/3',
+				details: { site: 'Potsdam warehouse', line_state: 'refused' }
+			},
+			title: 'The emergency line of Potsdam warehouse does not work',
+			detail:
+				'The device refuses the user name or password. If the site loses the connection to the server, emergency calls may not go out.',
+			action: 'Open'
 		},
 		{
 			item: {

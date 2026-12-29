@@ -61,7 +61,7 @@ var secretWords = []string{"password", "secret", "token", "code", "hash", "key",
 
 // Redact replaces the values of details whose name says they hold a
 // secret with "[redacted]", in nested objects too. Codecs are audio
-// formats, no codes.
+// formats, no codes, and everybody dials a dial_code.
 func Redact(details map[string]any) map[string]any {
 	if details == nil {
 		return nil
@@ -71,7 +71,7 @@ func Redact(details map[string]any) map[string]any {
 		lower := strings.ToLower(k)
 		secret := false
 		for _, w := range secretWords {
-			if lower != "codecs" && strings.Contains(lower, w) {
+			if lower != "codecs" && lower != "dial_code" && strings.Contains(lower, w) {
 				secret = true
 				break
 			}

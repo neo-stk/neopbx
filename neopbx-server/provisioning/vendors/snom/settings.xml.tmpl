@@ -60,6 +60,9 @@
          registrar are ignored (answer_after_policy, filter_registrar) -->
     <answer_after_policy perm="R">not_busy</answer_after_policy>
     <filter_registrar perm="R">on</filter_registrar>
+    <!-- What the phone's do not disturb button dials (dnd_on_code, dnd_off_code) -->
+    <dnd_on_code perm="R">{{x .DNDOn}}</dnd_on_code>
+    <dnd_off_code perm="R">{{x .DNDOff}}</dnd_off_code>
 {{- range .Accounts}}
     <!-- Identity {{.N}}: user_outbound carries the transport, codecs in order of preference -->
     <user_active idx="{{.N}}" perm="R">on</user_active>

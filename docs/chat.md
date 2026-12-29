@@ -26,7 +26,8 @@ Team conversations are private: no permission lets anyone else read them, not ev
 the server. People chat with the accounts of the departments in their reach: their own
 departments, the ones `presence.view` reaches, and in single-company mode the published ones. In
 multi-company mode no conversation joins two companies; a system role belongs to the host and
-counts for none.
+counts for none. A scoped API token reaches its person's conversations only when its permissions
+name `chat.view` or `chat.edit` ([accounts.md](accounts.md#api-tokens)).
 
 A group's owner renames it, adds and removes people, makes members admins and hands the group on
 (the old owner becomes an admin). An admin adds people and removes members. Everyone may leave; an
@@ -59,9 +60,13 @@ is `chat.max_file_bytes` (25 MB by default, at most 100 MB); the server reads no
 than that limit, after it checked who sends it.
 
 With `chat.clamd_address` set (`host:port` or a socket path), every upload goes to clamd's
-`INSTREAM` first; malware is refused (`chat_file_infected`, audit `chat.file_refused`) and a file
-clamd cannot check is refused too (`chat_scan_failed`). The `chat.Scanner` interface is the seam
-for another scanner.
+`INSTREAM` first, once clamd answered a `PING` there. Setting the address needs `server.config`
+besides `chat.edit`. An address no clamd has, such as a link-local one, does not count. Malware is
+refused (`chat_file_infected`, audit `chat.file_refused`) and a file clamd cannot check is refused
+too (`chat_scan_failed`). The server tries the check with a short text at its start, every five
+minutes, after an upload it could not check and when the settings are saved. While it fails, Admin home
+says since when to whoever has `chat.edit`, and why to whoever has `server.config` too. The
+`chat.Scanner` interface is the seam for another scanner.
 
 A website visitor of the live chat uploads files through the widget with the same checks for a
 stricter list of kinds (`UploadWeb` with `VisitorFiles`: no `.doc`, `.xls`, `.ppt` or `.log`,
@@ -93,6 +98,16 @@ the open lists, stays readable for its assignee and the supervisors, can be open
 person's next message starts a new conversation. Closing can mail the transcript to an address in
 the language of the request. `chat.close_after_days` closes conversations without a message for
 that long (CHAT-20).
+
+Whoever took a conversation holds it while they have `chat.view` or `chat.edit` in its department.
+Without either (another role, another department or company, a disabled account) they neither read
+nor answer it from then on, also a closed one, and get no message of it. The chat's upkeep lets an open one
+wait at its destination again, as soon as somebody's role, membership or account is changed and
+otherwise within a minute, with the line that the server sent it back
+and an audit entry `chat.conversation_transferred` (`reason: assignee_without_permission`). The
+supervisors of the department see it throughout. When nobody can be offered it there, as at the
+extension of the agent it leaves, they get a push. Somebody who gets the permission back reads
+their closed conversations again.
 
 Supervisors (`chat.edit` in the department) read, take, hand on, close, reopen and delete every
 external conversation of the department, and change its quick replies (CHAT-07), SMS numbers and

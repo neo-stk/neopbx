@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -266,6 +267,155 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.recordedDeletes, ['10']);
     expect(find.text('After hours support'), findsNothing);
+  });
+
+  // Office hours, rebound and places of an exception, as the console has them (#2681)
+  ForwardException exception(
+    String name, {
+    ForwardHours hours = const ForwardHours(days: [], from: '', to: '', when: '', skipHolidays: false),
+    ForwardTarget destination = const ForwardTarget(kind: 'my_mobile', id: ''),
+    bool rebound = false,
+  }) => ForwardException(
+    id: '10',
+    extensionId: '200',
+    position: 1,
+    name: name,
+    callerPattern: '',
+    did: '',
+    hours: hours,
+    destination: destination,
+    rebound: rebound,
+    createdAt: '',
+    updatedAt: '',
+  );
+  const places = [
+    PlaceChoice(kind: 'queue', id: '3', number: '603', name: 'Support'),
+    PlaceChoice(kind: 'queue', id: '4', number: '604', name: 'Sales'),
+    PlaceChoice(kind: 'fax', id: '5', number: '', name: 'Invoices'),
+  ];
+  FakeForwardingRepository withExceptions(List<ForwardException> exceptions, {bool hasOfficeHours = true}) =>
+      FakeForwardingRepository(
+        initial: FakeForwardingRepository.defaultSnapshot(
+          exceptions: exceptions,
+          places: places,
+          hasOfficeHours: hasOfficeHours,
+        ),
+      );
+  Future<void> tap(WidgetTester tester, Finder what) async {
+    await tester.ensureVisible(what);
+    await tester.pumpAndSettle();
+    await tester.tap(what);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an exception says its office hours, its place and that it rings here again', (tester) async {
+    final repo = withExceptions([
+      exception(
+        'Closed',
+        hours: const ForwardHours(days: [], from: '', to: '', when: 'out_of_office', skipHolidays: false),
+        destination: const ForwardTarget(kind: 'queue', id: '3'),
+        rebound: true,
+      ),
+      exception(
+        'Weekend',
+        hours: const ForwardHours(days: [6, 7], from: '', to: '', when: '', skipHolidays: true),
+        destination: const ForwardTarget(kind: 'fax', id: '5'),
+      ),
+      exception(
+        'Hidden',
+        destination: const ForwardTarget(kind: 'ivr_menu', id: '9'),
+      ),
+      exception(
+        'Later',
+        destination: const ForwardTarget(kind: 'conference_room', id: '9'),
+      ),
+    ]);
+    await _openForwarding(tester, repo: repo);
+    for (final line in [
+      'All callers, Outside office hours, Queue 603 Support, Ring here again when nobody answers there',
+      'All callers, Weekend, Not on holidays, Fax box Invoices',
+      'All callers, Menu',
+      'All callers, A destination you cannot see',
+    ]) {
+      expect(find.text(line), findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(find.text(line)).didExceedMaxLines, isFalse, reason: 'cut off');
+    }
+  });
+
+  testWidgets('saving an exception keeps its office hours, its place and the ringing here again', (tester) async {
+    // The department's office hours are gone, and the place is one the person cannot see
+    final repo = withExceptions([
+      exception(
+        'Closed',
+        hours: const ForwardHours(days: [], from: '', to: '', when: 'holiday', skipHolidays: false),
+        destination: const ForwardTarget(kind: 'conference_room', id: '9'),
+        rebound: true,
+      ),
+    ], hasOfficeHours: false);
+    await _openForwarding(tester, repo: repo);
+    await tap(tester, find.text('Closed'));
+    // Looked at and left as it is
+    await tap(tester, find.text('Send the calls to').last);
+    await tap(tester, find.text('Done'));
+    await tap(tester, find.text('Save exception'));
+    final sent = repo.recordedExceptionUpdates.single.$2;
+    expect(sent.hours!.toJson(), {'days': <int>[], 'from': '', 'to': '', 'when': 'holiday'});
+    expect(sent.destination!.toJson(), {'kind': 'conference_room', 'id': '9'});
+    expect(sent.rebound, isTrue);
+  });
+
+  testWidgets('an exception follows the office hours, goes to a queue and rings here again', (tester) async {
+    final repo = withExceptions([exception('Calls')]);
+    await _openForwarding(tester, repo: repo);
+    await tap(tester, find.text('Calls'));
+    expect(find.byKey(const Key('exception-from-field')), findsOneWidget);
+    expect(tester.getCenter(find.text('Tuesday')).dy, tester.getCenter(find.text('Monday')).dy);
+    await tap(tester, find.text('During office hours'));
+    expect(find.byKey(const Key('exception-from-field')), findsNothing);
+    await tap(tester, find.text('Send the calls to').last);
+    expect(find.text('Ring group'), findsNothing, reason: 'there is none');
+    await tap(tester, find.text('Queue'));
+    await tap(tester, find.text('Done'));
+    expect(find.text('Pick a destination'), findsOneWidget, reason: 'no queue picked yet');
+    await tap(tester, find.text('Sales'));
+    await tap(tester, find.text('Done'));
+    expect(find.text('Queue 604 Sales'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('exception-rebound')));
+    await tap(tester, find.text('Save exception'));
+    var sent = repo.recordedExceptionUpdates.last.$2;
+    expect(sent.hours!.toJson(), {'days': <int>[], 'from': '', 'to': '', 'when': 'office_hours'});
+    expect(sent.destination!.toJson(), {'kind': 'queue', 'id': '4'});
+    expect(sent.rebound, isTrue);
+
+    // And back to days and times
+    await tap(tester, find.text('Calls'));
+    await tap(tester, find.text('On days and at times'));
+    await tap(tester, find.byKey(const Key('exception-skip-holidays')));
+    await tap(tester, find.byKey(const Key('exception-rebound')));
+    await tap(tester, find.text('Save exception'));
+    sent = repo.recordedExceptionUpdates.last.$2;
+    expect(sent.hours!.toJson(), {'days': <int>[], 'from': '', 'to': '', 'when': '', 'skip_holidays': true});
+    expect(sent.rebound, isFalse);
+  });
+
+  testWidgets('the status follows the office hours where the department has some', (tester) async {
+    await _openForwarding(tester);
+    expect(find.text('Change the status with the office hours'), findsNothing);
+
+    final repo = withExceptions(const []);
+    await _openForwarding(tester, repo: repo);
+    await tap(tester, find.text('Change the status with the office hours'));
+    await tap(
+      tester,
+      find.descendant(of: find.byKey(const ValueKey('office-hours-Outside office hours')), matching: find.text('Away')),
+    );
+    await tap(tester, find.text('Save forwarding'));
+    expect(repo.recordedUpdates.single.officeHours!.toJson(), {
+      'enabled': true,
+      'open': 'available',
+      'closed': 'away',
+      'break': 'away',
+    });
   });
 
   testWidgets('handles load error with retry, no extension and permission denied states', (tester) async {

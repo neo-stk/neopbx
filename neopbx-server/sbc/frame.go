@@ -37,6 +37,9 @@ const (
 	// WebSocket only: why this end closes the tunnel, as text. QUIC says it
 	// itself.
 	FrameEnd byte = 15
+	// both: JSON LineMessage, the site's own emergency line. An end from before
+	// it ignores the frame.
+	FrameLine byte = 16
 )
 
 // MaxFrame is the largest frame body: 24 bits of length.

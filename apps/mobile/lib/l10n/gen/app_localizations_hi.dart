@@ -161,6 +161,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEmergencyTitle => 'आपातकालीन कॉल';
 
   @override
+  String get callEmergencyUsePhone => 'आपातकालीन कॉल अभी नहीं गई है। हो सके तो दूसरा फ़ोन इस्तेमाल करें।';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'कनेक्शन का इंतज़ार, $seconds सेकंड बाकी';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'किसी दूसरे डिवाइस पर उठाई गई।';
 
   @override
@@ -3067,6 +3075,12 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'कार्य समय के साथ स्थिति बदलें';
+
+  @override
+  String get forwardingFollowHoursHint => 'हाथ से चुनी गई स्थिति कार्य समय के अगले बदलाव तक रहती है।';
+
+  @override
   String get forwardingFrom => 'से';
 
   @override
@@ -3137,6 +3151,12 @@ class AppLocalizationsHi extends AppLocalizations {
       'आपके खाते का कोई एक्सटेंशन नहीं है, इसलिए कोई स्थिति या अग्रेषण नहीं है। किसी व्यवस्थापक से एक माँगें।';
 
   @override
+  String get forwardingOfficeHoursTitle => 'कार्य समय';
+
+  @override
+  String get forwardingPickPlace => 'गंतव्य चुनें';
+
+  @override
   String get forwardingPush => 'आने वाली कॉल की सूचना ऐप को दें';
 
   @override
@@ -3154,6 +3174,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'मेरी कतारों से लॉग आउट करें';
+
+  @override
+  String get forwardingRebound => 'वहाँ कोई न उठाए तो यहाँ फिर घंटी बजाएँ';
 
   @override
   String get forwardingRingDevices => 'मेरे डिवाइस पर घंटी बजाएँ';
@@ -3200,6 +3223,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get forwardingSendTo => 'कॉल यहाँ भेजें';
 
   @override
+  String get forwardingSkipHolidays => 'छुट्टियों पर नहीं';
+
+  @override
   String get forwardingStatusCustom1 => 'दोपहर का भोजन';
 
   @override
@@ -3209,15 +3235,24 @@ class AppLocalizationsHi extends AppLocalizations {
   String get forwardingTargetBusy => 'व्यस्त टोन';
 
   @override
+  String get forwardingTargetCallFlow => 'कॉल फ़्लो';
+
+  @override
   String get forwardingTargetExtension => 'दूसरा एक्सटेंशन';
 
   @override
   String get forwardingTargetExternal => 'बाहरी नंबर';
 
   @override
+  String get forwardingTargetFax => 'फ़ैक्स बॉक्स';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status के एक नियम में एक्सटेंशन या नंबर नहीं है।';
   }
+
+  @override
+  String get forwardingTargetMenu => 'मेनू';
 
   @override
   String get forwardingTargetMissing => 'एक एक्सटेंशन चुनें या नंबर लिखें।';
@@ -3227,6 +3262,15 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'कहीं नहीं, कॉल समाप्त करें';
+
+  @override
+  String get forwardingTargetQueue => 'कतार';
+
+  @override
+  String get forwardingTargetRingGroup => 'रिंग समूह';
+
+  @override
+  String get forwardingTargetUnknown => 'ऐसा गंतव्य जिसे आप नहीं देख सकते';
 
   @override
   String get forwardingTargetVoicemail => 'वॉइसमेल';
@@ -3240,16 +3284,31 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'विराम के दौरान';
+
+  @override
   String get forwardingWhenBusy => 'व्यस्त होने पर';
 
   @override
   String get forwardingWhenBusyHint => 'जब आप और कॉल नहीं लेते या कोई कॉल अस्वीकार करते हैं।';
 
   @override
+  String get forwardingWhenClosed => 'कार्य समय के बाहर';
+
+  @override
+  String get forwardingWhenHoliday => 'छुट्टियों में';
+
+  @override
   String get forwardingWhenNoAnswer => 'जब कोई उत्तर न दे';
 
   @override
   String get forwardingWhenNoAnswerHint => 'घंटी के समय के बाद, या तुरंत जब कोई डिवाइस न बजे।';
+
+  @override
+  String get forwardingWhenOpen => 'कार्य समय के दौरान';
+
+  @override
+  String get forwardingWhenTimes => 'तय दिनों और समय पर';
 
   @override
   String get forwardingWhenUnregistered => 'जब कोई डिवाइस ऑनलाइन न हो';

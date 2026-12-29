@@ -5,6 +5,7 @@
   the name. A row opens the person; its second button calls them.
 -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import { formatClock, formatNumber, formatPhone, formatTime } from '#lib/i18n/format.ts';
 	import type { QueueMissedCall } from '#lib/api/queues.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -29,7 +30,8 @@
 	import { dayWord } from './when.ts';
 
 	type Filter = 'all' | 'missed' | 'queues' | 'recorded';
-	let filter = $state<Filter>('all');
+	/** The notification of a missed call opens the missed ones (?show=missed) */
+	let filter = $state<Filter>(page.url?.searchParams.get('show') === 'missed' ? 'missed' : 'all');
 	/** The follow-up entry whose actions show */
 	let openCall = $state('');
 

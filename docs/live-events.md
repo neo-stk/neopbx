@@ -42,7 +42,8 @@ multi-company mode): the allow list, the session (signed out, ended, idle), the 
 status and the start or end of "sign in as". The check reads the session without ending it, so
 the browser's next request still learns why it ended (idle, expired). A check that fails closes the socket with 1008 and
 the reason `session ended`. The same check reloads the account's permissions and extension, so a
-changed role changes what the socket gets from then on. The browser ignores what it sends.
+changed role changes what the socket gets from then on. While an admin is signed in as somebody, the socket
+gets no `chat.message`, `chat.conversation`, `chat.read`, `chat.typing` or `voicemail.*`. The browser ignores what it sends.
 
 ## Frames
 

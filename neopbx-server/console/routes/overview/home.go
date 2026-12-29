@@ -51,8 +51,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
@@ -319,6 +321,10 @@ const (
 	// their emergency calls take the server's lines, which may not reach
 	// that country's emergency services. Details site names the first.
 	AttentionSiteEmergencyLine = "site_emergency_line"
+	// AttentionSiteOwnLine: sites whose own emergency line did not answer its
+	// gateway's last check, or refused its account (#2868). Details site and
+	// line_state ("silent", "refused") are the first's.
+	AttentionSiteOwnLine = "site_own_line"
 	// AttentionLiveChatFull: live chat widgets that took no new chats for
 	// LiveChatFullFor or longer (#1069).
 	AttentionLiveChatFull = "live_chat_widget_full"
@@ -382,6 +388,14 @@ const (
 	// check the active server's backup at its last sync (#2815). Details
 	// error, and backup_created_at of the newest backup it checked.
 	AttentionStandbySyncFailed = "standby_sync_failed"
+	// AttentionTakeoverUnfinished: the hook of an automatic takeover moved the
+	// address to this standby server, which has not taken over yet and goes on
+	// by itself. Details since, and error of the last try.
+	AttentionTakeoverUnfinished = "standby_takeover_unfinished"
+	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
+	// check, so every file is refused (chat.ReadScanFailure). Details since,
+	// and error with server.config.
+	AttentionMalwareCheckFailing = "malware_check_failing"
 	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
 	// several times without the right PIN in between, so somebody keeps
 	// trying PINs.
@@ -964,6 +978,14 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 	}
+	if g.Has("trunk.view") {
+		if item, ok, err := h.siteOwnLineAttention(ctx, g.Scope("trunk.view")); err != nil {
+			routeutil.Internal(w, r, "home own lines of the sites", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
 
 	// 4. Numbers / DIDs (number.view)
 	didStepDone := false
@@ -1212,6 +1234,21 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		// and the malware check of its files
+		failure, err := chat.ReadScanFailure(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home malware check", err)
+			return
+		}
+		if failure != nil {
+			item := AttentionItem{Kind: AttentionMalwareCheckFailing, Severity: SeverityWarning, Count: 1, Href: "/admin/messaging",
+				Details: map[string]string{"since": httpx.ISOTime(failure.Since)}}
+			// It can name the server clamd runs on
+			if g.HasSystem("server.config") {
+				item.Details["error"] = failure.Error
+			}
+			attention = append(attention, item)
+		}
 	}
 	// Recordings that could not be deleted (recording.delete)
 	if scope := g.Scope("recording.delete"); !scope.None() {
@@ -1231,11 +1268,24 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if sync.SyncError != "" {
-			details := map[string]string{"error": strings.TrimPrefix(sync.SyncError, "failover: ")}
+			why := strings.TrimPrefix(sync.SyncError, "failover: ")
+			if sync.Dropped != "" {
+				// First, as there is nothing to take over with
+				why = sync.Dropped + "; " + why
+			}
+			details := map[string]string{"error": why}
 			if !sync.BackupCreatedAt.IsZero() {
 				details["backup_created_at"] = httpx.ISOTime(sync.BackupCreatedAt)
 			}
 			attention = append(attention, AttentionItem{Kind: AttentionStandbySyncFailed, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/settings/backup#system-standby", Details: details})
+		}
+		if a := sync.Attempts; a.Hook != "" {
+			details := map[string]string{"since": httpx.ISOTime(a.Moved)}
+			if a.Error != "" {
+				details["error"] = a.Error
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionTakeoverUnfinished, Severity: SeverityCritical, Count: 1,
 				Href: "/admin/settings/backup#system-standby", Details: details})
 		}
 		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
@@ -1535,16 +1585,16 @@ func severityRank(s string) int {
 
 func kindRank(kind string) int {
 	switch kind {
-	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
+	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords, AttentionMalwareCheckFailing:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionCertificateWaits, AttentionMakerAuthority, AttentionPhoneRefused, AttentionPhoneCertificateEnded:
 		return 5
@@ -3023,6 +3073,33 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
 		Href: "/admin/lines/dial-codes", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
+}
+
+// siteOwnLineAttention names the sites in the scope whose own emergency line does
+// not work, as their gateway found.
+func (h *homeHandlers) siteOwnLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	if h.d.Sites == nil {
+		return AttentionItem{}, false, nil
+	}
+	all, err := sites.List(ctx, h.d.Store, scope)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var item AttentionItem
+	for _, s := range all {
+		if s.EmergencyLine == nil || !s.Enabled {
+			continue
+		}
+		st := h.d.Sites.LineStatus(s.ID)
+		if st.State != sbc.LineSilent && st.State != sbc.LineRefused {
+			continue
+		}
+		if item.Count++; item.Count == 1 {
+			item = AttentionItem{Kind: AttentionSiteOwnLine, Severity: SeverityWarning, Count: 1, Href: "/admin/lines/sites/" + idText(s.ID),
+				Details: map[string]string{"site": s.Name, "line_state": st.State}}
+		}
+	}
+	return item, item.Count > 0, nil
 }
 
 // siteLineAttention names the sites in the scope with their own country

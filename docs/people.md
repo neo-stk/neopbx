@@ -75,7 +75,9 @@ the voicemail box.
   and only the forwarding profile the page edits. Each part goes with the `updated_at` of the copy the page loaded in `If-Match` (account, extension,
   voicemail box): when another admin saved that part meanwhile, the server refuses with 412
   `changed_meanwhile`, the page loads the person again, names the fields the other admin changed
-  and keeps this admin's edits of the other fields for a second Save.
+  and keeps this admin's edits of the other fields for a second Save. The page also loads itself again
+  while somebody types, for example when a device is switched off: a field both changed then stays on
+  the copy it was typed on, so its Save is refused the same way.
   When the server refuses one, the page names it, the parts that saved stay saved, and the next
   Save sends only what is still unsaved.
 - Devices: their state, Add device, Show password, New password, switch off, delete (device.edit).

@@ -29,7 +29,7 @@ func (h *handlers) registerControl() {
 	d.Router.Post("/api/calls/{id}/resume", h.resume, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/transfer", h.transfer, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/merge", h.merge, d.RequireAuth)
-	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Post("/api/calls/{id}/add/cancel", h.cancelAdd, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/fax", h.takeAsFax, d.RequireAuth)
 	d.Router.Get("/api/calling/call-handling", h.getCallHandling, d.RequirePermission("server.config"))
@@ -211,6 +211,9 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 				return
 			}
 		}
+	}
+	if in.Number != "" && routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(x.ID), idText(x.DepartmentID), in.Number) {
+		return
 	}
 	if err := step(call.ID, idText(x.ID), opts...); err != nil {
 		controlFailed(w, r, err)

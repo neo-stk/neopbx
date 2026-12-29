@@ -223,7 +223,7 @@ Without it, every phone system behind the proxy shares one source.
 | Wakes from one source address | 60 a second, burst 240 | `NEOPBX_RELAY_SOURCE_WAKES_PER_SECOND` |
 | Wakes of one server id | 30 a second, burst 120 | `NEOPBX_RELAY_SERVER_WAKES_PER_SECOND` |
 | Registrations from one source address | 60 an hour, burst 5 | `NEOPBX_RELAY_SOURCE_REGISTRATIONS_PER_HOUR` |
-| Registrations of the whole relay | 1 a second, burst 60 | fixed |
+| Registrations of the whole relay | 20 a second, burst 3600 | fixed |
 | Deliveries in progress | 128, of which chat, voicemail and fax may use 96 | fixed |
 
 A wake is admitted only when its source, its server id and the whole relay all have room. The
@@ -236,7 +236,9 @@ When the whole relay's bucket falls below half, the relay is short and sheds loa
 admits only calls, and only from networks whose use over the last few seconds is below an equal
 share of half the relay's rate. A network is an IPv4 /24 or an IPv6 /48. The other half refills
 the bucket, so a phone system that sends few wakes keeps getting through while others send as
-fast as they can. When the relay has room, anyone can use it.
+fast as they can. When the relay has room, anyone can use it. New registrations share their budget
+in the same way, counted over the last minute. Below a quarter of it, the networks of one IPv6 /32
+have one share together.
 
 A wake that the provider refuses or reports gone costs its source and server four more wakes.
 The relay's memory stays bounded whatever is sent: it keeps at most 16384 sources, server ids

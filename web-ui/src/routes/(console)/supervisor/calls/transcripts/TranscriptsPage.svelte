@@ -16,6 +16,7 @@
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { searchable, searchViewFromParams, searchViewSearch, type SearchView } from '#lib/speech/speech.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
@@ -146,13 +147,16 @@
 		<h2 id="transcripts-title" class="sr-only">{t('speech.search_results')}</h2>
 		<Toolbar class="transcript-filters">
 			{#snippet search()}<SearchField label={t('speech.search_label')} bind:value={searchInput} />{/snippet}
-			<Select
-				class="source-filter"
-				aria-label={t('speech.col_source')}
-				options={sourceOptions}
-				value={view.source}
-				onchange={(e) => show({ ...view, source: e.currentTarget.value as SearchView['source'], page: 1 })}
-			/>
+			<!-- Only recordings are searched while an admin is signed in as somebody -->
+			{#if !session.impersonation}
+				<Select
+					class="source-filter"
+					aria-label={t('speech.col_source')}
+					options={sourceOptions}
+					value={view.source}
+					onchange={(e) => show({ ...view, source: e.currentTarget.value as SearchView['source'], page: 1 })}
+				/>
+			{/if}
 		</Toolbar>
 		{#if !loading && !loadError && searchable(view.q)}
 			<div class="list-count" aria-live="polite">

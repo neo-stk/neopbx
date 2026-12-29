@@ -37,6 +37,9 @@ describe('ports and ranges', () => {
 		expect(rangeOk('20000-20999')).toBe(true);
 		expect(rangeOk(' 20000 - 20003 ')).toBe(true);
 		expect(rangeOk('20000-20002')).toBe(false);
+		// A call takes an even port and the next one
+		expect(rangeOk('20001-20004')).toBe(false);
+		expect(rangeOk('20001-20005')).toBe(true);
 		expect(rangeOk('1000-2000')).toBe(false);
 		expect(rangeOk('20000-70000')).toBe(false);
 		expect(rangeOk('20000')).toBe(false);
@@ -69,6 +72,13 @@ describe('settingsErrors', () => {
 			provisioning_port: 'sites.port_off_invalid',
 			provisioning_http_port: 'sites.port_off_invalid'
 		});
+	});
+
+	test('a range saved with room for one call may stay, another one may not', () => {
+		const old = { ...good, media_ports: '20001-20004' };
+		expect(settingsErrors(old, '20001-20004')).toEqual({});
+		expect(settingsErrors(old, '20000-20999')).toEqual({ media_ports: 'sites.range_invalid' });
+		expect(settingsErrors(old)).toEqual({ media_ports: 'sites.range_invalid' });
 	});
 
 	test('two listeners on one port clash, a port that is off does not', () => {

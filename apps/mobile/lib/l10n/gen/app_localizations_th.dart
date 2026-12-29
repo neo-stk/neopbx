@@ -160,6 +160,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEmergencyTitle => 'การโทรฉุกเฉิน';
 
   @override
+  String get callEmergencyUsePhone => 'การโทรฉุกเฉินยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'กำลังรอการเชื่อมต่อ, เหลือ $seconds วิ';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'รับสายบนอุปกรณ์อื่นแล้ว';
 
   @override
@@ -3050,6 +3058,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'เปลี่ยนสถานะตามเวลาทำการ';
+
+  @override
+  String get forwardingFollowHoursHint => 'สถานะที่ตั้งเองมีผลจนกว่าเวลาทำการจะเปลี่ยนครั้งถัดไป';
+
+  @override
   String get forwardingFrom => 'ตั้งแต่';
 
   @override
@@ -3118,6 +3132,12 @@ class AppLocalizationsTh extends AppLocalizations {
       'บัญชีของคุณไม่มีเบอร์ภายใน จึงไม่มีสถานะหรือการโอนสาย ขอเบอร์ภายในจากผู้ดูแลระบบ';
 
   @override
+  String get forwardingOfficeHoursTitle => 'เวลาทำการ';
+
+  @override
+  String get forwardingPickPlace => 'เลือกปลายทาง';
+
+  @override
   String get forwardingPush => 'แจ้งแอปเมื่อมีสายเข้า';
 
   @override
@@ -3135,6 +3155,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'ลงชื่อออกจากคิวของฉัน';
+
+  @override
+  String get forwardingRebound => 'ให้ดังที่นี่อีกครั้งเมื่อไม่มีใครรับที่นั่น';
 
   @override
   String get forwardingRingDevices => 'ให้อุปกรณ์ของฉันดัง';
@@ -3181,6 +3204,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get forwardingSendTo => 'ส่งสายไปที่';
 
   @override
+  String get forwardingSkipHolidays => 'ยกเว้นวันหยุด';
+
+  @override
   String get forwardingStatusCustom1 => 'พักกลางวัน';
 
   @override
@@ -3190,15 +3216,24 @@ class AppLocalizationsTh extends AppLocalizations {
   String get forwardingTargetBusy => 'สัญญาณสายไม่ว่าง';
 
   @override
+  String get forwardingTargetCallFlow => 'โฟลว์การโทร';
+
+  @override
   String get forwardingTargetExtension => 'เบอร์ภายในอื่น';
 
   @override
   String get forwardingTargetExternal => 'หมายเลขภายนอก';
 
   @override
+  String get forwardingTargetFax => 'กล่องแฟกซ์';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'กฎหนึ่งของ $status ยังไม่มีเบอร์ภายในหรือหมายเลข';
   }
+
+  @override
+  String get forwardingTargetMenu => 'เมนู';
 
   @override
   String get forwardingTargetMissing => 'เลือกเบอร์ภายในหรือใส่หมายเลข';
@@ -3208,6 +3243,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'ไม่ส่งต่อ วางสาย';
+
+  @override
+  String get forwardingTargetQueue => 'คิว';
+
+  @override
+  String get forwardingTargetRingGroup => 'กลุ่มเรียกสาย';
+
+  @override
+  String get forwardingTargetUnknown => 'ปลายทางที่คุณดูไม่ได้';
 
   @override
   String get forwardingTargetVoicemail => 'ข้อความเสียง';
@@ -3221,16 +3265,31 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'ระหว่างพัก';
+
+  @override
   String get forwardingWhenBusy => 'เมื่อไม่ว่าง';
 
   @override
   String get forwardingWhenBusyHint => 'เมื่อคุณไม่รับสายเพิ่มหรือปฏิเสธสาย';
 
   @override
+  String get forwardingWhenClosed => 'นอกเวลาทำการ';
+
+  @override
+  String get forwardingWhenHoliday => 'ในวันหยุด';
+
+  @override
   String get forwardingWhenNoAnswer => 'เมื่อไม่มีผู้รับสาย';
 
   @override
   String get forwardingWhenNoAnswerHint => 'หลังเวลาเรียกเข้า หรือทันทีเมื่อไม่มีอุปกรณ์ใดดัง';
+
+  @override
+  String get forwardingWhenOpen => 'ระหว่างเวลาทำการ';
+
+  @override
+  String get forwardingWhenTimes => 'ตามวันและเวลา';
 
   @override
   String get forwardingWhenUnregistered => 'เมื่อไม่มีอุปกรณ์ออนไลน์';

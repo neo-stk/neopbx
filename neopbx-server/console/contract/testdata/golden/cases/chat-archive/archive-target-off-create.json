@@ -8,7 +8,10 @@
    "kind": "folder",
    "name": "Chat archive off",
    "path": "/srv/neopbx-chat-off"
-  }
+  },
+  "notes": [
+   "after a step-up"
+  ]
  },
  "answers": [
   {

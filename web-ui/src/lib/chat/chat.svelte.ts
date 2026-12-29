@@ -141,7 +141,7 @@ export class ChatState {
 			this.messages = prependPage(this.messages, page.items);
 			this.hasMore = page.has_more;
 		} catch (err) {
-			this.threadError = message(err, fallback);
+			if (gen === this.threadGen) this.threadError = message(err, fallback);
 		}
 	}
 

@@ -83,27 +83,29 @@ func Register(d *kit.Deps, a *authn.Service) {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
 	auth := d.RequireAuth
+	// The messages are the person's own: closed while an admin is signed in as them.
+	theirs := a.NotSignedInAs
 	d.Router.Get("/api/voicemail/my-boxes", h.myBoxes, auth)
 	d.Router.Get("/api/voicemail/forward-targets", h.forwardTargets, auth)
 	d.Router.Get("/api/voicemail/boxes", h.listBoxes, d.RequirePermission(PermView))
 	d.Router.Post("/api/voicemail/boxes", h.createBox, d.RequirePermission(PermEdit))
 	d.Router.Get("/api/voicemail/boxes/{id}", h.getBox, auth)
 	d.Router.Patch("/api/voicemail/boxes/{id}", h.updateBox, auth)
-	d.Router.Delete("/api/voicemail/boxes/{id}", h.deleteBox, d.RequirePermission(PermEdit))
+	d.Router.Delete("/api/voicemail/boxes/{id}", h.deleteBox, d.RequirePermission(PermEdit), theirs)
 	d.Router.Put("/api/voicemail/boxes/{id}/pin", h.setPIN, auth)
 	d.Router.Post("/api/voicemail/boxes/{id}/unlock", h.unlock, auth)
-	d.Router.Get("/api/voicemail/boxes/{id}/messages", h.listMessages, auth)
+	d.Router.Get("/api/voicemail/boxes/{id}/messages", h.listMessages, auth, theirs)
 	d.Router.Get("/api/voicemail/boxes/{id}/greetings", h.listGreetings, auth)
 	d.Router.Put("/api/voicemail/boxes/{id}/greetings/{kind}", h.uploadGreeting, auth, kit.Upload(media.MaxUploadBytes+1<<20))
 	d.Router.Delete("/api/voicemail/boxes/{id}/greetings/{kind}", h.deleteGreeting, auth)
 	d.Router.Get("/api/voicemail/boxes/{id}/greetings/{kind}/audio", h.greetingAudio, auth)
-	d.Router.Post("/api/voicemail/boxes/{id}/greetings/{kind}/record", h.recordGreeting, auth)
-	d.Router.Get("/api/voicemail/messages/{id}", h.getMessage, auth)
-	d.Router.Patch("/api/voicemail/messages/{id}", h.updateMessage, auth)
-	d.Router.Delete("/api/voicemail/messages/{id}", h.deleteMessage, auth)
-	d.Router.Get("/api/voicemail/messages/{id}/audio", h.messageAudio, auth)
-	d.Router.Post("/api/voicemail/messages/{id}/move", h.moveMessage, auth)
-	d.Router.Post("/api/voicemail/messages/{id}/forward", h.forwardMessage, auth)
+	d.Router.Post("/api/voicemail/boxes/{id}/greetings/{kind}/record", h.recordGreeting, auth, routeutil.NoCallsAs)
+	d.Router.Get("/api/voicemail/messages/{id}", h.getMessage, auth, theirs)
+	d.Router.Patch("/api/voicemail/messages/{id}", h.updateMessage, auth, theirs)
+	d.Router.Delete("/api/voicemail/messages/{id}", h.deleteMessage, auth, theirs)
+	d.Router.Get("/api/voicemail/messages/{id}/audio", h.messageAudio, auth, theirs)
+	d.Router.Post("/api/voicemail/messages/{id}/move", h.moveMessage, auth, theirs)
+	d.Router.Post("/api/voicemail/messages/{id}/forward", h.forwardMessage, auth, theirs)
 	d.Router.Post("/api/voicemail/purge", h.purge, d.RequirePermission(PermEdit), a.RequireStepUp)
 	d.Router.Get("/api/voicemail/settings", h.getSettings, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/voicemail/settings", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
@@ -289,6 +291,7 @@ func (h *handlers) myBoxes(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]myBox, 0, len(list))
 	for _, b := range list {
+		hideCounts(r, &b)
 		out = append(out, myBox{Box: b, Own: b.AccountID == account})
 	}
 	kit.OK(w, r, kit.Page[myBox]{Items: out, Total: total, Limit: limit, Offset: offset})
@@ -413,6 +416,9 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list the boxes", err)
 		return
 	}
+	for i := range list {
+		hideCounts(r, &list[i])
+	}
 	kit.OK(w, r, kit.Page[vm.Box]{Items: list, Total: total, Limit: limit, Offset: offset})
 }
 
@@ -500,11 +506,20 @@ func (h *handlers) answerBox(w http.ResponseWriter, r *http.Request, id int64, c
 		fail(w, r, "read the box", err)
 		return
 	}
+	hideCounts(r, &b)
 	if created {
 		kit.Created(w, r, b)
 		return
 	}
 	kit.OK(w, r, b)
+}
+
+// hideCounts leaves out how many messages a box has while an admin is signed in
+// as somebody: the messages are closed to them, and so is that there are any.
+func hideCounts(r *http.Request, b *vm.Box) {
+	if p := authn.From(r); p != nil && p.Impersonator != nil {
+		b.NewMessages, b.TotalMessages, b.SizeBytes, b.MessagesRevision = 0, 0, 0, ""
+	}
 }
 
 func (h *handlers) getBox(w http.ResponseWriter, r *http.Request) {
@@ -519,6 +534,7 @@ func (h *handlers) getBox(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	hideCounts(r, &b)
 	kit.OK(w, r, b)
 }
 
@@ -563,6 +579,11 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, edit := h.reach(r, b); in.adminOnly() && !edit {
 		routeutil.Forbidden(w, r, PermEdit)
+		return
+	}
+	// Where the messages are mailed is closed like the messages while an admin is signed in as the person
+	if (in.Delivery != nil || in.MailAddress != nil) && authn.From(r).Impersonator != nil {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
 		return
 	}
 	if !routeutil.Unchanged(w, r, b.UpdatedAt) {
@@ -1479,7 +1500,7 @@ func (h *handlers) warnQuota(ctx context.Context, q store.Querier, used, quota i
 		vars := i18n.Vars{"percent": percent, "used_mib": used >> 20, "quota_mib": quota >> 20}
 		c := brandmail.Content{Lang: lang, Heading: t("server.mail.voicemail_quota.subject", vars),
 			Paragraphs: []string{t("server.mail.voicemail_quota.lead", vars)},
-			Footer:     []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)}}
+			Footer:     []string{t("server.mail.footer_auto", nil)}}
 		for _, l := range i18n.Languages {
 			if l.Code == lang {
 				c.RTL = l.RTL
@@ -1489,6 +1510,7 @@ func (h *handlers) warnQuota(ctx context.Context, q store.Querier, used, quota i
 			c.Greeting = t("server.mail.greeting", i18n.Vars{"name": a.name})
 		}
 		if base != "" {
+			c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 			c.Button, c.URL, c.LinkHint = t("server.mail.voicemail_quota.action", nil), strings.TrimSuffix(base, "/")+"/admin/incoming-calls/voicemail?tab=settings", t("server.mail.link_hint", nil)
 		}
 		c.Preheader = c.Paragraphs[0]

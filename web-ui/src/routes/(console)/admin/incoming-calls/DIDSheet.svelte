@@ -13,6 +13,7 @@
 	import {
 		createDID,
 		createDIDRange,
+		getDID,
 		updateDID,
 		type DID,
 		type Destination,
@@ -22,6 +23,7 @@
 	import { showNameOptions, type ShowName } from '#lib/callrules/show-name.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { MAX_RANGE, rangeSize, toE164 } from '#lib/trunks/trunks.ts';
@@ -31,8 +33,9 @@
 	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { changedFields, saveOnTop } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds numbers */
@@ -68,17 +71,35 @@
 		destination: Destination | null;
 	}
 
+	/** A new number goes where the person may add one */
+	const mine = $derived(startDepartments('number.edit', departments));
+	const start = $derived(adding ? mine.start : '');
+
+	const valuesOf = (d: DID | null): Values => ({
+		number: d ? formatPhone(d.number) : '',
+		first: '',
+		last: '',
+		trunk_id: d?.trunk_id ?? (trunkId || trunks[0]?.id || ''),
+		department_id: d?.department_id ?? '',
+		name: d?.name ?? '',
+		show_name: d?.show_name ?? 'off',
+		destination: d?.destination ?? null
+	});
+	const fieldsOf = (v: Values) => {
+		const department = v.department_id || start;
+		return {
+			trunk_id: v.trunk_id,
+			name: v.name.trim(),
+			show_name: v.show_name,
+			destination: v.destination,
+			...(department ? { department_id: department } : {})
+		};
+	};
+	/** The copy the form was filled from: a save sends what changed on it */
+	let record = untrack(() => did);
+
 	const form = createForm<Values>({
-		initial: untrack(() => ({
-			number: did ? formatPhone(did.number) : '',
-			first: '',
-			last: '',
-			trunk_id: did?.trunk_id ?? (trunkId || trunks[0]?.id || ''),
-			department_id: did?.department_id ?? '',
-			name: did?.name ?? '',
-			show_name: did?.show_name ?? 'off',
-			destination: did?.destination ?? null
-		})),
+		initial: untrack(() => valuesOf(did)),
 		validate: (v) => {
 			const range = rangeSize(v.first, v.last);
 			return {
@@ -91,25 +112,30 @@
 			};
 		},
 		submit: async (v) => {
-			const common = {
-				trunk_id: v.trunk_id,
-				name: v.name.trim(),
-				show_name: v.show_name,
-				destination: v.destination,
-				...(v.department_id ? { department_id: v.department_id } : {})
-			};
-			if (did) {
-				let saved: DID;
-				try {
+			const common = fieldsOf(v);
+			if (record) {
+				const id = record.id;
+				const all = (x: Values) => ({ ...fieldsOf(x), number: toE164(x.number) ?? x.number });
+				const result = await saveOnTop({
+					record,
+					mine: v,
+					valuesOf,
 					// A move that keeps recordings for less needs a step-up (#2891)
-					saved = await withStepUp(() =>
-						updateDID(did.id, { ...common, number: toE164(v.number) ?? v.number })
-					);
-				} catch (err) {
-					if (err instanceof StepUpCancelled) return;
+					send: (mine, d) =>
+						withStepUp(() => updateDID(d.id, changedFields(all(mine), all(valuesOf(d))), d.updated_at)),
+					read: () => getDID(id)
+				}).catch((err: unknown) => {
+					if (err instanceof StepUpCancelled) return null;
 					throw err;
+				});
+				if (!result) return;
+				if ('fresh' in result) {
+					record = result.fresh;
+					form.reset(valuesOf(record));
+					form.values = result.values;
+					throw new FormError(t('errors.changed_meanwhile'));
 				}
-				toast.success(t('numbers.saved_done', { number: phoneText(saved.number) }));
+				toast.success(t('numbers.saved_done', { number: phoneText(result.saved.number) }));
 			} else if (mode === 'range') {
 				const made = await createDIDRange({
 					...common,
@@ -129,8 +155,8 @@
 	const count = $derived(rangeSize(form.values.first, form.values.last));
 	const trunkOptions = $derived(trunks.map((tr) => ({ value: tr.id, label: tr.name })));
 	const departmentOptions = $derived([
-		...(adding ? [{ value: '', label: t('numbers.department_default') }] : []),
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(adding && !start ? [{ value: '', label: t('numbers.department_default') }] : []),
+		...(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
 	]);
 </script>
 
@@ -195,12 +221,12 @@
 					bind:value={form.values.trunk_id}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if (adding ? mine.list : departments).length > 1}
 			<Field label={t('numbers.department')} hint={t('numbers.department_hint')} width="host">
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => form.values.department_id || start, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

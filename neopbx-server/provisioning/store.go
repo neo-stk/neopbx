@@ -307,6 +307,9 @@ type Device struct {
 	// DoorCode is the code the station opens on when the extension is a
 	// door station with one (package doors), "" else.
 	DoorCode string
+	// DNDOn and DNDOff are the dial codes that turn the person's do not disturb
+	// on and off, "" for none (forwarding.DNDCodes).
+	DNDOn, DNDOff string
 }
 
 // Shared is what a shared phone's file needs besides the person's.

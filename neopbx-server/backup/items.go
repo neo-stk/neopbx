@@ -65,7 +65,7 @@ var builtinItems = []Item{
 	{
 		Name: "asterisk_custom", Group: "asterisk_custom", Dir: true,
 		Path: func(cfg *config.Config) string {
-			if !cfg.Asterisk || cfg.AsteriskConfigDir == "" {
+			if !cfg.Asterisk && !cfg.AsteriskWaits || cfg.AsteriskConfigDir == "" {
 				return ""
 			}
 			return filepath.Join(cfg.AsteriskConfigDir, "custom")

@@ -103,6 +103,23 @@ describe('one owner across tabs', () => {
 		expect(one.state).toBe('elsewhere');
 	});
 
+	test.each([
+		['free', {}],
+		['held by another tab', null]
+	])('a claim given up before the browser answered takes no lock (%s)', async (_, lock) => {
+		const asks: (() => Promise<void>)[] = [];
+		const owner = tabOwner({
+			locks: { request: (_name, _opts, cb) => new Promise((done) => asks.push(() => cb(lock).then(done))) },
+			channel: () => null
+		});
+		void owner.claim();
+		owner.release();
+		let free = false;
+		void asks[0]!().then(() => (free = true));
+		await settle();
+		expect([owner.state, free, asks.length]).toEqual(['none', true, 1]);
+	});
+
 	test('without Web Locks every tab owns its phone', async () => {
 		const owner = tabOwner({ locks: null, channel: () => null });
 		await owner.claim();

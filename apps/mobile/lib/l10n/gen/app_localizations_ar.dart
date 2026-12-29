@@ -160,6 +160,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEmergencyTitle => 'مكالمة طوارئ';
 
   @override
+  String get callEmergencyUsePhone => 'لم تخرج مكالمة الطوارئ بعد. استخدم هاتفًا آخر إن أمكنك.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'في انتظار الاتصال، بقي $seconds ث';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'تم الرد على جهاز آخر.';
 
   @override
@@ -3048,6 +3056,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'تغيير الحالة مع ساعات العمل';
+
+  @override
+  String get forwardingFollowHoursHint => 'الحالة المضبوطة يدويًا تبقى حتى التغيير التالي في ساعات العمل.';
+
+  @override
   String get forwardingFrom => 'من';
 
   @override
@@ -3116,6 +3130,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get forwardingNoExtension => 'لا يملك حسابك تحويلة، لذا لا حالة ولا تحويل. اطلب واحدة من المسؤول.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'ساعات العمل';
+
+  @override
+  String get forwardingPickPlace => 'اختر وجهة';
+
+  @override
   String get forwardingPush => 'إشعار التطبيقات بالمكالمات الواردة';
 
   @override
@@ -3133,6 +3153,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'تسجيل خروجي من قوائمي';
+
+  @override
+  String get forwardingRebound => 'الرنين هنا مجددًا إذا لم يرد أحد هناك';
 
   @override
   String get forwardingRingDevices => 'رنين أجهزتي';
@@ -3178,6 +3201,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get forwardingSendTo => 'إرسال المكالمات إلى';
 
   @override
+  String get forwardingSkipHolidays => 'ليس في أيام العطل';
+
+  @override
   String get forwardingStatusCustom1 => 'استراحة الغداء';
 
   @override
@@ -3187,15 +3213,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get forwardingTargetBusy => 'نغمة الانشغال';
 
   @override
+  String get forwardingTargetCallFlow => 'تدفق المكالمات';
+
+  @override
   String get forwardingTargetExtension => 'تحويلة أخرى';
 
   @override
   String get forwardingTargetExternal => 'رقم خارجي';
 
   @override
+  String get forwardingTargetFax => 'صندوق فاكس';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'تنقص قاعدة في $status التحويلة أو الرقم.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'قائمة';
 
   @override
   String get forwardingTargetMissing => 'اختر تحويلة أو أدخل رقمًا.';
@@ -3205,6 +3240,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'لا مكان، إنهاء المكالمة';
+
+  @override
+  String get forwardingTargetQueue => 'الطابور';
+
+  @override
+  String get forwardingTargetRingGroup => 'مجموعة رنين';
+
+  @override
+  String get forwardingTargetUnknown => 'وجهة لا يمكنك رؤيتها';
 
   @override
   String get forwardingTargetVoicemail => 'البريد الصوتي';
@@ -3218,16 +3262,31 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'أثناء فترات الاستراحة';
+
+  @override
   String get forwardingWhenBusy => 'عند الانشغال';
 
   @override
   String get forwardingWhenBusyHint => 'عندما لا تقبل مكالمات أخرى أو ترفض مكالمة.';
 
   @override
+  String get forwardingWhenClosed => 'خارج ساعات الدوام';
+
+  @override
+  String get forwardingWhenHoliday => 'في العطلات';
+
+  @override
   String get forwardingWhenNoAnswer => 'عندما لا يرد أحد';
 
   @override
   String get forwardingWhenNoAnswerHint => 'بعد مدة الرنين، أو فورًا إذا لم يرن أي جهاز.';
+
+  @override
+  String get forwardingWhenOpen => 'أثناء ساعات الدوام';
+
+  @override
+  String get forwardingWhenTimes => 'في أيام وأوقات محددة';
 
   @override
   String get forwardingWhenUnregistered => 'عندما لا يكون أي جهاز متصلًا';

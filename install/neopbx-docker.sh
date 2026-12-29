@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.4.1-dev.6"
+VERSION="1.4.1-dev.39"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -349,8 +349,8 @@ apply_sip_firewall() {
 # remove_firewall_table removes the helper's table, which it keeps when it
 # stops, through a one-off container with NET_ADMIN alone
 remove_firewall_table() {
-	local image
-	image=$(image_of server)
+	local image=${1:-}
+	[ -n "$image" ] || image=$(image_of server)
 	[ -n "$image" ] || return 0
 	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint /bin/sh "$image" -c \
 		'nft list table inet neopbx_sip_neopbx >/dev/null 2>&1 && nft delete table inet neopbx_sip_neopbx || true' >/dev/null 2>&1 || true
@@ -414,8 +414,8 @@ apply_meetings_fence() {
 # stops, and its mark while the volume is there, through a one-off
 # container with NET_ADMIN alone
 remove_fence_table() {
-	local image volume=()
-	image=$(image_of server)
+	local image=${1:-} volume=()
+	[ -n "$image" ] || image=$(image_of server)
 	[ -n "$image" ] || return 0
 	# Only a volume compose made: docker run would make a plain one
 	docker volume inspect "$FENCE_VOLUME" >/dev/null 2>&1 && volume=(-v "$FENCE_VOLUME:/run/neopbx-meetings-fence")
@@ -1681,6 +1681,7 @@ cmd_install() {
 	fi
 	say "  Settings: $DIR/.env"
 	say "  Manage:   sudo bash $DIR/neopbx-docker.sh status | update | logs | stop | start"
+	https_on && return
 	say ""
 	say "The console speaks plain HTTP. Put a reverse proxy with HTTPS in front of it before"
 	say "people sign in from other machines; the web caller needs HTTPS (docs/install.md)."
@@ -2160,7 +2161,8 @@ rollback_question() {
 The way back puts back the version from before the update of $at and the data of the backup $file from then.
 $line
 They leave the lists, and so do the accounts, settings, extensions and API tokens changed since then:
-a token revoked or a password changed since then works again, and everyone signs in again.
+a password changed since then works again, and everyone signs in again. A token revoked or an account
+disabled since then stays so, and an account deleted since then comes back disabled.
 The files of voicemail, faxes and recordings since then are kept in $to, where nothing deletes them.
 Items deleted since then come back in the lists without their files.
 The database as it is now is kept first, in the backup folder (database-as-is-...).
@@ -2210,6 +2212,15 @@ rollback_asterisk() {
 restore_with() {
 	docker tag "$1" "$(image_tag_of server)"
 	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
+}
+
+# way_back_run: a name for this run, so its second step takes no other one's note
+way_back_run() { echo "$$-$(date -u +%s)"; }
+
+# way_back ARGS: neopbx-server way-back with the image under the server's name,
+# the server stopped
+way_back() {
+	compose run --rm --no-deps -T server neopbx-server way-back "$@" </dev/null
 }
 
 # cmd_rollback: the images from before the last update that replaced the
@@ -2264,6 +2275,13 @@ cmd_rollback() {
 	pin_tag SERVER_TAG "$PIN_ROLLBACK"
 	step "Stopping the server; Asterisk keeps running"
 	compose stop server
+	# The update's image carries over what has ended since the backup, and ends
+	# the sign-ins it brings back
+	# An update by digest leaves its image without a tag
+	[ -z "$new" ] || docker tag "$new" "$(image_tag_of server)"
+	local noted=true run
+	run=$(way_back_run)
+	way_back before --run "$run" --kept-at "$at" || noted=false
 	# The image from before wrote the backup and restores it without
 	# opening the database the update left; an image from before this
 	# option knew no --database-as-is, and then the update's image does
@@ -2283,6 +2301,15 @@ cmd_rollback() {
 		fi
 		docker tag "$server" "$(image_tag_of server)"
 	fi
+	if [ -n "$new" ]; then
+		docker tag "$new" "$(image_tag_of server)"
+		way_back after --run "$run" || noted=false
+		docker tag "$server" "$(image_tag_of server)"
+	else
+		noted=false
+	fi
+	[ "$noted" = true ] ||
+		warn "Not everything that was revoked or disabled since the backup could be carried over. Look through the accounts and API tokens once the server runs."
 	local kept
 	kept=$(keep_after_update "$at" "$kept_in")
 	[ "$kept" = 0 ] || ok "Kept $kept file(s) of voicemail, faxes and recordings since the update in $kept_in"
@@ -2373,8 +2400,10 @@ update_to_release() {
 	if version_older "$RELEASE" "$VERSION"; then
 		warn "$RELEASE is older than this install's $VERSION. A server older than the one that last ran refuses its database; the way back from an update is neopbx-docker.sh rollback."
 	fi
-	local dir arg skip=false args=()
+	local dir arg skip=false args=() status=0
 	dir=$(mktemp -d)
+	RELEASE_STAGE=$dir
+	trap 'rm -rf "$RELEASE_STAGE"' EXIT
 	fetch_release "$RELEASE" "$dir"
 	# The same options, but the release named again and the images pulled
 	# by the digests its compose.yml names
@@ -2385,7 +2414,11 @@ update_to_release() {
 	done
 	[ -n "$IMAGES_FROM" ] || [ "$PULL" = true ] || args+=(--pull)
 	step "Updating to the release $RELEASE with its own manager"
-	exec bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR"
+	# Not exec: the folder goes when the manager is done, also when only this
+	# script is told to end
+	trap : TERM HUP
+	bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR" || status=$?
+	exit "$status"
 }
 
 # container_version: the version the server in the container is, as its own
@@ -2672,7 +2705,7 @@ cmd_uninstall() {
 	fi
 	realnet_timer_off
 	remove_docker_updater
-	local server="" asterisk=""
+	local server="" asterisk="" image
 	if [ -f "$DIR/compose.yml" ]; then
 		server=$(image_of server)
 		asterisk=$(image_of asterisk)
@@ -2682,7 +2715,15 @@ cmd_uninstall() {
 		docker rm -f "$FENCE_CONTAINER" >/dev/null 2>&1 || true
 		remove_fence_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" "$SIP_CONTAINER" "$FENCE_CONTAINER" >/dev/null 2>&1 || true
+		# Every container_name of compose.yml. The tables go with the image the
+		# server ran, as after compose down
+		image=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" \
+			"$SIP_CONTAINER" "$FENCE_CONTAINER" neopbx-livekit neopbx-valkey neopbx-egress >/dev/null 2>&1 || true
+		if [ -n "$image" ]; then
+			remove_firewall_table "$image"
+			remove_fence_table "$image"
+		fi
 	fi
 	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE" "$DIR/$KEEPER_DRAINED_FILE"
 	if [ "$PURGE" = true ]; then
@@ -2690,7 +2731,6 @@ cmd_uninstall() {
 		# holds other things too
 		rm -rf "$root/neopbx" "$root/asterisk" "$DIR/.env"
 		rmdir "$root" "$DIR" 2>/dev/null || true
-		local image
 		for image in "$server" "$asterisk"; do
 			[ -n "$image" ] && docker image rm "$image" >/dev/null 2>&1 || true
 		done

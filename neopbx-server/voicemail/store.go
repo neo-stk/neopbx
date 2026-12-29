@@ -272,7 +272,7 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 	}
 	if f.Search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
-		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(` + boxName + `) LIKE ? ESCAPE '\')`
+		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR ` + store.LowerFor(boxName, f.Search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
@@ -331,7 +331,7 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 	cond, args := forwardTargetCond(scope, ownExtensionID, multiCompany, source)
 	if search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`
+		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR ` + store.LowerFor("CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END", search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
@@ -549,6 +549,10 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 			return ErrLanguage
 		}
 		b.Language = *p.Language
+	}
+	if p.TemporaryGreeting != nil && *p.TemporaryGreeting && b.TemporaryUntil != nil && !b.TemporaryUntil.After(now) {
+		// Switched on again after its time was over, it starts without one
+		b.TemporaryUntil = nil
 	}
 	if p.TemporaryUntil != nil {
 		if p.TemporaryUntil.IsZero() {
@@ -818,7 +822,10 @@ func setPIN(ctx context.Context, q store.Querier, boxID int64, hash string, now 
 
 // pinState is a box's PIN and lockout as the menu checks it.
 type pinState struct {
-	hash     string
+	hash string
+	// off says that the box is an extension's whose person's account is
+	// disabled: no PIN opens it
+	off      bool
 	failures int
 	locked   time.Time
 }
@@ -826,11 +833,14 @@ type pinState struct {
 func readPIN(ctx context.Context, q store.Querier, boxID int64) (pinState, error) {
 	var p pinState
 	var locked httpx.Time
-	err := q.QueryRow(ctx, `SELECT pin_hash, pin_failures, locked_until FROM voicemail_boxes WHERE id = ?`, boxID).Scan(&p.hash, &p.failures, &locked)
+	var off int
+	err := q.QueryRow(ctx, `SELECT b.pin_hash, b.pin_failures, b.locked_until,
+		(SELECT COUNT(*) FROM extensions x JOIN accounts a ON a.id = x.account_id WHERE x.id = b.extension_id AND a.status = 'disabled')
+		FROM voicemail_boxes b WHERE b.id = ?`, boxID).Scan(&p.hash, &p.failures, &locked, &off)
 	if isNoRows(err) {
 		return p, ErrBoxNotFound
 	}
-	p.locked = locked.Time
+	p.locked, p.off = locked.Time, off > 0
 	return p, err
 }
 

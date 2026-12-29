@@ -2,6 +2,7 @@ package transcripts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -786,4 +787,35 @@ func TestAskingAgainForAWaitingJobAddsNothing(t *testing.T) {
 	if pending, _ := e.svc.QueueList(); len(pending) != 1 {
 		t.Fatalf("%d jobs wait, want one", len(pending))
 	}
+}
+
+// A database that does not take the request is no full queue.
+func TestARequestTheDatabaseRefusesSaysSo(t *testing.T) {
+	e := newEnv(t, storetest.Migrated(t), nil)
+	e.close()
+	id := e.recording(1)
+	if _, err := e.db.Exec(e.ctx, `CREATE TRIGGER no_state BEFORE UPDATE OF transcript_state ON recordings BEGIN SELECT RAISE(ABORT, 'no'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.AskTranscript(e.ctx, SourceRecording, id); err == nil || errors.Is(err, ErrQueueFull) {
+		t.Fatalf("answered %v", err)
+	}
+}
+
+func TestSearchTakesWildcardsAsTheyAreTyped(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		e := newEnv(t, db, nil)
+		b := e.box(e.extension("201", 1), 1, voicemail.DeliveryNone)
+		e.message(b, 300, "It is order4711.")
+		want := e.message(b, 300, `Order_4711 is 50% off, see C:\\offers.`)
+		for q, found := range map[string]bool{"order_4711": true, "50%": true, `c:\\o`: true, "%%": false, "__": false} {
+			hits, total, err := e.svc.Search(e.ctx, Scope{VoicemailCond: "1=1"}, SearchQuery{Text: q})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok := total == 1 && len(hits) == 1 && hits[0].SourceID == fmt.Sprint(want.ID); ok != found || !found && total != 0 {
+				t.Errorf("%q finds %+v", q, hits)
+			}
+		}
+	})
 }

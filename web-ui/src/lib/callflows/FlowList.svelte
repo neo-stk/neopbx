@@ -227,58 +227,60 @@
 				>
 					{#each { length: level }, i (i)}<span class="guide" aria-hidden="true"></span>{/each}
 					{#if r.kind === 'step'}<span class="number">{numbers.get(r.node.id)?.n}</span>{/if}
-					{#if way}<span class="way">{d.laneText(way.lane)}</span>{/if}
-					<button
-						type="button"
-						class={['main', r.kind === 'step' && d.passed.has(r.node.id) && 'is-passed']}
-						data-key={r.key}
-						tabindex={r.key === tab ? 0 : -1}
-						aria-label={spoken(r, !!way)}
-						aria-expanded={r.kind === 'branch' ? !folded.has(r.key) : undefined}
-						aria-current={r.kind === 'step' && d.editor.selected === r.node.id ? 'true' : undefined}
-						onclick={(e) => activate(r, e.currentTarget)}
-						onkeydown={(e) => onkeydown(e, r)}
-						onpaste={(e) => onpaste(e, r)}
-						onfocus={() => (cursor = r.key)}
-						oncontextmenu={(e) => {
-							if (r.kind !== 'step') return;
-							e.preventDefault();
-							onmenu(r.node.id, e.currentTarget, { x: e.clientX, y: e.clientY });
-						}}
-					>
-						{#if r.kind === 'step'}
-							{@const says = saysLine(r.node, d.names, t)}
-							<Icon name={d.at === r.node.id ? 'call' : stepIcon(r.node.type)} />
-							<span class="text">
-								{#if r.node.label}<b>{r.node.label}</b>{/if}
-								<span class={{ quiet: r.node.label }}>{d.say(r.node)}</span>
-								{#if says}<span class="quiet">{says}</span>{/if}
-								{#each problems as f, i (i)}<span class={['problem', f.severity]}>{f.message}</span>{/each}
-							</span>
-							{#if d.passed.has(r.node.id)}<span class="sr-only">{t('callflows.story.on_path')}</span>{/if}
-							{#if d.figures}<span class="calls">{d.stepCalls(r.node.id)}</span>{/if}
-						{:else if r.kind === 'branch'}
-							<span class="text">{d.laneText(r.lane)}</span>
-							<!-- A screen reader hears whose way it is (#1016) -->
-							<span class="sr-only">{t('callflows.story.branch_of', { step: d.nameOf(r.node.id) })}</span>
-							<Icon name={folded.has(r.key) ? 'chevron_right' : 'expand_more'} />
-							{#if d.figures && r.lane.to}<span class="calls">{d.laneCalls(r.lane)}</span>{/if}
-						{:else if r.kind === 'jump'}
-							<Icon name={r.lane.kind === 'back' ? 'reply' : 'arrow_forward'} />
-							<span class="text">{numbered(r.lane.to)}</span>
-							{#if d.figures}<span class="calls">{d.laneCalls(r.lane)}</span>{/if}
-						{:else if d.readonly}
-							<span class="text quiet">{t('callflows.story.open')}</span>
-						{:else}
-							<Icon name="add" />
-							<span class={['text', 'open', d.openEnds.has(r.lane.key) && 'is-missing']}
-								>{d.placing ? t('callflows.put_here') : t('callflows.add_step')}</span
-							>
-							{#if d.openEnds.has(r.lane.key)}
-								<span class="sr-only">{d.openEnds.get(r.lane.key)?.message}</span>
+					<div class="line">
+						{#if way}<span class="way">{d.laneText(way.lane)}</span>{/if}
+						<button
+							type="button"
+							class={['main', r.kind === 'step' && d.passed.has(r.node.id) && 'is-passed']}
+							data-key={r.key}
+							tabindex={r.key === tab ? 0 : -1}
+							aria-label={spoken(r, !!way)}
+							aria-expanded={r.kind === 'branch' ? !folded.has(r.key) : undefined}
+							aria-current={r.kind === 'step' && d.editor.selected === r.node.id ? 'true' : undefined}
+							onclick={(e) => activate(r, e.currentTarget)}
+							onkeydown={(e) => onkeydown(e, r)}
+							onpaste={(e) => onpaste(e, r)}
+							onfocus={() => (cursor = r.key)}
+							oncontextmenu={(e) => {
+								if (r.kind !== 'step') return;
+								e.preventDefault();
+								onmenu(r.node.id, e.currentTarget, { x: e.clientX, y: e.clientY });
+							}}
+						>
+							{#if r.kind === 'step'}
+								{@const says = saysLine(r.node, d.names, t)}
+								<Icon name={d.at === r.node.id ? 'call' : stepIcon(r.node.type)} />
+								<span class="text">
+									{#if r.node.label}<b>{r.node.label}</b>{/if}
+									<span class={{ quiet: r.node.label }}>{d.say(r.node)}</span>
+									{#if says}<span class="quiet">{says}</span>{/if}
+									{#each problems as f, i (i)}<span class={['problem', f.severity]}>{f.message}</span>{/each}
+								</span>
+								{#if d.passed.has(r.node.id)}<span class="sr-only">{t('callflows.story.on_path')}</span>{/if}
+								{#if d.figures}<span class="calls">{d.stepCalls(r.node.id)}</span>{/if}
+							{:else if r.kind === 'branch'}
+								<span class="text">{d.laneText(r.lane)}</span>
+								<!-- A screen reader hears whose way it is (#1016) -->
+								<span class="sr-only">{t('callflows.story.branch_of', { step: d.nameOf(r.node.id) })}</span>
+								<Icon name={folded.has(r.key) ? 'chevron_right' : 'expand_more'} />
+								{#if d.figures && r.lane.to}<span class="calls">{d.laneCalls(r.lane)}</span>{/if}
+							{:else if r.kind === 'jump'}
+								<Icon name={r.lane.kind === 'back' ? 'reply' : 'arrow_forward'} />
+								<span class="text">{numbered(r.lane.to)}</span>
+								{#if d.figures}<span class="calls">{d.laneCalls(r.lane)}</span>{/if}
+							{:else if d.readonly}
+								<span class="text quiet">{t('callflows.story.open')}</span>
+							{:else}
+								<Icon name="add" />
+								<span class={['text', 'open', d.openEnds.has(r.lane.key) && 'is-missing']}
+									>{d.placing ? t('callflows.put_here') : t('callflows.add_step')}</span
+								>
+								{#if d.openEnds.has(r.lane.key)}
+									<span class="sr-only">{d.openEnds.get(r.lane.key)?.message}</span>
+								{/if}
 							{/if}
-						{/if}
-					</button>
+						</button>
+					</div>
 					<span class="tools">
 						{#if r.kind === 'step'}
 							{@render plus(lineOf(r), t('callflows.story.add_after_step', { step: d.nameOf(r.node.id) }))}
@@ -349,6 +351,15 @@
 		font-variant-numeric: tabular-nums;
 		line-height: 20px;
 		text-align: end;
+	}
+	/* A way and where it goes, or a step */
+	.line {
+		display: flex;
+		flex: 0 1 auto;
+		min-inline-size: 0;
+	}
+	.is-step .line {
+		flex: 1 1 auto;
 	}
 	.main {
 		display: flex;
@@ -487,6 +498,18 @@
 		}
 		.main {
 			gap: var(--space-2);
+		}
+		/* Where a way goes stands under its words when both do not fit */
+		.line {
+			flex: 1 1 auto;
+			flex-wrap: wrap;
+		}
+		.way {
+			flex: 0 1 auto;
+			max-inline-size: 100%;
+		}
+		.way + .main {
+			flex: 1 1 9rem;
 		}
 	}
 	@media (max-width: 767px), (pointer: coarse) {

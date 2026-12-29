@@ -163,6 +163,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEmergencyTitle => 'Połączenie alarmowe';
 
   @override
+  String get callEmergencyUsePhone => 'Połączenie alarmowe jeszcze nie wyszło. Jeśli możesz, użyj innego telefonu.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Oczekiwanie na połączenie z siecią, jeszcze $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Odebrano na innym urządzeniu.';
 
   @override
@@ -3076,6 +3084,12 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Zmieniaj status według godzin pracy';
+
+  @override
+  String get forwardingFollowHoursHint => 'Status ustawiony ręcznie obowiązuje do następnej zmiany godzin pracy.';
+
+  @override
   String get forwardingFrom => 'Od';
 
   @override
@@ -3146,6 +3160,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twoje konto nie ma numeru wewnętrznego, więc nie ma statusu ani przekierowań. Poproś o niego administratora.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Godziny pracy';
+
+  @override
+  String get forwardingPickPlace => 'Wybierz cel';
+
+  @override
   String get forwardingPush => 'Powiadamiaj aplikacje o połączeniach przychodzących';
 
   @override
@@ -3163,6 +3183,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Wyloguj mnie z moich kolejek';
+
+  @override
+  String get forwardingRebound => 'Dzwoń tu ponownie, gdy tam nikt nie odbierze';
 
   @override
   String get forwardingRingDevices => 'Dzwoń na moje urządzenia';
@@ -3209,6 +3232,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get forwardingSendTo => 'Wysyłaj połączenia do';
 
   @override
+  String get forwardingSkipHolidays => 'Nie w święta';
+
+  @override
   String get forwardingStatusCustom1 => 'Przerwa obiadowa';
 
   @override
@@ -3218,15 +3244,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get forwardingTargetBusy => 'Sygnał zajętości';
 
   @override
+  String get forwardingTargetCallFlow => 'Przepływ połączeń';
+
+  @override
   String get forwardingTargetExtension => 'Inny numer wewnętrzny';
 
   @override
   String get forwardingTargetExternal => 'Numer zewnętrzny';
 
   @override
+  String get forwardingTargetFax => 'Skrzynka faksowa';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'W regule statusu $status brakuje numeru wewnętrznego lub numeru.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Wybierz numer wewnętrzny lub wpisz numer.';
@@ -3236,6 +3271,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nigdzie, zakończ połączenie';
+
+  @override
+  String get forwardingTargetQueue => 'Kolejka';
+
+  @override
+  String get forwardingTargetRingGroup => 'Grupa dzwonienia';
+
+  @override
+  String get forwardingTargetUnknown => 'Cel, którego nie możesz zobaczyć';
 
   @override
   String get forwardingTargetVoicemail => 'Poczta głosowa';
@@ -3249,16 +3293,31 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'W przerwach';
+
+  @override
   String get forwardingWhenBusy => 'Gdy zajęty';
 
   @override
   String get forwardingWhenBusyHint => 'Gdy nie przyjmujesz kolejnych połączeń lub jedno odrzucisz.';
 
   @override
+  String get forwardingWhenClosed => 'Poza godzinami pracy';
+
+  @override
+  String get forwardingWhenHoliday => 'W święta';
+
+  @override
   String get forwardingWhenNoAnswer => 'Gdy nikt nie odbiera';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Po czasie dzwonienia albo od razu, gdy żadne urządzenie nie dzwoni.';
+
+  @override
+  String get forwardingWhenOpen => 'W godzinach pracy';
+
+  @override
+  String get forwardingWhenTimes => 'W dni i godziny';
 
   @override
   String get forwardingWhenUnregistered => 'Gdy żadne urządzenie nie jest online';

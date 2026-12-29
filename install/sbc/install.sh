@@ -112,7 +112,8 @@ arch() {
 }
 
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT INT TERM
+trap 'rm -rf "$TMP"' EXIT
+trap 'exit 1' INT TERM
 
 # download VERSION ARCH OUT fetches the build from the registry and checks
 # it against the digest the registry names for it.

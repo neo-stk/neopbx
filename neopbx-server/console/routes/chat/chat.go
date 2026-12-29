@@ -4,11 +4,13 @@
 // request, ask the service and answer.
 //
 // Team chat needs no permission: every signed-in account chats with the
-// people of its departments. chat.view lets an account take the
+// people of its departments. A scoped API token reaches its person's chats
+// only when it names chat.view or chat.edit. chat.view lets an account take the
 // conversations of contacts of its departments, chat.edit lets it
 // supervise them and change the chat's settings, SMS numbers and quick
 // replies there; the settings for the whole server need chat.edit from a
-// system role and, from a browser, a step-up.
+// system role and, from a browser, a step-up. The malware scanner's address
+// needs server.config too.
 package chat
 
 import (
@@ -103,6 +105,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }}
 	if d.Config != nil {
 		o.Archive.TempDir, o.Archive.DataDir = d.Config.DataDir, d.Config.DataDir
+		o.OwnSockets = []string{d.Config.AsteriskControl, d.Config.SIPFirewallSocket}
 	}
 	// SMS numbers follow the office hours the calls follow, from the same
 	// cache, which every change of a schedule refreshes.
@@ -120,41 +123,43 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 
 	auth := d.RequireAuth
 	supervisor := d.RequirePermission(chat.PermSupervisor)
+	// The conversations are the person's own: closed while an admin is signed in as them.
+	theirs := a.NotSignedInAs
 	r := d.Router
-	r.Get("/api/chat/conversations", h.list, auth)
-	r.Post("/api/chat/conversations", h.create, auth)
-	r.Get("/api/chat/conversations/{id}", h.get, auth)
-	r.Patch("/api/chat/conversations/{id}", h.update, auth)
-	r.Delete("/api/chat/conversations/{id}", h.remove, auth)
-	r.Get("/api/chat/conversations/{id}/members", h.members, auth)
-	r.Post("/api/chat/conversations/{id}/members", h.addMember, auth)
-	r.Patch("/api/chat/conversations/{id}/members/{account_id}", h.setMemberRole, auth)
-	r.Delete("/api/chat/conversations/{id}/members/{account_id}", h.removeMember, auth)
-	r.Get("/api/chat/conversations/{id}/messages", h.messages, auth)
-	r.Post("/api/chat/conversations/{id}/messages", h.send, auth)
-	r.Post("/api/chat/conversations/{id}/read", h.read, auth)
-	r.Post("/api/chat/conversations/{id}/typing", h.typing, auth)
-	r.Post("/api/chat/conversations/{id}/take", h.take, auth)
-	r.Post("/api/chat/conversations/{id}/decline", h.decline, auth)
-	r.Post("/api/chat/conversations/{id}/transfer", h.transfer, auth)
-	r.Post("/api/chat/conversations/{id}/close", h.close, auth)
-	r.Post("/api/chat/conversations/{id}/reopen", h.reopen, auth)
-	r.Get("/api/chat/conversations/{id}/export", h.export, auth)
-	r.Patch("/api/chat/messages/{id}", h.edit, auth)
-	r.Delete("/api/chat/messages/{id}", h.deleteMessage, auth)
-	r.Post("/api/chat/files", h.upload, auth, kit.Upload(chat.MaxFileBytesLimit+64<<10))
-	r.Get("/api/chat/files/{id}", h.file, auth)
-	r.Get("/api/chat/search", h.search, auth)
-	r.Get("/api/chat/people", h.people, auth)
-	r.Get("/api/chat/unread", h.unread, auth)
-	r.Get("/api/chat/preferences", h.preferences, auth)
-	r.Patch("/api/chat/preferences", h.setPreferences, auth)
+	r.Get("/api/chat/conversations", h.list, auth, theirs)
+	r.Post("/api/chat/conversations", h.create, auth, theirs, ownChats)
+	r.Get("/api/chat/conversations/{id}", h.get, auth, theirs)
+	r.Patch("/api/chat/conversations/{id}", h.update, auth, theirs)
+	r.Delete("/api/chat/conversations/{id}", h.remove, auth, theirs)
+	r.Get("/api/chat/conversations/{id}/members", h.members, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/members", h.addMember, auth, theirs)
+	r.Patch("/api/chat/conversations/{id}/members/{account_id}", h.setMemberRole, auth, theirs)
+	r.Delete("/api/chat/conversations/{id}/members/{account_id}", h.removeMember, auth, theirs)
+	r.Get("/api/chat/conversations/{id}/messages", h.messages, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/messages", h.send, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/read", h.read, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/typing", h.typing, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/take", h.take, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/decline", h.decline, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/transfer", h.transfer, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/close", h.close, auth, theirs)
+	r.Post("/api/chat/conversations/{id}/reopen", h.reopen, auth, theirs)
+	r.Get("/api/chat/conversations/{id}/export", h.export, auth, theirs)
+	r.Patch("/api/chat/messages/{id}", h.edit, auth, theirs)
+	r.Delete("/api/chat/messages/{id}", h.deleteMessage, auth, theirs)
+	r.Post("/api/chat/files", h.upload, auth, theirs, ownChats, kit.Upload(chat.MaxFileBytesLimit+64<<10))
+	r.Get("/api/chat/files/{id}", h.file, auth, theirs)
+	r.Get("/api/chat/search", h.search, auth, theirs)
+	r.Get("/api/chat/people", h.people, auth, theirs, ownChats)
+	r.Get("/api/chat/unread", h.unread, auth, theirs)
+	r.Get("/api/chat/preferences", h.preferences, auth, ownChats)
+	r.Patch("/api/chat/preferences", h.setPreferences, auth, ownChats)
 	r.Get("/api/chat/quick-replies", h.quickReplies, auth)
 	r.Post("/api/chat/quick-replies", h.createQuickReply, supervisor)
 	r.Patch("/api/chat/quick-replies/{id}", h.updateQuickReply, supervisor)
 	r.Delete("/api/chat/quick-replies/{id}", h.deleteQuickReply, supervisor)
-	r.Get("/api/chat/contacts", h.contacts, supervisor)
-	r.Patch("/api/chat/contacts/{id}", h.updateContact, supervisor)
+	r.Get("/api/chat/contacts", h.contacts, supervisor, theirs)
+	r.Patch("/api/chat/contacts/{id}", h.updateContact, supervisor, theirs)
 	r.Get("/api/chat/settings", h.settings, supervisor)
 	r.Patch("/api/chat/settings", h.saveSettings, supervisor, a.StepUpForSessions)
 	r.Get("/api/chat/sms", h.smsSettings, supervisor)
@@ -173,9 +178,23 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	if d.Jobs != nil {
 		d.Jobs.Add("chat outbox", func(ctx context.Context) { s.RunOutbox(ctx, 30*time.Second) })
 		d.Jobs.Add("chat upkeep", func(ctx context.Context) { s.RunUpkeep(ctx, &digestMailer{d: d}) })
+		d.Jobs.Add("chat malware check", s.RunScanCheck)
 		d.Jobs.Add("chat archive", s.RunArchiveJob)
 	}
 	return &Chat{Service: s, note: note}
+}
+
+// ownChats is a guard for the routes that act as the person in the chat and
+// have no conversation to check: a scoped API token needs a permission of
+// the chat for them (chat.OwnChats).
+func ownChats(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !chat.OwnChats(authn.Grants(r)) {
+			routeutil.Forbidden(w, r, chat.PermAgent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // notifier is the chat's chat.Notifier: online by the console's events
@@ -1224,7 +1243,13 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			st.MaxFileBytes = *in.MaxFileBytes
 			changed["max_file_bytes"] = st.MaxFileBytes
 		}
+		// The console sends the address with every save: only another one is
+		// a change
 		if in.ClamdAddress != nil && strings.TrimSpace(*in.ClamdAddress) != st.ClamdAddress {
+			if !authn.Grants(r).HasSystem("server.config") {
+				routeutil.ForbiddenServer(w, r, "server.config")
+				return errAnswered
+			}
 			st.ClamdAddress = strings.TrimSpace(*in.ClamdAddress)
 			changed["clamd_address"] = st.ClamdAddress
 		}
@@ -1282,6 +1307,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "settings", err)
 		return
 	}
+	// Another address of clamd shows on Admin home soon if it is wrong
+	h.s.CheckScannerSoon()
 	ans, err := h.settingsOf(r)
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)

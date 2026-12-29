@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals, mapEquals;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -107,6 +107,11 @@ class PushService {
 
   final StreamController<tc.PushTokens> _tokenChanges = StreamController<tc.PushTokens>.broadcast();
   final Map<String, PushSystemState?> _states = <String, PushSystemState?>{};
+  // The phone systems whose stored state could not be read, as on a phone
+  // not unlocked since its start, until it is read or replaced.
+  final Set<String> _unreadable = <String>{};
+  bool _hadSystems = false;
+  DateTime? _idsAskedAt;
   final Set<String> _registered = <String>{};
 
   /// Phone systems whose last registration answered that wakes to this
@@ -140,6 +145,11 @@ class PushService {
   /// Where the last test call this phone asked for is kept (PreferencesStore):
   /// the process that asked is often gone when the wake comes.
   static const testCallKey = 'push.test_call';
+
+  /// The relay's id of each signed-in phone system, as last handed to the
+  /// native side (PreferencesStore): it stands in for a state that can't be
+  /// read, so that system still rings.
+  static const serverIdsKey = 'push.server_ids';
 
   // What happened to a wake, for `adb logcat` in debug builds: kinds,
   // states and error codes only, never a caller, a number or a token.
@@ -199,6 +209,8 @@ class PushService {
   void syncSystems(Iterable<String> signedIn) {
     if (_disposed) return;
     _signedIn = Set.unmodifiable(signedIn);
+    if (_signedIn.isNotEmpty) _hadSystems = true;
+    _unreadable.retainAll(_signedIn);
     for (final id in _states.keys.toList(growable: false)) {
       if (!_signedIn.contains(id)) {
         _states.remove(id);
@@ -214,14 +226,50 @@ class PushService {
   }
 
   // Tells the native side which phone systems may ring this phone (#869).
+  // The native side keeps the list it has while there is none to give: before
+  // the app has seen a signed-in phone system, whose list may be unreadable
+  // too, and while none of them can be read.
   Future<void> _publishServerIds() async {
-    final ids = <String>[];
+    if (!_hadSystems) return;
+    final before = await _publishedIds();
+    final ids = <String, String>{};
     for (final id in _signedIn.toList(growable: false)) {
-      final serverId = (await _state(id))?.serverId ?? '';
-      if (serverId.isNotEmpty) ids.add(serverId);
+      var serverId = (await _state(id))?.serverId ?? '';
+      if (_unreadable.contains(id)) serverId = before[id] ?? '';
+      if (serverId.isNotEmpty) ids[id] = serverId;
     }
-    if (_disposed) return;
-    await _calls.setPushServerIds(ids);
+    if (_disposed || (ids.isEmpty && _unreadable.isNotEmpty)) return;
+    if (!mapEquals(ids, before)) {
+      try {
+        await _prefs.setString(serverIdsKey, jsonEncode(ids));
+      } on Object {
+        // Only a state that can't be read needs it.
+      }
+    }
+    await _calls.setPushServerIds(ids.values);
+  }
+
+  Future<Map<String, String>> _publishedIds() async {
+    try {
+      final raw = jsonDecode(await _prefs.getString(serverIdsKey) ?? '{}');
+      return (raw as Map<String, Object?>).cast<String, String>();
+    } on Object {
+      return const {};
+    }
+  }
+
+  // The iPhone got a call push of a phone system it does not know and rang
+  // nothing. The relay's id changes when an admin turns the relay off and on:
+  // the phone systems are asked for theirs, every ten minutes at most.
+  Future<void> _askForServerIds(String serverId) async {
+    if (await _systemFor(serverId) != null || _disposed) return;
+    final asked = _idsAskedAt;
+    if (asked != null && _clock().difference(asked) < const Duration(minutes: 10)) return;
+    _idsAskedAt = _clock();
+    for (final id in _signedIn) {
+      // One not registered in this run yet gets its id with that
+      if (_registered.any((k) => k.startsWith('$id|'))) unawaited(confirmReach(id));
+    }
   }
 
   /// The alert wakes the notification settings turned off (`message`,
@@ -309,7 +357,9 @@ class PushService {
         // No relay id: push is off on that server now. The id an earlier
         // registration kept must go, or the app would leave SIP with
         // nothing to wake it (#868).
-        if (serverId != state!.serverId) {
+        // The server's answer replaces a state that could not be read
+        final replaced = _unreadable.remove(systemId);
+        if (serverId != state!.serverId || replaced) {
           state = state.withServerId(serverId);
           await _saveState(systemId, state);
           unawaited(_publishServerIds());
@@ -346,7 +396,9 @@ class PushService {
         final serverId = await api.registerAccount(registration: registration);
         _registered.add(key);
         _trace('registered ${registration.platform} for the account, relay id ${serverId.isNotEmpty}');
-        if (serverId != state!.serverId) {
+        // The server's answer replaces a state that could not be read
+        final replaced = _unreadable.remove(systemId);
+        if (serverId != state!.serverId || replaced) {
           state = state.withServerId(serverId);
           await _saveState(systemId, state);
           // The native side drops wakes of servers it does not know (#869)
@@ -360,9 +412,18 @@ class PushService {
 
   Future<PushSystemState?> _state(String systemId) async {
     if (_states.containsKey(systemId)) return _states[systemId];
+    final String? raw;
+    try {
+      raw = await _secrets.read(stateKey(systemId));
+    } on Object {
+      // Read again the next time it is needed
+      if (_signedIn.contains(systemId)) _unreadable.add(systemId);
+      return null;
+    }
+    // Replaced by a new registration meanwhile
+    if (_states.containsKey(systemId)) return _states[systemId];
     PushSystemState? state;
     try {
-      final raw = await _secrets.read(stateKey(systemId));
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
         if (decoded is Map<String, Object?>) state = PushSystemState.fromJson(decoded);
@@ -371,13 +432,20 @@ class PushService {
       state = null;
     }
     if (_signedIn.contains(systemId)) _states[systemId] = state;
+    if (_unreadable.remove(systemId)) unawaited(_publishServerIds());
     return state;
   }
 
   Future<void> _saveState(String systemId, PushSystemState state) async {
     if (!_signedIn.contains(systemId)) return;
     _states[systemId] = state;
-    await _secrets.write(stateKey(systemId), jsonEncode(state.toJson()));
+    try {
+      await _secrets.write(stateKey(systemId), jsonEncode(state.toJson()));
+    } on Object {
+      // The stored one, which could not be read either, counts again
+      if (_unreadable.contains(systemId)) _states.remove(systemId);
+      rethrow;
+    }
     await _recordSecretKey(systemId, stateKey(systemId));
   }
 
@@ -421,7 +489,8 @@ class PushService {
     _trace('wake ${payload.kind.name}, ringing ${provisionalCallId != null}, systems ${_signedIn.length}');
     switch (payload.kind) {
       case tc.PushWakeKind.incomingCall:
-        if (provisionalCallId == null || payload.alreadyEnded) return;
+        if (payload.alreadyEnded) return;
+        if (provisionalCallId == null) return _askForServerIds(payload.serverId);
         await _onCallWake(payload, provisionalCallId);
       case tc.PushWakeKind.callEndedElsewhere:
         // The native side took the call off the screen already.

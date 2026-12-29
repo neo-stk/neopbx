@@ -285,31 +285,32 @@ export class FaxStore {
 		}
 	}
 
+	/** The boxes again; when they cannot be read, those already here stay */
 	async loadBoxes(): Promise<void> {
-		try {
-			const first = !this.loadedBoxes;
-			// Every box, not a page of them: whether a fax's event is the list's is read from them
-			const [boxes, sendable] = await Promise.all([
-				everyBox({ mine: this.scope.mine || undefined }),
-				// Whether the person may send at all, once: it changes only with their extension
-				first ? everyBox({ sendable: true }).catch(() => null) : null
-			]);
-			this.boxes = boxes;
-			if (sendable) {
-				this.sendable = sendable;
-				this.canSend = sendable.length > 0;
-			}
-			this.loadedBoxes = true;
-		} catch {
-			// The list stays away until the boxes load
+		await this.readBoxes().catch(() => undefined);
+	}
+
+	private async readBoxes(): Promise<void> {
+		const first = !this.loadedBoxes;
+		// Every box, not a page of them: whether a fax's event is the list's is read from them
+		const [boxes, sendable] = await Promise.all([
+			everyBox({ mine: this.scope.mine || undefined }),
+			// Whether the person may send at all, once: it changes only with their extension
+			first ? everyBox({ sendable: true }).catch(() => null) : null
+		]);
+		this.boxes = boxes;
+		if (sendable) {
+			this.sendable = sendable;
+			this.canSend = sendable.length > 0;
 		}
+		this.loadedBoxes = true;
 	}
 
 	async load(): Promise<void> {
 		const my = ++this.gen;
 		if (!this.items.length) this.state = 'loading';
 		try {
-			if (!this.loadedBoxes) await this.loadBoxes();
+			if (!this.loadedBoxes) await this.readBoxes();
 			if (!this.boxes.length) {
 				this.state = 'none';
 				return;

@@ -11,7 +11,8 @@
 
 import { followEmergencyList } from '#lib/softphone/emergency.ts';
 import { ApiError } from '#lib/api/client.ts';
-import { lookupNumber, type PhonebookLookup } from '#lib/api/phonebook.ts';
+import type { LookupContact } from '#lib/api/lookup.ts';
+import { lookupNumber, type PhonebookEntry, type PhonebookLookup } from '#lib/api/phonebook.ts';
 import {
 	getMyFavourites,
 	listPresence,
@@ -25,6 +26,8 @@ import { addToCall } from '#lib/api/supervisor.ts';
 import { getForwarding } from '#lib/api/forwarding.ts';
 import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
+import { samePhoneNumber } from '#lib/caller/chat-peer.ts';
+import { session } from '#lib/state/session.svelte.ts';
 import {
 	answerMyCall,
 	callFromDevice,
@@ -289,7 +292,7 @@ class Caller {
 
 	private async loadSMS(): Promise<void> {
 		try {
-			this.hasSMS = (await listSMSNumbers()).some((n) => n.enabled);
+			this.hasSMS = !session.impersonation && (await listSMSNumbers()).some((n) => n.enabled);
 		} catch {
 			this.hasSMS = false;
 		}
@@ -504,7 +507,8 @@ class Caller {
 				return lookupNumber(number);
 			})
 			.then((l) => {
-				this.names = { ...this.names, [number]: l };
+				// A contact saved meanwhile named it already
+				if (!this.names[number]) this.names = { ...this.names, [number]: l };
 			})
 			.catch(() => undefined)
 			.finally(() => this.pending.delete(number));
@@ -512,11 +516,72 @@ class Caller {
 		return p;
 	}
 
-	/** Looks a number up again after somebody gave it a name. */
-	lookupAgain(number: string): Promise<void> {
-		const { [number]: _, ...rest } = this.names;
-		this.names = rest;
-		return this.lookup(number);
+	/**
+	 * A contact was saved: its numbers have its name at once, from the
+	 * answer of the save. The lookup is not asked for it, because the server
+	 * answers that only around a call (docs/phonebook.md).
+	 */
+	contactSaved(e: PhonebookEntry): void {
+		this.contactGone(
+			e.id,
+			e.numbers.map((n) => n.number)
+		);
+		for (const n of e.numbers)
+			this.name(n.number, (known) =>
+				// A colleague's own name goes first, and the personal book before the company's
+				known?.source === 'extension' ||
+				(known?.source === 'personal' && e.scope === 'company' && known.entry_id !== e.id)
+					? known
+					: {
+							number: n.number,
+							source: e.scope,
+							name: e.display_name,
+							company: e.company,
+							kind: n.kind,
+							entry_id: e.id,
+							extension_id: null,
+							contact: null
+						}
+			);
+	}
+
+	/** A lookup provider took a contact for the number `met` */
+	contactAdded(c: LookupContact, met: string): void {
+		for (const number of c.numbers.length ? c.numbers : [met])
+			this.name(number, (known) =>
+				// The phonebooks go before the providers
+				known?.entry_id || known?.extension_id
+					? known
+					: {
+							number,
+							source: 'provider',
+							name: c.name || c.company,
+							company: c.company,
+							kind: '',
+							entry_id: null,
+							extension_id: null,
+							contact: c
+						}
+			);
+	}
+
+	/** A contact was deleted, or kept only the numbers `kept`: the others are looked up again in a running call */
+	contactGone(id: string, kept: readonly string[] = []): void {
+		const gone = Object.keys(this.names).filter(
+			(k) => this.names[k]?.entry_id === id && !kept.some((n) => samePhoneNumber(n, k))
+		);
+		if (!gone.length) return;
+		this.names = Object.fromEntries(Object.entries(this.names).filter(([k]) => !gone.includes(k)));
+		for (const c of this.phone?.snapshot.calls ?? [])
+			if (gone.includes(c.remote.number)) void this.lookup(c.remote.number);
+	}
+
+	/** Names a number, in every way a call wrote it */
+	private name(number: string, l: (known: PhonebookLookup | undefined) => PhonebookLookup): void {
+		const names = { ...this.names };
+		for (const k of new Set([number, ...Object.keys(names).filter((k) => samePhoneNumber(k, number))]))
+			names[k] = l(names[k]);
+		this.names = names;
 	}
 
 	/** The name to show for a number: the lookup's, a colleague's, else the call's own. */

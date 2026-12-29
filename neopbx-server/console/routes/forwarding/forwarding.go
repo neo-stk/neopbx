@@ -112,6 +112,13 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 		return x, false
 	}
 	if p := authn.From(r); p != nil && p.Grants.ActsForSelf() && x.AccountID != nil && *x.AccountID == p.Account.ID {
+		// Not an admin's signed in as the person (doors.MayForward)
+		if need == writeForwarding && p.Impersonator != nil {
+			if err := doors.MayForward(r.Context(), h.d.Store, x.ID); err != nil {
+				fail(w, r, "read", err)
+				return x, false
+			}
+		}
 		return x, true
 	}
 	g := authn.Grants(r)

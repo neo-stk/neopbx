@@ -499,6 +499,20 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_standby_sync_action')
 			};
+		case 'standby_takeover_unfinished':
+			return {
+				title: t('home.att_takeover_title'),
+				detail:
+					`${t('home.att_takeover_detail', { date: formatDateTime(d.since ?? ''), rule: t('system.standby.auto') })} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_standby_sync_action')
+			};
+		case 'malware_check_failing':
+			return {
+				title: t('home.att_malware_check_title'),
+				detail:
+					`${t('home.att_malware_check_detail', { date: formatDateTime(d.since ?? '') })} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_chat_archive_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),
@@ -635,6 +649,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					numbers: formatWords((d.numbers ?? '').split(', ').filter(Boolean))
 				}),
 				actionLabel: t('home.att_emergency_action')
+			};
+		case 'site_own_line':
+			return {
+				title: tn('home.att_own_line_title_one', 'home.att_own_line_title_other', item.count, {
+					site: d.site ?? ''
+				}),
+				detail: t(d.line_state === 'refused' ? 'home.att_own_line_refused' : 'home.att_own_line_silent'),
+				actionLabel: t('sites.open')
 			};
 		case 'rtp_blocked_port':
 			return {

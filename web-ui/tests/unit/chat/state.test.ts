@@ -79,6 +79,20 @@ describe('ChatState', () => {
 		expect(api.markRead).not.toHaveBeenCalled();
 	});
 
+	test('older messages that fail to load say nothing in the conversation opened meanwhile', async () => {
+		const s = state();
+		await s.loadList('failed');
+		api.listMessages.mockResolvedValue({ ...page([msg('10'), msg('11')]), has_more: true });
+		await s.select('7', 'failed');
+		let fail: (e: Error) => void = () => {};
+		api.listMessages.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+		const older = s.loadOlder('failed');
+		await s.select('8', 'failed');
+		fail(new Error('No connection'));
+		await older;
+		expect(s.threadError).toBeNull();
+	});
+
 	test('a sent message shows at once and the answer replaces it', async () => {
 		const s = state();
 		await s.loadList('failed');

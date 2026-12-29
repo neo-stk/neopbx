@@ -23,7 +23,7 @@ func init() {
 	notOwner := contract.Roles("signed-out", "user", "receptionist", "group_admin", "manager", "system_admin")
 	bearer := map[string]string{"Authorization": "Bearer {secret:features_token}"}
 	token := contract.Case{
-		Name: "settings-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+		Name: "settings-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 		Body:          map[string]any{"name": "Call features script", "permissions": []string{"server.config"}},
 		Capture:       map[string]string{"features_token_id": "data.item.id"},
 		CaptureSecret: map[string]string{"features_token": "data.token"},

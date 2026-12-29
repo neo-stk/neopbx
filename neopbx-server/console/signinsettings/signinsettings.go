@@ -256,6 +256,31 @@ func ChangeTellingFirst(w http.ResponseWriter, r *http.Request, through pbxmail.
 	return c.apply(w, r, &through)
 }
 
+// OwnerCode is the code of a change only an owner makes (OwnerOnly).
+const OwnerCode = "owner_only_setting"
+
+// IsOwner reports whether the request is an owner's, also through a token of
+// theirs. An admin signed in as an owner is one only when an owner too.
+func IsOwner(r *http.Request) bool {
+	g := authn.Grants(r)
+	return g != nil && g.Owner
+}
+
+// OwnerOnly answers 403 owner_only_setting and reports false unless the request
+// is an owner's. It guards what decides where a sign-in, a password link or a
+// password goes: the mail server, the console address and the certificate's host
+// name, a provider's addresses and the directory's connection; and how groups are
+// read while one of them gives a system role. Everybody else who may see the
+// settings still does. root on the server is the other way: neopbx-server reset-password
+// signs an owner in again.
+func OwnerOnly(w http.ResponseWriter, r *http.Request) bool {
+	if IsOwner(r) {
+		return true
+	}
+	routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+OwnerCode, OwnerCode)
+	return false
+}
+
 // ChangeRoles is ChangeTellingFirst for a route of AreaRoles: a token's
 // change of who holds a system role, or of what one holds, is told to the
 // owners through the mail settings as they are, before it takes effect.

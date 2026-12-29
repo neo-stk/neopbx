@@ -163,6 +163,8 @@
   <setting id="PhoneProgKey20Label" value="" override="true"/>
   <setting id="PhoneProgKey20Number" value="" override="true"/>
   <setting id="PhoneProgKey20Extension" value="" override="true"/>
+  <setting id="TelephonyDndOnCode" value="*32" override="true"/>
+  <setting id="TelephonyDndOffCode" value="*30" override="true"/>
   <setting id="DmAdminPasswd" value="phone-admin-pw" override="true"/>
   <setting id="DmEnetcfgSntp" value="ntp1.example.com" override="true"/>
   <setting id="DmEnetcfgSntpRefreshPeriod" value="3600" override="true"/>

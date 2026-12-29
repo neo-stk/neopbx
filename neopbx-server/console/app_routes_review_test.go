@@ -155,18 +155,19 @@ func TestReview1VoicemailLiveEventsPermissionsAndRevocation(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"require_second_factor": false}).want(t, 200, "disable 2fa req")
 
-		// 2. Shared mailbox: Carol, impersonator-as-Carol, and mgrA receive it; Alice and Company B do not.
+		// 2. Shared mailbox: Carol and mgrA receive it; Alice, Company B and an admin signed in as Carol do not.
 		m2 := leaveMessage(t, ls.server, sharedBox, "+493023125922")
 		ls.srv.Deps().Voicemail.PublishMessageCreated(context.Background(), vmID(t, sharedBox), vmID(t, m2))
 		for _, tc := range []struct {
 			name string
 			s    *sock
-		}{{"carol member", carolSock}, {"impersonating carol", impSock}, {"mgrA", mgrASock}} {
+		}{{"carol member", carolSock}, {"mgrA", mgrASock}} {
 			if got := waitLiveEvent(t, tc.s, 3*time.Second, isVM(live.TypeVoicemailMessageCreated, sharedBox, m2)); got == nil {
 				t.Fatalf("%s did not receive shared voicemail.message_created", tc.name)
 			}
 		}
 		assertNoLiveEvent(t, aliceSock, 300*time.Millisecond, isVM(live.TypeVoicemailMessageCreated, sharedBox, m2), "non-member alice")
+		assertNoLiveEvent(t, impSock, 300*time.Millisecond, isVM(live.TypeVoicemailMessageCreated, sharedBox, m2), "admin signed in as carol")
 		assertNoLiveEvent(t, bobSock, 300*time.Millisecond, isVM(live.TypeVoicemailMessageCreated, sharedBox, m2), "company B bob")
 
 		// 3. Remove Carol from the shared mailbox while her socket and the impersonating socket stay open.

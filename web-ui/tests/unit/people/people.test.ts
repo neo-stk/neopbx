@@ -13,8 +13,6 @@ import {
 import {
 	accountStatus,
 	assignableRoles,
-	changedOnly,
-	keepEdits,
 	auditArea,
 	auditViewFromParams,
 	auditViewSearch,
@@ -86,6 +84,26 @@ describe('roles', () => {
 			'user'
 		]);
 		expect(assignableRoles(roles, { role: 'user', isOwner: false })).toEqual([]);
+	});
+
+	test('a department role is offered only when the own one holds all of it, the system administrator gives every one', () => {
+		const more = roles.map((r) =>
+			r.key === 'group_admin' ? { ...r, permissions: [...r.permissions, 'door.edit'] } : r
+		);
+		const offered = (role: string) =>
+			assignableRoles(more, { role, isOwner: role === 'owner' }).map((r) => r.key);
+		expect(offered('manager')).toEqual(['night_shift', 'receptionist', 'user']);
+		expect(offered('system_admin')).toContain('group_admin');
+		const helper = {
+			...more.find((r) => r.key === 'system_admin')!,
+			key: 'helper',
+			custom: true,
+			permissions: ['role.assign']
+		};
+		expect(assignableRoles([...more, helper], { role: 'helper', isOwner: false }).map((r) => r.key)).toEqual([
+			'user'
+		]);
+		expect(offered('owner')).toContain('group_admin');
 	});
 
 	test('without the role list the built-in department roles are offered', () => {
@@ -276,35 +294,5 @@ describe('number ranges', () => {
 		// The server refuses ends of different lengths (access.ErrNumberRange)
 		expect(rangeProblem('900', '1000')).toBe('length');
 		expect(rangeProblem('1000', '999')).toBe('length');
-	});
-});
-
-describe('changedOnly', () => {
-	test('keeps only the members whose value changed', () => {
-		const before = { name: 'Sales', published: true, number_range_start: '200', number_range_end: '299' };
-		expect(changedOnly(before, { ...before, name: 'Sales team' })).toEqual({ name: 'Sales team' });
-		expect(changedOnly(before, { ...before })).toEqual({});
-		expect(changedOnly(before, { ...before, published: false, number_range_end: '298' })).toEqual({
-			published: false,
-			number_range_end: '298'
-		});
-	});
-});
-
-describe('keepEdits', () => {
-	test('takes the fresh values and keeps only the fields the person edited', () => {
-		const was = { first_name: 'Ben', email: 'ben@fernhill.example', profile: { ring: 20 } };
-		const mine = { first_name: 'Benjamin', email: 'ben@fernhill.example', profile: { ring: 30 } };
-		const fresh = { first_name: 'Ben', email: 'b.schulz@fernhill.example', profile: { ring: 20 } };
-		expect(keepEdits(fresh, mine, was)).toEqual({
-			first_name: 'Benjamin',
-			email: 'b.schulz@fernhill.example',
-			profile: { ring: 30 }
-		});
-	});
-
-	test('without edits it is the fresh copy', () => {
-		const was = { number: '301' };
-		expect(keepEdits({ number: '305' }, { ...was }, was)).toEqual({ number: '305' });
 	});
 });

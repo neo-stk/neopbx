@@ -27,15 +27,16 @@ backup target, and it never runs two servers against one database.
 | The settings file `NEOPBX_ENV_FILE` | In backups with a passphrase |
 | Prompts and music on hold uploads | In every backup |
 | Recordings, voicemail, faxes | In backups that do not leave them out |
+| Asterisk's `custom/` folder | In every backup |
 
 The active server's backup schedule copies each backup to a target (folder, SFTP or S3,
 [backup.md](backup.md)). The standby has the same target as one of its own backup targets and
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
-one it has and was not made by itself (the manifest's secret fingerprint tells), stages it to
+one it has and was not made by itself (the manifest names the server that made it, `server_id`), stages it to
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
 in its backup folder and deletes the one before. A file whose manifest is another backup's than its
 name says is refused. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
-(20 GiB), and a larger one is not fetched: the sync fails and its error names the setting. Set it
+(20 GiB), and a larger one is not fetched: the sync's error names the setting. Set it
 higher on the standby when the active server's backups are larger.
 
 The backup counts for the source it came from: the active server's address, the target, and the
@@ -44,6 +45,29 @@ the failed health checks, syncs at once, and does not take over until it has che
 new source. That one replaces the old one in the backup folder. While the server takes over, the
 settings cannot be changed (409 `standby_busy`). While the server is a standby, its target cannot be
 deleted (409 `backup_target_used_by_standby`).
+
+**Whose backup it is.** A target is not trusted, and nobody looks at a backup before the standby
+restores it. So it takes only one that the saved passphrase opens, or one without a passphrase
+whose signature checks with a secret this server keeps from an earlier restore
+(`DATA_DIR/kept-secrets/`). Give the active server's schedule a passphrase and save the same one
+on the standby: without one a new standby cannot use the backups anyway, as they hold no keys. A
+file that does not pass is left out, and the next older one is tried. The sync's error names the
+file and the reason, also when an older backup was taken. The start of a file is checked before it
+is fetched. One sync reads the start of at most 100 files, tries the passphrase on at most ten and
+fetches at most three. `POST /api/system/standby/sync` answers the state when the standby has a checked
+backup, with the file that was left out in `sync_error`, and an error when it has none.
+
+At each sync the standby also checks the backup it has. If nothing vouches for it, it no longer
+counts: a takeover answers that there is no checked backup, and the sync takes the next one that
+passes. The same holds when its file is no longer in the backup folder, and the sync fetches it
+again while the target has it. The console and the API do not delete the backup the standby takes over
+with (409 `backup_used_by_standby`), and the standby's own backup schedule neither removes nor counts it.
+To delete it, first change the standby's source (another target or active server) or make the server the
+active one.
+While there is none, `failover.sync_failed` says so in the event log and the system
+notifications, at once and then once a day, and Admin home shows the reason. A file nothing vouches for stays in the
+backup folder. An admin who knows where it comes from restores it from the list of backups,
+confirmed by its name. That restore runs no hook, so the address has to be moved by hand.
 
 The database also holds which devices stay reachable for the call back after an emergency call
 ([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)), sealed with
@@ -76,27 +100,50 @@ management interface) before the standby goes on.
 
 ## What moves when it takes over
 
-1. **The hook.** A script named in `hook` runs first, as the server's user, with the arguments
+1. **The checks.** The backup is unpacked and checked like a restore in the console: whose it is, the
+   passphrase, the checksums, the database. Then the standby looks at what the restore needs: that
+   PostgreSQL answers, that no other restore waits, that the disk has room and that the folders take
+   files. When something is wrong, the takeover stops here and the address stays where it is.
+2. **The hook.** A script named in `hook` runs, as the server's user, with the arguments
    `take-over` and the backup's id, for at most two minutes. It moves what makes phones and
    trunks reach the standby: a floating IP address, or the DNS name of the server, usually
    through the hosting provider's or the DNS provider's API. It runs inside the server's
    sandbox (on a native install the systemd unit allows no privileges), so a step that needs
    root goes through something the admin set up for it, such as a unit the server's user may
    start. If the hook fails, the takeover stops and nothing changes.
-2. **The restore.** The newest checked backup is staged and prepared like a restore in the
-   console, and the server restarts (exit status 3). At the start the swap runs before the store
+3. **The restore.** The backup's files are copied next to their places, and the server restarts
+   (exit status 3). At the start the swap runs before the store
    opens; the server then starts as the active server, with Asterisk.
-3. **The trunks.** The restored server writes Asterisk's configuration from its data and
+4. **The trunks.** The restored server writes Asterisk's configuration from its data and
    registers the trunks again from this machine. Providers that check the source address need
    the moved address or an entry for the standby's address.
-4. **The certificate.** The certificate and its key come with the backup. ACME renews it on the
+5. **The certificate.** The certificate and its key come with the backup. ACME renews it on the
    new machine once the name points there.
-5. **The backup targets.** The new server has the id of the old one, which may come back. So it removes no old backup and
+6. **The backup targets.** The new server has the id of the old one, which may come back. So it removes no old backup and
    no copy on the targets until an admin says there that it goes on
    ([backup.md](backup.md#two-servers-with-the-same-id)). Admin home says so.
 
+An automatic takeover that does not go through is tried again after a minute, then after 2, 4 and 8, and
+then every 10. The hook runs until it worked once. From then on the address is here, so the standby
+goes on with the restore without the hook, also after a restart and also when the health check answers
+again, as this server may be the one that answers it. Only turning the automatic rule off, or
+changing the hook or the source, ends that, however long it takes. Until then Admin home of the standby and `failover.takeover_failed` say
+that the address is here, that the old server must not run beside it, and to turn the rule off if you moved the
+address back. Saving the standby's settings has the next try begin at once. **Take over** by hand
+runs the hook each time.
+
 The settings of the standby itself are gone after the takeover, because the database is the
-active server's. To have a standby again, set up the old active server as the new standby.
+active server's. To have a standby again, set up the old active server as the new standby. It can keep
+its data folder. Turn its backup schedule off first, so it doesn't go on copying to the same target.
+Both servers have the same secret then, and tell their backups apart by the random id in
+`DATA_DIR/server-id`, which no backup holds and no restore replaces. A backup made before NeoPBX had
+these ids names no server, and one with the same secret counts as the standby's own, so update the
+active server first. When the sync finds nothing else, its error says how many files it left out and why.
+A takeover brings only what the backup holds: files of the old active server that the new one does not
+have are not kept. Where a drive is mounted at one of its folders, such as the recordings, they stay on the drive.
+**Settings**, **Backup and updates** lists them under **Files without an entry**, where they can only be deleted
+([backup.md](backup.md#files-without-an-entry)). A copy of a whole machine has the
+id too: delete the file on the copy before you make that one the standby.
 
 ## What a standby server does while it waits
 
@@ -144,7 +191,8 @@ the code in `error`. One that goes through restores the active server's backup a
 which replaces the standby's database: the restore carries the takeover, and the start that swaps
 it in writes `standby.take_over` with `outcome` `taken_over`, who asked for it (none for an
 automatic one) and `reason`, and `failover.took_over`, into the restored database. The event log has `failover.sync_failed`,
-`failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
+`failover.active_down`, `failover.active_back`, `failover.took_over` and, when an automatic takeover
+fails, `failover.takeover_failed` with the reason, once for each reason. The system
 notifications mail ([system.md](system.md)).
 
 While the last sync failed, Admin home of the standby says so with the reason and the date of the newest
@@ -158,7 +206,9 @@ folder and answers its health check; the standby takes the newest backup, skips 
 an older one, takes over after the third failed check, runs the hook, and after the restart's
 swap holds the active server's data and is active itself. A second test checks that without the
 automatic rule the standby only reports, that a backup with another passphrase is refused, and
-that a manual takeover leaves a restore waiting for the restart.
+that a manual takeover leaves a restore waiting for the restart. Others check that files nothing
+vouches for are left out, also one that is stored already, and that signed backups without a
+passphrase work where the standby keeps the active server's secret.
 
 ## Not built
 

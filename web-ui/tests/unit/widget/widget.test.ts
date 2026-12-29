@@ -277,6 +277,72 @@ describe('the widget', () => {
 		expect(root().textContent).not.toContain(en.rate_question);
 	});
 
+	test('a chat the server no longer knows offers a new one with what the visitor was writing', async () => {
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_old');
+		let gone = () => {};
+		const calls = server({
+			'/config': () => ({ body: config() }),
+			'/lang/en.json': () => ({ body: en }),
+			'/challenge': () => ({ body: { success: true, data: { kind: 'off', token: '', bits: 0 } } }),
+			'/poll': () =>
+				new Promise((resolve) => {
+					gone = () => resolve({ status: 404, body: { success: false, code: 'widget_session_not_found' } });
+				})
+		});
+		const { root } = await mounted();
+		await vi.waitFor(() => expect(calls.some((c) => c.path.endsWith('/poll'))).toBe(true));
+		(root().querySelector('textarea') as HTMLTextAreaElement).value = 'Where is my';
+		gone();
+		await vi.waitFor(() => expect(root().textContent).toContain(en.error_ended));
+		expect(root().querySelector('textarea')).toBeNull();
+		[...root().querySelectorAll('button')].find((b) => b.textContent === en.new_chat)!.click();
+		expect((root().querySelector('textarea') as HTMLTextAreaElement).value).toBe('Where is my');
+	});
+
+	test('the rating of one chat is not sent for the next', async () => {
+		const calls = server({
+			'/config': () => ({ body: config() }),
+			'/lang/en.json': () => ({ body: en }),
+			'/challenge': () => ({ body: { success: true, data: { kind: 'off', token: '', bits: 0 } } }),
+			'/sessions': () => ({ status: 201, body: { success: true, data: { token: 'npv_t', waiting: true } } }),
+			'/rating': () => ({ body: { success: true, data: {} } }),
+			'/poll': () => ({
+				body: {
+					success: true,
+					data: {
+						messages: [{ id: '2', direction: 'out', author: 'Mira', text: 'Hi', code: '', created_at: '' }],
+						ended: true,
+						waiting: false
+					}
+				}
+			})
+		});
+		const { w, root } = await mounted();
+		const button = (text: string) =>
+			[...root().querySelectorAll('button')].find((b) => b.textContent === text);
+		const chat = async () => {
+			(root().querySelector('textarea') as HTMLTextAreaElement).value = 'Hello';
+			root()
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { cancelable: true }));
+			await vi.waitFor(() => expect(button(en.rate_good)).toBeDefined());
+		};
+		const rate = () =>
+			button(en.rate_send)!
+				.closest('form')!
+				.dispatchEvent(new Event('submit', { cancelable: true }));
+		const ratings = () => calls.filter((c) => c.path.endsWith('/rating')).length;
+		w.launcher.click();
+		await chat();
+		button(en.rate_good)!.click();
+		rate();
+		expect(ratings()).toBe(1);
+		button(en.new_chat)!.click();
+		await chat();
+		rate();
+		expect(ratings()).toBe(1);
+	});
+
 	test('a refusal as busy says to try later', async () => {
 		server({
 			'/config': () => ({ body: config() }),

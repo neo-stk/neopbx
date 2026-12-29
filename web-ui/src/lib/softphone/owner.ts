@@ -60,6 +60,8 @@ export function tabOwner(env: OwnerEnv = browserEnv()): TabOwner {
 	let unlock: (() => void) | null = null;
 	let waiting: Promise<void> | null = null;
 	let abort: AbortController | null = null;
+	/** Goes up with each claim and release: a lock that comes for one given up is let go at once */
+	let asked = 0;
 	const listeners = new Set<(s: OwnerState) => void>();
 	const set = (s: OwnerState) => {
 		if (s === state) return;
@@ -80,9 +82,11 @@ export function tabOwner(env: OwnerEnv = browserEnv()): TabOwner {
 				return Promise.resolve();
 			}
 			const locks = env.locks;
+			const mine = ++asked;
 			waiting = new Promise<void>((resolve, reject) => {
 				const hold = () =>
 					new Promise<void>((done) => {
+						if (mine !== asked) return done();
 						unlock = done;
 						set('owner');
 						waiting = null;
@@ -92,23 +96,25 @@ export function tabOwner(env: OwnerEnv = browserEnv()): TabOwner {
 				void locks
 					.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
 						if (lock) return hold();
+						if (mine !== asked) return;
 						set('elsewhere');
 						abort = new AbortController();
 						void locks
 							.request(LOCK_NAME, { signal: abort.signal }, () => hold())
 							.catch((err: unknown) => {
-								waiting = null;
+								if (mine === asked) waiting = null;
 								if ((err as { name?: string })?.name !== 'AbortError') reject(err);
 							});
 					})
 					.catch((err: unknown) => {
-						waiting = null;
+						if (mine === asked) waiting = null;
 						reject(err);
 					});
 			});
 			return waiting;
 		},
 		release() {
+			asked++;
 			abort?.abort();
 			abort = null;
 			waiting = null;

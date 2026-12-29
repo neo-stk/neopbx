@@ -82,7 +82,10 @@ build, and whenever the module doesn't confirm that it has the list, they hold i
    At an address blocked after failed sign-ins (`web_sign_in`), a request with a valid session of the
    console or an app goes on, so the web caller and the app on a computer keep calling, emergency
    numbers included, also after a restart of the server or a reload of the page. An app may renew its
-   sign-in there with a valid refresh token. The step "signed in" after the sign-in refuses everything
+   sign-in there with a valid refresh token. A phone app that sleeps is woken for a call as
+   elsewhere: with the credential of its push registration it reads who calls and declines
+   (`/api/me/push/pending`, `/api/me/devices/{id}/push/pending` and `/push/decline`), and it answers
+   with its sign-in. The step "signed in" after the sign-in refuses everything
    else: requests without a session, API tokens, every socket but the web caller's and the console's
    events, and every route that signs in or proves a password, a code or a link, whoever calls it. The
    one exception is a session's own step-up, so an admin who is signed in there can remove the entry.

@@ -31,7 +31,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 	// "sign in as" (mayHandleOwn)
 	d.Router.Get("/api/tokens", h.list, d.RequireAuth)
 	d.Router.Get("/api/tokens/current", h.current, d.RequireAuth)
-	d.Router.Post("/api/tokens", h.create, d.RequirePermission("token.create"), a.SessionOnly)
+	// Making a token takes a step-up
+	d.Router.Post("/api/tokens", h.create, d.RequirePermission("token.create"), a.RequireStepUp)
 	d.Router.Delete("/api/tokens/{id}", h.revoke, d.RequireAuth)
 	d.Router.Get("/api/audit-log", h.audit, d.RequirePermission("audit.view"))
 }

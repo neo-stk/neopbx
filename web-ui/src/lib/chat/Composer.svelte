@@ -67,13 +67,17 @@
 		d.busy = true;
 		d.error = '';
 		try {
-			if (d.editing && onedit) await onedit(d.editing, d.text);
-			else
+			if (d.editing && onedit) {
+				await onedit(d.editing, d.text);
+				// An edit sends no files: those attached stay for the next message
+				d.cancel();
+			} else {
 				await onsend(
 					d.text,
 					d.files.map((f) => f.id)
 				);
-			d.sent();
+				d.sent();
+			}
 		} catch (err) {
 			d.error = err instanceof Error && err.message ? err.message : t('chat.send_failed');
 		} finally {

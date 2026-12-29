@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -551,7 +552,7 @@ func newSMSWorld(t *testing.T, db *store.DB) *smsWorld {
 	}
 	didID := idText(did)
 	n, err := w.s.CreateSMSNumber(w.ctx, w.viewer(w.mia), act, SMSNumberInput{DIDID: &didID,
-		Destination: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}})
+		Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,6 +577,31 @@ func (w *smsWorld) only(v Viewer, show string) []Conversation {
 		w.t.Fatal(err)
 	}
 	return list
+}
+
+func TestAnSMSNumberCanLoseItsDestination(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		mv := w.viewer(w.mia)
+		// change sends a PATCH's body as it comes in
+		change := func(body string) SMSNumber {
+			var in SMSNumberInput
+			if err := json.Unmarshal([]byte(body), &in); err != nil {
+				t.Fatal(err)
+			}
+			return must(w.s.UpdateSMSNumber(w.ctx, mv, act, w.number, in))
+		}
+		if n := change(`{"enabled":true}`); n.Destination == nil {
+			t.Error("a change without the member cleared the destination")
+		}
+		if n := change(`{"destination":null}`); n.Destination != nil {
+			t.Errorf("null left the destination %+v", n.Destination)
+		}
+		w.inbound("493023125831", "Is my order ready?")
+		if got := w.only(w.viewer(w.ben), "waiting"); len(got) != 0 {
+			t.Errorf("the ring group still gets %v", ids(got))
+		}
+	})
 }
 
 func TestAnSMSWaitsForTheRingGroupAndTheFirstAnswerTakesIt(t *testing.T) {
@@ -1041,6 +1067,11 @@ func TestQuickRepliesFollowChatEditInTheirDepartment(t *testing.T) {
 		if all.DepartmentID != nil {
 			t.Errorf("the system admin's reply %+v", all)
 		}
+		nowhere := "999999"
+		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(boss), act, QuickReplyInput{DepartmentID: &nowhere, Title: &title, Body: &body})
+		wantErr(t, "a reply for a department that does not exist", err, ErrQuickReplyInvalid)
+		_, err = w.s.UpdateQuickReply(w.ctx, w.viewer(boss), act, mustID(all.ID), QuickReplyInput{DepartmentID: &nowhere})
+		wantErr(t, "a reply moved to a department that does not exist", err, ErrQuickReplyInvalid)
 		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(ben), act, QuickReplyInput{Title: &title, Body: &body})
 		wantErr(t, "a user adds a reply", err, ErrForbidden)
 		list, _, err := w.s.QuickReplies(w.ctx, w.viewer(ben), QuickReplyFilter{}, 50, 0)
@@ -1083,6 +1114,70 @@ func TestAReaderWhoLostAConversationIsToldItIsGone(t *testing.T) {
 		}
 		if !slices.Equal(gone, []int64{w.carl}) {
 			t.Errorf("gone for %v, want carl, the other agent", gone)
+		}
+	})
+}
+
+func TestSearchFindsASenderHoweverItIsWritten(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		w.inbound("Fernhill", "Your parcel is here")
+		for _, term := range []string{"fernhill", "FERNHILL"} {
+			if list, _, err := w.s.List(w.ctx, w.viewer(w.mia), Filter{Show: "waiting", Search: term}, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d conversations for %q: %v", len(list), term, err)
+			}
+			if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), term, false, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d contacts for %q: %v", len(list), term, err)
+			}
+		}
+		if _, err := db.Exec(w.ctx, `UPDATE chat_contacts SET name = 'Änne Böhm'`); err != nil {
+			t.Fatal(err)
+		}
+		if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), "änne", false, 50, 0); err != nil || len(list) != 1 {
+			t.Errorf("%d contacts for änne: %v", len(list), err)
+		}
+	})
+}
+
+func TestARefusedFirstSMSLeavesNoConversation(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		bv := w.viewer(w.ben)
+		start := func(body string) error {
+			_, _, err := w.s.Create(w.ctx, bv, act, CreateInput{Kind: KindExternal, NumberID: idText(w.number), To: "+493023125703", Body: body})
+			return err
+		}
+		wantErr(t, "a text too long", start(strings.Repeat("x", MaxSMSRunes+1)), ErrBodyTooLong)
+		w.ch.ready = false
+		wantErr(t, "a channel that is off", start("Hello"), ErrChannelOff)
+		if list := w.only(bv, "external"); len(list) != 0 {
+			t.Errorf("conversations stay: %+v", list)
+		}
+	})
+}
+
+// SQLite's lower() leaves Ü as it is, so a search for ü has to find it too.
+func TestSearchesFindCapitalUmlauts(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWorld(t, db)
+		mia, uwe := w.account("mia", w.main, "manager"), w.account("uwe", w.main, "user")
+		if _, err := db.Exec(w.ctx, `UPDATE accounts SET last_name = 'Übermut' WHERE id = ?`, uwe); err != nil {
+			t.Fatal(err)
+		}
+		if people, _, err := w.s.People(w.ctx, w.viewer(mia), "übermut", 10, 0); err != nil || len(people) != 1 {
+			t.Errorf("people %+v %v", people, err)
+		}
+		c, _, _ := w.s.Create(w.ctx, w.viewer(mia), act, CreateInput{Kind: KindDirect, AccountID: idText(uwe)})
+		must(w.s.Send(w.ctx, w.viewer(mia), act, mustID(c.ID), SendInput{Body: "Die Übergabe ist um neun"}))
+		if _, total := must2s(t, w.s, w.viewer(uwe), "übergabe"); total != 1 {
+			t.Errorf("%d messages", total)
+		}
+		title, body := "Öffnungszeiten", "Ändern Sie den Termin online."
+		must(w.s.CreateQuickReply(w.ctx, w.viewer(mia), act, QuickReplyInput{Title: &title, Body: &body}))
+		for _, q := range []string{"öffnung", "ändern"} {
+			if list, _, err := w.s.QuickReplies(w.ctx, w.viewer(mia), QuickReplyFilter{Search: q}, 10, 0); err != nil || len(list) != 1 {
+				t.Errorf("quick replies for %q: %+v %v", q, list, err)
+			}
 		}
 	})
 }

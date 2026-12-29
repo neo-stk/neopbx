@@ -163,6 +163,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callEmergencyTitle => 'Notruf';
 
   @override
+  String get callEmergencyUsePhone => 'Der Notruf ist noch nicht abgesetzt. Nutze ein anderes Telefon, wenn du kannst.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Warten auf die Verbindung, noch $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Auf einem anderen Gerät angenommen.';
 
   @override
@@ -3089,6 +3097,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Status mit den Geschäftszeiten ändern';
+
+  @override
+  String get forwardingFollowHoursHint =>
+      'Ein von Hand gesetzter Status gilt, bis die Geschäftszeiten das nächste Mal wechseln.';
+
+  @override
   String get forwardingFrom => 'Von';
 
   @override
@@ -3158,6 +3173,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Konto hat keine Nebenstelle, also keinen Status und keine Weiterleitung. Frag eine Administratorin oder einen Administrator danach.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Geschäftszeiten';
+
+  @override
+  String get forwardingPickPlace => 'Ziel wählen';
+
+  @override
   String get forwardingPush => 'Die Apps über eingehende Anrufe benachrichtigen';
 
   @override
@@ -3175,6 +3196,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Aus meinen Warteschlangen abmelden';
+
+  @override
+  String get forwardingRebound => 'Hier wieder klingeln, wenn dort niemand abnimmt';
 
   @override
   String get forwardingRingDevices => 'Meine Geräte klingeln lassen';
@@ -3221,6 +3245,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get forwardingSendTo => 'Anrufe senden an';
 
   @override
+  String get forwardingSkipHolidays => 'Nicht an Feiertagen';
+
+  @override
   String get forwardingStatusCustom1 => 'Mittagspause';
 
   @override
@@ -3230,15 +3257,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get forwardingTargetBusy => 'Besetztzeichen';
 
   @override
+  String get forwardingTargetCallFlow => 'Call Flow';
+
+  @override
   String get forwardingTargetExtension => 'Andere Nebenstelle';
 
   @override
   String get forwardingTargetExternal => 'Externe Rufnummer';
 
   @override
+  String get forwardingTargetFax => 'Faxpostfach';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Einer Regel von $status fehlt die Nebenstelle oder die Nummer.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menü';
 
   @override
   String get forwardingTargetMissing => 'Wähle eine Nebenstelle oder gib eine Nummer ein.';
@@ -3248,6 +3284,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nirgendwohin, Anruf beenden';
+
+  @override
+  String get forwardingTargetQueue => 'Warteschlange';
+
+  @override
+  String get forwardingTargetRingGroup => 'Ringgruppe';
+
+  @override
+  String get forwardingTargetUnknown => 'Ein Ziel, das du nicht sehen kannst';
 
   @override
   String get forwardingTargetVoicemail => 'Mailbox';
@@ -3261,16 +3306,31 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'In Pausen';
+
+  @override
   String get forwardingWhenBusy => 'Bei besetzt';
 
   @override
   String get forwardingWhenBusyHint => 'Wenn du keine weiteren Anrufe annimmst oder einen ablehnst.';
 
   @override
+  String get forwardingWhenClosed => 'Außerhalb der Geschäftszeiten';
+
+  @override
+  String get forwardingWhenHoliday => 'An Feiertagen';
+
+  @override
   String get forwardingWhenNoAnswer => 'Wenn niemand antwortet';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Nach der Klingelzeit, oder sofort, wenn kein Gerät klingelt.';
+
+  @override
+  String get forwardingWhenOpen => 'Während der Geschäftszeiten';
+
+  @override
+  String get forwardingWhenTimes => 'An Tagen und zu Uhrzeiten';
 
   @override
   String get forwardingWhenUnregistered => 'Wenn kein Gerät angemeldet ist';

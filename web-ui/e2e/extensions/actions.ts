@@ -7,7 +7,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { UI, authFile } from '../roles.ts';
-import { keptSession, write, type ApiSession } from '../stack.ts';
+import { keptSession, makeToken, write, type ApiSession } from '../stack.ts';
 
 /** Devices > Rooms and doors with every extension (link=all), people's too */
 export async function openExtensions(page: Page, search = ''): Promise<void> {
@@ -104,10 +104,7 @@ export async function makeDevices(
 ): Promise<string[]> {
 	const s = await ownerApi(baseURL);
 	try {
-		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
-			name: 'e2e devices',
-			permissions: ['device.view', 'device.edit']
-		});
+		const token = await makeToken(s, 'e2e devices', ['device.view', 'device.edit']);
 		try {
 			const ids: string[] = [];
 			for (const d of devices) {

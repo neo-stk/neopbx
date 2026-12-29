@@ -618,3 +618,103 @@ func TestTheModuleKeepsItsListWhenAsteriskCannotOpenTheFile(t *testing.T) {
 	cli(reload, "reloaded successfully")
 	answers("without any file", 401, 401)
 }
+
+// The phone of a disabled account registers and rings, and its calls reach
+// emergency numbers alone: from an address that is not blocked, and from a
+// blocked one, where the emergency service also calls it back.
+func TestADisabledAccountsPhoneCallsForHelpAloneAlsoFromABlockedAddress(t *testing.T) {
+	t.Parallel()
+	const did = 2
+	var atBlocked atomic.Bool
+	p := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "a1"}}},
+			{ID: "bob", Number: "202", Name: "Bob Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "b1"}}},
+		},
+		Carrier:           &carriersim.Options{},
+		EmergencyCallerID: carriersim.AddressDID(did),
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.AddressDID(did): "alice"})
+		},
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			cfg.System.AMI = astconf.AMIServer{Port: 5038, Secret: amiSecret}
+			cfg.RequestLimit = astconf.RequestLimit{AddressPerSecond: 100, PhonePerSecond: 30}
+			return nil
+		},
+		Engine: func(_ *calls.PBX, cfg *engine.Config) {
+			cfg.FromBlocked = func(_ engine.Device, source string) (string, bool) {
+				host, _, _ := net.SplitHostPort(source)
+				return host, atBlocked.Load()
+			}
+		},
+	})
+	ctx := p.Context()
+	alice, err := p.Directory.Extension(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	alice.EmergencyOnly = true
+	p.Directory.AddExtension(alice)
+
+	// A colleague still reaches it
+	in, err := p.Phone("b1").Dial(ctx, "201")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring, err := p.Phone("a1").WaitCall(ctx)
+	if err != nil {
+		t.Fatalf("the phone does not ring: %v", err)
+	}
+	if err := errors.Join(in.Hangup(ctx), ring.WaitEnded(ctx)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.Phone("a1").Dial(ctx, "202"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the call to a colleague to be refused", 10*time.Second, func() bool {
+		all := p.Journal.All()
+		return len(all) > 1 && all[len(all)-1].Outcome == engine.OutcomeBarred
+	})
+	if err := callsEmergency(ctx, t, p.Phone("a1")).Hangup(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	ip, _, err := net.SplitHostPort(p.Phone("a1").Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	atBlocked.Store(true)
+	setBlocked(t, p, append(emergencyNumbers(t, "DE"), "network = "+ip+"/32")...)
+	ctx = p.Context()
+	refused, err := p.Phone("a1").Dial(ctx, "202")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, err := refused.WaitFailed(ctx); err != nil || code != 403 {
+		t.Errorf("a colleague from the blocked address: %d %v, want 403", code, err)
+	}
+	if err := callsEmergency(ctx, t, p.Phone("a1")).Hangup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(did), From: "+493023125999", Tone: carriersim.EmergencyTone}); err != nil {
+		t.Fatal(err)
+	}
+	back, err := p.Phone("a1").WaitCall(ctx)
+	if err != nil {
+		t.Fatalf("the call back does not ring: %v", err)
+	}
+	if got := back.Header(engine.CallBackHeader); got != engine.CallBackStays {
+		t.Errorf("the call back is marked %q", got)
+	}
+	if err := back.Answer(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := back.HearsOnly(ctx, carriersim.EmergencyTone); err != nil {
+		t.Error(err)
+	}
+	if err := back.Hangup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	p.AssertIdle(p.Context())
+}

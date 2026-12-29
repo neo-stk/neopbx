@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 )
 
 // Own is what makes a call or a recording a person's own: the extensions
@@ -301,6 +302,41 @@ func (o Own) nameOwn(ctx context.Context, q store.Querier, calls []Call) error {
 	}
 	for i := range calls {
 		calls[i].OwnExtensionID = o.extensionOf(calls[i], joined, talked[calls[i].ID])
+	}
+	return nil
+}
+
+// NameByBook names the outside party of a person's own calls as the
+// phonebooks they see name the number today, not as at the time of the call
+// (#3379). A number in none of them keeps the name the call had.
+func NameByBook(ctx context.Context, q store.Querier, v phonebook.Viewer, calls []Call) error {
+	type party struct{ number, name *string }
+	var outside []party
+	var numbers []string
+	for i := range calls {
+		c := &calls[i]
+		p, extension := party{&c.FromNumber, &c.FromName}, c.FromExtensionID
+		if extension != "" && extension == c.OwnExtensionID {
+			p, extension = party{&c.ToNumber, &c.ToName}, c.ToExtensionID
+		} else if c.Anonymous {
+			continue
+		}
+		if extension != "" || *p.number == "" {
+			continue
+		}
+		outside = append(outside, p)
+		if !slices.Contains(numbers, *p.number) {
+			numbers = append(numbers, *p.number)
+		}
+	}
+	names, err := phonebook.Names(ctx, q, v, numbers)
+	if err != nil {
+		return err
+	}
+	for _, p := range outside {
+		if name := names[*p.number]; name != "" {
+			*p.name = name
+		}
 	}
 	return nil
 }

@@ -37,6 +37,14 @@ class MergeText(unittest.TestCase):
         self.assertEqual(out, '{\n  "tags": [\n    {"name": "a", "d": "A"},\n    {"name": "m", "d": "M"},\n'
                               '    {"name": "z", "d": "Z"},\n    {"name": "q", "d": "Q"}\n  ]\n}\n')
 
+    def test_a_list_only_one_side_names_throughout_is_a_conflict(self):
+        base = '{"p": [{"name": "id"}]}'
+        ours = '{"p": [{"$ref": "#/x"}, {"name": "id"}]}'
+        theirs = '{"p": [{"name": "id"}, {"name": "q"}]}'
+        for o, t in ((ours, theirs), (theirs, ours)):
+            with self.assertRaises(jsonmerge.Conflict):
+                jsonmerge.merge_text(base, o, t)
+
     def test_additions_at_the_same_place_put_ours_first(self):
         base = '{\n  "commands": [\n    {"name": "x list"},\n    {"name": "y list"}\n  ]\n}\n'
         ours = '{\n  "commands": [\n    {"name": "x list"},\n    {"name": "x answer"},\n    {"name": "y list"}\n  ]\n}\n'

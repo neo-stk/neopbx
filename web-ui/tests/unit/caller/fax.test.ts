@@ -102,6 +102,11 @@ describe('the fax tab', () => {
 		expect(matches(f, 'Nordlicht Logistik', 'Support fax', '99')).toBe(false);
 		expect(matches(f, 'Nordlicht Logistik', 'Support fax', 'hotel')).toBe(false);
 		expect(matches(f, 'Nordlicht Logistik', 'Support fax', '  ')).toBe(true);
+		// A number of another country in its national form, and with 00
+		const salzburg = fax({ remote_number: '+436620123456' });
+		for (const q of ['0662 0123456', '0043 662 0123', '+43 662', '662 0123'])
+			expect(matches(salzburg, 'Nordlicht', 'Support fax', q), q).toBe(true);
+		expect(matches(salzburg, 'Nordlicht', 'Support fax', '0772 0123')).toBe(false);
 		expect(numberKey('+49 30 23125993')).toBe(numberKey('030 23125 993'));
 	});
 

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -80,6 +81,8 @@ func parseLifetime(s string) (time.Duration, error) {
 		if err != nil || n <= 0 {
 			return 0, fmt.Errorf("%q is no number of days", s)
 		}
+		// More does not fit into a duration, and is over every limit
+		n = min(n, int(math.MaxInt64/(24*time.Hour)))
 		return time.Duration(n) * 24 * time.Hour, nil
 	}
 	d, err := time.ParseDuration(s)

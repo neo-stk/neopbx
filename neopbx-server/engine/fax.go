@@ -707,6 +707,7 @@ func (a *faxSend) tryNext(c *Call) {
 			c.rec.Segments[c.segment].TrunkID = choice.TrunkID
 		}
 		c.rec.CallerIDPresented = choice.CallerIDE164
+		c.LeaveSilent(leg, a.d.Trunks[a.next:])
 		c.dirty = true
 		return
 	}

@@ -104,7 +104,8 @@ type Device struct {
 //   - Expired credentials stop working in Asterisk: a job gives each web
 //     device whose credential_expires_at has passed a new random password
 //     nobody receives, and applies the configuration.
-//   - Seen notes that a device's socket opened (its last seen time).
+//   - Seen notes that a device's socket opened (its last seen time). It runs
+//     beside the socket, which does not wait for it.
 type Devices interface {
 	Issue(ctx context.Context, accountID int64, client Client, audit func(*store.Tx, Credential) error) (Credential, error)
 	Device(ctx context.Context, accountID int64, deviceID string) (Device, error)

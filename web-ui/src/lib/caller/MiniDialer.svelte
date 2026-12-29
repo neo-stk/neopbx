@@ -25,18 +25,35 @@
 		if (await ui.dial(number)) number = '';
 	}
 
-	// Typing on the keyboard of the pop-out: digits, +, * and #, Backspace and Enter
+	// Typing on the keyboard of the pop-out: digits, +, * and #, Backspace and Enter.
+	// Enter calls, also right after a click or a tap on a key; on a button
+	// reached with Tab that is no dial key it presses that button, until
+	// something is typed.
 	$effect(() => {
+		let tabbed = false;
+		const onPointer = () => (tabbed = false);
 		const onKey = (e: KeyboardEvent) => {
 			if (e.ctrlKey || e.metaKey || e.altKey) return;
-			if (/^[0-9*#+]$/.test(e.key)) type(e.key);
-			else if (e.key === 'Backspace') number = number.slice(0, -1);
-			else if (e.key === 'Enter') void call();
-			else return;
+			if (e.key === 'Tab') tabbed = true;
+			if (/^[0-9*#+]$/.test(e.key)) {
+				tabbed = false;
+				type(e.key);
+			} else if (e.key === 'Backspace') {
+				tabbed = false;
+				number = number.slice(0, -1);
+			} else if (e.key === 'Enter') {
+				const on = e.target as Element | null;
+				if (tabbed && on?.closest?.('button:enabled:not(.np-key)')) return;
+				void call();
+			} else return;
 			e.preventDefault();
 		};
 		win.document.addEventListener('keydown', onKey);
-		return () => win.document.removeEventListener('keydown', onKey);
+		win.document.addEventListener('pointerdown', onPointer);
+		return () => {
+			win.document.removeEventListener('keydown', onKey);
+			win.document.removeEventListener('pointerdown', onPointer);
+		};
 	});
 </script>
 

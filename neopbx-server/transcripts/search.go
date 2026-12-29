@@ -72,8 +72,8 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 	if n := utf8.RuneCountInString(text); n < 2 || n > 200 {
 		return nil, 0, ErrQuery
 	}
-	needle := strings.ToLower(strings.NewReplacer("%", "", "_", "", "\\", "").Replace(text))
-	like := "%" + needle + "%"
+	needle := strings.ToLower(text)
+	like := "%" + store.EscapeLike(needle) + "%"
 	var parts []string
 	var args []any
 	if sq.Source == "" || sq.Source == SourceRecording {
@@ -87,7 +87,7 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 			CASE WHEN r.encrypted = 1 THEN COALESCE(s.segments, '[]') ELSE '[]' END AS segments
 			FROM recordings r LEFT JOIN speech_results s ON s.recording_id = r.id
 			WHERE `+vis+` AND ((r.encrypted = 1 AND (r.transcript <> '' OR s.summary <> ''))
-			OR (r.encrypted = 0 AND (`+store.LowerFor("r.transcript", needle)+` LIKE ? OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ?)))`)
+			OR (r.encrypted = 0 AND (`+store.LowerFor("r.transcript", needle)+` LIKE ? ESCAPE '\' OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ? ESCAPE '\')))`)
 		args = append(args, a...)
 		args = append(args, like, like)
 	}
@@ -111,7 +111,7 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 			LEFT JOIN numbers n ON n.kind = 'voicemail' AND n.owner_id = b.id
 			LEFT JOIN speech_results s ON s.voicemail_message_id = m.id
 			WHERE (`+vis+`)
-			AND (`+store.LowerFor("COALESCE(m.transcript, '')", needle)+` LIKE ? OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ?)`)
+			AND (`+store.LowerFor("COALESCE(m.transcript, '')", needle)+` LIKE ? ESCAPE '\' OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ? ESCAPE '\')`)
 		args = append(args, a...)
 		args = append(args, like, like)
 	}

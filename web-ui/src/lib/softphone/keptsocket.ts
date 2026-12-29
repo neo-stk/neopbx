@@ -376,8 +376,9 @@ export class KeptSocket implements Socket {
 	 */
 	renew(): boolean {
 		if (!this.up || this.stopped || this.halted) return false;
-		// A socket still opening in a hidden change is only dropped
-		if (this.ws !== null && this.ws.readyState === this.ws.OPEN) this.lost(CLOSE_COMING_BACK);
+		// A socket still opening in a hidden change is only dropped; one that
+		// closes already never tells: drop() takes its events
+		if (this.ws !== null && this.ws.readyState !== this.ws.CONNECTING) this.lost(CLOSE_COMING_BACK);
 		this.drop(CLOSE_COMING_BACK, 'stalled; a new socket comes');
 		this.retryNow();
 		return true;

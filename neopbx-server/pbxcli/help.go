@@ -29,7 +29,7 @@ var globalFlagHelp = []NameHelp{
 	{"--insecure", "do not check the server's certificate"},
 	{"--ca-cert FILE", "trust this CA certificate for the server (or " + EnvCACert + ")"},
 	{"--allow-http", "allow plain HTTP to another machine (or " + EnvAllowHTTP + "=1); the token is not encrypted then"},
-	{"--timeout 60s", "how long to wait for an answer"},
+	{"--timeout 60s", "how long to wait for an answer; for a download, how long the server may send nothing"},
 	{"-v, --verbose", "print each request's method, address and status to standard error"},
 	{"-h, --help", "help for the command"},
 }

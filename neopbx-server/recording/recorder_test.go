@@ -559,3 +559,42 @@ func TestACallerWhoSaidNoJoinedIntoARecordedCallIsNotRecorded(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A recording that somebody starts, or that a caller agreed to, says in the
+// journal that the storage was full.
+func TestStorageFullIsInTheJournalHoweverItStarts(t *testing.T) {
+	for _, by := range []string{"the code", "the API", "the caller's yes"} {
+		t.Run(by, func(t *testing.T) {
+			h := newHarness(t, []Rule{serverRule(ModeOnDemand)}, func(s *Settings) { s.QuotaBytes = 1 })
+			if _, err := h.db.Exec(t.Context(), `INSERT INTO recordings (id, call_id, reason, started_at, state, size_bytes, created_at)
+				VALUES ('00000000000000aa', 'old', 'rule', '2026-12-01T00:00:00.000Z', 'ready', 10, '2026-12-01T00:00:00.000Z')`); err != nil {
+				t.Fatal(err)
+			}
+			h.svc.CheckStorage(t.Context())
+			a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+			a1.Dial("202")
+			if by == "the caller's yes" {
+				h.flowAnswer("yes", engine.Ref{})
+			}
+			h.advance(3 * time.Second)
+			want := ""
+			switch by {
+			case "the code":
+				a1.SendDTMF("*1")
+				want = "1"
+			case "the API":
+				if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStart, "", 7); err != ErrStorageFull {
+					t.Errorf("answered %v", err)
+				}
+			}
+			h.advance(time.Second)
+			a1.HangUp()
+			h.advance(time.Second)
+			if segs := h.segments("c1", "recording"); len(segs) != 1 || segs[0].Result != "storage_full" || segs[0].ExtensionID != want {
+				t.Errorf("segments %+v", segs)
+			}
+			h.assertClean()
+		})
+	}
+}

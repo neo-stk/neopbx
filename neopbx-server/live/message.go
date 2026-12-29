@@ -74,6 +74,18 @@ const (
 	TypeCallFax = "call.fax"
 )
 
+// OfMessages reports whether the type tells of somebody's voicemail messages,
+// also only how many there are, or chats, which an admin who is signed in as them does not get.
+func OfMessages(typ string) bool {
+	switch typ {
+	case TypeChatMessage, TypeChatConversation, TypeChatRead, TypeChatTyping,
+		TypeVoicemailMessageCreated, TypeVoicemailMessageUpdated, TypeVoicemailMessageDeleted,
+		TypeVoicemailBoxUpdated:
+		return true
+	}
+	return false
+}
+
 // Message is one change of the live state, as the browsers get it. Only
 // the member its type names is set.
 type Message struct {

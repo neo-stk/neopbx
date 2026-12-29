@@ -3,6 +3,7 @@ package phonefarm_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm/farmdtls"
@@ -71,7 +72,11 @@ func TestDTLSRefusesAnotherCertificate(t *testing.T) {
 	if err := out.HearsOnly(short(t), mallory.Tone()); err == nil {
 		t.Error("alice hears a far side with another certificate")
 	}
-	if !strings.Contains(alice.Log(), "media: DTLS handshake failed") {
-		t.Error("alice's log does not name the failed handshake")
+	for !strings.Contains(alice.Log(), "media: DTLS handshake failed") {
+		select {
+		case <-time.After(20 * time.Millisecond):
+		case <-ctx.Done():
+			t.Fatal("alice's log does not name the failed handshake")
+		}
 	}
 }

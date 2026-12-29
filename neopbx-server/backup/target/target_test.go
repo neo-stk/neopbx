@@ -116,8 +116,13 @@ func TestFolderTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	exercise(t, tg)
-	if err := (&Settings{Kind: KindFolder, Path: "/var/lib/neopbx/backups/"}).Check("/var/lib/neopbx/backups"); err == nil {
-		t.Errorf("the server's own backup folder was taken")
+	for _, own := range []string{"/var/lib/neopbx/backups/", "/var/lib/neopbx//backups", "/var/lib/neopbx/./backups"} {
+		if err := (&Settings{Kind: KindFolder, Path: own}).Check("/var/lib/neopbx/backups"); err == nil {
+			t.Errorf("the server's own backup folder was taken as %s", own)
+		}
+	}
+	if err := (&Settings{Kind: KindFolder, Path: dir, AllowedNetworks: []string{"fe80::1%eth0"}}).Check("/x"); err == nil {
+		t.Errorf("a network was taken that no connection takes")
 	}
 	if err := (&Settings{Kind: KindFolder, Path: "backups"}).Check("/x"); err == nil {
 		t.Errorf("a relative path was taken")
@@ -612,10 +617,76 @@ func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	soon("Delete", func() error { return tgt.Delete(ctx, nameA) })
+	hung := func() Target {
+		t.Helper()
+		stopped.Store(false)
+		tgt, err := Open(t.Context(), s, Options{AllowLoopback: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { tgt.Close() })
+		stopped.Store(true)
+		tgt.(*sftpTarget).grace = 50 * time.Millisecond
+		return tgt
+	}
+	soon("Get", func() error { return hung().Get(ctx, nameA, io.Discard) })
+	soon("List", func() error { _, err := hung().List(ctx); return err })
+	soon("Put", func() error { return hung().Put(ctx, nameA, os.Args[0]) })
+	// Without an end of ctx, as in a run of the archive
+	silent := hung()
+	silent.(*sftpTarget).silence = 200 * time.Millisecond
+	soon("Put to a silent server", func() error {
+		if err := silent.Put(t.Context(), nameA, os.Args[0]); err == nil {
+			return errors.New("it worked")
+		}
+		return context.DeadlineExceeded
+	})
 	soon("Open", func() error {
 		_, err := Open(t.Context(), s, Options{AllowLoopback: true, Timeout: 200 * time.Millisecond})
 		return err
 	})
+}
+
+// A storage that stops in the middle of a file holds nobody, also without an
+// end of the context: a standby syncs and checks the active server in one loop.
+func TestAnS3StorageThatStopsHoldsNobody(t *testing.T) {
+	stopped := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write(make([]byte, 100))
+			_ = http.NewResponseController(w).Flush()
+		}
+		<-stopped
+	}))
+	defer srv.Close()
+	defer close(stopped)
+	tg, err := Open(t.Context(), Settings{Kind: KindS3, Endpoint: srv.URL, Region: "eu-central-1", Bucket: "pbx-backups",
+		PathStyle: true, AccessKeyID: "AKIDTEST", SecretAccessKey: "s3cret", AllowedNetworks: []string{"127.0.0.1"}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tg.Close()
+	tg.(*s3Target).silence = 200 * time.Millisecond
+	large := filepath.Join(t.TempDir(), "large")
+	if err := errors.Join(os.WriteFile(large, nil, 0o600), os.Truncate(large, 64<<20)); err != nil {
+		t.Fatal(err)
+	}
+	for what, do := range map[string]func() error{
+		"Get": func() error { return tg.Get(t.Context(), nameA, io.Discard) },
+		"Put": func() error { return tg.Put(t.Context(), nameA, large) },
+	} {
+		done := make(chan error, 1)
+		go func() { done <- do() }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, errS3Silent) {
+				t.Errorf("%s: %v", what, err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s hangs", what)
+		}
+	}
 }
 
 func TestTheSamePlaceIsRecognised(t *testing.T) {

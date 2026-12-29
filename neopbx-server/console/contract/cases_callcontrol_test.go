@@ -56,7 +56,7 @@ func init() {
 			Body: map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": map[string]any{"_meta": modern}},
 		},
 		contract.Case{
-			Name: "mcp-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "mcp-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body: map[string]any{"name": "MCP agent", "permissions": []string{"extension.view"}}, Capture: map[string]string{"mcp_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"mcp_token": "data.token"},
 		},

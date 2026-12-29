@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // maxAttachBytes is the largest PDF a mail carries; a larger fax is only
@@ -86,7 +87,8 @@ func rtl(code string) bool {
 }
 
 func (s *Service) when(t time.Time) string {
-	return t.In(s.o.Zone).Format("2006-01-02 15:04") + " (" + s.o.Zone.String() + ")"
+	zone := serverzone.Location()
+	return t.In(zone).Format("2006-01-02 15:04") + " (" + zone.String() + ")"
 }
 
 // ready reports whether mail can go out.
@@ -240,11 +242,14 @@ func (s *Service) mailReport(ctx context.Context, f Fax) error {
 	}
 	var r recipient
 	err := s.o.DB.QueryRow(ctx, `SELECT id, email, language FROM accounts WHERE id = ? AND status = 'active'`, *f.SentBy).Scan(&r.accountID, &r.address, &r.lang)
-	if isNoRows(err) || strings.TrimSpace(r.address) == "" {
+	if isNoRows(err) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if strings.TrimSpace(r.address) == "" {
+		return nil
 	}
 	pdf, _ := s.Document(ctx, f)
 	lang := s.language(r.lang)

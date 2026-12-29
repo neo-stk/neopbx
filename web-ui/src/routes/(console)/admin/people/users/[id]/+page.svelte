@@ -72,7 +72,6 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
-	import { keepEdits } from '#lib/people/people.ts';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
 	import PersonMark from '#lib/people/PersonMark.svelte';
 	import { applyEvent, deviceWords, markOf, personState } from '#lib/people/reach.ts';
@@ -99,6 +98,7 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { FormStatus } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { clashes, keepEdits } from '#lib/util/edits.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import AccessSection from './AccessSection.svelte';
 	import DevicesSection from './DevicesSection.svelte';
@@ -145,6 +145,7 @@
 	async function load(keep = false) {
 		const extensionWas = person?.extension?.id;
 		const boxWas = box?.id;
+		const versions = versionsNow();
 		try {
 			const { engine: state, may: mayHere, ...p } = await getPerson(id);
 			person = p;
@@ -161,11 +162,41 @@
 			if (edits) {
 				const fresh = values;
 				values = withoutGone(keepEdits(fresh, edits.mine, edits.was), fresh, extensionWas, boxWas);
+				const both = clashes(fresh, edits.mine, edits.was).filter((k) => values[k] !== fresh[k]);
+				holdBack(both, edits.was, versions);
 			}
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('users.load_failed');
 		}
+	}
+
+	type Part = 'account' | 'extension' | 'forwarding' | 'box';
+	const versionsNow = (): Record<Part, string> => ({
+		account: person?.user.updated_at ?? '',
+		extension: extensionVersion,
+		forwarding: forwarding?.updated_at ?? '',
+		box: box?.updated_at ?? ''
+	});
+
+	/**
+	 * A field somebody else changed too stays on the copy it was typed on: the
+	 * next Save of its part is refused, and the page then names the change
+	 * instead of saving over it unseen.
+	 */
+	function holdBack(fields: (keyof Values)[], was: Values, versions: Record<Part, string>) {
+		if (!fields.length) return;
+		const base = JSON.parse(initial) as Values;
+		for (const f of fields) {
+			(base as unknown as Record<string, unknown>)[f] = was[f];
+			const part = PART[f];
+			const updated_at = versions[part];
+			if (part === 'account' && person) person = { ...person, user: { ...person.user, updated_at } };
+			else if (part === 'extension') extensionVersion = updated_at;
+			else if (part === 'forwarding' && forwarding) forwarding = { ...forwarding, updated_at };
+			else if (part === 'box' && box) box = { ...box, updated_at };
+		}
+		initial = JSON.stringify(base);
 	}
 
 	/** Drops edits of an extension or a mailbox that is gone or another one now: their fields are hidden or not about it */
@@ -524,6 +555,21 @@
 		}
 		return out;
 	}
+
+	/** Which part a field is saved with */
+	const PART: Record<keyof Values, Part> = {
+		first_name: 'account',
+		last_name: 'account',
+		email: 'account',
+		language: 'account',
+		time_zone: 'account',
+		number: 'extension',
+		department_id: 'extension',
+		caller_id: 'extension',
+		profile: 'forwarding',
+		box_enabled: 'box',
+		box_mail: 'box'
+	};
 
 	const FIELD_LABEL: Record<keyof Values, string> = {
 		first_name: 'users.first_name',
@@ -1186,12 +1232,12 @@
 						<div class="row">
 							<span class="label">
 								{t('people.voicemail_box')}
-								<span class="muted"
-									>{t('people.voicemail_counts', {
-										new: String(box.new_messages),
-										total: String(box.total_messages)
-									})}</span
-								>
+								{#if !session.impersonation}<span class="muted"
+										>{t('people.voicemail_counts', {
+											new: String(box.new_messages),
+											total: String(box.total_messages)
+										})}</span
+									>{/if}
 							</span>
 							<Switch
 								label={values.box_enabled ? t('common.on') : t('common.off')}
@@ -1206,7 +1252,7 @@
 							</span>
 							<Switch
 								label={values.box_mail ? t('common.on') : t('common.off')}
-								disabled={!canEditBox}
+								disabled={!canEditBox || !!session.impersonation}
 								bind:checked={values.box_mail}
 							/>
 						</div>

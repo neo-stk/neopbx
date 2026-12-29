@@ -94,8 +94,11 @@ func (s *Service) waitingGreetings(ctx context.Context) ([]string, error) {
 // there. One that cannot be moved stays and holds none of the others back.
 func (s *Service) bringGreetingsBack(ctx context.Context) error {
 	list, err := s.waitingGreetings(ctx)
-	if err != nil || len(list) == 0 {
+	if err != nil {
 		return err
+	}
+	if len(list) == 0 {
+		return s.o.DB.ClearConfig(ctx, keyGreetingsWaitingError, s.o.Now())
 	}
 	why, moved := "", 0
 	for _, folder := range list {

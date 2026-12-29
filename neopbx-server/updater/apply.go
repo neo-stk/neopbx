@@ -37,6 +37,10 @@ type Apply struct {
 	Logf   func(string, ...any)
 }
 
+// rollBackTime is how long the old version may take to start when the time of
+// the install is over.
+const rollBackTime = 3 * time.Minute
+
 // Run installs version (newest of channel when ""). With Restart it waits
 // for the server to answer as the new version and puts the old binary
 // back when it does not; without, it leaves the pending marker so the
@@ -127,19 +131,36 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 	if wait <= 0 {
 		wait = 2*time.Minute + copyTime
 	}
-	deadline := now().Add(wait)
-	for now().Before(deadline) {
-		if a.Running != nil && a.Running(ctx) == rel.Version {
-			res.Outcome, res.At = OutcomeInstalled, now().UTC()
-			_ = WriteResult(a.DataDir, res)
-			p.Settled()
-			logf("The server runs %s", rel.Version)
+	running := func(ctx context.Context) bool {
+		if a.Running == nil || a.Running(ctx) != rel.Version {
+			return false
+		}
+		res.Outcome, res.At = OutcomeInstalled, now().UTC()
+		_ = WriteResult(a.DataDir, res)
+		p.Settled()
+		logf("The server runs %s", rel.Version)
+		return true
+	}
+	started := now()
+	for deadline := started.Add(wait); ctx.Err() == nil && now().Before(deadline); {
+		if running(ctx) {
 			return res, nil
 		}
 		select {
 		case <-ctx.Done():
-			return res, ctx.Err()
 		case <-time.After(time.Second):
+		}
+	}
+	if ctx.Err() != nil {
+		// The time for the whole install is over before the new version's own.
+		// A binary that never answered must not stay, so going back has a time
+		// of its own, which fits into the update unit's
+		wait = now().Sub(started).Round(time.Second)
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), rollBackTime)
+		defer cancel()
+		if running(ctx) {
+			return res, nil
 		}
 	}
 	logf("ERROR: %s did not answer in %s; putting %s back", rel.Version, wait, a.Version)

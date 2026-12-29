@@ -89,8 +89,10 @@ func TestCallControlRoutes(t *testing.T) {
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
 		uma := s.addUser(owner, "uma", main, "user")
-		s.addUser(owner, "gus", main, "group_admin")
-		s.addUser(owner, "rita", main, "receptionist")
+		owner.do("POST", "/api/roles", map[string]any{"key": "watcher", "name": "Watcher", "base_role": "group_admin",
+			"permissions": []string{"call.view", "extension.view"}}).want(t, 201, "watcher")
+		s.addUser(owner, "gus", main, "watcher")
+		ritaID := s.addUser(owner, "rita", main, "receptionist")
 		s.addUser(owner, "vic", main, "user")
 
 		ext := func(number, name, account string) string {
@@ -136,10 +138,10 @@ func TestCallControlRoutes(t *testing.T) {
 		if a := umaC.do("POST", "/api/calls/0000000000000000/hold", nil); a.status != 404 {
 			t.Errorf("hold of an unknown call: %d %s", a.status, a.raw)
 		}
-		// A group admin sees the call but may not control another
+		// Whoever only sees the call may not control another
 		// extension's part.
 		if a := gus.do("POST", path+"/hold", map[string]any{"extension_id": x201}); a.status != 403 {
-			t.Errorf("hold by a group admin: %d %s", a.status, a.raw)
+			t.Errorf("hold by a watcher: %d %s", a.status, a.raw)
 		}
 
 		// Uma holds her own call without a body.
@@ -195,6 +197,20 @@ func TestCallControlRoutes(t *testing.T) {
 		if a := umaC.do("POST", path+"/merge", map[string]any{"call_id": "0000000000000000"}); a.status != 404 {
 			t.Errorf("merge with an unknown call: %d %s", a.status, a.raw)
 		}
+		// An admin who is signed in as rita sends the call nowhere, except to an
+		// emergency number (which the engine refuses this call)
+		as := s.login("olivia", ownerPassword, "192.0.2.175")
+		as.stepUp(ownerPassword)
+		as.do("POST", "/api/impersonation/start", map[string]any{"user_id": ritaID, "reason": "Ticket 42"}).want(t, 200, "sign in as rita")
+		if a := as.do("POST", path+"/transfer", map[string]any{"number": "203", "extension_id": x201}); a.status != 403 || a.code() != "not_while_impersonating" {
+			t.Errorf("transfer signed in as rita: %d %s", a.status, a.raw)
+		}
+		if a := as.do("POST", path+"/transfer", map[string]any{"number": "112", "extension_id": x201}); a.code() != "transfer_refused" {
+			t.Errorf("transfer to 112 signed in as rita: %d %s", a.status, a.raw)
+		}
+		if !a1.TalksTo(b1) {
+			t.Error("the refused transfers changed the call")
+		}
 		umaC.do("POST", path+"/transfer", map[string]any{"number": "203"}).want(t, 200, "transfer")
 		deadline := time.Now().Add(5 * time.Second)
 		for !c1.Ringing() && time.Now().Before(deadline) {
@@ -208,6 +224,12 @@ func TestCallControlRoutes(t *testing.T) {
 		}
 		if a := umaC.do("POST", path+"/hold", nil); a.status != 404 || a.code() != "call_not_found" {
 			t.Errorf("uma acts on the call she handed on: %d %s", a.status, a.raw)
+		}
+		if a := as.do("POST", path+"/divert", map[string]any{"number": "201", "extension_id": x203}); a.status != 403 || a.code() != "not_while_impersonating" || !c1.Ringing() {
+			t.Errorf("divert signed in as rita: %d %s, carol rings %v", a.status, a.raw, c1.Ringing())
+		}
+		if a := as.do("POST", path+"/divert", map[string]any{"number": "112", "extension_id": x203}); a.code() == "not_while_impersonating" || a.code() == "extension_not_found" {
+			t.Errorf("divert to 112 signed in as rita: %d %s", a.status, a.raw)
 		}
 		// Nor may she end it: it is bob's and carol's call now.
 		if a := umaC.do("POST", path+"/hangup", nil); a.status != 404 {

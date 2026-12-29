@@ -3,6 +3,136 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Web callers and apps are heard after a change of the network
+
+Somebody who changes their network during a call while muted, for example from Wi-Fi to mobile data, is heard again when
+they turn the microphone back on. This starts once this version's Asterisk runs. With Docker and Kubernetes it comes with
+the update. An update from the console doesn't bring it to a native install: run
+`sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment, because calls end then. Until then **Hold** and
+**Resume** in the apps brings the sound back.
+
+## Standby servers need a passphrase on the active server's backups
+
+A standby server takes a backup only when its saved passphrase opens it, or when the backup is signed and the standby has
+the active server's secret from an earlier restore. Before the update, look at the active server's backup schedule. If it
+has no passphrase, set one there and enter the same one on the standby under **Settings**, **Backup and updates**,
+**Standby server**.
+
+Open Admin Home of the standby after the update. If a file on the target doesn't pass, it names the file and says why, and
+the standby goes on with the backup before it. If **Newest checked backup** is empty under **Standby server**, the standby
+waits for the next backup with a passphrase and can't take over until then. In an emergency, restore a backup from the
+standby's own list. You confirm it by its name. The hook doesn't run for that, so move the address yourself.
+
+## Your password for backups, backup targets and API tokens
+
+The console asks for your password again before it makes a backup with a passphrase, adds or changes a backup target, changes
+the passphrase or the targets of the backup schedule, or makes an API token. Scripts with an API token and the command line
+work as before.
+
+## Conversations go with the permission
+
+An SMS or website chat belongs to whoever took it while they have **See shared chats** in its department. When they move to
+another department, lose the permission, or their account is disabled, their open chats wait for the others within a minute.
+If nobody else can take one, the supervisors of the department get a push. Right after the update this can happen to chats
+that are open already.
+
+## Several companies on one server: who sets up a Discord channel
+
+This concerns servers with the switch for several companies on. The first channel of a company in a Discord server is made by
+somebody who may connect bots, an owner or system administrator. After that the company's own admins add more there.
+Channels that exist go on working. Each one names its department when an owner opens it under **Messaging**, **Discord**,
+and can be given to another one there.
+
+## The address of the malware check is a server setting
+
+Changing the address of clamd in the chat's settings needs **Change server settings** besides the permission for the chat.
+The address you have stays. The server asks clamd for an answer (`PING`) before it sends a file. If uploads fail after the
+update, the server log says why.
+
+## API tokens need a chat permission for the chat
+
+An API token with chosen permissions reads and writes the chats of the person who made it only when **See shared chats** or
+**Change chat, live chat and SMS settings** is among them. Without one, its lists are empty and it can't write. If a script
+of yours posts to the team chat, make it a new token with **See shared chats** or with all your permissions. Tokens with all
+your permissions work as before.
+
+## Only an owner changes the mail server and where sign-ins go
+
+System administrators still see these settings, but only an owner changes them: the mail server, the console address, the
+certificate's host name, the addresses of a sign-in provider and the connection to the directory. An owner's API token can
+change them too, where tokens may. System administrators still send test mails and test the saved connections, and they
+change everything else on these pages. While a group map gives a system role, only an owner changes how groups are read: a
+provider's groups claim and the directory's group search. All settings stay as they are.
+
+Before the update, make sure that an owner can sign in. If nobody can, give the owner's account a new password on the server:
+`sudo neopbx local reset-password USERNAME`, or with Docker
+`docker exec -it -u neopbx neopbx-server neopbx-server reset-password USERNAME`. Add `--sign-in-here` when the owner signs in
+through a provider or the directory. If system administrators should go on changing these settings, an owner makes them owners.
+
+## Managers and group admins have the rights of the roles below them
+
+Each department role now has everything the ones below it have, in their departments. New are:
+
+- Managers: **Change department settings**, **Assign and change numbers** and **Change call rules**. The last one covers
+  outbound and inbound rules, the block list, the department's emergency line and its route points.
+- Group admins: **Pick up, transfer, park and end calls of others**, **Set the status of others** and **Switch office hours
+  by hand**.
+
+To take one away, open **People**, **Roles**, the role, untick the right and save. That holds for everybody with the role. A
+custom role keeps the rights you gave it.
+
+If you had unticked one of these rights for group admins or receptionists, the roles above still get it now. To see that,
+open **Group admin** and **Receptionist** under **Roles** and look which of the six rights are unticked, then untick them for
+the role above too: the first three for **Manager**, the other three for **Group admin**.
+
+Somebody in a department gives a role only when they hold all its rights there. The rights every user has don't count, so
+a role that only adds people can still add users. If somebody can't give one of your own roles any more, give it
+yourself or add the missing rights to theirs. The owner and system administrators give roles as before. A system role you made
+yourself gives only what it holds.
+
+## Disabled accounts can only call emergency numbers
+
+The desk phones and SIP phones of a disabled account stay registered and ring, but they call emergency numbers only. Its
+PINs for shared phones and voicemail stop working, and it is logged out of shared phones. This also holds for accounts
+that are disabled already. Forwards go on. If a phone of somebody who left should call as before, take the account off its
+extension.
+
+## After a restore, what you revoked stays revoked
+
+When you restore a backup of the same server, API tokens you have revoked and accounts you have disabled since stay that
+way, and passkeys you have removed stay removed. Accounts you have deleted since come back disabled, and you can enable
+them. The audit log names them, under `backup.restored`. Open password links, app invitations and address changes end. On
+another server, or with a very old backup, only revoked tokens and accounts disabled since stay that way; the entry then says
+`earlier_state: false`, so look through the accounts. Passwords and roles are the backup's, as before.
+
+Going back to the version before an update does the same, and everybody signs in again. Phone apps ring again once their
+people have signed in, so tell them before you go back. This works from this version on.
+
+## Bind password and client secret when an address changes
+
+Changing the directory's **LDAP server**, **Port**, **Security** or certificate check needs the **Service account password**
+again, and changing a provider's **Issuer URL** or **Token endpoint** its **Client secret**. Scripts have to send them along, or they get 400
+`directory_password_required` or `client_secret_required`.
+
+## The first system role ends an account's API tokens
+
+An account that gets its first system role loses the API tokens it had, and so does a system administrator who becomes an
+owner. If one of its scripts should go on, make it a new
+token. Accounts that have a system role already keep theirs: look through them under **API tokens** once.
+
+## Wrong authenticator codes count for seven days
+
+After 60 wrong codes within seven days, an account's authenticator codes are refused for an hour after each further wrong
+one, also when right codes came in between. Passkeys and recovery codes still work. A new password or a new authenticator
+app starts the count again.
+
+## Groups of a sign-in provider
+
+Somebody whose provider can't name all their groups, such as Microsoft Entra ID with more than 200, keeps their roles,
+also when they left a group. The audit log names them (`account.roles_kept`); change their roles by hand then. A sign-in is refused when the provider sends no groups although it did before, doesn't confirm that it granted everything the
+server asks for, and the person's roles would change or the person is new. Check the provider's scopes then. If the person is
+in no group at the provider on purpose, take their roles away under **People**. An owner always gets in.
+
 ## API tokens need a permission for faxes and the personal phonebook
 
 An API token with chosen permissions reaches the fax boxes of the person who made it only when **See faxes of others**,

@@ -29,7 +29,7 @@ func init() {
 			Body: map[string]any{"name": "Contract CRM", "template": "rest_json", "base_url": "https://crm.example.com"},
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:  map[string]any{"name": "Lookup script", "permissions": []string{"integration.view", "integration.edit"}},
 			Roles: owner, Capture: map[string]string{"token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"token": "data.token"},

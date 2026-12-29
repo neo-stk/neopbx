@@ -112,6 +112,12 @@ expansion_module.{{.Module}}.key.{{.Position}}.label = {{v .Label}}
 {{- end}}
 {{- end}}
 
+{{- if .DNDPhone}}
+
+## Do not disturb ("Do Not Disturb (DND)"): what the phone dials when it is turned on or off there.
+features.dnd.on_code = {{vc .DNDOn}}
+features.dnd.off_code = {{vc .DNDOff}}
+{{- end}}
 {{- if .WritesCallHistory}}
 
 ## Calls the phone lists ("Call Log Configuration"): none on a phone people share.

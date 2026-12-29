@@ -32,6 +32,9 @@ type Notice struct {
 	At       time.Time
 	// Location is where the phone is, empty when nobody said.
 	Location Location
+	// Quiet rings nobody: the call was a while ago, and the server hears of it
+	// only now (#2868).
+	Quiet bool
 }
 
 // Ways are how somebody is told. Each may be nil, and none may wait for
@@ -167,7 +170,7 @@ func (n *Notifier) tell(ctx context.Context, wg *sync.WaitGroup, notice Notice) 
 	people := slices.DeleteFunc(slices.Clone(place.Extensions), func(id string) bool { return id == notice.ExtensionID })
 	for _, id := range people {
 		r := ring{id, notice.ExtensionID}
-		if n.Ways.Call == nil || r.caller != "" && n.again(r) {
+		if n.Ways.Call == nil || notice.Quiet || r.caller != "" && n.again(r) {
 			continue
 		}
 		start("call", id, func(ctx context.Context, id string, notice Notice) error {

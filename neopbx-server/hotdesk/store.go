@@ -556,8 +556,10 @@ func (s *Store) withPending(snap snapshot, has uint64) snapshot {
 
 func (s *Store) read(ctx context.Context) (snapshot, error) {
 	snap := snapshot{devices: map[string]deviceState{}, users: map[string]userState{}}
-	rows, err := s.db.Query(ctx, `SELECT h.device_id, d.extension_id, home.department_id, h.extension_id, h.logout_time, h.idle_calls, h.logged_in_at`+
-		` FROM hotdesk_devices h JOIN devices d ON d.id = h.device_id JOIN extensions home ON home.id = d.extension_id`)
+	rows, err := s.db.Query(ctx, `SELECT h.device_id, d.extension_id, home.department_id, CASE WHEN a.status = 'disabled' THEN NULL ELSE h.extension_id END, h.logout_time, h.idle_calls, h.logged_in_at`+
+		` FROM hotdesk_devices h JOIN devices d ON d.id = h.device_id JOIN extensions home ON home.id = d.extension_id`+
+		// Nobody is logged in with a disabled account
+		` LEFT JOIN extensions p ON p.id = h.extension_id LEFT JOIN accounts a ON a.id = p.account_id`)
 	if err != nil {
 		return snap, err
 	}

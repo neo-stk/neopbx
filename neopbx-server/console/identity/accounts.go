@@ -54,6 +54,10 @@ type Person struct {
 	// GroupsUnknown: the source could not say which groups the person is
 	// in, so Matches proves nothing and roles stay as they are.
 	GroupsUnknown bool
+	// GroupsMissing: a provider that sends the groups claim did not this time,
+	// and granted less than it was asked for or did not say what it granted. The
+	// sign-in changes no roles then and makes no account.
+	GroupsMissing bool
 }
 
 // Rules are what a source allows.
@@ -567,6 +571,10 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			if out.RolesChanged, touched, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
 			}
+			// Refused, and nothing changes; not an owner, who may be the last
+			if out.RolesChanged && p.GroupsMissing && a.SystemRole != auth.RoleOwner {
+				return authn.Account{}, out, fmt.Errorf("%w: the provider sent no groups and did not grant all it was asked for, or did not say so", ErrRefused)
+			}
 			if out.RolesChanged && rules.Moved != nil {
 				if err := rules.Moved(ctx, tx, a.ID, syncActor(p, rules, actor)); err != nil {
 					return authn.Account{}, out, err
@@ -589,13 +597,21 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 				}
 			}
 		}
+		if len(rules.Mapping.Rules) > 0 && p.GroupsUnknown && p.Source == authn.SourceOIDC {
+			if err := rolesKept(ctx, tx, a, syncActor(p, rules, actor), now); err != nil {
+				return authn.Account{}, out, err
+			}
+		}
 		a, _, err = authn.GetAccount(ctx, tx, a.ID)
 		return a, out, err
 	}
 	if !rules.Create {
 		return authn.Account{}, out, authn.ErrNoAccount
 	}
-	if len(rules.Mapping.Rules) > 0 && p.GroupsUnknown {
+	if len(rules.Mapping.Rules) > 0 && p.GroupsMissing {
+		return authn.Account{}, out, fmt.Errorf("%w: the provider sent no groups for a new person", ErrRefused)
+	}
+	if len(rules.Mapping.Rules) > 0 && p.GroupsUnknown && p.Source == authn.SourceLDAP {
 		return authn.Account{}, out, authn.ErrDirectoryDown
 	}
 	if _, taken, err := authn.FindAccount(ctx, tx, p.Username); err != nil {
@@ -732,6 +748,18 @@ func notePhones(ctx context.Context, tx *store.Tx, username, source string, e li
 	}
 	return eventlog.Write(ctx, tx, eventlog.CodeLinkedPhonesKept, map[string]string{"username": username, "source": source,
 		"phones": lifecycle.PhoneNames(e.Phones)}, now)
+}
+
+// rolesKept writes that a person's roles stayed as they were because their
+// provider's token names too many groups for them to be read, once in a day.
+func rolesKept(ctx context.Context, tx *store.Tx, a authn.Account, actor auditlog.Actor, now time.Time) error {
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'account.roles_kept' AND at > ? AND target_id = ?`,
+		store.TimeValue(now.Add(-24*time.Hour)), itoa(a.ID)).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	return auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: "account.roles_kept", TargetType: "account",
+		TargetID: itoa(a.ID), Details: map[string]any{"username": a.Username, "reason": "too_many_groups"}})
 }
 
 // syncActor is who the event log names for a change the directory or a

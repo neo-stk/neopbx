@@ -354,6 +354,13 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		f.Account = a
 		return f, nil
 	}
+	if _, said := id.Claims[p.ClaimGroups]; said {
+		s.noteGroups(ctx, p.ID)
+	} else if person.GroupsMissing {
+		if person.GroupsMissing, err = s.sendsGroups(ctx, p.ID); err != nil {
+			return f, err
+		}
+	}
 	via := auditlog.ViaSession
 	if st.purpose == PurposeAppSignIn {
 		via = auditlog.ViaApp
@@ -395,6 +402,28 @@ func (s *Service) noteAuthTime(ctx context.Context, providerID int64, sent bool)
 	}
 }
 
+// groupsKey is the server_config row that says a provider sends the groups
+// claim, since its settings last changed what it is asked for.
+func groupsKey(providerID int64) string { return "identity.groups_sent." + itoa(providerID) }
+
+// noteGroups keeps that the provider sent the groups claim. A failure to note
+// it is logged; it never stops a sign-in.
+func (s *Service) noteGroups(ctx context.Context, providerID int64) {
+	sent, err := s.sendsGroups(ctx, providerID)
+	if err == nil && !sent {
+		err = store.PutConfig(ctx, s.db, groupsKey(providerID), "1", s.now())
+	}
+	if err != nil {
+		s.log("provider %d: noting the groups claim: %v", providerID, err)
+	}
+}
+
+func (s *Service) sendsGroups(ctx context.Context, providerID int64) (bool, error) {
+	var n int
+	err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM server_config WHERE key = ?`, groupsKey(providerID)).Scan(&n)
+	return n > 0, err
+}
+
 // personOf reads a person from the provider's claims.
 func personOf(p Provider, id oidc.Identity) (Person, error) {
 	c := id.Claims
@@ -415,12 +444,18 @@ func personOf(p Provider, id oidc.Identity) (Person, error) {
 		return Person{}, ErrUnusableName
 	}
 	groups := oidc.Texts(c, p.ClaimGroups)
+	_, said := c[p.ClaimGroups]
+	_, elsewhere := id.Elsewhere[p.ClaimGroups]
 	picture := oidc.Text(c, "picture")
 	return Person{
 		Source: authn.SourceOIDC, ProviderID: p.ID, ExternalID: id.Subject, Username: name,
 		Email: email, EmailVerified: verified, DisplayName: oidc.Text(c, p.ClaimName), Picture: picture,
 		// Some providers send the claim in the userinfo answer only
 		NoPicture: id.Userinfo && strings.TrimSpace(picture) == "",
+		// A token that says nothing of groups means none, unless the signed
+		// token itself says that there are too many for it
+		GroupsUnknown: !said && elsewhere,
+		GroupsMissing: !said && !elsewhere && (len(id.NotGranted) > 0 || !id.ScopeNamed),
 		Matches: func(group string) bool {
 			for _, g := range groups {
 				if strings.EqualFold(strings.TrimSpace(g), strings.TrimSpace(group)) {

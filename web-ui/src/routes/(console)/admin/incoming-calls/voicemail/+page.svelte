@@ -22,7 +22,7 @@
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite } from '#lib/state/session.svelte.ts';
+	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -75,6 +75,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && pageNo > 1) show({ page: String(Math.ceil(total / PAGE_SIZE)) });
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -108,6 +109,12 @@
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => show({ q: value, page: null }), 250);
 		return () => clearTimeout(searchTimer);
+	});
+	$effect(() => {
+		const value = q;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
 	});
 
 	function show(params: Record<string, string | null>) {
@@ -195,7 +202,10 @@
 	const columns = $derived<Column<Box>[]>([
 		{ id: 'number', label: t('voicemail.col_number'), cell: numberCell, class: 'col-nowrap' },
 		{ id: 'name', label: t('voicemail.col_name'), cell: nameCell, primary: true, minWidth: '12rem' },
-		{ id: 'messages', label: t('voicemail.col_messages'), cell: messagesCell },
+		// The messages, also how many there are, are closed while an admin is signed in as somebody
+		...(session.impersonation
+			? []
+			: [{ id: 'messages', label: t('voicemail.col_messages'), cell: messagesCell } as Column<Box>]),
 		{ id: 'delivery', label: t('voicemail.col_delivery'), cell: deliveryCell },
 		...(canEdit
 			? [
@@ -227,7 +237,7 @@
 {#snippet actionsCell(b: Box)}
 	<MenuButton kebab label={t('voicemail.box_actions_for', { name: boxLabel(b) })}>
 		<MenuItem class="act-open" icon={ICONS.open} onselect={() => open(b)}>{t('voicemail.box_open')}</MenuItem>
-		{#if b.kind === 'shared'}
+		{#if b.kind === 'shared' && !session.impersonation}
 			<MenuDivider />
 			<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void remove(b)}
 				>{t('voicemail.box_delete_menu')}</MenuItem

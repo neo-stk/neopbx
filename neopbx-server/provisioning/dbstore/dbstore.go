@@ -711,6 +711,10 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 			return prov.Device{}, fmt.Errorf("device %d: status codes: %w", n, err)
 		}
 	}
+	dndOn, dndOff, err := forwarding.DNDCodes(ctx, s.db)
+	if err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: do not disturb codes: %w", n, err)
+	}
 	var country string
 	// The tones of the device's site, or at no site of its department's
 	// sites (P156a)
@@ -725,7 +729,8 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	}
 	return prov.Device{ID: id, Shared: shared, DoorCode: doors.For(s.calling).Code(strconv.FormatInt(d.ExtensionID, 10)), DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
-		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes)}, nil
+		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes),
+		DNDOn: dndOn, DNDOff: dndOff}, nil
 }
 
 // codecsOf writes Asterisk's codec names as provisioning's generic ones.

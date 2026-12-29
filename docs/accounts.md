@@ -29,8 +29,8 @@ routes under `console/routes/{signin,shell,users,departments,roles,tokens,me}`.
 |---|---|---|---|
 | `owner` | system | 100 | Everything, fixed. Only the owner gives and takes system roles, after a step-up; an API token only while tokens may change sign-in settings ([identity.md](identity.md)). |
 | `system_admin` | system | 90 | Everything except recordings, reports and listening in. |
-| `manager` | department | 40 | Accounts, call handling, recordings, reports, listening in and provider search in the department. |
-| `group_admin` | department | 30 | Accounts, call handling configuration and provider search in the department. |
+| `manager` | department | 40 | Everything of a group admin, and recordings, reports, listening in and queue agents in the department. |
+| `group_admin` | department | 30 | Everything of a receptionist, and accounts, call handling configuration, numbers and routes, and the department's settings. |
 | `receptionist` | department | 20 | Presence, call control, status of others, office hours override and provider search. |
 | `user` | department | 10 | Presence, phonebook, chat, meetings. Their own calls, voicemail, fax boxes (reading and sending) and profile need no permission. |
 
@@ -44,8 +44,12 @@ role's rank, kind and ceiling, and exactly the permissions of its rows.
 
 Ranks decide who may manage whom:
 
-- An account may give a department role only below its own rank in that department (the owner
-  gives every role). Nobody changes their own membership.
+- An account may give a department role only below its own rank in that department, and only one that
+  holds nothing the account does not hold there itself (`access.Grants.CanAssign`); what `user` has by default
+  does not count. The default rights of
+  the department roles are nested, each with everything of the ones below it, so this shows with custom roles
+  and changed rights. The built-in system administrator gives every department role, a custom system role only what it holds, and the owner gives every role. Nobody
+  changes their own membership.
 - An account may change, disable, delete or sign in as another account only when it outranks that
   account in every department the account belongs to, or holds the permission from a system role
   and outranks the account's top rank (`access.Grants.CanManage`). Only the owner manages an owner.
@@ -339,7 +343,9 @@ authenticator app are refused for an hour from the last of them: 429 `second_fac
 recovery codes still work, open sessions stay, and nobody without the password can bring it about. The person,
 the owners and the system admins get a mail (`second_factor_locked`), and the audit log an
 `auth.sign_in_failed` with that reason. A right code, a recovery code too, starts the count again; a right
-password, a passkey or a password link does not. `neopbx-server reset-password` ends it at once. While an
+password, a passkey or a password link does not. 60 wrong codes within seven days do the same: the codes are
+refused for an hour after each further wrong one, and right codes in between do not start that count again, but a
+new password or a new authenticator app does. `neopbx-server reset-password` ends both at once. While an
 authenticator app is being set up, the 20th wrong code ends the setup (409 `totp_not_started`), and the next one
 has a new secret.
 
@@ -399,8 +405,22 @@ system administrator has those rights too; the owner has every right, so nothing
 
 What people have as their own without a permission is there too, with one exception: the person's own
 call and meeting recordings can be listed, played and downloaded only where the admin holds
-`recording.view` as well (`Grants.OwnScope`). The person's own voicemail box and chats are there as for the
-person.
+`recording.view` as well (`Grants.OwnScope`).
+
+Voicemail messages and chats are closed while it lasts: every route that lists, reads, writes, moves or
+deletes them, their transcripts and the visitors of a live chat answer 403 `not_while_impersonating`
+(`authn.NotSignedInAs`), the search in transcripts finds recordings only, the history with somebody has calls
+and faxes, and the live events leave them out (`live.OfMessages`). The console and the web caller don't offer
+them then. How many messages a mailbox has reads as 0, a mailbox is not deleted, and whether and where it mails
+its messages (`delivery`, `mail_address`) cannot be changed then either. Everything else of the person can be
+seen and changed as before: status, forwarding, the mailbox with its greetings, PIN and other settings, and the
+settings of chat and live chat.
+
+No call is placed for the person meanwhile. The routes that place one answer 403 `not_while_impersonating`:
+calls from a device, click to call, transferring, diverting and adding somebody to a call, picking up, taking
+a parked call, listening in, calling somebody into a conference room or a meeting, joining a meeting by phone,
+Call my phone of a call flow and recording a greeting or an announcement by phone (`routeutil.NoCallsAs`,
+`routeutil.RefuseCallAs`). A conference room gets no call list then. Emergency numbers stay possible.
 
 What would go on with the person's rights once the admin has stopped is refused with 403
 `not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,
@@ -428,6 +448,10 @@ its account's. Such a link answers 404 `link_invalid` like any unknown, used or 
 the person asked for with "Forgot password" has no maker and is not affected.
 
 **Disable**: a disabled account cannot sign in, its sessions end at once and its tokens are refused.
+The phones of its extension stay registered and ring, but call emergency numbers only
+(`engine.Extension.EmergencyOnly`), and they hand no call on. It is logged out of shared phones, and its PINs
+for shared phones and voicemail open nothing. Its forwards go on; switch them or the extension off on the
+extension's page. All of it works again once the account is enabled.
 
 ## E-mail addresses
 
@@ -641,7 +665,11 @@ extension for a scoped token (`access.Grants.ActsForSelf`). A route of one's own
 a scoped token with 403 `token_not_for_self` ("This token acts only through its permissions and
 has no extension of its own"), not with the answer for an account without an extension
 (`routeutil.RefuseTokenNotForSelf`). A route that also serves others, like the chat list, answers a
-scoped token without what reaches the account through its extension. Presence and statuses,
+scoped token without what reaches the account through its extension. The person's own chats (direct
+and group conversations, those of their departments, conversations with people outside that they
+took) take `chat.view` or `chat.edit` among the token's permissions, as their own meetings take
+`meeting.view`: without one the lists are empty, a conversation answers 404, and starting one,
+sending files, the list of people and the chat's preferences answer 403. Presence and statuses,
 in the API and on `/ws/api-events`, take `presence.view` among the token's permissions; the status
 of an extension also a permission over that extension
 ([presence.md](presence.md#who-may-see-whom)).
@@ -656,7 +684,7 @@ calls from the account's own extension; any other route answers 403 `token_purpo
 
 | Route | Who |
 |---|---|
-| `POST /api/tokens` | token.create, browser sessions only |
+| `POST /api/tokens` | token.create, browser sessions only, after a step-up |
 | `GET /api/tokens` | any account, for its own tokens; a token without token.create lists only itself; `all=1` (or `true`) needs token.manage from a system role |
 | `DELETE /api/tokens/{id}` | any account, for its own tokens (a token without token.create only itself); token.manage for anyone's |
 | `GET /api/tokens/current` | API tokens only: the token, its account and the permissions the request may use now |

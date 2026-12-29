@@ -95,6 +95,7 @@
 			warnings = phone.warnings ?? [];
 			loadError = null;
 			notFound = false;
+			configChanged();
 			setPageTitle(t('phones.phone_title', { mac: phone.mac }));
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) notFound = true;
@@ -133,15 +134,30 @@
 		return () => ctrl.abort();
 	});
 
+	let previewOpen = $state(false);
+	let configAsked = 0;
+
 	async function loadConfig() {
 		if (!canEdit) return;
+		const asked = ++configAsked;
 		try {
-			config = await getConfig(id);
+			const files = await getConfig(id);
+			if (asked !== configAsked) return;
+			config = files;
 			configError = null;
 		} catch (err) {
+			if (asked !== configAsked) return;
 			config = null;
 			configError = err instanceof Error && err.message ? err.message : t('phones.preview_failed');
 		}
+	}
+
+	/** What the phone gets next changed: an open preview loads again, a closed one when it opens */
+	function configChanged() {
+		if (previewOpen) return void loadConfig();
+		configAsked++;
+		config = null;
+		configError = null;
 	}
 
 	/** Runs an action and says how it went; the fetch log reloads after it unless the phone is gone */
@@ -218,6 +234,7 @@
 		if (!ok) return;
 		await act('rotate', async () => {
 			const p = await withStepUp(() => rotateURL(id));
+			configChanged();
 			return p.redirect_error ? t('phones.redirect_out_of_step') : newURLText();
 		});
 	}
@@ -228,6 +245,7 @@
 	function saved(p: Phone) {
 		const moved = !!phone && newURL(phone, p);
 		phone = p;
+		configChanged();
 		if (!moved) return;
 		lineAt = 'facts';
 		line = { message: newURLText(), tone: 'neutral' };
@@ -240,6 +258,7 @@
 		act('redirect', async () => {
 			phone = await (on ? withStepUp(() => setRedirect(id, true)) : setRedirect(id, false));
 			redirectLost = false;
+			configChanged();
 			return on ? t('phones.redirect_set_done') : t('phones.redirect_removed_done');
 		});
 
@@ -463,6 +482,7 @@
 			<Disclosure
 				title={t('phones.preview_title')}
 				level={2}
+				bind:open={previewOpen}
 				ontoggle={(open) => open && !config && void loadConfig()}
 			>
 				{#if configError}

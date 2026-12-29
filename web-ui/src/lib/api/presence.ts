@@ -50,6 +50,8 @@ export const DeviceKeys = v.object({
 	/** The person may change the keys: their own device, or device.edit */
 	can_edit: v.boolean(),
 	max_keys: v.number(),
+	/** Names this list, for setDeviceKeys */
+	revision: v.string(),
 	keys: v.array(DeviceKey)
 });
 export type DeviceKeys = v.InferOutput<typeof DeviceKeys>;
@@ -109,8 +111,13 @@ export function getDeviceKeys(deviceId: string, signal?: AbortSignal): Promise<D
 	return api(wrapped(DeviceKeys), `/api/devices/${enc(deviceId)}/keys`, { signal });
 }
 
-export function setDeviceKeys(deviceId: string, keys: KeyInput[]): Promise<DeviceKeys> {
-	return api(wrapped(DeviceKeys), `/api/devices/${enc(deviceId)}/keys`, { method: 'PUT', body: { keys } });
+/** The body is the whole list: one made on an older list than `revision` names is refused with 412 changed_meanwhile */
+export function setDeviceKeys(deviceId: string, keys: KeyInput[], revision: string): Promise<DeviceKeys> {
+	return api(wrapped(DeviceKeys), `/api/devices/${enc(deviceId)}/keys`, {
+		method: 'PUT',
+		body: { keys },
+		headers: { 'If-Match': `"${revision}"` }
+	});
 }
 
 /** One favourite colleague of the signed-in account, in order */

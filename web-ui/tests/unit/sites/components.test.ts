@@ -5,15 +5,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
-import type { Site, SiteCode } from '../../../src/lib/api/sites.ts';
+import type { Site, SiteCode, SiteLineStatus } from '../../../src/lib/api/sites.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import SiteSheet from '../../../src/routes/(console)/admin/lines/sites/SiteSheet.svelte';
 import CodeDialog from '../../../src/routes/(console)/admin/lines/sites/[id]/CodeDialog.svelte';
+import LineSection from '../../../src/routes/(console)/admin/lines/sites/[id]/LineSection.svelte';
 import DevicesSheet from '../../../src/routes/(console)/admin/lines/sites/[id]/DevicesSheet.svelte';
 
 const api = vi.hoisted(() => ({
 	createSite: vi.fn(),
+	setSiteLine: vi.fn(),
+	testSiteLine: vi.fn(),
 	updateSite: vi.fn(),
 	setSiteDevices: vi.fn(),
 	allDevices: vi.fn(),
@@ -27,6 +30,8 @@ vi.mock('#lib/ui/dialogs.svelte.ts', () => dialogs);
 vi.mock('../../../src/lib/api/sites.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/sites.ts')>()),
 	createSite: api.createSite,
+	setSiteLine: api.setSiteLine,
+	testSiteLine: api.testSiteLine,
 	updateSite: api.updateSite,
 	setSiteDevices: api.setSiteDevices,
 	allDevices: api.allDevices,
@@ -75,7 +80,8 @@ const site: Site = {
 	transport: '',
 	connected_since: null,
 	created_at: stamp,
-	updated_at: stamp
+	updated_at: stamp,
+	emergency_line: null
 };
 
 beforeEach(() => {
@@ -321,6 +327,96 @@ describe('DevicesSheet', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.choose_save }));
 		expect(await screen.findByText('This device belongs to another site.')).toBeInTheDocument();
 		expect(onsaved).not.toHaveBeenCalled();
+	});
+});
+
+describe('LineSection', () => {
+	const line = { address: '192.168.1.30', port: 5060, user: 'gateway', has_password: true, calls: 1 };
+	const show = (over: Partial<Site>, status: SiteLineStatus | null = null, onsaved = vi.fn()) => {
+		render(LineSection, {
+			site: { ...site, ...over },
+			status,
+			canEdit: true,
+			busy: '',
+			act: async (_name: string, run: () => Promise<string>) => void (await run()),
+			onsaved,
+			ontested: () => {}
+		});
+		return onsaved;
+	};
+	const type = (name: RegExp, value: string) =>
+		fireEvent.input(screen.getByRole('textbox', { name }), { target: { value } });
+	const password = () => screen.getByLabelText(/^Password/);
+
+	test('says what emergency calls need without a line, and adds one that asks for no password', async () => {
+		api.setSiteLine.mockResolvedValue({ ...site, emergency_line: line });
+		const onsaved = show({});
+		expect(screen.getByText(en.sites.line_none)).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.line_add }));
+		expect(screen.queryByRole('textbox', { name: /^User name/ })).toBeNull();
+		expect(screen.queryByText(/emergency numbers of the site's country/)).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		expect(await screen.findByText(en.sites.line_address_invalid)).toBeInTheDocument();
+		await type(/^Address of the device/, ' 192.168.1.30 ');
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(onsaved).toHaveBeenCalled());
+		expect(api.setSiteLine).toHaveBeenCalledWith('3', {
+			address: '192.168.1.30',
+			port: 5060,
+			user: '',
+			password: '',
+			calls: 1
+		});
+	});
+
+	test('says which numbers use the line at a site with a country of its own', async () => {
+		show({ country: 'AT' });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.line_add }));
+		expect(
+			screen.getByText(/Only the emergency numbers of the site's country \(Austria\) go out over this line/)
+		).toBeInTheDocument();
+	});
+
+	test('keeps the saved password for the same device only', async () => {
+		api.setSiteLine.mockResolvedValue({ ...site, emergency_line: line });
+		const onsaved = show({ emergency_line: line });
+		await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		expect(screen.getByText(en.lines.password_kept)).toBeInTheDocument();
+		await type(/^Address of the device/, '192.168.1.31');
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		expect(await screen.findByText(en.sites.line_password_required)).toBeInTheDocument();
+		expect(api.setSiteLine).not.toHaveBeenCalled();
+		await type(/^Address of the device/, '192.168.1.30');
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(onsaved).toHaveBeenCalled());
+		expect(api.setSiteLine.mock.calls[0]![1]).not.toHaveProperty('password');
+		await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+		await fireEvent.input(password(), { target: { value: 'test-only-line-password' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(api.setSiteLine).toHaveBeenCalledTimes(2));
+		expect(api.setSiteLine.mock.calls[1]![1]).toMatchObject({ password: 'test-only-line-password' });
+	});
+
+	test("shows the line's state and the last test call while the gateway is there", async () => {
+		const test = { number: '+493023125000', at: stamp, outcome: 'failed' as const, reason: '', status: 486 };
+		const status: SiteLineStatus = { state: 'silent', status: 0, checked_at: stamp, test };
+		show({ emergency_line: line, state: 'connected' }, status);
+		expect(screen.getByText(en.sites.line_silent)).toBeInTheDocument();
+		expect(screen.getByText(/The line refused the call \(486\)/)).toBeInTheDocument();
+		api.testSiteLine.mockResolvedValue(status);
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.line_test }));
+		await type(/^Number to call/, '+49 30 23125000');
+		await fireEvent.click(screen.getByRole('button', { name: 'Call' }));
+		await waitFor(() => expect(api.testSiteLine).toHaveBeenCalledWith('3', '+49 30 23125000'));
+	});
+
+	test('a gateway that is away has no state of the line and makes no test call', () => {
+		show(
+			{ emergency_line: line, state: 'disconnected' },
+			{ state: 'unknown', status: 0, checked_at: null, test: null }
+		);
+		expect(screen.queryByText(en.sites.line_unknown)).toBeNull();
+		expect(screen.getByRole('button', { name: en.sites.line_test })).toBeDisabled();
 	});
 });
 

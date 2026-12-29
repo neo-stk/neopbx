@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 )
 
 // A person's own calls need no permission: the journal and the live list
@@ -157,6 +158,16 @@ func (h *handlers) listCalls(w http.ResponseWriter, r *http.Request) {
 	if err := calling.ResolveCallListMeta(r.Context(), h.d.Store, items, acc); err != nil {
 		routeutil.Internal(w, r, "meta", err)
 		return
+	}
+	if f.OnlyOwn && len(items) > 0 {
+		v, err := phonebook.ViewerOf(r.Context(), h.d.Store, authn.From(r).Account.ID, authn.Grants(r))
+		if err == nil {
+			err = calling.NameByBook(r.Context(), h.d.Store, v, items)
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "names", err)
+			return
+		}
 	}
 	kit.OK(w, r, page(items, total, limit, offset))
 }
@@ -402,7 +413,8 @@ type callStarted struct {
 // makeCall starts a call for an extension: it rings the extension's device
 // (or all of them) and dials the number from there once it answers. A
 // person may do this for their own extension; for others it takes
-// call.control in the extension's department.
+// call.control in the extension's department. An admin who is signed in as
+// somebody reaches emergency numbers only.
 func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ExtensionID string `json:"extension_id"`
@@ -459,6 +471,9 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Number == "" || !numberFits(in.Number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
+		return
+	}
+	if routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(x.ID), idText(x.DepartmentID), in.Number) {
 		return
 	}
 	if in.CallerID != "" {

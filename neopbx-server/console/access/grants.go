@@ -397,14 +397,34 @@ func (g *Grants) CanAssignSystemRole() bool {
 	return g != nil && g.Owner && g.allowed("role.assign")
 }
 
-// CanAssign reports whether the account may give a department role of
-// rank in the department: it needs role.assign there and must outrank the
-// role, unless it is the owner.
-func (g *Grants) CanAssign(rank int, department int64) bool {
+// CanAssign reports whether the account may give a department role of rank
+// with the permissions held (RoleHolds) in the department: it needs role.assign
+// there, must outrank the role and hold there every permission the role holds
+// beyond the defaults of a plain user, so a role for adding people gives user. The
+// built-in system administrator who may assign gives every department role, as
+// they set up the managers, and the owner gives every role. An API
+// token's own limit does not count for what the role holds: a script that makes
+// accounts needs role.assign only.
+func (g *Grants) CanAssign(rank int, held auth.Set, department int64) bool {
 	if !g.HasIn("role.assign", department) {
 		return false
 	}
-	return g.Owner || rank < g.RankIn(department)
+	if g.Owner {
+		return true
+	}
+	if rank >= g.RankIn(department) {
+		return false
+	}
+	if g.SystemRole == auth.RoleSystemAdmin && g.system.Has("role.assign") {
+		return true
+	}
+	everybody, _ := auth.BuiltIn(auth.RoleUser)
+	for p := range held {
+		if !slices.Contains(everybody.Defaults, p) && !g.system.Has(p) && !g.departments[department].Has(p) {
+			return false
+		}
+	}
+	return true
 }
 
 // PanelLevel is the account's level in a section: what its permissions

@@ -78,6 +78,10 @@ describe('keyProblem', () => {
 		expect(keyProblem({ ...base, label: 'a\nb' })).toBe('api_errors.key_label_invalid');
 		expect(keyProblem({ ...base, kind: 'line', line: 17 })).toBe('api_errors.key_line_invalid');
 		expect(keyProblem({ ...base, kind: 'line', line: 2 })).toBeNull();
+		// Another kind has no line to correct: what was typed before goes
+		const dial = { ...base, kind: 'speed_dial' as const, value: '*20', line: 99 };
+		expect(keyProblem(dial)).toBeNull();
+		expect(clean(dial).line).toBe(1);
 	});
 });
 

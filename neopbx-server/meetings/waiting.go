@@ -174,7 +174,7 @@ func (s *Service) KeepWaiting(ctx context.Context) (moved int, err error) {
 	}
 	if !away && len(list) == 0 {
 		_ = os.Remove(s.waitingPath("")) // only an empty one goes
-		return 0, nil
+		return 0, s.db.ClearConfig(ctx, keyWaitingError, s.now())
 	}
 	why := ""
 	for _, w := range list {

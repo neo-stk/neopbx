@@ -71,9 +71,11 @@ describe('the schedule', () => {
 		expect(scheduleProblems({ ...v, keep_days: 5000 }, 12)).toEqual({
 			keep_days: 'backups.keep_days_invalid'
 		});
-		expect(scheduleProblems({ ...v, passphrase: 'short' }, 12)).toEqual({
-			passphrase: 'backups.passphrase_short'
-		});
+		// Counted as the server counts: six emoji are six characters
+		for (const passphrase of ['short', '😀'.repeat(6)])
+			expect(scheduleProblems({ ...v, passphrase }, 12)).toEqual({
+				passphrase: 'backups.passphrase_short'
+			});
 	});
 });
 

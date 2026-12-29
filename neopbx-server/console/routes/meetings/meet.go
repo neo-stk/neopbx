@@ -29,7 +29,7 @@ func registerMeet(h *handlers) {
 	r.Post("/api/meet/{link}/hand", h.meetHand)
 	r.Get("/api/meet/{link}/messages", h.meetMessages)
 	r.Post("/api/meet/{link}/messages", h.meetPost)
-	r.Post("/api/meet/{link}/dial-out", h.meetDialOut)
+	r.Post("/api/meet/{link}/dial-out", h.meetDialOut, routeutil.NoCallsAs)
 	r.Get("/api/meet/{link}/invitation.ics", h.meetICS)
 }
 

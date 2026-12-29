@@ -9,6 +9,7 @@
 	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { DELIVERIES, createSharedBox, type Box, type Delivery } from '#lib/api/voicemail.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
 	import type { MemberItem } from '#lib/ringgroups/groups.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -31,7 +32,12 @@
 	let { extensions, departments, onclose, onsaved }: Props = $props();
 
 	const deliveryOptions = $derived(DELIVERIES.map((d) => ({ value: d, label: t(DELIVERY_KEY[d]) })));
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	/** A new one goes where the person may add one */
+	const mine = $derived(startDepartments('voicemail.edit', departments));
+	const departmentOptions = $derived([
+		...(mine.start ? [] : [{ value: '', label: t('voicemail.department_default') }]),
+		...mine.list.map((d) => ({ value: d.id, label: d.name }))
+	]);
 
 	const form = createForm({
 		initial: {
@@ -51,7 +57,7 @@
 				number: v.number.trim(),
 				delivery: v.delivery,
 				members: v.members.map((m) => m.id),
-				...(departments.length > 1 && v.department_id ? { department_id: v.department_id } : {})
+				department_id: v.department_id || mine.start || undefined
 			});
 			toast.success(t('voicemail.box_added', { name: saved.name }));
 			onsaved(saved);
@@ -91,13 +97,15 @@
 					bind:value={form.values.number}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if mine.list.length > 1}
 			<Field label={t('voicemail.set_department')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
 						class="sb-department"
-						options={[{ value: '', label: t('voicemail.department_default') }, ...departmentOptions]}
-						bind:value={form.values.department_id}
+						options={departmentOptions}
+						bind:value={
+							() => form.values.department_id || mine.start, (id) => (form.values.department_id = id)
+						}
 					/>{/snippet}
 			</Field>
 		{/if}

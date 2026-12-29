@@ -10,6 +10,7 @@ import { getUnread } from '#lib/api/chat.ts';
 import { listMyBoxes } from '#lib/api/voicemail.ts';
 import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 import { poll } from '#lib/state/live.ts';
+import { session } from '#lib/state/session.svelte.ts';
 
 const POLL_MS = 60_000;
 /** Events come in bursts: one read for them */
@@ -22,6 +23,8 @@ class Counts {
 	hasVoicemail = $state(false);
 
 	async load(): Promise<void> {
+		// An admin who is signed in as the person has neither place in the menu
+		if (session.impersonation) return this.reset();
 		await Promise.all([
 			getUnread()
 				.then((u) => (this.chats = u.messages))

@@ -183,12 +183,12 @@ func init() {
 		// signs out at the end: no later group leans on the step-up.
 		contract.Case{Name: "archive-before-step-up", Method: "PATCH", Path: "/api/chat/settings", Body: map[string]any{"archive_target_id": "1"}},
 		contract.Case{
-			Name: "archive-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "archive-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:    map[string]any{"name": "Chat archive", "permissions": []string{"chat.edit", "backup.view"}},
 			Capture: map[string]string{"archive_token_id": "data.item.id"}, CaptureSecret: map[string]string{"archive_token": "data.token"},
 		},
 		contract.Case{
-			Name: "archive-chat-only-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "archive-chat-only-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:    map[string]any{"name": "Chat only", "permissions": []string{"chat.edit"}},
 			Capture: map[string]string{"chat_token_id": "data.item.id"}, CaptureSecret: map[string]string{"chat_token": "data.token"},
 		},
@@ -212,7 +212,7 @@ func init() {
 			Body: map[string]any{"archive_without_encryption": true}, Volatile: archiveDay},
 		// A backup target that is off is refused.
 		contract.Case{
-			Name: "archive-target-off-create", Method: "POST", Path: "/api/backup-targets", Roles: contract.Roles("owner"),
+			Name: "archive-target-off-create", Method: "POST", Path: "/api/backup-targets", StepUp: true, Roles: contract.Roles("owner"),
 			Body:    map[string]any{"name": "Chat archive off", "kind": "folder", "path": "/srv/neopbx-chat-off", "enabled": false},
 			Capture: map[string]string{"off_target": "data.id"},
 		},
@@ -223,7 +223,7 @@ func init() {
 		// it (#2296): the archive moves to a spare target, whose delete is
 		// refused, and back, after which the spare goes.
 		contract.Case{
-			Name: "archive-spare-create", Method: "POST", Path: "/api/backup-targets", Roles: contract.Roles("owner"),
+			Name: "archive-spare-create", Method: "POST", Path: "/api/backup-targets", StepUp: true, Roles: contract.Roles("owner"),
 			Body:    map[string]any{"name": "Chat archive spare", "kind": "folder", "path": "/srv/neopbx-chat-spare"},
 			Capture: map[string]string{"spare_target": "data.id"},
 		},

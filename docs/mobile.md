@@ -382,10 +382,15 @@ because keys and sessions cannot move to another phone.
   `ServerForwardingRepository` reads the person's own extension via `GET /api/me/status`, reads
   and updates rules via `GET`/`PATCH /api/extensions/{id}/forwarding`, reads server status names
   via `GET /api/status-settings`, lists colleague targets via `GET /api/statuses` (excluding self)
-  and voicemail boxes via `GET /api/voicemail/my-boxes`, and manages exceptions via
+  and voicemail boxes via `GET /api/voicemail/my-boxes`, the queues, ring groups, menus, call flows and
+  fax boxes via `GET /api/extensions/{id}/forwarding/targets`, and manages exceptions via
   `GET`/`POST /api/extensions/{id}/forwarding/exceptions` and
   `PATCH`/`DELETE /api/extensions/{id}/forwarding/exceptions/{exception_id}`. Server validation
-  messages are shown at the field that failed.
+  messages are shown at the field that failed. An exception offers what the console's does
+  ([forwarding.md](forwarding.md), #2681): the department's office hours instead of days and times, days
+  and times without the holidays, and ringing here again. The office hours show only where the
+  department has some, or where the exception follows them already. The same goes for the status by
+  office hours. A place the person cannot see stays as it is when they save.
 - **Settings** (`lib/features/settings/`): one screen (two columns on a tablet) with Phone systems
   (active system for the dial pad, add, sign in again, rename on this phone, reorder and remove
   with confirmation clearing the session and per-system keys), Appearance and language (system,
@@ -452,11 +457,16 @@ SMS where the server and permissions allow it).
   `isExcludedFromBackup = true` on iOS) so OS cache purging cannot drop unsent text. Signing out
   or removing a phone system deletes both directories recursively with no leftover database pages.
   Two phone systems never share a folder.
+- **Opening files.** A computer opens the documents and pictures the team chat takes; any other file
+  can only be saved. A phone hands every file but programs, scripts, configuration profiles and web
+  pages to its viewer (`isSafeToOpenAttachment`). The name on disk has at most 120 characters and
+  keeps its ending, and a file is opened only when that ending is the one of the name in the chat.
 - **Notifications and push handoff.** The push workstream calls `ChatNotificationHandler`
   (`chatNotificationHandlerProvider`): `handleIncomingWake(systemId:, conversationId:, messageId:)`
   fetches the conversation and newest messages from that phone system, updates its cache and shows
   a local notification with inline reply unless the person is already looking at that conversation
-  in the foreground. When the app is backgrounded while still connected to `/ws/console-events`,
+  in the foreground. A locked phone asks for its unlock before a reply. When the app is
+  backgrounded while still connected to `/ws/console-events`,
   incoming `chat.message` events call `handleBackgroundLiveMessage`. Inline replies send directly
   when online or enter that phone system's outbox when offline. When "Hide sender and message text"
   is turned on under Settings (`NotificationSettings.hideMessagePreview`), chat notifications show
@@ -761,7 +771,14 @@ PushKit and Android self-managed `ConnectionService`).
   INVITE (`sip_call_id`). The call goes out before and never waits for it; without that answer it is an
   ordinary call, which Android ends when nobody answers for two minutes (#3167). An emergency call goes out on any signed-in phone system that is
   registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
-  note says "The emergency call did not go out. Use another phone."
+  note says "The emergency call did not go out. Use another phone." During that wait the call screen shows
+  the number, "Waiting for the connection" with the seconds left, and that the call has not gone out yet
+  (#3219). Hang up there ends the wait, and nothing goes out afterwards. When the phone's call system ends
+  it, as for a cellular call taken instead, from the car or on the watch, the note says that it did not go
+  out. During another call the wait is a line on that call's screen, and Hang up is that call's. A call that went out
+  and that the server has not answered at all (`100 Trying`) after 5 seconds, as on a computer that has not
+  noticed that its network is gone, gets the note "The emergency call may not have gone out", until the
+  server answers.
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:
   on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
   person moves the phone system's own call, so its target always goes to the phone system, an
@@ -1940,15 +1957,24 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    Missed calls), without the caller; tapping it opens Recent.
 
 Races: a second push for the same call rings once; a SIP call from the same caller that rings
-while the push call shows is joined to it, not shown twice. On Android a wake for a phone system
-the phone is not signed in to rings nothing: Dart gives `telecom` the relay ids of the signed-in
-phone systems (`TelecomConfig.pushServerIds`, kept on the phone for the next cold start), and the
-native side drops a wake for another id before it rings or starts Dart. iOS must report every VoIP
-push to CallKit, so there such a wake ends its call as soon as Dart reads it and asks no server. A
-wake that comes late finds the call gone and ends it. Declining a push call, also before the app read the wake, sends
-`POST /api/me/devices/{id}/push/decline` with the device credential: the server stops offering the
-call to this phone, records no missed call here and keeps ringing the person's other devices (when
-none rings any more, the person declined the call).
+while the push call shows is joined to it, not shown twice. A wake for a phone system the phone is
+not signed in to rings nothing: Dart gives `telecom` the relay ids of the signed-in phone systems
+(`TelecomConfig.pushServerIds`, kept on the phone for the next cold start), and the native side
+drops a wake for another id before it rings. iOS must report every VoIP push to CallKit, so there
+the call of such a wake ends in the moment it is reported. The iPhone starts Dart for it all the
+same: the id may be a new one of a phone system it knows, which changes when an admin turns the
+relay off and on, so the app asks its phone systems for theirs, every ten minutes at most.
+
+In doubt the phone rings. A phone that was never given a list rings for every wake. Between an
+iPhone's start and its first unlock the app can read neither its list of phone systems nor their
+states: Dart hands over no list then, and the iPhone would not take one. A phone system whose state
+can't be read later stays in the list with the id it had (`push.server_ids`), and its state is read
+again the next time it is needed.
+
+A wake that comes late finds the call gone and ends it. Declining a push call, also before the app
+read the wake, sends `POST /api/me/devices/{id}/push/decline` with the device credential: the server
+stops offering the call to this phone, records no missed call here and keeps ringing the person's
+other devices (when none rings any more, the person declined the call).
 
 An app whose device was taken away after an emergency call is woken like this as well when the
 emergency service may be calling back, for the hour it may do so in

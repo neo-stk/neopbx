@@ -152,6 +152,10 @@ describe('import and export', () => {
 		expect(parseImport('not json')).toBeNull();
 		expect(parseImport('[]')).toBeNull();
 		expect(parseImport('{"format":"other","nodes":[],"edges":[]}')).toBeNull();
+		for (const entry of ['null', '"start"', '7', '[]']) {
+			expect(parseImport(`{"format":"neopbx.call_flow","nodes":[${entry}],"edges":[]}`)).toBeNull();
+			expect(parseImport(`{"format":"neopbx.call_flow","nodes":[],"edges":[${entry}]}`)).toBeNull();
+		}
 	});
 
 	test('a partial document gets the members it lacks', () => {
@@ -163,6 +167,14 @@ describe('import and export', () => {
 			fallback: null,
 			limits: { max_steps: 0 }
 		});
+	});
+
+	test('a step without a label, a place or settings gets empty ones', () => {
+		const d = parseImport(
+			'{"format":"neopbx.call_flow","nodes":[{"id":"start","type":"start"}],"edges":[],"limits":{"max_steps":9}}'
+		);
+		expect(d?.nodes).toEqual([node('start', 'start', {})]);
+		expect(d?.limits).toEqual({ max_steps: 9, max_seconds: 0, max_requests: 0, max_mails: 0, max_calls: 0 });
 	});
 
 	test('the file name carries the number and a safe name', () => {

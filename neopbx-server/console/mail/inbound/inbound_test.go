@@ -118,3 +118,11 @@ func TestASecondFromLineCounts(t *testing.T) {
 		t.Fatalf("%+v %v", m, err)
 	}
 }
+
+func TestNamesInOtherCharsetsKeepTheirAddresses(t *testing.T) {
+	m, err := Parse([]byte("From: =?windows-1252?q?J=FCrgen?= <j@example.com>\r\nTo: =?koi8-r?q?=E6=C1=CB=D3?= <fax@example.com>\r\n"+
+		"Cc: =?iso-8859-15?q?B=FCro?= <office@example.com>\r\n\r\nhi\r\n"), DefaultLimits)
+	if err != nil || m.Froms != 1 || m.From != "j@example.com" || strings.Join(m.Recipients, " ") != "fax@example.com office@example.com" {
+		t.Fatalf("%+v %v", m, err)
+	}
+}

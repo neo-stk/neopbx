@@ -218,6 +218,9 @@ type Config struct {
 	// Asterisk is false when NEOPBX_ASTERISK is off: the server then runs
 	// without any link to Asterisk.
 	Asterisk bool
+	// AsteriskWaits says that Asterisk is off only until this standby server
+	// takes over. Backups and restores treat its files as with Asterisk on.
+	AsteriskWaits bool
 	// AsteriskSimulated replaces Asterisk with a simulation in memory
 	// (asterisk/simulated) while Asterisk is on.
 	AsteriskSimulated bool

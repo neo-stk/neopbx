@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // Mailer queues the mails about new messages.
@@ -103,6 +104,18 @@ func recipients(ctx context.Context, q store.Querier, b Box) ([]recipient, error
 	return out, rows.Err()
 }
 
+// attaches reports whether the mails about a message of the box take its
+// recording along: nil is one that could not be read.
+func attaches(b Box, wav []byte, set Settings) bool {
+	return (b.Delivery == DeliveryAttach || b.Delivery == DeliveryAttachDelete) && wav != nil && int64(len(wav)) <= set.AttachMaxBytes
+}
+
+// goesWithMail reports whether a mailed message leaves its box. One whose
+// recording the mails do not take along stays: nothing else has it.
+func goesWithMail(b Box, wav []byte, set Settings) bool {
+	return b.Delivery == DeliveryAttachDelete && attaches(b, wav, set)
+}
+
 // Queue implements Mailer.
 func (ms *MailSender) Queue(ctx context.Context, q store.Querier, b Box, m Message, wav []byte, set Settings) (bool, error) {
 	if ms == nil || ms.Mail == nil || ms.I18n == nil {
@@ -119,10 +132,10 @@ func (ms *MailSender) Queue(ctx context.Context, q store.Querier, b Box, m Messa
 	if ms.BaseURL != nil {
 		base = strings.TrimSuffix(ms.BaseURL(ctx), "/")
 	}
-	attach := (b.Delivery == DeliveryAttach || b.Delivery == DeliveryAttachDelete) && int64(len(wav)) <= set.AttachMaxBytes
+	attach := attaches(b, wav, set)
 	queued := false
 	for _, r := range list {
-		mail, err := ms.render(r, b, m, wav, base, attach, b.Delivery != DeliveryNotify && !attach)
+		mail, err := ms.render(r, b, m, wav, base, attach, b.Delivery != DeliveryNotify && wav != nil && !attach)
 		if err != nil {
 			return queued, err
 		}
@@ -171,7 +184,7 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 	if b.Number != "" {
 		box = strings.TrimSpace(b.Number + " " + b.Name)
 	}
-	zone := time.UTC
+	zone := serverzone.Location()
 	if r.zone != "" {
 		if z, err := time.LoadLocation(r.zone); err == nil {
 			zone = z
@@ -189,7 +202,10 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 			{Label: t("server.mail.voicemail.fact_box", nil), Value: box},
 		},
 		LinkHint: t("server.mail.link_hint", nil),
-		Footer:   []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)},
+		Footer:   []string{t("server.mail.footer_auto", nil)},
+	}
+	if base != "" {
+		c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 	}
 	if r.name != "" {
 		c.Greeting = t("server.mail.greeting", i18n.Vars{"name": r.name})
@@ -204,7 +220,7 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 	case tooLarge:
 		c.Note = []string{t("server.mail.voicemail.too_large", nil)}
 	}
-	if base != "" && b.Delivery != DeliveryAttachDelete {
+	if base != "" && !(attach && b.Delivery == DeliveryAttachDelete) {
 		c.Button, c.URL = t("server.mail.voicemail.action", nil), fmt.Sprintf("%s/phone/voicemail/manage?message=%d", base, m.ID)
 	}
 	c.Preheader = c.Paragraphs[0]

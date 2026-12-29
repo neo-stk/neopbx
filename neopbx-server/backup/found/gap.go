@@ -104,10 +104,12 @@ func config(ctx context.Context, q store.Querier, key string) (string, error) {
 
 // Look notes at the server's start whether the database is older than the
 // server's data folder. restored is the moment of the backup the server put
-// in itself, zero for none; serverID is the database's server. An error is the
+// in itself, zero for none, and elsewhere says that its data is no earlier state
+// of this server's (backup.RestoredBackup). serverID is the database's server,
+// which the two servers of a takeover have in common. An error is the
 // database's: then the server must not go on, as it would delete what it
 // does not know.
-func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored, now time.Time) (*Gap, error) {
+func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored time.Time, elsewhere bool, now time.Time) (*Gap, error) {
 	have, known, err := dbMark(ctx, db)
 	if err != nil {
 		return nil, err
@@ -144,7 +146,7 @@ func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored,
 				return nil, err
 			}
 		}
-		g := Gap{From: from, SeenAt: now, Until: now.Add(KeepFor), Foreign: last.Server != "" && last.Server != serverID}
+		g := Gap{From: from, SeenAt: now, Until: now.Add(KeepFor), Foreign: last.Server != "" && (last.Server != serverID || elsewhere)}
 		if old, open, err := Current(ctx, db); err != nil {
 			return nil, err
 		} else if open && old.From.Before(g.From) {

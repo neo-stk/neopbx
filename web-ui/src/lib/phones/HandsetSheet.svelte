@@ -8,14 +8,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import {
-		listDevices,
-		listExtensions,
-		setHandset,
-		type Device,
-		type Extension,
-		type Phone
-	} from '#lib/api/phones.ts';
+	import { listExtensions, setHandset, type Extension, type Phone } from '#lib/api/phones.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -27,6 +20,7 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ApiError } from '#lib/api/client.ts';
+	import { ExtensionDevices } from './extension-devices.svelte.ts';
 
 	interface Props {
 		phone: Phone;
@@ -50,7 +44,6 @@
 	const phone = untrack(() => currentPhone);
 
 	let extensions = $state.raw<Extension[]>([]);
-	let devices = $state.raw<Device[]>([]);
 	let extensionsError = $state(false);
 
 	$effect(() => {
@@ -89,7 +82,9 @@
 					: t('api_errors.phone_ipui_invalid'),
 			extension: v.extension || ipuiAlone ? undefined : t('phones.extension_required'),
 			device:
-				v.extension && v.device_choice === 'existing' && !v.device ? t('phones.device_required') : undefined
+				v.extension && v.device_choice === 'existing' && !devices.has(v.extension, v.device)
+					? t('phones.device_required')
+					: undefined
 		}),
 		submit: async (v) => {
 			const slot = Number(v.slot);
@@ -133,24 +128,12 @@
 
 	// The extension's devices a handset may use: not the web caller's or
 	// the apps', and none another phone or handset has (the server says so)
-	$effect(() => {
-		const ext = form.values.extension;
-		if (!ext) {
-			devices = [];
-			return;
+	const devices: ExtensionDevices = new ExtensionDevices(() => form.values.extension, {
+		picked: () => (form.values.device = ''),
+		loaded: (list) => {
+			form.values.device = list[0]?.id ?? '';
+			if (!list.length) form.values.device_choice = 'new';
 		}
-		const ctrl = new AbortController();
-		listDevices(ext, ctrl.signal).then(
-			(list) => {
-				devices = list.filter((d) => d.kind === 'desk_phone' || d.kind === 'adapter' || d.kind === 'sip');
-				untrack(() => {
-					if (!devices.some((d) => d.id === form.values.device)) form.values.device = devices[0]?.id ?? '';
-					if (!devices.length) form.values.device_choice = 'new';
-				});
-			},
-			() => (devices = [])
-		);
-		return () => ctrl.abort();
 	});
 
 	const extensionOptions = $derived([
@@ -160,7 +143,7 @@
 			label: t('phones.extension_line', { number: e.number, name: e.name })
 		}))
 	]);
-	const deviceOptions = $derived(devices.map((d) => ({ value: d.id, label: d.name })));
+	const deviceOptions = $derived(devices.list.map((d) => ({ value: d.id, label: d.name })));
 	const deviceChoices = $derived([
 		{
 			value: 'existing' as const,
@@ -221,7 +204,10 @@
 				bind:value={form.values.device_choice}
 			/>
 		{/if}
-		{#if form.values.extension && form.values.device_choice === 'existing' && deviceOptions.length}
+		{#if form.values.extension && form.values.device_choice === 'existing' && devices.failed}
+			<p class="note" role="alert">{t('extensions.devices_failed')}</p>
+			<div><Button size="sm" onclick={() => devices.retry()}>{t('errors.try_again')}</Button></div>
+		{:else if form.values.extension && form.values.device_choice === 'existing' && (deviceOptions.length || form.errors.device)}
 			<Field label={t('phones.device')} error={form.errors.device}>
 				{#snippet children(f)}<Select
 						{...f}

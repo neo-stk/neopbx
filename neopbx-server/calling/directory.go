@@ -77,6 +77,8 @@ type snapshot struct {
 	handling CallHandling
 	// unanswered are the host names the resolver gave no answer for.
 	unanswered []string
+	// undecided are the lines with new names that had no answer yet, by id.
+	undecided map[string]bool
 	// sameHosts are the pairs of host names that agreed at a save, agreed
 	// those that do now.
 	sameHosts []hostPair
@@ -465,6 +467,24 @@ func extension(snap *snapshot, id string) (engine.Extension, error) {
 	return u, nil
 }
 
+// disabledPeople are the disabled accounts that are an extension's person.
+func disabledPeople(ctx context.Context, q store.Querier) (map[int64]bool, error) {
+	rows, err := q.Query(ctx, `SELECT a.id FROM accounts a JOIN extensions x ON x.account_id = a.id WHERE a.status = 'disabled'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 func devicesOf(snap *snapshot, extensionID string) []engine.Device {
 	var out []engine.Device
 	for _, id := range sortedIDs(snap.devices) {
@@ -523,6 +543,16 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	}
 	if snap.unanswered, err = unansweredHosts(ctx, q); err != nil {
 		return nil, err
+	}
+	waiting, err := waitingHosts(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	snap.undecided = map[string]bool{}
+	for key, value := range waiting {
+		if strings.HasPrefix(value, newNames) {
+			snap.undecided[strings.TrimPrefix(key, keyHostsWaiting)] = true
+		}
 	}
 
 	// The department of every record a call can reach, for the reach
@@ -606,6 +636,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		hides[d.ID], video[d.ID] = d.HideNumber, d.VideoCallsOn()
 	}
 	people := peopleOf(snap.holders)
+	disabled, err := disabledPeople(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -621,6 +655,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		if x.AccountID != nil {
 			u.Person = people[*x.AccountID]
+			u.EmergencyOnly = disabled[*x.AccountID]
 		}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID
@@ -667,10 +702,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			logging.Logf("calling", "WARN: trunk %d is left out: %v", t.ID, err)
 			continue
 		}
-		at.SendsLocation = t.EmergencyLocation && takesLocation(at)
+		at.SendsLocation = t.EmergencyLocation && overConnection(at)
 		et := engine.Trunk{
-			SendsLocation: at.SendsLocation,
-			ID:            idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
+			SendsLocation: at.SendsLocation, Connects: overConnection(at),
+			Address: at.Address(false), SecondAddress: at.Address(true),
+			ID: idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
 			CallLimit: t.CallLimit, Departments: map[string]int{}, MainNumber: t.MainNumber, Numbers: didsOf[t.ID],
 			Domain: orDefault(at.FromDomain, at.Host), Servers: append(at.Servers(), at.Match...), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,

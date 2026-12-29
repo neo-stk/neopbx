@@ -27,6 +27,14 @@ func SameServer(a, b Directory) bool {
 		a.SkipVerify == b.SkipVerify && a.CACertificate == b.CACertificate
 }
 
+// SameConnection reports whether two settings reach the same directory in the
+// same way and find the same entry for a person there. A bind
+// password typed again counts as another one.
+func SameConnection(a, b Directory) bool {
+	return SameServer(a, b) && a.BindDN == b.BindDN && a.SealedBindPassword == b.SealedBindPassword && a.BaseDN == b.BaseDN &&
+		a.UserFilter == b.UserFilter && a.DirectBindDN == b.DirectBindDN && a.AttrUsername == b.AttrUsername && a.AttrEntryID == b.AttrEntryID
+}
+
 // directoryProof() is the proof of the directory's own writes to the
 // accounts it holds (decision P151d).
 func directoryProof() signinproof.Proof { return signinproof.Server(signinproof.DirectorySync) }
@@ -232,16 +240,17 @@ func checkDirectory(ctx context.Context, q store.Querier, d Directory, c Checker
 }
 
 // SaveDirectory checks and saves the settings. Only the owner may change
-// the rules that give system roles.
+// the rules that give system roles, and a change of the server (SameServer)
+// needs a new bind password (ErrBindPassword).
 func SaveDirectory(ctx context.Context, tx *store.Tx, proof signinproof.Proof, d Directory, c Checker, now time.Time) (Directory, error) {
 	if err := signinproof.Require(proof); err != nil {
 		return d, err
 	}
+	old, err := LoadDirectory(ctx, tx)
+	if err != nil {
+		return d, err
+	}
 	if !c.MayAssignSystem {
-		old, err := LoadDirectory(ctx, tx)
-		if err != nil {
-			return d, err
-		}
 		before, err := systemRulesOf(ctx, tx, old.Mapping().Rules)
 		if err != nil {
 			return d, err
@@ -255,9 +264,22 @@ func SaveDirectory(ctx context.Context, tx *store.Tx, proof signinproof.Proof, d
 		}
 		c.MayAssignSystem = true
 	}
-	d, err := checkDirectory(ctx, tx, d, c)
+	d, err = checkDirectory(ctx, tx, d, c)
 	if err != nil {
 		return d, err
+	}
+	if !c.Owner {
+		mapped, err := systemRulesOf(ctx, tx, old.Mapping().Rules)
+		if err != nil {
+			return d, err
+		}
+		groups := d.GroupBaseDN != old.GroupBaseDN || d.GroupFilter != old.GroupFilter || d.AttrGroupName != old.AttrGroupName
+		if !SameConnection(old, d) || len(mapped) > 0 && groups {
+			return d, ErrOwnerSetting
+		}
+	}
+	if d.SealedBindPassword != "" && d.SealedBindPassword == old.SealedBindPassword && !SameServer(old, d) {
+		return d, ErrBindPassword
 	}
 	raw, err := json.Marshal(d)
 	if err != nil {

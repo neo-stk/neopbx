@@ -78,6 +78,7 @@ func (c *Call) DialOwnNumber(l *Leg) (*Leg, bool) {
 		"trunk", l.Trunk)
 	c.Trace(TraceLine, trunkRef(l.Trunk), TraceOwnNumber)
 	c.After("outbound", left)
+	c.LeaveSilent(again, l.rest)
 	return again, true
 }
 

@@ -24,7 +24,7 @@ class AppApiCaller implements ApiCaller {
 
   final ServerAddress address;
   final AppSessionManager sessionManager;
-  final HttpClient _client;
+  HttpClient _client;
 
   /// The person's language for the server's sentences ("de").
   String? language;
@@ -166,6 +166,14 @@ class AppApiCaller implements ApiCaller {
     timeout: timeout ?? this.timeout,
     maxBytes: maxBytes,
   );
+
+  /// Sends over [client] from now on. What is on its way ends as it began; the
+  /// connections kept for later go.
+  void useClient(HttpClient client) {
+    final before = _client;
+    _client = client;
+    before.close();
+  }
 
   void close({bool force = false}) {
     sessionManager.dispose();

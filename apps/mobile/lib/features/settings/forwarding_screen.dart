@@ -127,6 +127,9 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
   String? _version;
   String _selectedStatus = 'available';
   bool _mobileConfirm = false;
+
+  /// The status by office hours; null without office hours to follow
+  HoursStatuses? _officeHours;
   Map<String, _EditableProfile> _profiles = {};
 
   bool _saving = false;
@@ -156,6 +159,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
     _version = fwd.updatedAt;
     _mobileController.text = fwd.mobileNumber;
     _mobileConfirm = fwd.mobileConfirm;
+    _officeHours = fwd.hasOfficeHours || (fwd.officeHours?.enabled ?? false) ? fwd.officeHours : null;
     _custom1Controller.text = fwd.custom1Name;
     _custom2Controller.text = fwd.custom2Name;
     _profiles = {for (final p in fwd.profiles) p.status: _EditableProfile.fromApi(p)};
@@ -214,6 +218,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
       custom1Name: _custom1Controller.text.trim(),
       custom2Name: _custom2Controller.text.trim(),
       profiles: [for (final id in statusIds) ?_profiles[id]?.toApi()],
+      officeHours: _officeHours,
     );
 
     try {
@@ -295,6 +300,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         initial: initial,
         colleagues: snapshot.colleagues,
         voicemailBoxes: snapshot.voicemailBoxes,
+        places: snapshot.places,
         allowNone: true,
         allowBusy: true,
       ),
@@ -437,6 +443,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
               child: Text(_targetError!, style: NeoText.body.copyWith(color: context.neo.red)),
             ),
           ),
+        ..._buildOfficeHours(l10n, names),
       ],
     );
 
@@ -538,6 +545,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
           const Hairline(),
           for (final ex in snapshot.exceptions)
             NeoRow(
+              wrap: true,
               title: ex.name.isEmpty ? l10n.forwardingExceptionUnnamed : ex.name,
               subtitle: _exceptionSummary(l10n, snapshot, ex),
               onPressed: () => _openExceptionSheet(snapshot, ex),
@@ -600,6 +608,54 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildOfficeHours(AppLocalizations l10n, StatusNames names) {
+    final hours = _officeHours;
+    if (hours == null) return const [];
+    void change({bool? enabled, String? open, String? closed, String? breakValue}) {
+      if (_saving) return;
+      setState(() {
+        _officeHours = HoursStatuses(
+          enabled: enabled ?? hours.enabled,
+          open: open ?? hours.open,
+          closed: closed ?? hours.closed,
+          breakValue: breakValue ?? hours.breakValue,
+        );
+        _saved = false;
+      });
+    }
+
+    Iterable<Widget> choice(String label, String selected, ValueChanged<String> onChanged) => [
+      GroupLabel(label),
+      FilterChips<String>(
+        key: ValueKey('office-hours-$label'),
+        values: statusIds,
+        selected: selected,
+        labelOf: (id) => statusLabel(l10n, id, names: names),
+        onChanged: onChanged,
+      ),
+    ];
+    return [
+      GroupLabel(l10n.forwardingOfficeHoursTitle),
+      const Hairline(),
+      LineRow(
+        icon: NeoIcons.clock,
+        key: _target.keyFor(l10n.forwardingFollowHours),
+        label: l10n.forwardingFollowHours,
+        switchValue: hours.enabled,
+        onPressed: _saving ? null : () => change(enabled: !hours.enabled),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: NeoSpace.s1),
+        child: Text(l10n.forwardingFollowHoursHint, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+      ),
+      if (hours.enabled) ...[
+        ...choice(l10n.forwardingWhenOpen, hours.open, (id) => change(open: id)),
+        ...choice(l10n.forwardingWhenBreak, hours.breakValue, (id) => change(breakValue: id)),
+        ...choice(l10n.forwardingWhenClosed, hours.closed, (id) => change(closed: id)),
+      ],
+    ];
   }
 
   List<Widget> _buildProfileSection(BuildContext context, ForwardingSnapshot snapshot, _EditableProfile profile) {
@@ -795,6 +851,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
       if (same)
         Builder(
           builder: (anchor) => NeoRow(
+            wrap: true,
             title: l10n.forwardingSendTo,
             subtitle: _targetLabel(l10n, snapshot, internal),
             trailing: const Icon(NeoIcons.next),
@@ -815,6 +872,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
       else ...[
         Builder(
           builder: (anchor) => NeoRow(
+            wrap: true,
             title: l10n.forwardingInternalCallers(heading),
             subtitle: _targetLabel(l10n, snapshot, internal),
             trailing: const Icon(NeoIcons.next),
@@ -831,6 +889,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
         Builder(
           builder: (anchor) => NeoRow(
+            wrap: true,
             title: l10n.forwardingExternalCallers(heading),
             subtitle: _targetLabel(l10n, snapshot, externalTarget),
             trailing: const Icon(NeoIcons.next),
@@ -897,6 +956,7 @@ class _TargetPickerSheet extends StatefulWidget {
     required this.initial,
     required this.colleagues,
     required this.voicemailBoxes,
+    required this.places,
     required this.allowNone,
     required this.allowBusy,
   });
@@ -906,6 +966,7 @@ class _TargetPickerSheet extends StatefulWidget {
   final ForwardTarget? initial;
   final List<ColleagueChoice> colleagues;
   final List<VoicemailBoxChoice> voicemailBoxes;
+  final List<PlaceChoice> places;
   final bool allowNone;
   final bool allowBusy;
 
@@ -917,6 +978,7 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
   late String _kind;
   late String _extensionId;
   late String _boxId;
+  String _placeId = '';
   late final TextEditingController _numberController;
   String? _error;
 
@@ -927,6 +989,7 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
     _kind = t?.kind ?? (widget.allowNone ? '' : 'extension');
     _extensionId = t?.kind == 'extension' ? t!.id : '';
     _boxId = t?.kind == 'voicemail' ? t!.id : '';
+    if (t != null && _isPlace(t.kind)) _placeId = t.id;
     _numberController = TextEditingController(text: t?.kind == 'external_number' ? t!.id : '');
   }
 
@@ -966,7 +1029,11 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
       case 'busy':
         target = const ForwardTarget(kind: 'busy', id: '');
       default:
-        target = null;
+        if (_placeId.isEmpty) {
+          setState(() => _error = l10n.forwardingPickPlace);
+          return;
+        }
+        target = ForwardTarget(kind: _kind, id: _placeId);
     }
     Navigator.of(context).pop(_TargetSelection(target));
   }
@@ -974,10 +1041,19 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final initialKind = widget.initial?.kind;
+    final places = [
+      for (final p in widget.places)
+        if (p.kind == _kind) p,
+    ];
     final kinds = <String>[
       if (widget.allowNone) '',
       'extension',
       'voicemail',
+      for (final kind in _placeKinds)
+        if (kind == initialKind || widget.places.any((p) => p.kind == kind)) kind,
+      // A kind this app does not offer stays as it is
+      if (initialKind != null && _isPlace(initialKind) && !_placeKinds.contains(initialKind)) initialKind,
       'my_mobile',
       'external_number',
       if (widget.allowBusy) 'busy',
@@ -994,6 +1070,8 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
               title: _kindLabel(l10n, kind),
               selected: _kind == kind,
               onPressed: () => setState(() {
+                // A new kind starts without the place of the one before
+                if (_kind != kind) _placeId = kind == initialKind && _isPlace(kind) ? widget.initial!.id : '';
                 _kind = kind;
                 _error = null;
               }),
@@ -1033,6 +1111,29 @@ class _TargetPickerSheetState extends State<_TargetPickerSheet> {
                   }),
                 ),
             ],
+          ],
+          if (_isPlace(_kind)) ...[
+            GroupLabel(_kindLabel(l10n, _kind)),
+            const Hairline(),
+            for (final place in places)
+              OptionRow(
+                title: place.name,
+                end: place.number,
+                selected: _placeId == place.id,
+                onPressed: () => setState(() {
+                  _placeId = place.id;
+                  _error = null;
+                }),
+              ),
+            if (_kind == initialKind && !places.any((p) => p.id == widget.initial!.id))
+              OptionRow(
+                title: l10n.forwardingTargetUnknown,
+                selected: _placeId == widget.initial!.id,
+                onPressed: () => setState(() {
+                  _placeId = widget.initial!.id;
+                  _error = null;
+                }),
+              ),
           ],
           if (_kind == 'external_number') ...[
             const SizedBox(height: NeoSpace.s3),
@@ -1094,6 +1195,9 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
   late final TextEditingController _fromController;
   late final TextEditingController _toController;
   late Set<int> _days;
+  late String _when;
+  late bool _skipHolidays;
+  late bool _rebound;
   ForwardTarget? _destination;
 
   bool _saving = false;
@@ -1114,6 +1218,9 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
     _fromController = TextEditingController(text: ex?.hours.from ?? '');
     _toController = TextEditingController(text: ex?.hours.to ?? '');
     _days = {...?ex?.hours.days};
+    _when = ex?.hours.when ?? '';
+    _skipHolidays = ex?.hours.skipHolidays ?? false;
+    _rebound = ex?.rebound ?? false;
     _destination = ex?.destination ?? const ForwardTarget(kind: 'my_mobile', id: '');
   }
 
@@ -1131,7 +1238,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
     final l10n = context.l10n;
     final from = _fromController.text.trim();
     final to = _toController.text.trim();
-    if (_hoursInvalid(from, to)) {
+    if (_when.isEmpty && _hoursInvalid(from, to)) {
       setState(() => _hoursError = l10n.forwardingHoursInvalid);
       return;
     }
@@ -1151,18 +1258,20 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
     });
 
     final sortedDays = _days.toList()..sort();
-    // An exception by the office hours keeps them unless days or times are set. Sent only then: an
-    // older server refuses members it does not know
-    final old = widget.existing?.hours;
-    final hours = ForwardHoursInput(
-      days: sortedDays,
-      from: from,
-      to: to,
-      when: sortedDays.isEmpty && from.isEmpty && old != null && old.when.isNotEmpty ? old.when : null,
-      skipHolidays: old != null && old.skipHolidays ? true : null,
-    );
+    final ex = widget.existing;
+    // The office hours, the holidays and the ringing here again are sent only where they are set or
+    // were: an older server refuses members it does not know
+    final hours = _when.isNotEmpty
+        ? ForwardHoursInput(days: const [], from: '', to: '', when: _when)
+        : ForwardHoursInput(
+            days: sortedDays,
+            from: from,
+            to: to,
+            when: (ex?.hours.when ?? '').isNotEmpty ? '' : null,
+            skipHolidays: _skipHolidays || (ex?.hours.skipHolidays ?? false) ? _skipHolidays : null,
+          );
+    final rebound = _rebound || (ex?.rebound ?? false) ? _rebound : null;
     try {
-      final ex = widget.existing;
       if (ex == null) {
         await ref
             .read(forwardingProvider.notifier)
@@ -1173,6 +1282,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
                 did: _didController.text.trim(),
                 hours: hours,
                 destination: _destination,
+                rebound: rebound,
               ),
             );
       } else {
@@ -1187,6 +1297,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
                 did: _didController.text.trim(),
                 hours: hours,
                 destination: _destination,
+                rebound: rebound,
               ),
             );
       }
@@ -1203,7 +1314,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
             _patternError = msg;
           case 'phone_number_invalid':
             _didError = msg;
-          case 'hours_invalid':
+          case 'hours_invalid' || 'department_hours_missing':
             _hoursError = msg;
           case 'forward_target_invalid' || 'forward_target_emergency' || 'forward_target_help_line':
             _targetError = msg;
@@ -1225,6 +1336,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
     final l10n = context.l10n;
     final c = context.neo;
     final buttonHeight = widget.bottom ? 48.0 : 44.0;
+    final hasOfficeHours = widget.snapshot.forwarding?.hasOfficeHours ?? false;
 
     return NeoSheet(
       title: widget.existing == null ? l10n.forwardingExceptionAddTitle : l10n.forwardingExceptionEditTitle,
@@ -1269,58 +1381,82 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
             onChanged: (_) => setState(() => _didError = null),
           ),
           GroupLabel(l10n.forwardingHoursTitle),
-          Text(l10n.forwardingHoursNote, style: NeoText.caption.copyWith(color: c.ink2)),
-          const SizedBox(height: NeoSpace.s2),
-          Wrap(
-            spacing: NeoSpace.s1,
-            runSpacing: NeoSpace.s1,
-            children: [
-              for (var day = 1; day <= 7; day++)
-                _DayChip(
-                  label: _dayName(l10n, day),
-                  selected: _days.contains(day),
-                  onPressed: _saving
-                      ? null
-                      : () => setState(() {
-                          if (_days.contains(day)) {
-                            _days.remove(day);
-                          } else {
-                            _days.add(day);
-                          }
-                          _hoursError = null;
-                        }),
-                ),
-            ],
-          ),
-          const SizedBox(height: NeoSpace.s3),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: NeoTextField(
-                  fieldKey: const Key('exception-from-field'),
-                  label: l10n.forwardingFrom,
-                  hint: '08:00',
-                  controller: _fromController,
-                  textDirection: TextDirection.ltr,
-                  enabled: !_saving,
-                  onChanged: (_) => setState(() => _hoursError = null),
-                ),
+          if (hasOfficeHours || _when.isNotEmpty) ...[
+            const Hairline(),
+            for (final when in _hoursWhen)
+              OptionRow(
+                title: _whenLabel(l10n, when),
+                selected: _when == when,
+                disabled: _saving,
+                onPressed: () => setState(() {
+                  _when = when;
+                  _hoursError = null;
+                }),
               ),
-              const SizedBox(width: NeoSpace.s3),
-              Expanded(
-                child: NeoTextField(
-                  fieldKey: const Key('exception-to-field'),
-                  label: l10n.forwardingTo,
-                  hint: '18:00',
-                  controller: _toController,
-                  textDirection: TextDirection.ltr,
-                  enabled: !_saving,
-                  onChanged: (_) => setState(() => _hoursError = null),
+            const SizedBox(height: NeoSpace.s3),
+          ],
+          if (_when.isEmpty) ...[
+            Text(l10n.forwardingHoursNote, style: NeoText.caption.copyWith(color: c.ink2)),
+            const SizedBox(height: NeoSpace.s2),
+            Wrap(
+              spacing: NeoSpace.s1,
+              runSpacing: NeoSpace.s1,
+              children: [
+                for (var day = 1; day <= 7; day++)
+                  _DayChip(
+                    label: _dayName(l10n, day),
+                    selected: _days.contains(day),
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() {
+                            if (_days.contains(day)) {
+                              _days.remove(day);
+                            } else {
+                              _days.add(day);
+                            }
+                            _hoursError = null;
+                          }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NeoSpace.s3),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: NeoTextField(
+                    fieldKey: const Key('exception-from-field'),
+                    label: l10n.forwardingFrom,
+                    hint: '08:00',
+                    controller: _fromController,
+                    textDirection: TextDirection.ltr,
+                    enabled: !_saving,
+                    onChanged: (_) => setState(() => _hoursError = null),
+                  ),
                 ),
+                const SizedBox(width: NeoSpace.s3),
+                Expanded(
+                  child: NeoTextField(
+                    fieldKey: const Key('exception-to-field'),
+                    label: l10n.forwardingTo,
+                    hint: '18:00',
+                    controller: _toController,
+                    textDirection: TextDirection.ltr,
+                    enabled: !_saving,
+                    onChanged: (_) => setState(() => _hoursError = null),
+                  ),
+                ),
+              ],
+            ),
+            if (hasOfficeHours || _skipHolidays)
+              LineRow(
+                icon: NeoIcons.clock,
+                key: const Key('exception-skip-holidays'),
+                label: l10n.forwardingSkipHolidays,
+                switchValue: _skipHolidays,
+                onPressed: _saving ? null : () => setState(() => _skipHolidays = !_skipHolidays),
               ),
-            ],
-          ),
+          ],
           if (_hoursError != null)
             Padding(
               padding: const EdgeInsets.only(top: NeoSpace.s1),
@@ -1333,6 +1469,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
           const Hairline(),
           Builder(
             builder: (anchor) => NeoRow(
+              wrap: true,
               title: l10n.forwardingSendTo,
               subtitle: _targetLabel(l10n, widget.snapshot, _destination),
               trailing: const Icon(NeoIcons.next),
@@ -1348,6 +1485,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
                           initial: _destination,
                           colleagues: widget.snapshot.colleagues,
                           voicemailBoxes: widget.snapshot.voicemailBoxes,
+                          places: widget.snapshot.places,
                           allowNone: false,
                           allowBusy: false,
                         ),
@@ -1360,6 +1498,13 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
                       }
                     },
             ),
+          ),
+          LineRow(
+            icon: NeoIcons.redial,
+            key: const Key('exception-rebound'),
+            label: l10n.forwardingRebound,
+            switchValue: _rebound,
+            onPressed: _saving ? null : () => setState(() => _rebound = !_rebound),
           ),
           if (_targetError != null)
             Padding(
@@ -1403,19 +1548,26 @@ class _DayChip extends StatelessWidget {
       selected: selected,
       builder: (context, state) => Container(
         constraints: const BoxConstraints(minHeight: NeoSize.touch),
-        alignment: Alignment.center,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 36),
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s3),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? c.ink : (state.pressed ? c.pressed : null),
-            borderRadius: BorderRadius.circular(NeoRadius.round),
-            border: state.focused
-                ? Border.all(color: c.focus, width: 2)
-                : Border.all(color: selected ? c.ink : c.lineStrong),
+        // As wide as its word: the days stand side by side
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s3),
+            decoration: BoxDecoration(
+              color: selected ? c.ink : (state.pressed ? c.pressed : null),
+              borderRadius: BorderRadius.circular(NeoRadius.round),
+              border: state.focused
+                  ? Border.all(color: c.focus, width: 2)
+                  : Border.all(color: selected ? c.ink : c.lineStrong),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(label, style: NeoText.bodyStrong.copyWith(color: selected ? c.inverse : c.ink2)),
+            ),
           ),
-          child: Text(label, style: NeoText.bodyStrong.copyWith(color: selected ? c.inverse : c.ink2)),
         ),
       ),
     );
@@ -1428,7 +1580,31 @@ String _kindLabel(AppLocalizations l10n, String kind) => switch (kind) {
   'my_mobile' => l10n.forwardingTargetMyMobile,
   'external_number' => l10n.forwardingTargetExternal,
   'busy' => l10n.forwardingTargetBusy,
-  _ => l10n.forwardingTargetNone,
+  'queue' => l10n.forwardingTargetQueue,
+  'ring_group' => l10n.forwardingTargetRingGroup,
+  'ivr_menu' => l10n.forwardingTargetMenu,
+  'call_flow' => l10n.forwardingTargetCallFlow,
+  'fax' => l10n.forwardingTargetFax,
+  '' => l10n.forwardingTargetNone,
+  _ => l10n.forwardingTargetUnknown,
+};
+
+/// The places of the phone system offered as a target, in the console's order.
+const _placeKinds = ['queue', 'ring_group', 'ivr_menu', 'call_flow', 'fax'];
+
+/// Whether a target of [kind] names a place from the server's list.
+bool _isPlace(String kind) =>
+    !const ['', 'extension', 'voicemail', 'my_mobile', 'external_number', 'busy'].contains(kind);
+
+/// The office hours an exception can follow instead of days and times.
+const _hoursWhen = ['', 'office_hours', 'out_of_office', 'break', 'holiday'];
+
+String _whenLabel(AppLocalizations l10n, String when) => switch (when) {
+  'office_hours' => l10n.forwardingWhenOpen,
+  'out_of_office' => l10n.forwardingWhenClosed,
+  'break' => l10n.forwardingWhenBreak,
+  'holiday' => l10n.forwardingWhenHoliday,
+  _ => l10n.forwardingWhenTimes,
 };
 
 String _targetLabel(AppLocalizations l10n, ForwardingSnapshot snapshot, ForwardTarget? target) {
@@ -1439,8 +1615,16 @@ String _targetLabel(AppLocalizations l10n, ForwardingSnapshot snapshot, ForwardT
     'external_number' => target.id,
     'my_mobile' => l10n.forwardingTargetMyMobile,
     'busy' => l10n.forwardingTargetBusy,
-    _ => target.kind,
+    _ => _placeText(l10n, snapshot.places, target),
   };
+}
+
+String _placeText(AppLocalizations l10n, List<PlaceChoice> places, ForwardTarget target) {
+  final kind = _kindLabel(l10n, target.kind);
+  final found = places.where((p) => p.kind == target.kind && p.id == target.id).firstOrNull;
+  if (found == null) return kind;
+  final name = found.number.isEmpty ? found.name : l10n.forwardingExtensionOption(found.name, found.number);
+  return _placeKinds.contains(target.kind) ? '$kind $name' : name;
 }
 
 String _colleagueText(AppLocalizations l10n, List<ColleagueChoice> colleagues, String id) {
@@ -1478,11 +1662,15 @@ String _exceptionSummary(AppLocalizations l10n, ForwardingSnapshot snapshot, For
   final parts = <String>[
     if (ex.callerPattern.isNotEmpty) l10n.forwardingCallersLine(ex.callerPattern) else l10n.forwardingAllCallersShort,
     if (ex.did.isNotEmpty) l10n.forwardingDidLine(ex.did),
-    if (ex.hours.from.isNotEmpty && ex.hours.to.isNotEmpty)
+    if (ex.hours.when.isNotEmpty)
+      _whenLabel(l10n, ex.hours.when)
+    else if (ex.hours.from.isNotEmpty && ex.hours.to.isNotEmpty)
       l10n.forwardingDaysHours(_daysSummary(l10n, ex.hours.days), ex.hours.from, ex.hours.to)
     else if (ex.hours.days.isNotEmpty)
       _daysSummary(l10n, ex.hours.days),
+    if (ex.hours.skipHolidays) l10n.forwardingSkipHolidays,
     _targetLabel(l10n, snapshot, ex.destination),
+    if (ex.rebound) l10n.forwardingRebound,
   ];
   return parts.join(', ');
 }

@@ -19692,6 +19692,97 @@
       ]
     },
     {
+      "name": "sites set-emergency-line",
+      "summary": "Set the site's own line for emergency calls while its gateway can't reach the server.",
+      "description": "The line is a device in the site's own network that takes calls over SIP, such as an analogue adapter or the site's router. Without --password the saved one stays as long as the address, the port and the user name do.",
+      "route": "PUT /api/sites/{id}/emergency-line",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the site's id, from neopbx sites list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "address",
+          "in": "body",
+          "type": "string",
+          "help": "the device's IP address in the site's network",
+          "required": true
+        },
+        {
+          "name": "port",
+          "in": "body",
+          "type": "int",
+          "help": "its SIP port over UDP, 5060 when left out"
+        },
+        {
+          "name": "user",
+          "in": "body",
+          "type": "string",
+          "help": "the user name the device asks for"
+        },
+        {
+          "name": "password",
+          "in": "body",
+          "type": "string",
+          "help": "the password the device asks for; prefer --password-stdin",
+          "secret": true
+        },
+        {
+          "name": "calls",
+          "in": "body",
+          "type": "int",
+          "help": "how many calls the line takes at once, 1 when left out"
+        }
+      ],
+      "examples": [
+        "neopbx sites set-emergency-line 2 --address 192.168.1.30 --user gateway --password-stdin"
+      ]
+    },
+    {
+      "name": "sites remove-emergency-line",
+      "summary": "Remove the site's own line for emergency calls.",
+      "route": "DELETE /api/sites/{id}/emergency-line",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the site's id, from neopbx sites list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx sites remove-emergency-line 2 --yes"
+      ]
+    },
+    {
+      "name": "sites test-emergency-line",
+      "summary": "Call a number over the site's own emergency line to test it.",
+      "description": "The gateway calls the number, plays a tone for a few seconds and hangs up. How it went is in neopbx sites status. At most 10 test calls within 24 hours for a site.",
+      "route": "POST /api/sites/{id}/emergency-line/test",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the site's id, from neopbx sites list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number to call, not an emergency number",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx sites test-emergency-line 2 --number +493023125000"
+      ]
+    },
+    {
       "name": "sites status",
       "summary": "Show whether the site's tunnel is up, over what, and the last request it refused.",
       "route": "GET /api/sites/{id}/status",
@@ -23726,7 +23817,7 @@
           "name": "destination",
           "in": "body",
           "type": "json",
-          "help": "where its messages go, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}"
+          "help": "where its messages go, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for none"
         },
         {
           "name": "enabled",

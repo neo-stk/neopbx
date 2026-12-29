@@ -3,6 +3,7 @@ package widget
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -100,6 +101,46 @@ func TestAHarderChallengeIsRefusedWithLessWork(t *testing.T) {
 	other, _ := p.IssueHarder(7, 0)
 	if err := p.Verify(7, other.Token, SolveProofOfWork(other.Token, other.Bits)); err != nil {
 		t.Errorf("an easy answer of a quiet widget: %v", err)
+	}
+}
+
+// Expired answers leave the list at most once a minute, and each token counts
+// once.
+func TestAnsweredChallengesAreSweptOnceAMinute(t *testing.T) {
+	p := NewProofOfWork(0)
+	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	p.Now = func() time.Time { return now }
+	for i := range 50_001 {
+		p.used[strconv.Itoa(i)] = now.Add(p.TTL)
+	}
+	answer := func() string {
+		t.Helper()
+		c, err := p.Issue(7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Verify(7, c.Token, "1"); err != nil {
+			t.Fatalf("a first answer: %v", err)
+		}
+		return c.Token
+	}
+	answer()
+	// A sweep would take this one
+	p.used["over"] = now.Add(-time.Second)
+	var token string
+	for range 1000 {
+		token = answer()
+	}
+	if _, there := p.used["over"]; !there {
+		t.Error("the list was swept again within the minute")
+	}
+	if err := p.Verify(7, token, "1"); !errors.Is(err, ErrChallengeFailed) {
+		t.Errorf("a token answered twice: %v", err)
+	}
+	now = now.Add(time.Minute)
+	answer()
+	if _, there := p.used["over"]; there {
+		t.Error("an expired answer stays after a minute")
 	}
 }
 

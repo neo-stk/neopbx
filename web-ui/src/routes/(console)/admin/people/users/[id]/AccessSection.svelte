@@ -290,6 +290,9 @@
 				disabled={systemRole === user.system_role}
 				onclick={() => void saveSystemRole()}>{t('users.system_role_save')}</Button
 			>
+			{#if systemRole === 'owner' && user.system_role && user.system_role !== 'owner'}
+				<span class="note">{t('users.owner_ends_tokens', { name: user.display_name })}</span>
+			{/if}
 			<FormStatus message={systemLine.message} tone={systemLine.tone} />
 		{:else}
 			<span>{user.system_role ? user.system_role_label : t('users.system_role_none')}</span>
@@ -369,6 +372,10 @@
 {/if}
 
 <style>
+	.note {
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
 	.inline-controls {
 		display: flex;
 		flex-wrap: wrap;

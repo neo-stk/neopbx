@@ -163,6 +163,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get callEmergencyTitle => 'Panggilan darurat';
 
   @override
+  String get callEmergencyUsePhone => 'Panggilan darurat belum keluar. Gunakan telepon lain jika bisa.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Menunggu koneksi, sisa $seconds dtk';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Dijawab di perangkat lain.';
 
   @override
@@ -3070,6 +3078,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Ubah status mengikuti jam kerja';
+
+  @override
+  String get forwardingFollowHoursHint => 'Status yang diatur sendiri berlaku sampai jam kerja berganti berikutnya.';
+
+  @override
   String get forwardingFrom => 'Dari';
 
   @override
@@ -3139,6 +3153,12 @@ class AppLocalizationsId extends AppLocalizations {
       'Akun Anda tidak punya ekstensi, jadi tidak punya status atau penerusan. Minta satu kepada administrator.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Jam kerja';
+
+  @override
+  String get forwardingPickPlace => 'Pilih tujuan';
+
+  @override
   String get forwardingPush => 'Beri tahu aplikasi tentang panggilan masuk';
 
   @override
@@ -3156,6 +3176,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Keluar dari antrean saya';
+
+  @override
+  String get forwardingRebound => 'Deringkan lagi di sini jika tidak ada yang menjawab di sana';
 
   @override
   String get forwardingRingDevices => 'Bunyikan perangkat saya';
@@ -3202,6 +3225,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get forwardingSendTo => 'Kirim panggilan ke';
 
   @override
+  String get forwardingSkipHolidays => 'Tidak pada hari libur';
+
+  @override
   String get forwardingStatusCustom1 => 'Makan siang';
 
   @override
@@ -3211,15 +3237,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get forwardingTargetBusy => 'Nada sibuk';
 
   @override
+  String get forwardingTargetCallFlow => 'Alur panggilan';
+
+  @override
   String get forwardingTargetExtension => 'Ekstensi lain';
 
   @override
   String get forwardingTargetExternal => 'Nomor luar';
 
   @override
+  String get forwardingTargetFax => 'Kotak faks';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Salah satu aturan $status belum punya ekstensi atau nomor.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Pilih ekstensi atau isi nomor.';
@@ -3229,6 +3264,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Tidak ke mana pun, akhiri panggilan';
+
+  @override
+  String get forwardingTargetQueue => 'Antrean';
+
+  @override
+  String get forwardingTargetRingGroup => 'Grup dering';
+
+  @override
+  String get forwardingTargetUnknown => 'Tujuan yang tidak dapat Anda lihat';
 
   @override
   String get forwardingTargetVoicemail => 'Pesan suara';
@@ -3242,10 +3286,19 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Selama istirahat';
+
+  @override
   String get forwardingWhenBusy => 'Saat sibuk';
 
   @override
   String get forwardingWhenBusyHint => 'Saat Anda tidak menerima panggilan lagi atau menolak satu panggilan.';
+
+  @override
+  String get forwardingWhenClosed => 'Di luar jam kerja';
+
+  @override
+  String get forwardingWhenHoliday => 'Pada hari libur';
 
   @override
   String get forwardingWhenNoAnswer => 'Saat tidak ada yang menjawab';
@@ -3253,6 +3306,12 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get forwardingWhenNoAnswerHint =>
       'Setelah waktu dering, atau langsung jika tidak ada perangkat yang berdering.';
+
+  @override
+  String get forwardingWhenOpen => 'Selama jam kerja';
+
+  @override
+  String get forwardingWhenTimes => 'Pada hari dan jam tertentu';
 
   @override
   String get forwardingWhenUnregistered => 'Saat tidak ada perangkat yang online';

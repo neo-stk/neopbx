@@ -22,6 +22,14 @@ import (
 type waiting struct {
 	mu    sync.Mutex
 	calls map[string]*waitingCall
+	// other names the calls the site's own line may have by the phone's address
+	// without its port: a phone on TCP may send its INVITE again over a new
+	// connection.
+	other map[string]string
+	// moving are the tries at the line whose INVITE the server answered with a
+	// challenge, by the phone's address and the Call-ID: the phone calls again with
+	// its password, and the try goes on with that call.
+	moving map[string]*lineTry
 	// ordinary and emergency are what the calls of each kind take, so other
 	// calls never take a place from an emergency call.
 	ordinary, emergency room
@@ -36,6 +44,28 @@ type waitingCall struct {
 	due     bool      // the server is to get the INVITE, or its CANCEL once refused
 	sent    bool      // the INVITE went into a tunnel
 	settled bool      // the server answered the CANCEL or refused the INVITE
+	// trying is a call the site's own line has now, tried one it did not take;
+	// giveUp ends the try.
+	trying, tried bool
+	try           *lineTry
+	line          bool // the call is the line's
+	other         string
+}
+
+// lineTry is a call the site's own line dials. waiting.mu guards it.
+type lineTry struct {
+	key string // of the INVITE it is for, "" while the phone calls again
+	// number and seq are the number and the CSeq of the INVITE the server answered
+	// with a challenge: the phone's next one has the same number and a higher CSeq.
+	number string
+	seq    uint64
+	giveUp func(server bool)
+	// moves tells the line's call of the phone's new INVITE.
+	moves func(flow string, invite []byte)
+	// moved is closed once that INVITE is here or does not come, rings that the line
+	// rings and waits for it.
+	moved chan struct{}
+	rings bool
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -47,9 +77,15 @@ type newCall struct {
 	// away and ended are the 503 and the 487 to the INVITE
 	away, ended []byte
 	answer      func([]byte)
+	// number is the emergency number the site's own line may be called with, ""
+	// without one, and raw the INVITE as the phone sent it.
+	number string
+	raw    []byte
 }
 
-func (c *newCall) size() int { return len(c.invite) + len(c.cancel) + len(c.away) + len(c.ended) }
+func (c *newCall) size() int {
+	return len(c.raw) + len(c.invite) + len(c.cancel) + len(c.away) + len(c.ended)
+}
 
 const (
 	// phoneWaits is how long a phone sends its INVITE again (SIP's timer B).
@@ -59,7 +95,14 @@ const (
 	oweLimit = 2 * time.Minute
 	// maxWaiting and maxWaitingBytes are how many calls of a kind are kept;
 	// further ones go on without: they get 503 only while there is no tunnel.
-	maxWaiting      = 256
+	maxWaiting = 256
+	// lineAlone is how long the site's own line has a call for itself while the
+	// server is silent. If nothing rings by then the call goes into the silent
+	// tunnel as well: the line may only stand still.
+	lineAlone = 5 * time.Second
+	// phoneCallsAgain is how long a phone has to answer the server's challenge with
+	// a new INVITE until the line's try for it ends.
+	phoneCallsAgain = 5 * time.Second
 	maxWaitingBytes = 2 << 20
 )
 
@@ -72,6 +115,24 @@ func begins(m *sbc.Message) bool {
 func callKey(flow string, m *sbc.Message) string {
 	seq, _, _ := strings.Cut(strings.TrimSpace(m.Header("CSeq")), " ")
 	return flow + "|" + m.CallID() + "|" + seq
+}
+
+// otherKey is callKey for a phone whose port may have changed.
+func otherKey(flow string, m *sbc.Message) string {
+	at, _, _ := sbc.ParseFlow(flow)
+	return callKey(at.Addr().String(), m)
+}
+
+// find is the call a message belongs to. w.mu is held.
+func (w *waiting) find(flow string, m *sbc.Message) (string, *waitingCall) {
+	key := callKey(flow, m)
+	if c := w.calls[key]; c != nil || len(w.other) == 0 {
+		return key, c
+	}
+	if k, ok := w.other[otherKey(flow, m)]; ok {
+		return k, w.calls[k]
+	}
+	return key, nil
 }
 
 func (w *waiting) room(c *waitingCall) *room {
@@ -88,27 +149,52 @@ func (w *waiting) drop(key string) {
 	r.calls--
 	r.bytes -= c.size()
 	delete(w.calls, key)
+	if c.other != "" && w.other[c.other] == key {
+		delete(w.other, c.other)
+	}
 }
 
 // note keeps the INVITE of a new call, or the same one sent again, for the
 // server. It returns false when there is no room.
 func (w *waiting) note(m *sbc.Message, n newCall) bool {
-	key := callKey(n.flow, m)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if c := w.calls[key]; c != nil {
-		c.due = true
+	key, c := w.find(n.flow, m)
+	if c != nil {
+		c.due, c.answer = true, n.answer
 		return true
 	}
-	c := &waitingCall{newCall: n, at: time.Now(), due: true}
+	c = &waitingCall{newCall: n, at: time.Now(), due: true}
 	r := w.room(c)
 	if r.calls >= maxWaiting || r.bytes+c.size() > maxWaitingBytes {
 		return false
+	}
+	t := w.moving[tryKey(n.flow, m)]
+	switch {
+	case t == nil:
+	case m.CSeqNumber() <= t.seq:
+		// The INVITE from before the challenge once more: the phone is done with it, so
+		// the line does not try it
+		c.tried = true
+	case n.number == t.number:
+		delete(w.moving, tryKey(n.flow, m))
+		t.key, c.try, c.trying = key, t, true
+		t.moves(n.flow, n.raw)
+		// While the line rings already the server does not get the call at all
+		c.due = !t.rings
+		close(t.moved)
 	}
 	if w.calls == nil {
 		w.calls = map[string]*waitingCall{}
 	}
 	w.calls[key] = c
+	if n.number != "" {
+		if w.other == nil {
+			w.other = map[string]string{}
+		}
+		c.other = otherKey(n.flow, m)
+		w.other[c.other] = key
+	}
 	r.calls++
 	r.bytes += c.size()
 	return true
@@ -118,7 +204,7 @@ func (w *waiting) note(m *sbc.Message, n newCall) bool {
 func (w *waiting) has(flow string, m *sbc.Message) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	return c != nil && c.refusal == nil
 }
 
@@ -129,14 +215,24 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 	if m.Request || method != "INVITE" && method != "CANCEL" {
 		return false
 	}
-	key := callKey(flow, m)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := w.calls[key]
+	key, c := w.find(flow, m)
 	if c == nil {
 		return false
 	}
 	if c.refusal == nil {
+		if c.trying && m.Status >= 300 && m.Status != 401 && m.Status != 407 {
+			// The server can't take the call, as while it starts: the line goes
+			// on, and the server gets the call again if that fails
+			c.due = false
+			return true
+		}
+		if t := c.try; t != nil && (m.Status == 401 || m.Status == 407) {
+			w.challenged(tryKey(flow, m), t, c.number, m.CSeqNumber())
+		} else if t != nil {
+			t.giveUp(true)
+		}
 		w.drop(key)
 		return false
 	}
@@ -153,7 +249,7 @@ func (w *waiting) repeated(flow string, m *sbc.Message, answer func([]byte)) boo
 		return false
 	}
 	w.mu.Lock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	var refusal []byte
 	if c != nil {
 		refusal = c.refusal
@@ -178,7 +274,7 @@ func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bo
 		return false
 	}
 	w.mu.Lock()
-	c := w.calls[callKey(flow, m)]
+	_, c := w.find(flow, m)
 	if c == nil || c.refusal != nil {
 		w.mu.Unlock()
 		return false
@@ -194,6 +290,131 @@ func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bo
 func (c *waitingCall) close(refusal []byte) {
 	c.refusal, c.at = refusal, time.Now()
 	c.due, c.settled = c.sent, !c.sent
+	if c.try != nil {
+		c.try.giveUp(false)
+	}
+}
+
+// ofLine reports whether a message belongs to a call the site's own line took.
+func (w *waiting) ofLine(flow string, m *sbc.Message) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_, c := w.find(flow, m)
+	return c != nil && c.line
+}
+
+// divert are the calls the site's own line may try, which it does now.
+func (w *waiting) divert() map[string]*waitingCall {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := map[string]*waitingCall{}
+	for key, c := range w.calls {
+		if c.refusal == nil && c.number != "" && !c.trying && !c.tried {
+			c.trying = true
+			out[key] = c
+		}
+	}
+	return out
+}
+
+// tryKey names a phone's tries at a call, whatever number its INVITE has.
+func tryKey(flow string, m *sbc.Message) string {
+	at, _, _ := sbc.ParseFlow(flow)
+	return at.Addr().String() + "|" + m.CallID()
+}
+
+// challenged keeps a try at the line for the phone's next INVITE, which follows the
+// one with this number and CSeq. w.mu is held.
+func (w *waiting) challenged(key string, t *lineTry, number string, seq uint64) {
+	if w.moving == nil {
+		w.moving = map[string]*lineTry{}
+	}
+	if old := w.moving[key]; old != nil {
+		old.giveUp(false)
+		close(old.moved)
+	}
+	moved := make(chan struct{})
+	w.moving[key], t.key, t.moved = t, "", moved
+	t.number, t.seq = number, seq
+	time.AfterFunc(phoneCallsAgain, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.moving[key] == t && t.moved == moved {
+			delete(w.moving, key)
+			t.giveUp(false)
+			close(moved)
+		}
+	})
+}
+
+// tries notes the line's try at a call, and ends it when the server answered or
+// the phone hung up in between.
+func (w *waiting) tries(key string, t *lineTry) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[key]
+	if c == nil || c.refusal != nil {
+		t.giveUp(c == nil)
+		return
+	}
+	t.key, c.try = key, t
+}
+
+// untried has a call wait for the server again. With later the line may try it
+// once more.
+func (w *waiting) untried(t *lineTry, later bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for key, x := range w.moving {
+		if x == t { // the phone's next INVITE is a call as any other
+			delete(w.moving, key)
+			close(t.moved)
+			return
+		}
+	}
+	w.waits(t.key, later)
+}
+
+// unbegun is untried for a call the line did not even begin.
+func (w *waiting) unbegun(key string, later bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.waits(key, later)
+}
+
+func (w *waiting) waits(key string, later bool) {
+	if c := w.calls[key]; c != nil && c.refusal == nil {
+		c.trying, c.tried, c.try = false, !later, nil
+		c.due = true
+	}
+}
+
+// taken makes a call the line's: the server's answers do not reach the phone any
+// more, and it gets the CANCEL. own is told under the lock, so that no message of
+// the phone falls between the two. While the phone calls again for a challenge of the
+// server, it waits for that INVITE. nil when the server answered it first or the
+// phone gave up.
+func (w *waiting) taken(t *lineTry, own func()) *waitingCall {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for t.key == "" {
+		t.rings = true
+		moved := t.moved
+		w.mu.Unlock()
+		<-moved
+		w.mu.Lock()
+		if t.key == "" && t.moved == moved {
+			return nil // no INVITE came
+		}
+	}
+	c := w.calls[t.key]
+	if c == nil || c.refusal != nil {
+		return nil
+	}
+	c.try, c.trying, c.line = nil, false, true
+	c.close(c.away)
+	own()
+	return c
 }
 
 // refuse answers the calls that wait with 503 and returns them; emergency calls
@@ -206,7 +427,7 @@ func (w *waiting) refuseIf(is func(*waitingCall) bool) []*waitingCall {
 	var list []*waitingCall
 	w.mu.Lock()
 	for _, c := range w.calls {
-		if c.refusal == nil && is(c) {
+		if c.refusal == nil && !c.trying && is(c) {
 			c.close(c.away)
 			list = append(list, c)
 		}
@@ -243,13 +464,14 @@ func (w *waiting) again() {
 }
 
 // deliver puts what the server is to get into a tunnel, emergency calls first,
-// until put takes no more.
-func (w *waiting) deliver(put func(sbc.Frame) bool) {
+// until put takes no more. A call the site's own line tries goes there too, unless
+// the server is away.
+func (w *waiting) deliver(put func(sbc.Frame) bool, away bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var due []*waitingCall
 	for _, c := range w.calls {
-		if c.due {
+		if c.due && !(c.trying && away && time.Since(c.at) < lineAlone) {
 			due = append(due, c)
 		}
 	}

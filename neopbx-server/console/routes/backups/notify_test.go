@@ -9,12 +9,14 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 func addAccount(t *testing.T, db *store.DB, username, email, language, role, status string) {
@@ -85,11 +87,18 @@ func TestAFailedBackupIsMailedToTheAdmins(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("queued\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The zone saved since the start counts, not the one of the start
+	d.Config = &config.Config{TimeZone: time.UTC}
+	t.Cleanup(serverzone.Swap(berlin))
 	m, err := renderFailure(d, recipient{email: "jonas@fernhill-it.example", username: "jonas"}, op)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{"pg_dump or psql is missing", "Fernhill NAS", "The scheduled backup"} {
+	for _, part := range []string{"pg_dump or psql is missing", "Fernhill NAS", "The scheduled backup", "(Europe/Berlin)"} {
 		if !strings.Contains(m.Text, part) {
 			t.Errorf("the mail does not say %q:\n%s", part, m.Text)
 		}

@@ -48,7 +48,7 @@ func (s *Service) People(ctx context.Context, v Viewer, search string, limit, of
 	all := append([]any{v.AccountID}, args...)
 	if search = strings.TrimSpace(search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		where += ` AND (LOWER(a.username) LIKE ? ESCAPE '\' OR LOWER(a.first_name || ' ' || a.last_name) LIKE ? ESCAPE '\' OR x.number LIKE ? ESCAPE '\')`
+		where += ` AND (LOWER(a.username) LIKE ? ESCAPE '\' OR ` + store.LowerFor("a.first_name || ' ' || a.last_name", search) + ` LIKE ? ESCAPE '\' OR x.number LIKE ? ESCAPE '\')`
 		all = append(all, like, like, like)
 	}
 	from := ` FROM accounts a LEFT JOIN extensions x ON x.account_id = a.id WHERE ` + where
@@ -75,7 +75,7 @@ func (s *Service) People(ctx context.Context, v Viewer, search string, limit, of
 		if extID.Valid {
 			p.ExtensionID = idText(extID.Int64)
 		}
-		out = append(out, PersonResult{Person: p, Online: s.online(id), Departments: dept})
+		out = append(out, PersonResult{Person: p, Online: v.Grants.SeesPresence() && s.online(id), Departments: dept})
 	}
 	return out, total, rows.Err()
 }
@@ -188,12 +188,12 @@ func (s *Service) ListSet(ctx context.Context, v Viewer, f Filter, limit, offset
 	}
 	if search := strings.TrimSpace(f.Search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (LOWER(c.title) LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM chat_contacts ct WHERE ct.id = c.contact_id
-			AND (LOWER(ct.name) LIKE ? ESCAPE '\' OR ct.address LIKE ? ESCAPE '\'))
-			OR EXISTS (SELECT 1 FROM departments d WHERE c.kind = 'department' AND d.id = c.department_id AND LOWER(d.name) LIKE ? ESCAPE '\')
+		cond += ` AND (` + store.LowerFor("c.title", search) + ` LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM chat_contacts ct WHERE ct.id = c.contact_id
+			AND (` + store.LowerFor("ct.name", search) + ` LIKE ? ESCAPE '\' OR LOWER(ct.address) LIKE ? ESCAPE '\'))
+			OR EXISTS (SELECT 1 FROM departments d WHERE c.kind = 'department' AND d.id = c.department_id AND ` + store.LowerFor("d.name", search) + ` LIKE ? ESCAPE '\')
 			OR EXISTS (SELECT 1 FROM chat_members cm2 JOIN accounts a2 ON a2.id = cm2.account_id WHERE c.kind = 'direct'
 				AND cm2.conversation_id = c.id AND cm2.account_id <> ? AND (LOWER(a2.username) LIKE ? ESCAPE '\'
-				OR LOWER(a2.first_name || ' ' || a2.last_name) LIKE ? ESCAPE '\')))`
+				OR ` + store.LowerFor("a2.first_name || ' ' || a2.last_name", search) + ` LIKE ? ESCAPE '\')))`
 		args = append(args, like, like, like, like, v.AccountID, like, like)
 	}
 	if f.Show == "closed" && len(f.Set) > 0 {
@@ -743,7 +743,7 @@ func (s *Service) Members(ctx context.Context, v Viewer, id int64) ([]Member, er
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Member{Person: p, Role: r.role, Online: s.online(r.id), LastReadID: idText(r.lastRead), JoinedAt: r.joined})
+		out = append(out, Member{Person: p, Role: r.role, Online: v.Grants.SeesPresence() && s.online(r.id), LastReadID: idText(r.lastRead), JoinedAt: r.joined})
 	}
 	slices.SortFunc(out, func(a, b Member) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return out, nil

@@ -53,6 +53,9 @@ const (
 //   - chat messages of the conversations they may read, with a colleague
 //     only when they may see that colleague's department.
 //
+// An admin who is signed in as the person gets neither the voicemail nor the
+// chat messages.
+//
 // A colleague outside the person's directory is nobody here: their
 // extension finds nothing of any kind.
 func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
@@ -75,9 +78,11 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	depth := min(offset+limit, maxHistoryDepth)
 	var events []historyEvent
 	total := 0
-	for _, read := range []func(*http.Request, calling.With, calling.Extension, int) ([]historyEvent, int, error){
-		h.callsWith, h.voicemailWith, h.faxesWith, h.chatWith,
-	} {
+	kinds := []func(*http.Request, calling.With, calling.Extension, int) ([]historyEvent, int, error){h.callsWith, h.faxesWith}
+	if authn.From(r).Impersonator == nil {
+		kinds = append(kinds, h.voicemailWith, h.chatWith)
+	}
+	for _, read := range kinds {
 		list, n, err := read(r, with, colleague, depth)
 		if err != nil {
 			routeutil.Internal(w, r, "history", err)

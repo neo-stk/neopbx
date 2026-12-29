@@ -32,6 +32,7 @@
 	import AnnouncementPicker from '#lib/announcements/AnnouncementPicker.svelte';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -68,6 +69,8 @@
 	let serversLoaded = $state(false);
 	let busy = $state(false);
 	let status = $state('');
+	const said = (err: unknown) =>
+		err instanceof ApiError && err.message ? err.message : t('discord.action_failed');
 
 	$effect(() => {
 		const ctrl = new AbortController();
@@ -77,7 +80,9 @@
 				serversLoaded = true;
 				if (!form.server && list[0]) form.server = `${list[0].bot_id}/${list[0].id}`;
 			},
-			() => (serversLoaded = true)
+			(err: unknown) => {
+				if (!ctrl.signal.aborted) status = said(err);
+			}
 		);
 		return () => ctrl.abort();
 	});
@@ -86,6 +91,7 @@
 		const [bot, guild] = form.server.split('/');
 		voice = [];
 		roles = null;
+		status = '';
 		if (!bot || !guild) return;
 		const ctrl = new AbortController();
 		listRoles(bot, guild, ctrl.signal).then(
@@ -100,7 +106,9 @@
 					form.channel_id = free?.id ?? '';
 				}
 			},
-			() => {}
+			(err: unknown) => {
+				if (!ctrl.signal.aborted) status = said(err);
+			}
 		);
 		return () => ctrl.abort();
 	});
@@ -142,7 +150,7 @@
 			const saved = channel ? await updateChannel(channel.id, body) : await createChannel(body);
 			onsaved(saved, !channel);
 		} catch (err) {
-			status = err instanceof ApiError && err.message ? err.message : t('discord.action_failed');
+			status = said(err);
 		} finally {
 			busy = false;
 		}
@@ -158,7 +166,12 @@
 	<form id="discord-channel" onsubmit={save} novalidate>
 		<FormSection title={t('discord.section_channel')}>
 			{#if serversLoaded && !servers.length}
-				<p class="note">{t('discord.no_servers_hint')}</p>
+				<!-- Whoever may not connect a bot has to ask, also for their company's first channel -->
+				<p class="note">
+					{can('integration.edit')
+						? t('discord.no_servers_hint')
+						: t('api_errors.not_allowed_server_named', { permission: 'integration.edit' })}
+				</p>
 			{/if}
 			<Field label={t('discord.server')}>
 				{#snippet children(f)}<Select
@@ -272,6 +285,8 @@
 			>
 				{#snippet children(f)}<DestinationPicker
 						{...f}
+						usedBy={form.department_id}
+						self={channel && { kind: 'discord_channel', id: channel.id }}
 						none={t('discord.fallback_none')}
 						bind:value={form.fallback}
 					/>{/snippet}
@@ -291,6 +306,7 @@
 			<Field label={t('discord.welcome')}>
 				{#snippet children(f)}<AnnouncementPicker
 						{...f}
+						department={form.department_id}
 						choices={[
 							{ value: 'standard', label: t('discord.welcome_standard') },
 							{ value: 'none', label: t('discord.nothing') }
@@ -360,6 +376,7 @@
 				>
 					{#snippet children(f)}<AnnouncementPicker
 							{...f}
+							department={form.department_id}
 							choices={[
 								{ value: 'standard', label: t('discord.sound_standard'), sound: soundPath(sound) },
 								{ value: 'none', label: t('discord.sound_none') }
