@@ -173,3 +173,81 @@ func TestARollbackThatCannotFinishKeepsThePlan(t *testing.T) {
 		t.Errorf("copies left: %v", left)
 	}
 }
+
+// A rollback that is stopped, and stopped again at the next start, leaves
+// what the swap never reached alone, every time.
+func TestARollbackStoppedTwiceKeepsWhatTheSwapNeverReached(t *testing.T) {
+	eachDialect(t, func(t *testing.T, dialect string) {
+		path := backupWithCustomFiles(t, dialect)
+		b := newInstall(t, dialect)
+		b.setConfig("timezone", "UTC")
+		custom := filepath.Join(b.dir, "etc/custom")
+		writeFile(t, filepath.Join(custom, "live.conf"), "from b\n")
+		secretB := b.read("data/secret")
+		// Before the other parts: the database on SQLite, else the secret
+		first := "secret"
+		if dialect == "sqlite" {
+			first = "database"
+		}
+		prepared(t, b, path)
+		crashAt(t, b, "moved "+first)
+		crashAt(t, b, "rolled back "+first)
+		// The plan is done with, its copies are not gone yet
+		crashAt(t, b, "rolled back")
+		if len(leftovers(t, b.dir)) == 0 {
+			t.Fatal("the test did not stop before the copies were removed")
+		}
+		if _, err := Apply(t.Context(), b.env); !errors.Is(err, ErrInterrupted) {
+			t.Fatalf("the start after the third stop: %v", err)
+		}
+		if a := LastAttempt(b.cfg().DataDir); a == nil || a.Outcome != "rolled_back" || a.Code != "restore_interrupted" {
+			t.Errorf("how the restore ended: %+v", a)
+		}
+		if res, err := Apply(t.Context(), b.env); res != nil || err != nil {
+			t.Fatalf("the start after: %v %v", res, err)
+		}
+		b.open()
+		if b.read("data/secret") != secretB || b.read("etc/custom/live.conf") != "from b\n" || b.config("timezone") != "UTC" {
+			t.Errorf("after the rollback: secret %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
+		}
+		if left := leftovers(t, b.dir); len(left) > 0 {
+			t.Errorf("copies left: %v", left)
+		}
+	})
+}
+
+// Release 1.3.0 removed the staged copies while it rolled back. Its plan,
+// finished by this version, does not cost the parts they belong to.
+func TestARollbackThatRelease130StartedKeepsTheFiles(t *testing.T) {
+	for _, stop := range []string{"moved database", "swap secret", "swap asterisk_custom"} {
+		t.Run(stop, func(t *testing.T) {
+			path := backupWithCustomFiles(t, "sqlite")
+			b := newInstall(t, "sqlite")
+			b.setConfig("timezone", "UTC")
+			writeFile(t, filepath.Join(b.dir, "etc/custom/live.conf"), "from b\n")
+			secretB := b.read("data/secret")
+			prepared(t, b, path)
+			crashAt(t, b, stop)
+			p, err := Pending(b.cfg().DataDir)
+			if err != nil || p == nil {
+				t.Fatal(p, err)
+			}
+			p.Revision = 0
+			if err := writePlan(b.cfg().DataDir, p); err != nil {
+				t.Fatal(err)
+			}
+			for _, pt := range p.Parts {
+				if err := os.RemoveAll(pt.staged()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := Apply(t.Context(), b.env); !errors.Is(err, ErrInterrupted) {
+				t.Fatalf("the start with this version: %v", err)
+			}
+			b.open()
+			if b.read("data/secret") != secretB || b.read("etc/custom/live.conf") != "from b\n" || b.config("timezone") != "UTC" {
+				t.Errorf("after the rollback: secret %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
+			}
+		})
+	}
+}
