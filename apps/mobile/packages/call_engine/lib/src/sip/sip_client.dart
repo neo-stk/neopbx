@@ -1056,6 +1056,7 @@ class SipClient implements SipUserAgent {
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
     Future<void> Function()? beforeRetry,
+    void Function(SipRequest request)? onSent,
   }) async {
     var attempts = 0;
     String? authHeaderName;
@@ -1069,6 +1070,7 @@ class SipClient implements SipUserAgent {
         request: request,
         onProvisional: onProvisional,
         stillWanted: stillWanted,
+        onSent: onSent,
       );
       onResponse?.call(response);
 
@@ -1118,6 +1120,7 @@ class SipClient implements SipUserAgent {
     required SipRequest request,
     void Function(SipResponse response)? onProvisional,
     bool Function()? stillWanted,
+    void Function(SipRequest request)? onSent,
   }) {
     if (_socket == null || !_socket!.isOpen) {
       if (!_restarting || _stopped) {
@@ -1135,6 +1138,7 @@ class SipClient implements SipUserAgent {
           request: request,
           onProvisional: onProvisional,
           stillWanted: stillWanted,
+          onSent: onSent,
         );
       });
     }
@@ -1166,6 +1170,7 @@ class SipClient implements SipUserAgent {
         );
       }
     });
+    onSent?.call(request);
     _sendRaw(request.serialize());
     return completer.future;
   }
@@ -1659,6 +1664,9 @@ class _SipClientSession implements SipCallSession {
   bool _cancelSent = false;
   bool _awaitingAckAnswer = false;
   int? _last2xxCSeq;
+
+  /// The re-INVITEs no answer came for yet, and the socket each went out on.
+  final List<({int cseq, SipSocket? socket})> _unansweredReInvites = [];
   // The 200 OK that answered this call, sent again on a new socket until
   // the ACK comes (#2324)
   String? _answerFrame;
@@ -1875,8 +1883,10 @@ class _SipClientSession implements SipCallSession {
     }
   }
 
-  void _send2xxAck(SipResponse response) {
-    final seq = response.cseq?.sequence ?? _cseq;
+  void _send2xxAck(SipResponse response) =>
+      _sendAck(response.cseq?.sequence ?? _cseq);
+
+  void _sendAck(int seq) {
     final branch = _client._newBranch();
     final headers = <SipHeader>[
       SipHeader(
@@ -2146,12 +2156,35 @@ class _SipClientSession implements SipCallSession {
     if (_ended) {
       throw const SipTransactionException('Session already ended');
     }
+    for (final lost in _unansweredReInvites) {
+      if (!identical(lost.socket, _client._socket)) {
+        // Asterisk's answer went to a socket that is gone. Until it has the
+        // ACK for it, it refuses every other offer (500 Another INVITE
+        // transaction). Should it not have answered yet, the ACK does nothing
+        _sendAck(lost.cseq);
+      }
+    }
+    ({int cseq, SipSocket? socket})? offered;
     final response = await _sendInDialogRequest(
       method: 'INVITE',
       contentType: 'application/sdp',
       body: localSdpOffer,
       sendAckOnFailure: true,
+      onSent: (request) {
+        // Challenged, it goes out again with another number: the last counts
+        _unansweredReInvites.remove(offered);
+        final now = (cseq: request.cseq!.sequence, socket: _client._socket);
+        _unansweredReInvites.add(now);
+        offered = now;
+      },
     );
+    final answered = offered!.cseq;
+    if (response.isSuccess) {
+      // It took this one, so none before it is open any more
+      _unansweredReInvites.removeWhere((r) => r.cseq <= answered);
+    } else {
+      _unansweredReInvites.remove(offered);
+    }
     if (!response.isSuccess) {
       throw SipTransactionException(
         're-INVITE rejected',
@@ -2160,7 +2193,9 @@ class _SipClientSession implements SipCallSession {
       );
     }
     _updateDialogFromResponse(response);
-    _last2xxCSeq = response.cseq?.sequence;
+    // The answer to an offer given up can come after that to a newer one
+    _last2xxCSeq =
+        max(_last2xxCSeq ?? 0, response.cseq?.sequence ?? answered);
     _send2xxAck(response);
     return response.body;
   }
@@ -2230,8 +2265,10 @@ class _SipClientSession implements SipCallSession {
     String body = '',
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
+    void Function(SipRequest request)? onSent,
   }) {
     return _client._sendRequestWithAuth(
+      onSent: onSent,
       method: method,
       requestUri: _remoteTarget,
       sendAckOnFailure: sendAckOnFailure,

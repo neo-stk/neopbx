@@ -3901,12 +3901,147 @@ void main() {
           switchTo(NetworkType.wifi);
           gate.complete();
           async.elapse(const Duration(seconds: 3));
-          expect(h.server.clientReInvites, hasLength(answering ? 2 : 1));
+          // The server refuses the second one while it still answers the first
+          expect(h.server.clientReInvites, hasLength(answering ? 3 : 1));
           // The last offer made, and not the first
           expect(media.reInviteOffers.length, greaterThan(1));
           expect(h.server.clientReInvites.last.iceUfrag,
               'ufrag${media.reInviteOffers.length + 1}');
           expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    for (final arrives in [true, false]) {
+      test(
+          'an offer given up for a new network '
+          '${arrives ? 'whose answer comes late after all' : 'that never reached the server'} '
+          'does no harm', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.flushMicrotasks();
+          final media = h.media.createdPeers.single
+            ..reInviteGate = Completer<void>();
+          h.server.reInviteDelay = const Duration(hours: 1);
+          void switchTo(NetworkType type) {
+            h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
+            async.flushMicrotasks();
+          }
+
+          switchTo(NetworkType.mobile);
+          if (!arrives) h.server.halfOpen.add(h.server.activeSocket!);
+          media.reInviteGate!.complete();
+          async.flushMicrotasks();
+          expect(h.server.clientReInvites, hasLength(arrives ? 1 : 0));
+
+          h.server.reInviteDelay = Duration.zero;
+          switchTo(NetworkType.wifi);
+          async.elapse(const Duration(seconds: 3));
+          expect(h.engine.state.callById(callId)?.state, CallState.answered);
+          List<SipRequest> got(String method) => h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == method && r.callId == callId)
+              .toList();
+          final offers =
+              got('INVITE').where((r) => r.to?.tag?.isNotEmpty ?? false);
+          expect(offers, hasLength(arrives ? 2 : 1));
+          List<int?> acks() =>
+              got('ACK').map((r) => r.cseq?.sequence).toList();
+          final (old, current) =
+              (offers.last.cseq!.sequence - 1, offers.last.cseq!.sequence);
+          expect(acks().skip(1), [old, current]);
+
+          if (arrives) {
+            h.server.answerReInvite(offers.first);
+            async.flushMicrotasks();
+            expect(acks().last, old);
+            // And the answer to the one agreed since, once more
+            h.server.answerReInvite(offers.last);
+            async.flushMicrotasks();
+            expect(acks().last, current);
+          }
+          unawaited(h.engine.hold(callId));
+          async.elapse(const Duration(minutes: 1));
+          expect(h.engine.state.callById(callId)?.state, CallState.heldByMe);
+          expect(h.server.clientReInvites.last.direction, SdpDirection.sendonly);
+          expect(h.server.byeCount, 0);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    for (final challenged in [false, true]) {
+      test(
+          'an offer ${challenged ? 'sent again after a challenge ' : ''}whose '
+          'answer got lost with its socket does not keep the server from the '
+          'next one', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.flushMicrotasks();
+          final before = h.server.receivedMessages.length;
+          h.server
+            ..challengeReInvites = challenged
+            // The server answers in a moment, on a socket that is gone by then
+            ..reInviteDelay = const Duration(milliseconds: 100);
+          void switchTo(NetworkType type) {
+            h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
+            async.flushMicrotasks();
+          }
+
+          switchTo(NetworkType.mobile);
+          async.elapse(const Duration(milliseconds: 50));
+          // The next socket comes once the server has answered
+          h.server.stallNextConnects = 1;
+          switchTo(NetworkType.wifi);
+          async.elapse(const Duration(seconds: 20));
+
+          final sent = h.server.receivedMessages
+              .skip(before)
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE' || r.method == 'ACK')
+              .map((r) => '${r.method} ${r.cseq!.sequence}')
+              .toList();
+          final first = int.parse(sent.first.split(' ').last);
+          expect(
+            sent,
+            challenged
+                ? [
+                    'INVITE $first',
+                    'ACK $first',
+                    'INVITE ${first + 1}',
+                    // The one the server took
+                    'ACK ${first + 1}',
+                    'INVITE ${first + 2}',
+                    'ACK ${first + 2}',
+                    'INVITE ${first + 3}',
+                    'ACK ${first + 3}',
+                  ]
+                : [
+                    'INVITE $first',
+                    'ACK $first',
+                    'INVITE ${first + 1}',
+                    'ACK ${first + 1}',
+                  ],
+          );
+          expect(h.engine.state.callById(callId)?.state, CallState.answered);
+          expect(h.server.byeCount, 0);
 
           unawaited(h.dispose());
           async.flushMicrotasks();
