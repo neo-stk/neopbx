@@ -125,6 +125,10 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	if got, was := in.Remote(), old.Remote(); !strings.HasPrefix(got.DisplayName, "For 201") || got.User != was.User || strings.Contains(was.DisplayName, "201") {
 		t.Errorf("the phone at the new extension shows %+v, the one that called %+v", got, was)
 	}
+	// The INVITE says that it may be the call back, and whether this device called
+	if got, was := in.Header(engine.CallBackHeader), old.Header(engine.CallBackHeader); got != engine.CallBackRings || was != engine.CallBackStays {
+		t.Errorf("the INVITE to the new device says %q, to the one that called %q", got, was)
+	}
 	must(t, in.Answer(ctx))
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, p.Phone("n1").Tone()))
@@ -132,6 +136,45 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	must(t, out.Hangup(ctx))
 	must(t, in.WaitEnded(ctx))
 	must(t, old.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+}
+
+// Nobody marks a call as the call back themselves: Asterisk hands the header of
+// a colleague or of an outside caller on to no device. A device at a blocked
+// address rings for that mark alone (#3205).
+func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{
+		Extensions: outsideUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.RegistrationDID(1): "alice"})
+		},
+	})
+	ctx := p.WaitRegistered()
+	outside, err := p.Carrier.RegisterPhone(ctx, p.Farm, "outside")
+	must(t, err)
+	for who, dial := range map[string]func() (*phonefarm.Call, error){
+		"a colleague": func() (*phonefarm.Call, error) {
+			return p.Phone("b1").DialWithHeader(ctx, "201", engine.CallBackHeader, engine.CallBackStays)
+		},
+		"an outside caller": func() (*phonefarm.Call, error) {
+			return outside.DialWithHeader(ctx, carriersim.RegistrationDID(1), engine.CallBackHeader, engine.CallBackStays)
+		},
+	} {
+		out, err := dial()
+		must(t, err)
+		in, err := p.Phone("a1").WaitCall(ctx)
+		must(t, err)
+		if got := in.Header(engine.CallBackHeader); got != "" {
+			t.Errorf("the INVITE of %s says %q", who, got)
+		}
+		if in.Header(engine.CallHeader) == "" {
+			t.Errorf("the INVITE of %s does not name the call", who)
+		}
+		must(t, out.Hangup(ctx))
+		must(t, in.WaitEnded(ctx))
+	}
 	p.AssertIdle(ctx)
 }
 
