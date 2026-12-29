@@ -2213,6 +2213,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
 
   @override
+  String get desktopWindowMaximize => '最大化';
+
+  @override
+  String get desktopWindowMinimize => '最小化';
+
+  @override
+  String get desktopWindowRestore => '还原';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '再次呼叫 $name，$number';
   }
@@ -7195,6 +7204,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';
+
+  @override
+  String get desktopWindowMaximize => '最大化';
+
+  @override
+  String get desktopWindowMinimize => '最小化';
+
+  @override
+  String get desktopWindowRestore => '還原';
 
   @override
   String dialCallAgain(String name, String number) {

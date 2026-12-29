@@ -8054,7 +8054,10 @@
       "update_restart": "Şimdi başlat",
       "update_waiting": "Bu bilgisayarda zaten bir NeoPBX güncellemesi sürüyor. NeoPBX orada kapanınca yüklenir.",
       "update_waits_fax": "Bir faks hâlâ telefon sistemine gidiyor. Ulaştığında yeniden başlat.",
-      "voicemail_mic_denied": "NeoPBX'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene."
+      "voicemail_mic_denied": "NeoPBX'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.",
+      "window_maximize": "Ekranı kapla",
+      "window_minimize": "Simge durumuna küçült",
+      "window_restore": "Önceki boyuta getir"
     },
     "dial": {
       "call_again": "{name} yeniden ara, {number}",

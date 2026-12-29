@@ -66,9 +66,11 @@ class ServerAppStepUp implements AppStepUp {
     final c = await _connection();
     final me = await c.api.getMe();
     final provider = me.identitySource == 'oidc' ? me.identityProviderName : '';
+    final password = me.hasPassword && provider.isEmpty;
     return AppStepUpNeeds(
-      password: me.hasPassword && provider.isEmpty,
-      code: me.secondFactor.isNotEmpty,
+      password: password,
+      // The code goes with the password; without one, only the passkey or the provider confirms.
+      code: password && me.secondFactor.isNotEmpty,
       provider: provider,
     );
   }

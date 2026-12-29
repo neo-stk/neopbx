@@ -67,6 +67,9 @@ describe('a selection', () => {
 		expect(numberInSelection('03023125000', DE, plans)).toBe('03023125000');
 		expect(numberInSelection(' 202 ', DE, plans)).toBe('202');
 		expect(numberInSelection('tel:+49-30-23125000', DE, plans)).toBe('+493023125000');
+		expect(numberInSelection('tel:+49%2030%2023125000', DE, plans)).toBe('+493023125000');
+		expect(numberInSelection('tel:%2331%23112', DE, plans)).toBe('#31#112');
+		expect(numberInSelection('tel:%E0%A4%A', DE, plans)).toBeNull();
 		expect(numberInSelection('+49 (0)30 23125-000', DE, plans)).toBe('+493023125000');
 	});
 

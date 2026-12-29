@@ -9,7 +9,7 @@ import { callNumber, failureText } from './calling.ts';
 import { numberInSelection } from './detect.ts';
 import { serverCountry } from './emergency.ts';
 import { homePlan, PLANS } from './plans.ts';
-import { originOf, patternOf, siteEnabled } from './sites.ts';
+import { modeNow, originOf, patternOf, siteEnabled } from './sites.ts';
 import { load, save, type Stored } from './storage.ts';
 import { applyTexts } from './strings.ts';
 import { LANG, t } from './texts.ts';
@@ -56,7 +56,7 @@ async function siteSwitch(s: Stored): Promise<void> {
 	input.onchange = async () => {
 		note.hidden = true;
 		const on = input.checked;
-		if (s.mode === 'all') {
+		if (modeNow(s, granted) === 'all') {
 			s.blocked = on ? s.blocked.filter((h) => h !== host) : [...new Set([...s.blocked, host])];
 			await save({ blocked: s.blocked });
 		} else if (on) {

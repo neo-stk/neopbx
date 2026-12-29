@@ -2216,6 +2216,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';
 
   @override
+  String get desktopWindowMaximize => '最大化';
+
+  @override
+  String get desktopWindowMinimize => '最小化';
+
+  @override
+  String get desktopWindowRestore => '元に戻す';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name に再発信、$number';
   }

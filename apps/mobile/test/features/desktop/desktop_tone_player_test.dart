@@ -257,6 +257,21 @@ void main() {
     expect(sound.played.length, plays + 2);
   });
 
+  test('a test tone that played out does not play again when a preview is closed', () async {
+    final sound = _Recorder();
+    final tones = DesktopTonePlayer(sound, folder: () async => dir);
+    await tones.playTestTone();
+    await tones.playRingtonePreview(RingToneChoice.chord);
+    await tones.stopRingtonePreview();
+    expect(tones.playing, isNull);
+    expect(sound.played, hasLength(2));
+
+    // The other way round: the test tone, not the preview before it.
+    await tones.playRingtonePreview(RingToneChoice.chord);
+    await tones.playTestTone();
+    expect(tones.playing, 'test:test_tone');
+  });
+
   test('ring-back that comes during the call-waiting tone waits for it', () async {
     final sound = _Recorder();
     final tones = DesktopTonePlayer(sound, folder: () async => dir);

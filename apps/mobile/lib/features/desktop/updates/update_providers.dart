@@ -985,6 +985,16 @@ class Updates extends Notifier<UpdateState> {
     final updater = ref.read(updaterProvider);
     if (updater == null || _checking || _installing || state.inPlace != null) return;
     _checking = true;
+    var replaced = false;
+    // The waiting release after a look that failed: one the app only could not ask about stays (it is
+    // checked again before it installs), any other goes with its files
+    Future<({AvailableUpdate update, File file})?> waiting(UpdateProblem problem) async {
+      final ready = replaced ? null : state.ready;
+      if (ready == null || problem == UpdateProblem.unreachable) return ready;
+      await _remove(ready.file);
+      return null;
+    }
+
     try {
       // The administrator's policy can switch updates off and fix the channel (P155)
       final policy = await ref.read(desktopPolicyProvider.future);
@@ -1024,6 +1034,7 @@ class Updates extends Notifier<UpdateState> {
         return;
       }
       if (ready != null) await _remove(ready.file);
+      replaced = true;
       if (update == null) {
         state = UpdateState(checkedAt: DateTime.now());
         return;
@@ -1038,12 +1049,14 @@ class Updates extends Notifier<UpdateState> {
       }
     } on UpdateException catch (e) {
       // Said in Settings, a bad signature with its own sentence, and logged (P155a (6))
-      // One that waits stays while GitHub does not answer: it was checked, and is again before it installs
-      final keeps = e.problem == UpdateProblem.unreachable ? state.ready : null;
-      state = UpdateState(ready: keeps, problem: e.problem, checkedAt: DateTime.now());
+      state = UpdateState(ready: await waiting(e.problem), problem: e.problem, checkedAt: DateTime.now());
       _log('check_failed', problem: e.problem);
     } on Object catch (e) {
-      state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: DateTime.now());
+      state = UpdateState(
+        ready: await waiting(UpdateProblem.badDownload),
+        problem: UpdateProblem.badDownload,
+        checkedAt: DateTime.now(),
+      );
       _log('check_failed', problem: UpdateProblem.badDownload, reason: '${e.runtimeType}');
     } finally {
       _checking = false;

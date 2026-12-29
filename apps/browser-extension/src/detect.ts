@@ -217,13 +217,25 @@ export function findNumbers(text: string, home: Plan, plans: readonly Plan[]): F
  * person chose it ("03023125000", "202" for an extension).
  */
 export function numberInSelection(text: string, home: Plan, plans: readonly Plan[]): string | null {
-	const t = text.trim().replace(/^tel:/i, '');
+	let t = text.trim();
+	// A link may write its spaces, plus and # percent-encoded ("tel:%2331%23112")
+	if (/^tel:/i.test(t)) {
+		try {
+			t = decodeURIComponent(t.slice(4)).trim();
+		} catch {
+			return null;
+		}
+	}
 	if (!t || t.length > 40) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = t.replace(/[\s ()./-]/g, '');
-	if (dialable(plans).test(cleaned)) return cleaned;
-	return null;
+	return isDialable(cleaned, plans) ? cleaned : null;
+}
+
+/** Whether a number is one numberInSelection gives: what a page may ask the extension to call. */
+export function isDialable(number: string, plans: readonly Plan[]): boolean {
+	return dialable(plans).test(number);
 }
 
 /**

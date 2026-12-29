@@ -10,7 +10,7 @@
  *   started them (ask.ts).
  */
 
-import { numberInSelection } from './detect.ts';
+import { isDialable, numberInSelection } from './detect.ts';
 import { homePlan, PLANS } from './plans.ts';
 import { scriptMatches } from './sites.ts';
 import { load, prepareStorage } from './storage.ts';
@@ -136,7 +136,7 @@ chrome.runtime.onMessage.addListener((msg: unknown, sender, reply) => {
 		return true;
 	}
 	if (m.type === 'neopbx-call' && sender.tab) {
-		if (typeof m.number !== 'string' || !/^\+?[0-9*#]{1,32}$/.test(m.number)) {
+		if (typeof m.number !== 'string' || !isDialable(m.number, PLANS)) {
 			reply({ ok: false, text: t('extension.no_number') });
 			return false;
 		}

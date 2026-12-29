@@ -32,7 +32,7 @@ void main() {
   });
 
   test('Linux: GNOME banners off, or KDE do not disturb until later', () async {
-    final now = DateTime.utc(2026, 12, 10, 9);
+    final now = DateTime(2026, 12, 10, 9);
     expect(
       await SystemDoNotDisturb(platform: TargetPlatform.linux, run: answers({'gsettings': 'false\n'})).active(),
       isTrue,
@@ -45,7 +45,7 @@ void main() {
       await SystemDoNotDisturb(
         platform: TargetPlatform.linux,
         clock: () => now,
-        run: answers({'kreadconfig6': '2026-12-10T10:00:00Z\n'}),
+        run: answers({'kreadconfig6': '2026,12,10,10,0,0\n'}),
       ).active(),
       isTrue,
     );
@@ -53,7 +53,7 @@ void main() {
       await SystemDoNotDisturb(
         platform: TargetPlatform.linux,
         clock: () => now,
-        run: answers({'kreadconfig6': '2026-12-10T08:00:00Z\n'}),
+        run: answers({'kreadconfig6': '2026,12,10,8,0,0.25\n'}),
       ).active(),
       isFalse,
       reason: 'over already',

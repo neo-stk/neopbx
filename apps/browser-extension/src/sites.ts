@@ -60,6 +60,14 @@ export function grantsAll(granted: readonly string[]): boolean {
 	);
 }
 
+/**
+ * The mode that counts now: when the person took the grant for every site
+ * back in the browser's settings, mode all works as mode allow.
+ */
+export function modeNow(s: SiteSettings, granted: readonly string[]): Mode {
+	return s.mode === 'all' && grantsAll(granted) ? 'all' : 'allow';
+}
+
 /** Whether a page of this origin gets links now. */
 export function siteEnabled(
 	origin: string,
@@ -69,7 +77,7 @@ export function siteEnabled(
 ): boolean {
 	if (origin === server) return false;
 	const host = new URL(origin).host;
-	if (s.mode === 'all') return grantsAll(granted) && !s.blocked.includes(host);
+	if (modeNow(s, granted) === 'all') return !s.blocked.includes(host);
 	return granted.includes(patternOf(origin));
 }
 
@@ -92,8 +100,7 @@ export function scriptMatches(
 ): { matches: string[]; excludeMatches: string[] } | null {
 	const serverHost = server ? new URL(server).host : null;
 	const exclude = [...s.blocked, ...(serverHost ? [serverHost] : [])].map(hostPattern);
-	if (s.mode === 'all' && grantsAll(granted))
-		return { matches: ALL_SITES, excludeMatches: [...new Set(exclude)] };
+	if (modeNow(s, granted) === 'all') return { matches: ALL_SITES, excludeMatches: [...new Set(exclude)] };
 	const matches = allowedOrigins(granted, server).map(patternOf);
 	return matches.length ? { matches, excludeMatches: [] } : null;
 }

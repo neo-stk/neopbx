@@ -167,6 +167,8 @@ String normalizePastedNumber(String value) {
         text = Uri.decodeComponent(text);
       } on ArgumentError {
         // Keep undecoded text when percent escapes are malformed.
+      } on FormatException {
+        // Or are not UTF-8.
       }
     }
     text = text.replaceAll(_bidiControls, '').trim();
@@ -228,6 +230,8 @@ String? _unwrapPhoneUri(String uriText) {
       body = Uri.decodeComponent(body);
     } on ArgumentError {
       // Keep undecoded text when percent escapes are malformed.
+    } on FormatException {
+      // Or are not UTF-8.
     }
   }
   if (body.contains(_rloOverride)) return null;

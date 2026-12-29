@@ -132,8 +132,12 @@ class _Keyring extends MemorySecretStore {
   /// Reads of a session fail: a dismissed unlock prompt.
   bool refuseReads = false;
 
+  /// The keyring is missing or stays locked, as Linux says it.
+  bool locked = false;
+
   @override
   Future<String?> read(String key) async {
+    if (locked) throw const SecretStoreException(SecretStoreFailure.locked);
     if (key.startsWith('session.')) {
       if (refuseReads) throw StateError('unlock prompt dismissed');
       final next = holdNextRead;
@@ -146,6 +150,7 @@ class _Keyring extends MemorySecretStore {
 
   @override
   Future<void> write(String key, String value) async {
+    if (locked) throw const SecretStoreException(SecretStoreFailure.locked);
     final hold = holdWrites;
     if (hold != null && key.startsWith('session.')) {
       heldWrites++;
@@ -763,6 +768,33 @@ void main() {
     expect(AppSessionCredentials.decode(await secrets.read(active.sessionKey)), isNotNull);
   });
 
+  test('a locked keyring is said before the setup code is spent, and the code works once it opens', () async {
+    await flow().offerEnrolmentLink(server.mintEnrolmentLink());
+    secrets.locked = true;
+    await flow().confirmEnrolment();
+    expect(state().problem, SignInProblem.noKeyring);
+    expect(state().step, SignInStep.enrolConfirm);
+    expect(server.requests, isNot(contains('POST /api/app/sign-in/enrolment')));
+
+    secrets.locked = false;
+    await flow().confirmEnrolment();
+    expect(state().step, SignInStep.done);
+  });
+
+  test('a keyring that locks during the sign-in is named after a code, a passkey and a provider', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_second_factor', server.password);
+    expect(state().step, SignInStep.secondFactor);
+    secrets.locked = true;
+    await flow().submitCode(server.totpCode);
+    expect(state().problem, SignInProblem.noKeyring);
+
+    await flow().provider(state().providers.first);
+    expect(state().problem, SignInProblem.noKeyring);
+    await flow().passkey();
+    expect(state().problem, SignInProblem.noKeyring);
+  });
+
   test('cancelling enrolment confirmation uses nothing and clears the secret', () async {
     final link = server.mintEnrolmentLink();
     await flow().offerEnrolmentLink(link);
@@ -814,6 +846,11 @@ void main() {
     expect(keys.keyIds, keysBefore, reason: 'failed enrolment cleans up its unused install key');
   });
 
+  test('a setup link with bytes that are not UTF-8 is said to be invalid', () async {
+    await flow().offerEnrolmentLink('neopbx://enrol#v=1&secret=%FF');
+    expect(state().problem, SignInProblem.enrolInvalid);
+  });
+
   test('camera permission denial and unavailable camera report plain problems without crashing', () async {
     enrolment.qrError = EnrolmentPlatformFailure.cameraDenied;
     await flow().scanQrCode();
@@ -862,6 +899,24 @@ void main() {
     expect(state().pendingEnrolment, isNull);
     expect(server.requests, isEmpty);
     expect(container.read(phoneSystemsProvider).value!.byId(existing.id)!.address.origin, url);
+  });
+
+  test('another address typed while signing in again adds a phone system and leaves the first alone', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final first = container.read(phoneSystemsProvider).value!.active!;
+    await container.read(phoneSystemsProvider.notifier).signOut(first.id);
+
+    container.invalidate(signInProvider);
+    container.listen(signInProvider, (_, _) {});
+    await flow().resume(first.id);
+    await flow().checkAddress(url.replaceFirst('127.0.0.1', 'localhost'));
+    await flow().signIn('e2e_owner', server.password);
+
+    final systems = container.read(phoneSystemsProvider).value!;
+    expect(systems.systems, hasLength(2));
+    expect(systems.byId(first.id)!.address, first.address);
+    expect(systems.active!.address.uri.host, 'localhost');
   });
 
   test('ProviderSignIn times out cleanly when an external browser session never returns', () async {

@@ -2254,6 +2254,15 @@ class AppLocalizationsId extends AppLocalizations {
       'NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi.';
 
   @override
+  String get desktopWindowMaximize => 'Besarkan';
+
+  @override
+  String get desktopWindowMinimize => 'Kecilkan';
+
+  @override
+  String get desktopWindowRestore => 'Pulihkan';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Panggil $name lagi, $number';
   }

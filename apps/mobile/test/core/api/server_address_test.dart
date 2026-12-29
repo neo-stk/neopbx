@@ -22,6 +22,7 @@ void main() {
     expect(ServerAddress.parse('ftp://pbx.example.com').$2, AddressProblem.invalid);
     expect(ServerAddress.parse('https://user:pw@pbx.example.com').$2, AddressProblem.invalid);
     expect(ServerAddress.parse('pbx.example.com/?a=1').$2, AddressProblem.invalid);
+    expect(ServerAddress.parse('pbx example.com').$2, AddressProblem.invalid);
   });
 
   test('resolve keeps the server and sets path and query', () {

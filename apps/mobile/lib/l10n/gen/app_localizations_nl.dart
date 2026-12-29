@@ -2263,6 +2263,15 @@ class AppLocalizationsNl extends AppLocalizations {
       'NeoPBX heeft de microfoon nodig om een begroeting op te nemen. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en probeer het opnieuw.';
 
   @override
+  String get desktopWindowMaximize => 'Maximaliseren';
+
+  @override
+  String get desktopWindowMinimize => 'Minimaliseren';
+
+  @override
+  String get desktopWindowRestore => 'Vorig formaat';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name opnieuw bellen, $number';
   }

@@ -70,6 +70,7 @@ void main() {
     expect(normalizePastedNumber('tel 030/23125-417'), '03023125417');
     expect(normalizePastedNumber('tel:112;phone-context=+49'), '112');
     expect(normalizePastedNumber('tel:%2B49%20112'), '+49112');
+    expect(normalizePastedNumber('tel:%FF'), '%FF', reason: 'not UTF-8: kept as it is');
     expect(normalizePastedNumber('sip:112@pbx.fernhill.example'), '112');
     expect(normalizePastedNumber('112,9'), '112');
     expect(normalizePastedNumber('112;9'), '112');

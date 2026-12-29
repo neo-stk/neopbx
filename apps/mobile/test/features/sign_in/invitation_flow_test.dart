@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/platform/passkey_sign_in.dart';
+import 'package:neopbx/core/storage/linux_secret_store.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
 
@@ -31,11 +32,22 @@ class _FakePasskeyCreator implements PasskeyCreator {
   }
 }
 
+/// A computer's keyring that can refuse to keep a session.
+class _Keyring extends MemorySecretStore {
+  bool refuse = false;
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (refuse && key.startsWith('session.')) throw const SecretStoreException(SecretStoreFailure.locked);
+    await super.write(key, value);
+  }
+}
+
 void main() {
   late FakeNeoPbx server;
   late String url;
   late ProviderContainer container;
-  late MemorySecretStore secrets;
+  late _Keyring secrets;
   late MemoryInstallKeyStore keys;
   late _FakePasskeyCreator creator;
   late FakeEnrolmentPlatform enrolment;
@@ -44,7 +56,7 @@ void main() {
     HttpOverrides.global = null;
     server = FakeNeoPbx(goldenDir: goldenCasesDir);
     url = (await server.start()).toString();
-    secrets = MemorySecretStore();
+    secrets = _Keyring();
     keys = MemoryInstallKeyStore();
     creator = _FakePasskeyCreator();
     enrolment = FakeEnrolmentPlatform();
@@ -115,6 +127,38 @@ void main() {
     await flow().offerEnrolmentLink(link);
     expect(state().step, SignInStep.address);
     expect(state().problem, SignInProblem.inviteInvalid);
+  });
+
+  test('a keyring that refuses the new session: the own password stands, and trying again finishes', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    secrets.refuse = true;
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().step, SignInStep.setupSignIn);
+    expect(state().problem, isNotNull);
+    expect(server.chosenPasswords['e2e_newcomer'], 'nora-own-password-7');
+
+    expect(state().setupDone, isTrue, reason: 'no other password or passkey is asked for');
+
+    secrets.refuse = false;
+    await flow().finishSetup();
+    expect(state().step, SignInStep.done);
+    expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isTrue);
+  });
+
+  test('a keyring that refuses after the recovery codes: trying again finishes', () async {
+    server.invitationPasskeyPlatforms = const ['android', 'ios'];
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    await flow().setupPasskey();
+    secrets.refuse = true;
+    await flow().recoveryCodesSaved();
+    expect(state().step, SignInStep.setupRecovery);
+    expect(state().problem, isNotNull);
+
+    secrets.refuse = false;
+    await flow().recoveryCodesSaved();
+    expect(state().step, SignInStep.done);
   });
 
   test('the session of an invitation can do nothing before the setup', () async {

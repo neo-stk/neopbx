@@ -2238,6 +2238,15 @@ class AppLocalizationsTh extends AppLocalizations {
       'NeoPBX ต้องใช้ไมโครโฟนเพื่ออัดคำทักทาย อนุญาตไมโครโฟนให้ NeoPBX ในการตั้งค่าของคอมพิวเตอร์ แล้วลองอีกครั้ง';
 
   @override
+  String get desktopWindowMaximize => 'ขยายใหญ่สุด';
+
+  @override
+  String get desktopWindowMinimize => 'ย่อเล็กสุด';
+
+  @override
+  String get desktopWindowRestore => 'คืนค่าขนาด';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'โทรหา $name อีกครั้ง, $number';
   }

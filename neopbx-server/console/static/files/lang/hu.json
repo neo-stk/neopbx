@@ -8054,7 +8054,10 @@
       "update_restart": "Újraindítás most",
       "update_waiting": "Ezen a számítógépen már folyamatban van egy NeoPBX-frissítés. Akkor települ, amikor a NeoPBX ott bezárult.",
       "update_waits_fax": "Egy fax még úton van a telefonrendszerhez. Indítsd újra, ha odaért.",
-      "voicemail_mic_denied": "A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra."
+      "voicemail_mic_denied": "A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.",
+      "window_maximize": "Teljes méret",
+      "window_minimize": "Kis méret",
+      "window_restore": "Előző méret"
     },
     "dial": {
       "call_again": "{name} újrahívása, {number}",

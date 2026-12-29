@@ -8054,7 +8054,10 @@
       "update_restart": "Starta om nu",
       "update_waiting": "En uppdatering av NeoPBX är redan på gång på den här datorn. Den installeras när NeoPBX har stängts där.",
       "update_waits_fax": "Ett fax är fortfarande på väg till telefonsystemet. Starta om när det är framme.",
-      "voicemail_mic_denied": "NeoPBX behöver mikrofonen för att spela in en hälsning. Tillåt mikrofonen för NeoPBX i datorns inställningar och försök igen."
+      "voicemail_mic_denied": "NeoPBX behöver mikrofonen för att spela in en hälsning. Tillåt mikrofonen för NeoPBX i datorns inställningar och försök igen.",
+      "window_maximize": "Maximera",
+      "window_minimize": "Minimera",
+      "window_restore": "Återställ"
     },
     "dial": {
       "call_again": "Ring {name} igen, {number}",

@@ -187,6 +187,7 @@ class SignInState {
     this.invitation,
     this.enrolAccount,
     this.recoveryCodes = const [],
+    this.setupDone = false,
   });
 
   final SignInStep step;
@@ -240,6 +241,10 @@ class SignInState {
   /// Recovery codes to show once after a passkey setup.
   final List<String> recoveryCodes;
 
+  /// The server has the invited person's password or passkey, but the phone
+  /// system could not be stored: only that is left ([SignInFlow.finishSetup]).
+  final bool setupDone;
+
   /// Whether discovery offered at least one sign-in method this app can use.
   bool get hasAnyMethod => passwordEnabled || passkeyEnabled || providers.isNotEmpty;
 
@@ -268,6 +273,7 @@ class SignInState {
     InvitationDetails? invitation,
     EnrolmentAccount? enrolAccount,
     List<String>? recoveryCodes,
+    bool? setupDone,
   }) => SignInState(
     step: step ?? this.step,
     address: address ?? this.address,
@@ -293,6 +299,7 @@ class SignInState {
         : (invitation ?? this.invitation),
     enrolAccount: clearPendingEnrolment ? null : (enrolAccount ?? this.enrolAccount),
     recoveryCodes: recoveryCodes ?? this.recoveryCodes,
+    setupDone: setupDone ?? this.setupDone,
   );
 }
 
@@ -427,19 +434,7 @@ class SignInFlow extends Notifier<SignInState> {
     _closeConnection();
     await _discardPendingKey();
     if (!ref.mounted) return;
-    // The session lives in the system's keyring: a computer without one
-    // hears it now, not after the password.
-    try {
-      await ref.read(secretStoreProvider).read(_keyringProbe);
-    } on SecretStoreException {
-      if (!ref.mounted) return;
-      state = state.copyWith(busy: false, problem: SignInProblem.noKeyring);
-      return;
-    } on Object {
-      // Only a keyring that is missing or locked stops here; a phone's
-      // store answers when the session is written, as before.
-    }
-    if (!ref.mounted) return;
+    if (!await _keyringAnswers()) return;
     final connection = _factory.connectPublic(address: address);
     try {
       final discovery = await connection.api.discoverAppSignIn();
@@ -495,6 +490,24 @@ class SignInFlow extends Notifier<SignInState> {
       state = state.copyWith(busy: false, problem: SignInProblem.notNeoPbx);
     }
   }
+
+  /// The session lives in the system's keyring: a computer without one hears
+  /// it now, not after the password or a spent setup code. False when it was
+  /// said, or the person left.
+  Future<bool> _keyringAnswers() async {
+    try {
+      await ref.read(secretStoreProvider).read(_keyringProbe);
+    } on SecretStoreException {
+      if (ref.mounted) state = _noKeyring();
+      return false;
+    } on Object {
+      // Only a keyring that is missing or locked stops here; a phone's
+      // store answers when the session is written, as before.
+    }
+    return ref.mounted;
+  }
+
+  SignInState _noKeyring() => state.copyWith(busy: false, problem: SignInProblem.noKeyring);
 
   Future<bool> _isOldNeoPbxServer(ServerConnection connection) async {
     try {
@@ -602,7 +615,7 @@ class SignInFlow extends Notifier<SignInState> {
       state = _failed(e);
     } on SecretStoreException {
       if (!ref.mounted) return;
-      state = state.copyWith(busy: false, problem: SignInProblem.noKeyring);
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.unknown);
@@ -635,6 +648,9 @@ class SignInFlow extends Notifier<SignInState> {
         return;
       }
       state = _failed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.unknown);
@@ -689,6 +705,9 @@ class SignInFlow extends Notifier<SignInState> {
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _failed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.passkeyFailed);
@@ -734,6 +753,9 @@ class SignInFlow extends Notifier<SignInState> {
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _failed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.providerFailed, problemProvider: provider.name);
@@ -955,6 +977,7 @@ class SignInFlow extends Notifier<SignInState> {
   void cancelEnrolment() {
     _closeConnection();
     unawaited(_discardPendingKey());
+    _systemId = null;
     state = const SignInState();
   }
 
@@ -964,6 +987,8 @@ class SignInFlow extends Notifier<SignInState> {
   Future<void> confirmEnrolment() async {
     final enrol = state.pendingEnrolment;
     if (enrol == null) return;
+    state = state.copyWith(busy: true, clearProblem: true);
+    if (!await _keyringAnswers()) return;
     if (enrol.isInvitation) return _redeemInvitation(enrol);
     final account = state.enrolAccount;
     state = state.copyWith(busy: true, clearProblem: true, address: enrol.server);
@@ -1006,6 +1031,11 @@ class SignInFlow extends Notifier<SignInState> {
         return;
       }
       state = _failed(e).copyWith(step: SignInStep.address, clearPendingEnrolment: true);
+    } on SecretStoreException {
+      _closeConnection();
+      await _discardPendingKey();
+      if (!ref.mounted) return;
+      state = _noKeyring().copyWith(step: SignInStep.address, clearPendingEnrolment: true);
     } on Object {
       _closeConnection();
       await _discardPendingKey();
@@ -1025,7 +1055,7 @@ class SignInFlow extends Notifier<SignInState> {
   Future<void> _redeemInvitation(EnrolmentLink invite) async {
     final details = state.invitation;
     if (details == null || !details.anyMethod) {
-      state = state.copyWith(problem: SignInProblem.inviteNeedsBrowser);
+      state = state.copyWith(busy: false, problem: SignInProblem.inviteNeedsBrowser);
       return;
     }
     state = state.copyWith(busy: true, clearProblem: true, address: invite.server);
@@ -1066,6 +1096,11 @@ class SignInFlow extends Notifier<SignInState> {
               problem: SignInProblem.inviteInvalid,
             )
           : _failed(e).copyWith(step: SignInStep.address, clearPendingEnrolment: true);
+    } on SecretStoreException {
+      _closeConnection();
+      await _discardPendingKey();
+      if (!ref.mounted) return;
+      state = _noKeyring().copyWith(step: SignInStep.address, clearPendingEnrolment: true);
     } on Object {
       _closeConnection();
       await _discardPendingKey();
@@ -1081,6 +1116,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   void _openSetup(ServerAddress address, AppSessionCredentials session) {
     var current = session;
+    state = state.copyWith(setupDone: false);
     _setupSession = current;
     _setupConnection = _factory.connectApp(
       systemId: 'setup_${session.keyId}',
@@ -1199,10 +1235,13 @@ class SignInFlow extends Notifier<SignInState> {
     try {
       await connection.api.setAppSetupPassword(body: SetAppSetupPasswordBody(password: password));
       if (!ref.mounted) return;
-      await _finishSetup();
+      await finishSetup();
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _setupFailed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.unknown);
@@ -1246,7 +1285,7 @@ class SignInFlow extends Notifier<SignInState> {
       );
       if (!ref.mounted) return;
       if (done.recoveryCodes.isEmpty) {
-        await _finishSetup();
+        await finishSetup();
         return;
       }
       state = state.copyWith(
@@ -1260,6 +1299,9 @@ class SignInFlow extends Notifier<SignInState> {
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _setupFailed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.passkeyFailed);
@@ -1267,13 +1309,34 @@ class SignInFlow extends Notifier<SignInState> {
   }
 
   /// The person saved the recovery codes: store the phone system.
-  Future<void> recoveryCodesSaved() async {
-    state = state.copyWith(busy: true, recoveryCodes: const []);
+  Future<void> recoveryCodesSaved() {
+    state = state.copyWith(recoveryCodes: const []);
+    return finishSetup();
+  }
+
+  /// The sign-in is set: rotate to the full session and store the phone
+  /// system like any other sign-in. The setup stays open until it is stored,
+  /// so the person can try again after a keyring that refused
+  /// ([SignInState.setupDone]).
+  Future<void> finishSetup() async {
+    final connection = _setupConnection;
+    if (connection == null) return;
+    state = state.copyWith(busy: true, clearProblem: true);
     try {
-      await _finishSetup();
+      await connection.refreshAppSession();
+      await _finishWith(_setupSession!, username: state.invitation?.username ?? state.username);
+      _closeSetup();
+      await _forgetUnfinishedSetup();
+    } on ApiException catch (e) {
+      if (!ref.mounted) return;
+      state = state.copyWith(setupDone: true);
+      state = _setupFailed(e);
+    } on SecretStoreException {
+      if (!ref.mounted) return;
+      state = _noKeyring().copyWith(setupDone: true);
     } on Object {
       if (!ref.mounted) return;
-      state = state.copyWith(busy: false, problem: SignInProblem.unknown);
+      state = state.copyWith(busy: false, problem: SignInProblem.unknown, setupDone: true);
     }
   }
 
@@ -1309,19 +1372,6 @@ class SignInFlow extends Notifier<SignInState> {
     state = const SignInState();
   }
 
-  /// The sign-in is set: rotate to the full session and store the phone
-  /// system like any other sign-in.
-  Future<void> _finishSetup() async {
-    final connection = _setupConnection!;
-    await connection.refreshAppSession();
-    final session = _setupSession!;
-    _setupConnection = null;
-    connection.close();
-    _setupSession = null;
-    await _finishWith(session, username: state.invitation?.username ?? state.username);
-    await _forgetUnfinishedSetup();
-  }
-
   /// Learns the server's name, the person's name and extension using the new
   /// DPoP app session, and stores the phone system and token pair.
   Future<void> _finish(AppTokenPair pair, {required String username}) =>
@@ -1331,7 +1381,8 @@ class SignInFlow extends Notifier<SignInState> {
     final address = state.address!;
     final keyId = _pendingKeyId!;
     final existing = (await ref.read(phoneSystemsProvider.future)).byAddress(address);
-    final id = _systemId ?? existing?.id ?? _newId();
+    // By its address only: another address typed while signing in again is another phone system
+    final id = existing?.id ?? _newId();
 
     var current = session;
     final temp = _factory.connectApp(

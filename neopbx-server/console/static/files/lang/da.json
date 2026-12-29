@@ -8054,7 +8054,10 @@
       "update_restart": "Genstart nu",
       "update_waiting": "En opdatering af NeoPBX er allerede i gang på denne computer. Den installeres, når NeoPBX er lukket der.",
       "update_waits_fax": "En fax er stadig på vej til telefonsystemet. Genstart, når den er fremme.",
-      "voicemail_mic_denied": "NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen."
+      "voicemail_mic_denied": "NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen.",
+      "window_maximize": "Maksimer",
+      "window_minimize": "Minimer",
+      "window_restore": "Gendan"
     },
     "dial": {
       "call_again": "Ring til {name} igen, {number}",

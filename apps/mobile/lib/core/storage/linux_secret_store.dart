@@ -82,18 +82,23 @@ class LinuxSecretStore implements SecretStoreLock, SecretStoreWaits {
 
   DBusRemoteObject get _service => _object(DBusObjectPath('/org/freedesktop/secrets'));
 
-  /// Runs [action], turning the bus's errors into [SecretStoreException].
-  Future<T> _guard<T>(Future<T> Function() action) async {
+  /// Runs [action], turning the bus's errors into [SecretStoreException]. A
+  /// service that restarted no longer knows the session: [action] runs once
+  /// more with a new one.
+  Future<T> _guard<T>(Future<T> Function() action, {bool again = true}) async {
     try {
       return await action();
     } on SecretStoreException {
       rethrow;
     } on DBusServiceUnknownException catch (e) {
+      _session = null;
       throw SecretStoreException(SecretStoreFailure.noKeyring, '$e');
     } on DBusMethodResponseException catch (e) {
       if (e.errorName == 'org.freedesktop.Secret.Error.IsLocked') {
         throw SecretStoreException(SecretStoreFailure.locked, '$e');
       }
+      _session = null;
+      if (again && e.errorName == 'org.freedesktop.Secret.Error.NoSession') return _guard(action, again: false);
       throw SecretStoreException(SecretStoreFailure.noKeyring, '$e');
     } on Object catch (e) {
       // No session bus, a closed connection, a broken answer.

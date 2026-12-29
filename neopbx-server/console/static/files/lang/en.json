@@ -8054,7 +8054,10 @@
       "update_restart": "Restart now",
       "update_waiting": "An update of NeoPBX is already on its way on this computer. It goes in once NeoPBX has closed there.",
       "update_waits_fax": "A fax is still going to the phone system. Restart once it is there.",
-      "voicemail_mic_denied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again."
+      "voicemail_mic_denied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
+      "window_maximize": "Maximize",
+      "window_minimize": "Minimize",
+      "window_restore": "Restore"
     },
     "dial": {
       "call_again": "Call {name} again, {number}",

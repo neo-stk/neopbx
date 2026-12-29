@@ -3249,6 +3249,18 @@
   "@desktopVoicemailMicDenied": {
     "description": "Product key mobile.desktop.voicemail_mic_denied"
   },
+  "desktopWindowMaximize": "Maximize",
+  "@desktopWindowMaximize": {
+    "description": "Product key mobile.desktop.window_maximize"
+  },
+  "desktopWindowMinimize": "Minimize",
+  "@desktopWindowMinimize": {
+    "description": "Product key mobile.desktop.window_minimize"
+  },
+  "desktopWindowRestore": "Restore",
+  "@desktopWindowRestore": {
+    "description": "Product key mobile.desktop.window_restore"
+  },
   "dialCallAgain": "Call {name} again, {number}",
   "@dialCallAgain": {
     "description": "Product key mobile.dial.call_again",

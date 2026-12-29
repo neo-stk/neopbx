@@ -99,9 +99,10 @@ final callPageOpenerProvider = Provider<Future<bool> Function(Uri url)>((ref) =>
 /// counts as ringing.
 final callPageProvider = Provider<void>((ref) {
   if (!isDesktopPlatform) return;
-  ref.listen<CallViewState?>(currentCallProvider.select((c) => c.value), (prev, next) {
-    final settings = ref.read(callPageSettingsProvider).value;
-    if (settings == null || settings.template.isEmpty || next == null) return;
+  Future<void> open(CallViewState? prev, CallViewState next) async {
+    // The first call after the start may come before the settings are read
+    final settings = await ref.read(callPageSettingsProvider.future);
+    if (settings.template.isEmpty || !ref.mounted) return;
     String? number;
     final incoming = !next.outgoing;
     if (settings.when == CallPageWhen.ringing) {
@@ -114,6 +115,11 @@ final callPageProvider = Provider<void>((ref) {
       number = next.party.number;
     }
     final url = number == null ? null : callPageUrl(settings.template, number);
-    if (url != null) unawaited(ref.read(callPageOpenerProvider)(url));
+    if (url != null) await ref.read(callPageOpenerProvider)(url);
+  }
+
+  ref.listen<CallViewState?>(currentCallProvider.select((c) => c.value), (prev, next) {
+    // Settings that can't be read open no page
+    if (next != null) unawaited(open(prev, next).catchError((Object _) {}));
   });
 });

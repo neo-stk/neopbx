@@ -158,6 +158,14 @@ class LinuxSystemTray implements SystemTray {
           .listen((_) => unawaited(_register(client).catchError((Object _) {})));
       return true;
     } on Object {
+      // Not at the panel yet: the next set() registers again
+      if (_watcherGone == null) {
+        try {
+          await remove();
+        } on Object {
+          // The bus is gone.
+        }
+      }
       return false;
     }
   }

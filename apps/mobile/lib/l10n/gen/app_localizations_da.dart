@@ -2252,6 +2252,15 @@ class AppLocalizationsDa extends AppLocalizations {
       'NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen.';
 
   @override
+  String get desktopWindowMaximize => 'Maksimer';
+
+  @override
+  String get desktopWindowMinimize => 'Minimer';
+
+  @override
+  String get desktopWindowRestore => 'Gendan';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Ring til $name igen, $number';
   }

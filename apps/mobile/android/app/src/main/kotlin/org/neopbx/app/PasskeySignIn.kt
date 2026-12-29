@@ -36,6 +36,9 @@ class PasskeySignIn(private val activity: Activity) {
     private var channel: MethodChannel? = null
     private var activeCancellation: CancellationSignal? = null
 
+    // The request Dart waits for; the engine outlives the activity, so [detach] answers it.
+    private var waiting: MethodChannel.Result? = null
+
     fun attach(messenger: BinaryMessenger) {
         val ch = MethodChannel(messenger, "org.neopbx.app/passkey")
         channel = ch
@@ -54,6 +57,8 @@ class PasskeySignIn(private val activity: Activity) {
                 return@setMethodCallHandler
             }
             activeCancellation?.cancel()
+            waiting?.success(null)
+            waiting = null
             val cancellation = CancellationSignal()
             activeCancellation = cancellation
 
@@ -68,6 +73,7 @@ class PasskeySignIn(private val activity: Activity) {
                 .addCredentialOption(option)
                 .build()
 
+            waiting = result
             val manager = CredentialManager.create(activity)
             manager.getCredentialAsync(
                 context = activity,
@@ -77,6 +83,7 @@ class PasskeySignIn(private val activity: Activity) {
                 callback = object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
                     override fun onResult(response: GetCredentialResponse) {
                         mainHandler.post {
+                            if (!stillWaits(result)) return@post
                             if (activeCancellation === cancellation) {
                                 activeCancellation = null
                             }
@@ -91,6 +98,7 @@ class PasskeySignIn(private val activity: Activity) {
 
                     override fun onError(e: GetCredentialException) {
                         mainHandler.post {
+                            if (!stillWaits(result)) return@post
                             if (activeCancellation === cancellation) {
                                 activeCancellation = null
                             }
@@ -109,6 +117,8 @@ class PasskeySignIn(private val activity: Activity) {
 
     private fun create(requestJson: String, result: MethodChannel.Result) {
         activeCancellation?.cancel()
+        waiting?.success(null)
+        waiting = null
         val cancellation = CancellationSignal()
         activeCancellation = cancellation
         val request = try {
@@ -118,6 +128,7 @@ class PasskeySignIn(private val activity: Activity) {
             result.error("passkey_failed", e.message, null)
             return
         }
+        waiting = result
         CredentialManager.create(activity).createCredentialAsync(
             context = activity,
             request = request,
@@ -126,6 +137,7 @@ class PasskeySignIn(private val activity: Activity) {
             callback = object : CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> {
                 override fun onResult(response: CreateCredentialResponse) {
                     mainHandler.post {
+                        if (!stillWaits(result)) return@post
                         if (activeCancellation === cancellation) {
                             activeCancellation = null
                         }
@@ -139,6 +151,7 @@ class PasskeySignIn(private val activity: Activity) {
 
                 override fun onError(e: CreateCredentialException) {
                     mainHandler.post {
+                        if (!stillWaits(result)) return@post
                         if (activeCancellation === cancellation) {
                             activeCancellation = null
                         }
@@ -153,10 +166,19 @@ class PasskeySignIn(private val activity: Activity) {
         )
     }
 
+    /** True once for a request whose answer Dart still waits for. */
+    private fun stillWaits(result: MethodChannel.Result): Boolean {
+        if (waiting !== result) return false
+        waiting = null
+        return true
+    }
+
     fun detach() {
         channel?.setMethodCallHandler(null)
         channel = null
         activeCancellation?.cancel()
+        waiting?.success(null)
+        waiting = null
         activeCancellation = null
         mainHandler.removeCallbacksAndMessages(null)
         executor.shutdown()

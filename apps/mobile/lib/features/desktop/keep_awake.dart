@@ -48,19 +48,29 @@ class LinuxKeepAwake implements KeepAwake {
   DBusClient? _client;
   DBusUnixFd? _lock;
 
+  /// What was asked last: a call may end before logind has answered.
+  bool _wanted = false;
+  bool _asking = false;
+
+  @visibleForTesting
+  bool get held => _lock != null;
+
+  void _release() {
+    final lock = _lock;
+    _lock = null;
+    try {
+      lock?.handle.toFile().closeSync();
+    } on Object {
+      // Gone with the bus.
+    }
+  }
+
   @override
   Future<void> set({required bool on}) async {
-    if (on == (_lock != null)) return;
-    if (!on) {
-      final lock = _lock;
-      _lock = null;
-      try {
-        lock?.handle.toFile().closeSync();
-      } on Object {
-        // Gone with the bus.
-      }
-      return;
-    }
+    _wanted = on;
+    if (!on) return _release();
+    if (_lock != null || _asking) return;
+    _asking = true;
     try {
       final client = _client ??= _newClient();
       final r =
@@ -75,8 +85,11 @@ class LinuxKeepAwake implements KeepAwake {
             DBusString('block'),
           ], replySignature: DBusSignature('h'));
       _lock = r.returnValues[0] as DBusUnixFd;
+      if (!_wanted) _release();
     } on Object {
       // No logind (a container, another init): the computer decides.
+    } finally {
+      _asking = false;
     }
   }
 

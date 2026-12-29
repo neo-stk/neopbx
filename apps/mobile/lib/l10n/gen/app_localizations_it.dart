@@ -2262,6 +2262,15 @@ class AppLocalizationsIt extends AppLocalizations {
       'NeoPBX ha bisogno del microfono per registrare un messaggio di benvenuto. Consenti il microfono per NeoPBX nelle impostazioni del computer, poi riprova.';
 
   @override
+  String get desktopWindowMaximize => 'Ingrandisci';
+
+  @override
+  String get desktopWindowMinimize => 'Riduci a icona';
+
+  @override
+  String get desktopWindowRestore => 'Ripristina';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Richiama $name, $number';
   }

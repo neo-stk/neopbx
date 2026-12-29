@@ -149,7 +149,11 @@ class ServerAccountSecurityRepository implements AccountSecurityRepository {
       if (e.status == 403 || e.code == 'permission_denied') {
         return (const <RegisteredDeviceInfo>[], true);
       }
-      return (const <RegisteredDeviceInfo>[], false);
+      // A person without an extension has none, nor does a server without the list.
+      if (e.code == 'no_extension' || e.status == 404 || e.status == 405 || e.status == 501) {
+        return (const <RegisteredDeviceInfo>[], false);
+      }
+      rethrow;
     }
   }
 

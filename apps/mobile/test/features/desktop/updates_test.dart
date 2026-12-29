@@ -1075,6 +1075,19 @@ void main() {
       expect(second.file.parent.existsSync(), isFalse);
     });
 
+    test('an update that made way for a newer one is not offered when that one breaks off', () async {
+      final c = start();
+      final updates = c.read(updatesProvider.notifier);
+      await updates.check();
+      final first = c.read(updatesProvider).ready!.file;
+      source.release('1.2.0');
+      source.packageStream = () => Stream.error(const SocketException('no network'));
+      await updates.check();
+      expect(c.read(updatesProvider).problem, UpdateProblem.unreachable);
+      expect(first.existsSync(), isFalse);
+      expect(c.read(updatesProvider).ready, isNull);
+    });
+
     test('a call that begins at the last word takes the update back', () async {
       final c = start();
       await c.read(updatesProvider.notifier).check();

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { numberInSelection, type Plan } from '../../src/detect.ts';
+import { isDialable, numberInSelection, type Plan } from '../../src/detect.ts';
 import { countries } from '../../sources.ts';
 
 // The server's number plans: the server decides by them which dialled
@@ -56,7 +56,8 @@ describe('a selected or typed emergency number and the number plans (#1325)', ()
 			for (const home of plans)
 				for (const f of serverForms(p))
 					for (const text of [f, f.split('').join(' '), `tel:${f}`])
-						if (numberInSelection(text, home, plans) !== f) refused.push(`${text} (${home.country})`);
+						if (numberInSelection(text, home, plans) !== f || !isDialable(f, plans))
+							refused.push(`${text} (${home.country})`);
 			expect(refused).toEqual([]);
 		});
 	}

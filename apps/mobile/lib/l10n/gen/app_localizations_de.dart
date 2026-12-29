@@ -2268,6 +2268,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'NeoPBX braucht das Mikrofon, um eine Ansage aufzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und versuche es erneut.';
 
   @override
+  String get desktopWindowMaximize => 'Maximieren';
+
+  @override
+  String get desktopWindowMinimize => 'Minimieren';
+
+  @override
+  String get desktopWindowRestore => 'Wiederherstellen';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name noch einmal anrufen, $number';
   }
