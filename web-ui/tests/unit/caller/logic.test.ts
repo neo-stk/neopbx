@@ -30,8 +30,10 @@ import {
 	withFarParty,
 	type ViewContext
 } from '../../../src/lib/caller/views.ts';
+import { dayWord } from '../../../src/lib/caller/when.ts';
 import type { OwnCall } from '../../../src/lib/api/owndevices.ts';
 import { formatClock, formatPhone } from '#lib/i18n/format.ts';
+import { formatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import type { CallMove, OwnDevice } from '../../../src/lib/api/owndevices.ts';
@@ -841,4 +843,20 @@ describe('who a call is with', () => {
 		);
 		expect(name).toBe('Jonas Weber and +49 30 23125 417');
 	});
+});
+
+test('Yesterday is the calendar day before, also when the clocks change', () => {
+	const zone = formatPrefs.timeZone;
+	formatPrefs.timeZone = 'Europe/Berlin';
+	try {
+		setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
+		// Monday 00:30 after the Sunday of 23 hours
+		const spring = new Date('2026-03-29T22:30:00Z');
+		expect(dayWord('2026-03-29T10:00:00Z', spring)).toBe('Yesterday');
+		expect(dayWord('2026-03-28T10:00:00Z', spring)).not.toBe('Yesterday');
+		// 23:30 on the Sunday of 25 hours
+		expect(dayWord('2026-10-24T10:00:00Z', new Date('2026-10-25T22:30:00Z'))).toBe('Yesterday');
+	} finally {
+		formatPrefs.timeZone = zone;
+	}
 });

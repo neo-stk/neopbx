@@ -1,11 +1,12 @@
 <!--
   The input level of the chosen microphone as a thin bar, for the audio
   test: Test the microphone opens it, Stop closes it again so the
-  browser's recording mark goes away. The meter is a role meter with its
+  browser's recording mark goes away. Another microphone chosen meanwhile
+  takes over the running test. The meter is a role meter with its
   value, 0 to 100.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { levelOf } from '#lib/webcaller/audio.ts';
 	import Btn from './Btn.svelte';
@@ -23,9 +24,10 @@
 		if (opening) return;
 		opening = true;
 		error = '';
+		const device = deviceId;
 		try {
 			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: deviceId ? { deviceId: { exact: deviceId } } : true
+				audio: device ? { deviceId: { exact: device } } : true
 			});
 			// The browser's question was answered after the page was left
 			if (gone) {
@@ -58,7 +60,23 @@
 		} finally {
 			opening = false;
 		}
+		// Another one was chosen while this one opened
+		if (!gone && device !== deviceId) {
+			stop?.();
+			await start();
+		}
 	}
+
+	// By value: the softphone's snapshot is replaced often with the same microphone in it
+	const chosen = $derived(deviceId);
+	$effect(() => {
+		void chosen;
+		untrack(() => {
+			if (!stop) return;
+			stop();
+			void start();
+		});
+	});
 
 	$effect(() => () => {
 		gone = true;

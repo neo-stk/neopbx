@@ -13,7 +13,7 @@
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Btn from './Btn.svelte';
-	import { bookVersion } from './contacts.svelte.ts';
+	import { bookChanged } from './contacts.svelte.ts';
 	import IconBtn from './IconBtn.svelte';
 	import { numberParty } from './party.ts';
 	import Sheet from './Sheet.svelte';
@@ -67,7 +67,7 @@
 							})
 						: '')
 			);
-			bookVersion.at++;
+			bookChanged();
 		} catch (err) {
 			error = err instanceof ApiError && err.message ? err.message : t('webcaller.contacts.import_failed');
 		} finally {

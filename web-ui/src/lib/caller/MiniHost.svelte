@@ -53,7 +53,7 @@
 					desktop: false,
 					layer: false,
 					typing: false,
-					onButton: false,
+					onButton: !!(e.target as Element | null)?.closest?.('button'),
 					ringing: !current && ringing.length > 0,
 					inCall: !!current,
 					fax: !!faxView,

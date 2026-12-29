@@ -1111,6 +1111,7 @@ test.describe('on a desktop', () => {
 		await form.getByRole('button', { name: 'Add contact' }).click();
 		const entry = (await (await created).json()) as { data?: { id?: string } };
 		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Backhaus' })).toBeVisible();
+		await expect(external.locator('strong')).toContainText('Nordlicht Backhaus');
 		await expect(person.getByRole('button', { name: 'Save contact' })).toHaveCount(0);
 		await expect(person.getByRole('button', { name: 'Edit' })).toBeVisible();
 		await expectNoAxeViolations(page);
