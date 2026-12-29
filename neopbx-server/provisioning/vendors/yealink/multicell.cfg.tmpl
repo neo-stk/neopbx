@@ -43,6 +43,9 @@ local_time.ntp_server1 = {{v .NTP1}}
 {{- end}}
 {{- if .NTP2}}
 local_time.ntp_server2 = {{v .NTP2}}
+{{- else if .NTP1}}
+## No second server: the first one again, as the phone would keep an old one and go to pool.ntp.org without any.
+local_time.ntp_server2 = {{v .NTP1}}
 {{- end}}
 {{- if .NTPIntervalSeconds}}
 local_time.interval = {{.NTPIntervalSeconds}}

@@ -508,3 +508,16 @@ func TestAYealinkForgetsItsMailbox(t *testing.T) {
 		}
 	}
 }
+
+// With one time server the phone keeps no second one: neither an old one nor
+// its own pool.ntp.org, which it would ask when the first does not answer.
+func TestAYealinkForgetsItsSecondTimeServer(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w80dm"} {
+		for _, servers := range [][]string{{"ntp1.example.com", "ntp2.example.com"}, {"ntp1.example.com"}} {
+			got := yealinkFiles(t, model, func(p *Profile) { p.NTPServers = servers })
+			if first, second := one(t, got, "local_time.ntp_server1"), one(t, got, "local_time.ntp_server2"); first != servers[0] || second != servers[len(servers)-1] {
+				t.Errorf("%s with %q: %q and %q", model, servers, first, second)
+			}
+		}
+	}
+}
