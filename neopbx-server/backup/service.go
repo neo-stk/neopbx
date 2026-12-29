@@ -593,15 +593,9 @@ func (s *Service) runRestore(ctx context.Context, op *Operation, info *Info, req
 		safety = si.Manifest.ID
 	}
 	s.step(op, "prepare")
-	plan, err := Prepare(ctx, s.env, staged, safety)
-	if err != nil {
+	if _, err := Prepare(ctx, s.env, staged, safety, Request{RequestedBy: op.actor.Name, RequestedByID: op.actor.ID,
+		FromTarget: op.TargetName, Unsigned: op.Unsigned}); err != nil {
 		_ = discardStaged(s.env.Config.DataDir)
-		return err
-	}
-	plan.RequestedBy = op.actor.Name
-	plan.RequestedByID = op.actor.ID
-	plan.FromTarget, plan.Unsigned = op.TargetName, op.Unsigned
-	if err := writePlan(s.env.Config.DataDir, plan); err != nil {
 		return err
 	}
 	s.mu.Lock()

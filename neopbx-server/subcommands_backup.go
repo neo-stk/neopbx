@@ -291,17 +291,12 @@ func restoreAsIs(ctx context.Context, cfg *config.Config, file string, from back
 		return exitFailed
 	}
 	fmt.Fprintf(stdout, "Kept the database as it was in %s.\n", kept)
-	plan, err := backup.Prepare(ctx, env, staged, "")
-	if err == nil {
-		plan.RequestedBy = localActor().Name
-		err = backup.SavePlan(cfg.DataDir, plan)
-	}
-	if err != nil {
+	if _, err := backup.Prepare(ctx, env, staged, "", backup.Request{RequestedBy: localActor().Name}); err != nil {
 		_ = backup.Cancel(cfg.DataDir)
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	res, err := backup.Apply(ctx, env)
+	res, err := backup.ApplyNow(ctx, env)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
@@ -471,12 +466,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		safety = info.Manifest.ID
 		fmt.Fprintf(stdout, "Made the safety backup %s.\n", info.Path)
 	}
-	plan, err := backup.Prepare(ctx, env, staged, safety)
-	if err == nil {
-		actor := localActor()
-		plan.RequestedBy = actor.Name
-		err = backup.SavePlan(cfg.DataDir, plan)
-	}
+	_, err = backup.Prepare(ctx, env, staged, safety, backup.Request{RequestedBy: localActor().Name})
 	db.Close()
 	if err != nil {
 		_ = backup.Cancel(cfg.DataDir)
@@ -487,7 +477,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "The backup %s is checked and prepared. Restart the server: it swaps the backup in at its start.\n", staged.Manifest.ID)
 		return exitOK
 	}
-	res, err := backup.Apply(ctx, backup.Env{Config: cfg, Version: version()})
+	res, err := backup.ApplyNow(ctx, backup.Env{Config: cfg, Version: version()})
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
