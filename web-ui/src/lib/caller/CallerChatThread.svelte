@@ -77,23 +77,27 @@
 	);
 	const me = $derived(session.raw?.user.id ?? '');
 	// Resolve direct chat peer's extension so we show live presence and a Call button
-	let peerExtension = $state<string | null>(null);
+	// (by value: every message and read mark replaces the conversation, and none of them asks again)
+	const peerId = $derived(c?.kind === 'direct' ? (c.peer?.id ?? '') : '');
+	const peerName = $derived(c?.kind === 'direct' ? (c.peer?.name ?? '') : '');
+	const peerSearch = $derived(c?.kind === 'direct' ? c.peer?.username || peerName : '');
+	let listedExtension = $state('');
 	$effect(() => {
-		const peer = c?.kind === 'direct' ? c.peer : null;
-		peerExtension = null;
-		if (!peer) return;
-		const byName = caller.colleagues.find((x) => x.name === peer.name);
-		if (byName) peerExtension = byName.number;
+		const id = peerId;
+		listedExtension = '';
+		if (!id) return;
 		const ac = new AbortController();
-		listPeople(peer.username || peer.name, ac.signal)
+		listPeople(peerSearch, ac.signal)
 			.then((res) => {
 				if (ac.signal.aborted) return;
-				const match = res.items.find((p) => p.id === peer.id);
-				if (match?.extension) peerExtension = match.extension;
+				listedExtension = res.items.find((p) => p.id === id)?.extension ?? '';
 			})
 			.catch(() => undefined);
 		return () => ac.abort();
 	});
+	const peerExtension = $derived(
+		listedExtension || (peerId && caller.colleagues.find((x) => x.name === peerName)?.number) || null
+	);
 
 	const peerColleague = $derived(
 		peerExtension ? (caller.colleagues.find((x) => x.number === peerExtension) ?? null) : null
