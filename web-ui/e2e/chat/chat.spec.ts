@@ -218,14 +218,8 @@ test.describe('Chat', () => {
 			await form.getByRole('textbox', { name: 'Last name' }).fill('Lindqvist');
 			await form.getByRole('button', { name: 'Add contact' }).click();
 			await expect(page.getByText('Greta Lindqvist was added.').first()).toBeVisible();
-			// The conversation takes the phonebook's name, and the action is gone
-			await page
-				.getByRole('list', { name: 'Conversations' })
-				.getByRole('button', { name: exactly(shown) })
-				.click();
-			await expect(
-				page.getByRole('heading', { level: 2, name: 'Greta Lindqvist', exact: true })
-			).toBeVisible();
+			// The conversation takes the phonebook's name in the list at once, and the action is gone
+			await openConversation(page, 'Greta Lindqvist');
 			await page.getByRole('button', { name: 'Conversation actions' }).click();
 			await expect(
 				page.getByRole('button', { name: 'Mute' }).or(page.getByRole('button', { name: 'Unmute' }))
