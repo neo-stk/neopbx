@@ -615,7 +615,13 @@ follows the timetable it would have without the short round (`wholeRounds`), so 
 No hop that says nothing is given up while the call goes on: it rests (`OutboundDial.resting`). While a line rings as the
 last one, the resting hops are checked every 10 seconds (`checkResting`), and so are the silent ones the call left. One
 whose provider answers has its turn after the ringing line's ring time. In the end each is dialled once by its address
-(`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends.
+(`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends. A line that
+still rings as its ring time ends the call rings on for that check (`endRing`).
+
+A line whose dial Asterisk did not answer counts as one that is still to try (`unanswered`, #3465). So the last line of the route
+is left after those few seconds too when it says nothing, and the unanswered one is dialled again before the silent ones have
+their turn: once, in its own turn, and only after Asterisk answers a question and has no channel of the first dial
+(`awaitAsterisk`). When Asterisk stands still for longer than half a minute, it has its turn with the silent ones.
 
 **While the ringing line says nothing** at its turn after the short round, all other silent and refused hops are checked
 after 4 seconds, 8 over TCP and TLS, and every 5 seconds from then on (`checkResting`, `quietAgain`), and so is its own

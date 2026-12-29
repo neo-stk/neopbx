@@ -103,6 +103,7 @@ type OutboundDial struct {
 	restSince         time.Time // when the last of them began to rest
 	looked            bool      // for the last time, before the call ends
 	lookedLast        bool      // the same while the last line rings (endRing)
+	looks             bool      // that look is on: the call ends once every check failed
 	// sooner is the hop whose provider answers a check while the ringing line says
 	// nothing: that line is hung up, and this one dialled at once. soon are those that had
 	// that: once in a call each, since a provider may answer checks and no calls.
@@ -1378,6 +1379,9 @@ func (o *OutboundDial) checkResting(c *Call) {
 				return
 			}
 			if delete(o.asking, name); !up || o.overdue(c) {
+				if o.looks && len(o.asking) == 0 {
+					c.After("outbound", 0)
+				}
 				return
 			}
 			if o.quiet() && !o.soon[name] {
@@ -1493,6 +1497,7 @@ func (o *OutboundDial) waitsAgain(c *Call) {
 // isBack gives a hop whose provider answers again its turn, after the ring time of the
 // line that rings.
 func (o *OutboundDial) isBack(c *Call, ch TrunkChoice) {
+	o.looks = false
 	at := func(h TrunkChoice) bool { return h.at(ch.TrunkID, ch.Second) }
 	rests := len(o.resting) + len(o.left)
 	o.resting, o.left = slices.DeleteFunc(o.resting, at), slices.DeleteFunc(o.left, at)
@@ -1844,6 +1849,7 @@ const silentFor = 30 * time.Second
 // Asterisk refused, the line rings on while they are checked, and as the last one
 // when no provider of theirs answers: a line that lives is not left for a dead one.
 func (o *OutboundDial) endRing(c *Call) {
+	o.looks = false
 	over := o.overdue(c)
 	if legs := o.lineLegs(); o.limited && len(legs) > 0 {
 		if !o.hopUntried() && !o.silentFirst(c) && len(o.refused) > 0 && o.checkedHop(c) == nil {
@@ -1879,7 +1885,7 @@ func (o *OutboundDial) endRing(c *Call) {
 	if o.emergency && !o.lookedLast && len(o.lineLegs()) > 0 && len(o.resting) > 0 && c.e.cfg.LineAnswers != nil {
 		// Before the call ends, one more look at the lines that rest: one may be back since its
 		// last check. The line rings on meanwhile (isBack)
-		o.lookedLast = true
+		o.lookedLast, o.looks = true, true
 		c.After("outbound", lineCheckFor)
 		o.checkResting(c)
 		return
