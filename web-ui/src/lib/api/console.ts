@@ -8,7 +8,7 @@ import { PasswordPolicy } from './password-policy.ts';
 import { Ok, api, wrapped, TimeMsSet } from './client.ts';
 import { AccessibilitySaved } from './accessibility.ts';
 
-/** A sub-page of a navigation entry, shown as a tab under the page title or a Settings section */
+/** A sub-page of a navigation entry, shown in the side list of its pages */
 export const NavTab = v.object({
 	id: v.string(),
 	/** Its address without the base: "/admin/people/extensions" */
@@ -29,7 +29,7 @@ export const NavEntry = v.object({
 	text: v.string(),
 	/** More words the search finds it by */
 	keywords: v.string(),
-	/** Sub-pages shown as a tab row under the page title (or side list on Settings) */
+	/** Sub-pages, shown as a side list when there is more than one */
 	tabs: v.array(NavTab)
 });
 export type NavEntry = v.InferOutput<typeof NavEntry>;

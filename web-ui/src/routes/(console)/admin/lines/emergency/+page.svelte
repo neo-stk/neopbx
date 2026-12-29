@@ -7,10 +7,8 @@
 	import { listTrunks, type Trunk } from '#lib/api/trunks.ts';
 	import EmergencyTab from '#lib/callrules/EmergencyTab.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, session } from '#lib/state/session.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 
 	const allowed = can('route.view');
@@ -39,9 +37,8 @@
 {:else}
 	<div class="page page-wide emergency-calls-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'lines', t('server.nav.emergency'))}</h1>
+			<h1>{t('server.nav.emergency')}</h1>
 		</div>
-		<EntryTabs area="admin" entry="lines" />
 		<ReadOnlyHint writes={['route.edit']} />
 		<EmergencyTab {trunks} {departments} />
 	</div>

@@ -55,12 +55,10 @@
 		type PeopleView,
 		type ReachFilter
 	} from '#lib/people/reach.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { boardSync } from '#lib/supervisor/live-board.ts';
 	import { takeIntent } from '#lib/shell/intent.svelte.ts';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -373,7 +371,7 @@
 {:else}
 	<div class="page page-wide people-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'people', t('server.nav.entry_people'))}</h1>
+			<h1>{t('server.nav.entry_people')}</h1>
 			<div class="page-actions">
 				{#if canCreate}
 					<Button class="add-person" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -395,7 +393,6 @@
 				</MenuButton>
 			</div>
 		</div>
-		<EntryTabs area="admin" entry="people" />
 
 		<section class="section people-list" aria-labelledby="people-list-title">
 			<h2 id="people-list-title" class="sr-only">{t('server.nav.entry_people')}</h2>

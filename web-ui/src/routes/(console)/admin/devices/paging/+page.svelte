@@ -6,8 +6,6 @@
   ringgroup.edit from a system role; the server refuses everyone else.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -27,7 +25,7 @@
 	import { link } from '#lib/nav.ts';
 	import { INTERCOM_SCOPE_KEY, SENDERS_KEY } from '#lib/ringgroups/groups.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, canWriteEverywhere, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite, canWriteEverywhere } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -206,7 +204,7 @@
 {:else}
 	<div class="page page-wide paging-groups-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'devices', t('server.nav.paging'))}</h1>
+			<h1>{t('server.nav.paging')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button
@@ -218,7 +216,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="devices" />
 		<ReadOnlyHint writes={['ringgroup.edit']} />
 
 		<section class="section" aria-labelledby="paging-groups-title">

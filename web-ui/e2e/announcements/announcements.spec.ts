@@ -39,11 +39,10 @@ function tone(): Buffer {
 const file = (name: string) => ({ name, mimeType: 'audio/wav', buffer: tone() });
 
 const list = (page: Page) => page.getByRole('table', { name: 'Announcements' });
-const openList = (page: Page) =>
-	open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+const openList = (page: Page) => open(page, '/admin/incoming-calls/announcements', 'Announcements');
 
 async function openMenu(page: Page) {
-	await open(page, '/admin/incoming-calls/menus', /^(Incoming calls|Menus)$/);
+	await open(page, '/admin/incoming-calls/menus', 'Menus');
 	await page.getByRole('row', { name: /After hours/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'After hours' })).toBeVisible();
 }
@@ -96,7 +95,7 @@ test.describe('Announcements', () => {
 	});
 
 	test('a holiday offers it, and it stays while something plays it', async ({ page, problems }) => {
-		await open(page, '/admin/incoming-calls/office-hours', /^(Incoming calls|Office hours)$/);
+		await open(page, '/admin/incoming-calls/office-hours', 'Office hours');
 		await page.getByRole('link', { name: /Support hotline/ }).click();
 		await page.getByRole('button', { name: 'Add holiday' }).click();
 		const d = dialog(page, 'Add a holiday');

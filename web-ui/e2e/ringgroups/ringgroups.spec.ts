@@ -35,7 +35,7 @@ test.describe('Ring groups', () => {
 	test('lists the seeded ring groups with strategy, members and destination; axe finds nothing', async ({
 		page
 	}) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		const support = page.getByRole('row', { name: /^600 Support line/ });
 		await expect(support).toContainText('Ring all');
 		await expect(support).toContainText('3 members');
@@ -45,7 +45,7 @@ test.describe('Ring groups', () => {
 	});
 
 	test('adds a ring group: members ordered with the keyboard, a no-answer destination', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		await page.getByRole('button', { name: 'Add ring group' }).click();
 		const s = sheet(page, 'Add a ring group');
 		await s.getByRole('textbox', { name: 'Name' }).fill('Workshop');
@@ -77,7 +77,7 @@ test.describe('Ring groups', () => {
 	});
 
 	test('a member dragged by its handle changes the order that is saved', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		await page
 			.getByRole('row', { name: /Workshop/ })
 			.getByText('Workshop')
@@ -95,7 +95,7 @@ test.describe('Ring groups', () => {
 	});
 
 	test('calls nobody answers go to a mailbox', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		const row = page.getByRole('row', { name: /Workshop/ });
 		await row.getByText('Workshop').click();
 		const s = sheet(page, 'Change Workshop');
@@ -108,7 +108,7 @@ test.describe('Ring groups', () => {
 	});
 
 	test('a number that is taken is refused where the sheet says why', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		await page.getByRole('button', { name: 'Add ring group' }).click();
 		const s = sheet(page, 'Add a ring group');
 		await s.getByRole('textbox', { name: 'Name' }).fill('Clash');
@@ -119,7 +119,7 @@ test.describe('Ring groups', () => {
 	});
 
 	test('deletes a ring group after asking', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		await rowMenu(page, 'Actions for Workshop', 'Delete…');
 		const removed = nextRequest(page, 'DELETE', /^\/api\/ring-groups\/\d+$/);
 		await confirm(page, 'Delete ring group', 'Delete');
@@ -131,7 +131,7 @@ test.describe('Ring groups', () => {
 
 test.describe('Paging groups and intercom', () => {
 	test('lists the seeded paging group and the intercom code; axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/devices/paging', /^(Devices|Paging)$/);
+		await open(page, '/admin/devices/paging', 'Paging');
 		const row = page.getByRole('row', { name: /Workshop speakers/ });
 		await expect(row).toContainText('Only the people listed');
 		await expect(row).toContainText('Lea Brandt');
@@ -140,7 +140,7 @@ test.describe('Paging groups and intercom', () => {
 	});
 
 	test('adds a paging group that only listed people may page', async ({ page }) => {
-		await open(page, '/admin/devices/paging', /^(Devices|Paging)$/);
+		await open(page, '/admin/devices/paging', 'Paging');
 		await page.getByRole('button', { name: 'Add paging group' }).click();
 		const s = sheet(page, 'Add a paging group');
 		await s.getByRole('textbox', { name: 'Name' }).fill('Car park');
@@ -166,7 +166,7 @@ test.describe('Paging groups and intercom', () => {
 	});
 
 	test('changes the intercom code and who may call whom, then back', async ({ page }) => {
-		await open(page, '/admin/devices/paging', /^(Devices|Paging)$/);
+		await open(page, '/admin/devices/paging', 'Paging');
 		await page.getByRole('button', { name: 'Change intercom…' }).click();
 		const d = dialog(page, 'Intercom');
 		await d.getByRole('textbox', { name: 'Intercom code' }).fill('9');
@@ -194,11 +194,11 @@ test.describe('as a manager of Support', () => {
 	test.use({ role: 'manager' });
 
 	test('sees and changes the groups of Support only, and not the intercom settings', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		await open(page, '/admin/incoming-calls/ring-groups', 'Ring groups');
 		await expect(page.getByRole('row', { name: /^600 Support line/ })).toBeVisible();
 		await expect(page.getByRole('row', { name: /^601 Front desk/ })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Add ring group' })).toBeVisible();
-		await open(page, '/admin/devices/paging', /^(Devices|Paging)$/);
+		await open(page, '/admin/devices/paging', 'Paging');
 		await expect(page.getByRole('main').getByText('No paging groups yet.')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Change intercom…' })).toHaveCount(0);
 	});

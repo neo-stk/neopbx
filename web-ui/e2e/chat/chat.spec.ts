@@ -253,7 +253,7 @@ test.describe('Chat', () => {
 	test('the chat settings keep the edit window and show the webhook address', async ({ page }) => {
 		// The first save is refused until the step-up
 		await page.goto(UI + '/admin/messaging');
-		await expect(page.getByRole('heading', { level: 1, name: /^(Messaging|Team chat)$/ })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Team chat' })).toBeVisible();
 		await page.getByLabel('Messages can be changed for (minutes)').fill('45');
 		await page.getByRole('button', { name: 'Save settings' }).click();
 		await stepUpIfAsked(page, page.getByText('The settings were saved.'));

@@ -24,10 +24,8 @@
 	import { formatDuration, formatNumber } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -49,11 +47,9 @@
 	import SlotSheet from './SlotSheet.svelte';
 
 	let {
-		area,
-		entry,
 		tabTitleKey = 'server.nav.parking',
 		requireEdit = false
-	}: { area?: string; entry?: string; tabTitleKey?: string; requireEdit?: boolean } = $props();
+	}: { tabTitleKey?: string; requireEdit?: boolean } = $props();
 
 	const allowed = $derived(requireEdit ? can('parking.edit') : can('parking.view'));
 	const canEdit = canWrite('parking.edit');
@@ -239,7 +235,7 @@
 {:else}
 	<div class="page page-wide parking-page">
 		<div class="page-head">
-			<h1>{area && entry ? entryTitle(session.nav, area, entry, t(tabTitleKey)) : t(tabTitleKey)}</h1>
+			<h1>{t(tabTitleKey)}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button class="add-slot" variant="primary" icon={ICONS.add} onclick={() => (editing = null)}
@@ -248,7 +244,6 @@
 				</div>
 			{/if}
 		</div>
-		{#if area && entry}<EntryTabs {area} {entry} />{/if}
 		<ReadOnlyHint writes={['parking.edit']} />
 
 		<section class="section" aria-labelledby="waiting-title">

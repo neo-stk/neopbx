@@ -39,11 +39,8 @@
 	import { formatDuration } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { HeldPushes } from '#lib/state/held-pushes.svelte.ts';
-	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -62,8 +59,6 @@
 	import { allBoxes } from '#lib/api/fax.ts';
 	import { FAX_CALL_KEY, faxCallBox, isFaxCall } from '#lib/fax/calls.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-
-	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	const PAGE_SIZE = 50;
 
@@ -272,11 +267,7 @@
 
 <div class="page page-wide call-log-page">
 	<div class="page-head">
-		<h1>
-			{area && entry
-				? entryTitle(session.nav, area, entry, t('server.nav.call_log'))
-				: t('server.nav.call_log')}
-		</h1>
+		<h1>{t('server.nav.call_log')}</h1>
 		<div class="page-actions">
 			<Button variant="primary" icon="download" busy={exporting} onclick={() => void exportCsv()}
 				>{t('calls.export')}</Button
@@ -284,7 +275,6 @@
 		</div>
 		<FormStatus message={exportMessage} tone={exportTone} />
 	</div>
-	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
 	<section class="section" aria-labelledby="calls-title">
 		<h2 id="calls-title" class="sr-only">{t('server.nav.call_log')}</h2>

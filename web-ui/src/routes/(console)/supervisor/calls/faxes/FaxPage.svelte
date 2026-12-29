@@ -40,10 +40,8 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -60,8 +58,6 @@
 	import BoxSheet from './BoxSheet.svelte';
 	import ComposeSheet from './ComposeSheet.svelte';
 	import FaxDetail from './FaxDetail.svelte';
-
-	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	const canEditBoxes = canWrite('fax.edit');
 	const canSeeNumbers = can('number.view');
@@ -303,9 +299,7 @@
 
 <div class="page page-wide fax-page">
 	<div class="page-head">
-		<h1>
-			{area && entry ? entryTitle(session.nav, area, entry, t('server.nav.faxes')) : t('server.nav.faxes')}
-		</h1>
+		<h1>{t(tab === 'boxes' ? 'server.nav.fax_boxes' : 'server.nav.faxes')}</h1>
 		{#if store.canSend && store.sendable.length}
 			<div class="page-actions">
 				<Button
@@ -317,7 +311,6 @@
 			</div>
 		{/if}
 	</div>
-	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
 	{#if tab === 'faxes'}
 		{#if store.state === 'loading'}

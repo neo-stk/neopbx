@@ -18,10 +18,8 @@
 	import { featureName, featureWhat } from '#lib/dialcodes/dialcodes.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -98,9 +96,8 @@
 {:else}
 	<div class="page page-wide dial-codes-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'lines', t('server.nav.dial_codes'))}</h1>
+			<h1>{t('server.nav.dial_codes')}</h1>
 		</div>
-		<EntryTabs area="admin" entry="lines" />
 		<ReadOnlyHint writes={['server.config']} />
 		<p class="note">{t('dialcodes.note')}</p>
 		<Table

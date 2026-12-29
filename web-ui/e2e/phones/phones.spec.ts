@@ -41,7 +41,7 @@ test('lists every Fernhill desk phone, set up automatically or by hand, and axe 
 	alone
 }) => {
 	await alone(PHONES);
-	await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+	await open(page, '/admin/devices', 'Desk phones');
 	// The seed's four provisioned phones and its ten desk phone and adapter
 	// devices that no phone uses: before, the list held only the four
 	await expect(page.locator(ROWS)).toHaveCount(14);
@@ -77,7 +77,7 @@ test('lists every Fernhill desk phone, set up automatically or by hand, and axe 
 test('the list asks the server once for the phones and once for the catalogue', async ({ page, alone }) => {
 	await alone(PHONES);
 	const asked = countRequests(page);
-	await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+	await open(page, '/admin/devices', 'Desk phones');
 	await expect(page.locator(ROWS)).toHaveCount(14);
 	await page.waitForTimeout(1_000);
 	expect(asked.get('/api/desk-phones')).toBe(1);
@@ -99,7 +99,7 @@ for (const [width, scheme] of [
 		await alone(PHONES);
 		await page.setViewportSize({ width, height: 900 });
 		await page.emulateMedia({ colorScheme: scheme });
-		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices', 'Desk phones');
 		await expect(page.locator(ROWS)).toHaveCount(14);
 		await expectNoAxeViolations(page);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -122,7 +122,7 @@ test.describe('a phone NeoPBX does not know', () => {
 	test('is added by hand, shows its values with the password only after the password again, and switches to automatic set-up', async ({
 		page
 	}) => {
-		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices', 'Desk phones');
 		await page.getByRole('button', { name: 'Add phone' }).click();
 		const sheet = dialog(page, 'Add a desk phone');
 		await sheet.getByRole('combobox', { name: 'Vendor' }).selectOption({ label: 'Another phone' });
@@ -195,7 +195,7 @@ test.describe('a new phone', () => {
 	test('adds a phone with a scanned MAC address on a new desk phone device, then deletes it', async ({
 		page
 	}) => {
-		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices', 'Desk phones');
 		await page.getByRole('button', { name: 'Add phone' }).click();
 		const sheet = dialog(page, 'Add a desk phone');
 		await sheet.getByRole('combobox', { name: 'Vendor' }).selectOption({ label: 'Snom' });
@@ -228,7 +228,7 @@ test.describe('a new phone', () => {
 		const removed = nextRequest(page, 'DELETE', /^\/api\/phones\/\d+$/);
 		await confirm(page, 'Delete the phone?', 'Delete');
 		await removed;
-		await expect(page.getByRole('heading', { level: 1, name: /^(Devices|Desk phones)$/ })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Desk phones' })).toBeVisible();
 		await expect(page.getByRole('row', { name: /00:04:13:e2:e0:01/ })).toHaveCount(0);
 	});
 });
@@ -241,7 +241,7 @@ test.describe('a phone of its own', () => {
 	});
 
 	test("shows a phone's facts and keys, and its URL only after the password again", async ({ page }) => {
-		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices', 'Desk phones');
 		await page
 			.getByRole('row', { name: /80:5e:c0:a1:b2:01/ })
 			.getByText('T54W')
@@ -343,7 +343,7 @@ test.describe('phones found on the network', () => {
 				}
 			})
 		);
-		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices', 'Desk phones');
 		await page.getByRole('tab', { name: 'Found on the network' }).click();
 		await expect(page).toHaveURL(/tab=found/);
 		// What a phone says about itself is shown as text
@@ -372,7 +372,7 @@ test.describe("a phone's own settings", () => {
 	test('sets the firmware and the log server under More settings, and a log server outside is refused', async ({
 		page
 	}) => {
-		await open(page, '/admin/devices?q=00:15:65:aa:bb:50', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices?q=00:15:65:aa:bb:50', 'Desk phones');
 		await page
 			.getByRole('row', { name: /00:15:65:aa:bb:50/ })
 			.getByText('T54W')
@@ -409,7 +409,7 @@ test.describe("a phone's own settings", () => {
 test('lists the supported phones with their capabilities and what each vendor leaves unconfirmed', async ({
 	page
 }) => {
-	await open(page, '/admin/devices?tab=models', /^(Devices|Desk phones)$/);
+	await open(page, '/admin/devices?tab=models', 'Desk phones');
 	const snom = page.locator('[data-vendor="snom"]');
 	await expect(snom.getByRole('heading', { name: 'Snom' })).toBeVisible();
 	await expect(
@@ -424,7 +424,7 @@ test('lists the supported phones with their capabilities and what each vendor le
 });
 
 test('shows the fetch log with the reasons in words', async ({ page }) => {
-	await open(page, '/admin/devices?tab=log', /^(Devices|Desk phones)$/);
+	await open(page, '/admin/devices?tab=log', 'Desk phones');
 	await expect(page.getByText('No phone has this URL or MAC address.')).toBeVisible();
 	await expect(
 		page
@@ -437,7 +437,7 @@ test.describe('the provisioning settings', () => {
 	test.use({ allowProblems: /http 403: PATCH .*\/provisioning\/settings$|status of 403/ });
 
 	test('saves a provisioning setting after the password again', async ({ page }) => {
-		await open(page, '/admin/devices?tab=settings', /^(Devices|Desk phones)$/);
+		await open(page, '/admin/devices?tab=settings', 'Desk phones');
 		await page.getByRole('textbox', { name: /Resync every/ }).fill('120');
 		await page.getByRole('textbox', { name: 'Firmware hosts' }).fill('firmware.fernhill.example\n');
 		// On without anybody's doing (#2664)

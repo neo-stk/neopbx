@@ -94,8 +94,8 @@ type NavEntry struct {
 	Tabs     []NavTab `json:"tabs"`
 }
 
-// NavTab is a sub-page of an entry, shown as a tab under the page title (or
-// in the vertical section list on Settings).
+// NavTab is a sub-page of an entry; the pages of an entry with more than one
+// show them as a side list.
 type NavTab struct {
 	ID       string `json:"id"`
 	Href     string `json:"href"`

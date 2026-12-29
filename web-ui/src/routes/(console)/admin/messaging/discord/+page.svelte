@@ -14,10 +14,8 @@
 	import { deleteChannel, endChannel, listChannels, type DiscordChannel } from '#lib/api/discord.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { accessLines } from '#lib/discord/discord.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -151,7 +149,7 @@
 {#if allowed}
 	<div class="page discord-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'messaging', t('server.nav.discord'))}</h1>
+			<h1>{t('server.nav.discord')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button variant="primary" class="add-channel" icon={ICONS.add} onclick={() => (editing = 'new')}
@@ -160,7 +158,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="messaging" />
 		<section class="section" aria-label={t('discord.channels')}>
 			{#if !loading && !loadError && !rows.length}
 				<p class="empty">{t('discord.no_channels')}</p>

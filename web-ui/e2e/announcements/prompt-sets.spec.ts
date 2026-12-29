@@ -44,8 +44,7 @@ function tone(): Buffer {
 }
 
 const sets = (page: Page) => page.getByRole('table', { name: 'Prompt sets' });
-const openList = (page: Page) =>
-	open(page, '/admin/incoming-calls/announcements', /^(Incoming calls|Announcements)$/);
+const openList = (page: Page) => open(page, '/admin/incoming-calls/announcements', 'Announcements');
 
 /** The sheet of the prompt a full queue plays, in the set Evening */
 async function openPrompt(page: Page) {
@@ -151,7 +150,7 @@ test('cancel ends the call that rings', async ({ page }) => {
 });
 
 test('a department speaks with it until it is deleted', async ({ page }) => {
-	await open(page, '/admin/people/departments', /^(People|Departments)$/);
+	await open(page, '/admin/people/departments', 'Departments');
 	const row = page.getByRole('row', { name: /^Support/ });
 	await row.click();
 	await page.getByRole('button', { name: /^Edit/ }).first().click();

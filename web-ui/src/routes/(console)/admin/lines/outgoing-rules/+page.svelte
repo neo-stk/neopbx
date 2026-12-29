@@ -18,10 +18,8 @@
 	import InboundTab from '#lib/callrules/InboundTab.svelte';
 	import OutboundTab from '#lib/callrules/OutboundTab.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, session } from '#lib/state/session.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 
 	const allowed = can('route.view');
@@ -65,9 +63,8 @@
 {:else}
 	<div class="page page-wide call-rules-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'lines', t('server.nav.outgoing_rules'))}</h1>
+			<h1>{t('server.nav.outgoing_rules')}</h1>
 		</div>
-		<EntryTabs area="admin" entry="lines" />
 		<ReadOnlyHint writes={['route.edit']} />
 		<OutboundTab {trunks} {bridges} {departments} />
 		<div id="rules-inbound" class="part">
@@ -80,7 +77,9 @@
 {/if}
 
 <style>
+	/* Less than the gap above: with the end of the section before it in view,
+	   the browser would keep that in place while the tables load */
 	.part {
-		scroll-margin-top: var(--space-6);
+		scroll-margin-top: var(--space-5);
 	}
 </style>

@@ -33,7 +33,7 @@ test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // One after the other: tests change the seeded lines the others list
 test.describe.configure({ mode: 'default' });
 
-const LIST = /^(Lines|Providers)$/;
+const LIST = 'Providers';
 
 /** The list row of a line, by its name */
 const row = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) });
@@ -92,11 +92,11 @@ test.describe('Providers', () => {
 		await expect(row(page, 'Main line')).toBeVisible();
 		const list = await page.getByRole('list', { name: 'Providers' }).boundingBox();
 		const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-		const tabs = await page.locator('nav.page-tabs').boundingBox();
-		expect(list && heading && tabs).toBeTruthy();
+		const head = await page.locator('.page-head').boundingBox();
+		expect(list && heading && head).toBeTruthy();
 		// #881: the rows hung 12 px out of the column on each side
 		expect(Math.abs(list!.x - heading!.x)).toBeLessThanOrEqual(1);
-		expect(Math.abs(list!.x + list!.width - (tabs!.x + tabs!.width))).toBeLessThanOrEqual(1);
+		expect(Math.abs(list!.x + list!.width - (head!.x + head!.width))).toBeLessThanOrEqual(1);
 	});
 
 	test('a list that sits idle does not ask the server again and again', async ({ page }) => {

@@ -140,7 +140,7 @@ test.describe('My voicemail', () => {
 
 test.describe('Mailboxes', () => {
 	test('lists the boxes, adds a shared mailbox with a member and deletes it', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/voicemail', /^(Incoming calls|Shared voicemail)$/);
+		await open(page, '/admin/incoming-calls/voicemail', 'Shared voicemail');
 		await expect(page.getByRole('row', { name: /^690 Support mailbox/ })).toContainText('Shared mailbox');
 		await expect(page.getByRole('row', { name: /^200 Clara Fernhill/ })).not.toContainText('mailbox');
 		await expectNoAxeViolations(page);
@@ -162,7 +162,7 @@ test.describe('Mailboxes', () => {
 	});
 
 	test('the settings tab saves how long messages stay', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/voicemail?tab=settings', /^(Incoming calls|Shared voicemail)$/);
+		await open(page, '/admin/incoming-calls/voicemail?tab=settings', 'Shared voicemail');
 		const field = page.getByRole('spinbutton', { name: 'Keep messages for days' });
 		await expect(field).toHaveValue('365');
 		await field.fill('90');

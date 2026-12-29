@@ -24,7 +24,7 @@ function faxSwitch(page: Page, name: string | RegExp): { box: Locator; lines: Lo
 }
 
 async function openNumber(page: Page, number: string) {
-	await open(page, '/admin/incoming-calls', 'Incoming calls');
+	await open(page, '/admin/incoming-calls', 'Numbers');
 	await page.getByRole('link', { name: new RegExp(`^${number.replaceAll('+', '\\+')}`) }).click();
 	await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
 }
@@ -76,7 +76,7 @@ test.describe('taking faxes as the owner', () => {
 	});
 
 	test('the number list marks the numbers that take faxes and turns it on from the row', async ({ page }) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		const main = page.getByRole('listitem').filter({ hasText: '+49 30 23125 000' });
 		await expect(main.getByText('Takes faxes')).toHaveCount(1);
 		const row = page.getByRole('listitem').filter({ hasText: '+49 30 23125 007' });
@@ -101,7 +101,7 @@ test.describe('taking faxes as the owner', () => {
 	});
 
 	test("a line's calls for numbers not entered take faxes with one switch", async ({ page }) => {
-		await open(page, '/admin/lines', 'Lines');
+		await open(page, '/admin/lines', 'Providers');
 		await page.getByRole('link', { name: 'Fernhill backup line' }).first().click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Fernhill backup line' })).toBeVisible();
 		const name = 'Calls for numbers not entered here also take faxes';
@@ -167,11 +167,11 @@ test.describe('taking faxes as the owner', () => {
 	});
 
 	test('fax has one entry: Supervisor, Calls, Faxes, and the old address leads there', async ({ page }) => {
-		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await open(page, '/admin/incoming-calls', 'Numbers');
 		await expect(page.getByRole('link', { name: 'Fax numbers' })).toHaveCount(0);
 		await page.goto(`${UI}/admin/incoming-calls/fax`);
 		await expect(page).toHaveURL(/\/supervisor\/calls\/faxes\?tab=boxes$/);
-		// One row of tabs, the entry's: Call log, Faxes, Fax boxes (#1548)
+		// One side list, the entry's: Call log, Faxes, Fax boxes (#1548)
 		const tabs = page.getByRole('navigation', { name: 'Calls' });
 		await expect(tabs.getByRole('link', { name: 'Fax boxes' })).toHaveAttribute('aria-current', 'page');
 		await expect(tabs.getByRole('link', { name: 'Faxes', exact: true })).toBeVisible();
@@ -190,7 +190,7 @@ test.describe('the fax entry for a receptionist', () => {
 	test.use({ role: 'receptionist' });
 
 	test('reads the faxes of the boxes in reach and cannot change boxes', async ({ page }) => {
-		await open(page, '/supervisor/calls/faxes?tab=boxes', /^(Calls|Faxes)$/);
+		await open(page, '/supervisor/calls/faxes?tab=boxes', 'Fax boxes');
 		await expect(page.getByRole('rowheader', { name: 'Office fax' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Add a box' })).toHaveCount(0);
 		// A colleague's own box is theirs alone (P107)

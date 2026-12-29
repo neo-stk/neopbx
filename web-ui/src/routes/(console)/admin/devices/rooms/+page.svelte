@@ -20,9 +20,7 @@
   what is free.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -56,7 +54,7 @@
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -387,7 +385,7 @@
 {:else}
 	<div class="page page-wide extensions-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'devices', t('server.nav.rooms_and_doors'))}</h1>
+			<h1>{t('server.nav.rooms_and_doors')}</h1>
 			<div class="page-actions">
 				{#if canEdit}
 					<Button
@@ -421,7 +419,6 @@
 				</MenuButton>
 			</div>
 		</div>
-		<EntryTabs area="admin" entry="devices" />
 		<ReadOnlyHint writes={['extension.edit', 'extension.delete']} />
 
 		<section class="section" aria-labelledby="extensions-list-title">

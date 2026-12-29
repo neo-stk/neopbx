@@ -8,8 +8,6 @@
   first.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -21,7 +19,7 @@
 	import { STRATEGY_KEY, countersLine, liveLines, type Line } from '#lib/queues/queues.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { poll } from '#lib/state/live.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -200,7 +198,7 @@
 {:else}
 	<div class="page page-wide queues-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.queues'))}</h1>
+			<h1>{t('server.nav.queues')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button
@@ -212,7 +210,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 
 		<section class="section" aria-labelledby="queues-title">
 			<h2 id="queues-title" class="sr-only">{t('server.nav.queues')}</h2>

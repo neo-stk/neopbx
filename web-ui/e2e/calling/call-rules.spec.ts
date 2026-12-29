@@ -45,7 +45,7 @@ test.describe('Outbound rules', () => {
 	test.afterEach(async ({ baseURL }) => seededOrder(baseURL!));
 
 	test('shows the rules in the order they are tried, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 		expect(await ruleOrder(page)).toEqual(SEEDED);
 		const mobile = page.getByRole('listitem', { name: 'Rule 2: Mobile numbers' });
 		// As a readable line: which numbers, and the lines in the order they are
@@ -60,7 +60,7 @@ test.describe('Outbound rules', () => {
 	test('the move buttons change the order on the server, and the focus stays on the rule', async ({
 		page
 	}) => {
-		await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 		const sent = nextRequest(page, 'PUT', /^\/api\/outbound-rules\/order$/);
 		await page.getByRole('button', { name: 'Move Mobile numbers up' }).click();
 		expect((bodyOf(await sent).ids as string[]).length).toBe(3);
@@ -75,7 +75,7 @@ test.describe('Outbound rules', () => {
 	});
 
 	test('dragging a rule onto another puts it there', async ({ page }) => {
-		await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 		const everyone = page.getByRole('listitem', { name: 'Rule 3: Everyone else' });
 		const sales = page.getByRole('listitem', { name: 'Rule 1: Sales calls' });
 		await everyone.dragTo(sales);
@@ -91,7 +91,7 @@ test.describe('Outbound rules', () => {
 		const api = await ownerApi(baseURL!);
 		await removeRules(api, name);
 		try {
-			await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+			await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 			await page.getByRole('button', { name: 'Add outbound rule' }).click();
 			const sheet = dialog(page, 'Add outbound rule');
 			await sheet.getByLabel(/^Name/).fill(name);
@@ -149,7 +149,7 @@ test.describe('Outbound rules', () => {
 			});
 		}
 		try {
-			await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+			await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 			await page.getByRole('button', { name: 'Add outbound rule' }).click();
 			const sheet = dialog(page, 'Add outbound rule');
 			await sheet.getByLabel(/^Name/).fill(name);
@@ -203,7 +203,7 @@ test.describe('Outbound rules', () => {
 			trunk_ids: [line]
 		});
 		try {
-			await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+			await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 			await page.getByRole('button', { name: `Actions for ${name}` }).click();
 			await page.getByRole('menuitem', { name: 'Edit' }).click();
 			const sheet = dialog(page, `Edit ${name}`);
@@ -229,7 +229,7 @@ test.describe('Outbound rules', () => {
 test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 	test('an inbound rule sends callers of a pattern to an extension', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
-		await open(page, '/admin/lines/outgoing-rules?tab=inbound', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules?tab=inbound', 'Outgoing rules');
 		const inbound = page.getByRole('table', { name: 'Inbound rules' });
 		await expect(inbound.getByRole('row', { name: /Callers without a number/ })).toBeVisible();
 		await expectNoAxeViolations(page);
@@ -253,7 +253,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 	test('an old link to a tab of Call rules lands at its section', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 600 });
 		for (const tab of ['blocked', 'inbound']) {
-			await open(page, `/call-rules?tab=${tab}`, /^(Lines|Outgoing rules)$/);
+			await open(page, `/call-rules?tab=${tab}`, 'Outgoing rules');
 			await expect(page).toHaveURL(new RegExp(`/admin/lines/outgoing-rules\\?tab=${tab}$`));
 			// The section starts at the top of the window, not below the rules
 			await expect
@@ -264,7 +264,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 
 	test('blocks a number pattern and unblocks it after asking', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
-		await open(page, '/admin/lines/outgoing-rules?tab=blocked', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules?tab=blocked', 'Outgoing rules');
 		const blocked = page.getByRole('table', { name: 'Blocked numbers' });
 		await expect(blocked.getByRole('row', { name: /Callers without a number/ })).toContainText('Sales');
 		await expect(page.getByRole('row', { name: /\+49900/ })).toBeVisible();
@@ -302,7 +302,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await drop();
 		try {
 			await write(api, 'POST', '/api/refused-ranges', { prefix, note: 'Test range' });
-			await open(page, '/admin/lines/outgoing-rules?tab=blocked', /^(Lines|Outgoing rules)$/);
+			await open(page, '/admin/lines/outgoing-rules?tab=blocked', 'Outgoing rules');
 			await page.getByRole('button', { name: 'Allow a number' }).click();
 			const d = dialog(page, 'Allow a number');
 			await d.getByLabel(/^Number/).fill('+4930*');
@@ -341,7 +341,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		};
 		await drop();
 		try {
-			await open(page, '/admin/lines/outgoing-rules?tab=blocked', /^(Lines|Outgoing rules)$/);
+			await open(page, '/admin/lines/outgoing-rules?tab=blocked', 'Outgoing rules');
 			await page.getByRole('button', { name: 'Refuse a range' }).click();
 			const d = dialog(page, 'Refuse a range');
 			await d.getByLabel(/^Numbers starting with/).fill('030');
@@ -373,7 +373,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 	test('the emergency tab names the numbers, warns that the emergency trunk is off, and tries 112', async ({
 		page
 	}) => {
-		await open(page, '/admin/lines/emergency', /^(Lines|Emergency)$/);
+		await open(page, '/admin/lines/emergency', 'Emergency');
 		await expect(page.getByText('110 and 112')).toBeVisible();
 		await expect(page.getByText('Germany')).toBeVisible();
 		// What an emergency call does, from the engine's own decision: the
@@ -470,7 +470,7 @@ test.describe('Call rules for a department role', () => {
 	test.use({ role: 'manager' });
 
 	test('a manager sees the server rules but moves none of them', async ({ page }) => {
-		await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 		expect(await ruleOrder(page)).toContain('Everyone else');
 		await expect(page.getByRole('button', { name: 'Move Everyone else up' })).toHaveCount(0);
 		await expectNoAxeViolations(page);
@@ -481,7 +481,7 @@ test.describe('Call rules for the group admin of Sales', () => {
 	test.use({ role: 'group_admin' });
 
 	test('offers no move that would shift a server rule (#379)', async ({ page }) => {
-		await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+		await open(page, '/admin/lines/outgoing-rules', 'Outgoing rules');
 		expect((await ruleOrder(page)).slice(0, 2)).toEqual(['Sales calls', 'Mobile numbers']);
 		// Sales calls is the department's own rule; moving it down would move the server's Mobile numbers up
 		await expect(page.getByRole('button', { name: 'Move Sales calls down' })).toBeDisabled();

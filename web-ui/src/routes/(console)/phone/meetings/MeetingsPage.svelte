@@ -30,9 +30,7 @@
 	import { appPath, link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { can, session } from '#lib/state/session.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -51,8 +49,6 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import MeetingSheet from './MeetingSheet.svelte';
-
-	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	type View = 'upcoming' | 'mine' | 'department';
 
@@ -288,11 +284,7 @@
 
 <div class="page page-wide meetings-page">
 	<div class="page-head">
-		<h1>
-			{area && entry
-				? entryTitle(session.nav, area, entry, t('server.nav.meetings'))
-				: t('server.nav.meetings')}
-		</h1>
+		<h1>{t('server.nav.meetings')}</h1>
 		<div class="page-actions">
 			<Button
 				class="new-meeting"
@@ -302,7 +294,6 @@
 			>
 		</div>
 	</div>
-	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
 	{#if status && !status.on}
 		<Notice tone="info" message={t('meetings.off_notice')} />

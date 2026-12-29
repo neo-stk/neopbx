@@ -37,14 +37,14 @@ function wav(): Buffer {
 }
 
 async function openMain(page: import('@playwright/test').Page) {
-	await open(page, '/admin/incoming-calls/menus', /^(Incoming calls|Menus)$/);
+	await open(page, '/admin/incoming-calls/menus', 'Menus');
 	await page.getByRole('row', { name: /Main menu/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Main menu' })).toBeVisible();
 }
 
 test.describe('IVR menus as the owner', () => {
 	test('lists the seeded menus by number, and axe finds nothing', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/menus', /^(Incoming calls|Menus)$/);
+		await open(page, '/admin/incoming-calls/menus', 'Menus');
 		await expect(page.getByRole('row', { name: /800.*Main menu/ })).toContainText('5 keys');
 		await expect(page.getByRole('row', { name: /801.*Support menu/ })).toBeVisible();
 		await expect(page.getByRole('row', { name: /802.*After hours/ })).toBeVisible();
@@ -173,7 +173,7 @@ test.describe('IVR menus as the owner', () => {
 	});
 
 	test('a new menu takes a free number and is deleted again', async ({ page }) => {
-		await open(page, '/admin/incoming-calls/menus', /^(Incoming calls|Menus)$/);
+		await open(page, '/admin/incoming-calls/menus', 'Menus');
 		await page.getByRole('button', { name: 'Add menu' }).click();
 		const sheet = dialog(page, 'Add an IVR menu');
 		await sheet.getByRole('textbox', { name: 'Name' }).fill('Night line');
@@ -183,7 +183,7 @@ test.describe('IVR menus as the owner', () => {
 		await expect(page.getByText(/Callers who dial 810/)).toBeVisible();
 		await page.getByRole('button', { name: 'Delete…' }).click();
 		await confirm(page, 'Delete the menu?', 'Delete menu');
-		await expect(page.getByRole('heading', { level: 1, name: /^(Incoming calls|Menus)$/ })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible();
 		await expect(page.getByRole('row', { name: /Night line/ })).toHaveCount(0);
 	});
 });

@@ -143,7 +143,7 @@
 	const columns = $derived<Column<Bridge>[]>([
 		{ id: 'name', label: t('bridges.name'), cell: nameCell, primary: true, minWidth: '12rem' },
 		{ id: 'other', label: t('bridges.other_side'), cell: otherCell },
-		{ id: 'prefix', label: t('bridges.prefix'), cell: prefixCell, class: 'col-nowrap' },
+		{ id: 'prefix', label: t('bridges.prefix'), cell: prefixCell },
 		{ id: 'state', label: t('bridges.state'), cell: stateCell, class: 'col-nowrap' },
 		{
 			id: 'actions',

@@ -32,7 +32,7 @@ test.describe('Recordings', () => {
 	test('redirects /supervisor/calls/recordings to recorded calls and lists the seeded recordings; axe finds nothing', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await expect(page).toHaveURL(/\/supervisor\/calls\?recorded=1$/);
 		await expect(page.getByText('5 calls', { exact: true })).toBeVisible();
 		const hotline = page.locator('.list-rows a.list-row', { hasText: 'Caller from Berlin' });
@@ -48,7 +48,7 @@ test.describe('Recordings', () => {
 	test('filters recorded calls by direction and searches by number, kept in the address', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await expect(page).toHaveURL(/recorded=1/);
 		await page.getByRole('button', { name: /^Filters/ }).click();
 		await page.getByRole('combobox', { name: 'Direction' }).selectOption('outbound');
@@ -67,7 +67,7 @@ test.describe('Recordings', () => {
 	test('opens a stereo recording on Call detail with its player, speed toggle, paused span and download', async ({
 		page
 	}) => {
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await page.locator('.list-rows a.list-row', { hasText: 'Spreeblick GmbH' }).click();
 		await expect(page).toHaveURL(/\/supervisor\/calls\/seed0102$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Spreeblick GmbH' })).toBeVisible();
@@ -107,7 +107,7 @@ test.describe('Recordings', () => {
 	});
 
 	test('deletes the failed recording from Call detail after asking', async ({ page }) => {
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await page.locator('.list-rows a.list-row', { hasText: '+49 30 23125 995' }).click();
 		await expect(page).toHaveURL(/\/supervisor\/calls\/seed0105$/);
 		await expect(page.getByText('Failed', { exact: true })).toBeVisible();
@@ -116,7 +116,7 @@ test.describe('Recordings', () => {
 		await confirm(page, 'Delete this recording?', 'Delete');
 		await sent;
 		await expectToast(page, 'The recording is deleted.');
-		await open(page, '/supervisor/calls?recorded=1', 'Calls');
+		await open(page, '/supervisor/calls?recorded=1', 'Call log');
 		await expect(page.getByText('4 calls', { exact: true })).toBeVisible();
 	});
 });
@@ -293,7 +293,7 @@ test.describe('as a manager of Support', () => {
 		await expect(page.getByRole('button', { name: 'Actions for Emergency calls' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Actions for Support hotline' })).toBeVisible();
 		await expect(page.getByRole('row', { name: /Sales on demand/ })).toHaveCount(0);
-		await open(page, '/supervisor/calls/recordings', 'Calls');
+		await open(page, '/supervisor/calls/recordings', 'Call log');
 		await expect(page).toHaveURL(/recorded=1/);
 		await expect(page.locator('.list-rows a.list-row', { hasText: 'Mira Novak' }).first()).toBeVisible();
 		await expect(page.locator('.list-rows a.list-row', { hasText: 'Tobias Lang' })).toHaveCount(0);

@@ -6,8 +6,6 @@
   from a base role. The side column says what each built-in role is for.
 -->
 <script lang="ts">
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
@@ -17,7 +15,7 @@
 	import { ROLE_ABOUT_KEY } from '#lib/people/labels.ts';
 	import { sortRoles } from '#lib/people/people.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
@@ -84,7 +82,7 @@
 {:else}
 	<div class="page page-wide roles-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'people', t('server.nav.roles'))}</h1>
+			<h1>{t('server.nav.roles')}</h1>
 			{#if canEdit}
 				<div class="page-actions">
 					<Button class="add-role" variant="primary" icon={ICONS.add} onclick={() => (creating = true)}
@@ -93,7 +91,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="people" />
 		<ReadOnlyHint writes={['role.edit']} />
 
 		<section class="section" aria-labelledby="roles-title">

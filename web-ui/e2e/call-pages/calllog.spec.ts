@@ -21,12 +21,12 @@ const callRows = (page: Page) => main(page).locator('.list-rows a.list-row');
 test('the call log filters by chips, advanced filters and search, and opens a call detail page', async ({
 	page
 }) => {
-	await open(page, '/supervisor/calls', 'Calls');
+	await open(page, '/supervisor/calls', 'Call log');
 	await expect(callRows(page).first()).toBeVisible();
 	// The count shows only while a filter narrows the list; the pages say how many there are
 	await expect(main(page).getByText(/^\d+ calls$/)).toHaveCount(0);
-	// Call log, Faxes and Fax boxes are the tabs under Supervisor > Calls
-	const tabs = page.getByRole('navigation', { name: /Section|Calls/ }).or(page.locator('.entry-tabs'));
+	// Call log, Faxes and Fax boxes are the side list of Supervisor > Calls
+	const tabs = page.getByRole('navigation', { name: 'Calls', exact: true });
 	await expect(tabs.getByRole('link', { name: 'Call log' })).toBeVisible();
 	await expect(tabs.getByRole('link', { name: 'Faxes', exact: true })).toBeVisible();
 	await expect(tabs.getByRole('link', { name: 'Fax boxes' })).toBeVisible();
@@ -83,7 +83,7 @@ test('the call log filters by chips, advanced filters and search, and opens a ca
 	await expect(page).toHaveURL(/\/supervisor\/calls$/);
 
 	// Clear filters returns to unfiltered list
-	await open(page, '/supervisor/calls?direction=inbound&outcome=answered', 'Calls');
+	await open(page, '/supervisor/calls?direction=inbound&outcome=answered', 'Call log');
 	await page.getByRole('button', { name: 'Clear filters' }).first().click();
 	await expect(page).toHaveURL(/\/supervisor\/calls$/);
 });
@@ -92,13 +92,13 @@ test("a web caller's call shows the Call quality strip and worst 10 seconds", as
 	// Extension 302 calls only from its web caller; the seed put quality
 	// summaries on the newest web caller legs (cmd/devseed, step call-quality),
 	// the newest one fair for packet loss.
-	await open(page, '/supervisor/calls', 'Calls');
+	await open(page, '/supervisor/calls', 'Call log');
 	const filters = (await (await page.request.get('/api/calls/filters')).json()) as {
 		data: { extensions: { id: string; number: string }[] };
 	};
 	const ext = filters.data.extensions.find((x) => x.number === '302');
 	expect(ext, 'extension 302 of the seed').toBeTruthy();
-	await open(page, `/supervisor/calls?extension=${ext!.id}&outcome=answered`, 'Calls');
+	await open(page, `/supervisor/calls?extension=${ext!.id}&outcome=answered`, 'Call log');
 	await callRows(page).first().click();
 	await expect(page).toHaveURL(/\/supervisor\/calls\/[^/?]+$/);
 	await expect(main(page).getByRole('heading', { name: 'Call quality' })).toBeVisible();
@@ -123,17 +123,17 @@ test('a call says why it went where it went', async ({ page }) => {
 });
 
 test('a number finds its calls and a day without calls says so', async ({ page }) => {
-	await open(page, '/supervisor/calls?number=23125991', 'Calls');
+	await open(page, '/supervisor/calls?number=23125991', 'Call log');
 	await expect(callRows(page)).toHaveCount(1);
 	await expect(callRows(page).first()).toContainText('+49 30 23125 991');
-	await open(page, '/supervisor/calls?q=%2B49+30+23125+991', 'Calls');
+	await open(page, '/supervisor/calls?q=%2B49+30+23125+991', 'Call log');
 	await expect(callRows(page)).toHaveCount(1);
-	await open(page, '/supervisor/calls?from=2020-01-01&to=2020-01-01', 'Calls');
+	await open(page, '/supervisor/calls?from=2020-01-01&to=2020-01-01', 'Call log');
 	await expect(main(page).getByText('No calls match these filters.')).toBeVisible();
 });
 
 test('the export writes the filtered calls into a CSV file and says how many', async ({ page }) => {
-	await open(page, '/supervisor/calls?direction=outbound', 'Calls');
+	await open(page, '/supervisor/calls?direction=outbound', 'Call log');
 	await expect(callRows(page).first()).toBeVisible();
 	const download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export CSV' }).click();
@@ -151,7 +151,7 @@ test('the export writes the filtered calls into a CSV file and says how many', a
 
 test('idle Calls and Call detail pages do not poll the server', async ({ page }) => {
 	await page.clock.install();
-	await open(page, '/supervisor/calls', 'Calls');
+	await open(page, '/supervisor/calls', 'Call log');
 	await expect(callRows(page).first()).toBeVisible();
 	await page.waitForTimeout(500);
 
@@ -208,7 +208,7 @@ async function checkResponsiveAxeAndOverflow(page: Page, path: string, heading: 
 
 test('Calls list passes axe with no horizontal overflow in light, dark and phone views', async ({ page }) => {
 	test.slow();
-	await checkResponsiveAxeAndOverflow(page, '/supervisor/calls', 'Calls');
+	await checkResponsiveAxeAndOverflow(page, '/supervisor/calls', 'Call log');
 });
 
 test('Call detail passes axe with no horizontal overflow in light, dark and phone views', async ({

@@ -28,11 +28,9 @@
 	import PathLine from '#lib/incoming/PathLine.svelte';
 	import { relevantEvent } from '#lib/incoming/live.ts';
 	import { link } from '#lib/nav.ts';
-	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { entryTitle } from '#lib/shell/nav-model.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { numberViewFromParams, numberViewSearch, type NumberView } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -186,7 +184,7 @@
 {:else}
 	<div class="page page-wide numbers-page">
 		<div class="page-head">
-			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.numbers'))}</h1>
+			<h1>{t('server.nav.numbers')}</h1>
 			{#if canEdit && trunks.length}
 				<div class="page-actions">
 					<Button class="add-number" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
@@ -203,7 +201,6 @@
 				</div>
 			{/if}
 		</div>
-		<EntryTabs area="admin" entry="incoming-calls" />
 		<ReadOnlyHint writes={['number.edit']} />
 
 		<section class="section" aria-labelledby="numbers-title">
