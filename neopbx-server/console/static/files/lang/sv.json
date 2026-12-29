@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Logga in via din identitetsleverantör igen.",
     "session_signed_out": "Du loggades ut. Logga in igen.",
     "setting_out_of_range": "En inställning ligger utanför det tillåtna intervallet.",
-    "setup_code_wrong": "Installationskoden är fel. Den visas på den virtuella maskinens konsolskärm.",
+    "setup_code_wrong": "Installationskoden är fel.",
     "setup_done": "Den här servern är redan inställd. Logga in i stället.",
     "setup_not_required": "Den här appen är redan konfigurerad.",
     "show_name_invalid": "Välj av, före eller efter för namnet på telefoner som ringer.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Installationskod",
-    "code_hint": "Visas på den virtuella maskinens konsolskärm, under adressen.",
+    "code_hint": "På den virtuella maskinens skärm eller i en fil på servern: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (utan Docker).",
     "company": "Företagsnamn",
     "company_hint": "Blir namnet på den första avdelningen. Du kan byta namn och lägga till avdelningar senare.",
     "done_text": "Någon har redan ställt in den här servern. Logga in med ditt konto.",

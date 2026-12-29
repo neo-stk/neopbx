@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Melde dich wieder über deinen Identitätsanbieter an.",
     "session_signed_out": "Du wurdest abgemeldet. Melde dich erneut an.",
     "setting_out_of_range": "Eine Einstellung liegt außerhalb ihres erlaubten Bereichs.",
-    "setup_code_wrong": "Der Einrichtungscode stimmt nicht. Er steht auf dem Konsolenbildschirm der virtuellen Maschine.",
+    "setup_code_wrong": "Der Einrichtungscode stimmt nicht.",
     "setup_done": "Dieser Server ist schon eingerichtet. Melde dich stattdessen an.",
     "setup_not_required": "Diese App ist schon eingerichtet.",
     "show_name_invalid": "Wähle für den Namen auf klingelnden Telefonen aus, davor oder danach.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Einrichtungscode",
-    "code_hint": "Steht auf dem Konsolenbildschirm der virtuellen Maschine, unter der Adresse.",
+    "code_hint": "Auf dem Bildschirm der virtuellen Maschine oder in einer Datei auf dem Server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (ohne Docker).",
     "company": "Name der Firma",
     "company_hint": "Wird der Name der ersten Abteilung. Du kannst sie später umbenennen und weitere Abteilungen anlegen.",
     "done_text": "Jemand hat diesen Server schon eingerichtet. Melde dich mit deinem Konto an.",

@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Jelentkezz be újra az identitásszolgáltatódon keresztül.",
     "session_signed_out": "Kijelentkeztettünk. Jelentkezz be újra.",
     "setting_out_of_range": "Az egyik beállítás értéke kívül esik a megengedett tartományon.",
-    "setup_code_wrong": "A beállítási kód hibás. A virtuális gép konzolképernyőjén látható.",
+    "setup_code_wrong": "A beállítási kód hibás.",
     "setup_done": "Ez a szerver már be van állítva. Inkább jelentkezz be.",
     "setup_not_required": "Ez az alkalmazás már be van állítva.",
     "show_name_invalid": "Válassz: ki, előtte vagy utána a név helyéhez a csörgő telefonokon.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Beállítási kód",
-    "code_hint": "A virtuális gép konzolképernyőjén látható, a cím alatt.",
+    "code_hint": "A virtuális gép képernyőjén, vagy egy fájlban a szerveren: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (Docker nélkül).",
     "company": "Cégnév",
     "company_hint": "Ez lesz az első részleg neve. Később átnevezheted, és további részlegeket adhatsz hozzá.",
     "done_text": "Valaki már beállította ezt a szervert. Jelentkezz be a fiókoddal.",

@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Reconnecte-toi avec ton fournisseur d'identité.",
     "session_signed_out": "Vous avez été déconnecté. Reconnectez-vous.",
     "setting_out_of_range": "La valeur d’un paramètre est hors des limites autorisées.",
-    "setup_code_wrong": "Le code de configuration est incorrect. Il s'affiche sur l'écran de console de la machine virtuelle.",
+    "setup_code_wrong": "Le code de configuration est incorrect.",
     "setup_done": "Ce serveur est déjà configuré. Connectez-vous plutôt.",
     "setup_not_required": "Cette application est déjà configurée.",
     "show_name_invalid": "Choisissez désactivé, avant ou après pour le nom sur les téléphones qui sonnent.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Code de configuration",
-    "code_hint": "Affiché sur l'écran de console de la machine virtuelle, sous l'adresse.",
+    "code_hint": "Sur l’écran de la machine virtuelle, ou dans un fichier sur le serveur : /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (sans Docker).",
     "company": "Nom de l'entreprise",
     "company_hint": "Devient le nom du premier service. Vous pourrez le renommer et ajouter des services plus tard.",
     "done_text": "Quelqu'un a déjà configuré ce serveur. Connectez-vous avec votre compte.",

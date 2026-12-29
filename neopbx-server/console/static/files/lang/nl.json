@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Meld je opnieuw aan via je identiteitsprovider.",
     "session_signed_out": "Je bent uitgelogd. Log opnieuw in.",
     "setting_out_of_range": "Een instelling valt buiten het toegestane bereik.",
-    "setup_code_wrong": "De installatiecode klopt niet. Je vindt hem op het consolescherm van de virtuele machine.",
+    "setup_code_wrong": "De installatiecode klopt niet.",
     "setup_done": "Deze server is al ingesteld. Log in plaats daarvan in.",
     "setup_not_required": "Deze app is al ingesteld.",
     "show_name_invalid": "Kies uit, ervoor of erna voor de naam op rinkelende telefoons.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Installatiecode",
-    "code_hint": "Staat op het consolescherm van de virtuele machine, onder het adres.",
+    "code_hint": "Op het scherm van de virtuele machine of in een bestand op de server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (zonder Docker).",
     "company": "Bedrijfsnaam",
     "company_hint": "Wordt de naam van de eerste afdeling. Je kunt die later hernoemen en afdelingen toevoegen.",
     "done_text": "Iemand heeft deze server al ingesteld. Log in met je account.",

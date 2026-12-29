@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Autentifică-te din nou prin furnizorul de identitate.",
     "session_signed_out": "Ai fost deconectat. Conectează-te din nou.",
     "setting_out_of_range": "Valoarea unei setări este în afara intervalului permis.",
-    "setup_code_wrong": "Codul de configurare este greșit. Îl găsești pe ecranul consolei mașinii virtuale.",
+    "setup_code_wrong": "Codul de configurare este greșit.",
     "setup_done": "Acest server este deja configurat. Conectează-te.",
     "setup_not_required": "Această aplicație este deja configurată.",
     "show_name_invalid": "Alege dezactivat, înainte sau după pentru numele de pe telefoanele care sună.",
@@ -12292,7 +12292,7 @@
   },
   "setup": {
     "code": "Cod de configurare",
-    "code_hint": "Apare pe ecranul consolei mașinii virtuale, sub adresă.",
+    "code_hint": "Pe ecranul mașinii virtuale sau într-un fișier de pe server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (fără Docker).",
     "company": "Numele firmei",
     "company_hint": "Devine numele primului departament. Îl poți redenumi și poți adăuga departamente mai târziu.",
     "done_text": "Cineva a configurat deja acest server. Conectează-te cu contul tău.",

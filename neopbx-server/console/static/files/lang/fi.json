@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Kirjaudu uudelleen identiteetin tarjoajasi kautta.",
     "session_signed_out": "Sinut kirjattiin ulos. Kirjaudu uudelleen.",
     "setting_out_of_range": "Asetuksen arvo on sallitun vaihteluvälin ulkopuolella.",
-    "setup_code_wrong": "Asetuskoodi on väärä. Se näkyy virtuaalikoneen konsolinäytöllä.",
+    "setup_code_wrong": "Asetuskoodi on väärä.",
     "setup_done": "Tämä palvelin on jo otettu käyttöön. Kirjaudu sen sijaan.",
     "setup_not_required": "Tämä sovellus on jo otettu käyttöön.",
     "show_name_invalid": "Valitse pois, ennen tai jälkeen nimelle soivissa puhelimissa.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Asetuskoodi",
-    "code_hint": "Näkyy virtuaalikoneen konsolinäytöllä osoitteen alla.",
+    "code_hint": "Virtuaalikoneen näytöllä tai tiedostossa palvelimella: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (ilman Dockeria).",
     "company": "Yrityksen nimi",
     "company_hint": "Tulee ensimmäisen osaston nimeksi. Voit nimetä sen uudelleen ja lisätä osastoja myöhemmin.",
     "done_text": "Joku on jo ottanut tämän palvelimen käyttöön. Kirjaudu tililläsi.",

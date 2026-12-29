@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "ID プロバイダーでもう一度サインインしてください。",
     "session_signed_out": "サインアウトしました。もう一度サインインしてください。",
     "setting_out_of_range": "許容範囲外の設定値があります。",
-    "setup_code_wrong": "セットアップコードが違います。仮想マシンのコンソール画面に表示されています。",
+    "setup_code_wrong": "セットアップコードが違います。",
     "setup_done": "このサーバーはすでにセットアップされています。サインインしてください。",
     "setup_not_required": "このアプリはすでに設定済みです。",
     "show_name_invalid": "鳴っている電話での名前の表示は、オフ、前、後のいずれかを選んでください。",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "セットアップコード",
-    "code_hint": "仮想マシンのコンソール画面で、アドレスの下に表示されます。",
+    "code_hint": "仮想マシンの画面、またはサーバー上のファイル: /opt/neopbx/data/neopbx/setup-code（Docker）、/etc/neopbx/setup-code（Docker なし）。",
     "company": "会社名",
     "company_hint": "最初の部署の名前になります。名前の変更や部署の追加は後からできます。",
     "done_text": "誰かがすでにこのサーバーをセットアップしました。ご自分のアカウントでサインインしてください。",
