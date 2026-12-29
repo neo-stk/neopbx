@@ -158,8 +158,8 @@ test.describe('The channels', () => {
 		await edit.getByLabel('PIN', { exact: true }).fill('4827');
 		// Any other place, the seeded channel too, but not the channel itself
 		const goes = edit.getByLabel('The call goes to').getByRole('option');
-		await expect(goes.filter({ hasText: '850' })).toHaveCount(1);
-		await expect(goes.filter({ hasText: '858' })).toHaveCount(0);
+		await expect(goes.filter({ hasText: 'Support voice chat' })).toHaveCount(1);
+		await expect(goes.filter({ hasText: 'Lounge by phone' })).toHaveCount(0);
 		await edit.getByLabel('The call goes to').selectOption({ label: 'Queue 700, Support line' });
 		await edit.getByLabel('Seconds a caller waits alone').fill('60');
 		await edit.getByText('What the caller hears').click();

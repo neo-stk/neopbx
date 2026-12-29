@@ -518,7 +518,7 @@ test.describe('call flows as the owner', () => {
 	});
 
 	test('on a phone a way deep in the list and where it goes on both have room', async ({ page }) => {
-		await newFlow(page, 'E2E deep', '879', /^An empty flow/);
+		await newFlow(page, 'E2E deep', '859', /^An empty flow/);
 		const deep = 4;
 		const label = 'Customers with a service contract who called before';
 		const question = (i: number) => ({
