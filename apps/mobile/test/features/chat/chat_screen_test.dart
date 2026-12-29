@@ -341,6 +341,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Updated shift plan');
     await tester.pump();
+
+    // An edit the server does not take keeps its text and says so, once "Copied" is gone.
+    await tester.pump(const Duration(seconds: 3));
+    repo.failEdit = const ApiException(ApiFailure.network);
+    await tester.tap(find.bySemanticsLabel('Save'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, 'Updated shift plan');
+    expect(find.text('That did not work. Try again.'), findsOneWidget);
+    repo.failEdit = null;
+
     await tester.tap(find.bySemanticsLabel('Save'));
     await tester.pumpAndSettle();
 

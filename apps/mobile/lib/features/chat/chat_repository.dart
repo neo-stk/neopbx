@@ -1087,6 +1087,7 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failList;
   ApiException? failMessages;
   ApiException? failSend;
+  ApiException? failEdit;
   ApiException? failUpload;
   Duration delay;
 
@@ -1539,6 +1540,7 @@ class FakeChatRepository implements ChatRepository {
   @override
   Future<ChatMessage> editMessage(String messageId, String body) async {
     await _pause();
+    if (failEdit != null) throw failEdit!;
     for (final entry in _messages.entries) {
       final idx = entry.value.indexWhere((m) => m.id == messageId);
       if (idx < 0) continue;

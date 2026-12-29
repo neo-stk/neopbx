@@ -1555,20 +1555,17 @@ class ChatThreadController extends Notifier<ChatThreadState> {
   }
 
   /// Sends a new message (or saves an edit when [ChatThreadState.editing] is set).
-  Future<void> submitText(String rawText) async {
+  /// False when the edit was not saved: its text stays with the person.
+  Future<bool> submitText(String rawText) async {
     final text = rawText.trim();
     final editing = state.editing;
-    if (editing != null) {
-      if (text.isEmpty) return;
-      await saveEdit(editing.id, text);
-      return;
-    }
+    if (editing != null) return text.isNotEmpty && await saveEdit(editing.id, text);
 
     final uploaded = [
       for (final u in state.pendingUploads)
         if (u.status == AttachmentUploadStatus.uploaded && u.uploaded != null) u.uploaded!,
     ];
-    if (text.isEmpty && uploaded.isEmpty) return;
+    if (text.isEmpty && uploaded.isEmpty) return false;
 
     final reply = state.replyTo;
     final replyRef = reply == null
@@ -1586,6 +1583,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     await ref
         .read(chatControllerProvider.notifier)
         .enqueueMessage(conversationId: conversationId, body: text, replyTo: replyRef, attachments: uploaded);
+    return true;
   }
 
   void startReply(ChatMessage message) => state = state.copyWith(replyTo: message, clearEditing: true);
@@ -1596,17 +1594,22 @@ class ChatThreadController extends Notifier<ChatThreadState> {
 
   void clearEdit() => state = state.copyWith(clearEditing: true);
 
-  Future<void> saveEdit(String messageId, String body) async {
+  Future<bool> saveEdit(String messageId, String body) async {
     final systemId = _systemId;
     final repo = await _repo();
-    if (systemId == null || repo == null) return;
+    if (systemId == null || repo == null) {
+      state = state.copyWith(actionError: '');
+      return false;
+    }
     try {
       final updated = await repo.editMessage(messageId, body);
       final next = upsertChatMessage(state.messages, updated);
       state = state.copyWith(messages: next, clearEditing: true, clearActionError: true);
       await _cache.writeMessages(systemId, conversationId, next);
+      return true;
     } on ApiException catch (e) {
       state = state.copyWith(actionError: e.message);
+      return false;
     }
   }
 
