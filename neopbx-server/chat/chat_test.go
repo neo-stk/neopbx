@@ -1086,3 +1086,24 @@ func TestAReaderWhoLostAConversationIsToldItIsGone(t *testing.T) {
 		}
 	})
 }
+
+func TestSearchFindsASenderHoweverItIsWritten(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		w.inbound("Fernhill", "Your parcel is here")
+		for _, term := range []string{"fernhill", "FERNHILL"} {
+			if list, _, err := w.s.List(w.ctx, w.viewer(w.mia), Filter{Show: "waiting", Search: term}, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d conversations for %q: %v", len(list), term, err)
+			}
+			if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), term, false, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d contacts for %q: %v", len(list), term, err)
+			}
+		}
+		if _, err := db.Exec(w.ctx, `UPDATE chat_contacts SET name = 'Änne Böhm'`); err != nil {
+			t.Fatal(err)
+		}
+		if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), "änne", false, 50, 0); err != nil || len(list) != 1 {
+			t.Errorf("%d contacts for änne: %v", len(list), err)
+		}
+	})
+}

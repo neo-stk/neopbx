@@ -1414,7 +1414,7 @@ func (s *Service) Contacts(ctx context.Context, v Viewer, search string, optedOu
 	}
 	if search = strings.TrimSpace(search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (LOWER(ct.name) LIKE ? ESCAPE '\' OR ct.address LIKE ? ESCAPE '\')`
+		cond += ` AND (` + store.LowerFor("ct.name", search) + ` LIKE ? ESCAPE '\' OR LOWER(ct.address) LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
