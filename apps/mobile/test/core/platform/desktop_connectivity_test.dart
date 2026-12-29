@@ -28,7 +28,10 @@ void main() {
     }
     // Every socket was closed again, or this one would not open
     expect(route.sourceFor(InternetAddress('127.0.0.1')), '127.0.0.1');
-    expect(route.sourceFor(InternetAddress('255.255.255.255')), isNull, reason: 'refused by the system');
+    if (Platform.isLinux) {
+      // The other two let a socket go to everybody without being asked first
+      expect(route.sourceFor(InternetAddress('255.255.255.255')), isNull, reason: 'refused by the system');
+    }
   }, testOn: 'linux || mac-os || windows');
 
   group('a computer', () {
