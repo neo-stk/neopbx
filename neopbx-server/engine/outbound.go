@@ -92,6 +92,11 @@ type OutboundDial struct {
 	// with the location or of an ordinary call, and dropped the one whose hang-up is
 	// out because none came (dropSilent).
 	asked, dropped *Leg
+	// patient is the very last dial of an emergency call, whose line said nothing yet and has
+	// all the time Asterisk repeats the call for (waitLong).
+	patient *Leg
+	// hadTime are the hops that said nothing for a whole ring time, by their endpoint.
+	hadTime map[string]bool
 	// noSign says that the ringing hop of an ordinary call is left once its server
 	// sent nothing back at all (serverSilence).
 	noSign bool
@@ -575,6 +580,8 @@ func (o *OutboundDial) hearLine(c *Call) {
 		case !silent():
 		case err != nil:
 			c.After(hearTimer, time.Second)
+		case !said && o.isVeryLast() && !o.lastAgain():
+			o.waitLong(c)
 		case !said:
 			o.dropSilent(c, leg)
 		}
@@ -582,6 +589,40 @@ func (o *OutboundDial) hearLine(c *Call) {
 			c.save()
 		}
 	})
+}
+
+// isVeryLast reports whether nothing is left to try for an emergency call but the line that is
+// dialled by its address now.
+func (o *OutboundDial) isVeryLast() bool {
+	return o.emergency && o.choice.atLast && o.lastResort() < 0 && o.plain == nil && o.sooner == nil && !o.hopUntried() &&
+		len(o.left)+len(o.refused)+len(o.silent) == 0
+}
+
+// lastAgain reports whether the long time at the end belongs to another line: the one that is
+// dialled now had a whole ring time before, and the other never did, as when Asterisk refused it
+// each time. That one is dialled by its address once more then.
+func (o *OutboundDial) lastAgain() bool {
+	if !o.hadTime[hopEndpoint(o.choice)] {
+		return false
+	}
+	i := slices.IndexFunc(o.resting, func(ch TrunkChoice) bool { return !o.hadTime[hopEndpoint(ch)] })
+	if i >= 0 {
+		delete(o.addressed, hopEndpoint(o.resting[i]))
+	}
+	return i >= 0
+}
+
+// waitLong has an emergency call stay at its very last line, which said nothing for
+// connectSilence: a provider may be slow, and the call would end now. Asterisk gives the line up
+// after inviteLasts. The lines that rest are checked meanwhile, and one that is back is dialled
+// at once as long as this one still says nothing (isSooner).
+func (o *OutboundDial) waitLong(c *Call) {
+	c.Logger().Warn("an emergency call stays at its last line, from which nothing came back yet", "trunk", o.leg.Trunk, "second_server", o.choice.Second)
+	o.patient = o.leg
+	if until := c.e.now().Add(inviteLasts); o.until.Before(until) {
+		o.until = until // a line that is back has its turn
+	}
+	o.checkResting(c)
 }
 
 // owe has an emergency call come back to a hop after the short first round, in which
@@ -1325,7 +1366,7 @@ func (o *OutboundDial) lastResort() int {
 func (o *OutboundDial) quiet() bool {
 	l := o.leg
 	return l != nil && !l.Gone && l.State == LegNew && !l.progress && len(o.lineLegs()) == 1 && o.choice.Location == "" &&
-		!o.choice.atLast && o.second == nil && o.dropped == nil && o.leaving == nil
+		(!o.choice.atLast || o.patient == l) && o.second == nil && o.dropped == nil && o.leaving == nil
 }
 
 // checkResting asks beside the loop whether the providers of the hops that rest answer
@@ -2243,6 +2284,9 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 				}
 			} else if o.emergency {
 				o.rest(c, o.choice)
+				if o.sooner != nil {
+					delete(o.addressed, hopEndpoint(o.choice)) // it was not done yet
+				}
 			}
 		}
 	}
@@ -2287,6 +2331,12 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 	// The trunk's leg is gone without an answer.
 	c.traceLineEnd(leg)
+	if o.emergency && leg.RingingAt.IsZero() && !leg.progress && c.e.now().Sub(leg.StartedAt) >= min(o.emergencyRing(c), inviteLasts) {
+		if o.hadTime == nil {
+			o.hadTime = map[string]bool{}
+		}
+		o.hadTime[hopEndpoint(o.choice)] = true
+	}
 	o.leg = nil
 	refused := o.choice.Location != "" && refusesLocation(leg)
 	if refused {

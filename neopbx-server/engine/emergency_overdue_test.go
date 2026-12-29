@@ -246,7 +246,7 @@ func TestARestartDoesNotGiveTheCallItsTimeAnew(t *testing.T) {
 	if h.a1.Calls() != 1 {
 		t.Fatalf("the call ended early: %q", lineDials(h))
 	}
-	h.advance(10*time.Second + DefaultEmergencyRing + 3*connectSilence)
+	h.advance(10*time.Second + DefaultEmergencyRing + 3*connectSilence + inviteLasts)
 	if h.a1.Calls() != 0 {
 		t.Errorf("the call goes on: %q", lineDials(h))
 	}

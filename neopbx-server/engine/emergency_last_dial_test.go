@@ -1,0 +1,117 @@
+package engine
+
+import (
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+)
+
+// lastDial is an emergency call at its very last dial: line 1 by its address, where nothing comes
+// back for slow, 0 for never. Line 2 rests, and both answer no check.
+func lastDial(t *testing.T, slow, answers time.Duration) (*routingHarness, *checkedLines) {
+	t.Helper()
+	h, _, l := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	for id, address := range map[string]string{"1": "sip:203.0.113.10:5060", "2": "sip:203.0.113.11:5060"} {
+		line := h.r.Trunks[id]
+		line.Address = address
+		h.r.Trunks[id] = line
+	}
+	l.away["trk-1"], l.away["trk-2"] = true, true
+	h.carrierA.SetNumber("112", saysNothing)
+	if slow > 0 {
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: answers, FirstWordAfter: slow})
+	}
+	h.carrierB.SetNumber("112", saysNothing)
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		o.Leave(c)
+		first, second := o.d.Trunks[0], o.d.Trunks[1]
+		*o = OutboundDial{d: o.d, emergency: true, forExtension: o.forExtension, forDevice: o.forDevice, next: len(o.d.Trunks), pass: 1,
+			looked: true, resting: []TrunkChoice{first, second}, addressed: map[string]bool{hopEndpoint(second): true}}
+		o.tryNext(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	return h, l
+}
+
+// The very last line of an emergency call needs long for its first word: the call waits for it
+// for as long as Asterisk repeats the call, and the caller hears the ringing tone.
+func TestTheLastDialOfAnEmergencyCallWaitsForASlowLine(t *testing.T) {
+	h, _ := lastDial(t, 20*time.Second, time.Second)
+	for range 19 {
+		h.advance(time.Second)
+		if got := h.a1.Hears(); got != "ringback" {
+			t.Fatalf("the caller hears %q", got)
+		}
+	}
+	h.advance(3 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Errorf("the call does not wait for line 1: %+v", h.call("c1"))
+	}
+	h.overAndClean()
+}
+
+// Nothing ever comes back: the call ends after the 32 seconds, with the announcement.
+func TestTheLastDialOfAnEmergencyCallEnds(t *testing.T) {
+	h, _ := lastDial(t, 0, 0)
+	h.advance(inviteLasts - time.Second)
+	if h.call("c1").Ended() || h.carrierA.Calls() != 1 {
+		t.Fatalf("the call left its last line: %+v", h.call("c1"))
+	}
+	h.advance(30 * time.Second)
+	if rec := h.call("c1"); rec.Outcome != OutcomeTrunksFailed {
+		t.Errorf("the call ended %q", rec.Outcome)
+	}
+	h.assertClean()
+}
+
+// Line 2 is back while line 1 has its long time: it is dialled at once, but not once line 1 has
+// said anything.
+func TestALineThatIsBackDuringTheLastDialHasTheCall(t *testing.T) {
+	for _, said := range []bool{false, true} {
+		h, l := lastDial(t, map[bool]time.Duration{true: 9 * time.Second}[said], 25*time.Second)
+		h.advance(connectSilence + 3*time.Second)
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Millisecond})
+		l.mu.Lock()
+		l.away["trk-2"] = false
+		l.mu.Unlock()
+		h.advance(quietAgain + ownFirst + 3*time.Second)
+		if h.a1.TalksTo(h.carrierB) == said {
+			t.Errorf("line 1 said something %v: the call is on line 2: %v", said, !said)
+		}
+		h.overAndClean()
+	}
+}
+
+// The last line had its whole ring time before and said nothing, and line 1 never had it, since
+// Asterisk refused it each time: line 1 has the long time.
+func TestTheLongLastDialGoesToALineThatNeverHadItsTime(t *testing.T) {
+	h, _ := lastDial(t, 10*time.Second, time.Second)
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		o.Leave(c)
+		first, second := o.d.Trunks[0], o.d.Trunks[1]
+		o.leg, o.choice, o.resting = nil, TrunkChoice{}, []TrunkChoice{second, first}
+		o.addressed, o.hadTime = map[string]bool{hopEndpoint(first): true}, map[string]bool{hopEndpoint(second): true}
+		o.tryNext(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(connectSilence + 3*time.Second)
+	if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 0 {
+		t.Fatalf("line 1 has %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+	}
+	h.advance(10 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Errorf("the call does not wait for line 1: %+v", h.call("c1"))
+	}
+	h.overAndClean()
+}
