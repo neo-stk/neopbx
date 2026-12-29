@@ -240,11 +240,14 @@ func (s *Service) mailReport(ctx context.Context, f Fax) error {
 	}
 	var r recipient
 	err := s.o.DB.QueryRow(ctx, `SELECT id, email, language FROM accounts WHERE id = ? AND status = 'active'`, *f.SentBy).Scan(&r.accountID, &r.address, &r.lang)
-	if isNoRows(err) || strings.TrimSpace(r.address) == "" {
+	if isNoRows(err) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if strings.TrimSpace(r.address) == "" {
+		return nil
 	}
 	pdf, _ := s.Document(ctx, f)
 	lang := s.language(r.lang)
