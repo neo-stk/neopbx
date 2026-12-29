@@ -88,6 +88,10 @@ account.{{.N}}.dtmf.type = 1
 voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
 account.{{.N}}.subscribe_mwi = 1
 account.{{.N}}.subscribe_mwi_to_vm = 1
+{{- else}}
+voice_mail.number.{{.N}} = {{vc ""}}
+account.{{.N}}.subscribe_mwi = 0
+account.{{.N}}.subscribe_mwi_to_vm = 0
 {{- end}}
 {{- $n := .N}}
 {{- range .Codecs}}

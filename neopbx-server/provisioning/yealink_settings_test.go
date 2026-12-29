@@ -495,3 +495,16 @@ func TestAYealinkForgetsRemovedPagingGroups(t *testing.T) {
 		}
 	}
 }
+
+// Without a voicemail number the phone forgets the one it had and stops
+// watching the mailbox, on a desk phone and on every handset of a base.
+func TestAYealinkForgetsItsMailbox(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w70b", "yealink-w80dm"} {
+		for number, want := range map[string][3]string{"*97": {"*97", "1", "1"}, "": {"%NULL%", "0", "0"}} {
+			got := yealinkFiles(t, model, func(p *Profile) { p.Lines[0].VoicemailNumber = number })
+			if have := [3]string{one(t, got, "voice_mail.number.1"), one(t, got, "account.1.subscribe_mwi"), one(t, got, "account.1.subscribe_mwi_to_vm")}; have != want {
+				t.Errorf("%s with the number %q: %q, want %q", model, number, have, want)
+			}
+		}
+	}
+}
