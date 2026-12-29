@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
@@ -180,6 +181,25 @@ func TestDestinationsListTheNumberSpaceInScope(t *testing.T) {
 		}
 		if items := owner.do("GET", "/api/destinations?kind=queue", nil).want(t, 200, "unknown kind").items(); len(items) != 0 {
 			t.Errorf("a kind that does not exist: %v", items)
+		}
+		// What a record of Sales may point at: with several companies its own
+		forSales := func() int {
+			return len(owner.do("GET", "/api/destinations?for_department="+sales, nil).want(t, 200, "for Sales").items())
+		}
+		if n := forSales(); n != 2 {
+			t.Errorf("one company: a record of Sales may use %d destinations", n)
+		}
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error { return access.SetMultiCompany(t.Context(), tx, true) }); err != nil {
+			t.Fatal(err)
+		}
+		if n := forSales(); n != 1 {
+			t.Errorf("several companies: a record of Sales may use %d destinations", n)
+		}
+		if items := gina.do("GET", "/api/destinations?for_department="+defaultDepartment(t, owner), nil).want(t, 200, "for another company").items(); len(items) != 0 {
+			t.Errorf("the group admin sees another company's: %v", items)
+		}
+		if a := owner.do("GET", "/api/destinations?for_department=x", nil); a.code() != "filter_invalid" {
+			t.Errorf("a bad department: %d %s", a.status, a.raw)
 		}
 		if a := owner.do("GET", "/api/destinations?ref=nothing", nil); a.code() != "filter_invalid" {
 			t.Errorf("a bad reference: %d %s", a.status, a.raw)

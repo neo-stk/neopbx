@@ -475,6 +475,8 @@ export interface DestinationQuery {
 	kind?: string;
 	q?: string;
 	department_id?: string;
+	/** Only what a record of this department may use: with several companies its own */
+	for_department?: string;
 	/** One destination, as kind:id */
 	ref?: string;
 	limit?: number;

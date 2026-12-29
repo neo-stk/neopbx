@@ -2,10 +2,11 @@
   What is heard at one place: one of the given choices ("Standard",
   "Nothing"; one with a sound can be listened to) or an announcement of the admins' own (Incoming calls >
   Announcements), with a button to listen to it. Without the right to read
-  the announcements only the choices and the current value are there.
+  the announcements only the choices and the current value are there. With
+  department, the announcements a record of that department may play.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { allAnnouncements, byLanguage, recordingPath, type Announcement } from '#lib/api/announcements.ts';
 	import { link } from '#lib/nav.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -18,21 +19,31 @@
 		value: string;
 		/** The choices before the announcements */
 		choices: readonly { value: string; label: string; sound?: string }[];
+		department?: string | undefined;
 		disabled?: boolean;
 		onchange?: (value: string) => void;
 	}
 
-	let { value = $bindable(), choices, disabled = false, onchange, ...field }: Props = $props();
+	let { value = $bindable(), choices, department, disabled = false, onchange, ...field }: Props = $props();
 
+	/** The announcements to pick from */
 	let list = $state.raw<Announcement[]>([]);
+	/** All of them, for the name of one that is set but may not be picked */
+	let all = $state.raw<Announcement[]>([]);
 	let audio = $state<HTMLAudioElement | null>(null);
 	let playing = $state(false);
 
-	onMount(() => {
+	$effect(() => {
 		if (!can('prompt.view')) return;
 		const ctrl = new AbortController();
-		allAnnouncements(ctrl.signal).then(
-			(all) => (list = all),
+		const from = department;
+		allAnnouncements(ctrl.signal, from).then(
+			async (found) => {
+				list = found;
+				const set = untrack(() => value);
+				if (from && set.startsWith('announcement.') && !found.some((a) => a.key === set))
+					all = await allAnnouncements(ctrl.signal).catch(() => []);
+			},
 			() => undefined
 		);
 		return () => ctrl.abort();
@@ -43,11 +54,12 @@
 			...choices.map(({ value, label }) => ({ value, label })),
 			...list.map((a) => ({ value: a.key, label: a.name }))
 		];
-		// One the person cannot see stays shown as it is
-		if (!out.some((o) => o.value === value)) out.push({ value, label: value });
+		// One that cannot be picked stays shown, by its key when the person cannot see it
+		if (!out.some((o) => o.value === value))
+			out.push({ value, label: all.find((a) => a.key === value)?.name ?? value });
 		return out;
 	});
-	const chosen = $derived(list.find((a) => a.key === value));
+	const chosen = $derived([...list, ...all].find((a) => a.key === value));
 	const recording = $derived(chosen && byLanguage(chosen.recordings)[0]);
 	const choice = $derived(choices.find((c) => c.value === value));
 	/** What can be listened to */

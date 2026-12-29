@@ -272,6 +272,8 @@
 			>
 				{#snippet children(f)}<DestinationPicker
 						{...f}
+						usedBy={form.department_id}
+						self={channel && { kind: 'discord_channel', id: channel.id }}
 						none={t('discord.fallback_none')}
 						bind:value={form.fallback}
 					/>{/snippet}
@@ -291,6 +293,7 @@
 			<Field label={t('discord.welcome')}>
 				{#snippet children(f)}<AnnouncementPicker
 						{...f}
+						department={form.department_id}
 						choices={[
 							{ value: 'standard', label: t('discord.welcome_standard') },
 							{ value: 'none', label: t('discord.nothing') }
@@ -360,6 +363,7 @@
 				>
 					{#snippet children(f)}<AnnouncementPicker
 							{...f}
+							department={form.department_id}
 							choices={[
 								{ value: 'standard', label: t('discord.sound_standard'), sound: soundPath(sound) },
 								{ value: 'none', label: t('discord.sound_none') }

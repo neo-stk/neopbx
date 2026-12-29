@@ -62,6 +62,9 @@ func (h *handlers) listDestinations(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "")
 		return
 	}
+	if scope, ok = routeutil.ForDepartment(w, r, h.d.Store, scope); !ok {
+		return
+	}
 	q := r.URL.Query()
 	f := calling.DestinationQuery{Kind: q.Get("kind"), Search: q.Get("q")}
 	if v := q.Get("department_id"); v != "" {

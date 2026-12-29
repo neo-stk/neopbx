@@ -20207,6 +20207,15 @@
         ],
         "parameters": [
           {
+            "name": "for_department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only what a record of this department may use: in multi-company mode the department's own, else all of them."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -23271,6 +23280,15 @@
               "type": "string"
             },
             "description": "Only this department's."
+          },
+          {
+            "name": "for_department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only what a record of this department may use: in multi-company mode the department's own, else all of them."
           },
           {
             "name": "ref",

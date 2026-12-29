@@ -290,6 +290,22 @@ describe('SMS permission', () => {
 		expect(d.doc.nodes[1]?.config.recording).toBe('');
 	});
 
+	test('a Discord step offers the channels its department may use, and keeps the one it has', () => {
+		const channel = (id: string) => ({
+			kind: 'discord_channel',
+			id,
+			number: `85${id}`,
+			name: `Room ${id}`,
+			department_id: '1'
+		});
+		const d = designer({ nodes: [detail.draft.nodes[0]!, node('talk', 'discord', { channel_id: '7' })] });
+		d.destinations = ['5', '6', '7'].map(channel);
+		const offered = () => d.discordChannels.map((o) => o.value);
+		expect(offered()).toEqual(['5', '6', '7']);
+		d.usableChannels = new Set(['5']);
+		expect(offered()).toEqual(['5', '7']);
+	});
+
 	test('a loop warning names steps by what they do, never by their ids', () => {
 		const d = designer({});
 		d.findings = [

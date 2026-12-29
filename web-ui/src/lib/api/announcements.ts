@@ -46,9 +46,11 @@ export const Announcement = v.object({
 export type Announcement = v.InferOutput<typeof Announcement>;
 export const AnnouncementPage = pageOf(Announcement);
 
-export function allAnnouncements(signal?: AbortSignal): Promise<Announcement[]> {
+/** Every announcement, or those a record of a department may play: with several companies its own */
+export function allAnnouncements(signal?: AbortSignal, forDepartment?: string): Promise<Announcement[]> {
+	const which = forDepartment ? { for_department: forDepartment } : {};
 	return allItems((limit, offset) =>
-		api(wrapped(AnnouncementPage), '/api/announcements', { query: { limit, offset }, signal })
+		api(wrapped(AnnouncementPage), '/api/announcements', { query: { limit, offset, ...which }, signal })
 	);
 }
 

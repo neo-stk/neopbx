@@ -221,6 +221,17 @@
 		return () => ctrl.abort();
 	});
 
+	const departmentId = $derived(flow?.department_id ?? '');
+	$effect(() => {
+		if (!departmentId) return;
+		const ctrl = new AbortController();
+		listDestinations({ kind: 'discord_channel', for_department: departmentId }, ctrl.signal).then(
+			(list) => (d.usableChannels = new Set(list.map((x) => x.id))),
+			() => undefined
+		);
+		return () => ctrl.abort();
+	});
+
 	// The server checks the draft as it changes, half a second after the
 	// last edit; a slow answer never overwrites a newer one.
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
