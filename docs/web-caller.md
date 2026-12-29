@@ -172,6 +172,10 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     same way, and the server has it checked once it is back.
   - The app counts as registered meanwhile, in the presence too.
 
+  The server also has an app checked whose line stood still and goes on with the same socket
+  ([#3299](https://github.com/neo-stk/neopbx/issues/3299)): it answers a check later than the 3
+  seconds Asterisk waits. That happens at most every 30 seconds per socket.
+
   Desk phones connect to Asterisk directly, so a restart of the server does not touch them.
 - `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
   its version, its start and whether it drains). An install has two keeper slots, `sock` and

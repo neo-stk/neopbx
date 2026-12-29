@@ -2,9 +2,11 @@ package sipws
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -253,5 +255,60 @@ func TestASocketThatIsAttachedSaysItsDeviceIsBack(t *testing.T) {
 			return slices.Equal(calls.back, slices.Repeat([]string{"web1"}, n))
 		})
 		_ = c.CloseNow()
+	}
+}
+
+// Asterisk's check went to a device whose line stood still, and gave up after 3
+// seconds. Its answer says that the line goes on, with the same socket and the
+// same registration, so the device is back then and not a minute later (#3299).
+func TestADeviceThatAnswersACheckTooLateIsBack(t *testing.T) {
+	var ahead atomic.Int64
+	r := newRigWith(t, func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) })
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	back := func() int {
+		calls.mu.Lock()
+		defer calls.mu.Unlock()
+		return len(calls.back)
+	}
+	waitFor(t, func() bool { return back() == 1 })
+	for i, s := range []struct {
+		name string
+		wait time.Duration // from the check to its answer
+		ask  bool          // the server saw the check
+		want int
+	}{
+		{"in time", 2 * time.Second, true, 1},
+		{"too late", 50 * time.Second, true, 2},
+		{"too late again, right after", 4 * time.Second, true, 2},
+		{"in time, later", time.Second, true, 2},
+		{"to a check it was asked before this socket", 40 * time.Second, false, 3},
+	} {
+		tail := fmt.Sprintf("Call-ID: q%d\r\nCSeq: %d OPTIONS\r\n\r\n", i, i+1)
+		if s.ask {
+			check := "OPTIONS sip:dev-web1@x SIP/2.0\r\n" + tail
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			if err := r.ast.last().Write(ctx, websocket.MessageText, []byte(check)); err != nil {
+				t.Fatal(err)
+			}
+			if _, got, err := c.Read(ctx); err != nil || string(got) != check {
+				t.Fatalf("%s: the client got %q, %v", s.name, got, err)
+			}
+			cancel()
+		}
+		ahead.Add(int64(s.wait))
+		answer := "SIP/2.0 200 OK\r\n" + tail
+		send(t, c, answer)
+		r.waitArrived(answer)
+		// What follows the answer is handled after it
+		send(t, c, "\r\n\r\n")
+		r.waitArrived("\r\n\r\n")
+		if n := back(); n != s.want {
+			t.Errorf("%s: said %d times that it is back, want %d", s.name, n, s.want)
+		}
 	}
 }
