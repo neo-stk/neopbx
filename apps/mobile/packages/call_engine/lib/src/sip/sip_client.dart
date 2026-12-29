@@ -1777,7 +1777,7 @@ class _SipClientSession implements SipCallSession {
           return req;
         },
         onProvisional: (SipResponse resp) {
-          if (!_provisionalSeen) _client._step(SipStep.inviteAnswered, resp.statusCode);
+          if (!_provisionalSeen) _client.onDelivery?.call(_callId, SipDelivery.inviteAnswered);
           _provisionalSeen = true;
           if (_ringingWatch != null) _watchRinging();
           _updateDialogFromResponse(resp);

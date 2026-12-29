@@ -470,7 +470,7 @@ class _FakeSipUa implements ce.SipUserAgent {
     );
     sessions.add(session);
     onCreated?.call(session);
-    if (answersInvites) scheduleMicrotask(() => onStep?.call(ce.SipStep.inviteAnswered, 0, 100));
+    if (answersInvites) scheduleMicrotask(() => onDelivery?.call(session.id, ce.SipDelivery.inviteAnswered));
     await inviteSent?.future;
     return session;
   }
@@ -1927,14 +1927,17 @@ void main() {
       await sync([_system('fernhill')]);
       dialer.canDialResult = false;
       final ua = uas['fernhill']!..answersInvites = false;
+      await service.call('203');
       await service.call('112');
+      // The answer to the ordinary call dialled just before is no answer to it
+      ua.onDelivery?.call(ua.sessions.first.id, ce.SipDelivery.inviteAnswered);
       await _pumpMicrotasks();
       notices.clear();
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(notices, isEmpty, reason: 'told before the few seconds were over');
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut]);
-      ua.onStep?.call(ce.SipStep.inviteAnswered, 0, 100);
+      ua.onDelivery?.call(ua.sessions.last.id, ce.SipDelivery.inviteAnswered);
       await _pumpMicrotasks();
       expect(notices.last.kind, CallNoticeKind.emergencyBack);
       service.hangUp();
@@ -2005,7 +2008,9 @@ void main() {
           ua.simulateSocketBack();
           await Future<void>.delayed(const Duration(milliseconds: 50));
           expect(ua.dialedTargets, goesOut ? ['112'] : isEmpty);
-          expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.emergencyNotPlaced)));
+          // Ended by the phone, for a cellular call as from the car, the person is told
+          final told = notices.map((x) => x.kind).contains(CallNoticeKind.emergencyNotPlaced);
+          expect(told, reason == tc.TelecomEndReason.localEnded);
           expect(telecom.activeCalls, isEmpty);
         });
       }

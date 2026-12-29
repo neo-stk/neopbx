@@ -90,10 +90,6 @@ enum SipStep {
 
   /// The server restarts and the SIP keeper holds the connection (4012).
   serverRestart,
-
-  /// The first answer to an INVITE of this client came: the server has the
-  /// call. The ms are those since the step before.
-  inviteAnswered,
 }
 
 /// Dialog identifiers needed for an RFC 3891 `Replaces` header.
@@ -144,8 +140,12 @@ class SipSessionEnd {
 }
 
 /// What became of a call's hang-up or answer that could not go out at once
-/// (#2324).
+/// (#2324), and of its INVITE.
 enum SipDelivery {
+  /// The first answer to the call's INVITE came: the server has the call
+  /// (#3219).
+  inviteAnswered,
+
   /// The call has ended here, its BYE waits for a socket with none expected
   /// soon: the other side may still be connected.
   hangupWaiting,

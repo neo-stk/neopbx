@@ -768,8 +768,9 @@ PushKit and Android self-managed `ConnectionService`).
   registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
   note says "The emergency call did not go out. Use another phone." During that wait the call screen shows
   the number, "Waiting for the connection" with the seconds left, and that the call has not gone out yet
-  (#3219). Hang up there, in the car or on the watch ends the wait, and nothing goes out afterwards. During
-  another call the wait is a line on that call's screen, and Hang up is that call's. A call that went out
+  (#3219). Hang up there ends the wait, and nothing goes out afterwards. When the phone's call system ends
+  it, as for a cellular call taken instead, from the car or on the watch, the note says that it did not go
+  out. During another call the wait is a line on that call's screen, and Hang up is that call's. A call that went out
   and that the server has not answered at all (`100 Trying`) after 5 seconds, as on a computer that has not
   noticed that its network is gone, gets the note "The emergency call may not have gone out", until the
   server answers.

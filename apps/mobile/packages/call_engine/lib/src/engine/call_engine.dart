@@ -234,7 +234,7 @@ class CallEngine {
   );
 
   /// What became of a call's hang-up or answer that could not go out at
-  /// once, by the call's SIP Call-ID (#2324).
+  /// once (#2324), and of its INVITE, by the call's SIP Call-ID.
   Stream<({String callId, SipDelivery what})> get deliveries =>
       _deliveries.stream;
 
