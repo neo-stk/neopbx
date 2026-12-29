@@ -56,7 +56,7 @@
  * Type, sizes, space and motion: also inside .np-shared, an element of a
  * console page that holds parts the caller shares (lib/fax: the fax list,
  * reader and sender), so they keep their size there. The console has its
- * own colours of the same names; .np-shared maps the two it lacks.
+ * own colours of the same names; .np-shared adds those it lacks.
  */
 :root:where(:has(.np-app, .np-mini-root)),
 .np-shared {
@@ -105,6 +105,9 @@
 }
 
 .np-shared {
+	--np-start: left;
+	--np-face: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+	--np-face-hover: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
 	--np-red: var(--danger);
 	--np-red-ink: var(--danger);
 	--np-focus: var(--focus);
@@ -231,7 +234,7 @@
 	font-variant-numeric: var(--np-numbers);
 }
 
-[dir='rtl'] .np-app {
+[dir='rtl'] :is(.np-app, .np-shared) {
 	--np-start: right;
 }
 

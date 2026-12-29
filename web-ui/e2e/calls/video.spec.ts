@@ -85,11 +85,7 @@ const camera = (page: Page) => page.getByRole('button', { name: 'Camera' });
 
 /** The running call large: the camera's key is there, not on the bar. */
 async function large(page: Page): Promise<void> {
-	await page
-		.locator('.np-callbar')
-		.getByRole('group', { name: 'Call controls' })
-		.getByRole('button', { name: 'Show the call large' })
-		.click();
+	await page.locator('.np-callbar').getByRole('button', { name: 'Show the call large' }).click();
 	await expect(page.locator('.np-call')).toBeVisible();
 }
 
