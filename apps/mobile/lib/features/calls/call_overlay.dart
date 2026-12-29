@@ -273,7 +273,6 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.registrationRefused => l10n.callErrorRegistrationRefused,
     CallNoticeKind.network => l10n.callErrorNetwork,
     CallNoticeKind.moveRinging => l10n.callMoveRinging(notice.deviceName ?? ''),
-    CallNoticeKind.moveDone => l10n.callMoveDone(notice.deviceName ?? ''),
     CallNoticeKind.moveFailed => notice.detail ?? l10n.callMoveFailed,
     CallNoticeKind.moveBusy => l10n.callMoveFailedBusy(notice.deviceName ?? ''),
     CallNoticeKind.moveDeclined => l10n.callMoveFailedDeclined(notice.deviceName ?? ''),

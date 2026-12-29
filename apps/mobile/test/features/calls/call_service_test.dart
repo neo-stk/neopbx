@@ -5080,12 +5080,12 @@ void main() {
           'fernhill',
           LiveMessage('call.move', now, {
             'type': 'call.move',
-            'move': {'call_id': 'srv-201', 'state': 'completed', 'reason': '', 'take': false, ...to},
+            'move': {'call_id': 'srv-201', 'state': 'failed', 'reason': 'busy', 'take': false, ...to},
           }),
         );
       }
       await _pumpMicrotasks();
-      expect(notices.where((n) => n.kind == CallNoticeKind.moveDone).map((n) => n.deviceName), [
+      expect(notices.where((n) => n.kind == CallNoticeKind.moveBusy).map((n) => n.deviceName), [
         'Desktop app',
         'Mein Handy',
       ]);

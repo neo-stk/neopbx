@@ -4057,8 +4057,6 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _ => CallNoticeKind.moveFailed,
       };
       _emitNotice(CallNotice(kind: kind, deviceName: deviceName));
-    } else if (state == 'completed') {
-      _emitNotice(CallNotice(kind: CallNoticeKind.moveDone, deviceName: deviceName));
     }
     unawaited(_refreshSlotOwnState(systemId));
   }
