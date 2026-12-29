@@ -306,6 +306,10 @@ func (a *dialInApp) submit(c *engine.Call) {
 			return m
 		}, func(c *engine.Call, v any) {
 			a.busy = false
+			if err, failed := v.(error); failed && !errors.Is(err, ErrNotFound) {
+				a.ask(c, PromptNumber) // unreadable just now: not a wrong number
+				return
+			}
 			m, ok := v.(*Meeting)
 			if !ok || m.Closed() {
 				a.retry(c, PromptUnknown, PromptNumber)
@@ -371,20 +375,19 @@ func (a *dialInApp) joinPreset(c *engine.Call) {
 // enter runs add and then waits in the lobby or bridges into the room.
 func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Participant, string, error)) {
 	a.busy = true
-	background(c, func(ctx context.Context) any {
-		p, room, err := add(ctx)
+	var p *Participant
+	var room string
+	handled := false
+	c.BackgroundSettled(10*time.Second, func(ctx context.Context) (err error) {
+		p, room, err = add(ctx)
+		return err
+	}, func(c *engine.Call, err error) {
+		a.busy, handled = false, true
 		if err != nil {
-			return err
-		}
-		return [2]any{p, room}
-	}, func(c *engine.Call, v any) {
-		a.busy = false
-		pair, ok := v.([2]any)
-		if !ok {
 			a.goodbye(c, PromptRefused)
 			return
 		}
-		a.part, a.room = pair[0].(*Participant), pair[1].(string)
+		a.part, a.room = p, room
 		c.SetValue("meeting_participant", a.part.ID)
 		if a.part.State == StateWaiting {
 			a.step = stepWaiting
@@ -395,6 +398,12 @@ func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Partic
 		a.step = stepJoining
 		if !a.say(c, PromptJoining) {
 			a.bridge(c)
+		}
+	}, func() {
+		// The caller hung up while they were added.
+		if !handled && p != nil {
+			a.part = p
+			a.left(c)
 		}
 	})
 }
@@ -444,8 +453,11 @@ func (a *dialInApp) Timer(c *engine.Call, name string) {
 		svc, m, p := a.d.Service, a.meeting, a.part
 		background(c, func(ctx context.Context) any {
 			q, err := GetParticipant(ctx, svc.db, m.id, p.id)
-			if err != nil {
+			if errors.Is(err, ErrParticipantNotFound) {
 				return ""
+			}
+			if err != nil {
+				return p.State // unreadable just now: they wait on, and the next look tells
 			}
 			return q.State
 		}, func(c *engine.Call, v any) {
@@ -481,7 +493,8 @@ func background(c *engine.Call, work func(ctx context.Context) any, done func(c 
 
 func (a *dialInApp) Leave(c *engine.Call) {
 	a.stopPlayback(c)
-	if a.step != stepInRoom {
+	// Once the room answered, its events say when the caller goes.
+	if a.step != stepInRoom || a.leg != nil && a.leg.State != engine.LegUp {
 		a.left(c)
 	}
 }
@@ -587,13 +600,22 @@ func (s *Service) DialOut(ctx context.Context, m *Meeting, actor auditlog.Actor,
 		return nil, err
 	}
 	p := &Participant{Name: number, Role: RoleParticipant, Via: ViaPhone, PhoneNumber: number, State: StateAdmitted}
+	s.admit.Lock()
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		n, err := countAdmitted(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		if n >= s.MaxParticipants(ctx) {
+			return ErrFull
+		}
 		if err := insertParticipant(ctx, tx, m, p, "", s.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.dialled_out", TargetType: "meeting", TargetID: m.ID,
 			DepartmentID: m.department, Details: map[string]any{"participant_id": p.ID, "number": number}})
 	})
+	s.admit.Unlock()
 	if err != nil {
 		return nil, err
 	}

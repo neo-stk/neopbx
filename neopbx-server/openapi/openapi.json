@@ -59476,7 +59476,7 @@
           "meetings"
         ],
         "summary": "Act on a meeting",
-        "description": "admit_all admits the lobby, lock and unlock take new participants or not, end closes the room for everybody (an ad hoc meeting for good), start_recording and stop_recording run the SFU's egress. Writes `meeting.lobby_admitted_all`, `meeting.locked`, `meeting.unlocked`, `meeting.ended`, `meeting.recording_started` or `meeting.recording_stopped`. 400 `meeting_action_invalid`; 403 `meeting_not_organiser`; 409 `meeting_not_live`, `meeting_recording_off`, `meeting_recording_running`, `meeting_recording_not_running`, `meeting_recording_no_room` (the drive with the recordings is away and the server's own disk is too full for one that waits for it); 503 `meetings_off`, `meetings_sfu_unavailable`.",
+        "description": "admit_all admits the lobby in the order people came, as many as the participant limit takes; when some have to wait on, the answer is 409 `meeting_full`. lock and unlock take new participants or not, end closes the room for everybody (an ad hoc meeting for good), start_recording and stop_recording run the SFU's egress. Writes `meeting.lobby_admitted_all`, `meeting.locked`, `meeting.unlocked`, `meeting.ended`, `meeting.recording_started` or `meeting.recording_stopped`. 400 `meeting_action_invalid`; 403 `meeting_not_organiser`; 409 `meeting_full`, `meeting_not_live`, `meeting_recording_off`, `meeting_recording_running`, `meeting_recording_not_running`, `meeting_recording_no_room` (the drive with the recordings is away and the server's own disk is too full for one that waits for it); 503 `meetings_off`, `meetings_sfu_unavailable`.",
         "security": [
           {
             "session": []
@@ -59561,7 +59561,7 @@
           "meetings"
         ],
         "summary": "Call a phone into a meeting",
-        "description": "Calls the number with the outbound rules, barring and caller ID of your extension and bridges the answer into the room as a participant. Emergency numbers and numbers your rules block are refused. Writes `meeting.dialled_out`. 400 `meeting_number_invalid`; 403 `meeting_not_organiser`, `meeting_dial_out_refused`; 409 `meeting_dial_out_off`; 503 `meetings_off`.",
+        "description": "Calls the number with the outbound rules, barring and caller ID of your extension and bridges the answer into the room as a participant. Emergency numbers and numbers your rules block are refused. Writes `meeting.dialled_out`. 400 `meeting_number_invalid`; 403 `meeting_not_organiser`, `meeting_dial_out_refused`; 409 `meeting_dial_out_off`, `meeting_full`; 503 `meetings_off`.",
         "security": [
           {
             "session": []

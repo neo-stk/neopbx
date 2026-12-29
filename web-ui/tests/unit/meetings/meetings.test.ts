@@ -6,7 +6,15 @@
  * and how a meeting ends.
  */
 import { describe, expect, test } from 'vitest';
-import type { Joined, Me, Message, Participant, Public, State } from '../../../src/lib/api/meetings.ts';
+import type {
+	Joined,
+	Me,
+	Meeting,
+	Message,
+	Participant,
+	Public,
+	State
+} from '../../../src/lib/api/meetings.ts';
 import { ApiError } from '../../../src/lib/api/client.ts';
 import {
 	checkForm,
@@ -18,7 +26,6 @@ import {
 import type { EndReason, Peer, RoomPort } from '../../../src/lib/meetings/room.ts';
 import {
 	UPDATE_TOPIC,
-	featured,
 	participantIdOf,
 	pictureAccountOf,
 	readUpdate,
@@ -45,6 +52,21 @@ describe('the meetings page', () => {
 		]);
 		expect(parseInvitees('')).toEqual([]);
 		expect(parseInvitees('kai at example')).toBeNull();
+	});
+
+	test('reads the names it wrote into the form again, also with separators and quotes in them', () => {
+		const invitees = ['Lang, Kai', 'Sales; Berlin', 'Kai "K" Lang', 'a\\b, "c"', 'Kai Lang', ''].map(
+			(name, i) => ({
+				email: `kai${i}@example.org`,
+				name
+			})
+		);
+		const text = formValues({ rights: {}, invitees } as unknown as Meeting, 0, 'UTC').invitees;
+		expect(parseInvitees(text)?.map((i) => i.name ?? '')).toEqual(invitees.map((i) => i.name));
+		expect(parseInvitees('"Lang, Kai" <kai@example.org>, lea@example.org')).toEqual([
+			{ email: 'kai@example.org', name: 'Lang, Kai' },
+			{ email: 'lea@example.org' }
+		]);
 	});
 
 	test('refuses a scheduled meeting whose end is not after its start, and a passcode with letters', () => {
@@ -111,15 +133,11 @@ describe('the room helpers', () => {
 
 	test('show who spoke last large in the speaker layout', () => {
 		const list = [peer({ identity: 'a', name: 'Ada' }), peer({ identity: 'c', name: 'Cleo' })];
-		expect(
-			featured(
-				list,
-				new Map([
-					['c', 20],
-					['a', 10]
-				])
-			)?.identity
-		).toBe('c');
+		const lastSpoke = new Map([
+			['c', 20],
+			['a', 10]
+		]);
+		expect(tileOrder(list, 'speaker', lastSpoke)[0]?.identity).toBe('c');
 	});
 
 	test('find the participant behind a browser identity or a caller attribute', () => {

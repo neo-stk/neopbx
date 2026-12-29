@@ -931,13 +931,33 @@ func (s *Service) Me(ctx context.Context, m *Meeting, p *Participant) error {
 	if err != nil || !present {
 		return err
 	}
+	s.admit.Lock()
+	defer s.admit.Unlock()
+	n, err := countAdmitted(ctx, s.db, m)
+	if err != nil || n >= s.MaxParticipants(ctx) {
+		return err // full: they wait until somebody leaves
+	}
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		if waiting, err := stillWaiting(ctx, tx, m, p); err != nil || !waiting {
+			return err
+		}
 		if err := setState(ctx, tx, p, StateAdmitted, s.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, ParticipantActor(p, ""), auditlog.Entry{Action: "meeting.participant_admitted", TargetType: "meeting",
 			TargetID: m.ID, DepartmentID: m.department, Details: map[string]any{"participant_id": p.ID, "name": p.Name, "by": "organiser_present"}})
 	})
+}
+
+// stillWaiting reads p again: while its caller waited for the admit lock, p
+// may have been denied or have left.
+func stillWaiting(ctx context.Context, tx *store.Tx, m *Meeting, p *Participant) (bool, error) {
+	fresh, err := GetParticipant(ctx, tx, m.id, p.id)
+	if err != nil {
+		return false, err
+	}
+	*p = *fresh
+	return p.State == StateWaiting, nil
 }
 
 // Token makes a fresh SFU token for an admitted participant.
@@ -1035,6 +1055,9 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 			return nil, ErrFull
 		}
 		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			if waiting, err := stillWaiting(ctx, tx, m, p); err != nil || !waiting {
+				return err
+			}
 			if err := setState(ctx, tx, p, StateAdmitted, now); err != nil {
 				return err
 			}
@@ -1305,19 +1328,39 @@ func (s *Service) ActOnMeeting(ctx context.Context, m *Meeting, actor auditlog.A
 		m.Locked = locked
 		s.notify(ctx, m, Update{Kind: UpdateMeeting})
 	case ActionAdmitAll:
+		// As many as the participant limit leaves room for, first come first
+		// in; the others wait on, and the answer says the meeting is full.
+		s.admit.Lock()
+		defer s.admit.Unlock()
+		limit, waiting := s.MaxParticipants(ctx), 0
 		err := s.db.InTx(ctx, func(tx *store.Tx) error {
-			res, err := tx.Exec(ctx, `UPDATE meeting_participants SET state = 'admitted', admitted_at = ? WHERE meeting_id = ? AND session = ? AND state = 'waiting'`,
-				store.TimeValue(now), m.id, m.session)
+			admitted, err := countAdmitted(ctx, tx, m)
 			if err != nil {
 				return err
 			}
+			res, err := tx.Exec(ctx, `UPDATE meeting_participants SET state = 'admitted', admitted_at = ? WHERE id IN (
+				SELECT id FROM meeting_participants WHERE meeting_id = ? AND session = ? AND state = 'waiting' ORDER BY id LIMIT ?)`,
+				store.TimeValue(now), m.id, m.session, max(limit-admitted, 0))
+			if err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_participants WHERE meeting_id = ? AND session = ? AND state = 'waiting'`,
+				m.id, m.session).Scan(&waiting); err != nil {
+				return err
+			}
 			n, _ := res.RowsAffected()
+			if n == 0 && waiting > 0 {
+				return ErrFull
+			}
 			return audit(tx, auditlog.Entry{Action: "meeting.lobby_admitted_all", Details: map[string]any{"count": n}})
 		})
 		if err != nil {
 			return nil, err
 		}
 		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		if waiting > 0 {
+			return nil, ErrFull
+		}
 	case ActionEnd:
 		if !m.Live() {
 			return nil, ErrNotLive

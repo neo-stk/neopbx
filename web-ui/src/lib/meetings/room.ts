@@ -106,11 +106,6 @@ export function tileOrder(
 	});
 }
 
-/** The peer the speaker layout shows large: a screen, else who spoke last */
-export function featured(peers: readonly Peer[], lastSpoke: ReadonlyMap<string, number>): Peer | null {
-	return tileOrder(peers, 'speaker', lastSpoke)[0] ?? null;
-}
-
 /** What a server update in the room asks the page to read again */
 export interface Update {
 	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording';
