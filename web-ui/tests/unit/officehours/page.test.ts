@@ -132,7 +132,10 @@ test('a new name or opening by hand keeps the days that are not saved yet', asyn
 	await save();
 	await waitFor(() => expect(patches()).toHaveLength(3));
 	expect(patches()[0]!.body).toEqual({ name: 'Front desk' });
-	expect(patches()[2]).toMatchObject({ body: { holidays: [hours.holidays[1]] }, ifMatch: `"${opened.updated_at}"` });
+	expect(patches()[2]).toMatchObject({
+		body: { holidays: [hours.holidays[1]] },
+		ifMatch: `"${opened.updated_at}"`
+	});
 });
 
 test('open turns to closed on the page when the time comes, and keeps the days typed there', async () => {
@@ -149,4 +152,38 @@ test('open turns to closed on the page when the time comes, and keeps the days t
 	expect(screen.queryByText('Bridge day')).toBeNull();
 	// An opening by hand that has ended leaves nothing to resume
 	expect(screen.queryByRole('button', { name: en.officehours.resume })).toBeNull();
+});
+
+test("the calendar starts with the year at the schedule's place, and an older answer never replaces a newer one", async () => {
+	// Still 2026 in New York, where the browser is, and 2027 in Berlin
+	vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-31T23:30:00.000Z') });
+	server.reply('GET /api/schedules/4', ok(hours));
+	const answers: Record<string, (r: Response) => void> = {};
+	const others = globalThis.fetch;
+	vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+		const year = /\/holidays\?.*year=(\d+)/.exec(url)?.[1];
+		return year ? new Promise<Response>((done) => (answers[year] = done)) : others(url, init);
+	});
+	const holidays = (name: string) =>
+		new Response(
+			JSON.stringify({
+				success: true,
+				data: { items: [{ date: '2027-01-01', name, set: '' }], total: 1, limit: 500, offset: 0 }
+			}),
+			{ headers: { 'Content-Type': 'application/json' } }
+		);
+	render(HoursPage);
+	await waitFor(() => expect(Object.keys(answers)).toEqual(['2027']));
+
+	const years = screen.getByRole('combobox', { name: en.officehours.year });
+	await fireEvent.change(years, { target: { value: '2028' } });
+	await fireEvent.change(years, { target: { value: '2029' } });
+	await waitFor(() => expect(Object.keys(answers)).toEqual(['2027', '2028', '2029']));
+	answers['2029']!(holidays('New Year 2029'));
+	expect(await screen.findByText('New Year 2029')).toBeInTheDocument();
+	answers['2028']!(holidays('New Year 2028'));
+	answers['2027']!(holidays('New Year 2027'));
+	await vi.advanceTimersByTimeAsync(50);
+	expect(screen.getByText('New Year 2029')).toBeInTheDocument();
+	expect(screen.queryByText('New Year 2028')).toBeNull();
 });

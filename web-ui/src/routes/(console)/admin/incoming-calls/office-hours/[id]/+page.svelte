@@ -36,7 +36,7 @@
 		type ScheduleOpenDay,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
-	import { formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
+	import { dayKey, formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
@@ -162,11 +162,15 @@
 	}
 
 	async function load() {
+		const asked = id;
 		try {
-			fill(await getSchedule(id));
+			const s = await getSchedule(asked);
+			if (asked !== id) return;
+			fill(s);
 			loadError = null;
 			notFound = false;
 		} catch (err) {
+			if (asked !== id) return;
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('officehours.load_failed');
 		}
@@ -183,6 +187,8 @@
 		void id;
 		untrack(() => {
 			schedule = null;
+			calendar = [];
+			picked = null;
 			void load().then(() => void loadCalendar());
 		});
 		return poll(loadState, { every: 30_000, immediate: false });
@@ -219,29 +225,42 @@
 
 	/* ── The holidays of a year as they fall ── */
 
-	const thisYear = new Date().getFullYear();
-	let year = $state(thisYear);
+	/** The year now where the schedule applies, not where the browser is */
+	const thisYear = $derived(Number(dayKey(Date.now(), { timeZone: schedule?.state.time_zone }).slice(0, 4)));
+	let picked = $state<number | null>(null);
+	const year = $derived(picked ?? thisYear);
 	let calendar = $state.raw<HolidayDate[]>([]);
 	let calendarLoading = $state(true);
 	let calendarError = $state<string | null>(null);
 
+	let calendarAsked = 0;
+
 	async function loadCalendar() {
 		if (!schedule) return;
+		const asked = ++calendarAsked;
 		calendarLoading = true;
 		try {
-			calendar = (await listScheduleHolidays(schedule.id, year)).items;
+			const { items } = await listScheduleHolidays(schedule.id, year);
+			if (asked !== calendarAsked) return;
+			calendar = items;
 			calendarError = null;
 		} catch (err) {
+			if (asked !== calendarAsked) return;
 			calendarError = err instanceof Error && err.message ? err.message : t('officehours.calendar_failed');
 		} finally {
-			calendarLoading = false;
+			if (asked === calendarAsked) calendarLoading = false;
 		}
 	}
 
-	const yearOptions = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({
-		value: y,
-		label: String(y)
-	}));
+	function showYear(y: number) {
+		picked = y;
+		calendar = [];
+		void loadCalendar();
+	}
+
+	const yearOptions = $derived(
+		[thisYear - 1, thisYear, thisYear + 1, thisYear + 2].map((y) => ({ value: y, label: String(y) }))
+	);
 	const setName = (sid: string) => sets.find((s) => s.id === sid)?.name ?? sid;
 
 	/* ── Now: open or close by hand ── */
@@ -626,8 +645,7 @@
 					width="short"
 					aria-label={t('officehours.year')}
 					options={yearOptions}
-					bind:value={year}
-					onchange={() => void loadCalendar()}
+					bind:value={() => year, showYear}
 				/>
 			</div>
 			<Table
