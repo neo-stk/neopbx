@@ -342,16 +342,18 @@ func (c *Call) calledForHelpAt(extensionID string) bool {
 	return false
 }
 
-// callsBack reports whether the call may be the emergency service calling back
-// the person of a device it rings: somebody called for help from the device's
-// extension, or the device rings because its person did so elsewhere
-// (devicesToRing).
-func (c *Call) callsBack(dev Device) bool {
-	if c.calledForHelpAt(dev.ExtensionID) {
-		return true
+// callBackMark says in CallBackHeader that the call may be the emergency service
+// calling back the person of a device it rings: the device placed the emergency
+// call, somebody did from its extension, or it rings because its person did so
+// elsewhere (devicesToRing). "" for any other call.
+func (c *Call) callBackMark(dev Device) string {
+	if _, called := c.e.emergencyDevices[dev.ID]; called && c.MayBeCallBack() {
+		return CallBackStays
 	}
-	_, elsewhere := c.calledBackAt[dev.ID]
-	return elsewhere && c.MayBeCallBack()
+	if _, elsewhere := c.calledBackAt[dev.ID]; c.calledForHelpAt(dev.ExtensionID) || elsewhere && c.MayBeCallBack() {
+		return CallBackRings
+	}
+	return ""
 }
 
 // goneExtensionOf is the extension that is no longer there and made an

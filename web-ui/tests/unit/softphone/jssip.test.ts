@@ -382,6 +382,19 @@ describe('the JsSIP adapter', () => {
 		]);
 	});
 
+	test('an INVITE says whether the call back it may be outlives the session (#3205)', () => {
+		const ua = createJsSIPUA(config);
+		const got: boolean[] = [];
+		ua.on('incoming', (s) => got.push(s.callBack));
+		for (const value of ['stays', 'rings', undefined]) {
+			const session = new FakeRTC();
+			session.direction = 'incoming';
+			const request = { getHeader: (name: string) => (name === 'X-NeoPBX-Callback' ? value : undefined) };
+			made.ua[0]!.emit('newRTCSession', { originator: 'remote', session, request });
+		}
+		expect(got).toEqual([true, false, false]);
+	});
+
 	test('an offer with only mDNS candidates gets a connection address, so Asterisk does not hear a hold (#930)', () => {
 		const mdns = [
 			'v=0',

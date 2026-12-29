@@ -48,6 +48,7 @@ let nextId = 0;
 export class DemoSession implements SipSession {
 	readonly id = `demo${++nextId}`;
 	readonly takeId: string | null = null;
+	readonly callBack = false;
 	readonly did: string[] = [];
 	referred: string | null = null;
 	dtmf = '';

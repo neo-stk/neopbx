@@ -88,6 +88,7 @@ export class FakeSession implements SipSession {
 	readonly direction: 'incoming' | 'outgoing';
 	readonly remote: Party;
 	readonly takeId: string | null;
+	callBack = false;
 	readonly did: string[] = [];
 	answeredWith: unknown = null;
 	referred: { target: string; replaces?: SipSession } | null = null;
@@ -267,8 +268,9 @@ export class FakeUA implements SipUA {
 		return s;
 	}
 	/** A call comes in. */
-	ring(number = '202', name = 'Ben Kohl'): FakeSession {
+	ring(number = '202', name = 'Ben Kohl', callBack = false): FakeSession {
 		const s = new FakeSession('incoming', { number, name });
+		s.callBack = callBack;
 		this.sessions.push(s);
 		this.emit('incoming', s);
 		return s;

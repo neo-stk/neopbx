@@ -1178,8 +1178,8 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		dialVars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
 	}
-	if c.callsBack(dev) {
-		dialVars["PJSIP_HEADER(add,"+CallBackHeader+")"] = CallBackRings
+	if mark := c.callBackMark(dev); mark != "" {
+		dialVars["PJSIP_HEADER(add,"+CallBackHeader+")"] = mark
 	}
 	for k, v := range vars {
 		dialVars[k] = v

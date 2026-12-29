@@ -272,6 +272,25 @@ describe('registration', () => {
 		expect(back.did).not.toContain('hangup');
 	});
 
+	test('a call back marked on its INVITE outlives a sign-out that the server never told more about (#3205)', async () => {
+		await registered();
+		const answered = async (callBack: boolean) => {
+			const s = r.ua().ring('030112', 'Leitstelle', callBack);
+			const id = phone.snapshot().calls.at(-1)!.id;
+			await phone.answer(id);
+			s.emit('accepted');
+			s.emit('confirmed');
+			return s;
+		};
+		const ordinary = await answered(false);
+		await phone.endCalls();
+		expect(ordinary.did).toContain('hangup');
+		const back = await answered(true);
+		expect(phone.emergencyCallUp()).toBe(true);
+		await phone.endCalls();
+		expect(back.did).not.toContain('hangup');
+	});
+
 	test('new credentials of another device wait while the server keeps this one for the call back', async () => {
 		vi.useFakeTimers();
 		await registered();

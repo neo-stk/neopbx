@@ -188,7 +188,7 @@ interface Call {
 	moving: boolean;
 	/** An emergency number (#2356: told when its signalling waits). */
 	emergency: boolean;
-	/** The emergency service may be calling back, as the server says (setCallBack) */
+	/** The emergency service may be calling back, as the server says: on the INVITE, then in its list of calls (setCallBack) */
 	callBack: boolean;
 	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
 	referAccepted: boolean;
@@ -1126,7 +1126,7 @@ export class Softphone {
 			quality: null,
 			moving: false,
 			emergency: false,
-			callBack: false,
+			callBack: session.callBack,
 			referAccepted: false,
 			handedOverUntil: null,
 			summarySent: false

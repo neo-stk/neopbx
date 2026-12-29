@@ -58,6 +58,10 @@ const CallHeader = "X-NeoPBX-Call"
 const (
 	CallBackHeader = "X-NeoPBX-Callback"
 	CallBackRings  = "rings"
+	// CallBackStays: the call also outlives the person's session on this device,
+	// which placed the emergency call (OwnCall.Kept), so the web caller leaves it
+	// up as they sign out.
+	CallBackStays = "stays"
 )
 
 // The errors of a move.
