@@ -335,10 +335,13 @@ func mobileGoesOn(t *testing.T, refused bool) {
 		r.DIDs = map[string]engine.DID{"+493023125000": {Number: "+493023125000", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "q1"}}}
 		second := r.Trunks["1"]
 		second.ID, second.Name = "2", "Second"
-		r.Trunks["2"] = second
-		r.Outbound[0].TrunkIDs = []string{"1", "2"}
+		third := second
+		third.ID, third.Name = "3", "Third"
+		r.Trunks["2"], r.Trunks["3"] = second, third
+		r.Outbound[0].TrunkIDs = []string{"1", "2", "3"}
 	})
 	second := h.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{})
+	third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
 	carrier.SetNumber(mobileA1, fake.Behaviour{Unreachable: true})
 	h.m.opts.Announcer = &heard{}
 	h.agents(1, fake.Behaviour{})
@@ -348,5 +351,8 @@ func mobileGoesOn(t *testing.T, refused bool) {
 	h.advance(5 * time.Second)
 	if own, b := len(carrier.Dials()), len(second.Dials()); own != 1 || b != 1 || !second.Ringing() {
 		t.Errorf("line 1 was dialled %d times with its own number, line 2 %d times and rings: %v", own, b, second.Ringing())
+	}
+	if n := len(third.Dials()); n != 0 {
+		t.Errorf("line 3 was dialled %d times while line 2 rings", n)
 	}
 }

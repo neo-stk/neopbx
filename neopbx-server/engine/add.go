@@ -325,6 +325,9 @@ func (c *Call) addEvent(leg *Leg) {
 		return
 	case a.winner != nil:
 		return
+	case a.extension == "" && leg != a.legs[len(a.legs)-1]:
+		// A line that was left: the next one has the call already
+		return
 	case a.extension == "":
 		if leg.State != LegUp && leg.Failover() && c.dialAddTrunk(a) {
 			return

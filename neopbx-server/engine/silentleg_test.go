@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 	const national, e164 = "03023125099", "+493023125099"
 	for name, start := range map[string]func(t *testing.T) *routingHarness{
 		"a fax": func(t *testing.T) *routingHarness {
-			h := newFaxHarness(t)
+			h := newFaxHarness(t, thirdLine)
 			h.carrierA.SetBehaviour(saysNothing)
 			if _, err := h.send(national); err != nil {
 				t.Fatal(err)
@@ -24,6 +25,7 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 		},
 		"somebody a room calls": func(t *testing.T) *routingHarness {
 			w := newCallInWorld(t, openRoom())
+			thirdLine(w.r)
 			w.carrierA.SetBehaviour(saysNothing)
 			w.b1.Dial("800")
 			w.settle()
@@ -33,7 +35,7 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 			return w.routingHarness
 		},
 		"somebody who is added": func(t *testing.T) *routingHarness {
-			h := newRoutingHarness(t)
+			h := newRoutingHarness(t, thirdLine)
 			h.carrierA.SetBehaviour(saysNothing)
 			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
 			h.a1.Dial("202")
@@ -44,7 +46,7 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 			return h
 		},
 		"a call that moves": func(t *testing.T) *routingHarness {
-			h := newRoutingHarness(t)
+			h := newRoutingHarness(t, thirdLine)
 			h.carrierA.SetBehaviour(saysNothing)
 			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
 			h.a1.Dial("202")
@@ -57,6 +59,8 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t)
+			third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
+			h.carrierB.SetBehaviour(fake.Behaviour{AnswerAfter: time.Hour})
 			h.settle()
 			if a, b := len(h.carrierA.Dials()), len(h.carrierB.Dials()); a != 1 || b != 0 {
 				t.Fatalf("line 1 has %d dials, line 2 %d", a, b)
@@ -68,6 +72,10 @@ func TestEveryCallToAnOutsideNumberLeavesAServerThatSaysNothing(t *testing.T) {
 			h.advance(200 * time.Millisecond)
 			if a, b := h.carrierA.Calls(), len(h.carrierB.Dials()); a != 0 || b != 1 {
 				t.Errorf("line 1 has %d calls, line 2 was dialled %d times", a, b)
+			}
+			h.advance(time.Second)
+			if n := len(third.Dials()); n != 0 {
+				t.Errorf("line 3 was dialled %d times while line 2 rings", n)
 			}
 		})
 	}
@@ -142,6 +150,50 @@ func TestALegToAnOutsideNumberStaysWithItsLine(t *testing.T) {
 	}
 }
 
+func thirdLine(r *Routing) {
+	line := r.Trunks["2"]
+	line.ID, line.Name = "3", "Carrier C"
+	r.Trunks["3"] = line
+	r.Outbound[0].TrunkIDs = []string{"1", "2", "3"}
+}
+
+// Whoever is added is called over one line at a time: when a line refuses the call or says
+// nothing, the next one has it, and nothing that comes later from the first line dials a
+// third one beside it.
+func TestWhoeverIsAddedIsCalledOverOneLineAtATime(t *testing.T) {
+	for name, first := range map[string]fake.Behaviour{
+		"the first line refuses":      {FailCause: asterisk.CauseCongestion, FailSIP: 503, RespondAfter: time.Second},
+		"the first line says nothing": saysNothing,
+	} {
+		for _, late := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, its end is late: %v", name, late), func(t *testing.T) {
+				h := addsOutside(t, first, "", nil, thirdLine)
+				third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+				h.carrierB.SetNumber("03023125099", fake.Behaviour{FailCause: asterisk.CauseCongestion, FailSIP: 503, RespondAfter: 5 * time.Second})
+				leg := lineChannel(h, "1")
+				if late {
+					h.ast.HoldEvents(leg)
+				}
+				h.advance(serverSilence + 100*time.Millisecond)
+				h.ast.ReleaseEvents(leg)
+				h.advance(time.Second)
+				if b, c := len(h.carrierB.Dials()), len(third.Dials()); b != 1 || c != 0 {
+					t.Fatalf("line 2 was dialled %d times, line 3 %d times", b, c)
+				}
+				// Once line 2 refuses too, it is line 3's turn
+				h.advance(7 * time.Second)
+				if !h.a1.TalksTo(third) || len(third.Dials()) != 1 {
+					t.Errorf("line 3 was dialled %d times and has the call: %v", len(third.Dials()), h.a1.TalksTo(third))
+				}
+				h.a1.HangUp()
+				h.b1.HangUp()
+				h.advance(time.Minute)
+				h.assertClean()
+			})
+		}
+	}
+}
+
 // The person answers as the leg is left. Once Asterisk hung it up they are gone and the next
 // line is dialled; when it could not, they join the call and nobody else is dialled.
 func TestALegThatAnswersAsItIsLeft(t *testing.T) {
@@ -149,7 +201,8 @@ func TestALegThatAnswersAsItIsLeft(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var port *lineHooks
 			rings := fake.Behaviour{RespondAfter: serverSilence - 100*time.Millisecond, AnswerAfter: time.Hour}
-			h := addsOutside(t, rings, "", func(_ *routingHarness, p *lineHooks) { port, p.silent = p, true })
+			h := addsOutside(t, rings, "", func(_ *routingHarness, p *lineHooks) { port, p.silent = p, true }, thirdLine)
+			third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
 			leg := lineChannel(h, "1")
 			h.ast.HoldEvents(leg)
 			port.set(&port.hangup, func(context.Context) error {
@@ -173,6 +226,9 @@ func TestALegThatAnswersAsItIsLeft(t *testing.T) {
 			}
 			if !h.a1.TalksTo(line) || !h.b1.TalksTo(line) || len(h.carrierB.Dials()) != dials {
 				t.Errorf("the call has the person: %v, line 2 was dialled %d times, want %d: %v", h.a1.TalksTo(line), len(h.carrierB.Dials()), dials, h.ast.Leftovers())
+			}
+			if n := len(third.Dials()); n != 0 {
+				t.Errorf("line 3 was dialled %d times for the late answer", n)
 			}
 			h.a1.HangUp()
 			h.b1.HangUp()

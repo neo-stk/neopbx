@@ -833,15 +833,18 @@ func TestARedirectTheDivertRefusesIsTheDevicesDecline(t *testing.T) {
 }
 
 // The provider's server of the first line sends nothing back: the mobile rings over the next
-// line after seconds, beside the desk phone, which rings on (#3390).
+// line after seconds, over that one alone, beside the desk phone, which rings on (#3390).
 func TestTheMobileGoesOnFromAServerThatSaysNothing(t *testing.T) {
 	h := newHarness(t, func(r *engine.Routing) {
 		second := r.Trunks["1"]
 		second.ID, second.Name = "2", "Second"
-		r.Trunks["2"] = second
-		r.Outbound[0].TrunkIDs = []string{"1", "2"}
+		third := second
+		third.ID, third.Name = "3", "Third"
+		r.Trunks["2"], r.Trunks["3"] = second, third
+		r.Outbound[0].TrunkIDs = []string{"1", "2", "3"}
 	})
 	second := h.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{})
+	third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{})
 	h.state("alice", func(st *forwarding.State) {
 		st.MobileNumber = mobileAlice
 		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.RingMobile = true })
@@ -851,6 +854,9 @@ func TestTheMobileGoesOnFromAServerThatSaysNothing(t *testing.T) {
 	h.advance(5 * time.Second)
 	if h.carrier.Calls() != 0 || !second.Ringing() || !h.a1.Ringing() {
 		t.Fatalf("line 1 has %d calls, line 2 rings: %v, the desk phone: %v", h.carrier.Calls(), second.Ringing(), h.a1.Ringing())
+	}
+	if n := len(third.Dials()); n != 0 {
+		t.Errorf("line 3 was dialled %d times while line 2 rings", n)
 	}
 	second.Answer()
 	h.settle()
