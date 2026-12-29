@@ -1268,7 +1268,11 @@
 												/>
 											{/snippet}
 										</SettingRow>
-										{#if draft.values.standby_auto_take_over}
+										<ShowWhen
+											id="standby-witness-field"
+											when={draft.values.standby_auto_take_over}
+											whenLabel={t('system.standby.auto')}
+										>
 											<SettingRow
 												id="standby-witness"
 												label={t('system.standby.witness')}
@@ -1293,7 +1297,7 @@
 													{/if}
 												{/snippet}
 											</SettingRow>
-										{/if}
+										</ShowWhen>
 										<SettingRow
 											id="standby-hook"
 											label={t('system.standby.hook')}
