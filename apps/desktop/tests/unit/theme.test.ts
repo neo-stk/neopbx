@@ -114,4 +114,26 @@ describe('desktop app native page theme sync', () => {
 		applyDesktopTheme(document, null);
 		expect(document.getElementById('neopbx-theme')).toBeNull();
 	});
+
+	it('switches the incoming alert theme per originating phone system', () => {
+		const themeA = parseDesktopTheme(SLATE_CYAN_PAYLOAD)!;
+		const themeB = parseDesktopTheme({
+			...SLATE_CYAN_PAYLOAD,
+			revision: 'other-sys-rev',
+			caller: {
+				...SLATE_CYAN_PAYLOAD.caller,
+				light: { ...SLATE_CYAN_PAYLOAD.caller.light, focus: '#7c2d12' }
+			}
+		})!;
+		// Call from system A applies system A's colours.
+		applyDesktopTheme(document, themeA);
+		expect(document.getElementById('neopbx-theme')?.textContent).toContain('--focus:#006a9c');
+		// Call from system B replaces with system B's colours.
+		applyDesktopTheme(document, themeB);
+		expect(document.getElementById('neopbx-theme')?.textContent).toContain('--focus:#7c2d12');
+		expect(document.getElementById('neopbx-theme')?.textContent).not.toContain('--focus:#006a9c');
+		// Call from an unthemed system clears any previous system's package theme.
+		applyDesktopTheme(document, null);
+		expect(document.getElementById('neopbx-theme')).toBeNull();
+	});
 });

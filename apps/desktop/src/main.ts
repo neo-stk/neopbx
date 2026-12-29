@@ -893,6 +893,9 @@ async function refreshSystemTheme(host: SystemHost): Promise<void> {
 		const body = (await res.json()) as { success?: boolean; data?: unknown };
 		if (!body.success) return;
 		host.theme = parseDesktopTheme(body.data);
+		if (incomingWin && !incomingWin.isDestroyed() && host.state?.ringing.length) {
+			updateIncomingWindow();
+		}
 	} catch {
 		// Older or unreachable servers keep built-in desktop tokens.
 	}
@@ -1795,6 +1798,7 @@ function collectRingingAlerts(): IncomingAlertItem[] {
 				name: r.name,
 				multi_system: multi,
 				other_call_active: anyInCall,
+				theme: h.theme,
 				...(picture ? { picture: pictureDataUrl(picture) } : {}),
 				...(picture === undefined && r.picture ? { picture_pending: pictureKey(sys.id, r.picture) } : {})
 			});
@@ -2090,7 +2094,11 @@ function handleIpc(): void {
 	ipcMain.handle('neopbx:texts', (e) => {
 		const offlineHost = validatedOfflineHost(e);
 		if (!isTrackedAppPage(e) && !offlineHost) throw new Error('not an app page');
-		const theme = offlineHost ? offlineHost.theme : (getActiveHost()?.theme ?? null);
+		const theme = offlineHost
+			? offlineHost.theme
+			: incomingWin && e.sender === incomingWin.webContents
+				? null
+				: (getActiveHost()?.theme ?? null);
 		return { lang, dir: RTL.has(lang) ? 'rtl' : 'ltr', texts: { ...table.en, ...table[lang] }, theme };
 	});
 

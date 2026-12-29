@@ -5,6 +5,7 @@
  */
 
 import { appApi, setUpTexts, type IncomingAlertItem } from './app-api.ts';
+import { applyDesktopTheme } from '../theme.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -22,6 +23,7 @@ async function main(): Promise<void> {
 	renderCalls = (calls) => {
 		current = calls[calls.length - 1] ?? null;
 		if (!current) return;
+		applyDesktopTheme(document, current.theme ?? null);
 		const title = current.multi_system
 			? tr('desktop.incoming_on_system', { system: current.system_name })
 			: tr('desktop.incoming_title');

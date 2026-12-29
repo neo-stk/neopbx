@@ -79,6 +79,8 @@ export interface IncomingAlertItem {
 	picture?: string;
 	/** The picture is still loading (main process only) */
 	picture_pending?: string;
+	/** Active package theme of the phone system the call originates from */
+	theme?: DesktopTheme | null;
 }
 
 export interface LinkPromptPayload {
