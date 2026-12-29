@@ -232,12 +232,17 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
   final ringing = next?.phase == CallPhase.incoming;
   final popped = ref.read(stripProvider).popup;
   if (ringing && !popped && prev?.phase != CallPhase.incoming) {
-    if (await window.visible()) return;
+    if (await window.visible() || !ref.mounted) return;
+    // Over by now, or the window is up for a call that rang meanwhile
+    if (ref.read(currentCallProvider).value == null || ref.read(stripProvider).popup) return;
     strip.setPopup(true);
     await window.popup(width: popupSize.width.round(), height: popupSize.height.round());
   } else if (!ringing && popped) {
     // Read first: from here on the window's place is written down again
     final place = await windowPlace(window, ref.read(preferencesProvider));
+    if (!ref.mounted || !ref.read(stripProvider).popup) return;
+    // Another call rings by now: the window stays for it
+    if (ref.read(currentCallProvider).value?.phase == CallPhase.incoming) return;
     strip.setPopup(false);
     // A window that does not dock gets its frame and place back; a docked
     // one takes its edge again when it shows.
@@ -245,7 +250,8 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
       await window.undock();
       if (place != null) await window.setFrame(place);
     }
-    if (next != null) {
+    if (!ref.mounted) return;
+    if (ref.read(currentCallProvider).value != null) {
       await window.show();
       strip.show(StripSection.call);
     } else {
