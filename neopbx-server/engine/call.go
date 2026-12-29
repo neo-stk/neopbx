@@ -1178,6 +1178,9 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		dialVars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
 	}
+	if mark := c.callBackMark(dev); mark != "" {
+		dialVars["PJSIP_HEADER(add,"+CallBackHeader+")"] = mark
+	}
 	for k, v := range vars {
 		dialVars[k] = v
 	}
@@ -2234,7 +2237,7 @@ func (c *Call) snapshot() CallSnapshot {
 		ID: c.ID, State: c.state, From: c.rec.From, To: c.rec.To, Direction: c.rec.Direction,
 		DepartmentID: c.rec.DepartmentID, TrunkID: c.rec.TrunkID, Emergency: c.rec.Emergency, HelpLine: c.helpLine,
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
-		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
+		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), CallsBackDevices: c.callsBackSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
 		Adding: c.addState(), joined: c.joinedParts(),
 	}

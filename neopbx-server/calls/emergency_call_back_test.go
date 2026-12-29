@@ -125,6 +125,10 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	if got, was := in.Remote(), old.Remote(); !strings.HasPrefix(got.DisplayName, "For 201") || got.User != was.User || strings.Contains(was.DisplayName, "201") {
 		t.Errorf("the phone at the new extension shows %+v, the one that called %+v", got, was)
 	}
+	// The INVITE says that it may be the call back, and whether this device called
+	if got, was := in.Header(engine.CallBackHeader), old.Header(engine.CallBackHeader); got != engine.CallBackRings || was != engine.CallBackStays {
+		t.Errorf("the INVITE to the new device says %q, to the one that called %q", got, was)
+	}
 	must(t, in.Answer(ctx))
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, p.Phone("n1").Tone()))
@@ -133,6 +137,110 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	must(t, in.WaitEnded(ctx))
 	must(t, old.WaitEnded(ctx))
 	p.AssertIdle(ctx)
+}
+
+// Nobody marks a call as the call back themselves: Asterisk hands the header of
+// a colleague or of an outside caller on to no device. A device at a blocked
+// address rings for that mark alone (#3205).
+func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{
+		Extensions: outsideUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}, KeepsHeader: engine.CallBackHeader},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.RegistrationDID(1): "alice"})
+		},
+	})
+	ctx := p.WaitRegistered()
+	outside, err := p.Carrier.RegisterPhone(ctx, p.Farm, "outside")
+	must(t, err)
+	// The carrier hands the caller's header on, so it reaches NeoPBX
+	line := watchFarSide(t, ctx, p.Asterisk, p.Carrier.IP())
+	for who, dial := range map[string]func() (*phonefarm.Call, error){
+		"a colleague": func() (*phonefarm.Call, error) {
+			return p.Phone("b1").DialWithHeader(ctx, "201", engine.CallBackHeader, engine.CallBackStays)
+		},
+		"an outside caller": func() (*phonefarm.Call, error) {
+			return outside.DialWithHeader(ctx, carriersim.RegistrationDID(1), engine.CallBackHeader, engine.CallBackStays)
+		},
+	} {
+		out, err := dial()
+		must(t, err)
+		in, err := p.Phone("a1").WaitCall(ctx)
+		must(t, err)
+		if got := in.Header(engine.CallBackHeader); got != "" {
+			t.Errorf("the INVITE of %s says %q", who, got)
+		}
+		if in.Header(engine.CallHeader) == "" {
+			t.Errorf("the INVITE of %s does not name the call", who)
+		}
+		if who == "an outside caller" && !slices.ContainsFunc(line.received(t, ctx), func(m sipMessage) bool {
+			return m.request() && m.method() == "INVITE" && m.header(engine.CallBackHeader) == engine.CallBackStays
+		}) {
+			t.Errorf("the INVITE of %s reached NeoPBX without the header", who)
+		}
+		must(t, out.Hangup(ctx))
+		must(t, in.WaitEnded(ctx))
+	}
+	p.AssertIdle(ctx)
+}
+
+// Asterisk writes a header in the URI of a phone's own Contact into the INVITEs
+// it sends there, so the SIP socket of browsers and apps refuses such a Contact
+// (console/sipws, checkFromBrowser). One behind an escaped question mark does not
+// come back, and one in a transfer's Refer-To goes nowhere.
+func TestAHeaderInAContactReachesThePhoneAndOneInATransferDoesNot(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{Extensions: append(outsideUsers(),
+		calls.Extension{ID: "carol", Number: "203", Name: "Carol Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "c1"}}})})
+	ctx := p.Context()
+	header := func(dev string, in *phonefarm.Call) string {
+		if in.Header(engine.CallHeader) == "" {
+			t.Errorf("the INVITE to %s does not name the call", dev)
+		}
+		return in.Header(engine.CallBackHeader)
+	}
+
+	out, err := p.Phone("b1").Dial(ctx, "201")
+	must(t, err)
+	in, err := p.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.TransferWith(ctx, "<sip:203@"+p.Asterisk.IP+"?"+engine.CallBackHeader+"="+engine.CallBackStays+">"))
+	moved, err := p.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	if got := header("c1", moved); got != "" {
+		t.Errorf("a transfer brings its header %q along", got)
+	}
+	must(t, in.Hangup(ctx))
+	must(t, moved.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+
+	own := p.Phone("a1").URI()
+	user, at, _ := strings.Cut(own, "@")
+	escaped := "%3f" + engine.CallBackHeader + "%3d" + engine.CallBackStays
+	for _, tc := range []struct{ name, uri, want string }{
+		{"behind a question mark", own + "?" + engine.CallBackHeader + "=" + engine.CallBackStays, engine.CallBackStays},
+		{"escaped in the user part", user + escaped + "@" + at, ""},
+		{"escaped in a URI parameter", own + ";x=" + escaped, ""},
+		{"escaped in a URI with a host only", "sip:" + at + ";x=" + escaped, ""},
+	} {
+		ctx := p.Context()
+		if err := p.Phone("a1").RegisterAs(ctx, tc.uri); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		out, err := p.Phone("b1").Dial(ctx, "201")
+		must(t, err)
+		in, err := p.Phone("a1").WaitCall(ctx)
+		must(t, err)
+		if got := header("a1", in); got != tc.want {
+			t.Errorf("%s the header comes back as %q, want %q", tc.name, got, tc.want)
+		}
+		must(t, out.Hangup(ctx))
+		must(t, in.WaitEnded(ctx))
+		p.AssertIdle(ctx)
+	}
 }
 
 // A phone that was taken away after its emergency call sees nobody's state

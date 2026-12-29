@@ -106,9 +106,8 @@ func (e *Engine) hangUpDevice(ctx context.Context, deviceID string, invites []st
 		n := 0
 		e.expectGone(deviceID, invites)
 		var failed error
-		_, called := e.emergencyDevices[deviceID]
 		for _, c := range e.calls {
-			if c.ended || c.rec.Emergency || keepCallBack && called && c.MayBeCallBack() {
+			if c.ended || c.rec.Emergency || keepCallBack && c.calledForHelp(deviceID) && c.MayBeCallBack() {
 				continue
 			}
 			for _, l := range c.legs {

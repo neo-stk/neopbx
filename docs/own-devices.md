@@ -136,6 +136,11 @@ mobile number of their forwarding settings:
   `X-NeoPBX-Call: <call id>`. The phone app pairs a SIP call with its push wake and with the call
   in `GET /api/me/calls` by that id, so a withheld number or two calls from the same number show
   as the right calls; without the header it falls back to the caller's number.
+- **A call that may be the emergency service calling back**: the INVITE to a device of the person who called
+  for help in the hour before carries `X-NeoPBX-Callback`. At a blocked address a device rings for such a call alone
+  ([security.md](security.md#emergency-calls-from-a-blocked-address)). `stays` says that the device placed the
+  emergency call: the web caller leaves the call up as the person signs out, also where it cannot read
+  `GET /api/me/calls`. Any other device gets `rings`.
 - **Call-ID of a call the device made**: for a call the person's device placed, `GET /api/me/calls`
   gives the Call-ID of the device's INVITE (`sip_call_id`), so the phone app finds its own call
   among two to the same number; it is empty for a call the server rang the device with. By the same

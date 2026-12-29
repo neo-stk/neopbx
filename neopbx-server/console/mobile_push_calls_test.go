@@ -21,6 +21,7 @@ import (
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/relay/protocol"
 )
 
@@ -419,5 +420,92 @@ func TestAWokenPhonesCallTakenAsAFax(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+// blockForEmergencies blocks an address as an admin does, on a server whose
+// Asterisk lets emergency calls through from there.
+func blockForEmergencies(t *testing.T, s *server, db *store.DB, address string) {
+	t.Helper()
+	if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+		_, err := security.CreateEntry(t.Context(), tx, s.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: address, Source: security.SourceManual})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.srv.security.Changed(t.Context())
+	s.srv.security.SetSIPBlocker(&security.SIPBlocker{S: s.srv.security, Reason: security.FirewallOff, InModule: func() bool { return true }})
+}
+
+// At a blocked address a woken app reads and answers the call that woke it when
+// that is the emergency service calling back, and no other: not a colleague's
+// call, not without the wake's handle, not with another device's or for another
+// sign-in, and it declines nothing there.
+func TestAtABlockedAddressAWokenAppReadsAndAnswersACallBackAlone(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		relay := newFakeRelay(t)
+		s, mobile := mobileServer(t, db, relay.srv, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "own", "url": relay.srv.URL, "register": true}).want(t, 200, "register relay")
+		department := defaultDepartment(t, owner)
+		nora := s.addUser(owner, "nora", department, "user")
+		phone, second := s.login("nora", "nora-password", "192.0.2.60"), s.login("nora", "nora-password", "192.0.2.60")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "204", "name": "Nora", "account_id": nora}).want(t, 201, "extension").data()["id"].(string)
+		app, password := mobileDevice(t, owner, ext, "Nora phone")
+		cred := newCredential()
+		phone.headers["X-Neopbx-Sip-Password"] = password
+		phone.do("PUT", "/api/me/devices/"+app+"/push", pushRegistration(protocol.Android, strings.Repeat("f", 64), cred)).want(t, 200, "register")
+		token, secondToken := phone.token(), second.token()
+		device := s.client("192.0.2.60")
+		device.headers["Authorization"] = "Device " + cred
+		blockForEmergencies(t, s, db, "192.0.2.60")
+
+		wake := func(id string, callsBack ...string) string {
+			t.Helper()
+			before := len(relay.sent())
+			mobile.Publish(engine.LiveEvent{Type: engine.LiveCallRinging, At: time.Now(), Call: &engine.CallSnapshot{ID: id, WakeDevices: []string{app},
+				CallsBackDevices: callsBack, WakeCaller: asterisk.Party{Name: "Nordlicht", Number: "+493023125417"}}})
+			waitMobile(t, "the phone is woken", func() bool { return len(relay.sent()) == before+1 })
+			return relay.sent()[before].Handle
+		}
+		pending := func(id, handle string) string { return "/api/me/devices/" + id + "/push/pending?handle=" + handle }
+		body := map[string]any{"device_id": app}
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 403 || a.code() != "address_blocked" {
+				t.Errorf("%s: %d %s", what, a.status, a.raw)
+			}
+		}
+
+		colleague := wake("colleague")
+		refused("reads a colleague's call", device.send("GET", pending(app, colleague), nil, ""))
+		refused("answers a colleague's call", phone.send("POST", "/api/me/calls/colleague/answer", body, token))
+
+		back := wake("back", app)
+		if items := device.do("GET", pending(app, back), nil).want(t, 200, "reads the call back").items(); len(items) != 1 || items[0].(map[string]any)["item_id"] != "back" {
+			t.Errorf("the call back: %v", items)
+		}
+		if a := phone.send("POST", "/api/me/calls/back/answer", body, token); a.code() == "address_blocked" {
+			t.Errorf("answers the call back: %d %s", a.status, a.raw)
+		}
+		refused("reads a colleague's call beside it", device.send("GET", pending(app, colleague), nil, ""))
+		refused("reads all its calls", device.send("GET", "/api/me/devices/"+app+"/push/pending", nil, ""))
+		refused("reads it as another device", device.send("GET", pending(app+"1", back), nil, ""))
+		refused("reads the account's items", device.send("GET", "/api/me/push/pending?handle="+back, nil, ""))
+		refused("declines it", device.send("POST", "/api/me/devices/"+app+"/push/decline", map[string]any{"handle": back}, ""))
+		refused("another sign-in answers it", second.send("POST", "/api/me/calls/back/answer", body, secondToken))
+		refused("answers a colleague's call beside it", phone.send("POST", "/api/me/calls/colleague/answer", body, token))
+		refused("takes it elsewhere", phone.send("POST", "/api/me/calls/back/voicemail", nil, token))
+		refused("answers it without a sign-in", s.client("192.0.2.60").send("POST", "/api/me/calls/back/answer", body, ""))
+		device.headers["Authorization"] = "Device " + newCredential()
+		device.do("GET", pending(app, back), nil).want(t, 401, "another credential")
+
+		device.headers["Authorization"] = "Device " + cred
+		mobile.Publish(engine.LiveEvent{Type: engine.LiveCallEnded, At: time.Now(), Call: &engine.CallSnapshot{ID: "back"}})
+		waitMobile(t, "the app to read that it is over", func() bool {
+			items := device.do("GET", pending(app, back), nil).want(t, 200, "the call back that ended").items()
+			return len(items) == 1 && items[0].(map[string]any)["state"] == "missed"
+		})
 	})
 }

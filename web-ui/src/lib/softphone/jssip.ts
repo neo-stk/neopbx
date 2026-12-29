@@ -127,6 +127,11 @@ export function takeIdOf(request: Message | undefined): string | null {
 	return /^[a-z0-9-]{1,64}$/.test(v) ? v : null;
 }
 
+/** Whether an INVITE is marked as a possible call back of the emergency service that outlives the session. */
+function callBackOf(request: Message | undefined): boolean {
+	return (request?.getHeader?.('X-NeoPBX-Callback') ?? '').trim() === 'stays';
+}
+
 /**
  * What a session knows of its UA's connection: a hang-up while JsSIP knows
  * the socket is gone waits for the next one, since JsSIP would send its
@@ -145,6 +150,7 @@ class JsSIPSession implements SipSession {
 	readonly direction: 'incoming' | 'outgoing';
 	readonly remote: Party;
 	readonly takeId: string | null;
+	readonly callBack: boolean;
 	readonly rtc: RTCSession;
 	private on_ = new Listeners<SessionEvents>();
 	private trackSeen = false;
@@ -154,6 +160,7 @@ class JsSIPSession implements SipSession {
 		this.rtc = rtc;
 		this.link = link;
 		this.takeId = takeIdOf(request);
+		this.callBack = callBackOf(request);
 		this.id = rtc.id;
 		this.direction = rtc.direction === 'incoming' ? 'incoming' : 'outgoing';
 		const r = rtc.remote_identity;

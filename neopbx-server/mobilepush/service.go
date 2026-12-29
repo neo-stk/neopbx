@@ -68,9 +68,13 @@ type Service struct {
 	silent       atomic.Pointer[func(string) bool]
 	// kept are the registrations of devices kept for an emergency call back
 	// and keptItems the items of their wakes, by handle (kept.go)
-	kept       atomic.Pointer[func() map[string]json.RawMessage]
-	keptMu     sync.Mutex
-	keptItems  map[string]*keptItem
+	kept      atomic.Pointer[func() map[string]json.RawMessage]
+	keptMu    sync.Mutex
+	keptItems map[string]*keptItem
+	// callBacks are the wakes for the emergency service calling back, by
+	// handle (callback.go)
+	callBackMu sync.Mutex
+	callBacks  map[string]callBackWake
 	events     chan notification
 	refresh    chan struct{}
 	deliveries [16]chan delivery
