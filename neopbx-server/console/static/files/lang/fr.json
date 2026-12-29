@@ -10290,6 +10290,7 @@
     "send_done": "Mis en file pour {count} destinataires.",
     "send_failed": "Le rapport n'a pas pu être envoyé.",
     "send_now": "Envoyer maintenant",
+    "send_save_first": "Enregistrez les modifications avant d'envoyer.",
     "tab_reports": "Rapports",
     "tab_scheduled": "Rapports planifiés",
     "tabs_label": "Rapports",

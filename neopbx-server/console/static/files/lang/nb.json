@@ -10290,6 +10290,7 @@
     "send_done": "Satt i kø for {count} mottakere.",
     "send_failed": "Rapporten kunne ikke sendes.",
     "send_now": "Send nå",
+    "send_save_first": "Lagre endringene før du sender.",
     "tab_reports": "Rapporter",
     "tab_scheduled": "Planlagte rapporter",
     "tabs_label": "Rapporter",

@@ -10290,6 +10290,7 @@
     "send_done": "In de wachtrij gezet voor {count} ontvangers.",
     "send_failed": "Het rapport kon niet worden verstuurd.",
     "send_now": "Nu versturen",
+    "send_save_first": "Sla de wijzigingen op voordat je verstuurt.",
     "tab_reports": "Rapporten",
     "tab_scheduled": "Geplande rapporten",
     "tabs_label": "Rapporten",

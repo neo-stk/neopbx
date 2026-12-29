@@ -10290,6 +10290,7 @@
     "send_done": "Đã xếp hàng cho {count} người nhận.",
     "send_failed": "Không thể gửi báo cáo.",
     "send_now": "Gửi ngay",
+    "send_save_first": "Hãy lưu thay đổi trước khi gửi.",
     "tab_reports": "Báo cáo",
     "tab_scheduled": "Báo cáo theo lịch",
     "tabs_label": "Báo cáo",

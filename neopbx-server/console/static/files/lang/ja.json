@@ -10290,6 +10290,7 @@
     "send_done": "{count} 人の受信者に送信待ちです。",
     "send_failed": "レポートを送信できませんでした。",
     "send_now": "今すぐ送信",
+    "send_save_first": "送信する前に変更を保存してください。",
     "tab_reports": "レポート",
     "tab_scheduled": "スケジュールレポート",
     "tabs_label": "レポート",

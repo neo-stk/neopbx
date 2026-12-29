@@ -159,7 +159,7 @@
 	let sendMessage = $state('');
 	let sendTone = $state<'ok' | 'error'>('ok');
 	async function sendNow() {
-		if (!schedule || sending) return;
+		if (!schedule || sending || form.dirty) return;
 		sending = true;
 		try {
 			const run = await sendSchedule(schedule.id);
@@ -326,8 +326,12 @@
 	{#if schedule}
 		<FormSection title={t('reports.runs')}>
 			<div class="send-row">
-				<Button icon="send" busy={sending} onclick={() => void sendNow()}>{t('reports.send_now')}</Button>
-				<FormStatus message={sendMessage} tone={sendTone} />
+				<!-- It sends what is saved, not what the form shows -->
+				<Button icon="send" busy={sending} disabled={form.dirty} onclick={() => void sendNow()}
+					>{t('reports.send_now')}</Button
+				>
+				{#if form.dirty}<span class="note">{t('reports.send_save_first')}</span>
+				{:else}<FormStatus message={sendMessage} tone={sendTone} />{/if}
 			</div>
 			<div class="runs">
 				<Table

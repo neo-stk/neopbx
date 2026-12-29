@@ -10290,6 +10290,7 @@
     "send_done": "En cola para {count} destinatarios.",
     "send_failed": "No se pudo enviar el informe.",
     "send_now": "Enviar ahora",
+    "send_save_first": "Guarda los cambios antes de enviar.",
     "tab_reports": "Informes",
     "tab_scheduled": "Informes programados",
     "tabs_label": "Informes",

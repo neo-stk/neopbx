@@ -10290,6 +10290,7 @@
     "send_done": "Für {count} Empfänger in die Warteschlange gestellt.",
     "send_failed": "Der Bericht konnte nicht verschickt werden.",
     "send_now": "Jetzt verschicken",
+    "send_save_first": "Speichere die Änderungen, bevor du den Bericht verschickst.",
     "tab_reports": "Berichte",
     "tab_scheduled": "Geplante Berichte",
     "tabs_label": "Berichte",

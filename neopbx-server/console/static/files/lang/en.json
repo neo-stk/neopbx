@@ -10290,6 +10290,7 @@
     "send_done": "Queued for {count} recipients.",
     "send_failed": "The report could not be sent.",
     "send_now": "Send now",
+    "send_save_first": "Save the changes before you send the report.",
     "tab_reports": "Reports",
     "tab_scheduled": "Scheduled reports",
     "tabs_label": "Reports",

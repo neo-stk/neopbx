@@ -10290,6 +10290,7 @@
     "send_done": "Zařazeno pro příjemce: {count}.",
     "send_failed": "Přehled se nepodařilo odeslat.",
     "send_now": "Odeslat teď",
+    "send_save_first": "Před odesláním ulož změny.",
     "tab_reports": "Přehledy",
     "tab_scheduled": "Plánované přehledy",
     "tabs_label": "Přehledy",

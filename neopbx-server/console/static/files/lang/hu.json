@@ -10290,6 +10290,7 @@
     "send_done": "Sorba állítva {count} címzettnek.",
     "send_failed": "A jelentést nem sikerült elküldeni.",
     "send_now": "Küldés most",
+    "send_save_first": "Küldés előtt mentsd a módosításokat.",
     "tab_reports": "Jelentések",
     "tab_scheduled": "Ütemezett jelentések",
     "tabs_label": "Jelentések",

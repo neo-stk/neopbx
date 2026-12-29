@@ -10290,6 +10290,7 @@
     "send_done": "Köad för {count} mottagare.",
     "send_failed": "Rapporten kunde inte skickas.",
     "send_now": "Skicka nu",
+    "send_save_first": "Spara ändringarna innan du skickar.",
     "tab_reports": "Rapporter",
     "tab_scheduled": "Schemalagda rapporter",
     "tabs_label": "Rapporter",

@@ -10290,6 +10290,7 @@
     "send_done": "{count} alıcı için kuyruğa alındı.",
     "send_failed": "Rapor gönderilemedi.",
     "send_now": "Şimdi gönder",
+    "send_save_first": "Göndermeden önce değişiklikleri kaydet.",
     "tab_reports": "Raporlar",
     "tab_scheduled": "Zamanlanmış raporlar",
     "tabs_label": "Raporlar",

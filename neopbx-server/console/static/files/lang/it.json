@@ -10290,6 +10290,7 @@
     "send_done": "In coda per {count} destinatari.",
     "send_failed": "Impossibile inviare il report.",
     "send_now": "Invia ora",
+    "send_save_first": "Salva le modifiche prima di inviare.",
     "tab_reports": "Report",
     "tab_scheduled": "Report pianificati",
     "tabs_label": "Report",

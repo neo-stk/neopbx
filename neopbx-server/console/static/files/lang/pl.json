@@ -10290,6 +10290,7 @@
     "send_done": "Dodano do kolejki dla odbiorców: {count}.",
     "send_failed": "Nie udało się wysłać raportu.",
     "send_now": "Wyślij teraz",
+    "send_save_first": "Zapisz zmiany przed wysłaniem.",
     "tab_reports": "Raporty",
     "tab_scheduled": "Zaplanowane raporty",
     "tabs_label": "Raporty",

@@ -10290,6 +10290,7 @@
     "send_done": "Jonossa {count} vastaanottajalle.",
     "send_failed": "Raporttia ei voitu lähettää.",
     "send_now": "Lähetä nyt",
+    "send_save_first": "Tallenna muutokset ennen lähettämistä.",
     "tab_reports": "Raportit",
     "tab_scheduled": "Ajastetut raportit",
     "tabs_label": "Raportit",

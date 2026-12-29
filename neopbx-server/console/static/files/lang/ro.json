@@ -10290,6 +10290,7 @@
     "send_done": "Pus în coadă pentru {count} destinatari.",
     "send_failed": "Raportul nu a putut fi trimis.",
     "send_now": "Trimite acum",
+    "send_save_first": "Salvează modificările înainte de trimitere.",
     "tab_reports": "Rapoarte",
     "tab_scheduled": "Rapoarte programate",
     "tabs_label": "Rapoarte",

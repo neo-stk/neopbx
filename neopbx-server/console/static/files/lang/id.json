@@ -10290,6 +10290,7 @@
     "send_done": "Masuk antrean untuk {count} penerima.",
     "send_failed": "Laporan tidak dapat dikirim.",
     "send_now": "Kirim sekarang",
+    "send_save_first": "Simpan perubahan sebelum mengirim.",
     "tab_reports": "Laporan",
     "tab_scheduled": "Laporan terjadwal",
     "tabs_label": "Laporan",
