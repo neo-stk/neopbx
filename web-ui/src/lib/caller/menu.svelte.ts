@@ -15,6 +15,8 @@ import { PLACES, type CallerPlace, type MenuPlace } from './places.ts';
 import { ui, upCalls } from './ui.svelte.ts';
 
 export function hasPlace(id: CallerPlace): boolean {
+	// Closed while an admin is signed in as the person
+	if (session.impersonation && (id === 'chat' || id === 'voicemail')) return false;
 	if (id === 'fax') return callerFax.available;
 	if (id === 'voicemail') return counts.hasVoicemail;
 	return true;

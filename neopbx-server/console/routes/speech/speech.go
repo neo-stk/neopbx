@@ -143,9 +143,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/speech/check", h.check, config)
 	d.Router.Post("/api/speech/speak", h.speak, config)
 	d.Router.Get("/api/speech/search", h.search, auth)
-	d.Router.Get("/api/speech/voicemail/{id}", h.voicemailResult, auth)
-	d.Router.Post("/api/speech/voicemail/{id}/transcribe", h.voicemailTranscribe, auth)
-	d.Router.Post("/api/speech/voicemail/{id}/summarize", h.voicemailSummarize, auth)
+	d.Router.Get("/api/speech/voicemail/{id}", h.voicemailResult, auth, a.NotSignedInAs)
+	d.Router.Post("/api/speech/voicemail/{id}/transcribe", h.voicemailTranscribe, auth, a.NotSignedInAs)
+	d.Router.Post("/api/speech/voicemail/{id}/summarize", h.voicemailSummarize, auth, a.NotSignedInAs)
 	d.Router.Get("/api/speech/recordings/{id}", h.recordingResult, auth)
 	d.Router.Post("/api/speech/recordings/{id}/transcribe", h.recordingTranscribe, auth)
 	d.Router.Post("/api/speech/recordings/{id}/summarize", h.recordingSummarize, auth)
@@ -526,6 +526,14 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	if source != "" && source != transcripts.SourceVoicemail && source != transcripts.SourceRecording {
 		routeutil.BadFilter(w, r, "source")
 		return
+	}
+	// The person's voicemail messages are closed while an admin is signed in as them.
+	if authn.From(r).Impersonator != nil {
+		if source == transcripts.SourceVoicemail {
+			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+			return
+		}
+		source = transcripts.SourceRecording
 	}
 	g := authn.Grants(r)
 	own, err := routeutil.OwnCalls(r, h.d.Store)

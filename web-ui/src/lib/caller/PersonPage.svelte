@@ -21,7 +21,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
-	import { can } from '#lib/state/session.svelte.ts';
+	import { can, session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { contactOf, hasDetails } from '#lib/webcaller/contact.ts';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
@@ -163,7 +163,7 @@
 	/* Chat with a colleague, SMS to a number outside */
 	let chatPeer = $state.raw<ChatPersonResult | null>(null);
 	$effect(() => {
-		const ext = own ? '' : (colleague?.number ?? '');
+		const ext = own || session.impersonation ? '' : (colleague?.number ?? '');
 		chatPeer = null;
 		if (!ext) return;
 		const ac = new AbortController();

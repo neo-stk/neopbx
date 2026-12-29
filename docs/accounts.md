@@ -405,8 +405,14 @@ system administrator has those rights too; the owner has every right, so nothing
 
 What people have as their own without a permission is there too, with one exception: the person's own
 call and meeting recordings can be listed, played and downloaded only where the admin holds
-`recording.view` as well (`Grants.OwnScope`). The person's own voicemail box and chats are there as for the
-person.
+`recording.view` as well (`Grants.OwnScope`).
+
+Voicemail messages and chats are closed while it lasts: every route that lists, reads, writes, moves or
+deletes them, their transcripts and the visitors of a live chat answer 403 `not_while_impersonating`
+(`authn.NotSignedInAs`), the search in transcripts finds recordings only, the history with somebody has calls
+and faxes, and the live events leave them out (`live.OfMessages`). The console and the web caller don't offer
+them then. Everything else of the person can be seen and changed as before: status, forwarding, the mailbox
+with its greetings, settings and PIN, and the settings of chat and live chat.
 
 What would go on with the person's rights once the admin has stopped is refused with 403
 `not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,
