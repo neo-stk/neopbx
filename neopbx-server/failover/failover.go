@@ -29,7 +29,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -1023,9 +1022,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) (
 		return err
 	}
 	if set.Hook != "" && !moved {
-		hctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		out, err := exec.CommandContext(hctx, set.Hook, "take-over", id).CombinedOutput()
-		cancel()
+		out, err := runHook(ctx, set.Hook, id)
 		if err != nil {
 			return &hookError{failed: fmt.Sprintf("the hook %s: %v", set.Hook, err), output: strings.TrimSpace(string(out))}
 		}
