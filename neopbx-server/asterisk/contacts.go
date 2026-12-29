@@ -29,12 +29,16 @@ func ContactKey(uri string) string {
 type Contacts struct {
 	byResource map[string]map[string]ContactStatus
 	listed     bool
+	// failed: the list kept failing, so only the events count. An endpoint they
+	// told of keeps its entry, also without a contact.
+	failed bool
 }
 
 // Forget empties the record: a new connection may have missed changes.
 func (c *Contacts) Forget() { *c = Contacts{} }
 
-// Listed reports whether the record has Asterisk's list.
+// Listed reports whether the record has Asterisk's list, or goes on without it
+// (Fail).
 func (c *Contacts) Listed() bool { return c.listed }
 
 // Note takes a change.
@@ -44,6 +48,9 @@ func (c *Contacts) Note(ev ContactStatusChange) {
 		delete(c.byResource[res], key)
 		if len(c.byResource[res]) == 0 {
 			delete(c.byResource, res)
+			if c.failed {
+				c.keep(res)
+			}
 		}
 		return
 	}
@@ -53,13 +60,34 @@ func (c *Contacts) Note(ev ContactStatusChange) {
 }
 
 func (c *Contacts) set(res, key string, st ContactStatus) {
+	c.keep(res)
+	c.byResource[res][key] = st
+}
+
+// keep makes the entry of an endpoint.
+func (c *Contacts) keep(res string) {
 	if c.byResource == nil {
 		c.byResource = map[string]map[string]ContactStatus{}
 	}
 	if c.byResource[res] == nil {
 		c.byResource[res] = map[string]ContactStatus{}
 	}
-	c.byResource[res][key] = st
+}
+
+// Fail goes on without Asterisk's list, which kept failing: the events have to
+// do until a list comes after all.
+func (c *Contacts) Fail() {
+	for _, all := range c.byResource {
+		maps.DeleteFunc(all, func(_ string, st ContactStatus) bool { return st == ContactRemoved })
+	}
+	c.listed, c.failed = true, true
+}
+
+// Unsure reports whether nothing is known about an endpoint's contacts: the
+// list failed and no event told of them.
+func (c *Contacts) Unsure(resource string) bool {
+	_, told := c.byResource[resource]
+	return c.failed && !told
 }
 
 // List takes Asterisk's list. What an event told since the connection is
@@ -80,7 +108,7 @@ func (c *Contacts) List(contacts []ListedContact) {
 			delete(c.byResource, res)
 		}
 	}
-	c.listed = true
+	c.listed, c.failed = true, false
 }
 
 // Drop forgets an endpoint's contacts.

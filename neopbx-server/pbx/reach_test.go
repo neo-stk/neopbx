@@ -183,6 +183,35 @@ func TestAnAppThatIsBackIsCheckedAtOnce(t *testing.T) {
 	}
 }
 
+// While Asterisk does not list its contacts, an app that is back is checked too,
+// unless Asterisk calls it online: nobody knows whether Asterisk reaches it (#3377).
+func TestAnAppThatIsBackIsCheckedWithoutAListOfContacts(t *testing.T) {
+	h := newHarness(t, func(o *Options) {
+		o.Kept = func(context.Context) map[string]time.Duration { return map[string]time.Duration{"1": 25 * time.Second} }
+	})
+	h.control.reply = func(command string) string {
+		if command == listContacts {
+			return "No such command 'pjsip show contacts'"
+		}
+		return ""
+	}
+	h.start()
+	h.connect(time.Now())
+	h.eventually("the end of the wait for the list", func() bool { h.clk.Advance(listAgain); return h.svc.DevicesKnown() })
+	h.svc.mu.Lock()
+	h.svc.st.online["dev-2"] = true
+	h.svc.mu.Unlock()
+	if got := h.svc.OnlineDevices(); !maps.Equal(got, map[string]bool{"dev-1": true, "dev-2": true}) {
+		t.Errorf("registered: %v", got)
+	}
+	h.svc.DeviceBack("1")
+	h.svc.DeviceBack("2")
+	h.eventually("the end of the look", func() bool { h.clk.Advance(checkEvery); return h.lookedAfter() == 0 })
+	if got := h.checked(); !slices.Equal(got, []string{"dev-1", "dev-1", "dev-1"}) {
+		t.Errorf("Asterisk checks %v", got)
+	}
+}
+
 // Asterisk's check that went out before the app was back may run out after it
 // is, up to 3 seconds later: the app is checked then, also when its socket was
 // there long before the server knew the contacts.
