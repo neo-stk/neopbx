@@ -19,6 +19,7 @@ import { END_KEY, ERROR_KEY, NOTICE_KEY } from '#lib/softphone/labels.ts';
 import { SoftphoneError, type CallSnapshot, type EndReason, type Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
+import { isEmergency } from './emergency-call.ts';
 import { parked } from './parked.svelte.ts';
 import { engineCallFor } from '#lib/webcaller/callmatch.ts';
 import { appendKey, cleanNumber, pasted } from '#lib/webcaller/dial.ts';
@@ -27,6 +28,8 @@ import { viewport } from './viewport.svelte.ts';
 
 /** The sheets of the caller, one at a time */
 export type SheetKind = 'transfer' | 'add' | 'audio' | 'keypad' | 'me' | 'more' | 'system' | 'move' | 'reply';
+/** They act on one call and close when another one is the current one */
+const CALL_SHEETS: readonly SheetKind[] = ['transfer', 'add', 'keypad', 'move'];
 
 /** What was picked from a list: it fills the side beside the list, on a phone the page */
 export type Selection =
@@ -72,7 +75,8 @@ class CallerUi {
 	/** A call rang while the person was typing: it shows as a row, so nothing covers what they write */
 	quietRing = $state(false);
 	selected = $state.raw<Selection | null>(null);
-	sheet = $state.raw<{ kind: SheetKind; anchor: HTMLElement | null } | null>(null);
+	/** The open sheet; `call` is the call it is about, for the sheets of a call */
+	sheet = $state.raw<{ kind: SheetKind; anchor: HTMLElement | null; call?: string } | null>(null);
 	/** The ringing call the Reply sheet writes to */
 	replyTarget = $state.raw<CallSnapshot | null>(null);
 	notice = $state('');
@@ -87,6 +91,8 @@ class CallerUi {
 	recoveringSince = $state.raw<Record<string, number>>({});
 	/** The microphone is blocked and the person tried to call: say what to do */
 	micPrompt = $state(false);
+	/** The microphone is being turned on for a call that goes without it */
+	micBusy = $state(false);
 	/**
 	 * The web caller was registered on this page (the connection may go
 	 * down since), and the field says that an emergency number can't go out
@@ -292,8 +298,29 @@ class CallerUi {
 		}
 	}
 
+	/** Nobody is handed the emergency service, and it is handed to nobody: says so for a call with it */
+	private refusedEmergency(...calls: CallSnapshot[]): boolean {
+		if (!calls.some(isEmergency)) return false;
+		this.say(t('api_errors.call_is_emergency'));
+		return true;
+	}
+
+	/** An emergency call that went out without the microphone (P84) gets it now */
+	async turnOnMicrophone(id: string): Promise<void> {
+		this.micBusy = true;
+		try {
+			await caller.phone?.phone.turnOnMicrophone(id);
+		} catch (err) {
+			// Blocked, no microphone or in use by another program
+			this.say(this.errorText(err));
+		} finally {
+			this.micBusy = false;
+		}
+	}
+
 	/** Transfer now: the call goes to the number at once */
 	sendNow(call: CallSnapshot, number: string, name: string): void {
+		if (this.refusedEmergency(call)) return;
 		try {
 			caller.phone?.phone.blindTransfer(call.id, number);
 			this.say(
@@ -323,6 +350,7 @@ class CallerUi {
 
 	/** Ask first: the call waits on hold while the target is called */
 	async askFirst(call: CallSnapshot, number: string): Promise<void> {
+		if (this.refusedEmergency(call)) return;
 		try {
 			const id = await caller.dial(number);
 			this.consult = { original: call.id, consult: id };
@@ -344,6 +372,7 @@ class CallerUi {
 		const original = p.snapshot.calls.find((x) => x.id === c.original);
 		const consult = p.snapshot.calls.find((x) => x.id === c.consult);
 		if (!original || !consult) return;
+		if (this.refusedEmergency(original, consult)) return;
 		const label = {
 			name: caller.nameOf(original.remote.number, original.remote.name) || original.remote.number,
 			target: caller.nameOf(consult.remote.number, consult.remote.name) || consult.remote.number
@@ -392,6 +421,7 @@ class CallerUi {
 
 	/** Parks the call on the first free slot and says where it waits */
 	async park(call: CallSnapshot): Promise<void> {
+		if (this.refusedEmergency(call)) return;
 		const name = caller.nameOf(call.remote.number, call.remote.name) || call.remote.number;
 		try {
 			const pc = await caller.park(call);
@@ -456,8 +486,13 @@ class CallerUi {
 		this.selected = { kind: 'party', party, editing };
 	}
 
+	/** The call the sheets of a call are about: the one that talks here, else the first that is up */
+	currentCall(): CallSnapshot | null {
+		return caller.phone?.currentCall ?? upCalls(caller.phone?.snapshot ?? null)[0] ?? null;
+	}
+
 	openSheet(kind: SheetKind, anchor: HTMLElement | null): void {
-		this.sheet = { kind, anchor };
+		this.sheet = { kind, anchor, ...(CALL_SHEETS.includes(kind) && { call: this.currentCall()?.id }) };
 	}
 
 	closeSheet(): void {

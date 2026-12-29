@@ -103,6 +103,26 @@ test('a call that ends brings its news, and the pages that were loaded stay', as
 	expect(screen.getAllByText(/^Called you, /)).toHaveLength(31);
 });
 
+test('with more news than a page the old entries go, so the list has no hole', async () => {
+	const at = (n: number) => new Date(Date.UTC(2026, 11, 17, 9, 0) - n * 60_000).toISOString();
+	const make = (id: string, n: number, seconds: number) => event({ id, at: at(n), seconds });
+	const calls = Array.from({ length: 30 }, (_, i) => make(`c${i}`, i, 60 + i));
+	api.listHistory.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+		items: calls.slice(offset, offset + limit),
+		total: calls.length
+	}));
+	render(PersonHistory, props);
+	expect(await screen.findByText('Called you, 1:00')).toBeVisible();
+	calls.unshift(...Array.from({ length: 25 }, (_, i) => make(`n${i}`, i - 40, 600 + i)));
+	recent.calls = [];
+	expect(await screen.findByText('Called you, 10:00')).toBeVisible();
+	expect(screen.queryByText('Called you, 1:00')).toBeNull();
+	// Show more goes on where the first page ends
+	await fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+	expect(await screen.findByText('Called you, 10:24')).toBeVisible();
+	expect(screen.getByText('Called you, 1:00')).toBeVisible();
+});
+
 test('a hidden number asks the server nothing and shows its own call', async () => {
 	const call = {
 		id: 'x',

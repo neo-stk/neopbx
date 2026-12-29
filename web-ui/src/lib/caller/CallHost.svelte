@@ -24,7 +24,7 @@
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
-	import { isEmergency } from './handover.ts';
+	import { isEmergency } from './emergency-call.ts';
 	import { microphoneView } from './microphone.ts';
 	import { parked } from './parked.svelte.ts';
 	import { numberParty } from './party.ts';
@@ -195,6 +195,8 @@
 		!!ui.consult &&
 			!!current &&
 			!!other &&
+			!isEmergency(current) &&
+			!isEmergency(other) &&
 			ui.consult.consult === current.id &&
 			ui.consult.original === other.id
 	);
@@ -230,20 +232,6 @@
 		replyReady = Boolean(num && num.toLowerCase() !== 'anonymous' && caller.hasSMS);
 	});
 
-	// An emergency call that went out without the microphone (P84)
-	let micBusy = $state(false);
-	async function turnOnMicrophone(id: string) {
-		micBusy = true;
-		try {
-			await phone?.phone.turnOnMicrophone(id);
-		} catch (err) {
-			// Blocked, no microphone or in use by another program
-			ui.say(ui.errorText(err));
-		} finally {
-			micBusy = false;
-		}
-	}
-
 	/** Nobody knows the number: their page opens with the contact to fill in */
 	function addContact(call: CallSnapshot) {
 		ui.large = false;
@@ -268,8 +256,8 @@
 	const microphone = $derived(
 		current && {
 			...microphoneView(current),
-			turnOn: () => void turnOnMicrophone(current.id),
-			busy: micBusy
+			turnOn: () => void ui.turnOnMicrophone(current.id),
+			busy: ui.micBusy
 		}
 	);
 

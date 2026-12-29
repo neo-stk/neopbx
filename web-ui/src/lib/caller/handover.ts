@@ -8,15 +8,10 @@ import type { PresenceEntry } from '#lib/api/presence.ts';
 import { sameNumber } from '#lib/softphone/owncalls.ts';
 import type { CallSnapshot } from '#lib/softphone/types.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
+import { emergencyUp, isEmergency } from './emergency-call.ts';
 import { sameOutside } from './party.ts';
 import { presenceOf } from './people.ts';
 import { ui, upCalls } from './ui.svelte.ts';
-
-/** The call is with the emergency service: the person stays on it, so nothing hands it on */
-export function isEmergency(c: CallSnapshot): boolean {
-	if (caller.ownCallOf(c)?.emergency) return true;
-	return c.direction === 'outgoing' && !!caller.phone?.phone.emergencyNumberOf?.(c.remote.number);
-}
 
 /** The call Transfer would send on now: it talks, it is alone, and it is no fax and no emergency call; else null */
 export function transferable(): CallSnapshot | null {
@@ -46,10 +41,14 @@ export function takesCall(call: CallSnapshot, c: PresenceEntry | null): { now: b
 	return { now: caller.ownCallOf(call)?.may_be_callback === true, ask: false };
 }
 
-/** Calls can go out from here now: registered, and no second call is up yet */
+/**
+ * A click may call somebody now: registered, no second call is up yet, and
+ * none with the emergency service, which it would put on hold. The field on
+ * top still calls then.
+ */
 export function canCall(): boolean {
 	const snap = caller.phone?.snapshot ?? null;
-	return snap?.registration === 'registered' && upCalls(snap).length < 2;
+	return snap?.registration === 'registered' && upCalls(snap).length < 2 && !emergencyUp();
 }
 
 /** Sends the call on, unless it ended while the menu stood open */

@@ -12,6 +12,7 @@
 	import { KIND_LABEL, type HistoryRow } from '#lib/webcaller/history.ts';
 	import Btn from './Btn.svelte';
 	import { extensionNumber, recentRows } from './finder.svelte.ts';
+	import { emergencyUp } from './emergency-call.ts';
 	import Glyph from './Glyph.svelte';
 	import { canCall, onTheLine } from './handover.ts';
 	import ListState from './ListState.svelte';
@@ -161,8 +162,11 @@
 					</Row>
 					{#if open}
 						<div class="settle">
-							{#if m.number}<Btn variant="lime" glyph="call" onclick={() => void settle(m, true)}
-									>{t('webcaller.history.call_back')}</Btn
+							{#if m.number}<Btn
+									variant="lime"
+									glyph="call"
+									disabled={emergencyUp()}
+									onclick={() => void settle(m, true)}>{t('webcaller.history.call_back')}</Btn
 								>{/if}
 							<Btn variant="plain" onclick={() => void settle(m, false)}
 								>{t('caller.recent.mark_handled')}</Btn
@@ -184,7 +188,7 @@
 						detail={detail(r)}
 						missed={r.kind === 'missed'}
 						selected={selectedKey === g.key}
-						action={r.callback && !onTheLine([r.callback])
+						action={r.callback && !emergencyUp() && !onTheLine([r.callback])
 							? {
 									word: t('caller.dial.call'),
 									label: t('webcaller.favourites.call_name', { name: r.name || number(r.number) }),

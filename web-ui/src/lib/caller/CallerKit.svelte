@@ -314,6 +314,14 @@
 			/>
 		</div>
 		<div class="frame mini">
+			<MiniCall
+				call={{ ...base, id: 'm5', emergency: true }}
+				ringing={null}
+				microphone={{ off: true, missing: true, busy: false, turnOn: noop }}
+				on={{ ...on, answer: noop, decline: noop }}
+			/>
+		</div>
+		<div class="frame mini">
 			<MiniCall call={null} {ringing} on={{ ...on, answer: noop, decline: noop }} />
 		</div>
 		<div class="frame mini">

@@ -415,6 +415,18 @@ test('a call that fails for want of the microphone leaves a contact that is bein
 	await page.locator('.np-call-button').click();
 	const again = page.getByRole('button', { name: 'Ask again' });
 	await expect(again).toBeVisible();
+	// Back and Escape lead to the page behind without asking the browser
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(again).toHaveCount(0);
+	await expect(first).toHaveValue('Ella');
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	await expect(again).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(again).toHaveCount(0);
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	await expect(again).toBeVisible();
 	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
 	await again.click();
 	await expect(again).toHaveCount(0);
@@ -566,6 +578,33 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 	} finally {
 		await blockBrowser(false);
 	}
+});
+
+// Nobody is connected with the emergency service by a transfer: on a call
+// with Ben, 112 is asked first from the Transfer sheet; Ben's row then has
+// Swap, no Transfer, and nothing else calls or hands on while it is up.
+test('the emergency service asked first from the Transfer sheet is handed to nobody', async ({ page }) => {
+	await openApp(page);
+	const { id } = await dialFromField(page, '202', 'b1');
+	const operator = phone('operator');
+	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Transfer' }).click();
+	const sheet = page.getByRole('dialog', { name: /^Transfer / });
+	await sheet.getByRole('searchbox').fill('112');
+	await sheet.getByRole('radio').first().click();
+	await sheet.getByRole('button', { name: 'Ask first' }).click();
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	const waits = page.locator('.np-call-row');
+	await expect(waits.getByRole('button', { name: 'Swap' })).toBeVisible();
+	await expect.poll(() => newestCallId(page)).not.toBe(id);
+	const help = await newestCallId(page);
+	await expectCallState(page, help, 'active');
+	await expect(page.getByRole('button', { name: /^Transfer/ })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Hold', exact: true })).toBeVisible();
+	await phoneDo(page, 'hangup', help);
+	await expectCallState(page, help, 'ended');
+	await phoneDo(page, 'hangup', id);
+	await expectCallState(page, id, 'ended');
 });
 
 // #1904: no call leaves without the connection. An emergency number on the

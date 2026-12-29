@@ -291,14 +291,14 @@
 						disabled={off || two}
 						onclick={(e) => on.transfer(anchor(e))}
 					/>
+					<Control
+						label={t('caller.call.add')}
+						glyph="person_add"
+						haspopup
+						disabled={off || two}
+						onclick={(e) => on.add(anchor(e))}
+					/>
 				{/if}
-				<Control
-					label={t('caller.call.add')}
-					glyph="person_add"
-					haspopup
-					disabled={off || two}
-					onclick={(e) => on.add(anchor(e))}
-				/>
 				{#if features.record}
 					<Control
 						label={t('caller.call.record')}

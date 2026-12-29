@@ -72,11 +72,15 @@
 		const known = new Set(have.map(key));
 		return [...have, ...older.filter((e) => !known.has(key(e)))];
 	}
-	/** The first page anew; what was loaded of the pages after it stays */
+	/**
+	 * The first page anew; what was loaded of the pages after it stays, unless
+	 * so much is new that the two don't meet: between them would be a hole
+	 */
 	function withNewer(have: HistoryEvent[], first: HistoryEvent[]): HistoryEvent[] {
 		const last = first.at(-1);
 		if (!last || first.length < PAGE) return first;
 		const known = new Set(first.map(key));
+		if (!have.some((e) => known.has(key(e)))) return first;
 		const end = Date.parse(last.at);
 		return [...first, ...have.filter((e) => !known.has(key(e)) && Date.parse(e.at) <= end)];
 	}

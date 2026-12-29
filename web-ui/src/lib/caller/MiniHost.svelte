@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { keyAction } from './keyboard.ts';
+	import { microphoneView } from './microphone.ts';
 	import MiniCall from './MiniCall.svelte';
 	import MiniDialer from './MiniDialer.svelte';
 	import { mini } from './mini.svelte.ts';
@@ -86,6 +87,11 @@
 			ringing={ringing[0]
 				? ringingView(ringing[0], nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
 				: null}
+			microphone={current && {
+				...microphoneView(current),
+				busy: ui.micBusy,
+				turnOn: () => void ui.turnOnMicrophone(current.id)
+			}}
 			parkedName={other ? parkedView(other, ctx).name : ''}
 			on={{
 				mute: () => ui.toggleMute(),

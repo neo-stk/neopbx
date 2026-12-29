@@ -10,7 +10,7 @@ import type { QualityLevel } from './quality.ts';
 
 /** One call as the call screen draws it */
 export interface CallView {
-	/** With the emergency service: the person stays on the call, so it is not handed on */
+	/** With the emergency service: the person stays on the call: it is not handed on and nobody is added */
 	emergency?: boolean;
 	id: string;
 	/** The name, or the number when no name is known */

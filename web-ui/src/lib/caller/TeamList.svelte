@@ -10,6 +10,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { lamp } from '#lib/webcaller/lamp.ts';
 	import Avatar from './Avatar.svelte';
+	import { emergencyUp } from './emergency-call.ts';
 	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import { colleagueParty } from './party.ts';
@@ -39,7 +40,7 @@
 		return { call: running, number: c.number, name: c.name, takes: takesCall(running, c) };
 	}
 	function action(c: PresenceEntry) {
-		if (onTheLine(numbersOf(c))) return null;
+		if (emergencyUp() || onTheLine(numbersOf(c))) return null;
 		const rings = lamp(c).pickup;
 		return {
 			word: t(rings ? 'webcaller.favourites.pickup' : 'caller.dial.call'),

@@ -4,15 +4,31 @@
  * there for an emergency call or for whoever is on the call already.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import type { PresenceEntry } from '../../../src/lib/api/presence.ts';
+import ContactList from '../../../src/lib/caller/ContactList.svelte';
+import { contacts } from '../../../src/lib/caller/contacts.svelte.ts';
+import { canCall } from '../../../src/lib/caller/handover.ts';
+import { numberParty } from '../../../src/lib/caller/party.ts';
+import PersonPage from '../../../src/lib/caller/PersonPage.svelte';
+import SheetHost from '../../../src/lib/caller/SheetHost.svelte';
 import TeamList from '../../../src/lib/caller/TeamList.svelte';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
 import type { CallSnapshot } from '../../../src/lib/softphone/types.ts';
 import { caller } from '../../../src/lib/webcaller/caller.svelte.ts';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('../../../src/lib/api/history.ts', () => ({
+	listHistory: vi.fn(async () => ({ items: [], total: 0 }))
+}));
+vi.mock('../../../src/lib/caller/chat-peer.ts', async (orig) => ({
+	...(await orig<typeof import('../../../src/lib/caller/chat-peer.ts')>()),
+	phonebookEntryOf: vi.fn(async () => null)
+}));
 
 const person = (id: string, name: string, number: string, over = {}) =>
 	({
@@ -100,4 +116,57 @@ test('whoever is on the call has neither Transfer nor Call; an emergency call go
 	phone(running('112', 'outgoing'));
 	render(TeamList);
 	expect(screen.queryByRole('button', { name: /^Transfer/ })).toBeNull();
+});
+
+test('while the emergency service is on the line no row calls anybody, which would put it on hold', () => {
+	phone(running('112', 'outgoing'));
+	const { unmount } = render(TeamList);
+	expect(screen.getByRole('button', { name: /^Lea Brandt/ })).toBeVisible();
+	expect(screen.queryByRole('button', { name: /^(Call|Pick up)/ })).toBeNull();
+	unmount();
+	contacts.state = 'ready';
+	contacts.entries = [
+		{
+			id: '9',
+			display_name: 'Praxis Dr. Albrecht',
+			company: '',
+			numbers: [{ kind: 'work', number: '+493023125234' }]
+		}
+	] as unknown as typeof contacts.entries;
+	vi.spyOn(contacts, 'load').mockResolvedValue(undefined);
+	const list = render(ContactList, { scope: '' });
+	expect(screen.queryByRole('button', { name: 'Call Praxis Dr. Albrecht' })).toBeNull();
+	list.unmount();
+	// And the contact has Call again without such a call
+	phone();
+	render(ContactList, { scope: '' });
+	expect(screen.getByRole('button', { name: 'Call Praxis Dr. Albrecht' })).toBeEnabled();
+});
+
+test('the person page offers no Call either while the emergency service is on the line', () => {
+	phone(running('112', 'outgoing'));
+	render(PersonPage, { party: numberParty('+493023125234', 'Praxis Dr. Albrecht'), onback: () => undefined });
+	expect(screen.getByRole('button', { name: 'Call' })).toBeDisabled();
+	expect(canCall()).toBe(false);
+});
+
+test('a sheet of a call closes when another call takes its place', () => {
+	phone(running('+493023125417'));
+	const state = $state({ call: running('+493023125417') });
+	caller.phone = {
+		get snapshot() {
+			return { registration: 'registered', calls: [state.call], speakers: [], microphones: [] };
+		},
+		get currentCall() {
+			return state.call;
+		},
+		phone: { emergencyNumberOf: () => null }
+	} as unknown as SoftphoneState;
+	render(SheetHost, { onhelp: () => undefined });
+	ui.openSheet('transfer', null);
+	flushSync();
+	expect(ui.sheet?.kind).toBe('transfer');
+	state.call = { ...running('112', 'outgoing'), id: 'c2' } as CallSnapshot;
+	flushSync();
+	expect(ui.sheet).toBeNull();
 });

@@ -12,6 +12,7 @@
 	import { firstNumber } from '#lib/webcaller/contacts.ts';
 	import Avatar from './Avatar.svelte';
 	import Btn from './Btn.svelte';
+	import { emergencyUp } from './emergency-call.ts';
 	import { bookVersion, contacts } from './contacts.svelte.ts';
 	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import ListState from './ListState.svelte';
@@ -38,7 +39,7 @@
 	}
 	function action(e: PhonebookEntry) {
 		const n = firstNumber(e);
-		if (!n || onTheLine(e.numbers.map((x) => x.number))) return null;
+		if (!n || emergencyUp() || onTheLine(e.numbers.map((x) => x.number))) return null;
 		return {
 			word: t('caller.dial.call'),
 			label: t('webcaller.favourites.call_name', { name: e.display_name }),

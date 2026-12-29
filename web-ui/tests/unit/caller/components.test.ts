@@ -478,6 +478,21 @@ describe('incoming calls and the mini window', () => {
 		expect(onanswer).toHaveBeenCalledOnce();
 	});
 
+	test('the mini window says when the emergency service hears nothing, and turns the microphone on', async () => {
+		const on = { mute: vi.fn(), hold: vi.fn(), hangup: vi.fn(), answer: vi.fn(), decline: vi.fn() };
+		const turnOn = vi.fn();
+		render(MiniCall, {
+			call: base,
+			ringing: null,
+			microphone: { off: true, missing: true, busy: false, turnOn },
+			on
+		});
+		expect(screen.getByRole('status')).toHaveTextContent(en.caller.call.mic_off);
+		await fireEvent.click(screen.getByRole('button', { name: 'Turn on microphone' }));
+		expect(turnOn).toHaveBeenCalledOnce();
+		expect(screen.getByRole('button', { name: 'Hang up' })).toBeVisible();
+	});
+
 	test('the mini window: a call with mute, hold and hang up; a ringing call with decline and answer', async () => {
 		const on = { mute: vi.fn(), hold: vi.fn(), hangup: vi.fn(), answer: vi.fn(), decline: vi.fn() };
 		const { rerender } = render(MiniCall, {

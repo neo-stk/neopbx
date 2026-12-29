@@ -1,7 +1,7 @@
 <!--
   A whole screen or column that says one thing: no microphone, no calls
   yet, an error. A mark in a hairline circle, a title, one or two
-  sentences and at most one action (`children`).
+  sentences and its action, with a way back where there is one (`children`).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -58,6 +58,10 @@
 		color: var(--np-ink-2);
 	}
 	.action {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--np-space-2);
 		margin-top: var(--np-space-3);
 	}
 </style>

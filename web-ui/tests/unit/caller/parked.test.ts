@@ -13,6 +13,7 @@ vi.mock('#lib/api/parking.ts', async (original) => ({ ...(await original<object>
 const callerMock = vi.hoisted(() => ({
 	park: vi.fn(),
 	nameOf: (_n: string, f: string) => f,
+	ownCallOf: () => null,
 	phone: null,
 	profile: null
 }));

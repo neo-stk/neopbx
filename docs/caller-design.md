@@ -101,7 +101,8 @@ empty. From 900 px on list and side stand next to each other, below that they ta
 A call shown large, and one that rings with no other call up, lies over the page, which stays mounted
 and `inert` behind it. A call that rings while a field has the focus is a row instead and takes no
 focus. No microphone (`NoMicrophone`) lies over the page the same way, so a message or a contact that
-was being written is still there after it.
+was being written is still there after it; Back and Escape lead there too. A sheet about a call (Transfer,
+Add person, Keypad, Move this call) closes when another call takes that call's place.
 
 A row's button takes the place of the time or the extension while the row is pointed at or has the
 keyboard's focus; on the row that is open it stands beside it. Transfer has a place of its own, and

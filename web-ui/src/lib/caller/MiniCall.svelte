@@ -1,7 +1,9 @@
 <!--
   The mini window's content: the call in one line (name, and the timer or
   "On hold 00:42" or "Reconnecting, 4 s"), with Mute, Hold and Hang up; a
-  ringing call with Decline and Answer. It is drawn into the browser's
+  ringing call with Decline and Answer. When the emergency service can't
+  hear the person it says so, with the button that turns the microphone on
+  in place of Mute and Hold. It is drawn into the browser's
   picture-in-picture window or the desktop app's small window that stays
   on top (mini.ts), and in the kit.
 -->
@@ -17,6 +19,8 @@
 		ringing: RingingView | null;
 		/** The name of the call on hold behind this one */
 		parkedName?: string;
+		/** The far end can't hear the person (microphone.ts) */
+		microphone?: { off: boolean; missing: boolean; busy: boolean; turnOn: () => void } | null;
 		on: {
 			mute: () => void;
 			hold: () => void;
@@ -26,7 +30,7 @@
 		};
 	}
 
-	let { call, ringing, parkedName = '', on }: Props = $props();
+	let { call, ringing, parkedName = '', microphone = null, on }: Props = $props();
 
 	const clock = (s: number) => formatClock(s, { pad: true });
 	const state = $derived.by(() => {
@@ -59,15 +63,25 @@
 		</div>
 	</div>
 {:else if call}
-	<div class="np-mini" role="group" aria-label={t('caller.call.label', { name: call.name })}>
+	<div
+		class={['np-mini', microphone?.off && 'unheard']}
+		role="group"
+		aria-label={t('caller.call.label', { name: call.name })}
+	>
 		<div class="copy">
 			<strong>{call.name}</strong><span
 				>{parkedName ? t('caller.mini.with_parked', { state, name: parkedName }) : state}</span
 			>
 		</div>
+		<!-- In the window empty first and filled when it applies, so a screen reader announces it -->
+		{#if microphone}<p class="mic" role="status">{microphone.off ? t('caller.call.mic_off') : ''}</p>{/if}
 		<div class="actions">
-			<!-- A fax call has Hang up only -->
-			{#if !call.fax}<button
+			{#if microphone?.missing}
+				<button type="button" class="mic-on" disabled={microphone.busy} onclick={microphone.turnOn}
+					>{t('caller.call.mic_turn_on')}</button
+				>
+			{:else if !call.fax}
+				<!-- A fax call has Hang up only --><button
 					type="button"
 					class="key np-has-tip"
 					aria-label={t('caller.call.mute')}
@@ -95,8 +109,11 @@
 						keys={['H']}
 					/></button
 				>{/if}
-			<button type="button" class="hangup" onclick={on.hangup}
-				><Glyph name="end" /><span>{t('caller.call.hangup')}</span></button
+			<button
+				type="button"
+				class={['hangup', microphone?.missing && 'small']}
+				aria-label={t('caller.call.hangup')}
+				onclick={on.hangup}><Glyph name="end" /><span>{t('caller.call.hangup')}</span></button
 			>
 		</div>
 	</div>
@@ -119,6 +136,46 @@
 		font-size: var(--np-size-2);
 		font-variant-numeric: var(--np-numbers);
 		line-height: var(--np-line-2);
+	}
+	/* The two lines of the sentence and the buttons still fit the window's 120 px */
+	.unheard {
+		grid-template-rows: auto auto 1fr;
+		padding-block: 6px;
+	}
+	.mic {
+		margin: 0;
+		color: var(--np-red-ink);
+		font-size: var(--np-size-1);
+		font-weight: 500;
+		line-height: var(--np-line-1);
+	}
+	/* Out of the rows, but there for the screen reader */
+	.mic:empty {
+		position: absolute;
+	}
+	.mic-on {
+		flex: 1;
+		min-width: 0;
+		height: var(--np-touch);
+		padding: 0 var(--np-space-3);
+		border: 0;
+		border-radius: var(--np-radius-round);
+		background: var(--np-ink);
+		color: var(--np-inverse);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.mic-on:disabled {
+		opacity: 0.38;
+		cursor: default;
+	}
+	.hangup.small {
+		flex: none;
+		width: 64px;
+	}
+	.hangup.small > span {
+		display: none;
 	}
 	.np-mini.empty {
 		place-items: center;
@@ -214,6 +271,7 @@
 		color: var(--np-on-lime);
 	}
 	.key:focus-visible,
+	.mic-on:focus-visible,
 	.round:focus-visible,
 	.hangup:focus-visible {
 		outline: 2px solid var(--np-focus);

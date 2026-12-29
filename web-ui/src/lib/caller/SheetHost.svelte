@@ -30,7 +30,7 @@
 	import Rows from './Rows.svelte';
 	import Sheet from './Sheet.svelte';
 	import { myStatus } from './status.svelte.ts';
-	import { ui, upCalls } from './ui.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import { MOVE_MOBILE_ID, moveDevices } from './views.ts';
 	import { viewport } from './viewport.svelte.ts';
 
@@ -39,7 +39,11 @@
 	const phone = $derived(caller.phone);
 	const snap = $derived(phone?.snapshot ?? null);
 	const kind = $derived(ui.sheet?.kind ?? null);
-	const call = $derived(phone?.currentCall ?? upCalls(snap)[0] ?? null);
+	const call = $derived(ui.currentCall());
+	// A sheet acts on the call it was opened for, never on one that came in its place
+	$effect(() => {
+		if (ui.sheet?.call && ui.sheet.call !== call?.id) ui.closeSheet();
+	});
 	const callName = $derived(
 		call ? caller.nameOf(call.remote.number, call.remote.name) || formatPhone(call.remote.number) : ''
 	);
