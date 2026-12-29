@@ -402,11 +402,11 @@ func TestAPhoneFromOutsideGetsNothingOfTheLine(t *testing.T) {
 	d := newLineDevice(t)
 	o := d.line(t)
 	o.s.media = &sbc.Media{Phones: true, Bind: o.g.Bind, Advertise: o.g.LAN, PortLo: 44000, PortHi: 44099}
-	for flow, want := range map[string]string{"198.51.100.7:5060": "503 503", "127.0.0.1:9": "100 200"} {
+	for flow, want := range map[string]string{"198.51.100.7:5060": "503 503", "127.0.0.1:9": "200 100"} {
 		var heard []string
 		hear := func(b []byte) { heard = append(heard, strings.Fields(string(b))[1]) }
-		o.s.fromPhone(flow, o.invites(t, 1, 9), hear)
 		o.s.fromPhone(flow, o.message(t, "REGISTER", 7, "", ""), hear)
+		o.s.fromPhone(flow, o.invites(t, 1, 9), hear)
 		if got := strings.Join(heard, " "); got != want {
 			t.Errorf("a phone at %s hears %s, want %s", flow, got, want)
 		}
