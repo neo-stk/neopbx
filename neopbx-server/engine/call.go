@@ -117,6 +117,8 @@ type Leg struct {
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
 	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
+	// mark is what CallerVar says of the caller of an emergency call.
+	mark string
 	// hangupLost: Asterisk did not answer a hang-up of the leg, and may still carry
 	// it out (OutboundDial.connect).
 	hangupLost bool
@@ -1786,6 +1788,7 @@ func (c *Call) Connect(leg *Leg) {
 	if stopTone {
 		c.ringingTone = false
 	}
+	c.markCaller(callerConnected)
 	if c.app != nil {
 		old := c.app
 		c.app = nil

@@ -52,6 +52,9 @@ type OutboundDial struct {
 	doubtful  []asterisk.ChannelID
 	holdUntil time.Time
 	winner    *Leg
+	// talked says that the caller was connected before a takeover: when no line has them
+	// any more, the emergency service hung up, and nobody is dialled.
+	talked bool
 	// learnedAt is when a takeover gave the dial its last line leg: one that
 	// cannot be read is given the pair wait from then, also when its ring
 	// time was over already (staysAtRingTime).
@@ -657,6 +660,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 	if len(o.doubtful) > 0 && c.e.now().Before(o.holdUntil) {
 		// Channels that may be this call's line legs: wait for them
 		c.After(recheckTimer, recheckEvery)
+		return
+	}
+	if o.talked {
+		c.End(OutcomeAnswered, EndedByCallee, asterisk.CauseNormal)
 		return
 	}
 	// The ring time was that of a line that is gone
@@ -1553,7 +1560,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	o.leg = nil
 	refused := o.choice.Location != "" && refusesLocation(leg)
 	if refused {
-		if o.plain != nil {
+		if o.plain != nil && !o.plain.at(o.choice.TrunkID, o.choice.Second) {
 			// That of a line that went before, while this one rang
 			before := *o.plain
 			before.Location, before.noLocation = "", true

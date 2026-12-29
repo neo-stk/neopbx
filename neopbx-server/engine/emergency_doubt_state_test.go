@@ -160,7 +160,7 @@ func TestAServerThatStopsEndsNoCallerItAsksAbout(t *testing.T) {
 // Another client takes the application and a call this server was about to clean up.
 // The clean-up that is still to come leaves it alone, and ends only what nobody has.
 func TestACleanUpFromBeforeTouchesNoCallOfAnotherClient(t *testing.T) {
-	kept := map[asterisk.ChannelID]string{}
+	kept, dials := map[asterisk.ChannelID]string{}, ""
 	for _, tc := range []struct {
 		name  string
 		start func(t *testing.T) *routingHarness
@@ -182,6 +182,15 @@ func TestACleanUpFromBeforeTouchesNoCallOfAnotherClient(t *testing.T) {
 				connectedBefore(t, h)
 			})
 		}, true, 1},
+		{"an emergency caller who hears the ringing tone", func(t *testing.T) *routingHarness {
+			// Asterisk tells whose they are only when the other client is there
+			h := callerAlone(t, func(h *routingHarness) {
+				putSnapshots(h, nil)
+				h.ast.FailVariableReads(dialler(h), forGood)
+			})
+			dials = lineDials(h)
+			return h
+		}, false, 0},
 		{"an emergency caller nobody took", func(t *testing.T) *routingHarness {
 			return callerAlone(t, func(h *routingHarness) { connectedBefore(t, h) })
 		}, false, 0},
@@ -194,9 +203,15 @@ func TestACleanUpFromBeforeTouchesNoCallOfAnotherClient(t *testing.T) {
 			}
 			h.ast.Replace()
 			h.ast.Reconnect()
+			h.advance(time.Second)
+			h.ast.FailVariableReads(dialler(h), 0)
 			h.advance(3 * emergencyPairWait)
 			if n := h.a1.Calls(); n != tc.stays {
 				t.Errorf("a1 has %d calls, want %d: %v", n, tc.stays, h.ast.Leftovers())
+			}
+			if dials != "" {
+				wantDials(t, h, dials) // the other client's call: nobody dials for it
+				dials = ""
 			}
 		})
 	}

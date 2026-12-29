@@ -238,3 +238,138 @@ func TestTheSecondServerOfALineThatWentIsStillTried(t *testing.T) {
 		})
 	}
 }
+
+// The saved state says that the line rings, but it had answered: the two talked, and the
+// emergency service hung up while no server ran. The next server ends the call, and dials
+// neither the next line nor the same one again. So it does when the caller was up before,
+// as after a menu.
+func TestACallWhoseTalkWasNotSavedEnds(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lines  []string
+		upthen bool // the caller was up before the line answered
+		unread bool // Asterisk tells of the line only later that it is gone
+		saved  bool
+	}{
+		"another line is left":             {lines: []string{"1", "2"}, saved: true},
+		"the only line":                    {lines: []string{"1"}, saved: true},
+		"the line is told late":            {lines: []string{"1", "2"}, saved: true, unread: true},
+		"the caller was up before":         {lines: []string{"1", "2"}, saved: true, upthen: true},
+		"the caller was up, nothing saved": {lines: []string{"1", "2"}, upthen: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			onlyLines(h, tc.lines...)
+			h.carrierA.SetNumber("112", rings)
+			h.carrierB.SetNumber("112", answers)
+			dialsUp(t, h, tc.upthen)
+			rang := snapshots(h)
+			h.carrierA.Answer()
+			h.advance(2 * time.Second)
+			wantTalk(t, h, h.carrierA, "before the restart")
+			line := lineChannel(h, "1")
+			h.restart(func() {
+				if !tc.saved {
+					rang = nil
+				}
+				putSnapshots(h, rang)
+				h.carrierA.HangUp()
+				if tc.unread {
+					h.ast.FailChannelReads(line, 1)
+				}
+			})
+			h.advance(2*emergencyPairWait + 5*time.Second)
+			if wantDials(t, h, "1"); h.a1.Calls() != 0 {
+				t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+			}
+			h.assertClean()
+		})
+	}
+}
+
+// dialsUp has a1 dial 112 until the line rings, with up as a caller who is up already.
+func dialsUp(t *testing.T, h *routingHarness, up bool) {
+	t.Helper()
+	h.a1.Dial("112")
+	h.settle()
+	if up {
+		if err := h.ast.Answer(t.Context(), dialler(h)); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+		h.advance(time.Second)
+	}
+}
+
+// A caller who was up before and never connected, as after a menu, reaches the next line
+// as one who hears the ringing tone.
+func TestACallerWhoWasUpAndNotConnectedGoesOn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lines []string
+		saved bool
+		dials string
+	}{
+		"the only line went unseen":              {lines: []string{"1"}, saved: true, dials: "1 1"},
+		"nothing is saved":                       {lines: []string{"1", "2"}, dials: "1 1 2"},
+		"nothing is saved, and the line refuses": {lines: []string{"1"}, dials: "1 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			onlyLines(h, tc.lines...)
+			h.carrierA.SetNumber("112", rings)
+			h.carrierB.SetNumber("112", answers)
+			dialsUp(t, h, true)
+			h.restart(func() {
+				if !tc.saved {
+					putSnapshots(h, nil)
+				}
+				h.carrierA.Refuse(asterisk.CauseCongestion)
+				h.carrierA.SetNumber("112", map[bool]fake.Behaviour{true: answers, false: refuses}[tc.saved])
+			})
+			h.advance(5 * time.Second)
+			if wantDials(t, h, tc.dials); len(tc.lines) == 2 || tc.saved {
+				h.a1.HangUp()
+			}
+			h.advance(time.Minute)
+			h.assertClean()
+		})
+	}
+}
+
+// Asterisk does not tell the state of a call that was handed on, and a phone answers. Only
+// a line may go for a hang-up from before its answer: when Asterisk ends the phone's call,
+// as for one that is gone, the call is over, and the emergency service is not dialled.
+func TestAPhoneThatAnswersACallWhoseStateIsNotToldEndsItToo(t *testing.T) {
+	h := silentHarness(t, time.Hour)
+	h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Hour})
+	h.restart(func() {
+		strayOn(t, h, "c1-9", "dev-b1")
+		h.carrierA.Refuse(asterisk.CauseCongestion)
+		h.ast.Stall("get global variable", forGood)
+	})
+	h.advance(emergencyPairWait + 2*time.Second)
+	h.b1.Answer()
+	h.advance(2 * time.Second)
+	wantTalk(t, h, h.b1, "after the answer")
+	dials := lineDials(h)
+	hangsUpLate(t, h, "c1-9")
+	h.advance(5 * time.Second)
+	h.ast.Stall("get global variable", -forGood)
+	h.advance(time.Minute)
+	if wantDials(t, h, dials); h.a1.Calls() != 0 {
+		t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+	}
+}
+
+// Nothing comes back from the only line to a call with the location, and it refuses the
+// one without: it is not dialled a third time.
+func TestALineThatRefusesTheCallWithoutTheLocationIsNotDialledAgain(t *testing.T) {
+	h, loc := locationHarness(t)
+	loc.SetNumber("112", fake.Behaviour{Unreachable: true, UnreachableAfter: time.Hour})
+	h.carrierA.SetNumber("112", refuses)
+	h.carrierB.SetNumber("112", refuses)
+	h.a1.Dial("112")
+	h.advance(locationSilence + 5*time.Second)
+	wantDials(t, h, "1-loc 1 2")
+	h.advance(time.Minute)
+	h.assertClean()
+}

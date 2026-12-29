@@ -232,6 +232,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
 		o.wentUnseen(c, choice, s.Dial.Ends)
 	}
+	o.talked = !s.cut && e.wasConnected(c.caller, s.Legs[0].State)
 	c.app = o
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
 		"lines_left", len(o.d.Trunks), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
@@ -364,7 +365,7 @@ func (o *OutboundDial) wentUnseen(c *Call, hop TrunkChoice, ends time.Time) {
 	hop.Location, hop.noLocation = "", true
 	o.unseen, o.unseenEnds = &hop, ends
 	over := !ends.IsZero() && !c.e.now().Before(ends)
-	if next := o.hasNextHop(); next && over || !next && o.plain == nil && c.caller != nil && c.caller.State != LegUp {
+	if next := o.hasNextHop(); next && over || !next && o.plain == nil {
 		o.comesBack(hop)
 	}
 }
