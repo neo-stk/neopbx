@@ -5,13 +5,11 @@
 
 ---
 
-## [1.4.0-rc.1] — 2026-12-29
+## [1.4.0] — 2026-12-29
 
-This is a release candidate: it is only offered to servers on the pre-release update channel.
-
-NeoPBX 1.4.0-rc.1 keeps emergency calls up in more moments of a restart, brings Discord into call flows, and has a new call flow
+NeoPBX 1.4.0 keeps emergency calls up in more moments of a restart, brings Discord into call flows, and has a new call flow
 editor. Asterisk stays the build of 1.3.0. If you use Discord, read
-[Upgrading from 1.3.0](https://github.com/neo-stk/neopbx/blob/v1.4.0-rc.1/CHANGELOG.md#upgrading-from-130) first.
+[Upgrading from 1.3.0](https://github.com/neo-stk/neopbx/blob/v1.4.0/CHANGELOG.md#upgrading-from-130) first.
 
 ### Added
 - Call flows have a step for Discord channels, with ways for nobody there, not reachable, not let in, conversation over and
@@ -85,9 +83,11 @@ editor. Asterisk stays the build of 1.3.0. If you use Discord, read
 - Voicemail with several companies: the code to leave a message reaches a new mailbox as soon as it is there (#3333).
 - The setup page says where the setup code is for every kind of install (#3323).
 - Installed without Docker: time zones work on a system without the `tzdata` package (#3317).
-- Known limit of the phone and desktop apps: if you're muted while your network changes during a call, for example
-  from Wi-Fi to mobile data, the other side may not hear you after you take Mute off. Put the call on hold and resume
-  it, then they hear you again (#3314).
+- Known limit of the phone app: if you're muted while your phone changes its network during a call, for example from
+  Wi-Fi to mobile data, the other side may not hear you after you take Mute off. Put the call on hold and resume it,
+  then they hear you again (#3314).
+- Known limit of the desktop app: a call can lose its sound when the computer changes its network, for example when
+  you unplug the cable and go on over Wi-Fi. If it doesn't come back, hang up and call again (#3344).
 - Phone and desktop app: a call that starts muted keeps the microphone closed until you take Mute off. Android showed it as
   in use (#3291).
 - Android app: it finds its updates on an x86 device that runs the ARM app too, such as many Chromebooks. If a version has no
@@ -118,6 +118,12 @@ editor. Asterisk stays the build of 1.3.0. If you use Discord, read
   the web caller under **Settings**, **Fax**, or with `neopbx fax mail-new-secret`. The old address stops working then.
 - **nginx in front:** a very large file may take longer than nginx's default of 60 seconds. When it gives up, the fax
   isn't sent. Raise `proxy_read_timeout` if you send such files.
+
+---
+
+## [1.4.0-rc.1] — 2026-12-29
+
+This release candidate came before 1.4.0: see the changes there.
 
 ---
 
