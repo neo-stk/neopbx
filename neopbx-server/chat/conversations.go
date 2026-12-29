@@ -48,7 +48,7 @@ func (s *Service) People(ctx context.Context, v Viewer, search string, limit, of
 	all := append([]any{v.AccountID}, args...)
 	if search = strings.TrimSpace(search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		where += ` AND (LOWER(a.username) LIKE ? ESCAPE '\' OR LOWER(a.first_name || ' ' || a.last_name) LIKE ? ESCAPE '\' OR x.number LIKE ? ESCAPE '\')`
+		where += ` AND (LOWER(a.username) LIKE ? ESCAPE '\' OR ` + store.LowerFor("a.first_name || ' ' || a.last_name", search) + ` LIKE ? ESCAPE '\' OR x.number LIKE ? ESCAPE '\')`
 		all = append(all, like, like, like)
 	}
 	from := ` FROM accounts a LEFT JOIN extensions x ON x.account_id = a.id WHERE ` + where

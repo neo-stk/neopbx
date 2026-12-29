@@ -272,7 +272,7 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 	}
 	if f.Search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
-		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(` + boxName + `) LIKE ? ESCAPE '\')`
+		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR ` + store.LowerFor(boxName, f.Search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
@@ -331,7 +331,7 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 	cond, args := forwardTargetCond(scope, ownExtensionID, multiCompany, source)
 	if search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`
+		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR ` + store.LowerFor("CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END", search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
