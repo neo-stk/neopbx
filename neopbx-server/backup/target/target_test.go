@@ -647,6 +647,48 @@ func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
 	})
 }
 
+// A storage that stops in the middle of a file holds nobody, also without an
+// end of the context: a standby syncs and checks the active server in one loop.
+func TestAnS3StorageThatStopsHoldsNobody(t *testing.T) {
+	stopped := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write(make([]byte, 100))
+			_ = http.NewResponseController(w).Flush()
+		}
+		<-stopped
+	}))
+	defer srv.Close()
+	defer close(stopped)
+	tg, err := Open(t.Context(), Settings{Kind: KindS3, Endpoint: srv.URL, Region: "eu-central-1", Bucket: "pbx-backups",
+		PathStyle: true, AccessKeyID: "AKIDTEST", SecretAccessKey: "s3cret", AllowedNetworks: []string{"127.0.0.1"}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tg.Close()
+	tg.(*s3Target).silence = 200 * time.Millisecond
+	large := filepath.Join(t.TempDir(), "large")
+	if err := errors.Join(os.WriteFile(large, nil, 0o600), os.Truncate(large, 64<<20)); err != nil {
+		t.Fatal(err)
+	}
+	for what, do := range map[string]func() error{
+		"Get": func() error { return tg.Get(t.Context(), nameA, io.Discard) },
+		"Put": func() error { return tg.Put(t.Context(), nameA, large) },
+	} {
+		done := make(chan error, 1)
+		go func() { done <- do() }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, errS3Silent) {
+				t.Errorf("%s: %v", what, err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s hangs", what)
+		}
+	}
+}
+
 func TestTheSamePlaceIsRecognised(t *testing.T) {
 	t.Parallel()
 	folder := func(path string) Settings { return Settings{Kind: KindFolder, Path: path} }

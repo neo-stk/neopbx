@@ -48,6 +48,8 @@ type s3Target struct {
 	client *http.Client
 	now    func() time.Time
 	names  *regexp.Regexp
+	// silence is how long a request may stand still (watch)
+	silence time.Duration
 }
 
 func openS3(s Settings, o Options) (Target, error) {
@@ -64,7 +66,7 @@ func openS3(s Settings, o Options) (Target, error) {
 		Proxy:                 nil,
 		DialContext:           dialer.DialContext,
 		TLSHandshakeTimeout:   o.Timeout,
-		ResponseHeaderTimeout: 5 * time.Minute,
+		ResponseHeaderTimeout: maxSilence,
 		MaxIdleConns:          2,
 		IdleConnTimeout:       30 * time.Second,
 		ForceAttemptHTTP2:     true,
@@ -75,7 +77,7 @@ func openS3(s Settings, o Options) (Target, error) {
 			return errors.New("target: S3 answered with a redirect; check the region and the endpoint")
 		},
 	}
-	return &s3Target{s: s, base: u, client: client, now: time.Now}, nil
+	return &s3Target{s: s, base: u, client: client, now: time.Now, silence: maxSilence}, nil
 }
 
 // objectURL is the address of a key, path style or virtual-host style.
@@ -113,18 +115,23 @@ func (t *s3Target) key(name string) string {
 // do signs and sends a request. body may be nil; payloadHash is its
 // SHA-256 in hex.
 func (t *s3Target) do(ctx context.Context, method string, u *url.URL, body io.Reader, size int64, payloadHash string) (*http.Response, error) {
+	ctx, w := t.watch(ctx)
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
+		w.end()
 		return nil, err
 	}
 	if body != nil {
 		req.ContentLength = size
+		req.Body = sentBody{req.Body, w}
 	}
 	sign(req, t.s.Region, t.s.AccessKeyID, t.s.SecretAccessKey, payloadHash, t.now())
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return nil, err
+		w.end()
+		return nil, w.why(err)
 	}
+	resp.Body = answerBody{resp.Body, w}
 	if resp.StatusCode >= 300 {
 		defer resp.Body.Close()
 		var e struct {
@@ -139,6 +146,67 @@ func (t *s3Target) do(ctx context.Context, method string, u *url.URL, body io.Re
 		return nil, &S3Error{Status: resp.StatusCode, Code: e.Code, Message: e.Message}
 	}
 	return resp, nil
+}
+
+var errS3Silent = errors.New("the storage stopped answering")
+
+// watch ends a request that stands still for t.silence: neither the client
+// nor the callers of the archive limit how long a body takes.
+func (t *s3Target) watch(ctx context.Context) (context.Context, *s3Watch) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	w := &s3Watch{ctx: ctx, cancel: cancel, silence: t.silence}
+	w.timer = time.AfterFunc(t.silence, func() { cancel(errS3Silent) })
+	return ctx, w
+}
+
+type s3Watch struct {
+	ctx     context.Context
+	cancel  context.CancelCauseFunc
+	timer   *time.Timer
+	silence time.Duration
+}
+
+func (w *s3Watch) end() {
+	w.timer.Stop()
+	w.cancel(nil)
+}
+
+// why is errS3Silent when that ended the request, else err.
+func (w *s3Watch) why(err error) error {
+	if err != nil && err != io.EOF && context.Cause(w.ctx) == errS3Silent {
+		return errS3Silent
+	}
+	return err
+}
+
+// sentBody is a request's body: each block the storage takes counts.
+type sentBody struct {
+	io.ReadCloser
+	w *s3Watch
+}
+
+func (b sentBody) Read(p []byte) (int, error) {
+	b.w.timer.Reset(b.w.silence)
+	return b.ReadCloser.Read(p)
+}
+
+// answerBody is an answer's body. Only the time a Read waits counts, not the
+// time the caller takes with what it read.
+type answerBody struct {
+	io.ReadCloser
+	w *s3Watch
+}
+
+func (b answerBody) Read(p []byte) (int, error) {
+	b.w.timer.Reset(b.w.silence)
+	n, err := b.ReadCloser.Read(p)
+	b.w.timer.Stop()
+	return n, b.w.why(err)
+}
+
+func (b answerBody) Close() error {
+	defer b.w.end()
+	return b.ReadCloser.Close()
 }
 
 // S3Error is an error answer of the storage.

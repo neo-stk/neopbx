@@ -212,7 +212,7 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if dir == "" {
 		dir = "."
 	}
-	return &sftpTarget{conn: conn, client: client, dir: dir, heard: heard, silence: sftpSilence, grace: sftpGrace}, nil
+	return &sftpTarget{conn: conn, client: client, dir: dir, heard: heard, silence: maxSilence, grace: sftpGrace}, nil
 }
 
 func (t *sftpTarget) Put(ctx context.Context, name, local string) error {
@@ -345,10 +345,10 @@ func (t *sftpTarget) Holds(ctx context.Context) (bool, error) {
 	return len(entries) > 0, err
 }
 
-// sftpSilence is how long the server may send nothing while a request waits
-// for it. Every block of a file is answered, so also a slow line is not silent
-// that long.
-const sftpSilence = 5 * time.Minute
+// maxSilence is how long an SFTP server or S3 storage may stand still while a
+// request waits for it. Every block of a file counts, so also a slow line is
+// not silent that long.
+const maxSilence = 5 * time.Minute
 
 // sftpGrace is how long a Put whose context ended may take to remove its half
 // file, and a Get to notice that nobody reads on. The connection then stays for
@@ -375,6 +375,11 @@ func (t *sftpTarget) endAfter(ctx context.Context, grace time.Duration) func() {
 				select {
 				case <-done:
 				case <-time.After(grace):
+				}
+				// Both can be there at once: what ended keeps the connection
+				select {
+				case <-done:
+				default:
 					t.conn.Close()
 				}
 				return
