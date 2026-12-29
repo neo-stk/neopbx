@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1333,5 +1335,51 @@ func TestADownloadIsNeverCutOff(t *testing.T) {
 	cut = false
 	if code, _, stderr := cli.run(t, "backups", "download", id); code != ExitFailed || !strings.Contains(stderr, "--output") {
 		t.Errorf("without a file: %d %s", code, stderr)
+	}
+}
+
+// --timeout is for a server that sends nothing: a large download may take
+// longer. One that ends early, also when the command is interrupted, leaves
+// no part of the file.
+func TestADownloadTakesTheTimeItNeeds(t *testing.T) {
+	const limit = time.Second
+	dir := t.TempDir()
+	const ends, stops, interrupted = 0, 1, 2
+	var then atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-tar")
+		for start := time.Now(); time.Since(start) < limit*3/2; time.Sleep(limit / 100) {
+			_, _ = w.Write([]byte("part"))
+			_ = http.NewResponseController(w).Flush()
+		}
+		if then.Load() == interrupted {
+			self, _ := os.FindProcess(os.Getpid())
+			_ = self.Signal(syscall.SIGTERM)
+		}
+		if then.Load() != ends {
+			<-r.Context().Done()
+		}
+	}))
+	defer srv.Close()
+	cli := cliRun{env: map[string]string{EnvURL: srv.URL, EnvToken: testToken}}
+	get := func() (int, string) {
+		code, _, stderr := cli.run(t, "backups", "download", "neopbx-20261205-023000-scheduled-1a2b3c", "-o", filepath.Join(dir, "backup.tar"), "--timeout", limit.String())
+		return code, stderr
+	}
+	if code, stderr := get(); code != ExitOK {
+		t.Fatalf("longer than --timeout: %d %s", code, stderr)
+	}
+	then.Store(stops)
+	if code, stderr := get(); code != ExitNetwork || !strings.Contains(stderr, "--timeout") {
+		t.Errorf("a server that stops: %d %s", code, stderr)
+	}
+	if runtime.GOOS != "windows" {
+		then.Store(interrupted)
+		if code, stderr := get(); code != ExitNetwork || !strings.Contains(stderr, "interrupted") {
+			t.Errorf("an interrupted command: %d %s", code, stderr)
+		}
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("%d files are left", len(left))
 	}
 }
