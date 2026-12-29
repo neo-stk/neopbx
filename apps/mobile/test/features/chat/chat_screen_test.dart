@@ -977,6 +977,31 @@ void main() {
     expect(find.text('Message during disconnect'), findsOneWidget);
   });
 
+  testWidgets('catches up on every message missed, also on more than the server gives at once', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    final container = await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jonas Weber'));
+    await tester.pumpAndSettle();
+
+    repo.emitConnection(const LiveConnection(LiveStatus.waiting));
+    await tester.pump();
+    for (var i = 1; i <= 201; i++) {
+      await repo.sendMessage('1', body: 'Missed $i');
+    }
+    repo.emitConnection(const LiveConnection(LiveStatus.open));
+    await tester.pumpAndSettle();
+
+    final shown = container.read(chatThreadProvider('1')).messages.map((m) => m.body);
+    expect(shown.where((b) => b.startsWith('Missed')), [for (var i = 1; i <= 201; i++) 'Missed $i']);
+  });
+
   testWidgets('handles permanent outbox failure, Person sheet delete confirmation and SMS attach hiding', (
     tester,
   ) async {

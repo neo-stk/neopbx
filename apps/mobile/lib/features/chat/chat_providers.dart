@@ -1507,15 +1507,22 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     final repo = await _repo();
     if (systemId == null || repo == null) return;
     final epoch = _epoch;
-    final afterId = state.messages.isEmpty ? null : state.messages.last.id;
+    var afterId = state.messages.isEmpty ? null : state.messages.last.id;
     try {
-      final page = await repo.listMessages(conversationId, afterId: afterId, limit: 100);
-      if (epoch != _epoch) return;
-      var merged = state.messages;
-      for (final m in page.items) {
-        merged = upsertChatMessage(merged, m);
+      const limit = 100;
+      List<ChatMessage> merged;
+      while (true) {
+        final page = await repo.listMessages(conversationId, afterId: afterId, limit: limit);
+        if (epoch != _epoch) return;
+        merged = state.messages;
+        for (final m in page.items) {
+          merged = upsertChatMessage(merged, m);
+        }
+        state = state.copyWith(messages: merged);
+        // After an id the server answers the oldest first, and never says that there are more
+        if (afterId == null || page.items.length < limit) break;
+        afterId = page.items.last.id;
       }
-      state = state.copyWith(messages: merged);
       await _cache.writeMessages(systemId, conversationId, merged);
       if (merged.isNotEmpty) {
         unawaited(markRead(merged.last.id));
