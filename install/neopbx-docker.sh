@@ -2113,25 +2113,31 @@ healthy_within() {
 # rollback's restore leaves as they are: recordings, voicemail, faxes
 MEDIA_KINDS="recordings voicemail fax"
 
-# move_after_update AT TO: the files of recordings, voicemail and faxes
-# made after AT go to TO, with their folders, so that the server's
-# housekeeping, which removes files no row names, cannot delete them;
-# prints how many moved
-move_after_update() {
-	local at=$1 to=$2 media kind f rel n=0
+# keep_after_update AT TO: the files of recordings, voicemail and faxes made
+# after AT are in TO too, with their folders, as second names where the disk
+# allows. The server's housekeeping removes the ones that no row names, and
+# cannot delete them there. They stay in place as well: the backup was made a
+# while after AT, so its database can name some of them. Prints how many.
+keep_after_update() {
+	local at=$1 to=$2 media kind f rel n=0 failed=0
 	media=$(data_root)/neopbx/media
 	for kind in $MEDIA_KINDS; do
 		[ -d "$media/$kind" ] || continue
 		while IFS= read -r -d '' f; do
 			rel=${f#"$media"/}
-			mkdir -p "$to/$(dirname "$rel")"
-			mv "$f" "$to/$rel" && n=$((n + 1))
+			if mkdir -p "$to/$(dirname "$rel")" && { ln -f "$f" "$to/$rel" 2>/dev/null || cp -p "$f" "$to/$rel"; }; then
+				n=$((n + 1))
+			else
+				failed=$((failed + 1))
+			fi
 		done < <(find "$media/$kind" -type f -newermt "$at" -print0 2>/dev/null)
 	done
+	[ "$failed" = 0 ] || warn "$failed file(s) of voicemail, faxes and recordings since the update could not be copied to $to." \
+		"The server deletes those that the restored data does not name. Copy them from $media by hand soon."
 	printf '%s\n' "$n"
 }
 
-# rollback_question FILE AT MOVED_TO: what the way back changes, in plain
+# rollback_question FILE AT KEPT_IN: what the way back changes, in plain
 # words, with what the server counts since the backup
 rollback_question() {
 	local file=$1 at=$2 to=$3 counts line="" k v
@@ -2155,7 +2161,7 @@ The way back puts back the version from before the update of $at and the data of
 $line
 They leave the lists, and so do the accounts, settings, extensions and API tokens changed since then:
 a token revoked or a password changed since then works again, and everyone signs in again.
-The files of voicemail, faxes and recordings since then move to $to, where nothing deletes them.
+The files of voicemail, faxes and recordings since then are kept in $to, where nothing deletes them.
 Items deleted since then come back in the lists without their files.
 The database as it is now is kept first, in the backup folder (database-as-is-...).
 EOF
@@ -2241,10 +2247,10 @@ cmd_rollback() {
 		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $copies has $((free / 1024)) MB free. Nothing changed." \
 			"Free some disk space, then run rollback again."
 	fi
-	local moved_to
-	moved_to=$root/after-update-$(tr -d ':' <<<"${at:-unknown}")
+	local kept_in
+	kept_in=$root/after-update-$(tr -d ':' <<<"${at:-unknown}")
 	step "What the way back changes"
-	rollback_question "$file" "$at" "$moved_to" | sed 's/^/  /'
+	rollback_question "$file" "$at" "$kept_in" | sed 's/^/  /'
 	ask "Go back to the version from before the update?" || die "Nothing changed."
 	local one_slot=false
 	if two_keepers && ! image_keeper_slots "$server"; then
@@ -2277,9 +2283,9 @@ cmd_rollback() {
 		fi
 		docker tag "$server" "$(image_tag_of server)"
 	fi
-	local moved
-	moved=$(move_after_update "$at" "$moved_to")
-	[ "$moved" = 0 ] || ok "Moved $moved file(s) of voicemail, faxes and recordings since the update to $moved_to"
+	local kept
+	kept=$(keep_after_update "$at" "$kept_in")
+	[ "$kept" = 0 ] || ok "Kept $kept file(s) of voicemail, faxes and recordings since the update in $kept_in"
 	step "Starting the server from before the update"
 	compose up -d --no-deps --force-recreate server
 	WAIT_HINT="Its data is the backup's and its image the one from before the update. To go forward again: neopbx-docker.sh update"

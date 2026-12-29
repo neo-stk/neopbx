@@ -982,9 +982,21 @@ check "the rollback restores with the server from before, starts it, then puts A
 check "the question counts what came since the update" yes \
 	"$(grep -q 'Since then: 3 call(s) in the journal, 1 voicemail(s), 0 fax(es), 2 recording(s), 5 chat message(s).' "$work/wb.out" && echo yes || echo no)"
 check "and says revoked tokens work again and where the files go" yes \
-	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "move to $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
-check "the files made since the update moved beside the data, the older one stayed" "yes yes no yes" \
-	"$([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/recordings/2026/new.ogg" ] && echo yes || echo no) $([ -e "$media/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$media/voicemail/1/old.wav" ] && echo yes || echo no)"
+	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
+aside=$work/wayback-data/after-update-2026-12-17T100000Z
+check "the files made since the update are kept beside the data" "recordings/2026/new.ogg voicemail/1/new.wav" \
+	"$(cd "$aside" && find . -type f | sed 's#^\./##' | sort | xargs)"
+check "and stay where the restored data can name them, without a second copy" "new.ogg new.wav old.wav 2 2" \
+	"$(find "$media" -type f -printf '%f\n' | sort | xargs) $(stat -c %h "$media/voicemail/1/new.wav" "$media/recordings/2026/new.ogg" 2>/dev/null | xargs)"
+rm "$media/voicemail/1/new.wav"
+check "what the server deletes later is still there" yes "$([ -f "$aside/voicemail/1/new.wav" ] && echo yes || echo no)"
+# shellcheck disable=SC2329 # keep_after_update runs the stubs
+out=$( (ln() { return 1; }; keep_after_update 2026-12-17T10:00:00Z "$work/other-disk") 2>&1)
+check "on another disk they are copied" "1 yes" "$out $([ -f "$work/other-disk/recordings/2026/new.ogg" ] && echo yes || echo no)"
+# shellcheck disable=SC2329
+out=$( (ln() { return 1; }; cp() { return 1; }; keep_after_update 2026-12-17T10:00:00Z "$work/full-disk") 2>&1)
+check "and when that fails it is said" "yes yes" \
+	"$(grep -q '1 file(s) .* could not be copied' <<<"$out" && echo yes || echo no) $([ -f "$media/recordings/2026/new.ogg" ] && echo yes || echo no)"
 check "and the way back is used up, the backup kept" "||b3.tar yes" \
 	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
 
