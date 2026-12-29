@@ -157,6 +157,15 @@ private final class MemoryProvisionalNameStore: ProvisionalNameStoreProtocol {
 }
 
 @MainActor
+private final class MemoryPushServerIdStore: PushServerIdStoreProtocol {
+  var ids: [String]?
+  var isReadable = true
+
+  func load() -> [String]? { ids }
+  func save(_ ids: [String]) { self.ids = ids }
+}
+
+@MainActor
 private final class FakePushRegistry: PushRegistryProtocol {
   var voipToken: String? = "01020304"
   var alertToken: String?
@@ -240,7 +249,10 @@ struct RunnerTests {
     let tones: FakeTonePlayer
   }
 
-  private func makeHarness(names: ProvisionalNameStoreProtocol = NoProvisionalNameStore()) -> Harness {
+  private func makeHarness(
+    names: ProvisionalNameStoreProtocol = NoProvisionalNameStore(),
+    serverIds: PushServerIdStoreProtocol? = nil
+  ) -> Harness {
     let provider = FakeCallKitProvider()
     let controller = FakeCallKitController()
     let audio = FakeAudioSession()
@@ -258,6 +270,7 @@ struct RunnerTests {
       pushRegistry: push,
       backgroundEngineStarter: bgEngine,
       provisionalNameStore: names,
+      pushServerIdStore: serverIds,
       tonePlayer: tones
     )
     return Harness(
@@ -624,6 +637,65 @@ struct RunnerTests {
       )
     )
     #expect(names.name == "Appel NeoPBX")
+  }
+
+  @Test func onlyASignedInPhoneSystemRingsAlsoAfterANewStart() async throws {
+    func configuration(_ ids: [String]?) -> WireTelecomConfig {
+      WireTelecomConfig(
+        appName: "NeoPBX",
+        maxCallGroups: 2,
+        maxCallsPerCallGroup: 2,
+        supportsVideo: false,
+        includesCallsInRecents: true,
+        ringtoneSound: nil,
+        iconAssetName: nil,
+        provisionalCallerName: "NeoPBX call",
+        carSupportEnabled: true,
+        pushServerIds: ids
+      )
+    }
+    func wake(_ handle: String, of serverId: String) -> WirePushWakePayload {
+      WirePushWakePayload(
+        handle: handle, serverId: serverId, kind: .incomingCall, callId: nil, alreadyEnded: false, hasVideo: false)
+    }
+    let kept = MemoryPushServerIdStore()
+    let first = makeHarness(serverIds: kept)
+    // Before the app ever gave a list every wake rings
+    first.push.deliverVoipPush(wake("h0", of: "srv-office")) {}
+    #expect(first.manager.activeCallIds.count == 1)
+    first.manager.configure(configuration(["srv-office"]))
+    first.manager.configure(configuration(nil))
+    #expect(kept.ids == ["srv-office"])
+
+    // A new start knows the list before Dart runs
+    let h = makeHarness(serverIds: kept)
+    var completed = 0
+    h.push.deliverVoipPush(wake("h1", of: "srv-other")) { completed += 1 }
+    #expect(completed == 1)
+    #expect(h.provider.incomingCalls.count == 1, "iOS wants every VoIP push reported")
+    #expect(h.provider.incomingCalls[0].reportedBeforeFlutter)
+    #expect(h.provider.endedCalls.map(\.uuid) == h.provider.incomingCalls.map(\.uuid))
+    #expect(h.manager.activeCallIds.isEmpty)
+    // Dart starts all the same, and hears of it without a call
+    #expect(h.bgEngine.startedCount == 1)
+    var events: [TelecomManagerEvent] = []
+    _ = h.manager.attachEventSink { events.append($0) }
+    #expect(events == [.pushWakeReceived(payload: wake("h1", of: "srv-other"), provisionalCallId: nil)])
+
+    h.push.deliverVoipPush(wake("h2", of: "srv-office")) { completed += 1 }
+    #expect(completed == 2)
+    #expect(h.provider.incomingCalls.count == 2)
+    #expect(h.provider.endedCalls.count == 1)
+    #expect(h.manager.activeCallIds.count == 1)
+
+    // Before the first unlock no list is taken, neither for this run nor for the next
+    kept.isReadable = false
+    h.manager.configure(configuration([]))
+    #expect(kept.ids == ["srv-office"])
+    #expect(h.manager.currentConfig.pushServerIds == ["srv-office"])
+    kept.isReadable = true
+    h.manager.configure(configuration([]))
+    #expect(kept.ids == [])
   }
 
   @Test func chatAndVoicemailWakesNeverRingAndUnknownKindsDoNotRing() async throws {

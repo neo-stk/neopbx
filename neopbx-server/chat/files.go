@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -161,12 +162,34 @@ func cleanName(name string) string {
 	if name == "" || name == "." || name == ".." {
 		name = "file"
 	}
-	if runes(name) > 120 {
-		ext := filepath.Ext(name)
-		stem, end := []rune(strings.TrimSuffix(name, ext)), []rune(ext)
-		name = string(stem[:min(len(stem), 100)]) + string(end[:min(len(end), 20)])
+	return shortName(name)
+}
+
+// How long a file's name may be, and what stays of a longer one's stem and
+// ending. Counted in UTF-16 units, as the apps and Windows count a name.
+const (
+	maxNameUnits    = 120
+	keptStemUnits   = 100
+	keptEndingUnits = 20
+)
+
+// shortName shortens a long name in front of its ending.
+func shortName(name string) string {
+	if len(utf16.Encode([]rune(name))) <= maxNameUnits {
+		return name
 	}
-	return name
+	ext := filepath.Ext(name)
+	return firstUnits(strings.TrimSuffix(name, ext), keptStemUnits) + firstUnits(ext, keptEndingUnits)
+}
+
+// firstUnits is as much of s as fits in n UTF-16 units, in whole characters.
+func firstUnits(s string, n int) string {
+	for i, r := range s {
+		if n -= utf16.RuneLen(r); n < 0 {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 // dimensions reads a picture's size, nil when it cannot.
@@ -487,7 +510,7 @@ func filesOf(ctx context.Context, q store.Querier, message int64) ([]File, error
 		if err := rows.Scan(&id, &f.Name, &f.MediaType, &f.SizeBytes, &w, &h); err != nil {
 			return nil, err
 		}
-		f.ID, f.URL = idText(id), fileURL(id)
+		f.ID, f.Name, f.URL = idText(id), shortName(f.Name), fileURL(id)
 		if w.Valid && h.Valid {
 			wi, hi := int(w.Int64), int(h.Int64)
 			f.Width, f.Height = &wi, &hi
@@ -534,7 +557,7 @@ func (s *Service) ReadFile(ctx context.Context, v Viewer, id int64) (OpenFile, e
 	if err != nil {
 		return OpenFile{}, err
 	}
-	return OpenFile{Name: name, MediaType: mediaType, Data: data}, nil
+	return OpenFile{Name: shortName(name), MediaType: mediaType, Data: data}, nil
 }
 
 func fileTokens(ctx context.Context, q store.Querier, query string, args ...any) ([]string, error) {

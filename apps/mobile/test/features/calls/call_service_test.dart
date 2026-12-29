@@ -889,6 +889,22 @@ class _FakePushApi implements PushServerApi {
   }
 }
 
+/// A phone's secure storage; the states of the [locked] phone systems can't be
+/// read, as before the phone was unlocked, nor written unless [writable].
+class _PushSecretStore extends MemorySecretStore {
+  Set<String> locked = const {};
+  bool writable = false;
+
+  bool _isLocked(String key) => locked.any((id) => key == PushService.stateKey(id));
+
+  @override
+  Future<String?> read(String key) async => _isLocked(key) ? throw StateError('locked') : super.read(key);
+
+  @override
+  Future<void> write(String key, String value) async =>
+      _isLocked(key) && !writable ? throw StateError('locked') : super.write(key, value);
+}
+
 class _FakePushAlerts implements PushAlertSink {
   final List<(String, String)> messages = [];
   final List<(String, String)> voicemails = [];
@@ -3699,6 +3715,31 @@ void main() {
       expect(telecom.ringPreferences, (soundPath: null, vibrate: true), reason: "the phone's own ring tone");
     });
 
+    for (final platform in [TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.iOS]) {
+      test('ring preferences: no ring tone file is written on ${platform.name}, only Android plays one', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final telecom = tc.FakeTelecom();
+        final written = <RingToneChoice>[];
+        final local = MobileCallService(
+          telecom: telecom,
+          permissions: permissions,
+          phoneDialer: dialer,
+          connectivity: connectivity,
+          tonePlayer: tones,
+          ringToneFile: (choice) async {
+            written.add(choice);
+            return '${choice.name}.wav';
+          },
+        );
+        addTearDown(local.dispose);
+        await local.applySettings(const CallSettings(ringTone: RingToneChoice.classic, vibration: false));
+        await _pumpMicrotasks();
+        expect(written, isEmpty);
+        expect(telecom.ringPreferences, (soundPath: null, vibrate: false));
+      });
+    }
+
     test('ring preferences: a ring tone file still being written does not replace newer settings', () async {
       final telecom = tc.FakeTelecom();
       final pending = <RingToneChoice, Completer<String>>{};
@@ -4607,7 +4648,7 @@ void main() {
     group('push (docs/mobile.md, "Push")', () {
       late _FakePushApi pushApi;
       late _FakePushAlerts alerts;
-      late MemorySecretStore secrets;
+      late _PushSecretStore secrets;
       late List<(String, String)> recordedKeys;
       late PushService push;
 
@@ -4615,16 +4656,19 @@ void main() {
         Set<String> signedIn = const {'fernhill'},
         Duration ringPoll = const Duration(milliseconds: 20),
         DateTime Function()? clock,
+        bool connected = true,
+        PreferencesStore? preferences,
       }) async {
         push = PushService(
           telecom: telecom,
           calls: service,
           secrets: secrets,
-          apiFor: (id) async => signedIn.contains(id) ? pushApi : null,
+          apiFor: (id) async => connected && signedIn.contains(id) ? pushApi : null,
           recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
           alerts: alerts,
           ringPoll: ringPoll,
           clock: clock,
+          preferences: preferences,
         );
         push.syncSystems(signedIn);
         await push.start();
@@ -4642,7 +4686,7 @@ void main() {
       setUp(() {
         pushApi = _FakePushApi();
         alerts = _FakePushAlerts();
-        secrets = MemorySecretStore();
+        secrets = _PushSecretStore();
         recordedKeys = [];
       });
 
@@ -5092,6 +5136,98 @@ void main() {
         push.syncSystems(const <String>{});
         await _pumpMicrotasks(12);
         expect(telecom.config.pushServerIds, isEmpty);
+      });
+
+      // The state of a phone system as an earlier run stored it.
+      void stored(String id, String serverId) => secrets.values[PushService.stateKey(id)] = jsonEncode(
+        PushSystemState(deviceId: 'dev-app-1', credential: 'c-$id', serverId: serverId).toJson(),
+      );
+
+      test('before the phone was unlocked the app hands over no list, and the whole one after it', () async {
+        stored('fernhill', 'srv-fernhill');
+        stored('harbour', 'srv-harbour');
+        secrets.locked = {'fernhill', 'harbour'};
+        await telecom.configure(const tc.TelecomConfig(pushServerIds: ['srv-fernhill', 'srv-harbour']));
+        await service.setPushServerIds(const ['srv-fernhill', 'srv-harbour']);
+
+        // Its list of phone systems reads as empty then, and their states not at all
+        await startPush(signedIn: const {}, connected: false);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        push.syncSystems(const {'fernhill', 'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+
+        secrets.locked = {};
+        push.syncSystems(const {'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-harbour']);
+        push.syncSystems(const {});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, isEmpty, reason: 'signed out of the last one in this run');
+      });
+
+      test('a phone system whose state cannot be read still rings, and so do the others', () async {
+        stored('fernhill', 'srv-fernhill');
+        stored('harbour', 'srv-harbour');
+        final preferences = MemoryPreferencesStore();
+        await startPush(signedIn: const {'fernhill'}, connected: false, preferences: preferences);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
+        await push.dispose();
+
+        secrets.locked = {'fernhill'};
+        await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false, preferences: preferences);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+
+        // The next push reads it again
+        secrets.locked = {};
+        stored('fernhill', 'srv-fernhill-2');
+        await telecom.simulatePush(
+          const tc.PushWakePayload(handle: 'h-1', serverId: 'srv-harbour', kind: tc.PushWakeKind.incomingCall),
+        );
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill-2', 'srv-harbour']);
+      });
+
+      test('a state that stays unreadable is replaced by a new registration', () async {
+        secrets
+          ..locked = {'fernhill'}
+          ..writable = true;
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(push.isRegistered('fernhill'), isTrue);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
+      });
+
+      test('a call push of an unknown id asks the phone systems for theirs, once in ten minutes', () async {
+        var now = DateTime.utc(2026, 12, 7, 10);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        final before = pushApi.registered.length;
+        pushApi.serverId = 'srv-new';
+        // As the iPhone tells it: nothing rings
+        Future<void> unknown(String handle) async {
+          telecom.simulateUnknownPush(
+            tc.PushWakePayload(handle: handle, serverId: 'srv-unknown', kind: tc.PushWakeKind.incomingCall),
+          );
+          await _pumpMicrotasks(12);
+        }
+
+        await unknown('h-1');
+        expect(pushApi.registered.length, greaterThan(before));
+        expect(telecom.config.pushServerIds, ['srv-new']);
+        expect(telecom.calls, isEmpty);
+
+        pushApi.serverId = 'srv-newer';
+        final asked = pushApi.registered.length;
+        await push.confirmReach('fernhill');
+        await _pumpMicrotasks(12);
+        final confirmed = pushApi.registered.length;
+        expect(confirmed, greaterThan(asked));
+        await unknown('h-2');
+        expect(pushApi.registered.length, confirmed);
+        now = now.add(const Duration(minutes: 10));
+        await unknown('h-3');
+        expect(pushApi.registered.length, greaterThan(confirmed));
       });
 
       Future<void> Function({required bool offline, ApiException? error}) controlReplies() {

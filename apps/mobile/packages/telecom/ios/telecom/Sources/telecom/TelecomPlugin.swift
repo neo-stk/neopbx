@@ -37,6 +37,7 @@ public final class TelecomRuntime {
       pushRegistry: pushRegistry,
       backgroundEngineStarter: backgroundEngineStarter,
       provisionalNameStore: UserDefaultsProvisionalNameStore(),
+      pushServerIdStore: UserDefaultsPushServerIdStore(),
       tonePlayer: SystemCallTonePlayer()
     )
   }

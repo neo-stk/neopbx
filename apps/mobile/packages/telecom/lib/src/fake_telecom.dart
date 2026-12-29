@@ -176,8 +176,12 @@ class FakeTelecom implements Telecom {
   }
 
   /// Pushes the native side dropped without ringing: for a phone system the
-  /// phone does not know (Android, [TelecomConfig.pushServerIds]).
+  /// phone does not know ([TelecomConfig.pushServerIds]).
   final List<PushWakePayload> droppedPushes = <PushWakePayload>[];
+
+  /// iOS tells Dart of such a push all the same, without a call.
+  void simulateUnknownPush(PushWakePayload payload) =>
+      _emit(PushWakeReceivedEvent(payload: payload));
 
   @override
   Future<void> reportIncomingCall(IncomingCallRequest request) async {

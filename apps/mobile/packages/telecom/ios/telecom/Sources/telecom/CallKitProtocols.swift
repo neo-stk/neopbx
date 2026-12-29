@@ -1,6 +1,7 @@
 import AVFAudio
 import CallKit
 import Foundation
+import UIKit
 
 /// Errors thrown by the iOS telecom manager.
 enum TelecomNativeError: Error, Equatable {
@@ -186,6 +187,48 @@ final class UserDefaultsProvisionalNameStore: ProvisionalNameStoreProtocol {
 final class NoProvisionalNameStore: ProvisionalNameStoreProtocol {
   func load() -> String? { nil }
   func save(_ name: String) {}
+}
+
+/// Keeps the relay's ids of the phone systems signed in on this phone, so a VoIP push that
+/// starts the app rings only for one of them.
+@MainActor
+protocol PushServerIdStoreProtocol: AnyObject {
+  /// Whether the store can be read: not between the phone's start and its first unlock, when
+  /// it, like the app's own settings, reads as if nothing was ever kept.
+  var isReadable: Bool { get }
+  /// Nil when no list was ever kept, or it can't be read yet.
+  func load() -> [String]?
+  func save(_ ids: [String])
+}
+
+/// [PushServerIdStoreProtocol] in the app's user defaults.
+final class UserDefaultsPushServerIdStore: PushServerIdStoreProtocol {
+  private let key = "org.neopbx.telecom.pushServerIds"
+  private let markKey = "org.neopbx.telecom.pushServerIdsReadable"
+
+  /// A mark kept in the same place is only seen when it can be read. Without one, the first time,
+  /// the phone has to be unlocked.
+  var isReadable: Bool {
+    if UserDefaults.standard.bool(forKey: markKey) { return true }
+    guard UIApplication.shared.isProtectedDataAvailable else { return false }
+    UserDefaults.standard.set(true, forKey: markKey)
+    return true
+  }
+
+  func load() -> [String]? {
+    UserDefaults.standard.stringArray(forKey: key)
+  }
+
+  func save(_ ids: [String]) {
+    UserDefaults.standard.set(ids, forKey: key)
+  }
+}
+
+/// A store that keeps nothing, for hosts and tests without one.
+final class NoPushServerIdStore: PushServerIdStoreProtocol {
+  let isReadable = true
+  func load() -> [String]? { nil }
+  func save(_ ids: [String]) {}
 }
 
 /// Starts a headless Flutter engine when a VoIP push wakes the app before Dart runs.

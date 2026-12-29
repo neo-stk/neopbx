@@ -558,7 +558,7 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
       let url = URL(fileURLWithPath: path)
       let fileName = (args["fileName"] as? String) ?? url.lastPathComponent
       let mimeType = (args["mimeType"] as? String) ?? ""
-      guard Self.isSafeToOpen(fileName: fileName, mimeType: mimeType) else {
+      guard Self.isSafeToOpen(fileName: fileName, mimeType: mimeType, stored: url.lastPathComponent) else {
         result(false)
         return
       }
@@ -596,7 +596,7 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
       let url = URL(fileURLWithPath: path)
       let fileName = (args["fileName"] as? String) ?? url.lastPathComponent
       let mimeType = (args["mimeType"] as? String) ?? ""
-      guard Self.isSafeToOpen(fileName: fileName, mimeType: mimeType) else {
+      guard Self.isSafeToOpen(fileName: fileName, mimeType: mimeType, stored: url.lastPathComponent) else {
         result(false)
         return
       }
@@ -704,10 +704,20 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     "application/x-sh",
   ]
 
-  private static func isSafeToOpen(fileName: String, mimeType: String) -> Bool {
-    let trimmed = fileName.trimmingCharacters(in: CharacterSet(charactersIn: ". \t\r\n"))
-    let ext = URL(fileURLWithPath: trimmed).pathExtension.lowercased()
-    if blockedOpenExt.contains(ext) { return false }
+  /// The ending of `name` in the characters a stored file's name has.
+  private static func fileExtension(of name: String) -> String {
+    guard let dot = name.lastIndex(of: ".") else { return "" }
+    return name[name.index(after: dot)...].lowercased()
+      .replacingOccurrences(of: "[^a-z0-9-]+", with: "_", options: .regularExpression)
+  }
+
+  /// Whether the preview or the share sheet gets the attachment; `stored`, its
+  /// file, ends as `fileName` does.
+  private static func isSafeToOpen(fileName: String, mimeType: String, stored: String) -> Bool {
+    // The stored file's ending counts as it is on disk
+    let ext = fileExtension(
+      of: fileName.replacingOccurrences(of: "[.\\s]+$", with: "", options: .regularExpression))
+    if blockedOpenExt.contains(ext) || fileExtension(of: stored) != ext { return false }
     let cleanMime = mimeType.split(separator: ";").first?
       .trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased() ?? ""
@@ -1097,7 +1107,8 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenter
       let replyAction = UNTextInputNotificationAction(
         identifier: Self.replyActionId,
         title: replyLabel,
-        options: [],
+        // On a locked phone it asks for Face ID or the code first, as on Android
+        options: [.authenticationRequired],
         textInputButtonTitle: replyLabel,
         textInputPlaceholder: replyHint
       )

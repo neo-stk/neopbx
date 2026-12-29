@@ -96,8 +96,8 @@ func TestAdmissionMemoryStaysBounded(t *testing.T) {
 			now = now.Add(time.Millisecond)
 		}
 	}
-	if len(a.sources.entries) > mapCapacity || len(a.servers.entries) > mapCapacity || len(a.networks) > mapCapacity {
-		t.Fatalf("maps grew to %d sources, %d servers, %d networks", len(a.sources.entries), len(a.servers.entries), len(a.networks))
+	if len(a.sources.entries) > mapCapacity || len(a.servers.entries) > mapCapacity || len(a.networks.by) > mapCapacity {
+		t.Fatalf("maps grew to %d sources, %d servers, %d networks", len(a.sources.entries), len(a.servers.entries), len(a.networks.by))
 	}
 	now = now.Add(2 * time.Second)
 	if !a.admit("192.0.2.10", "honest", true, now) {
