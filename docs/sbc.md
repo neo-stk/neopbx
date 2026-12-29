@@ -248,6 +248,10 @@ gateway keeps them in `state.json`, so the line works when gateway and server lo
 | is silent | After 8 seconds of silence: 6 for the gateway to give the tunnel up, 2 for its search |
 | comes back while the line still tries | The server gets the call as well, and whoever answers first has it |
 
+A call the server had answered in any way, if only with `100`, stays with it: Asterisk goes on with the call while
+the server restarts, and the next server takes it over. If Asterisk is gone too, the person has to hang up and
+dial again, and that call goes over the line.
+
 A silent server may have got the call as well, so the emergency services can get a second call that
 nobody speaks on; the gateway cancels it as soon as it reaches the server.
 
@@ -313,7 +317,9 @@ own address on the way to that phone, and it opens the way to the device again e
 call.
 
 A gateway from before this knows no such line. It gets neither the settings nor the password, answers
-`503` as before, and the site's page says that it needs an update.
+`503` as before, and the site's page says that it needs an update. A server from before this knows none either:
+after going back to one, the gateway drops the line and its password, and somebody has to set the line up again
+after the next update.
 
 ## Signalling
 
