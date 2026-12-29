@@ -77,6 +77,9 @@ type Service struct {
 	// (KeepCurrent), so the engine never waits for the database.
 	cache *refresh.Cache[map[string]Channel]
 
+	// reloading lets the last Reload read the bots last.
+	reloading sync.Mutex
+
 	mu       sync.Mutex
 	failures map[string][]time.Time
 
@@ -131,6 +134,10 @@ func (s *Service) Reload(ctx context.Context) error {
 	if s.o.Manager == nil {
 		return nil
 	}
+	s.reloading.Lock()
+	defer s.reloading.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	bots, err := ListBots(ctx, s.o.DB)
 	if err != nil {
 		return err

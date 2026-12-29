@@ -227,11 +227,7 @@ type botInput struct {
 
 // reload runs the saved bots after a change, outside the request.
 func (h *handlers) reload() {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		_ = h.svc.Reload(ctx)
-	}()
+	go func() { _ = h.svc.Reload(context.Background()) }()
 }
 
 func (h *handlers) createBot(w http.ResponseWriter, r *http.Request) {
