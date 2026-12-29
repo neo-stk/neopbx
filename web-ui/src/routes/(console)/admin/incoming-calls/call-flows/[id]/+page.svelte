@@ -272,9 +272,9 @@
 	const errors = $derived(d.findings.filter((f) => f.severity === 'error'));
 	const blank = $derived(canEdit && editor.doc.nodes.length === 1 && editor.doc.nodes[0]?.type === 'start');
 	const unpublished = $derived(publishedDoc ? changes(publishedDoc, editor.doc) : []);
-	/** The saved draft is the published version: there is nothing to publish (#1018) */
+	/** Calls would run what they run now: only where steps stand on the map has changed, if anything (#1018) */
 	const nothingToPublish = $derived(
-		!editor.dirty && !!flow && flow.published_version > 0 && !!publishedDoc && unpublished.length === 0
+		!!flow && flow.published_version > 0 && !!publishedDoc && unpublished.length === 0
 	);
 	const CHANGE_KEY = {
 		added: 'callflows.story.change.added',
@@ -384,6 +384,10 @@
 	async function publish() {
 		if (!flow || publishReason) return;
 		if (editor.dirty && !(await save(true))) return;
+		if (nothingToPublish) {
+			publishing = false;
+			return;
+		}
 		try {
 			const version = await publishFlow(flow.id, note.trim(), flow.draft_updated_at);
 			publishing = false;
