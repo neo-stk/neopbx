@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Přihlas se znovu přes svého poskytovatele identity.",
     "session_signed_out": "Byli jste odhlášeni. Přihlaste se znovu.",
     "setting_out_of_range": "Jedno z nastavení je mimo povolený rozsah.",
-    "setup_code_wrong": "Kód pro nastavení není správný. Najdete ho na obrazovce konzole virtuálního počítače.",
+    "setup_code_wrong": "Kód pro nastavení není správný.",
     "setup_done": "Tento server je už nastaven. Přihlaste se.",
     "setup_not_required": "Tato aplikace je už nastavená.",
     "show_name_invalid": "Zvolte vypnuto, před nebo za pro název na zvonících telefonech.",
@@ -12292,7 +12292,7 @@
   },
   "setup": {
     "code": "Kód pro nastavení",
-    "code_hint": "Je na obrazovce konzole virtuálního počítače, pod adresou.",
+    "code_hint": "Na obrazovce virtuálního počítače, nebo v souboru na serveru: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (bez Dockeru).",
     "company": "Název firmy",
     "company_hint": "Stane se názvem prvního oddělení. Později ho můžete přejmenovat a přidat další oddělení.",
     "done_text": "Někdo už tento server nastavil. Přihlaste se svým účtem.",

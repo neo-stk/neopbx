@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Zaloguj się ponownie przez swojego dostawcę tożsamości.",
     "session_signed_out": "Wylogowano Cię. Zaloguj się ponownie.",
     "setting_out_of_range": "Wartość jednego z ustawień wykracza poza dozwolony zakres.",
-    "setup_code_wrong": "Kod konfiguracji jest nieprawidłowy. Znajdziesz go na ekranie konsoli maszyny wirtualnej.",
+    "setup_code_wrong": "Kod konfiguracji jest nieprawidłowy.",
     "setup_done": "Ten serwer jest już skonfigurowany. Zaloguj się.",
     "setup_not_required": "Ta aplikacja jest już skonfigurowana.",
     "show_name_invalid": "Wybierz wyłączone, przed lub po dla nazwy na dzwoniących telefonach.",
@@ -12294,7 +12294,7 @@
   },
   "setup": {
     "code": "Kod konfiguracji",
-    "code_hint": "Widoczny na ekranie konsoli maszyny wirtualnej, pod adresem.",
+    "code_hint": "Na ekranie maszyny wirtualnej lub w pliku na serwerze: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (bez Dockera).",
     "company": "Nazwa firmy",
     "company_hint": "Staje się nazwą pierwszego działu. Możesz ją później zmienić i dodać działy.",
     "done_text": "Ktoś już skonfigurował ten serwer. Zaloguj się swoim kontem.",

@@ -418,7 +418,7 @@ answer the fax arrived whole, taken 60 seconds after it the fax machine had alre
 call dropped prematurely"; measured twice, on 11 and 12 December 2026). Fax machines that follow
 T.30's timer T1 give up after 35 ± 5 seconds, so take a fax within about 30 seconds of the answer.
 The test `TestAFaxTakenHalfAMinuteAfterTheAnswerStillArrives` repeats the measurement by hand
-([call-tests.md](call-tests.md#slow-call-tests)).
+([call-tests.md](call-tests.md#the-take-as-fax-timing)).
 
 ## Fax calls are not recorded
 

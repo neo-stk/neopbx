@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Volta a iniciar sessão com o teu fornecedor de identidade.",
     "session_signed_out": "A sua sessão foi terminada. Entre novamente.",
     "setting_out_of_range": "Uma das definições está fora do intervalo permitido.",
-    "setup_code_wrong": "O código de configuração está errado. Aparece no ecrã da consola da máquina virtual.",
+    "setup_code_wrong": "O código de configuração está errado.",
     "setup_done": "Este servidor já está configurado. Entre em vez disso.",
     "setup_not_required": "Este app já está configurado.",
     "show_name_invalid": "Escolha desligado, antes ou depois para o nome nos telefones a tocar.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Código de configuração",
-    "code_hint": "Aparece no ecrã da consola da máquina virtual, por baixo do endereço.",
+    "code_hint": "No ecrã da máquina virtual ou num ficheiro no servidor: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (sem Docker).",
     "company": "Nome da empresa",
     "company_hint": "Torna-se o nome do primeiro departamento. Pode mudar o nome e adicionar departamentos mais tarde.",
     "done_text": "Alguém já configurou este servidor. Entre com a sua conta.",

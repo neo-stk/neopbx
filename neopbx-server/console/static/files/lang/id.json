@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Masuk lagi lewat penyedia identitasmu.",
     "session_signed_out": "Anda telah dikeluarkan. Masuk lagi.",
     "setting_out_of_range": "Nilai salah satu pengaturan berada di luar rentang yang diizinkan.",
-    "setup_code_wrong": "Kode penyiapan salah. Kode ada di layar konsol mesin virtual.",
+    "setup_code_wrong": "Kode penyiapan salah.",
     "setup_done": "Server ini sudah disiapkan. Silakan masuk.",
     "setup_not_required": "Aplikasi ini sudah disiapkan.",
     "show_name_invalid": "Pilih mati, sebelum, atau sesudah untuk nama di telepon yang berdering.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Kode penyiapan",
-    "code_hint": "Ditampilkan di layar konsol mesin virtual, di bawah alamat.",
+    "code_hint": "Di layar mesin virtual, atau di file pada server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (tanpa Docker).",
     "company": "Nama perusahaan",
     "company_hint": "Menjadi nama departemen pertama. Anda dapat mengganti namanya dan menambah departemen nanti.",
     "done_text": "Seseorang sudah menyiapkan server ini. Masuk dengan akun Anda.",

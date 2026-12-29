@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Hãy đăng nhập lại qua nhà cung cấp danh tính.",
     "session_signed_out": "Bạn đã bị đăng xuất. Hãy đăng nhập lại.",
     "setting_out_of_range": "Giá trị của một tùy chọn nằm ngoài phạm vi cho phép.",
-    "setup_code_wrong": "Mã thiết lập không đúng. Mã hiển thị trên màn hình console của máy ảo.",
+    "setup_code_wrong": "Mã thiết lập không đúng.",
     "setup_done": "Máy chủ này đã được thiết lập. Hãy đăng nhập.",
     "setup_not_required": "Ứng dụng này đã được thiết lập.",
     "show_name_invalid": "Hãy chọn tắt, trước hoặc sau cho tên trên các điện thoại đang đổ chuông.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Mã thiết lập",
-    "code_hint": "Hiển thị trên màn hình console của máy ảo, bên dưới địa chỉ.",
+    "code_hint": "Trên màn hình máy ảo, hoặc trong tệp trên máy chủ: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (không dùng Docker).",
     "company": "Tên công ty",
     "company_hint": "Sẽ là tên của phòng ban đầu tiên. Bạn có thể đổi tên và thêm phòng ban sau.",
     "done_text": "Ai đó đã thiết lập máy chủ này. Hãy đăng nhập bằng tài khoản của bạn.",

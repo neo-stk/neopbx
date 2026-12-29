@@ -101,8 +101,10 @@ What sends a call to a box:
 ## The dial-in menu
 
 The dial code `*97` (feature `voicemail.menu` in the feature code table, changed under the dial
-codes) opens the menu at the caller's own box: without the PIN from its own devices when the box
-allows it, else after the PIN. From another phone, through a DID that points at `voicemail_menu`,
+codes) opens the menu at the box of the extension whose phone dialled it: without the PIN from its
+own devices when the box allows it, else after the PIN. So `*97` on a colleague's phone opens the
+colleague's box; to hear your own from there, call a number that points at `voicemail_menu`. From the
+phone of an extension without a box, through a DID that points at `voicemail_menu`,
 or on a call that someone transferred, diverted, forwarded or parked there, the caller enters the box's
 number and the PIN, each ended by #. An unknown box
 is asked for its PIN all the same, so nobody learns which numbers have a box.
