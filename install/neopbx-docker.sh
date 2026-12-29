@@ -2160,7 +2160,8 @@ rollback_question() {
 The way back puts back the version from before the update of $at and the data of the backup $file from then.
 $line
 They leave the lists, and so do the accounts, settings, extensions and API tokens changed since then:
-a token revoked or a password changed since then works again, and everyone signs in again.
+a password changed since then works again, and everyone signs in again. A token revoked or an account
+disabled since then stays so, and an account deleted since then comes back disabled.
 The files of voicemail, faxes and recordings since then are kept in $to, where nothing deletes them.
 Items deleted since then come back in the lists without their files.
 The database as it is now is kept first, in the backup folder (database-as-is-...).
@@ -2210,6 +2211,15 @@ rollback_asterisk() {
 restore_with() {
 	docker tag "$1" "$(image_tag_of server)"
 	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
+}
+
+# way_back_run: a name for this run, so its second step takes no other one's note
+way_back_run() { echo "$$-$(date -u +%s)"; }
+
+# way_back ARGS: neopbx-server way-back with the image under the server's name,
+# the server stopped
+way_back() {
+	compose run --rm --no-deps -T server neopbx-server way-back "$@" </dev/null
 }
 
 # cmd_rollback: the images from before the last update that replaced the
@@ -2264,6 +2274,13 @@ cmd_rollback() {
 	pin_tag SERVER_TAG "$PIN_ROLLBACK"
 	step "Stopping the server; Asterisk keeps running"
 	compose stop server
+	# The update's image carries over what has ended since the backup, and ends
+	# the sign-ins it brings back
+	# An update by digest leaves its image without a tag
+	[ -z "$new" ] || docker tag "$new" "$(image_tag_of server)"
+	local noted=true run
+	run=$(way_back_run)
+	way_back before --run "$run" --kept-at "$at" || noted=false
 	# The image from before wrote the backup and restores it without
 	# opening the database the update left; an image from before this
 	# option knew no --database-as-is, and then the update's image does
@@ -2283,6 +2300,15 @@ cmd_rollback() {
 		fi
 		docker tag "$server" "$(image_tag_of server)"
 	fi
+	if [ -n "$new" ]; then
+		docker tag "$new" "$(image_tag_of server)"
+		way_back after --run "$run" || noted=false
+		docker tag "$server" "$(image_tag_of server)"
+	else
+		noted=false
+	fi
+	[ "$noted" = true ] ||
+		warn "Not everything that was revoked or disabled since the backup could be carried over. Look through the accounts and API tokens once the server runs."
 	local kept
 	kept=$(keep_after_update "$at" "$kept_in")
 	[ "$kept" = 0 ] || ok "Kept $kept file(s) of voicemail, faxes and recordings since the update in $kept_in"

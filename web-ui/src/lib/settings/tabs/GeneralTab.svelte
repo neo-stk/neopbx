@@ -208,10 +208,12 @@
 				keyName="NEOPBX_PUBLIC_URL"
 				changed={draft.isChanged('public_url')}
 				error={urlError ? t(urlError) : undefined}
+				needs={session.isOwner ? [] : [{ text: t('api_errors.owner_only_setting') }]}
 			>
 				{#snippet control(f)}<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={!session.isOwner}
 						type="url"
 						autocomplete="off"
 						spellcheck={false}

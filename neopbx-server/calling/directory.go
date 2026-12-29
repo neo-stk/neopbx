@@ -465,6 +465,24 @@ func extension(snap *snapshot, id string) (engine.Extension, error) {
 	return u, nil
 }
 
+// disabledPeople are the disabled accounts that are an extension's person.
+func disabledPeople(ctx context.Context, q store.Querier) (map[int64]bool, error) {
+	rows, err := q.Query(ctx, `SELECT a.id FROM accounts a JOIN extensions x ON x.account_id = a.id WHERE a.status = 'disabled'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 func devicesOf(snap *snapshot, extensionID string) []engine.Device {
 	var out []engine.Device
 	for _, id := range sortedIDs(snap.devices) {
@@ -606,6 +624,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		hides[d.ID], video[d.ID] = d.HideNumber, d.VideoCallsOn()
 	}
 	people := peopleOf(snap.holders)
+	disabled, err := disabledPeople(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -621,6 +643,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		if x.AccountID != nil {
 			u.Person = people[*x.AccountID]
+			u.EmergencyOnly = disabled[*x.AccountID]
 		}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID

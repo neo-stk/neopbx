@@ -89,7 +89,9 @@ func TestCallControlRoutes(t *testing.T) {
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
 		uma := s.addUser(owner, "uma", main, "user")
-		s.addUser(owner, "gus", main, "group_admin")
+		owner.do("POST", "/api/roles", map[string]any{"key": "watcher", "name": "Watcher", "base_role": "group_admin",
+			"permissions": []string{"call.view", "extension.view"}}).want(t, 201, "watcher")
+		s.addUser(owner, "gus", main, "watcher")
 		s.addUser(owner, "rita", main, "receptionist")
 		s.addUser(owner, "vic", main, "user")
 
@@ -136,10 +138,10 @@ func TestCallControlRoutes(t *testing.T) {
 		if a := umaC.do("POST", "/api/calls/0000000000000000/hold", nil); a.status != 404 {
 			t.Errorf("hold of an unknown call: %d %s", a.status, a.raw)
 		}
-		// A group admin sees the call but may not control another
+		// Whoever only sees the call may not control another
 		// extension's part.
 		if a := gus.do("POST", path+"/hold", map[string]any{"extension_id": x201}); a.status != 403 {
-			t.Errorf("hold by a group admin: %d %s", a.status, a.raw)
+			t.Errorf("hold by a watcher: %d %s", a.status, a.raw)
 		}
 
 		// Uma holds her own call without a body.

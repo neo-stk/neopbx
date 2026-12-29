@@ -160,8 +160,11 @@ func KeepOwner(ctx context.Context, tx *store.Tx, change func() error) error {
 	return err
 }
 
-// Disable disables the account and ends its sessions and sign-in
-// challenges.
+// Disable disables the account, ends its sessions and sign-in challenges and
+// logs its extension out of shared phones. The calls placed from the phones of
+// its extension reach emergency numbers alone from then on
+// (engine.Extension.EmergencyOnly), its PINs open nothing, and all of it works
+// again once it is enabled.
 //
 // Everything here about an account with a system role needs proof of the
 // sign-in settings check (decision P151d).
@@ -176,6 +179,10 @@ func Disable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int6
 	// hands (directory_disabled_at, console/identity)
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET status = 'disabled', disabled_at = ?, directory_disabled_at = NULL, updated_at = ? WHERE id = ?`,
 		store.TimeValue(now), store.TimeValue(now), id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE hotdesk_devices SET extension_id = NULL, logged_in_at = NULL, updated_at = ?
+		WHERE extension_id IN (SELECT id FROM extensions WHERE account_id = ?)`, store.TimeValue(now), id); err != nil {
 		return err
 	}
 	return endAccess(ctx, tx, proof, id)
@@ -263,17 +270,29 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, i
 	if had == "" && role != "" {
 		return FirstSystemRole(ctx, tx, proof, id, now)
 	}
+	if role == auth.RoleOwner && had != role {
+		return endTokens(ctx, tx, id, now)
+	}
 	return nil
+}
+
+// endTokens revokes the account's API tokens as it gets its first system role or
+// becomes an owner: a token has the rights its account has at each use. One made
+// for one purpose holds none and stays.
+func endTokens(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL AND purpose = ''`, store.TimeValue(now), id)
+	return err
 }
 
 // FirstSystemRole ends what others set up to sign in as an account that
 // gets its first system role, in the transaction that gives it (decisions
-// P151e, P151f): its browser and app sign-ins, its open password links,
-// app invitations and address changes waiting for their link end, and an
-// address its holder did not confirm through the mailed link counts as
-// unconfirmed. The password, the second factor, passkeys and a provider's
-// link carry over: whoever gives the role sees them first
-// (SignInChanges).
+// P151e, P151f): its browser and app sign-ins, its API tokens (a token has the
+// rights its account has at each use), its open password links, app
+// invitations and address changes waiting for their link end, and an address
+// its holder did not confirm through the mailed link counts as unconfirmed. A
+// token made for one purpose holds no rights and stays. The password, the
+// second factor, passkeys and a provider's link carry over: whoever gives the
+// role sees them first (SignInChanges).
 func FirstSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
 	// Its browser and app sign-ins end, also an app's: an app session
 	// reaches what the account may (decision P151f). A sign-in that brings
@@ -292,6 +311,9 @@ func FirstSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof,
 	}
 	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
 		store.TimeValue(now), id); err != nil {
+		return err
+	}
+	if err := endTokens(ctx, tx, id, now); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE accounts SET email_confirmed = 0 WHERE id = ? AND email_confirmed_by_holder = 0`, id)

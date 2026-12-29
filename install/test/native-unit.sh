@@ -1006,6 +1006,13 @@ for case in "0.0.8 yes" "0.0.9 no" " no"; do
 	check "--undo with the Asterisk of [${case% *}] names the command for the right build: ${case##* }" "0.0.9 0.0.8 new ${case##* }" \
 		"$(binary_version "$B") $(binary_version "$B.prev") $(cat "$D/neopbx.db") $(grep -q 'Asterisk is still the build of 0.0.8. To put in the one that belongs to 0.0.9: sudo bash /opt/neopbx/neopbx.sh update --download' <<<"$out" && echo yes || echo no)"
 done
+# The sign-ins of the database that is taken back end, in one run around the swap
+cut_off ""
+# shellcheck disable=SC2016 # go_back runs it
+go_back 'UNDO=true; opener() { echo before; }; ask_server() { shift; echo "$(cat "$D/neopbx.db") $*" >>"$D/asked"; }' >/dev/null
+check "--undo notes what has ended before the swap and ends the sign-ins after it, in the same run" yes \
+	"$(grep -qE '^old way-back before --run ([0-9]+-[0-9]+) --kept-at [0-9TZ:-]+ new way-back after --run \1$' <<<"$(grep way-back "$D/asked" | xargs)" && echo yes || echo no)"
+rm -f "$D/asked"
 state_set asterisk_changed_by ""
 rm -rf "$D"/neopbx.db.before-* "$ROOT/opt/neopbx/asterisk.prev"
 # A new server that comes up after the script gave up (#3130)

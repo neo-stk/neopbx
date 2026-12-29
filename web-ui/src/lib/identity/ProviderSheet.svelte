@@ -31,6 +31,7 @@
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -72,6 +73,10 @@
 	let { provider, onclose, onsaved, oniconchange }: Props = $props();
 
 	const editing = untrack(() => provider);
+	/** Sign-ins go to these addresses, so only an owner changes them */
+	const locked = $derived(!session.isOwner);
+	/** So does how groups are read while a group gives a system role */
+	const groupsLocked = $derived(locked && !!editing?.group_map.some((r) => !r.department_id));
 	const loaded = editing ? providerValues(editing, '') : null;
 	// A new provider: the address the server answers, on the console
 	// address when one is set (#236)
@@ -261,6 +266,7 @@
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
 		<FormSection title={t('identity.section_provider')}>
 			<p class="note">{t('identity.provider_note')}</p>
+			{#if locked}<Notice message={t('api_errors.owner_only_setting')} />{/if}
 			<Field label={t('identity.name')} hint={t('identity.name_hint')} error={form.errors.name} required>
 				{#snippet children(f)}<Input
 						{...f}
@@ -310,6 +316,7 @@
 						class="mono"
 						spellcheck={false}
 						autocomplete="off"
+						disabled={locked}
 						bind:value={form.values.issuer_url}
 					/>{/snippet}
 			</Field>
@@ -456,7 +463,7 @@
 				</Field>
 				<Field
 					label={t('identity.claim_groups')}
-					hint={t('identity.claim_groups_hint')}
+					hint={groupsLocked ? t('api_errors.owner_only_setting') : t('identity.claim_groups_hint')}
 					error={form.errors.claim_groups}
 					width="medium"
 				>
@@ -464,6 +471,7 @@
 							{...f}
 							class="mono"
 							spellcheck={false}
+							disabled={groupsLocked}
 							bind:value={form.values.claim_groups}
 						/>{/snippet}
 				</Field>
@@ -519,6 +527,7 @@
 								class="mono"
 								spellcheck={false}
 								autocomplete="off"
+								disabled={locked}
 								bind:value={form.values[field]}
 							/>{/snippet}
 					</Field>

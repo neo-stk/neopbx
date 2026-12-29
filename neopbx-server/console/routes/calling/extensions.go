@@ -187,6 +187,34 @@ func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Ex
 	return x, err
 }
 
+// mayLink refuses to make an account with a system role the person of an
+// extension in a department it is not a member of, as for any other account:
+// its role reaches the department, but whoever edits the extensions there does
+// not decide over it. The account itself, whoever may manage it and whoever
+// edits the extensions of every department may. A person the extension has
+// already stays.
+func mayLink(r *http.Request, q store.Querier, x calling.Extension) error {
+	p := authn.From(r)
+	if x.AccountID == nil || p == nil || p.Grants.Scope("extension.edit").All || p.Impersonator == nil && p.Account.ID == *x.AccountID {
+		return nil
+	}
+	ctx := r.Context()
+	if x.ID != 0 {
+		var has int
+		if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM extensions WHERE id = ? AND account_id = ?`, x.ID, *x.AccountID).Scan(&has); err != nil || has > 0 {
+			return err
+		}
+	}
+	account, err := access.Load(ctx, q, *x.AccountID)
+	if errors.Is(err, access.ErrNoAccount) {
+		return calling.ErrAccountNotInDept
+	}
+	if err != nil || account.SystemRole == "" || account.Member(x.DepartmentID) || p.Grants.CanManage(account, "account.edit") {
+		return err
+	}
+	return calling.ErrAccountNotInDept
+}
+
 func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	var in extensionFields
 	if !kit.Bind(w, r, &in) {
@@ -207,6 +235,9 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var err error
+		if err = mayLink(r, tx, x); err != nil {
+			return err
+		}
 		if id, err = h.s.CreateExtension(r.Context(), tx, x); err != nil {
 			return err
 		}
@@ -298,6 +329,9 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		for i, x := range list {
 			if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+				return bulkError{index: i, err: err}
+			}
+			if err := mayLink(r, tx, x); err != nil {
 				return bulkError{index: i, err: err}
 			}
 			id, err := h.s.CreateExtension(r.Context(), tx, x)
@@ -512,6 +546,9 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 		if rules, err = routeutil.BeforeMove(r.Context(), tx); err != nil {
 			return c, err
 		}
+	}
+	if err := mayLink(r, tx, x); err != nil {
+		return c, err
 	}
 	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
 	if err != nil {

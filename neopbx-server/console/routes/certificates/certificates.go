@@ -237,7 +237,7 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 		if v == h.d.Certs.Status().PublicHost {
 			// Unchanged: nothing to write, so no sign-in setting changes
 			delete(save, "server.public_host")
-		} else if !signinsettings.Change(w, r) {
+		} else if !signinsettings.OwnerOnly(w, r) || !signinsettings.Change(w, r) {
 			return
 		}
 	}

@@ -573,7 +573,10 @@ func Cancel(dataDir string) error {
 	for _, pt := range p.Parts {
 		_ = os.RemoveAll(pt.staged())
 	}
-	return os.RemoveAll(restoreDir(dataDir))
+	forgetEnded(dataDir, p)
+	// The plan alone goes: a restore before this one may wait for its start
+	dir := restoreDir(dataDir)
+	return errors.Join(os.Remove(filepath.Join(dir, planFile)), os.RemoveAll(filepath.Join(dir, stagedDirName)))
 }
 
 // Pending is the prepared restore, nil for none.
@@ -839,8 +842,10 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 			// it was prepared
 			return nil, undo(cfg.DataDir, p, ErrInterrupted)
 		}
+		keepEnded(ctx, env, p)
 		p.State, p.Revision = "swapping", planRevision
 		if err := writePlan(cfg.DataDir, p); err != nil {
+			forgetEnded(cfg.DataDir, p)
 			return nil, err
 		}
 		if err := swapFiles(p, cfg.DataDir); err != nil {
@@ -891,7 +896,8 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 }
 
 // TakeResult returns the result of the restore the last start applied and
-// forgets it, so the server reports it once (audit entry, sessions).
+// forgets it, so the server reports it once (audit entry, sessions). One that
+// does not read comes empty, with the error.
 func TakeResult(dataDir string) (*Result, error) {
 	path := filepath.Join(restoreDir(dataDir), lastFile+".pending")
 	raw, err := os.ReadFile(path)
@@ -903,8 +909,9 @@ func TakeResult(dataDir string) (*Result, error) {
 	}
 	var res Result
 	if err := json.Unmarshal(raw, &res); err != nil {
+		// It happened all the same: the sign-ins end, whatever it was
 		_ = os.Remove(path)
-		return nil, err
+		return &Result{}, err
 	}
 	if err := os.Rename(path, filepath.Join(restoreDir(dataDir), lastFile)); err != nil {
 		return nil, err
@@ -1142,6 +1149,7 @@ func undo(dataDir string, p *Plan, cause error) error {
 	}
 	syncDir(restoreDir(dataDir))
 	_ = hit("rolled back")
+	forgetEnded(dataDir, p)
 	cleanup(dataDir, p)
 	return cause
 }
@@ -1152,6 +1160,7 @@ func undo(dataDir string, p *Plan, cause error) error {
 func finishRollback(dataDir string) (*Plan, error) {
 	p, err := readPlanFile(dataDir, rolledBackFile)
 	if p != nil {
+		forgetEnded(dataDir, p)
 		cleanup(dataDir, p)
 	}
 	return p, err

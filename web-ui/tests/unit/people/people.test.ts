@@ -86,6 +86,26 @@ describe('roles', () => {
 		expect(assignableRoles(roles, { role: 'user', isOwner: false })).toEqual([]);
 	});
 
+	test('a department role is offered only when the own one holds all of it, the system administrator gives every one', () => {
+		const more = roles.map((r) =>
+			r.key === 'group_admin' ? { ...r, permissions: [...r.permissions, 'door.edit'] } : r
+		);
+		const offered = (role: string) =>
+			assignableRoles(more, { role, isOwner: role === 'owner' }).map((r) => r.key);
+		expect(offered('manager')).toEqual(['night_shift', 'receptionist', 'user']);
+		expect(offered('system_admin')).toContain('group_admin');
+		const helper = {
+			...more.find((r) => r.key === 'system_admin')!,
+			key: 'helper',
+			custom: true,
+			permissions: ['role.assign']
+		};
+		expect(assignableRoles([...more, helper], { role: 'helper', isOwner: false }).map((r) => r.key)).toEqual([
+			'user'
+		]);
+		expect(offered('owner')).toContain('group_admin');
+	});
+
 	test('without the role list the built-in department roles are offered', () => {
 		expect(assignableRoles([], { role: 'system_admin', isOwner: false }).map((r) => r.key)).toEqual([
 			'manager',

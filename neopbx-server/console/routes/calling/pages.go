@@ -148,7 +148,9 @@ func (h *handlers) checkBulk(w http.ResponseWriter, r *http.Request) {
 				out.Items = append(out.Items, v)
 				continue
 			default:
-				_, err = h.s.CreateExtension(r.Context(), tx, x)
+				if err = mayLink(r, tx, x); err == nil {
+					_, err = h.s.CreateExtension(r.Context(), tx, x)
+				}
 			}
 			if err != nil {
 				p, ok := calling.AsProblem(err)

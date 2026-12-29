@@ -11597,7 +11597,7 @@
         "operationId": "saveAccountSettings",
         "tags": ["me"],
         "summary": "Change the sign-in settings",
-        "description": "Needs a step-up. An allow list without the caller's own address is refused (409 `allow_from_locks_you_out`), and so is a console address on another host than the certificate's host name while the server serves HTTPS itself (409 `console_address_mismatch`); `neopbx-server console-allow-from clear` clears it on the server.",
+        "description": "Needs a step-up. An allow list without the caller's own address is refused (409 `allow_from_locks_you_out`), and so is a console address on another host than the certificate's host name while the server serves HTTPS itself (409 `console_address_mismatch`); `neopbx-server console-allow-from clear` clears it on the server. Only an owner changes public_url (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] }
@@ -15201,7 +15201,7 @@
         "operationId": "updateCertificateSettings",
         "tags": ["certificates"],
         "summary": "Change the certificate settings",
-        "description": "Saves the settings given: the public host name, the ACME account's mail address, directory and challenge, the files of the source `files`, the warning days and SIP over TLS. An empty text removes the saved value, so the environment applies again. A new public host makes a new self-signed certificate and, with ACME, a new order. A browser session needs a step-up first (`step_up_required`); an API token with the permission does not. Needs the permission `server.config`. A public host name other than the host of the console address is refused while the server serves HTTPS itself (409 `console_address_mismatch`); without one, the console address on a host name gives it, and with HTTPS on the console address follows it.",
+        "description": "Saves the settings given: the public host name, the ACME account's mail address, directory and challenge, the files of the source `files`, the warning days and SIP over TLS. An empty text removes the saved value, so the environment applies again. A new public host makes a new self-signed certificate and, with ACME, a new order. A browser session needs a step-up first (`step_up_required`); an API token with the permission does not. Needs the permission `server.config`. A public host name other than the host of the console address is refused while the server serves HTTPS itself (409 `console_address_mismatch`); without one, the console address on a host name gives it, and with HTTPS on the console address follows it. Only an owner changes public_host (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -15571,7 +15571,7 @@
         "operationId": "saveMailSettings",
         "tags": ["mail"],
         "summary": "Change the mail settings",
-        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
+        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name. Only an owner changes host, port, security, username and password (403 `owner_only_setting`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -16448,7 +16448,7 @@
         "operationId": "createOIDCProvider",
         "tags": ["identity"],
         "summary": "Add an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Only an owner adds one (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16568,7 +16568,7 @@
         "operationId": "discoverOIDCProvider",
         "tags": ["identity"],
         "summary": "Test a provider's discovery",
-        "description": "Reads the discovery document and the key set of an issuer, saved or not, through the same guard as a sign-in. Nothing is saved. 502 `target_not_allowed`, `target_tls_failed` or `discovery_failed`, 504 `target_timeout`.",
+        "description": "Reads the discovery document and the key set of an issuer, saved or not, through the same guard as a sign-in. Nothing is saved. 502 `target_not_allowed`, `target_tls_failed` or `discovery_failed`, 504 `target_timeout`. Whoever is no owner tests the addresses of a saved provider only (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16727,7 +16727,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. A change of issuer_url or token_url needs client_secret in the request while one is stored (400 `client_secret_required`). Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in. Only an owner changes issuer_url and the other addresses (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -17044,7 +17044,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. A change of host, port, security, skip_verify or ca_certificate needs bind_password in the request while one is stored (400 `directory_password_required`). Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in. Only an owner changes the connection: host, port, security, skip_verify, ca_certificate, bind_dn, bind_password, base_dn, user_filter, direct_bind_dn, attr_username and attr_entry_id (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -17230,7 +17230,7 @@
         "operationId": "testLDAPSettings",
         "tags": ["identity"],
         "summary": "Test the directory",
-        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`.",
+        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable` (also when the person is found and the search of their groups fails), 504 `target_timeout`. Whoever is no owner tests the saved connection only (403 `owner_only_setting`).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },

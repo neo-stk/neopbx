@@ -165,6 +165,10 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "check", err)
 		return
 	}
+	changed := relayChanged(old, set, in.Password != nil)
+	if changed && !signinsettings.OwnerOnly(w, r) {
+		return
+	}
 	if in.Password == nil && set.Password != "" && !sameServer(old, set) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.mail_password_required", "mail_password_required")
 		return
@@ -175,7 +179,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	// does not happen (P151). A server on which no relay was ever saved has
 	// none to tell them through: a token sets the first one, and the
 	// notice goes out through it after the change (P151a, P151b)
-	if relayChanged(old, set, in.Password != nil) {
+	if changed {
 		ok := false
 		if old.RelaySaved {
 			ok = signinsettings.ChangeTellingFirst(w, r, old)

@@ -52,6 +52,19 @@ type Person struct {
 	// Picture is the picture claim (an https or data: address), left
 	// out when "".
 	Picture string
+	// NoGroups leaves the groups claim out of both answers. ManyGroups does
+	// too, and the ID token names it in _claim_names.
+	NoGroups, ManyGroups bool
+}
+
+// claims takes out of an answer what the person's settings leave out.
+func (p Person) claims(answer map[string]any, idToken bool) {
+	if p.NoGroups || p.ManyGroups {
+		delete(answer, "groups")
+	}
+	if p.ManyGroups && idToken {
+		answer["_claim_names"] = map[string]any{"groups": "src1"}
+	}
 }
 
 // Spoil names a way to spoil the next ID token.
@@ -120,6 +133,9 @@ type Provider struct {
 	ClientID     string
 	ClientSecret string
 	People       []Person
+
+	// Granted, when set, is the scope the token answer names.
+	Granted string
 
 	server *httptest.Server
 	key    *rsa.PrivateKey
@@ -584,6 +600,7 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	case ExtraAudience:
 		claims["aud"] = []string{p.ClientID, "another-client"}
 	}
+	g.person.claims(claims, true)
 	idToken := p.sign(claims, spoil)
 	access := base64.RawURLEncoding.EncodeToString(randomBytes(24))
 	person := g.person
@@ -594,6 +611,9 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	p.access[access] = person
 	p.infoSpoil[access] = spoil
 	answer := map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": 300, "id_token": idToken}
+	if p.Granted != "" {
+		answer["scope"] = p.Granted
+	}
 	if g.offline {
 		token := base64.RawURLEncoding.EncodeToString(randomBytes(24))
 		p.refresh[token] = g.person.Subject
@@ -641,6 +661,7 @@ func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 	if person.Picture != "" {
 		info["picture"] = person.Picture
 	}
+	person.claims(info, false)
 	if spoil == UserinfoOtherEmail {
 		info["email"] = OtherEmail
 		delete(info, "email_verified")

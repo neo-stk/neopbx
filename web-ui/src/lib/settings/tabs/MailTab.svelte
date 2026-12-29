@@ -30,6 +30,7 @@
 	import { placeHref } from '#lib/settings/tabs.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
@@ -79,6 +80,8 @@
 	});
 	$effect(() => draft.track());
 
+	/** Password mails go through the mail server, so only an owner changes it */
+	const locked = $derived(!session.isOwner);
 	let current = $state.raw<MailSettings | null>(null);
 	let error = $state<string | null>(null);
 	/** Without the console's address, mail holds no links, and the sign-in page offers no new password */
@@ -210,6 +213,7 @@
 			description={t('settings.mail.server_desc')}
 			consequence={t('settings.applies_now')}
 		>
+			{#snippet note()}{#if locked}<Notice message={t('api_errors.owner_only_setting')} />{/if}{/snippet}
 			<SettingRow
 				id="mail-host"
 				label={t('settings.mail.host')}
@@ -220,6 +224,7 @@
 				{#snippet control(f)}<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={locked}
 						autocomplete="off"
 						spellcheck={false}
 						value={draft.values.host}
@@ -236,6 +241,7 @@
 				{#snippet control(f)}<Select
 						id={f.id}
 						describedby={f.describedby}
+						disabled={locked}
 						options={securityOptions}
 						value={draft.values.security}
 						onchange={(e) => draft.set('security', e.currentTarget.value as MailValues['security'])}
@@ -252,6 +258,7 @@
 				{#snippet control(f)}<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={locked}
 						inputmode="numeric"
 						width="short"
 						placeholder={String(DEFAULT_PORT[draft.values.security])}
@@ -270,6 +277,7 @@
 				{#snippet control(f)}<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={locked}
 						autocomplete="off"
 						spellcheck={false}
 						value={draft.values.username}
@@ -286,6 +294,7 @@
 				{#snippet control(f)}<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={locked}
 						type="password"
 						autocomplete="new-password"
 						value={draft.values.password}

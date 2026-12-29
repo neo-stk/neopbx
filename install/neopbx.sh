@@ -3624,6 +3624,21 @@ restore_db() {
 	return 1
 }
 
+# end_sign_ins BIN MADE COMMAND...: puts another database into place with COMMAND
+# (restore_db, into_place FILE), with the server stopped. The newer server's
+# binary carries over what has ended since that one was kept (MADE), and ends its
+# sign-ins. The way back goes on without that.
+end_sign_ins() {
+	local bin=$1 made=$2 noted=true run
+	shift 2
+	run=$$-$(date -u +%s)
+	ask_server "$bin" way-back before --run "$run" --kept-at "$made" || noted=false
+	"$@" || return 1
+	if ! ask_server "$bin" way-back after --run "$run" || [ "$noted" = false ]; then
+		warn "Not every sign-in of this database could be ended. Look through the accounts, API tokens and app sign-ins once the server runs."
+	fi
+}
+
 # undo_restore: what set_aside put away is the database again. What stood in
 # its place goes: a second copy, or the only one back to where it was. It
 # fails, and says where the database lies, when it cannot.
@@ -4223,7 +4238,7 @@ cmd_undo() {
 	own_database "$db" || die "The database cannot be taken back. $runs"
 	since=${file##*.before-rollback-} since=${since%%-*}
 	since=${since:0:4}-${since:4:2}-${since:6:2}T${since:9:2}:${since:11:2}:${since:13:2}Z
-	say "The database in place took over at $since, with the server $now. $LOST It lies beside for 14 days."
+	say "The database in place took over at $since, with the server $now. $LOST It lies beside for 14 days. Everybody signs in again."
 	ask "Take back the database from before the rollback, with the server $with?" || die "Nothing changed."
 	step "Taking back $file"
 	systemctl stop "$SERVER_UNIT" || true
@@ -4241,7 +4256,7 @@ cmd_undo() {
 		ASIDE=""
 		stay_as_before "The binary could not be changed."
 	fi
-	if into_place "$file"; then
+	if end_sign_ins "$bin" "$since" into_place "$file"; then
 		state_set server_version "$with"
 		state_set server_sha256 "$(sha256 "$bin")"
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
@@ -4316,7 +4331,7 @@ cmd_rollback() {
 		[ "$swap" = true ] || target=$bin
 		[ "$(opens_copy "$target" "$file")" != no ] ||
 			die "The copy from $made cannot be opened by $before: a newer version had changed the database when it was made. $runs" "$(way_on)"
-		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update. $LOST"
+		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update. $LOST Everybody signs in again. Passwords and roles are the ones from then."
 		if [ "$swap" = true ]; then
 			ask "Go back from $now to $before with this copy?" || die "Nothing changed."
 		else
@@ -4346,7 +4361,9 @@ cmd_rollback() {
 	fi
 	# The database first: with the binary from before and the newer database
 	# the server would not start
-	if [ "$WITH_DATABASE" = true ] && ! restore_db; then
+	local newer=$bin
+	[ "$swap" = true ] || newer=$bin.prev
+	if [ "$WITH_DATABASE" = true ] && ! end_sign_ins "$newer" "$made" restore_db; then
 		stay_as_before "The copy of the database could not be put back."
 	fi
 	if [ "$swap" = true ]; then

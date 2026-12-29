@@ -822,7 +822,10 @@ func setPIN(ctx context.Context, q store.Querier, boxID int64, hash string, now 
 
 // pinState is a box's PIN and lockout as the menu checks it.
 type pinState struct {
-	hash     string
+	hash string
+	// off says that the box is an extension's whose person's account is
+	// disabled: no PIN opens it
+	off      bool
 	failures int
 	locked   time.Time
 }
@@ -830,11 +833,14 @@ type pinState struct {
 func readPIN(ctx context.Context, q store.Querier, boxID int64) (pinState, error) {
 	var p pinState
 	var locked httpx.Time
-	err := q.QueryRow(ctx, `SELECT pin_hash, pin_failures, locked_until FROM voicemail_boxes WHERE id = ?`, boxID).Scan(&p.hash, &p.failures, &locked)
+	var off int
+	err := q.QueryRow(ctx, `SELECT b.pin_hash, b.pin_failures, b.locked_until,
+		(SELECT COUNT(*) FROM extensions x JOIN accounts a ON a.id = x.account_id WHERE x.id = b.extension_id AND a.status = 'disabled')
+		FROM voicemail_boxes b WHERE b.id = ?`, boxID).Scan(&p.hash, &p.failures, &locked, &off)
 	if isNoRows(err) {
 		return p, ErrBoxNotFound
 	}
-	p.locked = locked.Time
+	p.locked, p.off = locked.Time, off > 0
 	return p, err
 }
 

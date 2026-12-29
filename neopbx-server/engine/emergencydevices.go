@@ -463,11 +463,15 @@ func (e *Engine) takenAway(d emergencyDevice) Device {
 }
 
 // asItIsNow is the device of a leg with what it may do now: one that was
-// taken away since its call began hands that call to emergency numbers alone.
+// taken away since its call began, or whose person's account is disabled, hands
+// that call to emergency numbers alone.
 func (e *Engine) asItIsNow(dev Device) Device {
 	ctx, cancel := e.command()
 	defer cancel()
 	if _, err := e.cfg.Directory.DeviceByResource(ctx, dev.Resource()); errors.Is(err, ErrUnknown) {
+		dev.Only = onlyEmergency
+	}
+	if x, err := e.cfg.Directory.Extension(ctx, dev.ExtensionID); err == nil && x.EmergencyOnly {
 		dev.Only = onlyEmergency
 	}
 	return dev

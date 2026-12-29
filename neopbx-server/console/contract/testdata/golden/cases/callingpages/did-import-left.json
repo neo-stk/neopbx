@@ -12,8 +12,7 @@
    "roles": [
     "signed-out",
     "user",
-    "receptionist",
-    "manager"
+    "receptionist"
    ],
    "status": 404,
    "headers": {
@@ -44,6 +43,7 @@
   {
    "roles": [
     "group_admin",
+    "manager",
     "system_admin",
     "owner"
    ],

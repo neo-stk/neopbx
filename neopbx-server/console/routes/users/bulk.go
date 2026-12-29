@@ -28,7 +28,11 @@ func assignable(ctx context.Context, q store.Querier, g *access.Grants, role str
 	if !found || info.System() {
 		return &routeutil.Refusal{Status: http.StatusBadRequest, Key: "api_errors.role_not_department", Code: "role_invalid"}, nil
 	}
-	if !g.CanAssign(info.Rank(), dept) {
+	held, err := access.RoleHolds(ctx, q, info)
+	if err != nil {
+		return nil, err
+	}
+	if !g.CanAssign(info.Rank(), held, dept) {
 		return &routeutil.Refusal{Status: http.StatusForbidden, Key: "api_errors.role_above_yours", Code: "permission_denied"}, nil
 	}
 	return nil, nil

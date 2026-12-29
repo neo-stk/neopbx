@@ -36,8 +36,9 @@ export function rankOf(key: string, roles: readonly Role[]): number {
 
 /**
  * The department roles to offer when adding an account or a member: every
- * department role (built-in and custom) below the person's own rank; the
- * owner may give every one. The server decides per department; this only
+ * department role (built-in and custom) below the person's own rank that
+ * holds nothing their own role and the built-in user role lack; the built-in
+ * system administrator gives every one, and so does the owner. The server decides per department; this only
  * leaves out what it would refuse anyway.
  */
 export function assignableRoles(
@@ -48,8 +49,16 @@ export function assignableRoles(
 		? roles.filter((r) => r.scope === 'department').map((r) => ({ key: r.key, rank: r.rank }))
 		: DEPARTMENT_ROLES.map((key) => ({ key, rank: RANK[key] ?? 0 }));
 	const mine = rankOf(me.role, roles);
+	const own = roles.find((r) => r.key === me.role);
+	const everybody = roles.find((r) => r.key === 'user')?.permissions ?? [];
+	const holds = (key: string) =>
+		!own ||
+		own.key === 'system_admin' ||
+		!roles
+			.find((r) => r.key === key)
+			?.permissions.some((p) => !own.permissions.includes(p) && !everybody.includes(p));
 	return list
-		.filter((r) => me.isOwner || r.rank < mine)
+		.filter((r) => me.isOwner || (r.rank < mine && holds(r.key)))
 		.sort((a, b) => b.rank - a.rank || a.key.localeCompare(b.key));
 }
 
