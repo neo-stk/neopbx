@@ -262,6 +262,7 @@ annotations say whether it only reads and whether it destroys something.
   `--allow-exec` (with `--allow-writes`) those that run something, `--allow-secrets` those whose
   answer holds secrets. Uploads are never offered. `--groups a,b` narrows the tools, `--compact`
   offers two tools instead (`neopbx_commands` and `neopbx_run`).
+- An argument or flag a command does not have is refused with the names it takes, and nothing runs.
 - A tool that is destructive, runs something or changes who may do what runs only after the
   person's yes. A client that declares the elicitation capability asks the person. A client that
   cannot ask gets no such tool, unless `--allow-agent-confirm` is given: then the tool takes

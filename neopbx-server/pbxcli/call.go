@@ -74,6 +74,9 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 		if err := dec.Decode(&body); err != nil {
 			return req, usagef("--data must be a JSON object: %v", err)
 		}
+		if body == nil { // null
+			body = map[string]any{}
+		}
 	}
 	for _, f := range cmd.Flags {
 		values, given := o.flags[f.Name]

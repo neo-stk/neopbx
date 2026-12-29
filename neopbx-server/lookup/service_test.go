@@ -741,3 +741,86 @@ func TestASlowProviderHoldsUpOnlyItsOwnCallJournal(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// joins is a context that says when somebody begins to wait for its end.
+type joins struct {
+	context.Context
+	once  sync.Once
+	waits chan struct{}
+}
+
+func (j *joins) Done() <-chan struct{} {
+	j.once.Do(func() { close(j.waits) })
+	return j.Context.Done()
+}
+
+// Two calls from one number share a question. When the first no longer
+// needs the answer, the second still gets one.
+func TestASharedLookupOutlivesItsFirstCaller(t *testing.T) {
+	f := newFixture(t)
+	p := f.neoDesk("CRM", "http://127.0.0.1:9", "t")
+	first, leave := context.WithCancel(t.Context())
+	defer leave()
+	asked, gone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(gone)
+		_, _ = f.s.askOne(first, p, nil, nora, func(*conn) (*Contact, error) {
+			close(asked)
+			<-first.Done()
+			return nil, classify(first.Err())
+		})
+	}()
+	<-asked
+	second := &joins{Context: t.Context(), waits: make(chan struct{})}
+	got := make(chan *Contact, 1)
+	go func() {
+		c, _ := f.s.askOne(second, p, nil, nora, func(*conn) (*Contact, error) { return &Contact{Name: "Nora Vogel"}, nil })
+		got <- c
+	}()
+	<-second.waits
+	leave()
+	<-gone
+	if c := <-got; c == nil || c.Name != "Nora Vogel" {
+		t.Errorf("the second caller got %+v", c)
+	}
+}
+
+// When the time is up, the contact of a provider that answered counts,
+// whichever comes before it in the order.
+func TestAnAnswerCountsWhenAnEarlierProviderHangs(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := first(ctx, []Provider{{ID: 1}, {ID: 2}, {ID: 3}}, func(ctx context.Context, p Provider) (*Contact, error) {
+		if p.ID == 2 {
+			defer cancel()
+			return &Contact{Name: "Nora Vogel"}, nil
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	if c == nil || c.Name != "Nora Vogel" {
+		t.Errorf("got %+v", c)
+	}
+}
+
+// A search the person gave up by typing on is no failure of the provider.
+func TestASearchGivenUpIsNoFailure(t *testing.T) {
+	f := newFixture(t)
+	ctx, giveUp := context.WithCancel(t.Context())
+	defer giveUp()
+	api := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		giveUp()
+		<-r.Context().Done()
+	}))
+	defer api.Close()
+	tpl, _ := Shipped(TemplateRESTJSON)
+	p := f.save(Provider{Name: "CRM", Template: tpl.ID, Enabled: true, BaseURL: api.URL, AuthKind: AuthNone, SearchLimit: DefaultSearchLimit,
+		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 5000, Mapping: tpl.Mapping, Departments: []int64{support}})
+	found, err := f.s.SearchScope(ctx, 1, access.Scope{IDs: []int64{support}}, "nor", 5)
+	if err != nil || found.Asked != 1 {
+		t.Fatalf("%+v, %v", found, err)
+	}
+	if st := f.s.StatusOf(p.ID); st.LastError != "" {
+		t.Errorf("status %+v", st)
+	}
+}

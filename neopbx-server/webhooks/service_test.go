@@ -18,9 +18,11 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 )
 
@@ -527,4 +529,68 @@ func TestAReceiversAnswerIsKeptAsText(t *testing.T) {
 			t.Errorf("status %s, body %q", d.Status, d.Response.Body)
 		}
 	})
+}
+
+// A database that does not answer for a moment does not end a delivery: it
+// is tried again. Only an event that is really gone fails it for good.
+func TestAnUnreadableEventIsTriedAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		r := newRig(t, db)
+		rec := newReceiver(t, http.StatusInternalServerError, http.StatusOK)
+		w, _ := r.create("CRM", rec.URL, []string{TypeCallEnded}, 0)
+		r.s.Emit(ctx, TypeCallEnded, "", map[string]string{"id": "c1"})
+		r.step()
+		d := r.deliveries(w)[0]
+		exec := func(q string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec(`ALTER TABLE webhook_events RENAME TO webhook_events_away`)
+		r.s.attempt(ctx, mustID(d.ID))
+		exec(`ALTER TABLE webhook_events_away RENAME TO webhook_events`)
+		if d = r.deliveries(w)[0]; d.Status != StatusPending || d.Attempts != 2 {
+			t.Fatalf("after a read that failed: %+v", d)
+		}
+		r.s.attempt(ctx, mustID(d.ID))
+		if d = r.deliveries(w)[0]; d.Status != StatusSucceeded {
+			t.Errorf("once the event can be read: %+v", d)
+		}
+	})
+}
+
+// Calls that end together get their records together: none waits for the
+// delay of another, or for one the journal has not written.
+func TestCallRecordsDoNotWaitForOneAnother(t *testing.T) {
+	r := newRig(t, storetest.Migrated(t))
+	rec := newReceiver(t)
+	r.create("CRM", rec.URL, []string{TypeCallRecord}, 0)
+	const calls, delay = 20, 200 * time.Millisecond
+	at := r.now
+	in := make(chan recordWanted, calls+1)
+	in <- recordWanted{callID: "never-written"}
+	var recs []engine.CallRecord
+	for i := range calls {
+		id := "c" + strconv.Itoa(i)
+		recs = append(recs, engine.CallRecord{ID: id, Direction: engine.DirectionOutbound, DepartmentID: "1", StartedAt: at, EndedAt: at.Add(time.Second)})
+		in <- recordWanted{callID: id}
+	}
+	if err := r.db.InTx(t.Context(), func(tx *store.Tx) error { return calling.WriteCalls(t.Context(), tx, recs) }); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); r.s.followRecords(ctx, in, delay) }()
+	defer func() { cancel(); <-done }()
+	end := time.Now().Add(calls * delay / 2)
+	for n := 0; n < calls; time.Sleep(10 * time.Millisecond) {
+		if err := r.db.QueryRow(t.Context(), `SELECT COUNT(*) FROM webhook_events WHERE type = ?`, TypeCallRecord).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(end) {
+			t.Fatalf("%d of %d records after %s", n, calls, calls*delay/2)
+		}
+	}
 }

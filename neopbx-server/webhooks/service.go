@@ -3,6 +3,7 @@ package webhooks
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -606,8 +607,11 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 			}
 		}
 		switch {
-		case err != nil:
+		case errors.Is(err, sql.ErrNoRows):
 			a = attemptResult{err: "the event is gone", final: true}
+		case err != nil:
+			a = attemptResult{err: "the event cannot be read"}
+			w = Webhook{} // no failure of its receiver
 		case !takes:
 			// The webhook stopped carrying the event's type or reaching its
 			// department since the delivery was queued (P151a, P151b)

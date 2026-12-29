@@ -453,3 +453,45 @@ func TestTheListFollowsTheChosenOrder(t *testing.T) {
 		}
 	})
 }
+
+// Phones write names with umlauts quoted-printable in vCard 2.1, over
+// several lines when they are long.
+func TestVCardReadsQuotedPrintable(t *testing.T) {
+	cards := strings.Join([]string{
+		"BEGIN:VCARD", "VERSION:2.1", "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C3=96zt=", "=C3=BCrk;Ali;;;", "FN:x",
+		"ORG;QUOTED-PRINTABLE;CHARSET=ISO-8859-1:B=E4ckerei=", " Nord;Ofen", "TEL;CELL:030 23125002", "END:VCARD",
+		"BEGIN:VCARD", "VERSION:3.0", "FN:Ben =C3=96zt", "TEL:030 23125003", "END:VCARD",
+	}, "\r\n")
+	rows, err := ParseVCard([]byte(cards))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("%d cards, %v", len(rows), err)
+	}
+	if a := rows[0].Input; a.LastName != "Öztürk" || a.FirstName != "Ali" || a.Company != "Bäckerei Nord" || len(a.Numbers) != 1 {
+		t.Errorf("Ali %+v", a)
+	}
+	if b := rows[1]; b.Input.LastName != "=C3=96zt" || b.Line != 10 {
+		t.Errorf("a card that is not quoted-printable: %+v", b)
+	}
+}
+
+// A book may hold more entries than a statement takes values (32766 on
+// SQLite, 65535 on PostgreSQL).
+func TestTheNumbersOfALargeBookAreRead(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		b := newBook(t, db)
+		id, err := b.add(b.adaV, ScopePersonal, 0, Input{FirstName: "Kai", Numbers: []Number{{"work", "030 23125004"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := make([]Entry, 70000)
+		for i := range entries {
+			entries[i].ID = id + int64(len(entries)-1-i)
+		}
+		if err := loadNumbers(b.ctx, db, entries); err != nil {
+			t.Fatal(err)
+		}
+		if n := entries[len(entries)-1].Numbers; len(n) != 1 || n[0].Number != "+493023125004" {
+			t.Errorf("the last entry's numbers: %v", n)
+		}
+	})
+}

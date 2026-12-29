@@ -167,7 +167,10 @@ func (t *SMTP) Send(ctx context.Context, s Settings, m Message, raw []byte) erro
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return c.Quit()
+	// The server has the mail: whatever happens to the goodbye, sending it
+	// again would deliver it twice.
+	_ = c.Quit()
+	return nil
 }
 
 // Sink is the Transport of the test stack: each mail is written into Dir

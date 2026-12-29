@@ -136,8 +136,11 @@ func (s *Service) fromRecording(ctx context.Context, id string) {
 	s.Emit(ctx, TypeRecordingReady, row.DepartmentID, e)
 }
 
+// recordWanted is a call whose journal record is read at due.
 type recordWanted struct {
 	callID, department string
+	due                time.Time
+	tries              int
 }
 
 // fromLive emits a live message as the event of the same type.
@@ -147,7 +150,7 @@ func (s *Service) fromLive(ctx context.Context, m *live.Message, records chan<- 
 		s.Emit(ctx, m.Type, m.Call.DepartmentID, m.Call)
 		if m.Type == live.TypeCallEnded && s.wants(ctx, TypeCallRecord) {
 			select {
-			case records <- recordWanted{m.Call.ID, m.Call.DepartmentID}:
+			case records <- recordWanted{callID: m.Call.ID, department: m.Call.DepartmentID}:
 			default:
 				logging.Logf("webhooks", "WARN: too many call records wait; call %s gets no %s event", m.Call.ID, TypeCallRecord)
 			}
@@ -165,39 +168,62 @@ func (s *Service) fromLive(ctx context.Context, m *live.Message, records chan<- 
 	}
 }
 
+// maxRecordsWaiting is how many calls followRecords waits for at once; more
+// stay in its channel.
+const maxRecordsWaiting = 4096
+
 // followRecords reads the journal's record of each call that ended, once
-// the journal wrote it, and emits it.
+// the journal wrote it, and emits it. Each call waits its own delay, so many
+// that end together do not wait for one another.
 func (s *Service) followRecords(ctx context.Context, in <-chan recordWanted, delay time.Duration) {
+	var waiting []recordWanted // the next one due first
 	for {
+		var due <-chan time.Time
+		if len(waiting) > 0 {
+			due = time.After(time.Until(waiting[0].due))
+		}
+		next := in
+		if len(waiting) >= maxRecordsWaiting {
+			next = nil
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case r := <-in:
-			s.emitRecord(ctx, r, delay)
+		case r := <-next:
+			r.due = time.Now().Add(delay)
+			waiting = append(waiting, r)
+		case <-due:
+			r := waiting[0]
+			waiting = waiting[1:]
+			if r.tries++; !s.emitRecord(ctx, r) {
+				r.due = time.Now().Add(delay)
+				waiting = append(waiting, r)
+			}
 		}
 	}
 }
 
-func (s *Service) emitRecord(ctx context.Context, r recordWanted, delay time.Duration) {
-	for try := 0; try < 10; try++ {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(delay):
-		}
-		c, found, err := calling.GetCall(ctx, s.o.DB, r.callID)
-		if err != nil {
-			if ctx.Err() == nil {
-				logging.Logf("webhooks", "ERROR: read call %s: %v", r.callID, err)
-			}
-			return
-		}
-		if found && c.EndedAt != nil {
-			s.Emit(ctx, TypeCallRecord, c.DepartmentID, c)
-			return
-		}
+// recordTries is how often the journal is asked for a call's record.
+const recordTries = 10
+
+// emitRecord emits a call's record and reports whether the call is done
+// with: its record was there, or this was the last try.
+func (s *Service) emitRecord(ctx context.Context, r recordWanted) bool {
+	c, found, err := calling.GetCall(ctx, s.o.DB, r.callID)
+	switch {
+	case ctx.Err() != nil:
+		return true
+	case err == nil && found && c.EndedAt != nil:
+		s.Emit(ctx, TypeCallRecord, c.DepartmentID, c)
+		return true
+	case r.tries < recordTries:
+		return false
+	case err != nil:
+		logging.Logf("webhooks", "ERROR: read call %s: %v", r.callID, err)
+	default:
+		logging.Logf("webhooks", "WARN: the journal has no ended record of call %s; no %s event", r.callID, TypeCallRecord)
 	}
-	logging.Logf("webhooks", "WARN: the journal has no ended record of call %s; no %s event", r.callID, TypeCallRecord)
+	return true
 }
 
 // fromQueue emits a queue's live numbers.

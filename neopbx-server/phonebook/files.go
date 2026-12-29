@@ -3,8 +3,13 @@ package phonebook
 import (
 	"bytes"
 	"errors"
+	"io"
+	"mime/quotedprintable"
+	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
@@ -157,7 +162,13 @@ func ParseVCard(data []byte) ([]Row, error) {
 			folds = folds[:0]
 		}
 	}
+	soft := false // the line before ends in a soft line break
 	for i, l := range strings.Split(text, "\n") {
+		if soft {
+			folds = append(folds, "\n"+l)
+			soft = strings.HasSuffix(l, "=")
+			continue
+		}
 		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && len(folds) > 0 {
 			folds = append(folds, l[1:])
 			continue
@@ -165,6 +176,10 @@ func ParseVCard(data []byte) ([]Row, error) {
 		flush()
 		folds = append(folds, l)
 		starts = append(starts, i+1)
+		if strings.HasSuffix(l, "=") {
+			name, _, _ := strings.Cut(l, ":")
+			soft = quotedPrintable(strings.Split(name, ";")[1:])
+		}
 	}
 	flush()
 	var out []Row
@@ -180,6 +195,10 @@ func ParseVCard(data []byte) ([]Row, error) {
 		prop := strings.ToUpper(params[0])
 		if dot := strings.LastIndexByte(prop, '.'); dot >= 0 {
 			prop = prop[dot+1:] // item1.TEL
+		}
+		decode := func(v string) string { return v }
+		if quotedPrintable(params[1:]) {
+			decode = decodeQuotedPrintable
 		}
 		switch {
 		case prop == "BEGIN" && strings.EqualFold(strings.TrimSpace(value), "VCARD"):
@@ -198,21 +217,21 @@ func ParseVCard(data []byte) ([]Row, error) {
 		case prop == "N":
 			parts := splitEscaped(value, ';')
 			if len(parts) > 0 {
-				cur.Input.LastName = unescape(parts[0])
+				cur.Input.LastName = unescape(decode(parts[0]))
 			}
 			if len(parts) > 1 {
-				cur.Input.FirstName = unescape(parts[1])
+				cur.Input.FirstName = unescape(decode(parts[1]))
 			}
 		case prop == "FN":
-			fn = unescape(value)
+			fn = unescape(decode(value))
 		case prop == "ORG":
-			cur.Input.Company = unescape(splitEscaped(value, ';')[0])
+			cur.Input.Company = unescape(decode(splitEscaped(value, ';')[0]))
 		case prop == "EMAIL":
 			if cur.Input.Email == "" {
-				cur.Input.Email = unescape(value)
+				cur.Input.Email = unescape(decode(value))
 			}
 		case prop == "TEL":
-			number := strings.TrimPrefix(strings.TrimSpace(value), "tel:")
+			number := strings.TrimPrefix(strings.TrimSpace(decode(value)), "tel:")
 			if semi := strings.IndexByte(number, ';'); semi >= 0 {
 				number = number[:semi] // tel:+49...;ext=12
 			}
@@ -223,6 +242,35 @@ func ParseVCard(data []byte) ([]Row, error) {
 		return nil, ErrImportInvalid
 	}
 	return out, nil
+}
+
+// quotedPrintable reports whether a property's parameters say its value is
+// quoted-printable, as phones write names with umlauts in vCard 2.1:
+// ENCODING=QUOTED-PRINTABLE, or the bare word.
+func quotedPrintable(params []string) bool {
+	return slices.ContainsFunc(params, func(p string) bool {
+		k, v, ok := strings.Cut(p, "=")
+		if ok && !strings.EqualFold(k, "ENCODING") {
+			return false
+		}
+		if !ok {
+			v = k
+		}
+		return strings.EqualFold(strings.Trim(v, `"`), "QUOTED-PRINTABLE")
+	})
+}
+
+// decodeQuotedPrintable reads a quoted-printable value: UTF-8, else
+// Windows-1252 as in a CSV file. A value that is none stays as it is.
+func decodeQuotedPrintable(v string) string {
+	b, err := io.ReadAll(quotedprintable.NewReader(strings.NewReader(v)))
+	if err == nil && !utf8.Valid(b) {
+		b, err = charmap.Windows1252.NewDecoder().Bytes(b)
+	}
+	if err != nil {
+		return v
+	}
+	return strings.NewReplacer("\r\n", " ", "\n", " ").Replace(string(b))
 }
 
 // telKind is the kind of a TEL from its parameters: TYPE=CELL, TYPE=work,voice,
