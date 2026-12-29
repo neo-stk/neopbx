@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // mailKind is the kind of the mail about a failed backup in the queue.
@@ -80,10 +81,7 @@ func renderFailure(d *kit.Deps, r recipient, op backup.Operation) (pbxmail.Mail,
 		lang = d.DefaultLanguage()
 	}
 	t := func(key string, vars i18n.Vars) string { return d.I18n.T(lang, key, vars) }
-	zone := time.UTC
-	if d.Config != nil && d.Config.TimeZone != nil {
-		zone = d.Config.TimeZone
-	}
+	zone := serverzone.Location()
 	if r.zone != "" {
 		if z, err := time.LoadLocation(r.zone); err == nil {
 			zone = z

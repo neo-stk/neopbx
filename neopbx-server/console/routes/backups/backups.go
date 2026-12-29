@@ -43,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 )
 
@@ -769,20 +770,13 @@ func revisionOf(s backup.Schedule) string {
 func (h *handlers) scheduleOf(s backup.Schedule, passphraseSet bool) Schedule {
 	out := Schedule{Revision: revisionOf(s), Enabled: s.Enabled, Frequency: s.Frequency, Time: s.Time, Weekday: s.Weekday, KeepCount: s.KeepCount,
 		KeepDays: s.KeepDays, LeaveOut: append([]string{}, s.LeaveOut...), TargetIDs: []string{},
-		PassphraseSet: passphraseSet, TimeZone: h.zone()}
+		PassphraseSet: passphraseSet, TimeZone: serverzone.Name()}
 	for _, id := range s.TargetIDs {
 		out.TargetIDs = append(out.TargetIDs, routeutil.IDText(id))
 	}
 	_, _, next := h.svc.Status()
 	out.NextRunAt = routeutil.TimeOrNil(next)
 	return out
-}
-
-func (h *handlers) zone() string {
-	if h.d.Config != nil && h.d.Config.TimeZone != nil {
-		return h.d.Config.TimeZone.String()
-	}
-	return "UTC"
 }
 
 // schedule answers GET /api/backups/schedule.

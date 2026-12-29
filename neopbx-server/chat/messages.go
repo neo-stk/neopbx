@@ -699,7 +699,7 @@ func (s *Service) Search(ctx context.Context, v Viewer, q string, limit, offset 
 	cond, args := visibleSQL(s.withBusy(ctx, v))
 	like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
 	where := ` FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE ` + cond +
-		` AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '') AND LOWER(m.body) LIKE ? ESCAPE '\'`
+		` AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '') AND ` + store.LowerFor("m.body", q) + ` LIKE ? ESCAPE '\'`
 	all := append(args, like)
 	var total int
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*)`+where, all...).Scan(&total); err != nil {

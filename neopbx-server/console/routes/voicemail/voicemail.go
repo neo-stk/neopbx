@@ -1500,7 +1500,7 @@ func (h *handlers) warnQuota(ctx context.Context, q store.Querier, used, quota i
 		vars := i18n.Vars{"percent": percent, "used_mib": used >> 20, "quota_mib": quota >> 20}
 		c := brandmail.Content{Lang: lang, Heading: t("server.mail.voicemail_quota.subject", vars),
 			Paragraphs: []string{t("server.mail.voicemail_quota.lead", vars)},
-			Footer:     []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)}}
+			Footer:     []string{t("server.mail.footer_auto", nil)}}
 		for _, l := range i18n.Languages {
 			if l.Code == lang {
 				c.RTL = l.RTL
@@ -1510,6 +1510,7 @@ func (h *handlers) warnQuota(ctx context.Context, q store.Querier, used, quota i
 			c.Greeting = t("server.mail.greeting", i18n.Vars{"name": a.name})
 		}
 		if base != "" {
+			c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 			c.Button, c.URL, c.LinkHint = t("server.mail.voicemail_quota.action", nil), strings.TrimSuffix(base, "/")+"/admin/incoming-calls/voicemail?tab=settings", t("server.mail.link_hint", nil)
 		}
 		c.Preheader = c.Paragraphs[0]

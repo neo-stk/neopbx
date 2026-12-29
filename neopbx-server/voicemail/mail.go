@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // Mailer queues the mails about new messages.
@@ -183,7 +184,7 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 	if b.Number != "" {
 		box = strings.TrimSpace(b.Number + " " + b.Name)
 	}
-	zone := time.UTC
+	zone := serverzone.Location()
 	if r.zone != "" {
 		if z, err := time.LoadLocation(r.zone); err == nil {
 			zone = z
@@ -201,7 +202,10 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 			{Label: t("server.mail.voicemail.fact_box", nil), Value: box},
 		},
 		LinkHint: t("server.mail.link_hint", nil),
-		Footer:   []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)},
+		Footer:   []string{t("server.mail.footer_auto", nil)},
+	}
+	if base != "" {
+		c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 	}
 	if r.name != "" {
 		c.Greeting = t("server.mail.greeting", i18n.Vars{"name": r.name})

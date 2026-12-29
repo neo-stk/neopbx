@@ -1155,3 +1155,29 @@ func TestARefusedFirstSMSLeavesNoConversation(t *testing.T) {
 		}
 	})
 }
+
+// SQLite's lower() leaves Ü as it is, so a search for ü has to find it too.
+func TestSearchesFindCapitalUmlauts(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWorld(t, db)
+		mia, uwe := w.account("mia", w.main, "manager"), w.account("uwe", w.main, "user")
+		if _, err := db.Exec(w.ctx, `UPDATE accounts SET last_name = 'Übermut' WHERE id = ?`, uwe); err != nil {
+			t.Fatal(err)
+		}
+		if people, _, err := w.s.People(w.ctx, w.viewer(mia), "übermut", 10, 0); err != nil || len(people) != 1 {
+			t.Errorf("people %+v %v", people, err)
+		}
+		c, _, _ := w.s.Create(w.ctx, w.viewer(mia), act, CreateInput{Kind: KindDirect, AccountID: idText(uwe)})
+		must(w.s.Send(w.ctx, w.viewer(mia), act, mustID(c.ID), SendInput{Body: "Die Übergabe ist um neun"}))
+		if _, total := must2s(t, w.s, w.viewer(uwe), "übergabe"); total != 1 {
+			t.Errorf("%d messages", total)
+		}
+		title, body := "Öffnungszeiten", "Ändern Sie den Termin online."
+		must(w.s.CreateQuickReply(w.ctx, w.viewer(mia), act, QuickReplyInput{Title: &title, Body: &body}))
+		for _, q := range []string{"öffnung", "ändern"} {
+			if list, _, err := w.s.QuickReplies(w.ctx, w.viewer(mia), QuickReplyFilter{Search: q}, 10, 0); err != nil || len(list) != 1 {
+				t.Errorf("quick replies for %q: %+v %v", q, list, err)
+			}
+		}
+	})
+}

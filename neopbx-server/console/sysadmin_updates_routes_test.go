@@ -2,9 +2,11 @@ package console
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -367,4 +369,32 @@ func TestANativeInstallTakesNoUpdateFile(t *testing.T) {
 			t.Fatalf("go back: %d %s", a.status, a.raw)
 		}
 	})
+}
+
+// The page may be left or loaded again while the server asks for the
+// release: the install goes on.
+func TestAnInstallGoesOnWithoutThePageThatStartedIt(t *testing.T) {
+	trustTestKey(t)
+	src := updatertest.New(t)
+	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leave()
+		src.Config.Handler.ServeHTTP(w, r)
+	}))
+	defer source.Close()
+	data := t.TempDir()
+	s := newServer(t, storetest.Migrated(t), map[string]string{"NEOPBX_UPDATE_SOURCE": source.URL + "/repos/neo-stk/neopbx",
+		"NEOPBX_INSTALL_KIND": "native", "NEOPBX_DATA_DIR": data})
+	owner := s.setup()
+	owner.stepUp(ownerPassword)
+	owner.ctx = ctx
+	a := owner.do("POST", "/api/system/updates/install", nil)
+	if ctx.Err() == nil {
+		t.Fatal("the page was not left")
+	}
+	if req, err := updater.ReadRequest(data); err != nil || req.Version != "9.10.0" {
+		t.Fatalf("request %+v, %v, answer %d %s", req, err, a.status, a.raw)
+	}
 }

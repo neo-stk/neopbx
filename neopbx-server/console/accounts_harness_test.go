@@ -146,6 +146,9 @@ type client struct {
 	// the audit entry of its change, as a caller does that closes the
 	// connection without waiting for the answer
 	hangUp bool
+	// ctx is the context of each request, for a caller that leaves at a
+	// moment of the test's choosing (nil: one that stays)
+	ctx context.Context
 }
 
 func (s *server) client(ip string) *client {
@@ -198,6 +201,9 @@ func (c *client) send(method, path string, body any, csrfToken string) answer {
 		target = "https://pbx.example" + path
 	}
 	r := httptest.NewRequest(method, target, rd)
+	if c.ctx != nil {
+		r = r.WithContext(c.ctx)
+	}
 	if c.deadline > 0 {
 		ctx, cancel := context.WithTimeout(r.Context(), c.deadline)
 		defer cancel()

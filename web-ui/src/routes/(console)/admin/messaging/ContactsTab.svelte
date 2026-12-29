@@ -117,8 +117,28 @@
 <div class="contacts-tab">
 	<p class="section-text">{t('chat.contacts.text')}</p>
 	<div class="tools">
-		<SearchField label={t('chat.contacts.search')} bind:value={search} small />
-		<Checkbox label={t('chat.contacts.only_opted_out')} bind:checked={optedOut} inline />
+		<SearchField
+			label={t('chat.contacts.search')}
+			bind:value={
+				() => search,
+				(v) => {
+					search = v;
+					offset = 0;
+				}
+			}
+			small
+		/>
+		<Checkbox
+			label={t('chat.contacts.only_opted_out')}
+			bind:checked={
+				() => optedOut,
+				(v) => {
+					optedOut = v;
+					offset = 0;
+				}
+			}
+			inline
+		/>
 	</div>
 	<Table
 		label={t('chat.settings.tab_contacts')}

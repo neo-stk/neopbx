@@ -62,7 +62,7 @@ func (s *Service) QuickReplies(ctx context.Context, v Viewer, f QuickReplyFilter
 	}
 	if q := strings.TrimSpace(f.Search); q != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
-		cond += ` AND (LOWER(title) LIKE ? ESCAPE '\' OR LOWER(body) LIKE ? ESCAPE '\')`
+		cond += ` AND (` + store.LowerFor("title", q) + ` LIKE ? ESCAPE '\' OR ` + store.LowerFor("body", q) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int

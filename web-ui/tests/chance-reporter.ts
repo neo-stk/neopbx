@@ -23,7 +23,10 @@ export default class ChanceReporter implements Reporter {
 					kind: 'web',
 					test: `web-ui/${module.relativeModuleId}: ${test.fullName}`,
 					second: result.state === 'passed' ? 'passed' : 'failed',
-					guard: /emergency|112|permission|hidden|withh|anonym|consent/i.test(test.fullName),
+					guard:
+						/emergency|112|permission|not allowed|no access|role|hidden|withh|anonym|consent|recording notice/i.test(
+							test.fullName
+						),
 					log: (result.errors ?? [])
 						.map((e) => e.message)
 						.join('\n')
