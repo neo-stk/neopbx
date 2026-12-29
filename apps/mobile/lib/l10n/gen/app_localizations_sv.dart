@@ -3866,6 +3866,12 @@ class AppLocalizationsSv extends AppLocalizations {
       'Om ett samtal gick fel, spara det här direkt efteråt och skicka filen till den som sköter ert telefonsystem.';
 
   @override
+  String get settingsEcho => 'Ekodämpning';
+
+  @override
+  String get settingsEchoHint => 'Stäng av den när du använder headset och andra säger att du faller bort.';
+
+  @override
   String get settingsForwarding => 'Vidarekoppling';
 
   @override

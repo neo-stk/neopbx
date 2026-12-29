@@ -179,6 +179,10 @@ void main() {
     await tester.tap(_label('Noise suppression by default'));
     await tester.pumpAndSettle();
     expect(container.read(callSettingsProvider).value!.noiseSuppressionDefault, isFalse);
+    expect(find.text('Switch it off when you use a headset and others say that you cut out.'), findsOneWidget);
+    await tester.tap(_label('Echo cancellation'));
+    await tester.pumpAndSettle();
+    expect(container.read(callSettingsProvider).value!.echoCancellation, isFalse);
     final audio = container.read(callAudioServiceProvider) as FakeCallAudioService;
     await tester.tap(_label('Ring tone'));
     await tester.pumpAndSettle();

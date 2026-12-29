@@ -3794,6 +3794,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsDiagnosticsSend => '通話に問題があったときは、その直後にこれを保存し、電話システムの管理者にファイルを送ってください。';
 
   @override
+  String get settingsEcho => 'エコー除去';
+
+  @override
+  String get settingsEchoHint => 'ヘッドセットを使っていて、声が途切れると言われる場合はオフにしてください。';
+
+  @override
   String get settingsForwarding => '着信転送';
 
   @override

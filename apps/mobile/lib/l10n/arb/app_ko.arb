@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "토큰, 전화번호, 이름 없이 파일을 작성합니다.",
   "settingsDiagnosticsSaved": "진단 정보를 {path}에 저장했습니다.",
   "settingsDiagnosticsSend": "통화에 문제가 있었다면 바로 이것을 저장하고 전화 시스템 관리자에게 파일을 보내세요.",
+  "settingsEcho": "에코 제거",
+  "settingsEchoHint": "헤드셋을 사용할 때 목소리가 끊긴다는 말을 들으면 끄세요.",
   "settingsForwarding": "착신 전환",
   "settingsForwardingTitle": "상태 및 착신 전환",
   "settingsGallery": "구성 요소 갤러리",

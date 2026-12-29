@@ -2231,6 +2231,8 @@
       "camera_own": "Oma kamerasi",
       "controls": "Puhelun painikkeet",
       "duration": "Puhelun kesto",
+      "echo": "Kaiunpoisto",
+      "echo_hint": "Poista se käytöstä, kun käytät kuulokemikrofonia ja muut sanovat, että äänesi pätkii.",
       "emergency_may_not_be_out": "Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.",
       "emergency_not_placed": "Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.",
       "ended_after": "Puhelu päättyi, kesto {time}",

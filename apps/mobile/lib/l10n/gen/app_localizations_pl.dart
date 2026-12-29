@@ -3871,6 +3871,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Jeśli połączenie się nie udało, zapisz to zaraz po nim i wyślij plik osobie, która zarządza waszą centralą telefoniczną.';
 
   @override
+  String get settingsEcho => 'Tłumienie echa';
+
+  @override
+  String get settingsEchoHint => 'Wyłącz, gdy używasz zestawu słuchawkowego, a inni mówią, że twój głos się urywa.';
+
+  @override
   String get settingsForwarding => 'Przekierowanie';
 
   @override

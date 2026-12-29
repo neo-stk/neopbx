@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Scrive un file senza token, numeri di telefono o nomi.",
   "settingsDiagnosticsSaved": "Diagnostica salvata in {path}.",
   "settingsDiagnosticsSend": "Se una chiamata è andata male, salva questo subito dopo e invia il file a chi gestisce il vostro centralino.",
+  "settingsEcho": "Cancellazione dell'eco",
+  "settingsEchoHint": "Disattivala se usi una cuffia con microfono e gli altri dicono che la tua voce va e viene.",
   "settingsForwarding": "Deviazione chiamate",
   "settingsForwardingTitle": "Stato e deviazione",
   "settingsGallery": "Galleria dei componenti",

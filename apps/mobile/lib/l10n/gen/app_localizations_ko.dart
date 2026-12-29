@@ -3795,6 +3795,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsDiagnosticsSend => '통화에 문제가 있었다면 바로 이것을 저장하고 전화 시스템 관리자에게 파일을 보내세요.';
 
   @override
+  String get settingsEcho => '에코 제거';
+
+  @override
+  String get settingsEchoHint => '헤드셋을 사용할 때 목소리가 끊긴다는 말을 들으면 끄세요.';
+
+  @override
   String get settingsForwarding => '착신 전환';
 
   @override

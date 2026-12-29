@@ -59,7 +59,7 @@ String buildRedactedDiagnostics({
     ..writeln(
       'Call settings: ring_tone=${callSettings.ringTone.name}, vibration=${callSettings.vibration}, '
       'default_route=${callSettings.defaultRoute.name}, call_waiting=${callSettings.callWaiting}, '
-      'phone_call_list=${callSettings.showInPhoneCallList}, noise_default=${callSettings.noiseSuppressionDefault}, '
+      'phone_call_list=${callSettings.showInPhoneCallList}, noise_default=${callSettings.noiseSuppressionDefault}, echo=${callSettings.echoCancellation}, '
       'smart_paste=${callSettings.smartPaste}',
     )
     ..writeln(

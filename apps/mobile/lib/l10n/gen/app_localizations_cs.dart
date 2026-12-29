@@ -3855,6 +3855,12 @@ class AppLocalizationsCs extends AppLocalizations {
       'Pokud se hovor nepovedl, uložte to hned po něm a pošlete soubor tomu, kdo spravuje vaši telefonní ústřednu.';
 
   @override
+  String get settingsEcho => 'Potlačení ozvěny';
+
+  @override
+  String get settingsEchoHint => 'Vypněte ho, když používáte náhlavní soupravu a ostatní říkají, že vám vypadává hlas.';
+
+  @override
   String get settingsForwarding => 'Přesměrování';
 
   @override

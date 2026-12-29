@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Ghi tệp không chứa mã thông báo, số điện thoại hay tên.",
   "settingsDiagnosticsSaved": "Đã lưu chẩn đoán vào {path}.",
   "settingsDiagnosticsSend": "Nếu cuộc gọi gặp sự cố, hãy lưu mục này ngay sau đó và gửi tệp cho người quản lý hệ thống điện thoại của bạn.",
+  "settingsEcho": "Khử tiếng vang",
+  "settingsEchoHint": "Tắt khi bạn dùng tai nghe có micrô và người khác nói tiếng của bạn bị ngắt.",
   "settingsForwarding": "Chuyển tiếp cuộc gọi",
   "settingsForwardingTitle": "Trạng thái và chuyển tiếp",
   "settingsGallery": "Thư viện thành phần",

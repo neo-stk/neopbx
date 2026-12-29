@@ -3875,6 +3875,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Dacă un apel nu a mers bine, salvează asta imediat după și trimite fișierul persoanei care administrează sistemul telefonic.';
 
   @override
+  String get settingsEcho => 'Anularea ecoului';
+
+  @override
+  String get settingsEchoHint =>
+      'Dezactiveaz-o când folosești căști cu microfon și ceilalți spun că ți se întrerupe vocea.';
+
+  @override
   String get settingsForwarding => 'Redirecționare';
 
   @override

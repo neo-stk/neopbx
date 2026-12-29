@@ -2231,6 +2231,8 @@
       "camera_own": "A sua câmara",
       "controls": "Controles da chamada",
       "duration": "Duração da chamada",
+      "echo": "Cancelamento de eco",
+      "echo_hint": "Desative-o se usa auscultadores com microfone e os outros dizem que a sua voz falha.",
       "emergency_may_not_be_out": "A chamada de emergência pode não ter saído. Usa outro telefone se puderes. Ainda a tentar.",
       "emergency_not_placed": "A chamada de emergência não saiu. Use outro telefone.",
       "ended_after": "Chamada encerrada após {time}",

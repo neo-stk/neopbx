@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Zapisuje plik bez tokenów, numerów telefonów i nazw.",
   "settingsDiagnosticsSaved": "Diagnostyka zapisana w {path}.",
   "settingsDiagnosticsSend": "Jeśli połączenie się nie udało, zapisz to zaraz po nim i wyślij plik osobie, która zarządza waszą centralą telefoniczną.",
+  "settingsEcho": "Tłumienie echa",
+  "settingsEchoHint": "Wyłącz, gdy używasz zestawu słuchawkowego, a inni mówią, że twój głos się urywa.",
   "settingsForwarding": "Przekierowanie",
   "settingsForwardingTitle": "Status i przekierowanie",
   "settingsGallery": "Galeria komponentów",

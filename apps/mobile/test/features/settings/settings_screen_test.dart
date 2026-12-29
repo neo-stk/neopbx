@@ -580,6 +580,8 @@ void main() {
 
     // Open Sessions and devices.
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
+    await tester.ensureVisible(find.text('Sessions and devices'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
     expect(find.text('This phone'), findsOneWidget);
@@ -679,6 +681,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
+    await tester.ensureVisible(find.text('Sessions and devices'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
 
@@ -728,6 +732,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
+    await tester.ensureVisible(find.text('Sessions and devices'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
 

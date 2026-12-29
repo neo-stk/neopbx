@@ -3893,6 +3893,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Si un appel s\'est mal passé, enregistrez ceci juste après et envoyez le fichier à la personne qui gère votre standard téléphonique.';
 
   @override
+  String get settingsEcho => 'Annulation d\'écho';
+
+  @override
+  String get settingsEchoHint =>
+      'Désactivez-la si vous utilisez un casque et que les autres disent que votre voix est coupée.';
+
+  @override
   String get settingsForwarding => 'Renvoi d’appel';
 
   @override

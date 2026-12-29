@@ -624,6 +624,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             .updateSettings((s) => s.copyWith(noiseSuppressionDefault: !s.noiseSuppressionDefault)),
       ),
     );
+    final echo = <Widget>[
+      LineRow(
+        icon: NeoIcons.echo,
+        label: l10n.settingsEcho,
+        subtitle: isDesktopPlatform ? l10n.settingsEchoHint : null,
+        switchValue: callSettings.echoCancellation,
+        onPressed: () => unawaited(
+          ref
+              .read(callSettingsProvider.notifier)
+              .updateSettings((s) => s.copyWith(echoCancellation: !s.echoCancellation)),
+        ),
+      ),
+      if (!isDesktopPlatform)
+        Padding(
+          padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
+          child: Text(l10n.settingsEchoHint, style: NeoText.caption.copyWith(color: c.ink2)),
+        ),
+    ];
     final paste = <Widget>[
       LineRow(
         icon: NeoIcons.paste,
@@ -651,6 +669,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ...ringing,
       ...callOptions,
       noise,
+      ...echo,
       ...paste,
       // A computer has no push: the app in the tray takes its calls (#1194).
       if (!isDesktopPlatform)
@@ -937,6 +956,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ringing: ringing,
           calls: callOptions,
           noise: noise,
+          echo: echo,
           paste: paste,
           setup: setup,
           notifications: notificationsItems,

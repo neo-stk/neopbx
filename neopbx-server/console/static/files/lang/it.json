@@ -2231,6 +2231,8 @@
       "camera_own": "La tua fotocamera",
       "controls": "Comandi della chiamata",
       "duration": "Durata della chiamata",
+      "echo": "Cancellazione dell'eco",
+      "echo_hint": "Disattivala se usi una cuffia con microfono e gli altri dicono che la tua voce va e viene.",
       "emergency_may_not_be_out": "La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.",
       "emergency_not_placed": "La chiamata di emergenza non è partita. Usa un altro telefono.",
       "ended_after": "Chiamata terminata dopo {time}",

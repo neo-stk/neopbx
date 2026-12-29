@@ -2231,6 +2231,8 @@
       "camera_own": "Twoja kamera",
       "controls": "Przyciski rozmowy",
       "duration": "Czas rozmowy",
+      "echo": "Tłumienie echa",
+      "echo_hint": "Wyłącz, gdy używasz zestawu słuchawkowego, a inni mówią, że twój głos się urywa.",
       "emergency_may_not_be_out": "Połączenie alarmowe mogło nie wyjść. Jeśli możesz, użyj innego telefonu. Wciąż próbujemy.",
       "emergency_not_placed": "Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.",
       "ended_after": "Rozmowa zakończona po {time}",

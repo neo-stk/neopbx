@@ -3866,6 +3866,12 @@ class AppLocalizationsId extends AppLocalizations {
       'Jika panggilan bermasalah, simpan ini segera setelahnya dan kirim berkasnya ke orang yang mengelola sistem telepon Anda.';
 
   @override
+  String get settingsEcho => 'Peredam gema';
+
+  @override
+  String get settingsEchoHint => 'Matikan jika Anda memakai headset dan orang lain berkata suara Anda terputus-putus.';
+
+  @override
   String get settingsForwarding => 'Penerusan';
 
   @override

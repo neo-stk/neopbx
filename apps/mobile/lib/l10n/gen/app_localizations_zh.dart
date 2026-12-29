@@ -3791,6 +3791,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDiagnosticsSend => '如果通话出了问题，请在通话后立即保存，并将文件发送给管理你们电话系统的人。';
 
   @override
+  String get settingsEcho => '回声消除';
+
+  @override
+  String get settingsEchoHint => '如果你使用耳机，而别人说你的声音断断续续，请将其关闭。';
+
+  @override
   String get settingsForwarding => '呼叫转移';
 
   @override
@@ -8782,6 +8788,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsDiagnosticsSend => '如果通話出了問題，請在通話後立即儲存，並將檔案傳給管理你們電話系統的人。';
+
+  @override
+  String get settingsEcho => '回音消除';
+
+  @override
+  String get settingsEchoHint => '如果你使用耳機，而別人說你的聲音斷斷續續，請將其關閉。';
 
   @override
   String get settingsForwarding => '來電轉接';

@@ -3851,6 +3851,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'If a call went wrong, save this right after it and send the file to the person who runs your phone system.';
 
   @override
+  String get settingsEcho => 'Echo cancellation';
+
+  @override
+  String get settingsEchoHint => 'Switch it off when you use a headset and others say that you cut out.';
+
+  @override
   String get settingsForwarding => 'Forwarding';
 
   @override

@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "เขียนไฟล์โดยไม่มีโทเค็น หมายเลขโทรศัพท์ หรือชื่อ",
   "settingsDiagnosticsSaved": "บันทึกข้อมูลวินิจฉัยไปที่ {path} แล้ว",
   "settingsDiagnosticsSend": "หากการโทรมีปัญหา ให้บันทึกสิ่งนี้ทันทีหลังจากนั้นและส่งไฟล์ให้ผู้ดูแลระบบโทรศัพท์ของคุณ",
+  "settingsEcho": "ตัดเสียงสะท้อน",
+  "settingsEchoHint": "ปิดเมื่อคุณใช้ชุดหูฟังและคนอื่นบอกว่าเสียงของคุณขาดหาย",
   "settingsForwarding": "การโอนสาย",
   "settingsForwardingTitle": "สถานะและการโอนสาย",
   "settingsGallery": "คลังคอมโพเนนต์",

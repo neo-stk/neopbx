@@ -1083,6 +1083,21 @@ describe('calls', () => {
 		expect(r.media.opened[0]!.stream.tracks[0]!.readyState).toBe('ended');
 	});
 
+	test('echo cancellation is on by default; turned off, every call sends the microphone without it, and the noise suppression stays (#785)', async () => {
+		await registered();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		expect(phone.snapshot().echo_cancellation).toBe(true);
+		expect(r.media.opened[0]).toMatchObject({ echoCancellation: true, noiseSuppression: true });
+		await phone.setEchoCancellation(false);
+		expect(phone.snapshot().echo_cancellation).toBe(false);
+		expect(r.media.opened[1]).toMatchObject({ echoCancellation: false, noiseSuppression: true, again: true });
+		expect(s.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		await phone.setEchoCancellation(false);
+		expect(r.media.opened).toHaveLength(2);
+	});
+
 	test('another microphone replaces the track of every call', async () => {
 		await registered();
 		await phone.call('202');

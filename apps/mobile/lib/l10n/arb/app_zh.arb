@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "生成不包含令牌、电话号码或姓名的文件。",
   "settingsDiagnosticsSaved": "诊断信息已保存到 {path}。",
   "settingsDiagnosticsSend": "如果通话出了问题，请在通话后立即保存，并将文件发送给管理你们电话系统的人。",
+  "settingsEcho": "回声消除",
+  "settingsEchoHint": "如果你使用耳机，而别人说你的声音断断续续，请将其关闭。",
   "settingsForwarding": "呼叫转移",
   "settingsForwardingTitle": "状态与转移",
   "settingsGallery": "组件库",

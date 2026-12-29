@@ -3879,6 +3879,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Se una chiamata è andata male, salva questo subito dopo e invia il file a chi gestisce il vostro centralino.';
 
   @override
+  String get settingsEcho => 'Cancellazione dell\'eco';
+
+  @override
+  String get settingsEchoHint =>
+      'Disattivala se usi una cuffia con microfono e gli altri dicono che la tua voce va e viene.';
+
+  @override
   String get settingsForwarding => 'Deviazione chiamate';
 
   @override

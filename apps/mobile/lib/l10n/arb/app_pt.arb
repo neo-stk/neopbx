@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Escreve um ficheiro sem tokens, números de telefone nem nomes.",
   "settingsDiagnosticsSaved": "Diagnóstico guardado em {path}.",
   "settingsDiagnosticsSend": "Se uma chamada correu mal, guarde isto logo a seguir e envie o ficheiro a quem gere o vosso sistema telefónico.",
+  "settingsEcho": "Cancelamento de eco",
+  "settingsEchoHint": "Desative-o se usa auscultadores com microfone e os outros dizem que a sua voz falha.",
   "settingsForwarding": "Reencaminhamento",
   "settingsForwardingTitle": "Estado e reencaminhamento",
   "settingsGallery": "Galeria de componentes",

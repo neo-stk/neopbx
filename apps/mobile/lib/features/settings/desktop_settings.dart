@@ -38,6 +38,7 @@ typedef SettingsRows = ({
   List<Widget> ringing,
   List<Widget> calls,
   Widget noise,
+  List<Widget> echo,
   List<Widget> paste,
   Widget setup,
   List<Widget> notifications,
@@ -218,6 +219,7 @@ class _Menu {
     SettingsTopic.sound => [
       ...rows.ringing,
       rows.noise,
+      ...rows.echo,
       const SizedBox(height: NeoSpace.s4),
       AudioTestPanel(target: target),
     ],

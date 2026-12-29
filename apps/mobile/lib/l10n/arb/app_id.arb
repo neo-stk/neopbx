@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Menulis file tanpa token, nomor telepon, atau nama.",
   "settingsDiagnosticsSaved": "Diagnostik disimpan ke {path}.",
   "settingsDiagnosticsSend": "Jika panggilan bermasalah, simpan ini segera setelahnya dan kirim berkasnya ke orang yang mengelola sistem telepon Anda.",
+  "settingsEcho": "Peredam gema",
+  "settingsEchoHint": "Matikan jika Anda memakai headset dan orang lain berkata suara Anda terputus-putus.",
   "settingsForwarding": "Penerusan",
   "settingsForwardingTitle": "Status dan penerusan",
   "settingsGallery": "Galeri komponen",

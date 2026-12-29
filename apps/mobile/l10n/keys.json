@@ -1133,6 +1133,8 @@
   "settingsLicencesPackages": "mobile.settings.licences_packages",
   "settingsMoveDown": "mobile.settings.move_down",
   "settingsMoveUp": "mobile.settings.move_up",
+  "settingsEcho": "caller.call.echo",
+  "settingsEchoHint": "caller.call.echo_hint",
   "settingsNoiseDefault": "mobile.settings.noise_default",
   "settingsNotifications": "webcaller.settings.notifications",
   "settingsNotifyCalls": "mobile.settings.notify_calls",

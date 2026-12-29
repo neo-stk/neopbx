@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Belirteç, telefon numarası veya ad olmadan bir dosya yazar.",
   "settingsDiagnosticsSaved": "Tanı verileri {path} konumuna kaydedildi.",
   "settingsDiagnosticsSend": "Bir arama sorunlu geçtiyse, hemen ardından bunu kaydedin ve dosyayı telefon sisteminizi yöneten kişiye gönderin.",
+  "settingsEcho": "Yankı engelleme",
+  "settingsEchoHint": "Kulaklıklı mikrofon kullanıyorsan ve başkaları sesinin kesildiğini söylüyorsa kapat.",
   "settingsForwarding": "Yönlendirme",
   "settingsForwardingTitle": "Durum ve yönlendirme",
   "settingsGallery": "Bileşen galerisi",

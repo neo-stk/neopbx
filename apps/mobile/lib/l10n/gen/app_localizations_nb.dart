@@ -3860,6 +3860,12 @@ class AppLocalizationsNb extends AppLocalizations {
       'Hvis en samtale gikk galt, lagre dette rett etterpå og send filen til den som drifter telefonsystemet deres.';
 
   @override
+  String get settingsEcho => 'Ekkodemping';
+
+  @override
+  String get settingsEchoHint => 'Slå det av når du bruker headset og andre sier at du faller ut.';
+
+  @override
   String get settingsForwarding => 'Viderekobling';
 
   @override

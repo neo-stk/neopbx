@@ -3879,6 +3879,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Se uma chamada correu mal, guarde isto logo a seguir e envie o ficheiro a quem gere o vosso sistema telefónico.';
 
   @override
+  String get settingsEcho => 'Cancelamento de eco';
+
+  @override
+  String get settingsEchoHint => 'Desative-o se usa auscultadores com microfone e os outros dizem que a sua voz falha.';
+
+  @override
   String get settingsForwarding => 'Reencaminhamento';
 
   @override

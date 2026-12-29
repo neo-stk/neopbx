@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Schreibt eine Datei ohne Token, Rufnummern oder Namen.",
   "settingsDiagnosticsSaved": "Diagnosedaten unter {path} gespeichert.",
   "settingsDiagnosticsSend": "Ging ein Anruf schief, speichere das gleich danach und schick die Datei an die Person, die eure Telefonanlage betreut.",
+  "settingsEcho": "Echounterdrückung",
+  "settingsEchoHint": "Schalte sie aus, wenn du ein Headset benutzt und andere sagen, dass du aussetzt.",
   "settingsForwarding": "Weiterleitung",
   "settingsForwardingTitle": "Status und Weiterleitung",
   "settingsGallery": "Komponentengalerie",

@@ -153,6 +153,7 @@ class CallEngine {
   CallEngine(this._config)
       : _iceServers = List<IceServer>.from(_config.iceServers),
         _noiseSuppressionEnabled = _config.noiseSuppressionController.isEnabled,
+        _echoCancellationEnabled = _config.audioCaptureConfig.echoCancellation,
         _audioRoute = _config.audioRouteController.currentRoute,
         _lastNetwork = _config.connectivityMonitor.current {
     _state = _buildState();
@@ -181,6 +182,7 @@ class CallEngine {
   Object? _turnedTo;
   bool _muted = false;
   bool _noiseSuppressionEnabled;
+  bool _echoCancellationEnabled;
   AudioRoute _audioRoute;
   bool _audioActive = false;
 
@@ -1198,6 +1200,21 @@ class CallEngine {
     _ensureNotDisposed();
     _noiseSuppressionEnabled = enabled;
     await _config.noiseSuppressionController.setEnabled(enabled: enabled);
+    await _reopenMicrophone();
+  }
+
+  /// Switches the echo cancellation on or off, also for the calls that are
+  /// up. Without an echo, as with a headset, it can take the other side for
+  /// one and cut the person's own speech (#785).
+  Future<void> setEchoCancellation({required bool enabled}) async {
+    _ensureNotDisposed();
+    if (enabled == _echoCancellationEnabled) return;
+    _echoCancellationEnabled = enabled;
+    await _reopenMicrophone();
+  }
+
+  /// Opens the microphone in use again as it is set now, for every call.
+  Future<void> _reopenMicrophone() async {
     if (_micTrack != null) {
       final oldMic = _micTrack!;
       final LocalAudioTrack nextMic;
@@ -2545,7 +2562,7 @@ class CallEngine {
 
   Future<LocalAudioTrack> _openRawMicrophone() async {
     final capture = AudioCaptureConfig(
-      echoCancellation: _config.audioCaptureConfig.echoCancellation,
+      echoCancellation: _echoCancellationEnabled,
       noiseSuppression: _noiseSuppressionEnabled,
       autoGainControl: _config.audioCaptureConfig.autoGainControl,
     );

@@ -2231,6 +2231,8 @@
       "camera_own": "Din kamera",
       "controls": "Samtalsknappar",
       "duration": "Samtalets längd",
+      "echo": "Ekodämpning",
+      "echo_hint": "Stäng av den när du använder headset och andra säger att du faller bort.",
       "emergency_may_not_be_out": "Nödsamtalet kanske inte gick ut. Använd en annan telefon om du kan. Försöker fortfarande.",
       "emergency_not_placed": "Nödsamtalet gick inte ut. Använd en annan telefon.",
       "ended_after": "Samtalet avslutades efter {time}",

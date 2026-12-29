@@ -699,6 +699,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     } else if (previous.vibration != settings.vibration) {
       await _applyRingPreferences();
     }
+    if (!_testPureTones && previous.echoCancellation != settings.echoCancellation) {
+      // At once, also in a call: that is when others say that one cuts out
+      for (final slot in _slots.values) {
+        try {
+          await slot.engine.setEchoCancellation(enabled: settings.echoCancellation);
+        } on Object {
+          // Engine may not have started yet.
+        }
+      }
+    }
     if (!_testPureTones && previous.noiseSuppressionDefault != settings.noiseSuppressionDefault) {
       for (final slot in _slots.values) {
         if (slot.engine.state.calls.every((c) => c.isEnded)) {
@@ -1591,7 +1601,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       audioRouteController: _audioBridge,
       audioCaptureConfig: _testPureTones
           ? const ce.AudioCaptureConfig(echoCancellation: false, noiseSuppression: false, autoGainControl: false)
-          : const ce.AudioCaptureConfig(),
+          : ce.AudioCaptureConfig(echoCancellation: _settings.echoCancellation),
       noiseSuppressionController: ce.DefaultNoiseSuppressionController(
         initialEnabled: _testPureTones ? false : _settings.noiseSuppressionDefault,
       ),

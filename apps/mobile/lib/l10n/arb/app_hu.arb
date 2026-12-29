@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Tokenek, telefonszámok és nevek nélküli fájlt ír.",
   "settingsDiagnosticsSaved": "A diagnosztika mentve ide: {path}.",
   "settingsDiagnosticsSend": "Ha egy hívás rosszul sikerült, mentse ezt el közvetlenül utána, és küldje el a fájlt a telefonrendszer üzemeltetőjének.",
+  "settingsEcho": "Visszhangszűrés",
+  "settingsEchoHint": "Kapcsold ki, ha headsetet használsz, és mások szerint kihagy a hangod.",
   "settingsForwarding": "Átirányítás",
   "settingsForwardingTitle": "Állapot és átirányítás",
   "settingsGallery": "Komponensgaléria",

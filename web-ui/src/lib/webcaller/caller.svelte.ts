@@ -67,7 +67,9 @@ import { afterProfile } from './profile-gate.ts';
 export const CALLER_PREF = {
 	ringTone: 'neopbx_ring_tone',
 	/** 'off' once the person turned the browser's noise suppression off (#671) */
-	noise: 'neopbx_noise_suppression'
+	noise: 'neopbx_noise_suppression',
+	/** 'off' once the person turned the browser's echo cancellation off (#785) */
+	echo: 'neopbx_echo_cancellation'
 } as const;
 
 /** Why nobody joined a call somebody was added to */
@@ -170,6 +172,7 @@ class Caller {
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		// The person's choice of this browser; no microphone is open yet
 		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
+		if (readPref(CALLER_PREF.echo) === 'off') void phone.phone.setEchoCancellation(false);
 		// A sign-out ends the calls before the server closes the socket (#1834)
 		this.stops.push(onSignOut(() => phone.phone.endCalls()));
 		phone.start();
@@ -718,6 +721,12 @@ class Caller {
 	async setNoiseSuppression(on: boolean): Promise<void> {
 		writePref(CALLER_PREF.noise, on ? null : 'off');
 		await this.phone?.phone.setNoiseSuppression(on);
+	}
+
+	/** Remembers the person's echo cancellation choice and applies it now, also to the calls (#785). */
+	async setEchoCancellation(on: boolean): Promise<void> {
+		writePref(CALLER_PREF.echo, on ? null : 'off');
+		await this.phone?.phone.setEchoCancellation(on);
 	}
 
 	/** Remembers the ring tone and plays it from the next call on. */

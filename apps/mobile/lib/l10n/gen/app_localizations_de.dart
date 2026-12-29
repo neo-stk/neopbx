@@ -3888,6 +3888,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ging ein Anruf schief, speichere das gleich danach und schick die Datei an die Person, die eure Telefonanlage betreut.';
 
   @override
+  String get settingsEcho => 'Echounterdrückung';
+
+  @override
+  String get settingsEchoHint => 'Schalte sie aus, wenn du ein Headset benutzt und andere sagen, dass du aussetzt.';
+
+  @override
   String get settingsForwarding => 'Weiterleitung';
 
   @override

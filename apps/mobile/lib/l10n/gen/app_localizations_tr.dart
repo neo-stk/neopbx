@@ -3859,6 +3859,12 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bir arama sorunlu geçtiyse, hemen ardından bunu kaydedin ve dosyayı telefon sisteminizi yöneten kişiye gönderin.';
 
   @override
+  String get settingsEcho => 'Yankı engelleme';
+
+  @override
+  String get settingsEchoHint => 'Kulaklıklı mikrofon kullanıyorsan ve başkaları sesinin kesildiğini söylüyorsa kapat.';
+
+  @override
   String get settingsForwarding => 'Yönlendirme';
 
   @override

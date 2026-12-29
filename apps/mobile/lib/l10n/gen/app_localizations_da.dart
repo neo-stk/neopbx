@@ -3858,6 +3858,12 @@ class AppLocalizationsDa extends AppLocalizations {
       'Hvis et opkald gik galt, så gem dette lige efter og send filen til den, der driver jeres telefonsystem.';
 
   @override
+  String get settingsEcho => 'Ekkodæmpning';
+
+  @override
+  String get settingsEchoHint => 'Slå det fra, når du bruger headset, og andre siger, at du falder ud.';
+
+  @override
   String get settingsForwarding => 'Viderestilling';
 
   @override

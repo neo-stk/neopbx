@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Skriver en fil uten tokener, telefonnumre eller navn.",
   "settingsDiagnosticsSaved": "Diagnostikk lagret i {path}.",
   "settingsDiagnosticsSend": "Hvis en samtale gikk galt, lagre dette rett etterpå og send filen til den som drifter telefonsystemet deres.",
+  "settingsEcho": "Ekkodemping",
+  "settingsEchoHint": "Slå det av når du bruker headset og andre sier at du faller ut.",
   "settingsForwarding": "Viderekobling",
   "settingsForwardingTitle": "Status og viderekobling",
   "settingsGallery": "Komponentgalleri",

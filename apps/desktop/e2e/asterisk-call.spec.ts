@@ -112,6 +112,12 @@ async function signInAndRegister(page: Page, username: string, password: string,
 	});
 	page.on('pageerror', (e) => console.warn(`${label} pageerror: ${e.message}`));
 	await page.waitForURL(/\/login/);
+	// Without echo cancellation (Settings, Sound). Both apps send a steady tone at
+	// once and have no loudspeaker the other could echo from: the canceller then
+	// often takes the far tone for an echo and turns the microphone down, for the
+	// whole call or its first seconds (#785). Speech loses little of that and only
+	// while both talk; a test tone is lost, and this test is about the way it goes.
+	await page.evaluate(() => localStorage.setItem('neopbx_echo_cancellation', 'off'));
 	await page.getByLabel('Username').fill(username);
 	await page.getByLabel('Password', { exact: false }).first().fill(password);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();

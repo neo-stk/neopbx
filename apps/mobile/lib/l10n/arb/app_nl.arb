@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Schrijft een bestand zonder tokens, telefoonnummers of namen.",
   "settingsDiagnosticsSaved": "Diagnostiek opgeslagen in {path}.",
   "settingsDiagnosticsSend": "Ging een gesprek mis, sla dit dan direct daarna op en stuur het bestand naar degene die jullie telefooncentrale beheert.",
+  "settingsEcho": "Echo-onderdrukking",
+  "settingsEchoHint": "Zet dit uit als je een headset gebruikt en anderen zeggen dat je wegvalt.",
   "settingsForwarding": "Doorschakelen",
   "settingsForwardingTitle": "Status en doorschakelen",
   "settingsGallery": "Componentengalerij",

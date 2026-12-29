@@ -1001,6 +1001,11 @@ test.describe('on a desktop', () => {
 		await expect(noise).toHaveAttribute('aria-checked', 'true');
 		await noise.click();
 		await expect(noise).toHaveAttribute('aria-checked', 'false');
+		// So is its echo cancellation (#785)
+		const echo = audio.getByRole('switch', { name: 'Echo cancellation' });
+		await expect(echo).toHaveAttribute('aria-checked', 'true');
+		await echo.click();
+		await expect(echo).toHaveAttribute('aria-checked', 'false');
 		await audio.getByRole('button', { name: 'Done' }).click();
 		await expectNoAxeViolations(page);
 		// Small again, the page is where it was

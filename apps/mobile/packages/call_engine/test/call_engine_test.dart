@@ -4437,6 +4437,15 @@ void main() {
         expect(h.media.openedTracks[1].captureConfig.noiseSuppression, isFalse);
         expect(h.media.createdPeers.single.attachedTrack, h.media.openedTracks[1]);
 
+        // So does the echo cancellation, and the noise suppression stays off.
+        unawaited(h.engine.setEchoCancellation(enabled: false));
+        async.flushMicrotasks();
+        expect(h.media.openedTracks, hasLength(3));
+        expect(h.media.openedTracks[1].disposed, isTrue);
+        expect(h.media.openedTracks[2].captureConfig.echoCancellation, isFalse);
+        expect(h.media.openedTracks[2].captureConfig.noiseSuppression, isFalse);
+        expect(h.media.createdPeers.single.attachedTrack, h.media.openedTracks[2]);
+
         // 2-second statistics polling updates CallSnapshot.statistics.
         h.media.createdPeers.single.nextStats = <RtcStatEntry>[
           RtcStatEntry(

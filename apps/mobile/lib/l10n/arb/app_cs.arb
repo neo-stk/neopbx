@@ -1141,6 +1141,8 @@
   "settingsDiagnosticsHint": "Zapíše soubor bez tokenů, telefonních čísel a jmen.",
   "settingsDiagnosticsSaved": "Diagnostika uložena do {path}.",
   "settingsDiagnosticsSend": "Pokud se hovor nepovedl, uložte to hned po něm a pošlete soubor tomu, kdo spravuje vaši telefonní ústřednu.",
+  "settingsEcho": "Potlačení ozvěny",
+  "settingsEchoHint": "Vypněte ho, když používáte náhlavní soupravu a ostatní říkají, že vám vypadává hlas.",
   "settingsForwarding": "Přesměrování",
   "settingsForwardingTitle": "Stav a přesměrování",
   "settingsGallery": "Galerie komponent",

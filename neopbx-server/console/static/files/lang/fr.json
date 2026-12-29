@@ -2231,6 +2231,8 @@
       "camera_own": "Votre caméra",
       "controls": "Commandes de l’appel",
       "duration": "Durée de l’appel",
+      "echo": "Annulation d'écho",
+      "echo_hint": "Désactivez-la si vous utilisez un casque et que les autres disent que votre voix est coupée.",
       "emergency_may_not_be_out": "L'appel d'urgence n'est peut-être pas parti. Utilisez un autre téléphone si vous le pouvez. Nouvel essai en cours.",
       "emergency_not_placed": "L'appel d'urgence n'est pas parti. Utilisez un autre téléphone.",
       "ended_after": "Appel terminé après {time}",

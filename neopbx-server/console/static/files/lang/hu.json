@@ -2231,6 +2231,8 @@
       "camera_own": "A kamerád",
       "controls": "Hívásvezérlők",
       "duration": "Hívás hossza",
+      "echo": "Visszhangszűrés",
+      "echo_hint": "Kapcsold ki, ha headsetet használsz, és mások szerint kihagy a hangod.",
       "emergency_may_not_be_out": "Lehet, hogy a segélyhívás nem ment ki. Ha tudsz, használj másik telefont. A próbálkozás folytatódik.",
       "emergency_not_placed": "A segélyhívás nem ment ki. Használj másik telefont.",
       "ended_after": "A hívás véget ért, időtartam: {time}",

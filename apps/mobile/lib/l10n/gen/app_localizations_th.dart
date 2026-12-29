@@ -3835,6 +3835,12 @@ class AppLocalizationsTh extends AppLocalizations {
       'หากการโทรมีปัญหา ให้บันทึกสิ่งนี้ทันทีหลังจากนั้นและส่งไฟล์ให้ผู้ดูแลระบบโทรศัพท์ของคุณ';
 
   @override
+  String get settingsEcho => 'ตัดเสียงสะท้อน';
+
+  @override
+  String get settingsEchoHint => 'ปิดเมื่อคุณใช้ชุดหูฟังและคนอื่นบอกว่าเสียงของคุณขาดหาย';
+
+  @override
   String get settingsForwarding => 'การโอนสาย';
 
   @override

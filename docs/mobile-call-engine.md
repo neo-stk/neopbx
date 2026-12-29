@@ -85,7 +85,7 @@ await engine.dispose();
 - Transfers and merge: `blindTransfer(callId, target)`, `attendedTransfer(callId, consultCallId)`,
   `mergeCalls(firstCallId, secondCallId)`.
 - Tones and audio: `sendDtmf(callId, tones)`, `setMuted(muted: ...)`, `setAudioRoute(route)`,
-  `setNoiseSuppression(enabled: ...)`.
+  `setNoiseSuppression(enabled: ...)`, `setEchoCancellation(enabled: ...)`.
 
 ## State machine
 

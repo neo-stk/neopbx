@@ -58,6 +58,7 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       text.settingsRingTone,
       if (rows.ringOutputs.isNotEmpty) text.desktopRingDevice,
       text.settingsNoiseDefault,
+      text.settingsEcho,
       micAction,
       text.setupPlayTestSound,
     ],
