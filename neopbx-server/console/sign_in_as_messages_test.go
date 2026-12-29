@@ -63,7 +63,7 @@ func TestSignedInAsSomebodyTheirMessagesAndChatsAreClosed(t *testing.T) {
 		// Every route of the two is closed, unless it stands here
 		open := []string{
 			"GET /api/voicemail/my-boxes", "GET /api/voicemail/forward-targets", "GET /api/voicemail/boxes", "POST /api/voicemail/boxes",
-			"GET /api/voicemail/boxes/{id}", "PATCH /api/voicemail/boxes/{id}", "DELETE /api/voicemail/boxes/{id}",
+			"GET /api/voicemail/boxes/{id}", "PATCH /api/voicemail/boxes/{id}",
 			"PUT /api/voicemail/boxes/{id}/pin", "POST /api/voicemail/boxes/{id}/unlock", "GET /api/voicemail/boxes/{id}/greetings",
 			"PUT /api/voicemail/boxes/{id}/greetings/{kind}", "DELETE /api/voicemail/boxes/{id}/greetings/{kind}",
 			"GET /api/voicemail/boxes/{id}/greetings/{kind}/audio", "POST /api/voicemail/boxes/{id}/greetings/{kind}/record",
@@ -106,6 +106,29 @@ func TestSignedInAsSomebodyTheirMessagesAndChatsAreClosed(t *testing.T) {
 		owner.do("GET", "/api/speech/search?q=invoice", nil).want(t, 200, "the search in the recordings")
 		if v, c := history(owner, "number=%2B"+strings.TrimPrefix(number, "+")), history(owner, "extension_id="+benExt); v != 0 || c != 0 || chatEntry(owner) {
 			t.Errorf("signed in as the person: %d with the caller, %d with ben, chat in the menu %v", v, c, chatEntry(owner))
+		}
+
+		// Nor how many messages a mailbox has
+		counts := func(c *client) (out []float64) {
+			t.Helper()
+			for _, path := range []string{"/api/voicemail/my-boxes", "/api/voicemail/boxes"} {
+				for _, it := range c.do("GET", path, nil).want(t, 200, path).items() {
+					if b := it.(map[string]any); b["id"] == box {
+						out = append(out, b["new_messages"].(float64), b["total_messages"].(float64), b["size_bytes"].(float64))
+					}
+				}
+			}
+			for _, query := range []string{"", "?messages_revision=true"} {
+				b := c.do("GET", "/api/voicemail/boxes/"+box+query, nil).want(t, 200, "mailbox").data()
+				out = append(out, b["new_messages"].(float64), b["total_messages"].(float64), b["size_bytes"].(float64))
+			}
+			return out
+		}
+		if got := counts(person); !slices.Equal(got, slices.Repeat([]float64{1, 1, 10}, 4)) {
+			t.Errorf("the person's counts: %v", got)
+		}
+		if got := counts(owner); !slices.Equal(got, make([]float64, 12)) {
+			t.Errorf("signed in as the person, the counts: %v", got)
 		}
 
 		// The person's own things

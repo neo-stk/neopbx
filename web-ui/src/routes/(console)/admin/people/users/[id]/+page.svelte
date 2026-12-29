@@ -1232,12 +1232,12 @@
 						<div class="row">
 							<span class="label">
 								{t('people.voicemail_box')}
-								<span class="muted"
-									>{t('people.voicemail_counts', {
-										new: String(box.new_messages),
-										total: String(box.total_messages)
-									})}</span
-								>
+								{#if !session.impersonation}<span class="muted"
+										>{t('people.voicemail_counts', {
+											new: String(box.new_messages),
+											total: String(box.total_messages)
+										})}</span
+									>{/if}
 							</span>
 							<Switch
 								label={values.box_enabled ? t('common.on') : t('common.off')}
@@ -1252,7 +1252,7 @@
 							</span>
 							<Switch
 								label={values.box_mail ? t('common.on') : t('common.off')}
-								disabled={!canEditBox}
+								disabled={!canEditBox || !!session.impersonation}
 								bind:checked={values.box_mail}
 							/>
 						</div>

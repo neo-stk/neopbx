@@ -20,10 +20,11 @@ import (
 // elsewhere, before any sign-in, body or route is looked at. A block after
 // failed SIP requests holds for SIP alone. After failed sign-ins, a request
 // that names a sign-in goes on to SignedIn, which refuses it unless that
-// sign-in holds, and so does one of a phone app that a push woke (wokenApp); at any other blocked address so does one that an emergency
-// call needs (callsEmergency) or that answers a call. The app a call back of the
-// emergency service woke reads that call (readsCallBack). Loopback addresses always pass, so a command on the server
-// still reaches the API.
+// sign-in holds, and so does one of a phone app that a push woke (wokenApp);
+// at any other blocked address so does one that an emergency call needs
+// (callsEmergency) or that answers a call. The app a call back of the
+// emergency service woke reads that call (readsCallBack). Loopback addresses
+// always pass, so a command on the server still reaches the API.
 func Middleware(s *security.Service, woken CallBacks) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,9 +50,9 @@ func Middleware(s *security.Service, woken CallBacks) kit.Middleware {
 // SignedIn is the pipeline's step after the sign-in: at an address that is
 // blocked after failed sign-ins it lets through who is signed in there with
 // a session of the console or an app, an app that renews its sign-in, and one
-// that a push woke, so their phones go on working. Everybody else is refused, and so is
-// everything that signs in or proves a password, whoever sends it, except a
-// session's step-up: an admin who is signed in there removes the block with
+// that a push woke, so their phones go on working. Everybody else is refused,
+// and so is everything that signs in or proves a password, whoever sends it,
+// except a session's step-up: an admin who is signed in there removes the block with
 // it, and authn's lockout counts wrong passwords there as elsewhere. At an
 // address an admin or a feed blocked, whoever is signed in gets what an
 // emergency call needs, their app that a call back of the emergency service woke

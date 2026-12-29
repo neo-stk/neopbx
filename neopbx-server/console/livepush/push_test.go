@@ -323,7 +323,7 @@ func TestAnAdminSignedInAsSomebodyGetsNoWordOfMessages(t *testing.T) {
 	for typ, held := range map[string]bool{
 		live.TypeChatMessage: true, live.TypeChatConversation: true, live.TypeChatRead: true, live.TypeChatTyping: true,
 		live.TypeVoicemailMessageCreated: true, live.TypeVoicemailMessageUpdated: true, live.TypeVoicemailMessageDeleted: true,
-		live.TypeVoicemailBoxUpdated: false, live.TypeStatus: false, live.TypeForwarding: false,
+		live.TypeVoicemailBoxUpdated: true, live.TypeStatus: false, live.TypeForwarding: false,
 	} {
 		for _, impersonating := range []bool{false, true} {
 			c, _ := newClient(t, "5")

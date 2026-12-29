@@ -53,7 +53,7 @@ func Register(d *kit.Deps, rt *routepoints.Runtime) {
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/route", h.route, d.RequirePermission("call.control"))
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/reject", h.reject, d.RequirePermission("call.control"))
 	d.Router.Post("/api/calls/{id}/dtmf", h.dtmf, d.RequireAuth)
-	d.Router.Post("/api/calls/pickup", h.pickUp, d.RequireAuth)
+	d.Router.Post("/api/calls/pickup", h.pickUp, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Get("/api/call-control/state", h.state, d.RequireAuth)
 }
 

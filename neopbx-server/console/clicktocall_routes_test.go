@@ -309,10 +309,6 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 			}, false, false, benPhone},
 			{"the browser extension's token", func() answer { return token.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, false, true, benPhone},
 			{"Olivia's full API token for her own extension", func() answer { return full.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, false, oliviaPhone},
-			{"an administrator signed in as Ben", func() answer { return imp.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, false, benPhone},
-			{"an administrator signed in as Ben, by click to call", func() answer {
-				return imp.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"})
-			}, false, false, benPhone},
 			{"Olivia's full API token, by click to call", func() answer {
 				return full.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"})
 			}, false, false, oliviaPhone},
@@ -328,6 +324,19 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 			if asked != tc.asked {
 				t.Errorf("%s: the phone is asked to answer: %v, want %v", tc.name, asked, tc.asked)
 			}
+		}
+		// An administrator signed in as Ben places no call for him but one to an emergency number
+		for _, path := range []string{"/api/calls", "/api/clicktocall/call"} {
+			for _, number := range []string{"302", "03023125100", "*63"} {
+				if a := imp.do("POST", path, map[string]any{"number": number}); a.status != 403 || a.code() != "not_while_impersonating" {
+					t.Errorf("signed in as Ben, %s %s: %d %s", path, number, a.status, a.raw)
+				}
+			}
+			if benPhone.Ringing() {
+				t.Fatalf("signed in as Ben, %s rings his phone", path)
+			}
+			a := imp.do("POST", path, map[string]any{"number": "112"}).want(t, 201, "112 signed in as Ben, "+path)
+			handedOn(a.data()["id"].(string), benPhone)
 		}
 		// An emergency form with a send key and a number with tones are
 		// placed; a number that begins with * or # is a dial code

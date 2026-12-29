@@ -34,7 +34,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 		return
 	}
 	h := &handlers{d: d, s: d.Supervisor}
-	d.Router.Post("/api/calls/{id}/monitor", h.startMonitor, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/monitor", h.startMonitor, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Post("/api/calls/{id}/divert", h.divert, d.RequireAuth)
 	d.Router.Get("/api/monitor/sessions", h.sessions, d.RequireAuth)
 	d.Router.Patch("/api/monitor/sessions/{id}", h.setSessionMode, d.RequireAuth)

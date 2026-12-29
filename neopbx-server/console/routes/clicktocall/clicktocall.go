@@ -480,6 +480,13 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	var dir *calling.Directory
+	if h.d.Calling != nil {
+		dir = h.d.Calling.Directory()
+	}
+	if routeutil.RefuseCallAs(w, r, dir, routeutil.IDText(x.ID), routeutil.IDText(x.DepartmentID), number) {
+		return
+	}
 	if DialCode(number) && !h.emergencyNumber(ctx, x, number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
 		return
