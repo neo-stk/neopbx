@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/api/cookie_jar.dart';
 import 'package:neopbx/core/display_time.dart';
 import 'package:neopbx/core/events/live_events.dart';
+import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -693,6 +695,54 @@ void main() {
       expect(await problemOf(FakeChatPlatform()), isNull);
     });
 
+    testWidgets('retrying a failed connection previews the same fax draft', (tester) async {
+      final repo = await sampleRepository(tester);
+      final attempts = <Completer<ServerConnection?>>[];
+      final (container, _) = await pump(
+        tester,
+        overrides: [
+          connectionProvider.overrideWith((ref, id) {
+            attempts.add(Completer());
+            return attempts.last.future;
+          }),
+          faxAvailableProvider.overrideWithValue(true),
+          faxRepositoryProvider.overrideWith(
+            (ref) => ref.watch(connectionProvider('fernhill')).value == null ? null : repo,
+          ),
+        ],
+      );
+      openFaxSenderWithDocuments(
+        container.read,
+        [doc('Angebot.pdf', repo)],
+        recipient: const FaxContact('Clara', '030 23125950'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      attempts.single.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Angebot.pdf'), findsOneWidget);
+      expect(repo.previews, isEmpty);
+      expect(find.text('Could not reach the server. Check your connection and try again.'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(attempts, hasLength(2));
+      attempts.last.complete(
+        ServerConnection(
+          address: fernhill().address,
+          cookies: CookieJar(),
+          caller: _UnusedCaller(),
+          openLive: () => throw UnimplementedError(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.byKey(const ValueKey('fax-preview-pages')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('fax-send')));
+      await tester.pumpAndSettle();
+      expect(repo.sent.single.number, '030 23125950');
+      expect(repo.sent.single.documents.single.name, 'Angebot.pdf');
+    });
+
     testWidgets('someone who may not send is told once, with no fields', (tester) async {
       final repo = NoSendRepository(await sampleRepository(tester));
       await pump(tester, repo: repo);
@@ -702,6 +752,8 @@ void main() {
     });
   });
 }
+
+class _UnusedCaller extends Fake implements ApiCaller {}
 
 /// A person without an extension: reads their box, may send from none.
 class NoSendRepository extends FakeFaxRepository {

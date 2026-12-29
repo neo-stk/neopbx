@@ -209,6 +209,16 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _debounce = Timer(delay, () => unawaited(_runPreview()));
   }
 
+  void _retryBoxes() {
+    if (ref.read(faxRepositoryProvider) == null) {
+      // The listener schedules the preview once the connection is back.
+      ref.read(faxControllerProvider.notifier).retryLoad();
+    } else {
+      _schedule(Duration.zero);
+    }
+    ref.invalidate(faxSendableBoxesProvider);
+  }
+
   /// The person's emergency numbers stay calls: refused here, before the
   /// server is asked and never handed to the dialer (as in the web caller).
   Future<bool> _emergency(String number) => faxEmergency(ref.read(emergencyNumberProvider), number);
@@ -420,13 +430,20 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
       if (prev == null && next != null) _schedule(Duration.zero);
     });
     final boxesAsync = ref.watch(faxSendableBoxesProvider);
-    final boxes = boxesAsync.value ?? const <FaxBoxInfo>[];
+    final boxes = boxesAsync.asData?.value ?? const <FaxBoxInfo>[];
     ref.watch(faxLimitsProvider);
     final scanner = ref.watch(faxScannerProvider);
     final files = ref.watch(faxFilePlatformProvider);
     final pages = _preview?.pages ?? 0;
-    final ready = _number.isNotEmpty && _preview != null && _problem.isEmpty && !_previewing && !_sending && !_joining;
-    final cannotSend = boxesAsync.hasValue && boxes.isEmpty;
+    final ready =
+        boxes.isNotEmpty &&
+        _number.isNotEmpty &&
+        _preview != null &&
+        _problem.isEmpty &&
+        !_previewing &&
+        !_sending &&
+        !_joining;
+    final cannotSend = boxesAsync.asData != null && boxes.isEmpty;
 
     final head = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s2, NeoSpace.s1, NeoSpace.s4, NeoSpace.s1),
@@ -501,6 +518,17 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
             _schedule(Duration.zero);
           }),
         ),
+      if (boxesAsync.error case final error?) ...[
+        const SizedBox(height: NeoSpace.s4),
+        NoticeBox(
+          text: error is ApiException && error.failure == ApiFailure.network ? l10n.errorNetwork : l10n.faxLoadFailed,
+          icon: NeoIcons.problem,
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NeoButton(label: l10n.commonRetry, onPressed: boxesAsync.isLoading ? null : _retryBoxes),
+        ),
+      ],
       if (boxes.length > 1) ...[
         const SizedBox(height: NeoSpace.s4),
         GroupLabel(l10n.faxFrom),
