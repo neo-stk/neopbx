@@ -18785,6 +18785,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "description": "Refused, or nothing there. Every refusal gets the same answer: `404 page not found`. The fetch log says why.",
             "content": {
