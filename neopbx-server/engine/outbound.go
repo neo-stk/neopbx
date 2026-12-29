@@ -195,6 +195,7 @@ func (u *unsureLine) gone(c *Call) {
 // waits in silence. When the line then goes for that hang-up, the call goes on with
 // its next line (lineCut, #3246).
 func (o *OutboundDial) connect(c *Call, leg *Leg) {
+	o.talked = false // from now on this server sees itself why the line goes
 	if !o.emergency || !leg.hangupLost {
 		c.Connect(leg)
 		return

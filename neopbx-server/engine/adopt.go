@@ -632,7 +632,7 @@ func (c *Call) clearSnapshot() {
 // answers: no call waits for it.
 func (c *Call) markCaller(mark string) {
 	l := c.caller
-	if l == nil || !c.rec.Emergency || l.State != LegUp || l.Gone || l.mark == mark || mark == callerConnected && l.mark == "" {
+	if l == nil || !c.rec.Emergency || l.State != LegUp || l.Gone || l.mark == mark {
 		return
 	}
 	l.mark = mark

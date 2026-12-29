@@ -373,3 +373,50 @@ func TestALineThatRefusesTheCallWithoutTheLocationIsNotDialledAgain(t *testing.T
 	h.advance(time.Minute)
 	h.assertClean()
 }
+
+// The hang-up of line 1 is out when it answers, and the talk is not saved. The next server
+// connects the two from the state that says "rings". When Asterisk carries the old hang-up
+// out after all, the call goes on with line 2: this server saw that nobody else hung up.
+func TestAnOldHangupAfterATalkThatWasNotSavedDoesNotEndTheCall(t *testing.T) {
+	h, line := leftAsItAnswers(t)
+	h.settle()
+	rang := snapshots(h)
+	h.carrierA.Answer()
+	h.settle()
+	wantTalk(t, h, h.carrierA, "before the restart")
+	h.restart(func() { putSnapshots(h, rang) })
+	wantTalk(t, h, h.carrierA, "after the restart")
+	hangsUpLate(t, h, line)
+	h.advance(2 * time.Second)
+	if wantDials(t, h, "1 2"); h.a1.Calls() != 1 {
+		t.Fatalf("the caller was cut off: %+v", h.call("c1"))
+	}
+	h.carrierB.Answer()
+	h.settle()
+	wantTalk(t, h, h.carrierB, "after the hang-up")
+	h.overAndClean()
+}
+
+// The caller was up before, the line answered while no server ran, and the next one connects
+// them. That talk is not saved either, and the emergency service hangs up during a second
+// restart: the mark on the caller says that they were connected, and nobody is dialled.
+func TestATakeoverThatConnectsMarksTheCaller(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	h.carrierA.SetNumber("112", rings)
+	h.carrierB.SetNumber("112", answers)
+	dialsUp(t, h, true)
+	rang := snapshots(h)
+	h.restart(func() { h.carrierA.Answer() })
+	h.advance(2 * time.Second)
+	wantTalk(t, h, h.carrierA, "after the first restart")
+	h.restart(func() {
+		putSnapshots(h, rang)
+		h.carrierA.HangUp()
+	})
+	h.advance(2*emergencyPairWait + 5*time.Second)
+	if wantDials(t, h, "1"); h.a1.Calls() != 0 {
+		t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+	}
+	h.assertClean()
+}
