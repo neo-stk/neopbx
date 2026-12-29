@@ -698,7 +698,7 @@ test.describe('on a desktop', () => {
 		await expect(field).toHaveValue('');
 		// Enter means the same with the focus elsewhere: a name opens, it does not call
 		await field.fill('jonas');
-		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
+		await page.locator('.np-split .side').click({ position: { x: 500, y: 700 } });
 		await expect(field).not.toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('heading', { level: 2, name: 'Jonas Weber' })).toBeVisible();

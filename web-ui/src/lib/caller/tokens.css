@@ -176,6 +176,13 @@
 	--np-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
 }
 
+/* The console's high contrast (a11y.css) sets ink and background; the buttons and the call bar follow them */
+:root[data-a11y-more-contrast='true']:where(:has(.np-app, .np-mini-root)) {
+	--np-face: color-mix(in srgb, var(--np-ink) 18%, var(--np-bg));
+	--np-face-hover: color-mix(in srgb, var(--np-ink) 30%, var(--np-bg));
+	--np-tint: var(--np-bg);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root:where(:has(.np-app, .np-mini-root)) {
 		--np-motion-digit: 0ms;
@@ -226,4 +233,44 @@
 
 [dir='rtl'] .np-app {
 	--np-start: right;
+}
+
+/*
+ * A contrast theme of the system takes every fill away: what the fills say
+ * (the open entry, a pressed key, a switch that is on, the level, the marks
+ * of presence) is drawn with the system's own colours, and the round
+ * buttons get an edge.
+ */
+@media (forced-colors: active) {
+	.np-app :is([aria-current='true'], [aria-current='page'], [aria-pressed='true']) {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+	.np-app
+		:is(.np-control .face, .np-pill, .np-transfer, .np-row-place .act, .np-callbar .end, .np-call-button) {
+		border: 1px solid ButtonText;
+	}
+	.np-app .switch::before,
+	.np-app .meter i {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
+	.np-app [aria-checked='true'] > .switch {
+		background: Highlight;
+		forced-color-adjust: none;
+	}
+	.np-app [aria-checked='true'] > .switch::before {
+		background: HighlightText;
+	}
+	.np-app .meter {
+		border: 1px solid CanvasText;
+	}
+	.np-app .pm {
+		border: 1.5px solid CanvasText;
+	}
+	.np-app .pm:is(.available, .busy),
+	.np-app .pm.dnd::after {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
 }

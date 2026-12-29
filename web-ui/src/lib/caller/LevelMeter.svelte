@@ -104,7 +104,7 @@
 		max-width: 45%;
 		height: 6px;
 		border-radius: 3px;
-		background: var(--np-line-strong);
+		background: var(--np-face-hover);
 	}
 	.meter i {
 		display: block;
