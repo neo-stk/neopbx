@@ -3,6 +3,8 @@ package fax
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -299,16 +301,47 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	// old server still running while the update migrates) leave new
 	// numbers off: only a new server lets them listen (decision P104).
 	s.DetectNewNumbers = DetectOff
-	saved := s
-	err = json.Unmarshal([]byte(raw), &saved)
-	saved.MaxRateBPS = heldRate(saved.MaxRateBPS)
-	if err == nil && saved.Check() == nil {
-		if saved.ForwardDomainList == nil {
-			saved.ForwardDomainList = []string{}
-		}
+	base := s
+	if saved, ok := s.with([]byte(raw)); ok {
 		return saved, nil
 	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal([]byte(raw), &fields) != nil {
+		return s, nil
+	}
+	// One field may need another (ForwardDomains its list): again until none
+	// more fits
+	good, names := map[string]json.RawMessage{}, slices.Sorted(maps.Keys(fields))
+	for more := true; more; {
+		more = false
+		for _, name := range names {
+			if _, ok := good[name]; ok {
+				continue
+			}
+			good[name] = fields[name]
+			b, err := json.Marshal(good)
+			if err != nil {
+				return s, err
+			}
+			if next, ok := base.with(b); ok {
+				s, more = next, true
+			} else {
+				delete(good, name)
+			}
+		}
+	}
 	return s, nil
+}
+
+// with returns the settings with the saved fields of raw over them, and
+// whether they are good.
+func (s Settings) with(raw []byte) (Settings, bool) {
+	err := json.Unmarshal(raw, &s)
+	s.MaxRateBPS = heldRate(s.MaxRateBPS)
+	if s.ForwardDomainList == nil {
+		s.ForwardDomainList = []string{}
+	}
+	return s, err == nil && s.Check() == nil
 }
 
 // SaveSettings stores checked settings on q.
