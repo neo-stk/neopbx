@@ -62,6 +62,22 @@ class _Daemon extends DBusObject {
       unawaited(emitSignal('org.freedesktop.Notifications', signal, values));
 }
 
+class _LockedSystem extends Fake implements SystemMessages {
+  bool isLocked = true;
+  int asked = 0;
+
+  @override
+  Future<bool> locked() async {
+    asked++;
+    return isLocked;
+  }
+
+  @override
+  Stream<({String systemId, String conversationId, String? activation})> get clicks => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
+}
+
 class _Links implements DesktopLinks {
   final incoming = StreamController<String>.broadcast();
   @override
@@ -86,7 +102,10 @@ class _Screen extends ScreenLock {
   @override
   Future<bool> locked() async => _until != null;
   @override
-  Future<void> unlocked() async => _until?.future;
+  Future<bool> unlocked(bool Function() wanted) async {
+    await _until?.future;
+    return wanted();
+  }
 }
 
 ChatLocalNotification _message(String conversationId, String body, {String title = 'Jonas Weber', bool hide = false}) =>
@@ -219,6 +238,46 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final notifier = DesktopChatNotifier(RunnerSystemMessages(), bringForward: (_) async {});
     expect((await notifier.actions.first).conversationId, '4');
+  });
+
+  testWidgets('it asks about the lock once for all who wait, and no longer than they do', (tester) async {
+    final system = _LockedSystem();
+    final notifier = DesktopChatNotifier(system, bringForward: (_) async {});
+    var first = true;
+    final answers = <bool>[];
+    unawaited(notifier.unlocked(() => first).then(answers.add));
+    unawaited(notifier.unlocked(() => true).then(answers.add));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(system.asked, 4);
+    expect(answers, isEmpty);
+    first = false;
+    await tester.pump(const Duration(seconds: 2));
+    expect(answers, [false]);
+    system.isLocked = false;
+    await tester.pump(const Duration(seconds: 2));
+    expect(answers, [false, true]);
+
+    system
+      ..isLocked = true
+      ..asked = 0;
+    var last = true;
+    unawaited(notifier.unlocked(() => last).then(answers.add));
+    await tester.pump();
+    last = false;
+    await tester.pump(const Duration(minutes: 1));
+    expect(system.asked, 1, reason: 'nobody waits any longer');
+    expect(answers, [false, true, false]);
+    unawaited(notifier.dispose());
+    await tester.pump();
+  });
+
+  test('only the whole key fits', () {
+    expect(isMessageLinkKey('0123', '0123'), isTrue);
+    for (final other in ['', '012', '0124', '1123', '01234']) {
+      expect(isMessageLinkKey(other, '0123'), isFalse, reason: other);
+    }
   });
 
   group('in the app', () {

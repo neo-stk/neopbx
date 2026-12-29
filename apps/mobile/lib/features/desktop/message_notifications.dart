@@ -47,8 +47,9 @@ class ScreenLock {
 
   Future<bool> locked() async => false;
 
-  /// Ends once the screen is not locked.
-  Future<void> unlocked() async {}
+  /// Ends with true once the screen is not locked, and with false once [wanted] says that
+  /// nobody needs to know any longer.
+  Future<bool> unlocked(bool Function() wanted) async => true;
 }
 
 /// [ChatLocalNotifier] on a computer: which words the notification has, and what a
@@ -75,11 +76,33 @@ class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
   @override
   Future<bool> locked() => _system.locked();
 
-  /// No system tells all desktops' lockers alike, so it asks, and only while somebody waits.
+  final _waiting = <({bool Function() wanted, Completer<bool> answer})>[];
+
+  /// No system tells all desktops' lockers alike, so it asks every two seconds: once for
+  /// everybody who waits, and only while somebody does.
   @override
-  Future<void> unlocked() async {
-    while (!_actions.isClosed && await locked()) {
+  Future<bool> unlocked(bool Function() wanted) {
+    final answer = Completer<bool>();
+    _waiting.add((wanted: wanted, answer: answer));
+    if (_waiting.length == 1) unawaited(_awaitUnlock());
+    return answer.future;
+  }
+
+  Future<void> _awaitUnlock() async {
+    while (true) {
+      _waiting.removeWhere((w) {
+        final over = _actions.isClosed || !w.wanted();
+        if (over) w.answer.complete(false);
+        return over;
+      });
+      if (_waiting.isEmpty) return;
+      if (!await locked()) break;
       await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    final free = [..._waiting];
+    _waiting.clear();
+    for (final w in free) {
+      w.answer.complete(true);
     }
   }
 
@@ -432,6 +455,16 @@ final messageLinkKeyProvider = FutureProvider<String>((ref) async {
   await preferences.setString(name, key);
   return key;
 });
+
+/// Whether a link carries [key], without telling by the time it takes how much of it fits.
+bool isMessageLinkKey(String given, String key) {
+  if (given.length != key.length) return false;
+  var differs = 0;
+  for (var i = 0; i < key.length; i++) {
+    differs |= given.codeUnitAt(i) ^ key.codeUnitAt(i);
+  }
+  return differs == 0;
+}
 
 final screenLockProvider = Provider<ScreenLock>(
   (ref) => isDesktopPlatform ? ref.watch(desktopChatNotifierProvider) : const ScreenLock(),

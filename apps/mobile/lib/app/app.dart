@@ -91,7 +91,7 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
         // Elsewhere a click comes without a link, and one the app did not make opens nothing. The runner
         // leaves it to this to bring the window forward
         if (defaultTargetPlatform != TargetPlatform.windows) return;
-        if (key != await ref.read(messageLinkKeyProvider.future)) return;
+        if (!isMessageLinkKey(key, await ref.read(messageLinkKeyProvider.future))) return;
         final systems = await ref.read(phoneSystemsProvider.future);
         if (!mounted || !(systems.byId(systemId)?.signedIn ?? false)) return;
         await ref.read(desktopWindowProvider).show();
