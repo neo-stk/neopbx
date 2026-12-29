@@ -3871,6 +3871,39 @@ void main() {
       });
     });
 
+    test('a computer at another address takes its call along, at the same one '
+        'nothing happens (#3344)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+        );
+        void at(String address) {
+          h.connectivity.setStatus(
+              NetworkStatus.online(NetworkType.other, address: address));
+          async.flushMicrotasks();
+        }
+
+        at('192.0.2.10');
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.flushMicrotasks();
+        final connects = h.server.connectCount;
+        at('192.0.2.10');
+        expect(h.server.connectCount, connects);
+        expect(h.server.clientReInvites, isEmpty);
+
+        at('203.0.113.4');
+        expect(h.server.connectCount, connects + 1);
+        expect(h.server.clientReInvites.single.iceUfrag, 'ufrag2');
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     for (final answering in [false, true]) {
       test(
           'another switch while the first one ${answering ? 'waits for its answer' : 'looks for addresses'} '
