@@ -137,7 +137,7 @@ mobile number of their forwarding settings:
   in `GET /api/me/calls` by that id, so a withheld number or two calls from the same number show
   as the right calls; without the header it falls back to the caller's number.
 - **A call that may be the emergency service calling back**: the INVITE to a device of the person who called
-  for help carries `X-NeoPBX-Callback`. At a blocked address a device rings for such a call alone
+  for help in the hour before carries `X-NeoPBX-Callback`. At a blocked address a device rings for such a call alone
   ([security.md](security.md#emergency-calls-from-a-blocked-address)). `stays` says that the device placed the
   emergency call: the web caller leaves the call up as the person signs out, also where it cannot read
   `GET /api/me/calls`. Any other device gets `rings`.

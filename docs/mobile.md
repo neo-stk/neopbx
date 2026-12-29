@@ -1959,6 +1959,10 @@ instead of `no_extension`, to the sign-in that called and to nobody else, and
 `POST /api/me/calls/{id}/answer` takes its id. An app that has a device at a new extension by then
 answers with that one. No other notice uses the kept registration, and it ends with the sign-in.
 
+At a blocked address the app reads and answers a call back like this too, and no other call
+([security.md](security.md#emergency-calls-from-a-blocked-address)). A decline doesn't reach the server from
+there: the phone stops ringing, the person's other devices ring on.
+
 ### Off the screen
 
 Android freezes an app soon after it leaves the screen, and iOS suspends it. A frozen app keeps its
