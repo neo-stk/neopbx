@@ -106471,6 +106471,35 @@
           "offer_call_after_seconds": {
             "type": "integer",
             "description": "How many seconds the visitor's first message waits for an agent before the widget offers a call: the widget's offer_call_after_seconds while a call can be made now (call_online), else 0 for no offer."
+          },
+          "theme": {
+            "$ref": "#/components/schemas/WidgetTheme",
+            "description": "Optional active theme package defaults for this widget's department. Omitted when the built-in NeoPBX theme is in use."
+          }
+        }
+      },
+      "WidgetTheme": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Validated theme package colour and corner radius defaults applied by the live-chat widget.",
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "surface_light": {
+            "type": "string"
+          },
+          "surface_dark": {
+            "type": "string"
+          },
+          "text_light": {
+            "type": "string"
+          },
+          "text_dark": {
+            "type": "string"
+          },
+          "radius": {
+            "type": "string"
           }
         }
       },

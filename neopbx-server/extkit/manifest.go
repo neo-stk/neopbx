@@ -805,6 +805,19 @@ func (m MailTokens) validate(label string) error {
 			return fmt.Errorf("%s.%s must be #rrggbb", label, f.name)
 		}
 	}
+	for _, pair := range []struct {
+		fgName, fg, bgName, bg string
+	}{
+		{"ink", m.Ink, "page_bg", m.PageBg},
+		{"muted", m.Muted, "page_bg", m.PageBg},
+		{"button_text", m.ButtonText, "accent", m.Accent},
+	} {
+		if pair.fg != "" && pair.bg != "" {
+			if r, ok := branding.ContrastRatio(pair.fg, pair.bg); !ok || r < 4.5 {
+				return fmt.Errorf("%s.%s on %s.%s contrast %.2f:1 is below 4.5:1", label, pair.fgName, label, pair.bgName, r)
+			}
+		}
+	}
 	if m.Font != "" && (len(m.Font) > 160 || !reSafeFont.MatchString(m.Font)) {
 		return fmt.Errorf("%s.font has unsupported characters", label)
 	}
@@ -820,6 +833,18 @@ func (w WidgetTokens) validate() error {
 	} {
 		if f.val != "" && !branding.IsHexColor(strings.ToLower(strings.TrimSpace(f.val))) {
 			return fmt.Errorf("widget.%s must be #rrggbb", f.name)
+		}
+	}
+	for _, pair := range []struct {
+		fgName, fg, bgName, bg string
+	}{
+		{"text_light", w.TextLight, "surface_light", w.SurfaceLight},
+		{"text_dark", w.TextDark, "surface_dark", w.SurfaceDark},
+	} {
+		if pair.fg != "" && pair.bg != "" {
+			if r, ok := branding.ContrastRatio(pair.fg, pair.bg); !ok || r < 4.5 {
+				return fmt.Errorf("widget.%s on widget.%s contrast %.2f:1 is below 4.5:1", pair.fgName, pair.bgName, r)
+			}
 		}
 	}
 	return validateRadius("widget.radius", w.Radius)

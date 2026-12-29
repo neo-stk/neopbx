@@ -165,10 +165,41 @@
         "box_radius": "6px"
       }
     },
+    "mail": {
+      "light": {
+        "page_bg": "#ffffff",
+        "ink": "#171c20",
+        "muted": "#46525c",
+        "rule": "#d8dfe5",
+        "accent": "#006a9c",
+        "button_text": "#ffffff",
+        "font": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+        "radius": "4px"
+      },
+      "dark": {
+        "page_bg": "#181d21",
+        "ink": "#e8edf1",
+        "muted": "#a2b0bb",
+        "rule": "#303840",
+        "accent": "#38bdf8",
+        "button_text": "#0f172a",
+        "font": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+        "radius": "4px"
+      }
+    },
+    "widget": {
+      "accent": "#006a9c",
+      "surface_light": "#ffffff",
+      "surface_dark": "#181d21",
+      "text_light": "#171c20",
+      "text_dark": "#e8edf1",
+      "radius": "4px"
+    },
     "assets": {
       "logo": "assets/logo-light.svg",
       "logo_dark": "assets/logo-dark.svg",
-      "favicon": "assets/favicon.svg"
+      "favicon": "assets/favicon.svg",
+      "mail_logo": "assets/mail-logo.png"
     },
     "custom_css": "styles/theme.css"
   }

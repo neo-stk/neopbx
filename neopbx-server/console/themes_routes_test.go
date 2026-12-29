@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
@@ -985,6 +986,7 @@ func TestThemeStoreStoresRawCSSAndReSanitizesOnLoad(t *testing.T) {
 	})
 }
 
+<<<<<<< HEAD
 func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServerWith(t, db, nil, func(o *Options) {
@@ -1108,6 +1110,77 @@ func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
 		servedIdx = makeDirEnv("org.neopbx.theme.spoofed", hex.EncodeToString(reservedSignedHash[:]))
 		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.spoofed"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
 			t.Fatalf("directory third-party org.neopbx.*: %d %s", a.status, a.raw)
+=======
+func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		t.Cleanup(func() { brandmail.SetProvider(nil) })
+		lc := newLiveChat(t, db)
+		owner := lc.owner
+		owner.stepUp(ownerPassword)
+
+		dept1 := defaultDepartment(t, owner)
+		dept2 := owner.do("POST", "/api/departments", map[string]any{"name": "Sales"}).want(t, 201, "dept2").data()["id"].(string)
+		_, key1 := lc.widget(t, map[string]any{"name": "Support Chat", "department_id": dept1})
+		_, key2 := lc.widget(t, map[string]any{"name": "Sales Chat", "department_id": dept2})
+		visitor := lc.visitor("192.0.2.61")
+
+		// Built-in theme keeps NeoPBX email defaults and omits widget theme.
+		_, defHTML, err := brandmail.Render(brandmail.Content{Heading: "Hi", Button: "Open", URL: "https://pbx.example/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(defHTML, "#1b62cf") || strings.Contains(defHTML, "ZgotmplZ") {
+			t.Fatalf("unexpected default email HTML")
+		}
+		defCfg := visitor.plain("GET", "/widget/v1/w/"+key1+"/config", nil).want(t, 200, "default widget config").data()
+		if _, has := defCfg["theme"]; has {
+			t.Fatalf("expected theme omitted on built-in theme, got %+v", defCfg["theme"])
+		}
+
+		// Department override applies only to widgets in that department.
+		themesList := owner.do("GET", "/api/themes", nil).want(t, 200, "list themes").items()
+		demoID := themesList[0].(map[string]any)["id"].(string)
+		owner.do("PUT", "/api/departments/"+dept1+"/theme", map[string]any{"theme_package_id": demoID}).want(t, 200, "dept1 override")
+
+		w1Dept := visitor.plain("GET", "/widget/v1/w/"+key1+"/config", nil).want(t, 200, "dept1 widget config").data()
+		w2Dept := visitor.plain("GET", "/widget/v1/w/"+key2+"/config", nil).want(t, 200, "dept2 widget config").data()
+		th1, ok := w1Dept["theme"].(map[string]any)
+		if !ok || th1["accent"] != "#006a9c" || th1["surface_dark"] != "#181d21" {
+			t.Fatalf("expected Slate Cyan theme on dept1 widget, got %+v", w1Dept["theme"])
+		}
+		if _, has := w2Dept["theme"]; has {
+			t.Fatalf("expected dept2 widget to keep default theme, got %+v", w2Dept["theme"])
+		}
+
+		// Server-wide activation applies to outgoing email, its inline logo, and all widgets.
+		owner.do("POST", "/api/themes/"+demoID+"/activate", nil).want(t, 200, "activate")
+		_, pkgHTML, err := brandmail.Render(brandmail.Content{Heading: "Hi", Button: "Open", URL: "https://pbx.example/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"#006a9c", "#38bdf8", "#181d21"} {
+			if !strings.Contains(pkgHTML, want) {
+				t.Fatalf("expected %s in themed email HTML", want)
+			}
+		}
+		logo := brandmail.CurrentLogo()
+		if logo.ContentID != brandmail.LogoCID || bytes.Equal(logo.Data, brandmail.Logo().Data) {
+			t.Fatalf("expected active theme mail logo PNG instead of default NeoPBX logo")
+		}
+		w2Active := visitor.plain("GET", "/widget/v1/w/"+key2+"/config", nil).want(t, 200, "dept2 active widget config").data()
+		if th2, ok := w2Active["theme"].(map[string]any); !ok || th2["accent"] != "#006a9c" {
+			t.Fatalf("expected Slate Cyan theme on dept2 widget after activation, got %+v", w2Active["theme"])
+		}
+
+		// Reset restores built-in email defaults and omits widget theme again.
+		owner.do("POST", "/api/themes/reset", nil).want(t, 200, "reset")
+		_, resetHTML, err := brandmail.Render(brandmail.Content{Heading: "Hi", Button: "Open", URL: "https://pbx.example/"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(resetHTML, "#1b62cf") {
+			t.Fatalf("expected default email colour restored after reset")
+>>>>>>> 044022ea53 (feat: apply theme packages to outgoing emails and live-chat widgets)
 		}
 	})
 }

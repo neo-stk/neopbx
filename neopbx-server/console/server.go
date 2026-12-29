@@ -366,7 +366,7 @@ func New(o Options) (*Server, error) {
 				tr = &mail.Sink{Dir: cfg.MailSinkDir}
 			}
 			mailer = mail.New(mail.Options{Store: o.Store, Sealer: auth.Sealer(), Transport: tr,
-				Inline: []mail.Inline{brandmail.Logo()}, Now: o.Now})
+				InlineFunc: func() []mail.Inline { return []mail.Inline{brandmail.CurrentLogo()} }, Now: o.Now})
 			mailer.Housekeeping(house)
 			o.Jobs.Add("mail", mailer.Run)
 		}

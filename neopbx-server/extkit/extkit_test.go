@@ -410,6 +410,43 @@ func TestFetchPackageBlocksPrivateAddresses(t *testing.T) {
 	}
 }
 
+func TestMailAndWidgetTokenContrastRejected(t *testing.T) {
+	badMail := []MailTokens{
+		{PageBg: "#ffffff", Ink: "#cccccc"},
+		{PageBg: "#ffffff", Muted: "#d0d0d0"},
+		{Accent: "#ffeb3b", ButtonText: "#ffffff"},
+	}
+	for i, mt := range badMail {
+		if err := mt.validate("mail.light"); err == nil {
+			t.Errorf("mail case %d: expected contrast error", i)
+		}
+	}
+	okMail := MailTokens{
+		PageBg: "#ffffff", Ink: "#171c20", Muted: "#46525c", Rule: "#d8dfe5",
+		Accent: "#006a9c", ButtonText: "#ffffff", Font: "'IBM Plex Sans', sans-serif", Radius: "4px",
+	}
+	if err := okMail.validate("mail.light"); err != nil {
+		t.Fatalf("valid mail tokens rejected: %v", err)
+	}
+
+	badWidget := []WidgetTokens{
+		{SurfaceLight: "#ffffff", TextLight: "#c8c8c8"},
+		{SurfaceDark: "#181d21", TextDark: "#2d353d"},
+	}
+	for i, wt := range badWidget {
+		if err := wt.validate(); err == nil {
+			t.Errorf("widget case %d: expected contrast error", i)
+		}
+	}
+	okWidget := WidgetTokens{
+		Accent: "#006a9c", SurfaceLight: "#ffffff", SurfaceDark: "#181d21",
+		TextLight: "#171c20", TextDark: "#e8edf1", Radius: "4px",
+	}
+	if err := okWidget.validate(); err != nil {
+		t.Fatalf("valid widget tokens rejected: %v", err)
+	}
+}
+
 func tamperZipEntry(t *testing.T, raw []byte, name string, data []byte) []byte {
 	t.Helper()
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))

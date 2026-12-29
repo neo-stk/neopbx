@@ -136,7 +136,9 @@ type Options struct {
 	GrantTTL time.Duration
 	// EndPage is how many chats EndUnanswered reads at once; 0 is 500.
 	EndPage int
-	Now     func() time.Time
+	// Theme resolves optional active theme defaults for a widget's department.
+	Theme func(departmentID int64) *WidgetTheme
+	Now   func() time.Time
 }
 
 // Service runs the widgets' public side and keeps what the agents see of
@@ -146,6 +148,7 @@ type Service struct {
 	limits *counters
 
 	mu      sync.Mutex
+	themeFn func(departmentID int64) *WidgetTheme
 	waiters map[int64][]chan struct{}
 	// staffed keeps Inbox.Staffed's answers for staffedTTL per widget
 	// and destination, so the public config does not ask the chat on
@@ -231,6 +234,26 @@ func (s *Service) SetCallsReady(f func() bool) { s.o.CallsReady = f }
 
 // SetChanged sets what the service calls when the guest endpoints change.
 func (s *Service) SetChanged(f func()) { s.o.Changed = f }
+
+// SetTheme sets the function resolving optional active theme defaults per department.
+func (s *Service) SetTheme(f func(departmentID int64) *WidgetTheme) {
+	s.mu.Lock()
+	s.themeFn = f
+	s.mu.Unlock()
+}
+
+func (s *Service) resolveTheme(deptID int64) *WidgetTheme {
+	s.mu.Lock()
+	fn := s.themeFn
+	if fn == nil {
+		fn = s.o.Theme
+	}
+	s.mu.Unlock()
+	if fn == nil {
+		return nil
+	}
+	return fn(deptID)
+}
 
 // DB is the store.
 func (s *Service) DB() *store.DB { return s.o.DB }
@@ -580,6 +603,19 @@ type PublicConfig struct {
 	// for an agent before the widget offers a call (#516): the widget's
 	// setting while it offers calls now (CallOnline), else 0, no offer.
 	OfferCallAfterSeconds int `json:"offer_call_after_seconds"`
+	// Theme carries optional active theme package defaults for this widget's
+	// department. Omitted when the built-in NeoPBX theme is in use.
+	Theme *WidgetTheme `json:"theme,omitempty"`
+}
+
+// WidgetTheme holds validated theme package overrides for the live-chat widget.
+type WidgetTheme struct {
+	Accent       string `json:"accent,omitempty"`
+	SurfaceLight string `json:"surface_light,omitempty"`
+	SurfaceDark  string `json:"surface_dark,omitempty"`
+	TextLight    string `json:"text_light,omitempty"`
+	TextDark     string `json:"text_dark,omitempty"`
+	Radius       string `json:"radius,omitempty"`
 }
 
 // PublicFiles are the files a visitor may attach, for the widget's file
@@ -614,11 +650,12 @@ func (s *Service) Config(ctx context.Context, w Widget, addr, lang string) Publi
 	if calls {
 		offer = w.OfferCallAfterSeconds
 	}
+	deptID, _ := ParseID(w.DepartmentID)
 	return PublicConfig{
 		Name: w.Name, Language: lang, Online: s.Online(ctx, w) && !s.dayFull(w, addr), Busy: s.Full(ctx, w), CallOnline: calls, Texts: w.TextsFor(lang),
 		Look: look, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
 		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes, Files: s.publicFiles(ctx, w),
-		OfferCallAfterSeconds: offer,
+		OfferCallAfterSeconds: offer, Theme: s.resolveTheme(deptID),
 	}
 }
 
