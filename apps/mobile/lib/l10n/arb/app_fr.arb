@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Disponible dès que l'appel est rétabli",
   "callKeyOffTwoCalls": "Disponible avec un seul appel : réunissez ou terminez l'autre d'abord",
   "callKeyOffUntilAnswered": "Disponible dès que l'appel est décroché",
+  "callKeyUnconfirmed": "Votre saisie sur le clavier n’a peut-être pas été reçue.",
   "callMicChanged": "Micro changé pour {name}",
   "callMicChangedUnnamed": "Micro changé pour celui par défaut de l'ordinateur",
   "callMicMissing": "Votre micro est coupé : votre interlocuteur ne vous entend pas.",

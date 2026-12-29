@@ -293,6 +293,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Działa po odebraniu połączenia';
 
   @override
+  String get callKeyUnconfirmed => 'Sygnał z klawiatury mógł nie dotrzeć do odbiorcy.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofon zmieniony na $name';
   }

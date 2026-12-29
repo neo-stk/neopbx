@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Werkt weer zodra het gesprek terug is",
   "callKeyOffTwoCalls": "Werkt met één gesprek: voeg het andere eerst samen of beëindig het",
   "callKeyOffUntilAnswered": "Werkt zodra het gesprek is aangenomen",
+  "callKeyUnconfirmed": "Je toetsinvoer is mogelijk niet aangekomen.",
   "callMicChanged": "Microfoon gewijzigd naar {name}",
   "callMicChangedUnnamed": "Microfoon gewijzigd naar de standaard van de computer",
   "callMicMissing": "Je microfoon staat uit: de andere kant hoort je niet.",

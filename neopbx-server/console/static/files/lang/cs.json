@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Bude fungovat, až se hovor obnoví",
       "key_off_two_calls": "Funguje s jedním hovorem: nejprve druhý spojte nebo ukončete",
       "key_off_until_answered": "Funguje, jakmile je hovor přijat",
+      "key_unconfirmed": "Zadání z číselníku se možná nepřeneslo.",
       "mic_changed": "Mikrofon změněn na {name}",
       "mic_changed_unnamed": "Mikrofon změněn na výchozí mikrofon počítače",
       "mic_missing": "Mikrofon je vypnutý: druhá strana vás neslyší.",

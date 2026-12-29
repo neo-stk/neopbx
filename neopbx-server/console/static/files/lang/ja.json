@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "通話が復帰すると再び使えます",
       "key_off_two_calls": "通話が1件のときに使えます。先にもう一方を統合するか終了してください",
       "key_off_until_answered": "通話がつながると使えます",
+      "key_unconfirmed": "キーパッドでの入力が相手に届いていない可能性があります。",
       "mic_changed": "マイクを {name} に切り替えました",
       "mic_changed_unnamed": "マイクをコンピューターの既定に切り替えました",
       "mic_missing": "マイクがオフです。相手にはあなたの声が聞こえません。",

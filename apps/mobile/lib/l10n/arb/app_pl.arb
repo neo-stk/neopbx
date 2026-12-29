@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Zadziała ponownie po przywróceniu połączenia",
   "callKeyOffTwoCalls": "Działa przy jednym połączeniu: najpierw połącz lub zakończ drugie",
   "callKeyOffUntilAnswered": "Działa po odebraniu połączenia",
+  "callKeyUnconfirmed": "Sygnał z klawiatury mógł nie dotrzeć do odbiorcy.",
   "callMicChanged": "Mikrofon zmieniony na {name}",
   "callMicChangedUnnamed": "Mikrofon zmieniony na domyślny mikrofon komputera",
   "callMicMissing": "Mikrofon jest wyłączony: druga strona cię nie słyszy.",

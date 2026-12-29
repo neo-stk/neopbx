@@ -256,6 +256,7 @@ class _FakeSipSession implements ce.SipCallSession {
   // socket is down (#2324)
   Object? answerError;
   Object? reInviteError;
+  Object? dtmfError;
 
   /// The server never answers a re-INVITE.
   bool ignoresReInvites = false;
@@ -284,6 +285,7 @@ class _FakeSipSession implements ce.SipCallSession {
   @override
   Future<void> sendDtmfInfo(String tone, {int durationMs = 100}) async {
     sentDtmfInfo.add(tone);
+    if (dtmfError != null) throw dtmfError!;
   }
 
   @override
@@ -1784,6 +1786,31 @@ void main() {
       expect(service.current, isNull, reason: 'the call still shows: ${service.current?.phase}');
       expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
+
+    for (final phone in [false, true]) {
+      test(
+        'a failed muted key on the ${phone ? 'phone' : 'app'} keypad gives a warning without repeating it',
+        () async {
+          await sync([_system('fernhill')]);
+          final incoming = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          service.setMuted(true);
+          await _pumpMicrotasks();
+          if (phone) {
+            incoming.dtmfError = const ce.SipTransactionException('Socket closed', connectionLost: true);
+            telecom.simulateSystemDtmf(telecom.activeCalls.single.callId, '5');
+          } else {
+            incoming.dtmfError = const ce.SipTransactionException('INFO rejected', statusCode: 405);
+            service.sendTone('5');
+          }
+          await _pumpMicrotasks();
+          expect(incoming.sentDtmfInfo, ['5']);
+          expect(notices.map((x) => x.kind), [CallNoticeKind.keyUnconfirmed]);
+        },
+      );
+    }
 
     test('a resume that could not reach the server stays on hold and says it did not go through', () async {
       await sync([_system('fernhill')]);

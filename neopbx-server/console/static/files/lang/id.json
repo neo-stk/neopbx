@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Berfungsi lagi setelah panggilan tersambung kembali",
       "key_off_two_calls": "Berfungsi dengan satu panggilan: gabungkan atau akhiri yang lain dulu",
       "key_off_until_answered": "Berfungsi setelah panggilan dijawab",
+      "key_unconfirmed": "Tombol yang Anda tekan mungkin tidak diterima oleh pihak lain.",
       "mic_changed": "Mikrofon diganti ke {name}",
       "mic_changed_unnamed": "Mikrofon diganti ke bawaan komputer",
       "mic_missing": "Mikrofon Anda mati: pihak lain tidak dapat mendengar Anda.",

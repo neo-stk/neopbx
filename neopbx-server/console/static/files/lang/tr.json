@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Arama geri gelince yeniden çalışır",
       "key_off_two_calls": "Tek aramayla çalışır: önce diğerini birleştir veya sonlandır",
       "key_off_until_answered": "Arama yanıtlanınca çalışır",
+      "key_unconfirmed": "Tuşlama karşı tarafa ulaşmamış olabilir.",
       "mic_changed": "Mikrofon {name} olarak değişti",
       "mic_changed_unnamed": "Mikrofon bilgisayarın varsayılanına değişti",
       "mic_missing": "Mikrofonun kapalı: karşı taraf seni duyamıyor.",

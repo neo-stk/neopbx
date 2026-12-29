@@ -292,6 +292,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Працює, щойно на виклик відповіли';
 
   @override
+  String get callKeyUnconfirmed => 'Сигнал натискання клавіші міг не дійти до співрозмовника.';
+
+  @override
   String callMicChanged(String name) {
     return 'Мікрофон змінено на $name';
   }

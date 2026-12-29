@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Works again once the call is back",
       "key_off_two_calls": "Works with one call: join or end the other first",
       "key_off_until_answered": "Works once the call is answered",
+      "key_unconfirmed": "Your keypad entry may not have gone through.",
       "mic_changed": "Microphone changed to {name}",
       "mic_changed_unnamed": "Microphone changed to the computer's default",
       "mic_missing": "Your microphone is off: the other side can't hear you.",

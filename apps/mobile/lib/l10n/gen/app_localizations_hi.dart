@@ -290,6 +290,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'कॉल उठाए जाने पर काम करता है';
 
   @override
+  String get callKeyUnconfirmed => 'हो सकता है कि कीपैड पर दर्ज की गई जानकारी दूसरे छोर तक न पहुँची हो।';
+
+  @override
   String callMicChanged(String name) {
     return 'माइक्रोफ़ोन बदलकर $name किया गया';
   }

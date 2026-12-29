@@ -293,6 +293,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Funcționează după ce apelul este preluat';
 
   @override
+  String get callKeyUnconfirmed => 'Este posibil ca ce ai tastat să nu fi ajuns la destinatar.';
+
+  @override
   String callMicChanged(String name) {
     return 'Microfon schimbat la $name';
   }

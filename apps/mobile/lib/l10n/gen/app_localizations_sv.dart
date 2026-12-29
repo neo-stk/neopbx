@@ -290,6 +290,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Fungerar när samtalet har besvarats';
 
   @override
+  String get callKeyUnconfirmed => 'Din knapptryckning kanske inte nådde fram.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofonen bytt till $name';
   }

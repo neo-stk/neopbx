@@ -292,6 +292,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Toimii, kun puheluun on vastattu';
 
   @override
+  String get callKeyUnconfirmed => 'Näppäinpainallus ei ehkä välittynyt perille.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofoni vaihdettu: $name';
   }

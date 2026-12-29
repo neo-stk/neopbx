@@ -288,6 +288,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'ใช้ได้เมื่อรับสายแล้ว';
 
   @override
+  String get callKeyUnconfirmed => 'ปลายทางอาจไม่ได้รับข้อมูลที่คุณกดบนแป้นหมายเลข';
+
+  @override
   String callMicChanged(String name) {
     return 'เปลี่ยนไมโครโฟนเป็น $name แล้ว';
   }

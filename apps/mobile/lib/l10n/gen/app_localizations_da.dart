@@ -290,6 +290,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Virker, når opkaldet er besvaret';
 
   @override
+  String get callKeyUnconfirmed => 'Dit tastetryk er muligvis ikke nået frem.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofonen er skiftet til $name';
   }

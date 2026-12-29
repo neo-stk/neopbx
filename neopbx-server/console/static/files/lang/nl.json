@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Werkt weer zodra het gesprek terug is",
       "key_off_two_calls": "Werkt met één gesprek: voeg het andere eerst samen of beëindig het",
       "key_off_until_answered": "Werkt zodra het gesprek is aangenomen",
+      "key_unconfirmed": "Je toetsinvoer is mogelijk niet aangekomen.",
       "mic_changed": "Microfoon gewijzigd naar {name}",
       "mic_changed_unnamed": "Microfoon gewijzigd naar de standaard van de computer",
       "mic_missing": "Je microfoon staat uit: de andere kant hoort je niet.",

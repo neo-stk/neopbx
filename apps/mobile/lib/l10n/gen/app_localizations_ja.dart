@@ -285,6 +285,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callKeyOffUntilAnswered => '通話がつながると使えます';
 
   @override
+  String get callKeyUnconfirmed => 'キーパッドでの入力が相手に届いていない可能性があります。';
+
+  @override
   String callMicChanged(String name) {
     return 'マイクを $name に切り替えました';
   }

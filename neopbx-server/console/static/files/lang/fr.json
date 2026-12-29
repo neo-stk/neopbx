@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Disponible dès que l'appel est rétabli",
       "key_off_two_calls": "Disponible avec un seul appel : réunissez ou terminez l'autre d'abord",
       "key_off_until_answered": "Disponible dès que l'appel est décroché",
+      "key_unconfirmed": "Votre saisie sur le clavier n’a peut-être pas été reçue.",
       "mic_changed": "Micro changé pour {name}",
       "mic_changed_unnamed": "Micro changé pour celui par défaut de l'ordinateur",
       "mic_missing": "Votre micro est coupé : votre interlocuteur ne vous entend pas.",

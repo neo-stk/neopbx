@@ -289,6 +289,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Funguje, jakmile je hovor přijat';
 
   @override
+  String get callKeyUnconfirmed => 'Zadání z číselníku se možná nepřeneslo.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofon změněn na $name';
   }
