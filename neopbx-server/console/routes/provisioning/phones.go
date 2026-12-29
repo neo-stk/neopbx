@@ -645,7 +645,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			name = m.Name
 		}
 		if newDevice, err = h.makeDevice(r, ext, name); err != nil {
-			routeutil.Internal(w, r, "new device", err)
+			engineError(w, r, "new device", err)
 			return
 		}
 		ph.DeviceID, ph.DepartmentID = strconv.FormatInt(newDevice, 10), ext.DepartmentID
