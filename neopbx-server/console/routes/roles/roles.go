@@ -271,6 +271,7 @@ func (h *handlers) setPermissions(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "permissions", err)
 		return
 	}
+	h.d.AccessChanged()
 	h.answer(w, r, info.Key, false)
 }
 
@@ -341,6 +342,7 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "panel access", err)
 		return
 	}
+	h.d.AccessChanged()
 	rows, _ := access.PanelRows(ctx, h.d.Store, access.RoleSubject(info.Key))
 	kit.OK(w, r, panelAccess{Sections: rows})
 }

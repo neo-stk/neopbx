@@ -6,6 +6,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -154,9 +155,9 @@ type Mailer interface {
 
 // RunUpkeep runs the chat's periodic work until ctx ends: the offers of
 // queue chats every OfferSweep, conversations whose assignee may not hold
-// them any more and supervisor notices every minute, digests and sweeping
-// unused files every five minutes (a visitor's upload waits 30 minutes),
-// closing idle conversations every hour.
+// them any more every minute and when access changes, supervisor notices every
+// minute, digests and sweeping unused files every five minutes (a visitor's
+// upload waits 30 minutes), closing idle conversations every hour.
 func (s *Service) RunUpkeep(ctx context.Context, m Mailer) {
 	offers := time.NewTicker(OfferSweep)
 	notice := time.NewTicker(time.Minute)
@@ -166,18 +167,33 @@ func (s *Service) RunUpkeep(ctx context.Context, m Mailer) {
 	defer notice.Stop()
 	defer digest.Stop()
 	defer hourly.Stop()
+	var access <-chan events.Event
+	if s.o.Bus != nil {
+		sub := s.o.Bus.Subscribe(events.TypeAccessChanged)
+		defer s.o.Bus.Unsubscribe(sub)
+		access = sub.Ch
+	}
+	release := func() {
+		if _, err := s.ReleaseHeld(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("chat", "ERROR: conversations whose agent may not hold them any more: %v", err)
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-access:
+			// One look for all the changes so far
+			for len(access) > 0 {
+				<-access
+			}
+			release()
 		case <-offers.C:
 			if _, err := s.SweepOffers(ctx); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: the offers of queue chats: %v", err)
 			}
 		case <-notice.C:
-			if _, err := s.ReleaseHeld(ctx); err != nil && ctx.Err() == nil {
-				logging.Logf("chat", "ERROR: conversations whose agent may not hold them any more: %v", err)
-			}
+			release()
 			if _, err := s.NotifyWaiting(ctx, m); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: the supervisor notices: %v", err)
 			}

@@ -247,8 +247,8 @@ func (d *Deps) DataDir() string {
 }
 
 // AccessChanged says, after the commit, that who belongs where changed: a
-// membership, a system role, an extension's person or multi-company mode
-// (#766). The presence world goes at once, so the next read is current;
+// membership, a system role, what a role may do, whether an account is active,
+// an extension's person or multi-company mode (#766). The presence world goes at once, so the next read is current;
 // the event (events.TypeAccessChanged) makes the event sockets drop the
 // grants they hold and the voicemail service read its boxes again.
 func (d *Deps) AccessChanged() {
