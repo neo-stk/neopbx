@@ -3192,6 +3192,24 @@ void main() {
       });
     });
 
+    test('answering while the first call gathers addresses sends only a hold',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        media
+          ..reInviteGate = Completer<void>()
+          ..emitIceState(PeerIceState.failed);
+        async.flushMicrotasks();
+        expect(media.reInviteOffers.single.direction, SdpDirection.sendrecv);
+        answer(h, second, async);
+        media.reInviteGate!.complete();
+        async.flushMicrotasks();
+        expectAside(h, first, media);
+        expect(h.server.clientReInvites.single.direction, SdpDirection.sendonly);
+        done(h, async);
+      });
+    });
+
     test('a call that reconnects goes on hold when the person turns to another',
         () {
       fakeAsync((async) {
@@ -3206,13 +3224,73 @@ void main() {
           h.engine.state.callById(second)?.state,
           CallState.reconnecting,
         );
+        final before = h.server.clientReInvites.length;
         unawaited(h.engine.resume(first));
+        async.flushMicrotasks();
+        expect(h.server.clientReInvites, hasLength(before));
         async.elapse(const Duration(seconds: 30));
         expectTalking(h, first, media);
         expectAside(h, second, h.media.createdPeers[1]);
+        for (final (id, dir) in [
+          (first, SdpDirection.sendrecv),
+          (second, SdpDirection.sendonly),
+        ]) {
+          final offers = h.server.clientReInvites.where((r) => r.callId == id);
+          final correction = offers.skip(offers.length - 2);
+          expect(correction.last.direction, dir);
+          expect(correction.last.iceUfrag, correction.first.iceUfrag);
+        }
         done(h, async);
       });
     });
+
+    for (final refused in [false, true]) {
+      for (final back in [false, true]) {
+        test(
+            '${back ? 'a resume' : 'a hold'} during the answer of a reconnect '
+            '${refused ? 'that the server refuses leaves the call up' : 'follows it'}',
+            () {
+          fakeAsync((async) {
+            final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+            if (back) {
+              unawaited(h.engine.hold(first));
+              async.elapse(const Duration(seconds: 3));
+              expectAside(h, first, media);
+            }
+            h.server
+              ..clientReInvites.clear()
+              ..reInviteDelay = const Duration(milliseconds: 500);
+            media.emitIceState(PeerIceState.failed);
+            async.elapse(const Duration(milliseconds: 100));
+            Iterable<SdpDirection> sent() => h.server.clientReInvites
+                .where((r) => r.callId == first)
+                .map((r) => r.direction);
+            final (before, after) = back
+                ? (SdpDirection.sendonly, SdpDirection.sendrecv)
+                : (SdpDirection.sendrecv, SdpDirection.sendonly);
+            expect(sent(), [before]);
+            if (back) {
+              unawaited(h.engine.resume(first));
+            } else {
+              answer(h, second, async);
+            }
+            async.elapse(const Duration(milliseconds: 500));
+            if (refused) {
+              h.server.nextReInviteErrorStatuses.addAll([488, 488, 488, 488]);
+            }
+            async.elapse(const Duration(seconds: 40));
+            expect(sent(), [before, for (var i = 0; i < (refused ? 3 : 1); i++) after]);
+            expect(h.server.byeCount, 0);
+            if (back && !refused) {
+              expectTalking(h, first, media);
+            } else {
+              expectAside(h, first, media);
+            }
+            done(h, async);
+          });
+        });
+      }
+    }
 
     test('stays on hold when the button asked and the answer comes after', () {
       fakeAsync((async) {

@@ -868,7 +868,10 @@ class CallEngine {
     call.putAside = false;
     call.localHold = false;
     call.holdAsked = false;
-    call.state = _talkingState(call);
+    final recovering = call.recovering;
+    if (!recovering) {
+      call.state = _talkingState(call);
+    }
     _activeCallId = call.id;
     await pc.attachLocalTrack(mic);
     if (!call.holdTaken) {
@@ -877,9 +880,10 @@ class CallEngine {
     await pc.setRemoteAudioEnabled(enabled: true);
     _emit();
 
-    // The server takes one re-INVITE at a time
+    // The server takes one re-INVITE at a time. A reconnect sends the
+    // current direction itself, also when it changed while waiting.
     await call.holdUnderWay;
-    if (call.isEnded || call.localHold) {
+    if (call.isEnded || call.localHold || recovering || call.recovering) {
       return;
     }
     final dir =
@@ -1692,6 +1696,11 @@ class CallEngine {
     }
     call.recovering = true;
     call.state = CallState.reconnecting;
+    _limitRecovery(call);
+    _emit();
+  }
+
+  void _limitRecovery(_ManagedCall call) {
     call.recoveryTimer?.cancel();
     call.recoveryTimer = Timer(_config.recoveryTimeout, () {
       if (call.isEnded) {
@@ -1700,7 +1709,38 @@ class CallEngine {
       unawaited(_finishCall(call, CallEndReason.lostNetwork));
       unawaited(call.session.hangup());
     });
+  }
+
+  /// The call is back.
+  void _endRecovery(_ManagedCall call, CallPeerConnection pc) {
+    call.recovering = false;
+    if (pc.iceState == PeerIceState.connected ||
+        pc.iceState == PeerIceState.completed) {
+      call.iceRestartAttempts = 0;
+    }
+    call.recoveryTimer?.cancel();
+    call.recoveryTimer = null;
+    call.state = _talkingState(call);
     _emit();
+  }
+
+  /// The call is back, only the hold or resume that came meanwhile is not
+  /// taken. A hold stays here; a call the server still holds is shown so, and
+  /// can be resumed again.
+  Future<void> _giveUpCorrection(
+    _ManagedCall call,
+    CallPeerConnection pc,
+  ) async {
+    if (call.isEnded) {
+      return;
+    }
+    if (call.holdTaken && !call.localHold) {
+      call.localHold = true;
+      await _silence(call, pc);
+    }
+    if (!call.isEnded) {
+      _endRecovery(call, pc);
+    }
   }
 
   void _recoverReconnectingCalls() {
@@ -1724,11 +1764,14 @@ class CallEngine {
     }
     call.recoveryInFlight = true;
     var alive = newSocket;
+    var restartIce = true;
+    var corrections = 0;
     try {
       while (!call.isEnded &&
           call.recovering &&
           _registration == RegistrationState.registered) {
-        if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
+        if (restartIce &&
+            call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
           await _finishCall(call, CallEndReason.lostNetwork);
           unawaited(call.session.hangup());
           return;
@@ -1737,7 +1780,7 @@ class CallEngine {
           final dir = _desiredOfferDirection(call);
           final offer = await pc.createReInviteOffer(
             direction: dir,
-            iceRestart: true,
+            iceRestart: restartIce,
           );
           if (!hasAddress(offer)) {
             // Still no network: the recovery's own limit ends the wait
@@ -1752,29 +1795,45 @@ class CallEngine {
           if (!alive || call.isEnded) {
             return;
           }
-          call.iceRestartAttempts++;
+          if (_isHold(dir) != _isHold(_desiredOfferDirection(call))) {
+            // Put on hold or resumed while the addresses were looked for
+            continue;
+          }
+          if (restartIce) {
+            call.iceRestartAttempts++;
+          }
           final answer = await call.session.sendReInvite(offer);
-          call.holdTaken =
-              dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
+          call.holdTaken = _isHold(dir);
           if (call.isEnded) {
             return;
           }
           if (answer.isNotEmpty) {
             await pc.setRemoteAnswer(answer);
           }
-          call.recovering = false;
-          if (pc.iceState == PeerIceState.connected ||
-              pc.iceState == PeerIceState.completed) {
-            call.iceRestartAttempts = 0;
+          if (call.isEnded) {
+            return;
           }
-          call.recoveryTimer?.cancel();
-          call.recoveryTimer = null;
-          call.state = _talkingState(call);
-          _emit();
+          if (_isHold(dir) != _isHold(_desiredOfferDirection(call))) {
+            // The addresses are agreed. The hold or resume that came during
+            // the answer goes out without another ICE restart, with time of
+            // its own.
+            restartIce = false;
+            _limitRecovery(call);
+            continue;
+          }
+          _endRecovery(call, pc);
           return;
         } on SipTransactionException catch (e) {
+          if (!restartIce &&
+              e.statusCode != 481 &&
+              !e.connectionLost &&
+              ++corrections >= 3) {
+            await _giveUpCorrection(call, pc);
+            return;
+          }
           // Non-recoverable SIP error (for example 481 Call/Transaction Does Not Exist).
           if (e.statusCode >= 400 &&
+              (restartIce || e.statusCode == 481) &&
               e.statusCode != 408 &&
               e.statusCode != 491 &&
               e.statusCode != 500 &&
@@ -1788,7 +1847,8 @@ class CallEngine {
             unawaited(call.session.hangup());
             return;
           }
-          if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
+          if (restartIce &&
+              call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
             await _finishCall(
               call,
               CallEndReason.lostNetwork,
@@ -1800,6 +1860,10 @@ class CallEngine {
           }
           await Future<void>.delayed(_config.reconnectMin);
         } catch (_) {
+          if (!restartIce) {
+            await _giveUpCorrection(call, pc);
+            return;
+          }
           if (call.iceRestartAttempts >= _config.maxIceRestartAttempts) {
             await _finishCall(call, CallEndReason.lostNetwork);
             unawaited(call.session.hangup());
@@ -2257,6 +2321,9 @@ class CallEngine {
     }
     return CallState.answered;
   }
+
+  static bool _isHold(SdpDirection dir) =>
+      dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
 
   SdpDirection _desiredOfferDirection(_ManagedCall call) {
     final onHold = call.localHold && !call.holdAsked;

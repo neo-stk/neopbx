@@ -1266,6 +1266,7 @@ class FakePeerConnection implements CallPeerConnection {
 
   List<RtcStatEntry> nextStats = const <RtcStatEntry>[];
   Completer<void>? answerGate;
+  Completer<void>? reInviteGate;
 
   @override
   PeerIceState get iceState => _iceState;
@@ -1401,6 +1402,9 @@ class FakePeerConnection implements CallPeerConnection {
     }
     _offered = direction;
     reInviteOffers.add((direction: direction, iceRestart: iceRestart));
+    if (reInviteGate != null) {
+      await reInviteGate!.future;
+    }
     return _made(
       prioritizeAudioCodecs(
         buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
