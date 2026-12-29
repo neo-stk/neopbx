@@ -367,7 +367,30 @@ export function changesFrom(q: Queue, f: QueueForm): QueueBody {
 	for (const [k, v] of Object.entries(now)) {
 		if (JSON.stringify(v) !== JSON.stringify(was[k])) out[k] = v;
 	}
-	return out as QueueBody;
+	const body = out as QueueBody;
+	if (body.agents) {
+		// Agents sign in and out while the form is open: only a box ticked here goes out
+		const logins = new Map(q.agents.map((a) => [a.extension_id, a.logged_in]));
+		body.agents = body.agents.map(({ logged_in, ...a }) =>
+			logins.get(a.extension_id) === logged_in ? a : { ...a, logged_in }
+		);
+	}
+	return body;
+}
+
+/** A form filled from `before`, with the logins of `now` where nobody changed them in the form */
+export function withLogins(f: QueueForm, now: QueueForm, before: QueueForm): QueueForm {
+	const login = (list: AgentRow[], id: string) => list.find((a) => a.extension_id === id)?.logged_in;
+	return {
+		...f,
+		agents: f.agents.map((a) => ({
+			...a,
+			logged_in:
+				a.logged_in === login(before.agents, a.extension_id)
+					? (login(now.agents, a.extension_id) ?? a.logged_in)
+					: a.logged_in
+		}))
+	};
 }
 
 /** Moves an agent one place up (-1) or down (1) in the hunting order */

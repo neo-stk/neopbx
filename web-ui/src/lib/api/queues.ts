@@ -227,7 +227,8 @@ export type MyAgent = v.InferOutput<typeof MyAgent>;
 export type QueueBody = Partial<
 	Omit<Queue, 'id' | 'agents' | 'created_at' | 'updated_at' | 'department_id'> & {
 		department_id: string;
-		agents: { extension_id: string; skill: number; logged_in: boolean }[];
+		/** Without logged_in an agent keeps the login they have */
+		agents: { extension_id: string; skill: number; logged_in?: boolean }[];
 	}
 >;
 
@@ -254,8 +255,13 @@ export function createQueue(body: QueueBody): Promise<Queue> {
 	return api(wrapped(Queue), '/api/queues', { method: 'POST', body });
 }
 
-export function updateQueue(id: string, body: QueueBody): Promise<Queue> {
-	return api(wrapped(Queue), `/api/queues/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+/** With `version` (the copy's updated_at), a change on an older copy is refused with 412 changed_meanwhile */
+export function updateQueue(id: string, body: QueueBody, version?: string): Promise<Queue> {
+	return api(wrapped(Queue), `/api/queues/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body,
+		...(version ? { headers: { 'If-Match': `"${version}"` } } : {})
+	});
 }
 
 export function deleteQueue(id: string): Promise<unknown> {

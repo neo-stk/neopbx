@@ -420,6 +420,18 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	keeping := h.a.Keeping()
 	defer keeping.Done()
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "queues", x.ID); err != nil {
+			return err
+		}
+		// Agents sign in and out all the time, which is no change of the
+		// queue: their logins as they are now, not as read before the lock
+		var err error
+		if x.Agents, err = queuestore.AgentsForUpdate(r.Context(), tx, x.ID); err != nil {
+			return err
+		}
+		if err := (fields{Agents: in.Agents}).apply(&x); err != nil {
+			return err
+		}
 		if x.MusicClass != old.MusicClass {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
 				return err

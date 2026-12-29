@@ -40,7 +40,9 @@
 		formProblems,
 		moveAgent,
 		splitList,
-		usesSkills
+		usesSkills,
+		withLogins,
+		type QueueForm
 	} from '#lib/queues/queues.ts';
 	import { startDepartments } from '#lib/people/start-department.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -57,9 +59,10 @@
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { saveOnTop } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds one */
@@ -107,11 +110,11 @@
 		submit: async (v) => {
 			let saved: Queue;
 			try {
-				saved = await withStepUp(() =>
-					queue
-						? updateQueue(queue.id, changesFrom(queue, v))
-						: createQueue({ ...bodyFrom(v), ...(department ? { department_id: department } : {}) })
-				);
+				saved = queue
+					? await change(queue, v)
+					: await withStepUp(() =>
+							createQueue({ ...bodyFrom(v), ...(department ? { department_id: department } : {}) })
+						);
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
 				throw err;
@@ -121,6 +124,22 @@
 			onclose();
 		}
 	});
+
+	async function change(on: Queue, mine: QueueForm): Promise<Queue> {
+		const result = await saveOnTop({
+			record: on,
+			mine,
+			valuesOf: formFrom,
+			settle: withLogins,
+			send: (f, q) => withStepUp(() => updateQueue(q.id, changesFrom(q, f), q.updated_at)),
+			read: () => getQueue(on.id)
+		});
+		if ('saved' in result) return result.saved;
+		queue = result.fresh;
+		form.reset(formFrom(queue));
+		form.values = result.values;
+		throw new FormError(t('errors.changed_meanwhile'));
+	}
 
 	async function load() {
 		loading = true;
