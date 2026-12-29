@@ -510,7 +510,8 @@ class FaxPopupSession {
       _document = joined;
       _item = controller.heldPrintout;
       _error = null;
-    } else {
+    } else if (_another) {
+      // Still there, so the pages were too many; one cancelled meanwhile leaves nothing to say
       _error = _l10n.faxRefuseTooManyPages('${_limits?.maxPages ?? 200}');
     }
     _render();
