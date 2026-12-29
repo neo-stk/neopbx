@@ -10,7 +10,7 @@
 import { ApiError } from '#lib/api/client.ts';
 import { getLimits, previewFax, sendFax, type Fax, type FaxLimits, type FaxPreview } from '#lib/api/fax.ts';
 import { listPhonebook, type NumberKind, type PhonebookEntry } from '#lib/api/phonebook.ts';
-import { formatPhone } from '#lib/i18n/format.ts';
+import { formatBytes, formatPhone } from '#lib/i18n/format.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import type { FaxDraft, FaxStore } from './store.svelte.ts';
 import { RETRIES, faxTurns, refusedForNow, retryWait } from './turns.ts';
@@ -46,10 +46,6 @@ let limitsOnce: Promise<FaxLimits | null> | null = null;
 function limits(): Promise<FaxLimits | null> {
 	limitsOnce ??= getLimits().catch(() => null);
 	return limitsOnce;
-}
-
-function megabytes(bytes: number): string {
-	return `${Math.round(bytes / 1_048_576)} MB`;
 }
 
 export class FaxSend {
@@ -176,7 +172,7 @@ export class FaxSend {
 		if (!l) return '';
 		const size = this.files.reduce((n, f) => n + f.size, 0);
 		if (size > l.max_upload_bytes)
-			return t('caller.fax.refuse.too_large', { size: megabytes(l.max_upload_bytes) });
+			return t('caller.fax.refuse.too_large', { size: formatBytes(l.max_upload_bytes) });
 		const pdf = this.files.some((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
 		if (pdf && !l.pdf) return t('caller.fax.refuse.pdf');
 		return '';
@@ -189,7 +185,7 @@ export class FaxSend {
 			case 'fax_recipient_invalid':
 				return t('caller.fax.refuse.number');
 			case 'fax_upload_too_large':
-				return t('caller.fax.refuse.too_large', { size: megabytes(l?.max_upload_bytes ?? 0) });
+				return t('caller.fax.refuse.too_large', { size: formatBytes(l?.max_upload_bytes ?? 0) });
 			case 'fax_upload_too_many_pages':
 				return t('caller.fax.refuse.too_many_pages', { pages: l?.max_pages ?? 0 });
 			case 'fax_upload_unsupported':
