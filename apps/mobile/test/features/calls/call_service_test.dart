@@ -596,6 +596,9 @@ class _FakeApiCaller implements ApiCaller {
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
+  /// What the phonebook's answers wait for.
+  Completer<void>? phonebookHold;
+
   /// What POST /api/emergency/check says, by dialled string; null fails it.
   Map<String, String?>? emergencyCheck = <String, String?>{};
 
@@ -757,6 +760,7 @@ class _FakeApiCaller implements ApiCaller {
       return <String, Object?>{'items': liveCalls, 'total': liveCalls.length, 'limit': 50, 'offset': 0};
     }
     if (method == 'GET' && path == '/api/phonebook/lookup') {
+      await phonebookHold?.future;
       final num = query?['number'] ?? '';
       return <String, Object?>{
         'number': num,
@@ -2268,6 +2272,45 @@ void main() {
         expect((first.hungUp, second.hungUp), (false, true));
       });
     }
+
+    test('the same extension has its own name on each phone system', () async {
+      callers['fernhill'] = _FakeApiCaller()..phonebookNames = {'201': 'Lea Brandt'};
+      callers['branch'] = _FakeApiCaller()..phonebookNames = {'201': 'Jonas Weber'};
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example'),
+        _system('branch', host: 'pbx2.fernhill.example'),
+      ], activeId: 'fernhill');
+      final first = uas['fernhill']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Lea Brandt');
+      first.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      uas['branch']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Jonas Weber');
+      expect(telecom.activeCalls.single.displayName, 'Jonas Weber');
+    });
+
+    test('a late phonebook answer names nobody else after a transfer, and a number typed with spaces', () async {
+      final hold = Completer<void>();
+      callers['fernhill'] = _FakeApiCaller()
+        ..phonebookNames = {'201': 'Lea Brandt', '030 23125 417': 'Nordlicht'}
+        ..phonebookHold = hold;
+      await sync([_system('fernhill')]);
+      final call = uas['fernhill']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      call.onRemoteIdentityUpdate!(const ce.CallParty(number: '202', displayName: 'Jonas Weber'));
+      await _pumpMicrotasks();
+      hold.complete();
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Jonas Weber');
+      expect(telecom.activeCalls.single.displayName, 'Jonas Weber');
+      call.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await service.call('030 23125 417');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Nordlicht');
+    });
 
     test('a call answered on another phone system comes before a dial that rings', () async {
       callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';

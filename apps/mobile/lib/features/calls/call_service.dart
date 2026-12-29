@@ -394,8 +394,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   // Consultation flag for "Ask first" transfer.
   bool _consulting = false;
 
-  // Cached lookup names by normalized number.
-  final Map<String, CallParty> _resolvedParties = <String, CallParty>{};
+  // Cached lookup names by phone system and normalized number: each phone
+  // system has extensions of its own.
+  final _resolvedParties = <(String, String), CallParty>{};
 
   // Counters suppressing echoed Telecom events triggered by our own calls to
   // Telecom (setHeld / setMuted / swapCalls / groupCalls), preventing feedback
@@ -1139,7 +1140,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
 
     if (fromNumber != null && fromNumber.isNotEmpty) {
-      _resolvedParties[EmergencyNumbers.normalize(fromNumber)] = CallParty(
+      _resolvedParties[(systemId, EmergencyNumbers.normalize(fromNumber))] = CallParty(
         name: (fromName != null && fromName.isNotEmpty) ? fromName : fromNumber,
         number: fromNumber,
       );
@@ -1280,7 +1281,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       ..callId = callId
       ..party = party;
     if (fromNumber.isNotEmpty) {
-      _resolvedParties[EmergencyNumbers.normalize(fromNumber)] = party;
+      _resolvedParties[(pushCall.systemId, EmergencyNumbers.normalize(fromNumber))] = party;
     }
     if (named) {
       try {
@@ -1662,6 +1663,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   Future<void> _removeSlot(String systemId) async {
     final slot = _slots.remove(systemId);
     if (slot == null) return;
+    _resolvedParties.removeWhere((key, _) => key.$1 == systemId);
     // A hang-up that still waits gets a few seconds before the phone system
     // goes; a stop after that says it was given up (#2324)
     if (!_disposed && slot.engine.hasPendingHangups) {
@@ -2366,7 +2368,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         ..emergency = meta.emergency || emergency
         ..extensionBeforeHelpLine = extension;
       if (emergency && !slot.answeredInvites.contains(engineCallId)) _doubtEmergency(slot, engineCallId);
-      final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
+      final resolved = _resolvedParties[(slot.system.id, EmergencyNumbers.normalize(target))];
       if (resolved != null) meta.displayParty = resolved;
       final own = emergency || extension;
       final String telecomId;
@@ -2663,7 +2665,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // Track remote identity changes (e.g. P-Asserted-Identity update).
     if (prev == null || prev.remote != snap.remote) {
       final num = snap.remote.number;
-      final resolved = _resolvedParties[EmergencyNumbers.normalize(num)];
+      final resolved = _resolvedParties[(slot.system.id, EmergencyNumbers.normalize(num))];
       if (resolved != null) {
         meta.displayParty = resolved;
       } else {
@@ -4373,9 +4375,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           number: number,
           detail: res.company.isNotEmpty && res.company != res.name ? res.company : null,
         );
-        _resolvedParties[norm] = party;
+        if (!identical(_slots[slot.system.id], slot)) return;
+        _resolvedParties[(slot.system.id, norm)] = party;
         final meta = _callMeta[key];
-        if (meta != null) {
+        // Meanwhile the call may be with somebody else (a transfer)
+        final now = meta == null ? null : slot.engine.state.callById(meta.engineCallId)?.remote.number;
+        if (meta != null && (now == null || EmergencyNumbers.normalize(now) == norm)) {
           meta.displayParty = party;
           final telecomId = _keyToTelecom[key];
           if (telecomId != null && meta.telecomReported) {
