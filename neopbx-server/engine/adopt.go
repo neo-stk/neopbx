@@ -253,6 +253,9 @@ type adoptDial struct {
 	Pass  int        `json:"pass,omitempty"`
 	// Location says that the ringing hop carries the caller's location (#2696).
 	Location bool `json:"location,omitempty"`
+	// Until is when the call dials nobody any more but as a last resort (OutboundDial.overdue).
+	// An older server ignores it, and a snapshot from before has none: that time is new then.
+	Until time.Time `json:"until,omitzero"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second

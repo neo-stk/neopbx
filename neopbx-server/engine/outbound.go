@@ -109,8 +109,10 @@ type OutboundDial struct {
 	// alive is the ringing leg whose own provider answers checks since aliveAt.
 	alive   *Leg
 	aliveAt time.Time
-	// until is when an emergency call dials nobody any more but as a last resort (overdue).
+	// until is when an emergency call dials nobody any more but as a last resort (overdue),
+	// and over says that it does so by now.
 	until time.Time
+	over  bool
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -384,6 +386,7 @@ func (c *Call) lineCut(leg *Leg, ev asterisk.Event) bool {
 // had hung it up at once.
 func (o *OutboundDial) beginAgain(c *Call, leg *Leg) {
 	c.RingCaller()
+	o.until, o.over = time.Time{}, false // somebody had answered: the time is new
 	o.winner = nil
 	o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l.Gone })
 	switch {
@@ -1099,7 +1102,7 @@ func (o *OutboundDial) staysForNext(c *Call) bool {
 	c.Logger().Warn("no line took an emergency call while the server stops; it tries them again, and so does the next server", "number", c.e.loggable(o.d.Number))
 	again := newEmergencyDial(o.d, Extension{ID: o.forExtension}, Device{ID: o.forDevice})
 	again.d.Trunks = route
-	again.asks, again.doubtful, again.holdUntil, again.stays = o.asks, o.doubtful, o.holdUntil, o.stays+1
+	again.asks, again.doubtful, again.holdUntil, again.stays, again.until = o.asks, o.doubtful, o.holdUntil, o.stays+1, o.until
 	c.After(checkedTimer, leavingAgain[min(o.stays, len(leavingAgain)-1)])
 	*o = *again
 	c.dirty = true
@@ -1827,7 +1830,8 @@ func (o *OutboundDial) endRing(c *Call) {
 // route can take when every hop is left in each of them: a round is one hop shorter than the
 // one before, and the last hop rings for the outbound ring time. The short first round comes
 // on top. With many hops it is mostRings. After it the line that rings keeps its ring time, and
-// the hops that rest have their one try by address, for a ring time each.
+// each hop that said nothing and was not dialled by its address yet has that one try, for a
+// ring time. The snapshot has the time, so a server that takes the call over goes on with it.
 func (o *OutboundDial) overdue(c *Call) bool {
 	if !o.emergency {
 		return false
@@ -1839,8 +1843,20 @@ func (o *OutboundDial) overdue(c *Call) bool {
 	if now.Before(o.until) {
 		return false
 	}
-	if left := len(o.d.Trunks) - o.next + len(o.again) + len(o.left) + len(o.refused); left > 0 {
-		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", left)
+	if !o.over {
+		o.over = true
+		left := slices.Concat(o.d.Trunks[min(o.next, len(o.d.Trunks)):], o.again, o.left)
+		for _, h := range o.refused {
+			left = append(left, h.TrunkChoice)
+		}
+		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", len(left))
+		for _, ch := range left {
+			// One that said nothing has its try by address, also when it answered a check
+			// just now. One that rang had the call already
+			if ch.Skipped == "" && !ch.rang {
+				o.rest(c, ch)
+			}
+		}
 	}
 	o.d.Trunks = o.d.Trunks[:min(o.next, len(o.d.Trunks))]
 	o.again, o.left, o.refused, o.sooner, o.looked, o.choice.waited = nil, nil, nil, nil, true, false
@@ -2000,7 +2016,7 @@ func (o *OutboundDial) hopLeft(c *Call, a *leaving) {
 // emergency dial writes one, and says so; a help line's number stays out
 // of Asterisk, as everywhere (the caller's channel gives it back).
 func (o *OutboundDial) place(c *Call) *adoptDial {
-	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
+	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends, Until: o.until,
 		Location: o.leg != nil && o.choice.Location != "", Extension: o.forExtension, Device: o.forDevice}
 	if !c.helpLine {
 		p.Number = o.d.Number
