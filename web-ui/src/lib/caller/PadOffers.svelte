@@ -1,7 +1,7 @@
 <!--
   What the dial pad offers before a key is pressed: the last number dialled,
   a number on the clipboard where the browser lets the page read it, else
-  the word Paste. Each is a row; the first two call, Paste fills the field.
+  the word Paste where it can do something. Each is a row; the first two call, Paste fills the field.
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
@@ -24,10 +24,10 @@
 	let clip = $state('');
 	let pasteWord = $state(false);
 	onMount(() => {
-		pasteWord = canPaste(globalThis.navigator);
 		const look = () => {
 			if (document.visibilityState !== 'visible') return;
 			void offeredNumber(globalThis.navigator).then((n) => (clip = n));
+			void canPaste(globalThis.navigator).then((yes) => (pasteWord = yes));
 		};
 		look();
 		window.addEventListener('focus', look);

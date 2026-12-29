@@ -1,7 +1,8 @@
 <!--
-  The contacts in one list: the person's own and the company's, or with the
-  filter above it one of the two. A row opens the contact; its second button calls them, or while
-  a call runs hands that call to them.
+  The contacts in one list: the person's own and the company's, or one of
+  the two as the menu above it says (ContactsMenu); then its name stands
+  over the list. A row opens the contact; its second button calls them, or
+  while a call runs offers Transfer.
 -->
 <script lang="ts">
 	import type { PhonebookEntry, PhonebookScope } from '#lib/api/phonebook.ts';
@@ -11,17 +12,15 @@
 	import { firstNumber } from '#lib/webcaller/contacts.ts';
 	import Avatar from './Avatar.svelte';
 	import Btn from './Btn.svelte';
-	import Chips from './Chips.svelte';
 	import { bookVersion, contacts } from './contacts.svelte.ts';
-	import { canCall, transferable, transferFromRow } from './handover.ts';
+	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import { entryParty } from './party.ts';
 	import Row from './Row.svelte';
 	import Rows from './Rows.svelte';
 	import { ui } from './ui.svelte.ts';
 
-	let { scope, onscope }: { scope: PhonebookScope | ''; onscope: (s: PhonebookScope | '') => void } =
-		$props();
+	let { scope }: { scope: PhonebookScope | '' } = $props();
 
 	$effect(() => {
 		void bookVersion.at;
@@ -39,47 +38,37 @@
 	}
 	function action(e: PhonebookEntry) {
 		const n = firstNumber(e);
-		if (!n) return null;
-		const name = e.display_name;
-		return running
-			? {
-					word: t('caller.call.transfer'),
-					label: t('caller.person.transfer_to', { name }),
-					glyph: 'transfer' as const,
-					onclick: () => void transferFromRow(running, n, name)
-				}
-			: {
-					word: t('caller.dial.call'),
-					label: t('webcaller.favourites.call_name', { name }),
-					glyph: 'call' as const,
-					disabled: !canCall(),
-					onclick: () => void ui.dial(n)
-				};
+		if (!n || onTheLine(e.numbers.map((x) => x.number))) return null;
+		return {
+			word: t('caller.dial.call'),
+			label: t('webcaller.favourites.call_name', { name: e.display_name }),
+			glyph: 'call' as const,
+			disabled: !canCall(),
+			onclick: () => void ui.dial(n)
+		};
+	}
+	function transfer(e: PhonebookEntry) {
+		const n = firstNumber(e);
+		if (!running || !n || onTheLine(e.numbers.map((x) => x.number))) return null;
+		return { call: running, number: n, name: e.display_name, takes: takesCall(running, null) };
 	}
 </script>
 
-<Chips
-	label={t('webcaller.nav.contacts')}
-	options={[
-		{ value: '', label: t('webcaller.history.all') },
-		{ value: 'personal', label: t('webcaller.contacts.personal') },
-		{ value: 'company', label: t('webcaller.contacts.company') }
-	]}
-	value={scope}
-	onchange={onscope}
-/>
 {#if contacts.state === 'loading'}
 	<ListState state="loading" />
 {:else if contacts.state === 'error'}
 	<ListState state="error" message={contacts.error} onretry={() => void contacts.load(scope)} />
 {:else}
-	<Rows>
+	<Rows
+		label={scope ? t(scope === 'company' ? 'webcaller.contacts.company' : 'webcaller.contacts.personal') : ''}
+	>
 		{#each contacts.entries as e (e.id)}
 			<Row
 				title={e.display_name}
 				detail={detail(e)}
 				selected={selected === e.id}
 				action={action(e)}
+				transfer={transfer(e)}
 				onclick={() => ui.open(entryParty(e))}
 			>
 				{#snippet start()}<Avatar name={e.display_name} />{/snippet}

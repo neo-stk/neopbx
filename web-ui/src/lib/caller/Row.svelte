@@ -3,13 +3,18 @@
   line under it, something small at the end (a time, an extension). The
   whole row is one button; `selected` marks the one that is open beside the
   list, `strong` a new message, `missed` a missed call. `action` is a
-  second button at the end, Call or Transfer: it takes the place of `end`
-  while the row is pointed at or has the focus, and stays beside it as an
-  icon where there is no pointer.
+  second button at the end, Call or Pick up: it takes the place of `end`
+  while the row is pointed at or has the keyboard's focus, stands beside
+  it on the row that is open, and stays there as an icon where there is no
+  pointer. `transfer` is there instead while a call runs. It stands beside
+  the place of Call, which stays empty: when the caller hangs up a moment
+  before the click, nobody is called by it.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { ComponentProps, Snippet } from 'svelte';
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Glyph, { type GlyphName } from './Glyph.svelte';
+	import TransferButton from './TransferButton.svelte';
 
 	interface Props {
 		title: string;
@@ -25,6 +30,7 @@
 			disabled?: boolean;
 			onclick: () => void;
 		} | null;
+		transfer?: Omit<ComponentProps<typeof TransferButton>, 'row'> | null;
 		expanded?: boolean;
 		/** A row picked in a list where several can be picked (aria-pressed) */
 		pressed?: boolean;
@@ -42,6 +48,7 @@
 		strong = false,
 		missed = false,
 		action = null,
+		transfer = null,
 		expanded,
 		pressed,
 		start,
@@ -51,7 +58,7 @@
 	}: Props = $props();
 </script>
 
-<div class={['np-row-place', action && 'acts']}>
+<div class={['np-row-place', selected && 'picked', transfer ? 'hands' : action && 'acts']}>
 	<button
 		type="button"
 		class={['np-row', strong && 'strong', missed && 'missed']}
@@ -72,7 +79,14 @@
 			>{#if end}{@render end()}{/if}</span
 		>
 	</button>
-	{#if action}
+	{#if transfer}
+		<div class="hand">
+			<TransferButton {...transfer} row />
+			<span class="act ghost" aria-hidden="true"
+				><Glyph name="call" size={20} /><span>{t('caller.dial.call')}</span></span
+			>
+		</div>
+	{:else if action}
 		<button
 			type="button"
 			class="act"
@@ -86,13 +100,20 @@
 <style>
 	.np-row-place {
 		position: relative;
+		display: flex;
+		align-items: center;
+		border-radius: 10px;
+	}
+	.picked {
+		background: var(--np-hover);
 	}
 	.np-row {
 		display: grid;
+		flex: 1;
 		grid-template-columns: var(--np-avatar-row) minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 14px;
-		width: 100%;
+		min-width: 0;
 		min-height: 62px;
 		padding: var(--np-space-2) var(--np-space-3);
 		border: 0;
@@ -102,9 +123,6 @@
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
-	}
-	.np-row[aria-current='true'] {
-		background: var(--np-hover);
 	}
 	.start {
 		display: grid;
@@ -143,26 +161,43 @@
 		white-space: nowrap;
 	}
 	.act {
-		position: absolute;
-		inset-block: 9px;
-		inset-inline-end: var(--np-space-1);
 		display: inline-flex;
+		flex: none;
 		align-items: center;
 		justify-content: center;
 		gap: var(--np-space-2);
 		min-width: var(--np-touch);
+		min-height: var(--np-touch);
+		margin-inline-end: var(--np-space-1);
 		padding: 0 14px;
 		border: 0;
 		border-radius: var(--np-radius-round);
-		background: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+		background: var(--np-face-hover);
 		color: var(--np-ink);
 		font: inherit;
 		font-weight: 600;
+		white-space: nowrap;
 		cursor: pointer;
 	}
 	.act:disabled {
 		color: var(--np-ink-3);
 		cursor: default;
+	}
+	.hand {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--np-space-2);
+		pointer-events: none;
+	}
+	.hand > :global(:not(.ghost)) {
+		pointer-events: auto;
+	}
+	/* Keeps the place of Call free, in every language's width */
+	.ghost {
+		visibility: hidden;
 	}
 	.np-row:focus-visible,
 	.act:focus-visible {
@@ -171,37 +206,53 @@
 	}
 	@media (hover: hover) {
 		/* Kept in the tab order: a hidden button could not take the focus that shows it */
-		.act {
+		.acts:not(.picked) .act {
+			position: absolute;
+			inset-inline-end: 0;
 			opacity: 0;
 			pointer-events: none;
 		}
-		.np-row-place:hover .act,
-		.np-row-place:focus-within .act {
+		.acts:not(.picked):is(:hover, :has(:focus-visible)) .act {
 			opacity: 1;
 			pointer-events: auto;
 		}
-		.acts:hover .end,
-		.acts:focus-within .end {
+		.acts:not(.picked):is(:hover, :has(:focus-visible)) .end {
 			visibility: hidden;
 		}
-		.np-row:hover,
-		.np-row-place:hover .np-row {
+		.hands:not(.picked, :hover, :has(:focus-visible, [aria-expanded='true'])) .hand {
+			opacity: 0;
+		}
+		.hands:is(.picked, :hover, :has(:focus-visible, [aria-expanded='true'])) .copy {
+			padding-inline-end: 116px;
+		}
+		.np-row-place:hover {
 			background: var(--np-hover);
 		}
 		.act:not(:disabled):hover {
-			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
+			background: color-mix(in srgb, var(--np-ink) 22%, var(--np-bg));
 		}
 	}
-	@media (hover: none) {
-		.acts .np-row {
-			padding-inline-end: 56px;
+	/* The wide list has room for the word (TransferButton) */
+	@media (min-width: 1500px) {
+		.hands:is(.picked, :hover, :has(:focus-visible, [aria-expanded='true'])) .copy {
+			padding-inline-end: 210px;
 		}
+	}
+	/* Without a pointer the button is always there, as its icon */
+	@media (hover: none) {
 		.act {
 			padding: 0;
 			background: none;
 		}
 		.act > span {
 			display: none;
+		}
+		.hands .copy {
+			padding-inline-end: 60px;
+		}
+		.hands .end {
+			min-width: var(--np-touch);
+			text-align: end;
 		}
 	}
 </style>

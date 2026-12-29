@@ -1,7 +1,8 @@
 <!--
   The one field, "Name or number", above every page: it searches everybody
   (find.ts) and dials. Enter calls a number that was typed, or the Call of
-  a hit chosen with the arrow keys; on a name it opens the person. Beside
+  a hit chosen with the arrow keys; on a name it opens the person, and
+  Ctrl+Enter calls them. Beside
   it the dial pad, which opens under its button, and Call; where there is a
   choice, the device and the number a call goes out with stand quietly after
   them. On a phone, where the keypad is a page of its own, only the field.
@@ -53,11 +54,7 @@
 	const callLabel = $derived(
 		target
 			? t('caller.dial.call_name', { name: target.name || formatPhone(target.number) })
-			: finder.redial && !ui.number
-				? t('caller.dial.fill_redial', {
-						name: finder.redial.name || formatPhone(finder.redial.callback)
-					})
-				: t('caller.dial.call')
+			: t('caller.dial.call')
 	);
 	const active = $derived.by(() => {
 		if (!open || !hits.length) return undefined;
@@ -89,18 +86,11 @@
 		} else if (h.contact) window.open(h.contact.open_url, '_blank', 'noopener,noreferrer');
 	}
 
-	function enter() {
+	/** Enter, in the field or anywhere else on the page */
+	export function enter() {
 		const does = enterDoes(ui.number, finder.number, hits, chosen);
 		if (does.do === 'call') dial(does.number);
 		else if (does.do === 'open') openHit(does.hit);
-	}
-
-	function press() {
-		if (target) dial(target.number);
-		else if (!ui.number && finder.redial) {
-			ui.number = finder.redial.callback;
-			element?.focus();
-		}
 	}
 
 	function onkeydown(e: KeyboardEvent) {
@@ -123,7 +113,10 @@
 			chosen = { ...chosen, call: false };
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
-			enter();
+			// Ctrl+Enter calls the hit that Enter opens
+			const hit = hits[chosen?.index ?? 0];
+			if ((e.ctrlKey || e.metaKey) && !finder.number && hit?.number) dial(hit.number);
+			else enter();
 		} else if (e.key === 'Escape' && (open || ui.number)) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -243,8 +236,8 @@
 			text={t('caller.dial.call')}
 			label={callLabel}
 			inline
-			disabled={!finder.ready || ringing || (!target && (!!ui.number.trim() || !finder.redial))}
-			onclick={press}
+			disabled={!finder.ready || ringing || !target}
+			onclick={() => target && dial(target.number)}
 		/>
 		<CallFrom to={target?.number ?? ''} />
 	{/if}
@@ -273,7 +266,7 @@
 	.field {
 		position: relative;
 		display: flex;
-		flex: 0 1 var(--np-list-text, 480px);
+		flex: 0 1 var(--np-field, 480px);
 		align-items: center;
 		gap: var(--np-space-3);
 		min-width: 0;

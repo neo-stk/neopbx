@@ -65,6 +65,8 @@
 			add: (anchor: HTMLElement) => void;
 			record: () => void;
 			hangup: () => void;
+			/** Opens the page of the other side */
+			person?: () => void;
 			move: (anchor: HTMLElement) => void;
 			moveBack: () => void;
 			mini: () => void;
@@ -166,7 +168,9 @@
 		{:else}
 			<Avatar name={call.name} number={call.number} size="l" pictureOnly />
 		{/if}
-		<h2 class="name">{call.name}</h2>
+		<h2 class="name">
+			{#if on.person}<button type="button" onclick={on.person}>{call.name}</button>{:else}{call.name}{/if}
+		</h2>
 		{#if call.fax}
 			<p class="meta">
 				{call.fax.box
@@ -279,13 +283,15 @@
 						onclick={(e) => on.keypad(anchor(e))}
 					/>
 				{/if}
-				<Control
-					label={t('caller.call.transfer')}
-					glyph="transfer"
-					haspopup
-					disabled={off || two}
-					onclick={(e) => on.transfer(anchor(e))}
-				/>
+				{#if !call.emergency}
+					<Control
+						label={t('caller.call.transfer')}
+						glyph="transfer"
+						haspopup
+						disabled={off || two}
+						onclick={(e) => on.transfer(anchor(e))}
+					/>
+				{/if}
 				<Control
 					label={t('caller.call.add')}
 					glyph="person_add"
@@ -490,6 +496,28 @@
 		overflow-wrap: anywhere;
 		unicode-bidi: plaintext;
 	}
+	.name button {
+		max-width: 100%;
+		padding: 0 var(--np-space-2);
+		border: 0;
+		border-radius: var(--np-radius-s);
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.name button:focus-visible {
+		outline: 2px solid var(--np-focus);
+	}
+	@media (hover: hover) {
+		.name button:hover {
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 6px;
+		}
+	}
 	.held .name {
 		color: var(--np-ink-2);
 	}
@@ -542,18 +570,21 @@
 		transform: scale(var(--np-press-scale));
 	}
 	/*
-	 * The keys: four to a row (three on the narrowest phones), each a 64 px
-	 * disc with its word; the grid keeps its place between states
+	 * The keys: four to a row (three on the narrowest phones), the last row
+	 * in the middle, each a 64 px disc with its word; they keep their place
+	 * between states
 	 */
 	.controls {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		display: flex;
+		flex-wrap: wrap;
 		row-gap: var(--np-space-4);
-		justify-items: center;
+		justify-content: center;
 		margin-top: var(--np-space-6);
 	}
-	.only .controls {
-		grid-template-columns: minmax(0, 1fr);
+	.controls > :global(*) {
+		flex: 0 0 25%;
+		min-width: 0;
+		padding-inline: 5px;
 	}
 	.mini-line {
 		display: inline-flex;
@@ -661,8 +692,8 @@
 		.np-call {
 			padding-inline: var(--np-space-4);
 		}
-		.np-call:not(.only) .controls {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+		.controls > :global(*) {
+			flex-basis: calc(100% / 3);
 		}
 	}
 </style>

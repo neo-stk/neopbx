@@ -2500,7 +2500,6 @@
       "new": "新增聯絡人",
       "recent": "最近",
       "save": "儲存聯絡人",
-      "transfer_to": "轉接給 {name}",
       "you_called": "您撥打，{time}",
       "you_called_none": "您撥打，未接聽",
       "you_wrote": "您：{text}"

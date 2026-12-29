@@ -6,9 +6,9 @@
  *   digits, * and #   type into the field, or send tones (in a call on the desktop)
  *   + and letters     type into the field (letters on the desktop)
  *   Backspace         delete the last character
- *   Enter             call the number; answer a ringing call
+ *   Enter             what Enter in the field does (call a number, open a person); answer a ringing call
  *   M, H              mute, hold (in a call)
- *   Escape            close a sheet (the sheet does it), decline a ringing call,
+ *   Escape            close a sheet (the sheet does it), decline a ringing call (not while typing),
  *                     ask, then hang up on a second Escape within 2 seconds
  *   Ctrl+K, Cmd+K     go to the field (desktop)
  */
@@ -41,7 +41,7 @@ export type KeyAction =
 	| { do: 'letter'; key: string }
 	| { do: 'tone'; key: string }
 	| { do: 'erase' }
-	| { do: 'call' }
+	| { do: 'enter' }
 	| { do: 'answer' }
 	| { do: 'decline' }
 	| { do: 'mute' }
@@ -64,9 +64,10 @@ export function keyAction(e: KeyInput, s: KeyState): KeyAction {
 		return s.desktop ? { do: 'search' } : { do: 'none' };
 	if (e.ctrl || e.meta || e.alt || s.layer) return { do: 'none' };
 	if (e.key === 'Escape') {
+		// Somebody who types means their text, not the call
+		if (s.typing) return { do: 'none' };
 		if (s.ringing) return { do: 'decline' };
-		if (s.inCall && !s.typing)
-			return s.now - s.escapeAt <= HANGUP_CONFIRM_MS ? { do: 'hangup' } : { do: 'arm_hangup' };
+		if (s.inCall) return s.now - s.escapeAt <= HANGUP_CONFIRM_MS ? { do: 'hangup' } : { do: 'arm_hangup' };
 		return { do: 'none' };
 	}
 	if (s.typing) return { do: 'none' };
@@ -84,6 +85,6 @@ export function keyAction(e: KeyInput, s: KeyState): KeyAction {
 	if (s.desktop && /^\p{L}$/u.test(e.key)) return { do: 'letter', key: e.key };
 	if (s.desktop && e.key === ' ' && s.hasNumber) return { do: 'letter', key: ' ' };
 	if (e.key === 'Backspace') return { do: 'erase' };
-	if (e.key === 'Enter' && s.hasNumber && !s.onButton) return { do: 'call' };
+	if (e.key === 'Enter' && s.hasNumber && !s.onButton) return { do: 'enter' };
 	return { do: 'none' };
 }

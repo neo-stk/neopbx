@@ -103,7 +103,8 @@
 	}
 	.topic {
 		max-width: 820px;
-		padding: 34px 44px var(--np-space-7);
+		/* The title on the line of the first topic beside it */
+		padding: 10px 44px var(--np-space-7);
 	}
 	header {
 		display: flex;
@@ -130,7 +131,7 @@
 	}
 	@media (max-width: 1099px) {
 		.topic {
-			padding: var(--np-space-4) var(--np-space-5) var(--np-space-6);
+			padding: 10px var(--np-space-5) var(--np-space-6);
 		}
 	}
 	@media (max-width: 719px) {

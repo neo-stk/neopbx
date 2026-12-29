@@ -90,7 +90,7 @@
 		/* A filled disc, no frame ("Flat"): the shape a finger aims at */
 		border: 0;
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+		background: var(--np-face);
 		color: var(--np-ink);
 		transition:
 			background-color var(--np-motion-fill) var(--np-ease-out),
@@ -137,7 +137,7 @@
 	}
 	@media (hover: hover) {
 		.np-control:not(:disabled):not([aria-pressed='true']):hover .face {
-			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
+			background: var(--np-face-hover);
 		}
 	}
 </style>

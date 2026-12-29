@@ -52,9 +52,22 @@ function reader(nav: ClipboardHost | undefined): (() => Promise<string>) | null 
 	return typeof read === 'function' ? () => read.call(nav?.clipboard) : null;
 }
 
-/** The page can read the clipboard at all (a click on Paste) */
-export function canPaste(nav: ClipboardHost | undefined): boolean {
-	return reader(nav) !== null;
+/**
+ * Whether a click on Paste can do something: the page can read the
+ * clipboard at all, the person did not forbid it, and where it may look
+ * without asking there is a number on it.
+ */
+export async function canPaste(nav: ClipboardHost | undefined): Promise<boolean> {
+	const read = reader(nav);
+	if (!read) return false;
+	try {
+		const p = await nav?.permissions?.query({ name: 'clipboard-read' as PermissionName });
+		if (p?.state === 'denied') return false;
+		return p?.state === 'granted' ? pastedNumber(await read()) !== null : true;
+	} catch {
+		// A browser that knows no such permission asks on the click
+		return true;
+	}
 }
 
 /**

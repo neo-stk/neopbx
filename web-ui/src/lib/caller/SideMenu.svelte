@@ -224,15 +224,15 @@
 	.narrow b {
 		position: absolute;
 		inset-block-start: 4px;
-		inset-inline-start: calc(50% + 8px);
-		min-width: 18px;
+		inset-inline-start: calc(50% + 11px);
+		min-width: 16px;
 		margin: 0;
-		padding: 0 5px;
+		padding: 0 4px;
 		border-radius: var(--np-radius-round);
 		background: var(--np-ink);
 		color: var(--np-inverse);
 		font-size: 11px;
-		line-height: 18px;
+		line-height: 16px;
 		text-align: center;
 	}
 	.narrow .me {

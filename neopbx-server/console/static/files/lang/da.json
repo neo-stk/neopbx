@@ -2500,7 +2500,6 @@
       "new": "Ny kontakt",
       "recent": "Seneste",
       "save": "Gem kontakt",
-      "transfer_to": "Omstil til {name}",
       "you_called": "Du ringede, {time}",
       "you_called_none": "Du ringede, ikke besvaret",
       "you_wrote": "Dig: {text}"

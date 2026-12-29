@@ -2500,7 +2500,6 @@
       "new": "Ny kontakt",
       "recent": "Senaste",
       "save": "Spara kontakt",
-      "transfer_to": "Koppla till {name}",
       "you_called": "Du ringde, {time}",
       "you_called_none": "Du ringde, inget svar",
       "you_wrote": "Du: {text}"

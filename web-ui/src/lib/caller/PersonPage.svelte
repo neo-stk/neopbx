@@ -1,14 +1,15 @@
 <!--
   Everything about somebody, the same wherever they were picked: in the
   calls, the team, the contacts, the voicemail, a chat or the field. Call
-  (Pick up while a call rings there; Transfer and Ask first while a call
-  runs), Chat, SMS, Fax and Edit as far as each is possible, their numbers,
-  and what happened with them. `top` is what they were picked by when that
+  (Pick up while a call rings there), Chat, SMS, Fax and Edit as far as
+  each is possible, their numbers, and what happened with them. While a
+  call runs Transfer stands beside Call, which keeps its place, so neither
+  is pressed for the other when a call begins or ends. `top` is what they were picked by when that
   is more than a call: a voicemail message.
 
   A colleague comes from the people of the system: whoever may edit those
   gets a link to their page there, and everybody can keep a contact of
-  their own for them. The contact is filled in here, in place.
+  their own for them; both are in the menu beside the star. The contact is filled in here, in place.
 -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
@@ -24,6 +25,8 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { contactOf, hasDetails } from '#lib/webcaller/contact.ts';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
+	import Menu from '#lib/ui/Menu.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import { KIND_KEY } from '#lib/webcaller/contacts.ts';
 	import { lamp } from '#lib/webcaller/lamp.ts';
 	import Btn from './Btn.svelte';
@@ -39,12 +42,14 @@
 	import { callerFax } from './fax.svelte.ts';
 	import { recentRows } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
-	import { canCall, takesCall, transferable } from './handover.ts';
+	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import IconBtn from './IconBtn.svelte';
+	import { leavesCall } from './menu.svelte.ts';
 	import { colleagueOf, type Party } from './party.ts';
 	import { presenceOf } from './people.ts';
 	import PersonHistory from './PersonHistory.svelte';
 	import PresenceMark from './PresenceMark.svelte';
+	import TransferButton from './TransferButton.svelte';
 	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 
@@ -131,7 +136,8 @@
 	const sub = $derived(
 		joinParts(
 			[
-				colleague ? colleague.number : name && main ? formatPhone(main) : '',
+				// Once: with their numbers below, not here too
+				listed || !name ? '' : formatPhone(main),
 				entry?.company && entry.company !== title ? entry.company : '',
 				colleague?.status_message ?? ''
 			].filter(Boolean)
@@ -141,6 +147,8 @@
 	/* Call, pick up, or hand the running call on */
 	const ringsThere = $derived(!!colleague && lamp(colleague).pickup);
 	const running = $derived(transferable());
+	/** They are on a call here already */
+	const talking = $derived(onTheLine(numbers.map((n) => n.number)));
 	const takes = $derived(running ? takesCall(running, colleague) : null);
 
 	async function pick() {
@@ -214,6 +222,10 @@
 		}
 	}
 
+	const uid = $props.id();
+	let moreOpen = $state(false);
+	let moreButton = $state<HTMLButtonElement | null>(null);
+
 	/* The contact, filled in in place */
 	let filling = $state(untrack(() => editing));
 	const canKeep = $derived(looked && !entry && !own && !!(colleague || party.number));
@@ -253,6 +265,38 @@
 				onclick={() => void star()}
 			/>
 		{/if}
+		{#if colleague && (canKeep || adminPage)}
+			<IconBtn
+				bind:element={moreButton}
+				label={t('phone.more')}
+				glyph="more"
+				haspopup="menu"
+				expanded={moreOpen}
+				onclick={() => (moreOpen = !moreOpen)}
+			/>
+			<Menu
+				bind:open={moreOpen}
+				anchor={moreButton}
+				align="end"
+				id={`${uid}-more`}
+				label={t('phone.more')}
+				onclose={(ret) => {
+					if (ret) moreButton?.focus();
+				}}
+			>
+				{#if canKeep}
+					<MenuItem onselect={() => (filling = true)}>{t('caller.person.save')}</MenuItem>
+				{/if}
+				{#if adminPage}
+					<!-- Another page ends the call here: while one is up it opens in a window of its own -->
+					<MenuItem
+						href={leavesCall() ? undefined : adminPage}
+						onselect={() => leavesCall() && window.open(adminPage, '_blank', 'noopener')}
+						>{t('caller.person.admin_page')}</MenuItem
+					>
+				{/if}
+			</Menu>
+		{/if}
 	</header>
 	{#if presence || sub}
 		<p class="sub">
@@ -282,28 +326,17 @@
 		/>
 	{:else}
 		<div class="actions">
-			{#if running && takes && main && !own}
-				<Btn
-					variant="plain"
-					glyph="transfer"
-					disabled={!takes.now}
-					onclick={() => ui.sendNow(running, main, name)}
-					>{t('caller.person.transfer_to', { name: title })}</Btn
-				>
-				<Btn
-					variant="plain"
-					glyph="call"
-					disabled={!takes.ask || !canCall()}
-					onclick={() => void ui.askFirst(running, main)}>{t('webcaller.transfer.ask_first')}</Btn
-				>
-			{:else if ringsThere && !own}
+			{#if ringsThere && !own}
 				<Btn variant="lime" glyph="call" disabled={!canCall()} onclick={() => void pick()}
 					>{t('webcaller.favourites.pickup')}</Btn
 				>
 			{:else if main && !own}
-				<Btn variant="lime" glyph="call" disabled={!canCall()} onclick={() => void ui.dial(main)}
+				<Btn variant="lime" glyph="call" disabled={talking || !canCall()} onclick={() => void ui.dial(main)}
 					>{t('caller.dial.call')}</Btn
 				>
+			{/if}
+			{#if running && takes && main && !own && !talking}
+				<TransferButton call={running} number={main} {name} {takes} />
 			{/if}
 			{#if chatPeer}
 				{@const peer = chatPeer.id}
@@ -324,13 +357,10 @@
 			{/if}
 			{#if entry?.can_edit}
 				<Btn variant="plain" glyph="edit" onclick={() => (filling = true)}>{t('chat.edit')}</Btn>
-			{:else if canKeep}
+			{:else if canKeep && !colleague}
 				<Btn variant="plain" glyph="person_add" onclick={() => (filling = true)}
 					>{t('caller.person.save')}</Btn
 				>
-			{/if}
-			{#if adminPage}
-				<Btn variant="plain" glyph="tune" href={adminPage}>{t('caller.person.admin_page')}</Btn>
 			{/if}
 		</div>
 
@@ -356,7 +386,10 @@
 						{:else if own}
 							<div><span class="kind">{word}</span><span class="n">{formatPhone(n.number)}</span></div>
 						{:else}
-							<button type="button" disabled={!canCall()} onclick={() => void ui.dial(n.number)}
+							<button
+								type="button"
+								disabled={onTheLine([n.number]) || !canCall()}
+								onclick={() => void ui.dial(n.number)}
 								><span class="sr-only">{t('caller.dial.call')}</span><span class="kind">{word}</span><span
 									class="n">{formatPhone(n.number)}</span
 								><Glyph name="call" size={20} /></button

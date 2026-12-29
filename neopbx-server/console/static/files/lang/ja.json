@@ -2500,7 +2500,6 @@
       "new": "新しい連絡先",
       "recent": "最近",
       "save": "連絡先を保存",
-      "transfer_to": "{name}に転送",
       "you_called": "発信、{time}",
       "you_called_none": "発信、応答なし",
       "you_wrote": "自分: {text}"

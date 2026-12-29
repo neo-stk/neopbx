@@ -1,8 +1,8 @@
 <!--
   The team: the favourites, then everyone else, each with their presence
   and their extension. A row opens the person; its second button calls
-  them, picks up a call that rings there, or while a call runs hands that
-  call to them.
+  them, picks up a call that rings there, or while a call runs offers
+  Transfer. Whoever is on the call here has none.
 -->
 <script lang="ts">
 	import type { PresenceEntry } from '#lib/api/presence.ts';
@@ -10,7 +10,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { lamp } from '#lib/webcaller/lamp.ts';
 	import Avatar from './Avatar.svelte';
-	import { canCall, takesCall, transferable, transferFromRow } from './handover.ts';
+	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import { colleagueParty } from './party.ts';
 	import { presenceOf } from './people.ts';
@@ -33,15 +33,13 @@
 		}
 	}
 
+	const numbersOf = (c: PresenceEntry) => [c.number, ...c.numbers.map((n) => n.number)];
+	function transfer(c: PresenceEntry) {
+		if (!running || onTheLine(numbersOf(c))) return null;
+		return { call: running, number: c.number, name: c.name, takes: takesCall(running, c) };
+	}
 	function action(c: PresenceEntry) {
-		if (running)
-			return {
-				word: t('caller.call.transfer'),
-				label: t('caller.person.transfer_to', { name: c.name }),
-				glyph: 'transfer' as const,
-				disabled: !takesCall(running, c).now,
-				onclick: () => void transferFromRow(running, c.number, c.name)
-			};
+		if (onTheLine(numbersOf(c))) return null;
 		const rings = lamp(c).pickup;
 		return {
 			word: t(rings ? 'webcaller.favourites.pickup' : 'caller.dial.call'),
@@ -61,6 +59,7 @@
 		title={c.name}
 		selected={selected === c.extension_id}
 		action={action(c)}
+		transfer={transfer(c)}
 		onclick={() => ui.open(colleagueParty(c))}
 	>
 		{#snippet start()}<Avatar name={c.name} number={c.number} />{/snippet}

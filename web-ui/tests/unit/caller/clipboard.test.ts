@@ -60,7 +60,11 @@ describe('smart paste', () => {
 	test('Paste reads the clipboard on a click and keeps only the number', async () => {
 		expect(await readNumber(host(' +49 30 23125 000 ', 'prompt'))).toBe('+493023125000');
 		expect(await readNumber(host('no number here', 'prompt'))).toBeNull();
-		expect(canPaste({})).toBe(false);
+		expect(await canPaste({})).toBe(false);
+		// Forbidden, or looked at already and no number there: Paste could do nothing
+		expect(await canPaste(host('+49 30 23125 000', 'denied'))).toBe(false);
+		expect(await canPaste(host('no number here', 'granted'))).toBe(false);
+		expect(await canPaste(host('no number here', 'prompt'))).toBe(true);
 		expect(await readNumber({})).toBeNull();
 	});
 

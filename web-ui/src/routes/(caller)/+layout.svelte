@@ -103,6 +103,7 @@
 	let starting = $state(false);
 	let main = $state<HTMLElement | null>(null);
 	let search = $state<HTMLInputElement | null>(null);
+	let top = $state<TopField | null>(null);
 	let helpOpen = $state(false);
 	const uid = $props.id();
 	const helpId = `${uid}-help`;
@@ -428,6 +429,9 @@
 	/** The call covers the page: the running one large, or one that rings while the person does not type */
 	const covered = $derived(current ? ui.large : ringing.length > 0 && !ui.quietRing);
 
+	/** No call can go out without the microphone: what to do lies over the page, which keeps what was typed */
+	const noMicrophone = $derived(ui.micPrompt && !live);
+
 	// Abandoned calls of one's queues to follow up (#309): read at the start,
 	// when a queue changes or someone handled one, and once a minute; a
 	// hidden page reads nothing
@@ -573,8 +577,10 @@
 			case 'erase':
 				ui.erase();
 				break;
-			case 'call':
-				document.querySelector<HTMLButtonElement>('.np-call-button')?.click();
+			case 'enter':
+				if (top) top.enter();
+				// The keypad of a phone has no field: its Call button
+				else document.querySelector<HTMLButtonElement>('.np-call-button')?.click();
 				break;
 			case 'answer':
 				if (ringing[0]) void ui.answer(ringing[0]);
@@ -650,7 +656,7 @@
 					<SideMenu here={place} narrow={viewport.layout === 'narrow'} />
 				</div>{/if}
 			{#if !onPhone || (!covered && !ui.selected && (place === 'calls' || place === 'people'))}
-				<header class="top"><TopField bind:element={search} /></header>
+				<header class="top"><TopField bind:this={top} bind:element={search} /></header>
 			{/if}
 			{#if reg === 'other_tab' || (reg === 'failed' && snap?.error)}
 				<div class="np-strip" role="status">
@@ -667,9 +673,10 @@
 			{/if}
 			<CallHost />
 			<!-- Behind a call shown large the page keeps everything, out of reach until the call makes room -->
-			<main bind:this={main} id="main-content" class="np-view" tabindex="-1" inert={covered}>
-				{#if ui.micPrompt && !live}<NoMicrophone />{:else}{@render children()}{/if}
+			<main bind:this={main} id="main-content" class="np-view" tabindex="-1" inert={covered || noMicrophone}>
+				{@render children()}
 			</main>
+			{#if noMicrophone}<div class="np-view over"><NoMicrophone /></div>{/if}
 			{#if onPhone && !covered}<div class="bar"><PhoneBar here={place} /></div>{/if}
 		{/if}
 	</div>
@@ -707,9 +714,9 @@
 		background: var(--np-bg);
 	}
 	.np-app {
-		/* The list beside its page, and the text column in it that the field on top lines up with */
+		/* The list beside its page; the field on top ends on the line between them */
 		--np-list: 520px;
-		--np-list-text: 480px;
+		--np-field: calc(var(--np-list) - 28px);
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
@@ -739,6 +746,10 @@
 		overflow: auto;
 		outline: none;
 	}
+	.over {
+		z-index: 2;
+		background: var(--np-bg);
+	}
 	.bar {
 		grid-area: bar;
 		min-width: 0;
@@ -754,13 +765,12 @@
 	@media (max-width: 1499px) {
 		.np-app {
 			--np-list: 440px;
-			--np-list-text: 400px;
 		}
 	}
 	@media (max-width: 1099px) {
 		.np-app {
 			--np-list: 340px;
-			--np-list-text: 340px;
+			--np-field: calc(var(--np-list) - var(--np-space-4));
 		}
 	}
 	/* The sentence and its one action on one line: the button beside the words, not under them */
@@ -786,7 +796,7 @@
 		padding: 0 var(--np-space-4);
 		border: 0;
 		border-radius: var(--np-radius-round);
-		background: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+		background: var(--np-face);
 		color: var(--np-ink);
 		font: inherit;
 		font-weight: 500;
@@ -853,7 +863,7 @@
 	@media (hover: hover) {
 		.np-strip button:hover,
 		.start-error button:hover {
-			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
+			background: var(--np-face-hover);
 		}
 	}
 	.start-frame {

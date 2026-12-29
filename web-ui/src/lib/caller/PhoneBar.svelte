@@ -87,15 +87,15 @@
 	b {
 		position: absolute;
 		inset-block-start: 4px;
-		inset-inline-start: calc(50% + 6px);
-		min-width: 18px;
-		padding: 0 5px;
+		inset-inline-start: calc(50% + 11px);
+		min-width: 16px;
+		padding: 0 4px;
 		border-radius: var(--np-radius-round);
 		background: var(--np-ink);
 		color: var(--np-inverse);
 		font-size: 11px;
 		font-weight: 600;
-		line-height: 18px;
+		line-height: 16px;
 		text-align: center;
 	}
 	.tab:focus-visible {

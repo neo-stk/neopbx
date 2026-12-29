@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import PersonHistory from '../../../src/lib/caller/PersonHistory.svelte';
+import { recent } from '../../../src/lib/caller/recent.svelte.ts';
 import type { HistoryRow } from '../../../src/lib/webcaller/history.ts';
 
 let recording = 'ready';
@@ -83,6 +84,23 @@ test.each([
 		expect(await screen.findByText(sentence)).toBeVisible();
 		expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
 	} else expect(await screen.findByRole('button', { name: 'Play' })).toBeVisible();
+});
+
+test('a call that ends brings its news, and the pages that were loaded stay', async () => {
+	const at = (n: number) => new Date(Date.UTC(2026, 11, 17, 9, 0) - n * 60_000).toISOString();
+	const calls = Array.from({ length: 30 }, (_, i) => event({ id: `c${i}`, at: at(i), seconds: 60 + i }));
+	api.listHistory.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+		items: calls.slice(offset, offset + limit),
+		total: calls.length
+	}));
+	render(PersonHistory, props);
+	await fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+	expect(await screen.findByText('Called you, 1:29')).toBeVisible();
+	calls.unshift(event({ id: 'new', at: at(-5), seconds: 5 }));
+	recent.calls = [];
+	expect(await screen.findByText('Called you, 0:05')).toBeVisible();
+	expect(screen.getByText('Called you, 1:29')).toBeVisible();
+	expect(screen.getAllByText(/^Called you, /)).toHaveLength(31);
 });
 
 test('a hidden number asks the server nothing and shows its own call', async () => {

@@ -13,7 +13,7 @@
 	import Btn from './Btn.svelte';
 	import { extensionNumber, recentRows } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
-	import { canCall } from './handover.ts';
+	import { canCall, onTheLine } from './handover.ts';
 	import ListState from './ListState.svelte';
 	import ListTabs from './ListTabs.svelte';
 	import MorePages from './MorePages.svelte';
@@ -184,7 +184,7 @@
 						detail={detail(r)}
 						missed={r.kind === 'missed'}
 						selected={selectedKey === g.key}
-						action={r.callback
+						action={r.callback && !onTheLine([r.callback])
 							? {
 									word: t('caller.dial.call'),
 									label: t('webcaller.favourites.call_name', { name: r.name || number(r.number) }),

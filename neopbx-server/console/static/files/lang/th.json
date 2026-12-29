@@ -2500,7 +2500,6 @@
       "new": "ผู้ติดต่อใหม่",
       "recent": "ล่าสุด",
       "save": "บันทึกผู้ติดต่อ",
-      "transfer_to": "โอนไปยัง {name}",
       "you_called": "คุณโทร, {time}",
       "you_called_none": "คุณโทร, ไม่มีผู้รับ",
       "you_wrote": "คุณ: {text}"

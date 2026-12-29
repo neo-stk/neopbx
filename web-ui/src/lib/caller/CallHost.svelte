@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { formatClock, formatPhone } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
@@ -23,10 +24,12 @@
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
+	import { isEmergency } from './handover.ts';
 	import { microphoneView } from './microphone.ts';
 	import { parked } from './parked.svelte.ts';
 	import { numberParty } from './party.ts';
 	import Pill from './Pill.svelte';
+	import { placeOf } from './places.ts';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
@@ -183,7 +186,7 @@
 		record: caller.profile?.features.record ?? false,
 		join: caller.profile?.features.merge ?? false,
 		move: caller.profile?.features.move ?? false,
-		mini: mini.kind !== null && !mini.open,
+		mini: mini.kind !== null && !mini.open && !onPhone,
 		tips: !onPhone,
 		keypad: true
 	});
@@ -249,6 +252,27 @@
 		void goto(link('/phone/recent'));
 	}
 
+	/** The page of the other side, over whatever list is shown; the settings and a phone's keypad have none */
+	const canOpenPerson = $derived(
+		!!current?.remote.number && !conference && !movedTo && !isEmergency(current)
+	);
+	function openPerson() {
+		if (!current) return;
+		const far = named(current).remote;
+		ui.large = false;
+		ui.open(numberParty(far.number, caller.nameOf(far.number, far.name)));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (!['calls', 'people', 'chat', 'voicemail', 'fax'].includes(here)) void goto(link('/phone/recent'));
+	}
+	const here = $derived(placeOf(page.url.pathname.replace(/\/$/, ''), viewport.layout));
+	const microphone = $derived(
+		current && {
+			...microphoneView(current),
+			turnOn: () => void turnOnMicrophone(current.id),
+			busy: micBusy
+		}
+	);
+
 	// A new call starts as its bar, on a phone over the screen, unless it was
 	// answered from the row while the person typed
 	const inCall = $derived(!!current);
@@ -288,6 +312,7 @@
 		current
 			? {
 					...callView(named(current), ctx),
+					emergency: isEmergency(current),
 					movedTo,
 					fax: faxView,
 					shown,
@@ -309,12 +334,14 @@
 			two={!!other}
 			phone={onPhone}
 			note={moveNote}
+			{microphone}
 			on={{
 				mute: () => ui.toggleMute(),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),
 				transfer: (a) => ui.openSheet('transfer', a),
 				large: () => (ui.large = true),
+				person: canOpenPerson ? openPerson : undefined,
 				hangup: () => ui.hangup(current)
 			}}
 		/>
@@ -325,7 +352,7 @@
 				? t('caller.call.second_call')
 				: t('webcaller.incoming.announce', { name: ringView.name })}
 			title={ringView.name}
-			detail={joinParts([ringView.detail, ringView.line].filter(Boolean))}
+			detail={joinParts([ringView.line || t('webcaller.history.incoming'), ringView.detail].filter(Boolean))}
 			number={ringView.number}
 			onopen={current ? undefined : () => (ui.quietRing = false)}
 		>
@@ -341,6 +368,12 @@
 				label={t('webcaller.incoming.decline')}
 				onclick={() => ui.decline(ring)}
 			/>
+			{#if canVoicemail}<Pill
+					tone="plain"
+					glyph="voicemail"
+					label={t('caller.tabs.voicemail')}
+					onclick={() => void ui.sendToVoicemail(ring)}
+				/>{/if}
 		</CallRow>
 	{/if}
 	{#if other}
@@ -429,11 +462,7 @@
 			contact={contactOf(caller.names[current.remote.number])}
 			{moveBusy}
 			{moveNote}
-			microphone={{
-				...microphoneView(current),
-				turnOn: () => void turnOnMicrophone(current.id),
-				busy: micBusy
-			}}
+			{microphone}
 			{video}
 			{door}
 			on={{
@@ -446,6 +475,7 @@
 				add: (a) => ui.openSheet('add', a),
 				record: () => void ui.toggleRecord(current),
 				hangup: () => ui.hangup(current),
+				person: canOpenPerson ? openPerson : undefined,
 				move: (a) => ui.openSheet('move', a),
 				moveBack: () => currentMove && void ui.takeHere(currentMove.call_id, movedTo ?? ''),
 				mini: () => void mini.show(),

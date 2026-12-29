@@ -12,7 +12,6 @@ import { callerFax } from './fax.svelte.ts';
 import type { GlyphName } from './Glyph.svelte';
 import { missed } from './missed.svelte.ts';
 import { PLACES, type CallerPlace, type MenuPlace } from './places.ts';
-import { queueMissed } from './queuemissed.svelte.ts';
 import { ui, upCalls } from './ui.svelte.ts';
 
 export function hasPlace(id: CallerPlace): boolean {
@@ -29,11 +28,8 @@ export function menuPlaces(): MenuPlace[] {
 export function placeCount(id: CallerPlace, here: CallerPlace): { count: number; key: string } {
 	switch (id) {
 		case 'calls':
-			// Looking at the calls marks the missed ones seen; what a queue waits for stays
-			return {
-				count: (here === 'calls' ? 0 : missed.unseen) + queueMissed.items.length,
-				key: 'caller.recent.unseen'
-			};
+			// One's own missed calls; looking at the calls marks them seen. What a queue waits for has its count at its filter
+			return { count: here === 'calls' ? 0 : missed.unseen, key: 'caller.recent.unseen' };
 		case 'chat':
 			return { count: counts.chats, key: 'caller.fax.unread' };
 		case 'voicemail':
@@ -63,4 +59,5 @@ export function leavesCall(): boolean {
 export function arrive(): void {
 	ui.selected = null;
 	ui.large = false;
+	ui.micPrompt = false;
 }

@@ -52,6 +52,7 @@
 		justify-content: space-between;
 		gap: var(--np-space-2);
 		min-height: 48px;
+		margin-bottom: var(--np-space-1);
 	}
 	.words {
 		display: flex;

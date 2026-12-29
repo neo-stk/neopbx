@@ -38,7 +38,7 @@ export const HistoryEventPage = pageOf(HistoryEvent);
 export type HistoryEventPage = v.InferOutput<typeof HistoryEventPage>;
 
 export interface HistoryQuery {
-	/** Up to ten numbers of the other side */
+	/** Numbers of the other side; the server takes ten, so the first ten are asked for */
 	number?: readonly string[];
 	/** A colleague by their extension */
 	extension_id?: string;
@@ -46,10 +46,12 @@ export interface HistoryQuery {
 	offset?: number;
 }
 
+const MAX_NUMBERS = 10;
+
 export function listHistory(query: HistoryQuery, signal?: AbortSignal): Promise<HistoryEventPage> {
 	const { number, ...rest } = query;
 	return api(wrapped(HistoryEventPage), '/api/me/history', {
-		query: { ...rest, number: number?.length ? number.join(',') : undefined },
+		query: { ...rest, number: number?.length ? number.slice(0, MAX_NUMBERS).join(',') : undefined },
 		signal
 	});
 }

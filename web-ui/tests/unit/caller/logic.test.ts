@@ -139,12 +139,12 @@ describe('the keyboard map', () => {
 	const key = (k: string, s: Partial<KeyState> = {}, mods: Partial<{ ctrl: boolean; meta: boolean }> = {}) =>
 		keyAction({ key: k, ctrl: !!mods.ctrl, meta: !!mods.meta, alt: false }, { ...idle, ...s });
 
-	test('digits dial, Backspace deletes, Enter calls once something is typed', () => {
+	test('digits dial, Backspace deletes, Enter does what it does in the field once something is typed', () => {
 		expect(key('5')).toEqual({ do: 'digit', key: '5' });
 		expect(key('#')).toEqual({ do: 'digit', key: '#' });
 		expect(key('Backspace')).toEqual({ do: 'erase' });
 		expect(key('Enter')).toEqual({ do: 'none' });
-		expect(key('Enter', { hasNumber: true })).toEqual({ do: 'call' });
+		expect(key('Enter', { hasNumber: true })).toEqual({ do: 'enter' });
 		expect(key('Enter', { hasNumber: true, onButton: true })).toEqual({ do: 'none' });
 	});
 
@@ -183,6 +183,7 @@ describe('the keyboard map', () => {
 			do: 'arm_hangup'
 		});
 		expect(key('Escape', { inCall: true, typing: true })).toEqual({ do: 'none' });
+		expect(key('Escape', { ringing: true, typing: true })).toEqual({ do: 'none' });
 		expect(key('Escape')).toEqual({ do: 'none' });
 	});
 

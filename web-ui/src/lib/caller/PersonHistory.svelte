@@ -59,13 +59,26 @@
 				offset: more ? items.length : 0
 			});
 			if (my !== gen) return;
-			const known = new Set(more ? items.map((x) => x.kind + x.id) : []);
-			items = [...(more ? items : []), ...page.items.filter((x) => !known.has(x.kind + x.id))];
+			items = more ? withOlder(items, page.items) : withNewer(items, page.items);
 			total = page.total;
 			phase = 'ready';
 		} catch {
 			if (my === gen) phase = 'error';
 		}
+	}
+
+	const key = (e: HistoryEvent) => e.kind + e.id;
+	function withOlder(have: HistoryEvent[], older: HistoryEvent[]): HistoryEvent[] {
+		const known = new Set(have.map(key));
+		return [...have, ...older.filter((e) => !known.has(key(e)))];
+	}
+	/** The first page anew; what was loaded of the pages after it stays */
+	function withNewer(have: HistoryEvent[], first: HistoryEvent[]): HistoryEvent[] {
+		const last = first.at(-1);
+		if (!last || first.length < PAGE) return first;
+		const known = new Set(first.map(key));
+		const end = Date.parse(last.at);
+		return [...first, ...have.filter((e) => !known.has(key(e)) && Date.parse(e.at) <= end)];
 	}
 
 	let shownFor = '';
@@ -147,7 +160,7 @@
 	const ready = $derived(recordings?.find((r) => r.state === 'ready') ?? null);
 
 	async function toggle(e: HistoryEvent) {
-		const id = e.kind + e.id;
+		const id = key(e);
 		if (openId === id) {
 			openId = '';
 			return;
@@ -185,8 +198,8 @@
 	<ListState state="error" message={t('forwarding.load_failed')} onretry={() => void load()} />
 {:else if shown.length}
 	<ul>
-		{#each shown as e (e.kind + e.id)}
-			{@const id = e.kind + e.id}
+		{#each shown as e (key(e))}
+			{@const id = key(e)}
 			<li class={[openId === id && 'open']}>
 				{#if href(e)}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -207,7 +220,8 @@
 								{message}
 								ondeleted={() => {
 									openId = '';
-									void load();
+									items = items.filter((x) => key(x) !== id);
+									total--;
 								}}
 							/>
 						{:else if ready}

@@ -13,6 +13,8 @@
 		/** A switch: on or off */
 		checked?: boolean;
 		haspopup?: boolean;
+		/** A few words before the chevron, in ink 2 */
+		note?: string;
 		/** A count before the chevron */
 		count?: string;
 		disabled?: boolean;
@@ -26,6 +28,7 @@
 		glyph,
 		checked,
 		haspopup = false,
+		note = '',
 		count = '',
 		disabled = false,
 		href,
@@ -50,7 +53,7 @@
 	>
 		{#if glyph}<Glyph name={glyph} />{/if}<span class="label">{label}</span>
 		{#if checked === undefined}<span class="tail"
-				>{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
+				>{#if note}<span>{note}</span>{/if}{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
 			>{:else}<span class="switch" aria-hidden="true"></span>{/if}
 	</button>
 {/if}

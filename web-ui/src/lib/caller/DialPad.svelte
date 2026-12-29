@@ -8,20 +8,27 @@
 <script lang="ts">
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import CallButton from './CallButton.svelte';
 	import CallFrom from './CallFrom.svelte';
 	import { Finder } from './finder.svelte.ts';
 	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
 	import PadOffers from './PadOffers.svelte';
-	import { presenceOf } from './people.ts';
+	import { presenceOf, statusMark } from './people.ts';
 	import PresenceMark from './PresenceMark.svelte';
+	import { myStatus } from './status.svelte.ts';
 	import TypedNumber from './TypedNumber.svelte';
 	import { ui } from './ui.svelte.ts';
 
 	const finder = new Finder(() => true);
 	const matches = $derived(ui.number ? finder.hits.filter((h) => h.name && h.number).slice(0, 2) : []);
 	const redial = $derived(finder.redial);
+	/** One's own status, while calls may not ring here as usual */
+	const away = $derived(
+		caller.profile?.features.status && myStatus.current?.status !== 'available' ? myStatus.current : null
+	);
+
 	/** Whom Call calls: the typed number, or for letters of a keyboard the best match */
 	const target = $derived.by((): { number: string; name: string } | null => {
 		if (finder.number) return { number: finder.number, name: finder.named?.name ?? '' };
@@ -44,6 +51,15 @@
 </script>
 
 <section class="np-dial" aria-label={t('caller.dial.title')}>
+	{#if away}
+		<button
+			type="button"
+			class="status"
+			aria-haspopup="dialog"
+			onclick={(e) => ui.openSheet('me', e.currentTarget)}
+			><PresenceMark mark={statusMark(away.status)} label={myStatus.word(away.status)} /></button
+		>
+	{/if}
 	<TypedNumber
 		value={ui.number}
 		placeholder={t('caller.dial.empty')}
@@ -96,6 +112,25 @@
 		justify-content: flex-end;
 		height: 100%;
 		padding: var(--np-space-3) var(--np-space-5);
+	}
+	.status {
+		display: inline-flex;
+		align-self: center;
+		align-items: center;
+		min-height: var(--np-touch);
+		margin-bottom: auto;
+		padding: 0 var(--np-space-4);
+		border: 0;
+		border-radius: var(--np-radius-round);
+		background: none;
+		color: var(--np-ink);
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.status:focus-visible {
+		outline: 2px solid var(--np-focus);
+		outline-offset: -2px;
 	}
 	.assist {
 		display: flex;

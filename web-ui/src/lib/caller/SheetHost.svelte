@@ -181,6 +181,7 @@
 		<LineRow
 			label={session.raw?.user.display_name || (session.raw?.user.username ?? '')}
 			glyph="person"
+			note={caller.profile?.features.status && myStatus.current ? myStatus.word(myStatus.current.status) : ''}
 			haspopup
 			onclick={() => ui.openSheet('me', null)}
 		/>

@@ -1,17 +1,21 @@
 <!--
-  The running call as a bar under the field: who, the number and the time,
-  then mute, hold, keypad, transfer, "open large" and Hang up, round and
-  without words (each has its name and tooltip). The page below stays
-  usable. On a phone it is a strip with the name, the time, mute and Hang
-  up; a press on the name brings the call back over the screen.
+  The running call as a bar under the field: who, the number and the time
+  (a press opens their page), "open large", then mute, hold, keypad,
+  transfer and Hang up, round and without words (each has its name and
+  tooltip). The page below stays usable. On a phone it is a strip with the
+  name, the time, mute and Hang up; a press on the name brings the call
+  back over the screen. An emergency call the service can't hear says so
+  here too, with the button that turns the microphone on.
 -->
 <script lang="ts">
 	import { formatClock, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import Avatar from './Avatar.svelte';
+	import Btn from './Btn.svelte';
 	import Control from './Control.svelte';
 	import Glyph from './Glyph.svelte';
+	import IconBtn from './IconBtn.svelte';
 	import QualityBars from './QualityBars.svelte';
 	import type { CallFeatures, CallView } from './types.ts';
 
@@ -23,17 +27,21 @@
 		phone?: boolean;
 		/** A move of the call: how it goes, or why it failed */
 		note?: { message: string; error?: boolean } | null;
+		/** The far end can't hear the person (microphone.ts) */
+		microphone?: { off: boolean; missing: boolean; busy: boolean; turnOn: () => void } | null;
 		on: {
 			mute: () => void;
 			hold: () => void;
 			keypad: (anchor: HTMLElement) => void;
 			transfer: (anchor: HTMLElement) => void;
 			large: () => void;
+			/** Opens the page of the other side; without one the name opens the call large */
+			person?: () => void;
 			hangup: () => void;
 		};
 	}
 
-	let { call, features, two = false, phone = false, note = null, on }: Props = $props();
+	let { call, features, two = false, phone = false, note = null, microphone = null, on }: Props = $props();
 
 	const reconnecting = $derived(call.reconnectingSeconds !== null);
 	const off = $derived(reconnecting || !call.talking);
@@ -68,7 +76,7 @@
 </script>
 
 <section class={['np-callbar', phone && 'phone']} aria-label={t('caller.call.label', { name: call.name })}>
-	<button type="button" class="who" onclick={on.large}>
+	<button type="button" class="who" onclick={phone ? on.large : (on.person ?? on.large)}>
 		{#if !phone}<Avatar name={call.name} number={call.number} size="m" />{/if}
 		<span class="copy">
 			<strong>{call.name}</strong>
@@ -87,8 +95,12 @@
 			</span>
 			{#if note}<span class={['note', note.error && 'err']} role="status">{note.message}</span>{/if}
 		</span>
-		<span class="sr-only">{t('caller.call.open_large')}</span>
+		{#if phone}<Glyph name="up" size={20} />{/if}
+		{#if phone || !on.person}<span class="sr-only">{t('caller.call.open_large')}</span>{/if}
 	</button>
+	{#if !phone}
+		<IconBtn label={t('caller.call.open_large')} glyph="down" onclick={on.large} />
+	{/if}
 	<div class="controls" role="group" aria-label={t('caller.call.controls')}>
 		{#if plain}
 			<Control
@@ -117,17 +129,18 @@
 					disabled={off}
 					onclick={(e) => on.keypad(anchor(e))}
 				/>
-				<Control
-					bare
-					label={t('caller.call.transfer')}
-					glyph="transfer"
-					haspopup
-					disabled={off || two}
-					onclick={(e) => on.transfer(anchor(e))}
-				/>
+				{#if !call.emergency}
+					<Control
+						bare
+						label={t('caller.call.transfer')}
+						glyph="transfer"
+						haspopup
+						disabled={off || two}
+						onclick={(e) => on.transfer(anchor(e))}
+					/>
+				{/if}
 			{/if}
 		{/if}
-		{#if !phone}<Control bare label={t('caller.call.open_large')} glyph="down" onclick={on.large} />{/if}
 		<button
 			type="button"
 			class="end"
@@ -137,12 +150,22 @@
 			onclick={on.hangup}><Glyph name="end" /></button
 		>
 	</div>
+	<!-- In the page empty first and filled when it applies, so a screen reader announces it -->
+	{#if microphone}
+		<div class={['mic', microphone.off && 'on']}>
+			<p role="status">{microphone.off ? t('caller.call.mic_off') : ''}</p>
+			{#if microphone.missing}<Btn variant="primary" disabled={microphone.busy} onclick={microphone.turnOn}
+					>{t('caller.call.mic_turn_on')}</Btn
+				>{/if}
+		</div>
+	{/if}
 </section>
 
 <style>
 	.np-callbar {
 		--np-control: 52px;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--np-space-4);
 		min-height: 84px;
@@ -175,6 +198,24 @@
 	.copy {
 		display: grid;
 		min-width: 0;
+	}
+	.who > :global(.np-glyph) {
+		color: var(--np-ink-2);
+	}
+	.mic {
+		display: none;
+	}
+	.mic.on {
+		display: flex;
+		flex: 1 0 100%;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--np-space-2) var(--np-space-4);
+	}
+	.mic p {
+		margin: 0;
+		color: var(--np-red-ink);
+		font-weight: 500;
 	}
 	strong {
 		overflow: hidden;

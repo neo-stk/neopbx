@@ -1,7 +1,7 @@
 <!--
-  What the contacts offer besides the list: New contact, and import and
-  export behind the menu, for the book the list shows (the own one while it
-  shows both). Whoever may change the company's book imports into it.
+  What the contacts offer besides the list: New contact, and behind the
+  menu which book the list shows, and import and export for that book (the
+  own one while it shows both). Whoever may change the company's book imports into it.
 -->
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
@@ -10,6 +10,7 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
+	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Btn from './Btn.svelte';
 	import { bookVersion } from './contacts.svelte.ts';
@@ -19,7 +20,13 @@
 	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 
-	let { scope }: { scope: PhonebookScope | '' } = $props();
+	let { scope, onscope }: { scope: PhonebookScope | ''; onscope: (scope: PhonebookScope | '') => void } =
+		$props();
+	const BOOKS: { id: PhonebookScope | ''; key: string }[] = [
+		{ id: '', key: 'webcaller.history.all' },
+		{ id: 'personal', key: 'webcaller.contacts.personal' },
+		{ id: 'company', key: 'webcaller.contacts.company' }
+	];
 
 	const uid = $props.id();
 	let open = $state(false);
@@ -28,6 +35,8 @@
 	/** The book import and export mean: the one that is shown, else one's own */
 	const book = $derived<PhonebookScope>(scope || 'personal');
 	const mayImport = $derived(book === 'personal' || can('phonebook.edit'));
+
+	const add = () => ui.open({ ...numberParty(''), key: 'new' }, true);
 
 	let importOpen = $state(false);
 	let file = $state<File | null>(null);
@@ -67,11 +76,11 @@
 	}
 </script>
 
-<IconBtn
-	label={t('caller.person.new')}
-	glyph="person_add"
-	onclick={() => ui.open({ ...numberParty(''), key: 'new' }, true)}
-/>
+{#if viewport.layout === 'wide'}
+	<Btn variant="plain" glyph="person_add" onclick={add}>{t('caller.person.new')}</Btn>
+{:else}
+	<IconBtn label={t('caller.person.new')} glyph="person_add" onclick={add} />
+{/if}
 <IconBtn
 	bind:element={button}
 	label={t('webcaller.contacts.more')}
@@ -90,6 +99,10 @@
 		if (ret) button?.focus();
 	}}
 >
+	{#each BOOKS as b (b.id)}
+		<MenuItem type="radio" checked={scope === b.id} onselect={() => onscope(b.id)}>{t(b.key)}</MenuItem>
+	{/each}
+	<MenuDivider />
 	{#if mayImport}
 		<MenuItem
 			haspopup="dialog"

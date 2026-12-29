@@ -155,14 +155,17 @@
 		min-height: var(--np-touch);
 		padding: 0 var(--np-space-3);
 		border-radius: var(--np-radius-round);
-		color: var(--np-ink-2);
+		background: var(--np-face);
+		color: var(--np-ink);
 		font-weight: 600;
 		cursor: pointer;
+	}
+	.chosen > .call {
+		background: var(--np-face-hover);
 	}
 	.call.on {
 		outline: 2px solid var(--np-focus);
 		outline-offset: -2px;
-		color: var(--np-ink);
 	}
 	.quiet {
 		margin: 0;
@@ -174,8 +177,7 @@
 			background: var(--np-hover);
 		}
 		.call:hover {
-			background: color-mix(in srgb, var(--np-ink) 10%, var(--np-raised));
-			color: var(--np-ink);
+			background: var(--np-face-hover);
 		}
 	}
 </style>

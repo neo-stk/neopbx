@@ -2500,7 +2500,6 @@
       "new": "Novo contato",
       "recent": "Recentes",
       "save": "Salvar contato",
-      "transfer_to": "Transferir para {name}",
       "you_called": "Você ligou, {time}",
       "you_called_none": "Você ligou, sem resposta",
       "you_wrote": "Você: {text}"

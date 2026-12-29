@@ -1,23 +1,39 @@
 /**
  * The running call as one that can be handed on: the team list, the
- * contacts and the person page offer Transfer with it instead of Call.
+ * contacts and the person page offer Transfer with it (TransferButton),
+ * always beside the place of Call, never in it.
  */
 
 import type { PresenceEntry } from '#lib/api/presence.ts';
+import { sameNumber } from '#lib/softphone/owncalls.ts';
 import type { CallSnapshot } from '#lib/softphone/types.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
+import { sameOutside } from './party.ts';
 import { presenceOf } from './people.ts';
-import { confirm } from '#lib/ui/dialogs.svelte.ts';
-import { formatPhone } from '#lib/i18n/format.ts';
-import { t } from '#lib/i18n/i18n.svelte.ts';
 import { ui, upCalls } from './ui.svelte.ts';
 
-/** The call Transfer would send on now: it talks, it is alone, and it is no fax; else null */
+/** The call is with the emergency service: the person stays on it, so nothing hands it on */
+export function isEmergency(c: CallSnapshot): boolean {
+	if (caller.ownCallOf(c)?.emergency) return true;
+	return c.direction === 'outgoing' && !!caller.phone?.phone.emergencyNumberOf?.(c.remote.number);
+}
+
+/** The call Transfer would send on now: it talks, it is alone, and it is no fax and no emergency call; else null */
 export function transferable(): CallSnapshot | null {
 	const up = upCalls(caller.phone?.snapshot ?? null);
 	const c = up[0];
 	if (up.length !== 1 || !c || !['active', 'held', 'remote_held'].includes(c.state)) return null;
-	return caller.ownCallOf(c)?.kind === 'fax' ? null : c;
+	return caller.ownCallOf(c)?.kind === 'fax' || isEmergency(c) ? null : c;
+}
+
+/** Whether one of the numbers is that of somebody on a call here: they are neither called nor given the call */
+export function onTheLine(numbers: readonly string[]): boolean {
+	return upCalls(caller.phone?.snapshot ?? null).some((c) => {
+		const far = caller.ownCallOf(c)?.remote;
+		return [c.remote.number, far?.extension ?? '', far?.number ?? ''].some(
+			(on) => !!on && numbers.some((n) => !!n && (sameNumber(n, on) || sameOutside(n, on)))
+		);
+	});
 }
 
 /**
@@ -36,25 +52,12 @@ export function canCall(): boolean {
 	return snap?.registration === 'registered' && upCalls(snap).length < 2;
 }
 
-/** The call a row's Transfer was asked about already */
-let asked = '';
-
-/**
- * Transfer from a row of a list. It stands where Call stood a moment
- * before, so the first one of a call asks: nobody gives a caller away by
- * habit. What happened then says the note (ui.sendNow).
- */
-export async function transferFromRow(call: CallSnapshot, number: string, name: string): Promise<void> {
-	if (asked !== call.id) {
-		const who = caller.nameOf(call.remote.number, call.remote.name) || formatPhone(call.remote.number);
-		const yes = await confirm({
-			title: t('caller.person.transfer_to', { name }),
-			message: who,
-			confirmLabel: t('caller.call.transfer')
-		});
-		if (!yes) return;
-		asked = call.id;
-	}
-	// The call may have ended while the question stood
+/** Sends the call on, unless it ended while the menu stood open */
+export function transferNow(call: CallSnapshot, number: string, name: string): void {
 	if (transferable()?.id === call.id) ui.sendNow(call, number, name);
+}
+
+/** Calls them first, while the caller waits */
+export function askFirst(call: CallSnapshot, number: string): void {
+	if (transferable()?.id === call.id) void ui.askFirst(call, number);
 }

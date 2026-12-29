@@ -2500,7 +2500,6 @@
       "new": "New contact",
       "recent": "Recent",
       "save": "Save contact",
-      "transfer_to": "Transfer to {name}",
       "you_called": "You called, {time}",
       "you_called_none": "You called, not answered",
       "you_wrote": "You: {text}"
@@ -2579,7 +2578,7 @@
     },
     "transfer": {
       "done": "{name} is now with {target}",
-      "send_now": "Send now",
+      "send_now": "Transfer now",
       "sent": "Sending {name} to {target}"
     },
     "voicemail": {

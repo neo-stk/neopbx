@@ -97,7 +97,7 @@
 	/* An action of a call (call back, send now, move back): a filled shape a finger hits, no frame */
 	.plain {
 		border-radius: var(--np-radius-round);
-		background: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+		background: var(--np-face);
 		color: var(--np-ink);
 	}
 	.text {
@@ -128,7 +128,7 @@
 			background: var(--np-hover);
 		}
 		.plain:not(:disabled):hover {
-			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
+			background: var(--np-face-hover);
 		}
 		.lime:not(:disabled):hover {
 			background: var(--np-lime-hover);

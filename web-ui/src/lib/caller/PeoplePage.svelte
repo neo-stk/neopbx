@@ -38,9 +38,9 @@
 			]}
 			value={shown}
 		>
-			{#snippet end()}{#if shown === 'contacts'}<ContactsMenu {scope} />{/if}{/snippet}
+			{#snippet end()}{#if shown === 'contacts'}<ContactsMenu {scope} {onscope} />{/if}{/snippet}
 		</ListTabs>
-		{#if shown === 'team'}<TeamList />{:else}<ContactList {scope} {onscope} />{/if}
+		{#if shown === 'team'}<TeamList />{:else}<ContactList {scope} />{/if}
 	{/snippet}
 	{#snippet side()}<PersonSide />{/snippet}
 </Split>

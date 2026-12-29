@@ -56,7 +56,7 @@
 		color: var(--np-on-red);
 	}
 	.plain {
-		background: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
+		background: var(--np-face);
 		color: var(--np-ink);
 	}
 	.red:active {
@@ -71,7 +71,7 @@
 			background: var(--np-lime-hover);
 		}
 		.plain:hover:not(:disabled) {
-			background: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
+			background: var(--np-face-hover);
 		}
 		.red:hover {
 			background: var(--np-red-hover);

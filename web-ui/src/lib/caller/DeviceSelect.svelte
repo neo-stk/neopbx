@@ -64,7 +64,7 @@
 	select {
 		max-width: min(380px, 52vw);
 		min-height: var(--np-touch);
-		padding: 0 32px 0 var(--np-space-3);
+		padding: 0 26px 0 var(--np-space-3);
 		overflow: hidden;
 		border: 0;
 		border-radius: 10px;
@@ -78,7 +78,7 @@
 		cursor: pointer;
 	}
 	:global([dir='rtl']) select {
-		padding: 0 var(--np-space-3) 0 32px;
+		padding: 0 var(--np-space-3) 0 26px;
 	}
 	select:focus-visible {
 		outline: 2px solid var(--np-focus);
@@ -86,7 +86,8 @@
 	}
 	.select > :global(.np-glyph) {
 		position: absolute;
-		inset-inline-end: 6px;
+		/* The drawing of the arrow ends where the switches and the meter do */
+		inset-inline-end: -4px;
 		color: var(--np-ink-2);
 		pointer-events: none;
 	}

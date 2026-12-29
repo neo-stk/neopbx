@@ -2500,7 +2500,6 @@
       "new": "Uusi yhteystieto",
       "recent": "Viimeisimmät",
       "save": "Tallenna yhteystieto",
-      "transfer_to": "Siirrä: {name}",
       "you_called": "Soitit, {time}",
       "you_called_none": "Soitit, ei vastattu",
       "you_wrote": "Sinä: {text}"
