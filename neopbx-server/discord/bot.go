@@ -182,6 +182,7 @@ func (b *Bot) start() {
 			b.state, b.lastErr = StateRefused, err
 			b.mu.Unlock()
 			b.log.Warn("Discord refused the bot; it stays off until its token is replaced", "err", err)
+			b.m.gone(Gone{BotID: b.id})
 		}
 	}()
 }
@@ -332,6 +333,7 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		if l != nil {
 			l.end(ReasonBotRemoved)
 		}
+		b.m.gone(Gone{BotID: b.id, GuildID: g.ID})
 	case "CHANNEL_CREATE", "CHANNEL_UPDATE", "CHANNEL_DELETE":
 		var ch Channel
 		if json.Unmarshal(d, &ch) != nil || ch.GuildID == "" {
@@ -353,6 +355,9 @@ func (b *Bot) dispatch(t string, d json.RawMessage) {
 		b.mu.Unlock()
 		if l != nil {
 			l.end(ReasonBotRemoved)
+		}
+		if t == "CHANNEL_DELETE" {
+			b.m.gone(Gone{BotID: b.id, GuildID: ch.GuildID, ChannelID: ch.ID})
 		}
 	case "VOICE_STATE_UPDATE":
 		var vs struct {
@@ -732,12 +737,31 @@ type Manager struct {
 	links map[string]*Link // by channel id
 	// onPress gets the buttons pressed under the bots' messages (OnPress).
 	onPress atomic.Pointer[func(Press)]
+	// onGone hears what the bots lost in Discord (OnGone).
+	onGone atomic.Pointer[func(Gone)]
 }
 
 // OnPress sets who gets the buttons pressed in Discord. It runs on a
 // goroutine of its own for each press and may block; Discord waits three
 // seconds for an answer.
 func (m *Manager) OnPress(fn func(Press)) { m.onPress.Store(&fn) }
+
+// Gone is something a bot has no more: a role or a voice channel of a server,
+// the whole server when neither is named, everything without a server. A server
+// Discord calls unavailable is still there.
+type Gone struct {
+	BotID                      int64
+	GuildID, ChannelID, RoleID string
+}
+
+// OnGone has fn called, in a goroutine of its own, when a bot lost something.
+func (m *Manager) OnGone(fn func(Gone)) { m.onGone.Store(&fn) }
+
+func (m *Manager) gone(g Gone) {
+	if fn := m.onGone.Load(); fn != nil {
+		go (*fn)(g)
+	}
+}
 
 // Options configure a Manager.
 type Options struct {
@@ -782,6 +806,13 @@ type BotConfig struct {
 // SetBots runs exactly the bots given: new ones start, removed ones stop
 // (their channels' calls end), and a bot whose token changed starts over.
 func (m *Manager) SetBots(cfgs []BotConfig) {
+	for _, id := range m.setBots(cfgs) {
+		m.gone(Gone{BotID: id})
+	}
+}
+
+// setBots is SetBots; it names the bots that are no more.
+func (m *Manager) setBots(cfgs []BotConfig) (removed []int64) {
 	want := map[int64]string{}
 	for _, c := range cfgs {
 		want[c.ID] = c.Token
@@ -793,6 +824,9 @@ func (m *Manager) SetBots(cfgs []BotConfig) {
 		if tok, ok := want[id]; !ok || tok != b.token {
 			stop = append(stop, b)
 			delete(m.bots, id)
+			if !ok {
+				removed = append(removed, id)
+			}
 		}
 	}
 	for id, tok := range want {
@@ -809,10 +843,11 @@ func (m *Manager) SetBots(cfgs []BotConfig) {
 	for _, b := range start {
 		b.start()
 	}
+	return removed
 }
 
 // Close stops every bot.
-func (m *Manager) Close() { m.SetBots(nil) }
+func (m *Manager) Close() { m.setBots(nil) }
 
 // Bot returns a running bot.
 func (m *Manager) Bot(id int64) *Bot {

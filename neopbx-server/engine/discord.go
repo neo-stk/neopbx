@@ -2012,9 +2012,9 @@ func (e *Engine) DiscordPress(ctx context.Context, callID string, visit int64, a
 	})
 }
 
-// DiscordUnwritten says that the message about a call did not go out, and
-// why: a call that rings goes on at once, as nobody can answer it; every other
-// one goes on without a message.
+// DiscordUnwritten says that the message about a call did not go out, or that
+// nobody can answer it there any more: a call that rings goes on at once, every
+// other one goes on without a message.
 func (e *Engine) DiscordUnwritten(ctx context.Context, callID string, visit int64) error {
 	return e.inLoop(ctx, func() error {
 		if a := e.discordCaller(callID, visit); a != nil && a.step == "ringing" {

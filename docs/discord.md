@@ -180,6 +180,8 @@ and who ended it. It can notify one role, once, when it is written.
 - A message changes at most once a second. What comes in between is left out, the last state is always written.
 - A message that cannot be written (no permission, Discord down) holds up no call. A call that rings goes on
   as `unavailable` with the reason `no_message`, because nobody could answer it.
+- A call that rings also goes on as `unavailable` at once when nobody can answer it any more: the voice channel or the answering role was
+  deleted, or the bot was removed from the server or refused by Discord. A server Discord calls unavailable for a while changes nothing.
 - When a call ends in any way, its message ends and its buttons go. The server remembers the open messages: after a
   restart in the middle of a call it ends them as soon as it is back.
 

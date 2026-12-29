@@ -298,6 +298,47 @@ func TestOnlyTheRolePressesTheButtons(t *testing.T) {
 	}
 }
 
+// A call that rings goes on at once when what somebody could answer it with is
+// gone from Discord; a server that is only unavailable, or another role, changes
+// nothing.
+func TestARingingCallGoesOnWhenItsPlaceInDiscordIsGone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lose func(*messageWorld)
+		on   bool
+	}{
+		"the bot is removed from the server":       {func(w *messageWorld) { w.fake.RemoveBotFromServer(discordfake.GuildID) }, true},
+		"the voice channel is deleted":             {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelSupport) }, true},
+		"the answering role is deleted":            {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport) }, true},
+		"the bot is removed from the phone system": {func(w *messageWorld) { w.svc.Manager().SetBots(nil) }, true},
+		"another voice channel is deleted":         {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelLounge) }, false},
+		"another role is deleted":                  {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSilent) }, false},
+		"the server is unavailable":                {func(w *messageWorld) { w.fake.ServerUnavailable(discordfake.GuildID) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newMessageWorld(t, nil)
+			w.state(engine.DiscordRingingState, nil)
+			w.says("A caller is calling", "Answer", "Decline")
+			tc.lose(w)
+			wait := 5 * time.Second
+			if !tc.on {
+				wait = 300 * time.Millisecond
+			}
+			select {
+			case call := <-w.calls.unwritten:
+				if !tc.on || call != w.call.CallID {
+					t.Fatalf("the engine heard about %s", call)
+				}
+			case <-time.After(wait):
+				if tc.on {
+					t.Fatal("the call rings on though nobody can answer it")
+				}
+			}
+			w.state(engine.DiscordOver, func(d *engine.DiscordCall) { d.Reason = "no_message" })
+		})
+	}
+}
+
 // A slow Discord holds nothing up, and a call whose message cannot be written
 // hears of it.
 func TestAMessageThatCannotBeWritten(t *testing.T) {

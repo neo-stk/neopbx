@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +91,7 @@ func (s *Service) Connect(calls Calls) {
 	s.msgs.mu.Unlock()
 	if s.o.Manager != nil {
 		s.o.Manager.OnPress(s.press)
+		s.o.Manager.OnGone(s.onGone)
 	}
 }
 
@@ -129,6 +132,33 @@ func (s *Service) onCall(d engine.DiscordCall) {
 	select {
 	case m.wake <- struct{}{}:
 	default:
+	}
+}
+
+// onGone sends the ringing calls on whose message or whose answering role went
+// with what a bot lost: nobody can answer them any more. Calls in a voice
+// channel end with the bot's connection.
+func (s *Service) onGone(g discord.Gone) {
+	calls := s.callsNow()
+	if calls == nil {
+		return
+	}
+	s.msgs.mu.Lock()
+	open := slices.Collect(maps.Values(s.msgs.open))
+	s.msgs.mu.Unlock()
+	for _, m := range open {
+		go func() {
+			<-m.written // one being written may still make it before it is gone
+			if g.BotID != m.bot || g.GuildID != "" && g.GuildID != m.ch.GuildID || g.ChannelID != "" && g.ChannelID != m.ch.ChannelID ||
+				g.RoleID != "" && g.RoleID != m.ch.ControlRole {
+				return
+			}
+			if d, _ := m.now(); d.State == engine.DiscordRingingState {
+				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
+				defer cancel()
+				_ = calls.DiscordUnwritten(ctx, d.CallID, d.Visit)
+			}
+		}()
 	}
 }
 
