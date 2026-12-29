@@ -34,10 +34,21 @@ import {
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
+/** Where something is once the map has stopped moving */
+async function settled(page: Page, l: Locator) {
+	let was = (await l.boundingBox())!;
+	for (;;) {
+		await page.waitForTimeout(150);
+		const now = (await l.boundingBox())!;
+		if (now.x === was.x && now.y === was.y) return now;
+		was = now;
+	}
+}
+
 /** Drags from the middle of one thing to the middle of another */
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
+	const b = await settled(page, to);
 	const a = (await from.boundingBox())!;
-	const b = (await to.boundingBox())!;
 	await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
 	await page.mouse.down();
 	await page.mouse.move(b.x + b.width / 2 + 6, b.y + b.height / 2 + 2, { steps: 8 });
@@ -297,6 +308,32 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toBeVisible();
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toHaveCount(0);
+	});
+
+	test('a step dragged farther down its own way moves there, also past several', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await newFlow(page, 'E2E farther down', '876', /^An empty flow/);
+		await addStep(page, openEnds(page).first(), 'Say something');
+		await addStep(page, openEnds(page).first(), 'Switch the language');
+		await addStep(page, openEnds(page).first(), 'Tag the call');
+		await saveDraft(page);
+		const order = async () => {
+			const { draft } = await draftOf(page);
+			return ['start', 'play', 'set_language', 'tag_call'].map((type) => leads(draft, type, 'next'));
+		};
+		expect(await order()).toEqual(['play', 'set_language', 'tag_call', '']);
+		// Near the edge the map scrolls along with what is dragged
+		const all = page.getByRole('button', { name: 'Show the whole flow' });
+		await all.click();
+		await drag(page, step(page, /^Say/), plus(page, /^Add step after Speak/));
+		await saveDraft(page);
+		expect(await order()).toEqual(['set_language', 'tag_call', 'play', '']);
+		// The open end below everything that hangs under it
+		await all.click();
+		await drag(page, step(page, /^Speak/), openEnds(page).first());
+		await saveDraft(page);
+		expect(await order()).toEqual(['play', 'tag_call', '', 'set_language']);
+		await deleteFlow(page, 'E2E farther down');
 	});
 
 	test('a step dropped on free room stays there with what follows it, also after a save; Tidy up puts it back', async ({

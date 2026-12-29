@@ -65,9 +65,21 @@
 
 	const layout = $derived(d.layout);
 	const steps = $derived(new Map(layout.steps.map((s) => [s.id, s])));
-	const ends = $derived(new Map(layout.ends.map((e) => [e.lane.key, e])));
+	/**
+	 * Where each + and open end stood as a step was taken. What hangs under the step comes along
+	 * while it is dragged; the places among it where the step may go stay, or the pointer would
+	 * push them ahead of it
+	 */
+	let homes = $state.raw<ReadonlyMap<string, { x: number; y: number }> | null>(null);
+	const kept = <T extends { key: string; x: number; y: number }>(place: T, ways: readonly Way[]): T => {
+		const home = homes?.get(place.key);
+		return home && d.fits(ways) ? { ...place, x: home.x, y: home.y } : place;
+	};
+	const allSpots = $derived(layout.spots.map((s) => kept(s, s.ways)));
+	const allEnds = $derived(layout.ends.map((e) => (e.kind === 'open' ? kept(e, waysOf(e.lane)) : e)));
+	const ends = $derived(new Map(allEnds.map((e) => [e.lane.key, e])));
 	const labels = $derived(new Map(layout.labels.map((l) => [l.lane.key, l])));
-	const spots = $derived(new Map(layout.spots.map((s) => [s.key, s])));
+	const spots = $derived(new Map(allSpots.map((s) => [s.key, s])));
 	/** From the layout's x to the screen's side: mirrored where people read from the right */
 	const fx = (x: number, w = 0) => (rtl ? layout.width - x - w : x);
 	const bounds = $derived(layout.bounds);
@@ -76,8 +88,8 @@
 	/** Everything the keyboard reaches, with its middle */
 	const stops = $derived([
 		...layout.steps.map((s) => ({ key: `step:${s.id}`, x: s.x + STEP_W / 2, y: s.y + STEP_H / 2 })),
-		...layout.ends.map((e) => ({ key: e.key, x: e.x + END_W / 2, y: e.y + END_H / 2 })),
-		...(d.readonly ? [] : layout.spots.map((s) => ({ key: s.key, x: s.x, y: s.y })))
+		...allEnds.map((e) => ({ key: e.key, x: e.x + END_W / 2, y: e.y + END_H / 2 })),
+		...(d.readonly ? [] : allSpots.map((s) => ({ key: s.key, x: s.x, y: s.y })))
 	]);
 	const tab = $derived(stops.some((s) => s.key === cursor) ? cursor : (stops[0]?.key ?? ''));
 
@@ -213,11 +225,11 @@
 		if (!p || p.kind === 'link' || drag || d.dragging) return;
 		untrack(() => {
 			const from = stops.find((s) => s.key === cursor) ?? stops[0];
-			const near = layout.spots
+			const near = allSpots
 				.filter((s) => d.fits(s.ways))
 				.concat([])
 				.sort((a, b) => dist(a, from) - dist(b, from))[0];
-			const open = layout.ends.find((e) => e.kind === 'open' && d.fits(waysOf(e.lane)));
+			const open = allEnds.find((e) => e.kind === 'open' && d.fits(waysOf(e.lane)));
 			const key = near?.key ?? open?.key;
 			if (key) void focusOn(key);
 		});
@@ -254,7 +266,7 @@
 		return ways && d.fits(ways) ? ways : null;
 	}
 	function waysOfEnd(key: string): Way[] | null {
-		const e = layout.ends.find((x) => x.key === key);
+		const e = allEnds.find((x) => x.key === key);
 		return e && e.kind === 'open' ? waysOf(e.lane) : null;
 	}
 
@@ -376,8 +388,11 @@
 	function carry(p: { x: number; y: number }) {
 		drag = { ...p, over: over(p) };
 		if (grip.kind !== 'place' || grip.what.kind !== 'move') return;
-		hold(grip.what.id, p);
-		if (drag.over) guide = [];
+		if (drag.over) {
+			// It goes on a line: the map shows where, and the step does not lie over it
+			d.held = null;
+			guide = [];
+		} else hold(grip.what.id, p);
 	}
 
 	/** A step dragged in from the sidebar */
@@ -445,7 +460,6 @@
 			grip.what.kind === 'move' ? 44 : layout.steps.length < 2 ? Infinity : Math.max(110, 70 / view.k);
 		for (const s of stops) {
 			const away = dist(s, p);
-			if (taken?.along.has(target(s.key)?.[0]?.from ?? '')) continue;
 			if (away < least && !s.key.startsWith('step:') && target(s.key)) {
 				least = away;
 				best = s.key;
@@ -483,6 +497,7 @@
 						by: d.offsets.get(id) ?? { x: 0, y: 0 },
 						along: comesAlong(d.shape, id)
 					};
+					homes = new Map([...layout.spots, ...layout.ends].map(({ key, x, y }) => [key, { x, y }]));
 					// The rest of the map stays where it is
 					d.anchor = layout.steps.find((s) => !taken?.along.has(s.id))?.id ?? '';
 				}
@@ -524,6 +539,7 @@
 		const by = taken?.by ?? { x: 0, y: 0 };
 		drag = null;
 		taken = null;
+		homes = null;
 		guide = [];
 		d.held = null;
 		if (!moved || grip.kind !== 'place') return;
@@ -1187,6 +1203,8 @@
 		visibility: hidden;
 	}
 	:is(.plus, .end).is-target {
+		/* Over the steps that are dragged past it */
+		z-index: 3;
 		border-color: var(--np-blue);
 		color: var(--np-blue-ink);
 	}
