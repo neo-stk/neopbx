@@ -1537,16 +1537,16 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionLineAddressesCut, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionMakerAuthority:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionCertificateWaits, AttentionMakerAuthority, AttentionPhoneRefused, AttentionPhoneCertificateEnded:
 		return 5
 	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6

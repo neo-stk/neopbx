@@ -27,7 +27,7 @@
 	import { formatBytes, formatPercent, languageName, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
-	import { withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import {
 		LANGUAGE_CHOICES,
 		ROLE_KEY,
@@ -254,7 +254,7 @@
 			await withStepUp(() => installSpeechModel(name));
 			await refreshStatus();
 		} catch (e) {
-			installStatus = e instanceof Error && e.message ? e.message : t('speech.install_failed_download');
+			installStatus = failureText(e, t('speech.install_failed_download')) ?? '';
 		}
 	}
 
@@ -273,7 +273,8 @@
 			toast.success(t('speech.model_removed', { name: m.name }));
 			await refreshStatus();
 		} catch (e) {
-			toast.error(e instanceof Error && e.message ? e.message : t('speech.request_failed'));
+			const text = failureText(e, t('speech.request_failed'));
+			if (text) toast.error(text);
 		}
 	}
 
@@ -310,7 +311,8 @@
 			saved = next;
 			toast.success(t('speech.key_removed'));
 		} catch (e) {
-			toast.error(e instanceof Error && e.message ? e.message : t('speech.request_failed'));
+			const text = failureText(e, t('speech.request_failed'));
+			if (text) toast.error(text);
 		}
 	}
 

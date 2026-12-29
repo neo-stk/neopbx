@@ -67,6 +67,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && pageNo > 1) show(q, Math.ceil(total / PAGE_SIZE));
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -127,6 +128,12 @@
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => show(value, 1), 250);
 		return () => clearTimeout(searchTimer);
+	});
+	$effect(() => {
+		const value = q;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
 	});
 
 	function show(search: string, p: number) {

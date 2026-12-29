@@ -545,7 +545,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 		if scope.All {
 			where = `(1=1`
 		}
-		where += `) AND (a.username LIKE ? ESCAPE '\' OR lower(a.first_name || ' ' || a.last_name) LIKE ? ESCAPE '\' OR lower(a.email) LIKE ? ESCAPE '\')`
+		where += `) AND (a.username LIKE ? ESCAPE '\' OR ` + store.LowerFor("a.first_name || ' ' || a.last_name", q) + ` LIKE ? ESCAPE '\' OR ` + store.LowerFor("a.email", q) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like, like)
 		rows, err := h.d.Store.Query(ctx, `SELECT a.id, a.username, a.first_name, a.last_name FROM accounts a WHERE `+where+
 			` ORDER BY a.username LIMIT 50`, args...)
@@ -574,7 +574,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	// 2. Extensions
 	if scope := g.Scope("extension.view"); !scope.None() {
 		cond, args := scope.SQL("e.department_id")
-		where := `(` + cond + `) AND (lower(e.number) LIKE ? ESCAPE '\' OR lower(e.name) LIKE ? ESCAPE '\')`
+		where := `(` + cond + `) AND (lower(e.number) LIKE ? ESCAPE '\' OR ` + store.LowerFor("e.name", q) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 		rows, err := h.d.Store.Query(ctx, `SELECT e.id, e.number, e.name, e.account_id FROM extensions e WHERE `+where+
 			` ORDER BY e.number LIMIT 50`, args...)
@@ -630,7 +630,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	// 3. Inbound numbers (DIDs)
 	if scope := g.Scope("number.view"); !scope.None() {
 		cond, args := scope.SQL("d.department_id")
-		where := `(` + cond + `) AND (lower(d.number) LIKE ? ESCAPE '\' OR lower(d.name) LIKE ? ESCAPE '\')`
+		where := `(` + cond + `) AND (lower(d.number) LIKE ? ESCAPE '\' OR ` + store.LowerFor("d.name", q) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 		rows, err := h.d.Store.Query(ctx, `SELECT d.number, d.name FROM dids d WHERE `+where+
 			` ORDER BY d.number LIMIT 50`, args...)

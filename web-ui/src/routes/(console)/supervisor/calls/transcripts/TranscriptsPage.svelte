@@ -94,6 +94,15 @@
 		searchTimer = setTimeout(() => show({ ...untrack(() => view), q: value, page: 1 }), 300);
 		return () => clearTimeout(searchTimer);
 	});
+	// Only a change of the search in the address may set the field: another
+	// filter changing the address must not undo what is being typed.
+	const viewSearched = $derived(view.q);
+	$effect(() => {
+		const value = viewSearched;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
+	});
 
 	const sourceOptions = $derived([
 		{ value: '', label: t('speech.source_any') },

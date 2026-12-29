@@ -321,6 +321,14 @@ func TestBooksShowPersonalEntriesOnlyToTheirOwnerAndCompanyEntriesByDepartment(t
 		if got := list(b.benV, "", "dent"); got != "Bens Dentist" {
 			t.Errorf("search by name: %q", got)
 		}
+		if _, err := b.add(b.adaV, ScopeCompany, 0, Input{LastName: "Özil", Numbers: []Number{{"work", "030 23125400"}}}); err != nil {
+			t.Fatal(err)
+		}
+		for _, search := range []string{"Özil", "özil", "ÖZIL"} {
+			if got := list(b.benV, "", search); got != "Özil" {
+				t.Errorf("search for %s: %q", search, got)
+			}
+		}
 		if got := list(b.benV, "", "030 231252"); got != "Fernhill Supplies" {
 			t.Errorf("search by digits: %q", got)
 		}

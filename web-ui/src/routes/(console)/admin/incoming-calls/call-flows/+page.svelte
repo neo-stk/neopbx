@@ -102,6 +102,13 @@
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => go(1, value.trim()), 250);
 	}
+	$effect(() => () => clearTimeout(searchTimer));
+	$effect(() => {
+		const value = query;
+		untrack(() => {
+			if (value !== searchText.trim()) searchText = value;
+		});
+	});
 
 	const columns = $derived<Column<CallFlow>[]>([
 		{ id: 'number', label: t('callflows.number'), cell: numberCell, class: 'col-nowrap' },

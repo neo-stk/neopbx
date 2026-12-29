@@ -552,7 +552,7 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		if err != nil {
 			t.Fatal(err)
 		}
-		qs := queuestore.NewService(db, bus, time.UTC, nil)
+		qs := queuestore.NewService(db, bus, nil, nil)
 		qs.Follow(callsStore)
 		pres := presence.New(presence.Options{DB: db, Bus: bus})
 		callsStore.OnChange(pres.Invalidate)

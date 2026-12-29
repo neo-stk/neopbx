@@ -16,6 +16,7 @@
 	import { initTheme } from '#lib/state/theme.svelte.ts';
 	import { bootObject, dropEarlySession, publicPage, startPublic } from './boot.svelte.ts';
 	import ErrorView from './ErrorView.svelte';
+	import StartError from './StartError.svelte';
 
 	interface Props {
 		status: number;
@@ -28,7 +29,9 @@
 
 	let { status, title, message, details, connection = false }: Props = $props();
 
-	let phase = $state<'starting' | 'console' | 'standalone'>(session.ready ? 'console' : 'starting');
+	let phase = $state<'starting' | 'console' | 'standalone' | 'failed'>(
+		session.ready ? 'console' : 'starting'
+	);
 	let appName = $state('');
 
 	onMount(() => {
@@ -48,11 +51,16 @@
 				}
 			}
 			dropEarlySession();
-			if (!publicPage.ready) await startPublic();
 			appName = boot?.app_name ?? '';
-			phase = 'standalone';
+			await standalone();
 		})();
 	});
+
+	/** The page without the console, once its strings are there */
+	async function standalone() {
+		if (!publicPage.ready) await startPublic();
+		phase = publicPage.ready ? 'standalone' : 'failed';
+	}
 
 	const user = $derived(
 		session.user ? { username: session.user.username, roleLabel: session.user.role_label } : null
@@ -76,7 +84,7 @@
 </script>
 
 <svelte:head>
-	{#if phase !== 'starting'}
+	{#if phase === 'console' || phase === 'standalone'}
 		<title>{errorTitle}{appName || session.appName ? ` - ${appName || session.appName}` : ''}</title>
 	{/if}
 </svelte:head>
@@ -97,4 +105,6 @@
 	>
 {:else if phase === 'standalone'}
 	<ErrorView {status} {connection} {title} {message} {details} standalone {appName} />
+{:else if phase === 'failed'}
+	<StartError onretry={standalone} />
 {/if}

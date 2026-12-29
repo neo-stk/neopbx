@@ -52,6 +52,12 @@
 	let loadError = $state<string | null>(null);
 	let now = $state(Date.now());
 	let search = $state(untrack(() => q));
+	$effect(() => {
+		const value = q;
+		untrack(() => {
+			if (value !== search.trim()) search = value;
+		});
+	});
 	let generation = 0;
 
 	async function load() {
@@ -61,6 +67,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && pageNo > 1) show(q, Math.ceil(total / PAGE_SIZE));
 			now = Date.now();
 			loadError = null;
 		} catch (err) {

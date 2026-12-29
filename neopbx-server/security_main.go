@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
 
@@ -31,7 +32,7 @@ func newSecurity(ctx context.Context, cfg *config.Config, db *store.DB, bus *eve
 	if err := sec.Load(ctx); err != nil {
 		log.Printf("WARN: the address list: %v", err)
 	}
-	limits := security.NewCallLimits(db, nil, func() *time.Location { return cfg.TimeZone })
+	limits := security.NewCallLimits(db, nil, serverzone.Location)
 	if err := limits.Refresh(ctx); err != nil {
 		log.Printf("WARN: the call limits: %v", err)
 	}

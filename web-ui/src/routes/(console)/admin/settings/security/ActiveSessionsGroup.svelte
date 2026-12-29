@@ -70,6 +70,8 @@
 			}
 			rows = rows.filter((r) => r.id !== s.id);
 			total = Math.max(0, total - 1);
+			// The page fills up again, or the one before it shows when none is left on it
+			void load(Math.max(1, Math.min(pageNo, Math.ceil(total / PAGE_SIZE))));
 			toast.success(t('sessions.ended_one', { name: s.display_name || s.username }));
 		} catch (err) {
 			const msg = failureText(err, t('sessions.end_failed'));

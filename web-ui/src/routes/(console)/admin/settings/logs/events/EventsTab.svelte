@@ -64,6 +64,15 @@
 		const timer = setTimeout(() => show({ ...untrack(() => view), search: s, page: 1 }, false), 300);
 		return () => clearTimeout(timer);
 	});
+	// Only a change of the search in the address may set the field: another
+	// filter changing the address must not undo what is being typed.
+	const viewSearched = $derived(view.search);
+	$effect(() => {
+		const s = viewSearched;
+		untrack(() => {
+			if (s !== searchInput.trim()) searchInput = s;
+		});
+	});
 
 	let rows = $state.raw<ServerEvent[]>([]);
 	let total = $state(0);

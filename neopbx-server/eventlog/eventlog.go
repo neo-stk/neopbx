@@ -264,8 +264,8 @@ func (f Filter) where() (string, []any) {
 		args = append(args, "%"+like+"%")
 	}
 	if s := strings.ToLower(strings.TrimSpace(f.Search)); s != "" {
-		w = append(w, "(LOWER(code) LIKE ? OR LOWER(details) LIKE ?)")
-		like := "%" + strings.NewReplacer("%", "", "_", "").Replace(s) + "%"
+		w = append(w, `(LOWER(code) LIKE ? ESCAPE '\' OR `+store.LowerFor("details", s)+` LIKE ? ESCAPE '\')`)
+		like := "%" + store.EscapeLike(s) + "%"
 		args = append(args, like, like)
 	}
 	return strings.Join(w, " AND "), args

@@ -774,7 +774,7 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 			extCond = "(" + extCond + " OR x.id = ?)"
 			extArgs = append(extArgs, h.ExtensionID)
 		}
-		qCond := `(((c.anonymous = 0 OR c.direction = 'outbound') AND (LOWER(c.from_number) LIKE ? ESCAPE '\' OR LOWER(c.from_name) LIKE ? ESCAPE '\')) OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR LOWER(c.to_name) LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'
+		qCond := `(((c.anonymous = 0 OR c.direction = 'outbound') AND (LOWER(c.from_number) LIKE ? ESCAPE '\' OR ` + store.LowerFor("c.from_name", qtext) + ` LIKE ? ESCAPE '\')) OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR ` + store.LowerFor("c.to_name", qtext) + ` LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'
 			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\')`
 		qArgs := []any{like, like, like, like, like, like}
 		if compact := compactPhoneQuery(qtext); compact != "" {
@@ -783,9 +783,9 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 			qCond += ` OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\')`
 			qArgs = append(qArgs, clike, clike, clike, clike)
 		}
-		qCond += ` OR EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND LOWER(s.detail) LIKE ? ESCAPE '\')`
+		qCond += ` OR EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND ` + store.LowerFor("s.detail", qtext) + ` LIKE ? ESCAPE '\')`
 		qArgs = append(qArgs, like)
-		qCond += ` OR EXISTS (SELECT 1 FROM extensions x WHERE (` + extCond + `) AND CAST(x.id AS TEXT) IN (c.from_extension_id, c.to_extension_id, c.answered_extension_id) AND (LOWER(x.name) LIKE ? ESCAPE '\' OR LOWER(x.number) LIKE ? ESCAPE '\')))`
+		qCond += ` OR EXISTS (SELECT 1 FROM extensions x WHERE (` + extCond + `) AND CAST(x.id AS TEXT) IN (c.from_extension_id, c.to_extension_id, c.answered_extension_id) AND (` + store.LowerFor("x.name", qtext) + ` LIKE ? ESCAPE '\' OR LOWER(x.number) LIKE ? ESCAPE '\')))`
 		qArgs = append(qArgs, extArgs...)
 		qArgs = append(qArgs, like, like)
 		add(qCond, qArgs...)
@@ -807,7 +807,7 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.target_kind = 'queue' AND s.target_id = ?)`, f.QueueID)
 	}
 	if tag := strings.TrimSpace(f.Tag); tag != "" {
-		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND LOWER(s.detail) = LOWER(?))`, tag)
+		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND `+store.LowerFor("s.detail", tag)+` = `+store.LowerFor("?", tag)+`)`, tag)
 	}
 	if !f.From.IsZero() {
 		add("c.started_at >= ?", store.TimeValue(f.From))

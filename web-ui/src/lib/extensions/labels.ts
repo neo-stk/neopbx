@@ -10,6 +10,7 @@ import type {
 	ShowNumber,
 	Transport
 } from '#lib/api/extensions.ts';
+import { KIND_KEY } from '#lib/callrules/callrules.ts';
 
 type Tone = 'good' | 'waiting' | 'neutral' | 'warning' | 'danger';
 
@@ -57,7 +58,9 @@ export const REGISTRATION: Readonly<Record<RegistrationState, { key: string; ton
 
 /** What owns a number in the number space, by kind; a kind the console does not know yet shows its key */
 export const NUMBER_KIND_KEY: Readonly<Record<string, string>> = {
-	extension: 'extensions.owner_extension'
+	...KIND_KEY,
+	extension: 'extensions.owner_extension',
+	park_slot: 'presence.kind_park'
 };
 
 /** Transports a device of a kind may use: WebSocket only for the web caller and the apps */

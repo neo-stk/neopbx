@@ -115,7 +115,7 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, li
 		args = append(args, f.DepartmentID)
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
-		where += ` AND LOWER(name) LIKE ? ESCAPE '\'`
+		where += ` AND ` + store.LowerFor("name", s) + ` LIKE ? ESCAPE '\'`
 		args = append(args, "%"+store.EscapeLike(strings.ToLower(s))+"%")
 	}
 	var total int

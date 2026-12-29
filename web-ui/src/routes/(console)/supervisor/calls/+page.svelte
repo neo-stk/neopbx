@@ -87,8 +87,11 @@
 		const timer = setTimeout(() => show({ ...untrack(() => view), q: trimmed, page: 1 }, false), 280);
 		return () => clearTimeout(timer);
 	});
+	// Only a change of the search in the address may set the field: another
+	// filter changing the address must not undo what is being typed.
+	const viewSearched = $derived(view.q);
 	$effect(() => {
-		const q = view.q;
+		const q = viewSearched;
 		untrack(() => {
 			if (searchInput.trim() !== q) searchInput = q;
 		});

@@ -93,6 +93,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			if (!rows.length && total && v.page > 1) show({ ...v, page: Math.ceil(total / PAGE_SIZE) });
 			selection = new Set();
 			loadError = null;
 		} catch (err) {
@@ -142,6 +143,15 @@
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => show({ ...untrack(() => view), number: value, page: 1 }), 250);
 		return () => clearTimeout(searchTimer);
+	});
+	// Only a change of the search in the address may set the field: another
+	// filter changing the address must not undo what is being typed.
+	const viewSearched = $derived(view.number);
+	$effect(() => {
+		const value = viewSearched;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
 	});
 
 	const directionOptions = $derived([

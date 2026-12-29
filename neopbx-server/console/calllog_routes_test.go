@@ -87,6 +87,50 @@ func TestTheJournalFiltersByDepartmentAndHowACallEnded(t *testing.T) {
 	})
 }
 
+func TestTheExportNamesACallOnceWhenAnotherIsWrittenMeanwhile(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newJournalWorld(t, db)
+		write := func(id string, at time.Time) engine.CallRecord {
+			return engine.CallRecord{ID: id, Direction: engine.DirectionInternal, DepartmentID: w.main, StartedAt: at, EndedAt: at.Add(time.Second),
+				Outcome: engine.OutcomeNoAnswer, EndedBy: engine.EndedBySystem}
+		}
+		save := func(recs ...engine.CallRecord) {
+			if err := db.InTx(context.Background(), func(tx *store.Tx) error { return calling.WriteCalls(context.Background(), tx, recs) }); err != nil {
+				t.Error(err)
+			}
+		}
+		at := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+		var many []engine.CallRecord
+		for i := range 1100 {
+			many = append(many, write(fmt.Sprintf("call%04d", i), at.Add(time.Duration(i)*time.Second)))
+		}
+		save(many...)
+		counts := 0
+		defer db.SetQueryHook(func(_ context.Context, query string) {
+			if !strings.HasPrefix(query, "SELECT COUNT(*) FROM calls c") {
+				return
+			}
+			if counts++; counts == 2 {
+				save(write("callnew", at.Add(time.Hour)))
+			}
+		})()
+		rows, err := exportfile.Read(w.owner.do("GET", "/api/calls/export", nil).want(t, 200, "export").raw, ',')
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]bool{}
+		for _, row := range rows[1:] {
+			if seen[row[0]] {
+				t.Errorf("%s is in the export twice", row[0])
+			}
+			seen[row[0]] = true
+		}
+		if counts != 2 || len(seen) != 1103 {
+			t.Errorf("%d calls in %d batches", len(seen), counts)
+		}
+	})
+}
+
 func TestTheExportHoldsWhatTheListShowsAndIsAudited(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		w := newJournalWorld(t, db)

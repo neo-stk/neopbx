@@ -1338,6 +1338,137 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		['settings.recordings.archive_mode_help'],
 		'server.config'
 	],
+	[
+		'calling',
+		'call-flow-sms_per_flow_hour',
+		'settings.call_flow_limits.sms_per_flow_hour',
+		'settings.call_flow_limits.title',
+		['settings.call_flow_limits.description'],
+		'server.config'
+	],
+	[
+		'calling',
+		'call-flow-sms_per_recipient_day',
+		'settings.call_flow_limits.sms_per_recipient_day',
+		'settings.call_flow_limits.title',
+		['settings.call_flow_limits.description'],
+		'server.config'
+	],
+	[
+		'calling',
+		'call-flow-mails_per_flow_hour',
+		'settings.call_flow_limits.mails_per_flow_hour',
+		'settings.call_flow_limits.title',
+		['settings.call_flow_limits.description'],
+		'server.config'
+	],
+	[
+		'calling',
+		'call-flow-mails_per_recipient_day',
+		'settings.call_flow_limits.mails_per_recipient_day',
+		'settings.call_flow_limits.title',
+		['settings.call_flow_limits.description'],
+		'server.config'
+	],
+	[
+		'calling',
+		'call-flow-posts_per_flow_hour',
+		'settings.call_flow_limits.posts_per_flow_hour',
+		'settings.call_flow_limits.title',
+		['settings.call_flow_limits.description'],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-archive-target',
+		'voicemail.srv_archive_target',
+		'settings.fax.title',
+		['voicemail.srv_archive_after', 'settings.fax.archive_keep'],
+		'backup.view'
+	],
+	[
+		'fax',
+		'fax-mail-security',
+		'settings.fax.mail_security',
+		'settings.fax.mail_box_title',
+		[],
+		'server.config'
+	],
+	['fax', 'fax-mail-port', 'settings.fax.mail_port', 'settings.fax.mail_box_title', [], 'server.config'],
+	[
+		'fax',
+		'fax-mail-username',
+		'settings.fax.mail_username',
+		'settings.fax.mail_box_title',
+		[],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-mail-password',
+		'settings.fax.mail_password',
+		'settings.fax.mail_box_title',
+		[],
+		'server.config'
+	],
+	['fax', 'fax-mail-folder', 'settings.fax.mail_folder', 'settings.fax.mail_box_title', [], 'server.config'],
+	[
+		'fax',
+		'fax-mail-poll-seconds',
+		'settings.fax.mail_poll_seconds',
+		'settings.fax.mail_box_title',
+		[],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-archive-target',
+		'voicemail.srv_archive_target',
+		'voicemail.srv_keeping_title',
+		['voicemail.srv_archive_after', 'voicemail.srv_archive_keep'],
+		'backup.view'
+	],
+	[
+		'network',
+		'sip-ipv6',
+		'settings.network.ipv6',
+		'settings.network.ipv6_title',
+		['settings.network.ipv6_help'],
+		'server.config'
+	],
+	[
+		'media',
+		'media-turn-secret',
+		'media.turn_secret',
+		'media.ice_title',
+		['media.turn_secret_help'],
+		'server.config'
+	],
+	[
+		'media',
+		'media-turn-user',
+		'media.turn_user',
+		'media.ice_title',
+		['media.turn_user_help'],
+		'server.config'
+	],
+	['media', 'media-turn-password', 'media.turn_password', 'media.ice_title', [], 'server.config'],
+	[
+		'media',
+		'media-ice-hosts',
+		'media.ice_hosts',
+		'media.ice_title',
+		['media.ice_hosts_help'],
+		'server.config'
+	],
+	[
+		'media',
+		'media-ice-keep-local',
+		'media.ice_keep_local',
+		'media.ice_title',
+		['media.ice_keep_local_help'],
+		'server.config'
+	],
 	['fax', 'fax-printers', 'settings.fax.printers_title', 'settings.fax.title', [], 'server.config'],
 	[
 		'fax',
@@ -1701,7 +1832,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax-forward',
 		'settings.fax.forward',
 		'settings.fax.title',
-		['settings.fax.forward_help'],
+		['settings.fax.forward_help', 'settings.fax.forward_domain_list'],
 		'server.config'
 	],
 	[

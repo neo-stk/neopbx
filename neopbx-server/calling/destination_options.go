@@ -58,7 +58,7 @@ func ListDestinations(ctx context.Context, q store.Querier, scope access.Scope, 
 	}
 	if f.Search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
-		cond += ` AND (n.number LIKE ? ESCAPE '\' OR lower(` + numberNameSQL() + `) LIKE ? ESCAPE '\')`
+		cond += ` AND (n.number LIKE ? ESCAPE '\' OR ` + store.LowerFor(numberNameSQL(), f.Search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	if f.Refs != nil {

@@ -145,6 +145,29 @@ describe('Pause live updates (WCAG 2.2.2)', () => {
 		}
 	});
 
+	test('the pause ends while a Refresh is still loading: the poller goes back to its timer', async () => {
+		setLivePaused(true);
+		let finish: () => void = () => {};
+		const fn = vi.fn().mockResolvedValue(undefined);
+		const stop = poll(fn, { every: 1000 });
+		try {
+			await vi.advanceTimersByTimeAsync(0);
+			fn.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+			const refresh = refreshNow();
+			await vi.advanceTimersByTimeAsync(0);
+			setLivePaused(false);
+			await vi.advanceTimersByTimeAsync(0);
+			finish();
+			await refresh;
+			expect(fn).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(fn).toHaveBeenCalledTimes(3);
+		} finally {
+			finish();
+			stop();
+		}
+	});
+
 	test('an essential poller keeps running, and is not one Refresh counts', async () => {
 		setLivePaused(true);
 		const fn = vi.fn().mockResolvedValue(undefined);

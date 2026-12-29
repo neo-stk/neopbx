@@ -32,7 +32,7 @@ func newFixture(t *testing.T, db *store.DB) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{t: t, db: db, ctx: ctx, s: NewService(db, nil, time.UTC, nil), dept: dept}
+	return &fixture{t: t, db: db, ctx: ctx, s: NewService(db, nil, nil, nil), dept: dept}
 }
 
 func (f *fixture) tx(fn func(tx *store.Tx) error) {

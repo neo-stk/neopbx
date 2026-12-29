@@ -43,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // The kinds of mail.
@@ -440,7 +441,7 @@ func rtl(code string) bool {
 
 // New is the sender of a console.
 func New(d *kit.Deps) *Sender {
-	return &Sender{Mail: d.Mail, I18n: d.I18n, Zone: d.Config.TimeZone, Console: d.ConsoleURL,
+	return &Sender{Mail: d.Mail, I18n: d.I18n, Zone: serverzone.Location(), Console: d.ConsoleURL,
 		DefaultLanguage: func() string { return d.Config.DefaultLanguage }}
 }
 

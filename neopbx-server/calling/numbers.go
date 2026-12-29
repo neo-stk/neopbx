@@ -216,7 +216,7 @@ func ListNumbers(ctx context.Context, q store.Querier, scope access.Scope, f Num
 	if f.Search != "" {
 		// The name of what owns the number: an extension's, a ring group's,
 		// a queue's, an IVR menu's.
-		cond += ` AND (n.number LIKE ? ESCAPE '\' OR lower(` + numberNameSQL() + `) LIKE ? ESCAPE '\')`
+		cond += ` AND (n.number LIKE ? ESCAPE '\' OR ` + store.LowerFor(numberNameSQL(), f.Search) + ` LIKE ? ESCAPE '\')`
 		args = append(args, store.EscapeLike(f.Search)+"%", "%"+store.EscapeLike(strings.ToLower(f.Search))+"%")
 	}
 	if f.Kind != "" {

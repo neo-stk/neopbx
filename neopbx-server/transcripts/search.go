@@ -87,7 +87,7 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 			CASE WHEN r.encrypted = 1 THEN COALESCE(s.segments, '[]') ELSE '[]' END AS segments
 			FROM recordings r LEFT JOIN speech_results s ON s.recording_id = r.id
 			WHERE `+vis+` AND ((r.encrypted = 1 AND (r.transcript <> '' OR s.summary <> ''))
-			OR (r.encrypted = 0 AND (LOWER(r.transcript) LIKE ? OR LOWER(COALESCE(s.summary, '')) LIKE ?)))`)
+			OR (r.encrypted = 0 AND (`+store.LowerFor("r.transcript", needle)+` LIKE ? OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ?)))`)
 		args = append(args, a...)
 		args = append(args, like, like)
 	}
@@ -111,7 +111,7 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 			LEFT JOIN numbers n ON n.kind = 'voicemail' AND n.owner_id = b.id
 			LEFT JOIN speech_results s ON s.voicemail_message_id = m.id
 			WHERE (`+vis+`)
-			AND (LOWER(COALESCE(m.transcript, '')) LIKE ? OR LOWER(COALESCE(s.summary, '')) LIKE ?)`)
+			AND (`+store.LowerFor("COALESCE(m.transcript, '')", needle)+` LIKE ? OR `+store.LowerFor("COALESCE(s.summary, '')", needle)+` LIKE ?)`)
 		args = append(args, a...)
 		args = append(args, like, like)
 	}

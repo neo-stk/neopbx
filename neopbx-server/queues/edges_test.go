@@ -497,6 +497,31 @@ func TestCountersResetAtMidnight(t *testing.T) {
 	h.assertClean()
 }
 
+func TestCountersResetAtMidnightOfAChangedZone(t *testing.T) {
+	h := newHarness(t)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone := time.UTC
+	h.m.opts.Location = func() *time.Location { return zone }
+	h.agents(1, fake.Behaviour{})
+	q := h.queue("q1", "801", RingAll, 1, func(q *Queue) { q.StatsReset = ResetDaily })
+	h.load(q)
+	h.settle()
+	zone = berlin
+	h.load(q)
+	midnight := time.Date(2026, 12, 8, 0, 0, 0, 0, berlin)
+	h.advance(midnight.Sub(h.clk.Now()))
+	if c := h.counters("q1"); !c.Since.Equal(midnight) {
+		t.Fatalf("after midnight in Berlin %+v", c)
+	}
+	if err := h.m.StopTimers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	h.assertClean()
+}
+
 func TestNextReset(t *testing.T) {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {

@@ -110,6 +110,11 @@
 				getSecurityStatus()
 			]);
 			if (gen !== addrGen) return;
+			if (!list.items.length && list.total && addrPage > 1) {
+				// The last entry of the last page is gone: the page before it loads
+				addrPage = Math.ceil(list.total / PAGE_SIZE);
+				return;
+			}
 			addrRows = list.items;
 			addrPicked = new Set(list.items.map((e) => e.id).filter((id) => addrPicked.has(id)));
 			addrTotal = list.total;
@@ -454,7 +459,17 @@
 						addrPage = 1;
 					}}
 				/>
-				<SearchField label={t('security.search')} bind:value={addrSearch} small />
+				<SearchField
+					label={t('security.search')}
+					bind:value={
+						() => addrSearch,
+						(v) => {
+							addrSearch = v;
+							addrPage = 1;
+						}
+					}
+					small
+				/>
 				{#if writable && wholeSource}
 					{@const source = wholeSource}
 					<Button
