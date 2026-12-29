@@ -258,6 +258,23 @@ func TestACallWaitsForAnAppWithoutAListOfContacts(t *testing.T) {
 		s.advance(30 * time.Second)
 		s.assertClean()
 	})
+	t.Run("the connection goes once more", func(t *testing.T) {
+		s := start(t, false)
+		s.a1.Dial("202")
+		s.settle()
+		lose(s)
+		s.advance(2 * time.Second)
+		s.ast.Disconnect()
+		s.settle()
+		s.ast.Reconnect()
+		s.settle()
+		waits(t, s) // for the list
+		s.advance(5 * time.Second)
+		s.ast.Tell(failed)
+		s.settle()
+		waits(t, s)
+		comesBack(t, s)
+	})
 	t.Run("the list comes later", func(t *testing.T) {
 		s := start(t, false)
 		s.a1.Dial("202")
@@ -310,6 +327,9 @@ func TestACallWaitsForAnAppWithoutAListOfContacts(t *testing.T) {
 		}
 		if took := s.clk.Now().Sub(began); took > 28*time.Second || s.call("c1").Outcome != OutcomeUnavailable {
 			t.Errorf("the call ends after %v as %q", took, s.call("c1").Outcome)
+		}
+		if n := originates(s.harness, s.b1); n != 0 {
+			t.Errorf("Asterisk was asked %d times to dial the app, which it refuses", n)
 		}
 		s.advance(30 * time.Second)
 		s.assertClean()

@@ -38,7 +38,7 @@ func TestContactsWithoutAList(t *testing.T) {
 	}
 	want := func(when string, unsure ...string) {
 		t.Helper()
-		for _, r := range []string{"early", "gone", "later"} {
+		for _, r := range []string{"early", "online", "gone", "later"} {
 			if got := c.Unsure(r); got != slices.Contains(unsure, r) {
 				t.Errorf("%s: %s is unsure: %v", when, r, got)
 			}
@@ -46,7 +46,7 @@ func TestContactsWithoutAList(t *testing.T) {
 	}
 	note("early", ContactRemoved)
 	want("before the list")
-	c.Fail()
+	c.Fail([]ListedContact{{Resource: "online", Status: ContactReachable}})
 	want("after it failed", "gone", "later")
 	note("gone", ContactRemoved)
 	want("after an event", "later")

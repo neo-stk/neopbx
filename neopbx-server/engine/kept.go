@@ -92,15 +92,8 @@ func (e *Engine) endKept(deviceID string) {
 
 // keptReached lets the dials to a kept app go once Asterisk dials it again.
 func (e *Engine) keptReached(deviceID string) {
-	if !e.refused(Device{ID: deviceID}.Resource()) {
-		e.releaseKept(deviceID)
-	}
-}
-
-// releaseKept lets the dials to a kept app go: Asterisk dials it.
-func (e *Engine) releaseKept(deviceID string) {
 	k := e.kept[deviceID]
-	if k == nil {
+	if k == nil || e.refused(Device{ID: deviceID}.Resource()) {
 		return
 	}
 	if k.back {
@@ -114,20 +107,10 @@ func (e *Engine) releaseKept(deviceID string) {
 }
 
 // allKeptReached is keptReached for every kept app, after Asterisk's list of
-// contacts came or failed. One that failed names the devices that are online.
-func (e *Engine) allKeptReached(ev asterisk.ContactsListed) {
-	online := map[string]bool{}
-	if ev.Failed {
-		for _, c := range ev.Contacts {
-			online[c.Resource] = true
-		}
-	}
+// contacts came or failed.
+func (e *Engine) allKeptReached() {
 	for id := range e.kept {
-		if res := (Device{ID: id}).Resource(); online[res] && !e.contacts.Refused(res) {
-			e.releaseKept(id)
-		} else {
-			e.keptReached(id)
-		}
+		e.keptReached(id)
 	}
 }
 

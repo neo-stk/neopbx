@@ -466,7 +466,7 @@ func (s *Service) wait(ctx context.Context, d time.Duration) bool {
 func (s *Service) takeContacts(ev asterisk.ContactsListed) {
 	s.mu.Lock()
 	if ev.Failed {
-		s.st.contacts.Fail()
+		s.st.contacts.Fail(ev.Contacts)
 	} else {
 		s.st.contacts.List(ev.Contacts)
 	}
