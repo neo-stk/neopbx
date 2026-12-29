@@ -18,10 +18,22 @@
 </script>
 
 {#if extension}
-	<ForwardingEditor extensionId={extension} writable />
-	<MyDeskPin extensionId={extension} />
+	<div class="status">
+		<ForwardingEditor extensionId={extension} writable />
+		<MyDeskPin extensionId={extension} />
+	</div>
 {:else if caller.profile}
 	<p>{t('forwarding.no_extension')}</p>
 {:else}
 	<ListState state="loading" />
 {/if}
+
+<style>
+	/* The console's sections, spaced as the settings around them */
+	.status :global(.section) {
+		margin-block-end: var(--np-space-6);
+	}
+	.status :global(.status-form .actions) {
+		margin-inline-start: calc(var(--control-pad-x) * -1);
+	}
+</style>

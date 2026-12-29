@@ -379,7 +379,7 @@
 		max-width: 560px;
 		min-height: 100%;
 		margin-inline: auto;
-		padding: 0 var(--np-space-5) var(--np-space-4);
+		padding: 0 var(--np-space-5);
 	}
 	.shrink {
 		display: grid;
@@ -419,7 +419,7 @@
 	 * the door and Hang up stay in view, on a phone above the tab bars
 	 */
 	.at-door > :global(.np-door-picture) {
-		max-height: clamp(140px, 100dvh - 680px, 300px);
+		max-height: clamp(140px, 100dvh - 770px, 300px);
 	}
 	@media (max-width: 719px) {
 		.party.at-door {
@@ -614,9 +614,13 @@
 			display: none;
 		}
 	}
+	/* Hang up stays in view where the rest has to scroll */
 	.end {
+		position: sticky;
+		bottom: 0;
 		margin-top: auto;
-		padding-top: var(--np-space-5);
+		padding-block: var(--np-space-5) var(--np-space-4);
+		background: var(--np-bg);
 	}
 	/* Beside a page there is room: Hang up stands with the other actions, not at the bottom edge */
 	@media (min-width: 720px) {
@@ -629,7 +633,8 @@
 		}
 		.end {
 			width: min(100%, 300px);
-			margin: var(--np-space-5) auto 0;
+			margin-inline: auto;
+			margin-top: 0;
 		}
 	}
 	.moved {

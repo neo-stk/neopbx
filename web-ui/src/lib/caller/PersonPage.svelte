@@ -125,12 +125,8 @@
 		voice.find((n) => samePhoneNumber(n.number, colleague?.number || party.number))?.number ||
 			(voice[0]?.number ?? '')
 	);
-	/** The numbers stand below, unless the one there is is the title already */
-	const listed = $derived(
-		!!entry?.email ||
-			numbers.length > 1 ||
-			(numbers.length === 1 && formatPhone(numbers[0]?.number ?? '') !== title)
-	);
+	/** The numbers stand below, unless the only one says nothing the title and the line under it don't */
+	const listed = $derived(!!entry?.email || numbers.length > 1 || !!numbers[0]?.kind);
 	const presence = $derived(colleague ? presenceOf(colleague) : null);
 	const sub = $derived(
 		joinParts(

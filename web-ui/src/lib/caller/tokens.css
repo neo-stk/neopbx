@@ -198,6 +198,11 @@
 	--accent-hover: var(--np-ink-2);
 	--accent-tint: var(--np-fill);
 	--on-accent: var(--np-inverse);
+	--btn-ink: var(--np-ink);
+	--btn-hover-bg: var(--np-hover);
+	--btn-primary-bg: var(--np-ink);
+	--btn-primary-hover: var(--np-ink-2);
+	--btn-primary-ink: var(--np-inverse);
 	--focus: var(--np-focus);
 	--danger: var(--np-red);
 	--danger-hover: var(--np-red-hover);

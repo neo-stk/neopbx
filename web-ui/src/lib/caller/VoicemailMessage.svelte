@@ -89,6 +89,9 @@
 </div>
 
 <style>
+	.np-message {
+		margin-top: var(--np-space-5);
+	}
 	h4 {
 		margin: 0;
 		padding: var(--np-space-4) 0 var(--np-space-1);
