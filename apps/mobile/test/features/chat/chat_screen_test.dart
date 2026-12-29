@@ -1002,6 +1002,36 @@ void main() {
     expect(shown.where((b) => b.startsWith('Missed')), [for (var i = 1; i <= 201; i++) 'Missed $i']);
   });
 
+  testWidgets('messages waiting on another phone system go out once a send on the one before ends', (tester) async {
+    final cache = MemoryChatCacheStore();
+    final repoA = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    final repoB = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repoA.dispose);
+    addTearDown(repoB.dispose);
+    await cache.writeOutbox('north', const [
+      OutboxMessage(clientId: 'm-1', conversationId: '1', body: 'For north', createdAt: '2026-12-07T09:00:00Z'),
+    ]);
+    final container = await pumpApp(
+      tester,
+      systems: [fernhill(), northBranch()],
+      chatCache: cache,
+      chatRepositoryFor: (id) => id == 'fernhill' ? repoA : repoB,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    final hanging = Completer<void>();
+    repoA.holdSend = hanging.future;
+    await container.read(chatControllerProvider.notifier).enqueueMessage(conversationId: '1', body: 'For fernhill');
+    await tester.pump();
+
+    await container.read(phoneSystemsProvider.notifier).setActive('north');
+    await tester.pumpAndSettle();
+    hanging.complete();
+    await tester.pumpAndSettle();
+    expect(repoB.sentBodies, ['For north']);
+  });
+
   testWidgets('handles permanent outbox failure, Person sheet delete confirmation and SMS attach hiding', (
     tester,
   ) async {

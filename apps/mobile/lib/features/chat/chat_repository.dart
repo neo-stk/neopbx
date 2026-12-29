@@ -1088,6 +1088,9 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failMessages;
   ApiException? failSend;
   ApiException? failEdit;
+
+  /// What the next sends wait for.
+  Future<void>? holdSend;
   ApiException? failUpload;
   Duration delay;
 
@@ -1455,6 +1458,7 @@ class FakeChatRepository implements ChatRepository {
     String? clientId,
   }) async {
     await _pause();
+    await holdSend;
     if (failSend != null) throw failSend!;
     final conv = await getConversation(id);
     final now = DateTime.now().toUtc();

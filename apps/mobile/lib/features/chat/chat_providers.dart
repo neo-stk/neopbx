@@ -898,6 +898,8 @@ class ChatController extends Notifier<ChatListState> {
       }
     } finally {
       _flushingOutbox = false;
+      // The phone system was switched meanwhile: its own messages waited for this
+      if (epoch != _epoch && ref.mounted) unawaited(_flushOutbox());
     }
   }
 
