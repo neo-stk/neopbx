@@ -208,6 +208,10 @@ type Options struct {
 	// FailsafeMark, when set, is the mark every call to NeoPBX carries
 	// instead, as when it comes from another server's failsafe (#2778).
 	FailsafeMark string
+	// KeepsHeader names a header of a caller's INVITE that the simulator passes
+	// on with the call to NeoPBX through the address and registration trunks, as
+	// a provider that keeps unknown headers does.
+	KeepsHeader string
 	// RingEmergency makes the sink ring without ever answering emergency
 	// calls that come in through this trunk (180, then nothing until the
 	// caller gives up), so a test can check that NeoPBX leaves a line
@@ -298,6 +302,7 @@ type templateData struct {
 	RefuseEmergencyCode  int
 	KeepsFailsafeMark    bool
 	FailsafeMark         string
+	KeepsHeader          string
 	RingEmergency        string
 	AnswerEmergencyAfter int
 	EmergencyNumbers     []string
@@ -435,6 +440,7 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		ExtraRegistrationDID: opts.ExtraRegistrationDID,
 		KeepsFailsafeMark:    opts.KeepsFailsafeMark || opts.FailsafeMark != "",
 		FailsafeMark:         opts.FailsafeMark,
+		KeepsHeader:          opts.KeepsHeader,
 		UseSDPForRTP:         opts.UseSDPForRTP,
 		IPv6:                 opts.IPv6Network != "",
 		Streams:              opts.Certificate != nil,
@@ -444,6 +450,9 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		RegistrationPassword: secret(),
 		ARIPassword:          secret(),
 		EmergencyTone:        int(EmergencyTone),
+	}
+	if opts.KeepsHeader != "" && !reHeader.MatchString(opts.KeepsHeader) {
+		return nil, fmt.Errorf("carriersim: %q is no header name", opts.KeepsHeader)
 	}
 	for _, hz := range phonefarm.Tones {
 		s.data.Tones = append(s.data.Tones, int(hz))

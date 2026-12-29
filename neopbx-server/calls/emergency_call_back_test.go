@@ -146,7 +146,7 @@ func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
 	t.Parallel()
 	p := calls.Start(t, calls.Setup{
 		Extensions: outsideUsers(),
-		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}},
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}, KeepsHeader: engine.CallBackHeader},
 		Routing: func(p *calls.PBX) *engine.Routing {
 			return calls.SimRouting(p, map[string]string{carriersim.RegistrationDID(1): "alice"})
 		},
@@ -154,6 +154,8 @@ func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
 	ctx := p.WaitRegistered()
 	outside, err := p.Carrier.RegisterPhone(ctx, p.Farm, "outside")
 	must(t, err)
+	// The carrier hands the caller's header on, so it reaches NeoPBX
+	line := watchFarSide(t, ctx, p.Asterisk, p.Carrier.IP())
 	for who, dial := range map[string]func() (*phonefarm.Call, error){
 		"a colleague": func() (*phonefarm.Call, error) {
 			return p.Phone("b1").DialWithHeader(ctx, "201", engine.CallBackHeader, engine.CallBackStays)
@@ -171,6 +173,11 @@ func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
 		}
 		if in.Header(engine.CallHeader) == "" {
 			t.Errorf("the INVITE of %s does not name the call", who)
+		}
+		if who == "an outside caller" && !slices.ContainsFunc(line.received(t, ctx), func(m sipMessage) bool {
+			return m.request() && m.method() == "INVITE" && m.header(engine.CallBackHeader) == engine.CallBackStays
+		}) {
+			t.Errorf("the INVITE of %s reached NeoPBX without the header", who)
 		}
 		must(t, out.Hangup(ctx))
 		must(t, in.WaitEnded(ctx))
