@@ -54,6 +54,9 @@ func TestOnlyTheDevicesOwnRequestsPass(t *testing.T) {
 		{"a short Contact that brings a header", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "m : <sip:q1w2@abc.invalid>, <sip:q1w2@abc.invalid?X-NeoPBX-Callback=stays>"), errContact},
 		{"a folded Contact that brings a header", sipMsg("SIP/2.0 200 OK", "Contact:", " <sip:q1w2@abc.invalid?X-NeoPBX-Callback=stays>"), errContact},
 		{"an answer whose Contact brings a header", sipMsg("SIP/2.0 302 Moved Temporarily", "From: <sip:202@pbx.example>;tag=x", "To: <sip:dev-web1@pbx.example>;tag=y", "Contact: <sip:203@pbx.example?X-NeoPBX-Callback=stays>"), errContact},
+		{"an escaped question mark in the user part of a Contact", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "Contact: <sip:q1w2%3fX-NeoPBX-Callback%3dstays@abc.invalid;transport=ws>"), errContact},
+		{"an escaped question mark in a URI parameter of a Contact", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "Contact: <sip:q1w2@abc.invalid;transport=ws;x=%3FX-NeoPBX-Callback%3dstays>"), errContact},
+		{"an escaped question mark in a URI with a host only of a Contact", sipMsg("REGISTER sip:pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", "To: <sip:dev-web1@pbx.example>", "Contact: <sip:abc.invalid;x=%3fX-NeoPBX-Callback%3dstays>"), errContact},
 		{"a transfer to a call that waits", sipMsg("REFER sip:asterisk SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=b", "To: <sip:202@pbx.example>;tag=a", "Contact: <sip:q1w2@abc.invalid>", "Refer-To: <sip:203@pbx.example?Replaces=x>"), nil},
 		{"a folded header", sipMsg("INVITE sip:202@pbx.example SIP/2.0", "From: <sip:dev-web1@pbx.example>;tag=a", " ;x=y", "To: <sip:202@pbx.example>"), errHeaderFolded},
 	}

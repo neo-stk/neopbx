@@ -149,8 +149,8 @@ func checkFromBrowser(msg []byte, username string) error {
 	return nil
 }
 
-// bringsHeaders reports whether a Contact has a "?", which no client of NeoPBX
-// writes there. One on a folded line counts too.
+// bringsHeaders reports whether a Contact has a "?", plain or escaped as %3f, which
+// no client of NeoPBX writes there. One on a folded line counts too.
 func bringsHeaders(headers []string) bool {
 	contact := false
 	for _, line := range headers {
@@ -159,7 +159,7 @@ func bringsHeaders(headers []string) bool {
 			name = strings.ToLower(strings.TrimSpace(name))
 			contact = name == "contact" || name == "m"
 		}
-		if contact && strings.Contains(line, "?") {
+		if contact && (strings.Contains(line, "?") || strings.Contains(strings.ToLower(line), "%3f")) {
 			return true
 		}
 	}

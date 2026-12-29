@@ -187,7 +187,8 @@ func TestNoCallerMarksTheirCallAsTheCallBack(t *testing.T) {
 
 // Asterisk writes a header in the URI of a phone's own Contact into the INVITEs
 // it sends there, so the SIP socket of browsers and apps refuses such a Contact
-// (console/sipws, checkFromBrowser). One in a transfer's Refer-To goes nowhere.
+// (console/sipws, checkFromBrowser). One behind an escaped question mark does not
+// come back, and one in a transfer's Refer-To goes nowhere.
 func TestAHeaderInAContactReachesThePhoneAndOneInATransferDoesNot(t *testing.T) {
 	t.Parallel()
 	p := calls.Start(t, calls.Setup{Extensions: append(outsideUsers(),
@@ -216,17 +217,30 @@ func TestAHeaderInAContactReachesThePhoneAndOneInATransferDoesNot(t *testing.T) 
 	must(t, moved.WaitEnded(ctx))
 	p.AssertIdle(ctx)
 
-	must(t, p.Phone("a1").RegisterWithContactHeader(ctx, engine.CallBackHeader, engine.CallBackStays))
-	out, err = p.Phone("b1").Dial(ctx, "201")
-	must(t, err)
-	in, err = p.Phone("a1").WaitCall(ctx)
-	must(t, err)
-	if got := header("a1", in); got != engine.CallBackStays {
-		t.Errorf("the header of the phone's Contact comes back as %q", got)
+	own := p.Phone("a1").URI()
+	user, at, _ := strings.Cut(own, "@")
+	escaped := "%3f" + engine.CallBackHeader + "%3d" + engine.CallBackStays
+	for _, tc := range []struct{ name, uri, want string }{
+		{"behind a question mark", own + "?" + engine.CallBackHeader + "=" + engine.CallBackStays, engine.CallBackStays},
+		{"escaped in the user part", user + escaped + "@" + at, ""},
+		{"escaped in a URI parameter", own + ";x=" + escaped, ""},
+		{"escaped in a URI with a host only", "sip:" + at + ";x=" + escaped, ""},
+	} {
+		ctx := p.Context()
+		if err := p.Phone("a1").RegisterAs(ctx, tc.uri); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		out, err := p.Phone("b1").Dial(ctx, "201")
+		must(t, err)
+		in, err := p.Phone("a1").WaitCall(ctx)
+		must(t, err)
+		if got := header("a1", in); got != tc.want {
+			t.Errorf("%s the header comes back as %q, want %q", tc.name, got, tc.want)
+		}
+		must(t, out.Hangup(ctx))
+		must(t, in.WaitEnded(ctx))
+		p.AssertIdle(ctx)
 	}
-	must(t, out.Hangup(ctx))
-	must(t, in.WaitEnded(ctx))
-	p.AssertIdle(ctx)
 }
 
 // A phone that was taken away after its emergency call sees nobody's state
