@@ -320,6 +320,27 @@ and native install scripts print it at install, update and `status`; they read i
 `neopbx-server audio-ports`, which prints `carried=N` and `limits=M` from the saved settings and
 the database.
 
+## What workflows push to main
+
+Changes come to main through a pull request. Four workflows also push a commit of their own: Version Bump
+the next build's version, and Native pins, Sound packs and Speech engine the digests of what they published.
+All four push with `.github/push-main.sh`. The next step, such as Docker publish after a bump, they start by hand
+(`gh workflow run`).
+
+- **The key.** A rule set for main cannot let the workflow token through, but it can let a deploy key
+  through. The key with write access is the secret `MAIN_PUSH_KEY` of the environment `main-push`. Only the
+  step that pushes reads it. Without the secret the push uses the workflow token.
+- **The environment.** In the repository's Settings, Environments, `main-push` (a run makes it, without rules,
+  the first time a job names it): Deployment branches and tags, Selected branches and tags, and add the
+  branch `main` alone. Do that before the secret goes in, or a workflow of any branch could read it.
+- **No workflow starts.** A push with a key starts workflows, one with the workflow token does not. So these
+  commits have `[skip ci]` below their subject, and the script refuses one without it: a pin would start a
+  bump, the bump a build, and the build the next pin. GitHub also skips the workflows of a pull request whose
+  newest commit has that marker, and of a merge whose message has it. Leave it out of every other commit.
+  Tag a release commit only: a tag on a bump or a pin may start nothing.
+
+`.github/ci/test_ci.py` (`MainPush`) keeps these rules.
+
 ## Making a release
 
 1. The owner makes the key once and keeps the private half secret:

@@ -1046,6 +1046,182 @@ class Verdict(unittest.TestCase):
         self.assertEqual(passed.verdict(n), [])
 
 
+class MainPush(unittest.TestCase):
+    """The commits workflows push to main: with the deploy key of the environment main-push, which takes
+    only main, and without starting a workflow (.github/push-main.sh)."""
+
+    KEY = re.compile(r"\bMAIN_PUSH_KEY\b", re.I)
+    ENVIRONMENT = "    environment:\n      name: main-push\n      deployment: false\n"
+    STEP = "        env:\n          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}\n        run: .github/push-main.sh"
+    # The jobs that push, and how their commits' subjects begin
+    JOBS = {("version-bump.yml", "bump-patch"): "chore: bump version",
+            ("native-pins.yml", "pin"): "chore: pin the native install to ",
+            ("soundpacks.yml", "publish"): "chore: pin the sound packs of ",
+            ("speech-engine.yml", "publish"): "chore: pin the speech engine of "}
+
+    def workflows(self):
+        folder = os.path.join(ROOT, ".github", "workflows")
+        out = {}
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                out[name] = f.read()
+        return out
+
+    def rules(self, workflows):
+        broken = []
+        for name, text in workflows.items():
+            code = "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#"))
+            on, _, rest = code.partition("\njobs:\n")
+            jobs = _workflow_jobs("\njobs:\n" + rest)
+            if "git push" in code:
+                broken.append("%s pushes past .github/push-main.sh" % name)
+            if self.KEY.search(on):
+                broken.append("%s reads the key outside a job" % name)
+            for job, body in jobs.items():
+                pushes = (name, job) in self.JOBS
+                if not pushes:
+                    if self.KEY.search(body) or "main-push" in body or "push-main.sh" in body:
+                        broken.append("%s: %s has the key, its environment or the push" % (name, job))
+                    continue
+                if self.ENVIRONMENT not in body + "\n":
+                    broken.append("%s: %s does not name the environment main-push" % (name, job))
+                steps = [s for s in _steps(body) if self.KEY.search(s) or "push-main.sh" in s]
+                if len(steps) != 1 or not steps[0].rstrip().endswith(self.STEP) or \
+                        len(self.KEY.findall(body)) != len(self.KEY.findall(self.STEP)):
+                    broken.append("%s: %s reads the key outside the step that only pushes" % (name, job))
+                only = re.search(r"^  push:\n    branches: \[main\]\n*$", on.split("\non:\n", 1)[1].split("\npermissions:")[0], re.M)
+                triggers = re.findall(r"^  ([a-z_]+):", on.split("\non:\n", 1)[1].split("\npermissions:")[0], re.M)
+                if not (only and triggers == ["push"]) and not re.search(r"^    if: github\.ref == 'refs/heads/main'", body, re.M):
+                    broken.append("%s: %s runs off main" % (name, job))
+                subject = self.JOBS[name, job]
+                commits = re.findall(r"^ *git commit (.+)$", body, re.M)
+                if len(commits) != 1 or not commits[0].startswith('-m "' + subject) or not commits[0].endswith(' -m "[skip ci]"'):
+                    broken.append("%s: %s makes a commit whose push starts workflows" % (name, job))
+                bump = _workflow_jobs(workflows["version-bump.yml"])["bump-patch"]
+                if "!startsWith(github.event.head_commit.message, '%s')" % subject not in bump:
+                    broken.append("Version Bump would bump for %r" % subject)
+        return broken
+
+    def test_only_the_step_that_pushes_reads_the_key(self):
+        self.assertEqual(self.rules(self.workflows()), [])
+
+    def test_each_rule_fails_with_its_mutation(self):
+        workflows = self.workflows()
+        bump, pins, ci = workflows["version-bump.yml"], workflows["native-pins.yml"], workflows["ci.yml"]
+        named = "    name: jobs for these changes\n"
+        mutations = [
+            ("native-pins.yml pushes past .github/push-main.sh", "native-pins.yml",
+             pins.replace("run: .github/push-main.sh", "run: git push origin HEAD:refs/heads/main")),
+            ("ci.yml: changes has the key, its environment or the push", "ci.yml",
+             ci.replace(named, named + "    env:\n      K: ${{ secrets.main_push_key }}\n", 1)),
+            ("ci.yml: changes has the key, its environment or the push", "ci.yml",
+             ci.replace(named, named + "    environment: main-push\n", 1)),
+            ("ci.yml reads the key outside a job", "ci.yml",
+             ci.replace("\njobs:\n", "\nenv:\n  K: ${{ secrets.MAIN_PUSH_KEY }}\n\njobs:\n", 1)),
+            ("version-bump.yml: bump-patch does not name the environment main-push", "version-bump.yml",
+             bump.replace(self.ENVIRONMENT, "")),
+            ("version-bump.yml: bump-patch reads the key outside the step that only pushes", "version-bump.yml",
+             bump.replace("          NEW_VERSION:", "          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}\n          NEW_VERSION:")),
+            ("version-bump.yml: bump-patch runs off main", "version-bump.yml",
+             bump.replace("on:\n  push:\n", "on:\n  workflow_dispatch:\n  push:\n")),
+            ("native-pins.yml: pin runs off main", "native-pins.yml",
+             pins.replace("    if: github.ref == 'refs/heads/main'\n", "")),
+            ("native-pins.yml: pin makes a commit whose push starts workflows", "native-pins.yml",
+             pins.replace(' -m "[skip ci]"', "")),
+            ("Version Bump would bump for 'chore: pin the native install to '", "version-bump.yml",
+             bump.replace("      !startsWith(github.event.head_commit.message, 'chore: pin the native install to ') &&\n", "")),
+        ]
+        for reason, name, text in mutations:
+            with self.subTest(reason):
+                self.assertNotEqual(text, workflows[name], "the mutation changed nothing")
+                self.assertIn(reason, self.rules(dict(workflows, **{name: text})))
+
+    def push(self, message="chore: pin the native install to 1.0.0\n\n[skip ci]", key="", moved=None):
+        """Runs the script in a checkout of a main of its own, whose GitHub is a stand-in for ssh. Returns the
+        run, main's subjects from the newest, what ssh was called with, and what is left of the key."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, HOME=d, RUNNER_TEMP=os.path.join(d, "temp"), GIT_CONFIG_NOSYSTEM="1",
+                       GITHUB_REPOSITORY="neo-stk/neopbx", MAIN_PUSH_KEY=key,
+                       PATH=os.path.join(d, "bin") + os.pathsep + os.environ["PATH"])
+            for who in ("AUTHOR", "COMMITTER"):
+                env.update({"GIT_%s_NAME" % who: "t", "GIT_%s_EMAIL" % who: "t@example.org"})
+            os.mkdir(env["RUNNER_TEMP"])
+            os.mkdir(os.path.join(d, "bin"))
+            ssh = os.path.join(d, "bin", "ssh")
+            with open(ssh, "w") as f:
+                f.write("""#!/bin/bash
+[ "$1" != -G ] || exit 1
+printf '%%s\\n' "$*" >>'%(d)s/ssh.log'
+while [ "$1" != git@github.com ]; do [ "$1" != -i ] || key=$2; shift; done
+stat -c %%a "$key" >>'%(d)s/ssh.log'; cat "$key" >'%(d)s/key.seen'
+[ "$2" = "git-receive-pack 'neo-stk/neopbx.git'" ] && exec git-receive-pack '%(d)s/main.git'
+""" % {"d": d})
+            os.chmod(ssh, 0o755)
+
+            def git(*args, cwd=d):
+                return subprocess.run(["git"] + list(args), cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+
+            def commit(folder, name, text, subject):
+                with open(os.path.join(d, folder, name), "w") as f:
+                    f.write(text)
+                git("add", name, cwd=os.path.join(d, folder))
+                git("commit", "-qm", subject, cwd=os.path.join(d, folder))
+
+            git("init", "-q", "--bare", "-b", "main", "main.git")
+            git("clone", "-q", "main.git", "work")
+            git("checkout", "-q", "-B", "main", cwd=os.path.join(d, "work"))
+            commit("work", "a", "1", "first")
+            git("push", "-q", "origin", "main", cwd=os.path.join(d, "work"))
+            git("clone", "-q", "main.git", "other")
+            commit("work", "a", "2", message)
+            if moved:
+                commit("other", moved, "3", "somebody else")
+                git("push", "-q", "origin", "main", cwd=os.path.join(d, "other"))
+            r = subprocess.run([os.path.join(ROOT, ".github", "push-main.sh")], cwd=os.path.join(d, "work"), env=env,
+                               capture_output=True, text=True)
+
+            def read(name):
+                path = os.path.join(d, name)
+                if not os.path.exists(path):
+                    return ""
+                with open(path) as f:
+                    return f.read()
+
+            return r, git("log", "--format=%s", "main", cwd=os.path.join(d, "main.git")).split("\n")[:-1], \
+                read("ssh.log"), read("key.seen"), os.listdir(env["RUNNER_TEMP"])
+
+    PIN = "chore: pin the native install to 1.0.0"
+
+    def test_without_the_key_it_pushes_as_the_checkout_does(self):
+        r, main, ssh, _, _ = self.push()
+        self.assertEqual((r.returncode, main, ssh), (0, [self.PIN, "first"], ""), r.stderr)
+
+    def test_with_the_key_it_pushes_with_that_key_alone_and_leaves_nothing_of_it(self):
+        r, main, ssh, seen, left = self.push(key="-----BEGIN KEY-----\r\nabc\r\n-----END KEY-----")
+        self.assertEqual((r.returncode, main), (0, [self.PIN, "first"]), r.stderr)
+        self.assertEqual((seen, left), ("-----BEGIN KEY-----\nabc\n-----END KEY-----\n", []))
+        self.assertIn("\n600\n", ssh)
+        for option in ("StrictHostKeyChecking=yes", "IdentitiesOnly=yes", "BatchMode=yes"):
+            self.assertIn(option, ssh)
+        self.assertNotIn("abc", r.stdout + r.stderr + ssh)
+
+    def test_a_main_that_moved_is_kept_and_a_conflict_ends_it(self):
+        for key in ("", "k"):
+            with self.subTest(key=key):
+                r, main, _, _, _ = self.push(key=key, moved="b")
+                self.assertEqual((r.returncode, main), (0, [self.PIN, "somebody else", "first"]), r.stderr)
+                r, main, _, _, left = self.push(key=key, moved="a")
+                self.assertEqual((r.returncode, main, left), (1, ["somebody else", "first"], []), r.stderr)
+
+    def test_a_commit_whose_push_would_start_workflows_is_not_pushed(self):
+        for key in ("", "k"):
+            r, main, ssh, _, _ = self.push(message=self.PIN, key=key)
+            self.assertEqual((r.returncode, main, ssh), (1, ["first"], ""))
+            self.assertIn("would start workflows", r.stderr)
+
+
 class ReleaseCommitTest(unittest.TestCase):
     """.github/release-commit.sh: Version bump starts Docker publish for a
     commit only when it is a release commit whose image is not published."""

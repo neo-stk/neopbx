@@ -24,8 +24,8 @@
 # Version Bump dispatches this workflow on main after it pushed the bump
 # commit, so the image carries the version of the commit it was built from.
 # A push to main starts nothing here: the feature commit would carry the
-# version before the bump, and the bump commit, pushed with the workflow
-# token, starts no workflow by its push.
+# version before the bump, and the push of the bump commit starts no
+# workflow (.github/push-main.sh).
 #
 # By hand, on any branch: gh workflow run docker-publish.yml --ref <branch>
 # Only main writes to the registry; other branches build and push nothing.
