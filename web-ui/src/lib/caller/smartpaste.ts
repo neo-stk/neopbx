@@ -79,6 +79,14 @@ export function withoutTrunkZero(text: string): string {
 }
 
 /**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
+}
+
+/**
  * Whether a text holds an emergency number or help line beside another
  * number: "030 23125 417 / 112" is not one number to dial. What only goes
  * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
@@ -185,7 +193,7 @@ function unwrapUri(uri: string): string | null {
 
 function notAPhoneNumber(token: string): boolean {
 	const t = token.trim();
-	if (!t || holdsSeparateHelpNumber(t)) return true;
+	if (!t || isFraction(t) || holdsSeparateHelpNumber(t)) return true;
 	if (whole(ISO_DATE, t) || whole(DOTTED_DATE, t) || DASHED_DATE.test(t)) return true;
 	if (whole(TIME, t) || whole(IPV4, t) || DECIMAL.test(t)) return true;
 	return SEMVER.test(t) && t.replace(/\D/g, '').length <= 6;

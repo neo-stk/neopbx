@@ -238,11 +238,19 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 			return null;
 		}
 	}
-	if (!t || t.length > 40 || holdsSeparateHelpNumber(t, home)) return null;
+	if (!t || t.length > 40 || isFraction(t) || holdsSeparateHelpNumber(t, home)) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = withoutTrunkPrefix(t, plans).replace(/[\s ()./-]/g, '');
 	return isDialable(cleaned, plans) ? cleaned : null;
+}
+
+/**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
 }
 
 /**

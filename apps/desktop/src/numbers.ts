@@ -290,6 +290,14 @@ export function linkInArgs(argv: readonly string[]): string | null {
 }
 
 /**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
+}
+
+/**
  * Whether a text holds an emergency number or help line beside another
  * number: "030 23125 417 / 112" is not one number to dial. What only goes
  * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
@@ -325,9 +333,10 @@ export function numberInText(text: string): string | null {
 	if (!t || t.length > 200) return null;
 	const link = LINK_SCHEME.test(t);
 	const whole = link ? numberOfLink(t) : cleanNumber(t);
-	if (whole) return !link && holdsSeparateHelpNumber(t) ? null : whole;
+	const noNumber = (s: string) => isFraction(s) || holdsSeparateHelpNumber(s);
+	if (whole) return !link && noNumber(t) ? null : whole;
 	for (const m of t.matchAll(/\+?\(?\d[\d\s\u00a0()./-]{1,30}\d/g)) {
-		const n = holdsSeparateHelpNumber(m[0]) ? null : cleanNumber(m[0]);
+		const n = noNumber(m[0]) ? null : cleanNumber(m[0]);
 		if (n && n.replace(/\D/g, '').length >= 3) return n;
 	}
 	return null;
