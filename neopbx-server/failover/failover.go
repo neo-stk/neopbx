@@ -196,10 +196,30 @@ type State struct {
 	ProbedAt    time.Time `json:"probed_at"`
 	TookOverAt  time.Time `json:"took_over_at"`
 	TookOverWhy string    `json:"took_over_why"`
+
+	// Attempts is how far automatic takeovers got that did not go through.
+	Attempts Attempts `json:"attempts,omitzero"`
+}
+
+// Attempts keeps automatic takeovers apart from each other, also over a
+// restart: each unpacks the backup, and the hook runs only until it worked
+// once. Then the address is here, and the ones after it go on without the hook.
+type Attempts struct {
+	// Hook is the hook script that worked, "" for none.
+	Hook string `json:"hook,omitempty"`
+	// Tries counts them, and Next is when the next one may begin.
+	Tries int       `json:"tries,omitempty"`
+	Next  time.Time `json:"next,omitzero"`
+}
+
+// tryAgain is how long an automatic takeover waits after so many that did not
+// go through: a minute, then twice as long each time, up to ten minutes.
+func tryAgain(tries int) time.Duration {
+	return min(time.Minute<<min(max(tries-1, 0), 4), 10*time.Minute)
 }
 
 // LastSync is the state a standby's last sync left; empty on a server that is
-// none.
+// none, and for a state that does not read, as for the standby itself (New).
 func LastSync(ctx context.Context, db *store.DB) (State, error) {
 	set, err := Read(ctx, db)
 	if err != nil || set.Role != RoleStandby {
@@ -211,7 +231,8 @@ func LastSync(ctx context.Context, db *store.DB) (State, error) {
 	}
 	var st State
 	if err := json.Unmarshal([]byte(raw), &st); err != nil {
-		return State{}, fmt.Errorf("the standby's state: %w", err)
+		logging.Logf("failover", "WARN: the standby's state does not read and counts as none until the next sync: %v", err)
+		return State{}, nil
 	}
 	return st, nil
 }
@@ -365,8 +386,16 @@ func (s *Service) Change(ctx context.Context, set Settings, extra func(*store.Tx
 		return err
 	}
 	// Dropped here already: by the next look the settings may name the source
-	// from before again
-	_, _ = s.Current(ctx)
+	// from before again. What was changed may be why a takeover did not go
+	// through, so the next one waits no longer
+	_ = s.with(ctx, func(now Settings, st *State) error {
+		if !now.AutoTakeOver || st.Attempts.Hook != now.Hook {
+			st.Attempts.Hook = ""
+		}
+		st.Attempts.Tries, st.Attempts.Next = 0, time.Time{}
+		return nil
+	})
+	s.keep(ctx)
 	return nil
 }
 
@@ -536,7 +565,7 @@ func (s *Service) fetch(ctx context.Context, set Settings, cur State) (*backup.I
 		}
 		if n.read == maxRead {
 			if refused == nil && cur.BackupID == "" {
-				return nil, fmt.Errorf("%w among its %d newest files", ErrNoneFound, maxRead)
+				return nil, s.noneFound(n, fmt.Sprintf(" among its %d newest files", maxRead))
 			}
 			break
 		}
@@ -562,7 +591,25 @@ func (s *Service) fetch(ctx context.Context, set Settings, cur State) (*backup.I
 	case refused != nil:
 		return nil, refused
 	}
-	return nil, ErrNoneFound
+	return nil, s.noneFound(n, "")
+}
+
+// noneFound is ErrNoneFound with what the sync left out as this server's own,
+// and why: a copy of the active server, or the other server of a takeover with
+// an older NeoPBX, looks like this one.
+func (s *Service) noneFound(n tries, where string) error {
+	file := filepath.Join(s.o.Config.DataDir, backup.ServerIDFile)
+	why := ""
+	if n.ownID > 0 {
+		why += fmt.Sprintf("; it left out %d with this server's own id. If this server is a copy of the active one, delete %s here and sync again", n.ownID, file)
+	}
+	if n.ownSecret > 0 {
+		why += fmt.Sprintf("; it left out %d that have this server's secret and do not say which server made them. If the active server did, update it: its next backup says so", n.ownSecret)
+	}
+	if n.unread > 0 {
+		why += fmt.Sprintf("; it left out %d with this server's secret, as %s does not read, which tells this server's backups from others", n.unread, file)
+	}
+	return fmt.Errorf("%w%s%s", ErrNoneFound, where, why)
 }
 
 // leftOut is err for a standby that has a checked backup, nil for nil.
@@ -577,7 +624,12 @@ func leftOut(err error) error {
 // again at the next one: the start of a file is a request to the target,
 // trying the passphrase takes a second and 256 MB of memory, and damage shows
 // only once a file is fetched whole.
-type tries struct{ read, opened, fetched int }
+type tries struct {
+	read, opened, fetched int
+	// This server's own files that were left out: by the id they name, by the
+	// secret of those that name none, and by the secret as its id does not read
+	ownID, ownSecret, unread int
+}
 
 const (
 	maxRead    = 100
@@ -637,6 +689,14 @@ func (s *Service) take(ctx context.Context, tg target.Target, obj target.Object,
 		return nil, unvouched(err)
 	}
 	if backup.MadeHere(env, m) {
+		switch {
+		case m.ServerID == "":
+			n.ownSecret++
+		case backup.ServerID(s.o.Config.DataDir) == "":
+			n.unread++
+		default:
+			n.ownID++
+		}
 		return nil, nil
 	}
 	if err := backup.Vouched(env, m); err != nil {
@@ -790,6 +850,7 @@ func (s *Service) Probe(ctx context.Context) {
 	up := s.healthy(ctx, set.ActiveURL)
 	var prev, now string
 	var failures int
+	var att Attempts
 	if err := s.with(ctx, func(_ Settings, st *State) error {
 		if s.drops != drops {
 			return errOtherSource
@@ -801,6 +862,13 @@ func (s *Service) Probe(ctx context.Context) {
 			st.Active = ActiveDown
 		}
 		now, failures = st.Active, st.Failures
+		if set.AutoTakeOver && st.Attempts.Hook != set.Hook {
+			st.Attempts.Hook = ""
+		}
+		if now == ActiveUp && st.Attempts.Hook == "" {
+			st.Attempts = Attempts{}
+		}
+		att = st.Attempts
 		return nil
 	}); err != nil {
 		return
@@ -814,8 +882,12 @@ func (s *Service) Probe(ctx context.Context) {
 		}
 		s.keep(ctx)
 	}
-	if now == ActiveDown && set.AutoTakeOver {
-		s.tookOver(ctx, s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem}))
+	// Once the hook moved the address, this server may be the one that answers
+	// the check
+	if set.AutoTakeOver && (now == ActiveDown || att.Hook != "") {
+		if !s.o.Now().Before(att.Next) {
+			s.tookOver(ctx, s.TakeOver(ctx, whyAutomatic, auditlog.Actor{Via: auditlog.ViaSystem}))
+		}
 	} else if now == ActiveUp {
 		s.tookOver(ctx, nil)
 	}
@@ -865,18 +937,22 @@ func (s *Service) healthy(ctx context.Context, base string) bool {
 	return res.StatusCode == http.StatusOK
 }
 
+// whyAutomatic is the why of a takeover by the rule.
+const whyAutomatic = "automatic"
+
 // TakeOver restores the newest checked backup and asks for a restart. why
-// is "manual" or "automatic". The hook script runs first with the
-// arguments "take-over" and the backup's id; a failing hook stops the
-// takeover, so a floating address that did not move does not leave two
-// servers answering for it.
-func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) error {
+// is "manual" or whyAutomatic. The hook script runs with the arguments
+// "take-over" and the backup's id once the backup is unpacked and checked and
+// this server can take it; a failing hook stops the takeover, so a floating
+// address that did not move does not leave two servers answering for it. An
+// automatic takeover after one whose hook worked goes on without it.
+func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) (err error) {
 	if !s.settings.TryLock() {
 		return ErrBusy
 	}
 	defer s.settings.Unlock()
 	var set Settings
-	id := ""
+	id, moved := "", false
 	if err := s.with(ctx, func(now Settings, st *State) error {
 		switch {
 		case now.Role != RoleStandby:
@@ -885,6 +961,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 			return ErrBusy
 		}
 		set, id, s.busy = now, st.BackupID, true
+		moved = why == whyAutomatic && now.Hook != "" && st.Attempts.Hook == now.Hook
 		return nil
 	}); err != nil {
 		return err
@@ -901,35 +978,54 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrNoBackup, err)
 	}
-	// Before the hook moves the address here
 	env := s.env()
 	if err := backup.Vouched(env, info.Manifest); err != nil {
 		return fmt.Errorf("%w: %v", ErrNoBackup, unvouched(err))
 	}
+	if why == whyAutomatic {
+		// Before it begins: a server that stops in between, or whose start
+		// takes the restore back, does not begin again at once
+		s.attempt(ctx, func(a *Attempts) { a.Tries++ })
+		defer func() {
+			if err != nil {
+				s.attempt(ctx, func(*Attempts) {})
+			}
+		}()
+	}
+	// All that can fail comes before the hook, as nothing takes that back
 	pass, err := s.passphrase(ctx)
 	if err != nil {
 		return err
 	}
-	if err := backup.CheckPassphrase(info, pass); err != nil {
+	staged, err := backup.Stage(ctx, env, info.Path, backup.StageOptions{Passphrase: pass})
+	if err != nil {
 		return err
 	}
-	if set.Hook != "" {
+	prepared := false
+	defer func() {
+		if !prepared {
+			_ = backup.Cancel(s.o.Config.DataDir)
+		}
+	}()
+	if err := backup.CheckPrepare(env, staged); err != nil {
+		return err
+	}
+	if set.Hook != "" && !moved {
 		hctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		out, err := exec.CommandContext(hctx, set.Hook, "take-over", id).CombinedOutput()
 		cancel()
 		if err != nil {
 			return &hookError{failed: fmt.Sprintf("the hook %s: %v", set.Hook, err), output: strings.TrimSpace(string(out))}
 		}
-	}
-	staged, err := backup.Stage(ctx, env, info.Path, backup.StageOptions{Passphrase: pass})
-	if err != nil {
-		return err
+		if why == whyAutomatic {
+			s.attempt(ctx, func(a *Attempts) { a.Hook = set.Hook })
+		}
 	}
 	if _, err := backup.Prepare(ctx, env, staged, "", backup.Request{RequestedBy: "failover (" + why + ")",
 		TakeOver: &backup.TakeOverNote{Why: why, ActorName: by.Name, Via: by.Via, IP: by.IP}}); err != nil {
-		_ = backup.Cancel(s.o.Config.DataDir)
 		return err
 	}
+	prepared = true
 	s.mu.Lock()
 	s.state.TookOverAt, s.state.TookOverWhy = s.o.Now().UTC(), why
 	s.mu.Unlock()
@@ -939,6 +1035,17 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 		s.o.Restart()
 	}
 	return nil
+}
+
+// attempt changes what is kept of the automatic takeovers and counts the wait
+// for the next one from now.
+func (s *Service) attempt(ctx context.Context, change func(*Attempts)) {
+	s.mu.Lock()
+	change(&s.state.Attempts)
+	s.state.Attempts.Next = s.o.Now().UTC().Add(tryAgain(s.state.Attempts.Tries))
+	s.mu.Unlock()
+	// Also while the server stops: a hook that worked is not forgotten
+	s.keep(context.WithoutCancel(ctx))
 }
 
 // Run syncs and probes on the settings' intervals while the server is a

@@ -299,7 +299,7 @@
     "backup_too_large": "A fájl nagyobb annál, mint amit a szerver feltöltésként elfogad.",
     "backup_unsigned": "Ennek a mentésnek nincs aláírása, így a készítése óta módosíthatták. Csak akkor állítsd vissza, ha megbízol a helyben, ahonnan származik.",
     "backup_upload_failed": "A másolás a célra nem sikerült:",
-    "backup_used_by_standby": "A tartalék szerver ezzel a mentéssel veszi át a működést, ezért nem törölhető. A következő, amelyet letölt, a helyére lép.",
+    "backup_used_by_standby": "A tartalék szerver ezzel a mentéssel veszi át a működést, ezért nem törölhető. A törléshez előbb válassz másik célt a tartalék szervernek, vagy tedd ezt a szervert aktívvá.",
     "blocked_number_not_found": "Ez a tiltott szám nem létezik.",
     "body_required": "A kérésnek JSON-formátumú törzset kell tartalmaznia.",
     "body_too_large": "A kérés törzse túl nagy. Küldj kevesebb adatot egy kérésben.",

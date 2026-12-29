@@ -299,7 +299,7 @@
     "backup_too_large": "Tiedosto on suurempi kuin palvelin ottaa vastaan.",
     "backup_unsigned": "Tällä varmuuskopiolla ei ole allekirjoitusta, joten sitä on voitu muuttaa tekemisen jälkeen. Palauta se vain, jos luotat paikkaan, josta se tuli.",
     "backup_upload_failed": "Kopiointi kohteeseen ei onnistunut:",
-    "backup_used_by_standby": "Varapalvelin ottaa vastuun tällä varmuuskopiolla, joten sitä ei voi poistaa. Seuraava sen hakema korvaa sen.",
+    "backup_used_by_standby": "Varapalvelin ottaa vastuun tällä varmuuskopiolla, joten sitä ei voi poistaa. Jos haluat poistaa sen, valitse ensin varapalvelimelle toinen kohde tai tee tästä palvelimesta aktiivinen.",
     "blocked_number_not_found": "Tätä estettyä numeroa ei ole.",
     "body_required": "Pyynnön sisällön on oltava JSON-muodossa.",
     "body_too_large": "Pyynnön sisältö on liian suuri. Lähetä vähemmän tietoa yhdessä pyynnössä.",

@@ -268,15 +268,6 @@ func (s *Service) checkFilePassphrase(path, passphrase string) error {
 	return s.checkPassphrase(tr, passphrase)
 }
 
-// CheckPassphrase refuses a passphrase that does not open the backup on this
-// server. One without a passphrase needs none.
-func CheckPassphrase(info *Info, passphrase string) error {
-	if !info.Manifest.Encrypted {
-		return nil
-	}
-	return (&Service{}).checkFilePassphrase(info.Path, passphrase)
-}
-
 // decrypt opens a payload made with Encrypt.
 func decrypt(r io.Reader, passphrase string) (io.Reader, error) {
 	if passphrase == "" {
@@ -581,8 +572,8 @@ type disk struct {
 }
 
 // diskOf is the file system of a folder, or of its closest parent that
-// exists; nil when it cannot be read.
-func diskOf(dir string) *disk {
+// exists; nil when it cannot be read. A variable for the tests.
+var diskOf = func(dir string) *disk {
 	for {
 		var st syscall.Stat_t
 		var fs syscall.Statfs_t

@@ -23,7 +23,7 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		dir, server := t.TempDir(), "0011223344556677"
 		look := func(restored, now time.Time) *Gap {
 			t.Helper()
-			g, err := Look(ctx, db, dir, server, restored, now)
+			g, err := Look(ctx, db, dir, server, restored, false, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,6 +115,39 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		putBack("")
 		if look(time.Time{}, now.AddDate(0, 0, 2)) == nil {
 			t.Error("a database without a mark counts as up to date")
+		}
+	})
+}
+
+// The two servers of a takeover have one server id. The files on the disk of
+// the one that takes over again are not the restored database's: nobody gets
+// them. On a server that never had data of its own they may be on a drive that
+// moved here with it.
+func TestTheFilesOfAServerThatTakesOverAgainAreNobodys(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx, server := t.Context(), "0011223344556677"
+		for _, c := range []struct {
+			what           string
+			ran, elsewhere bool
+			foreign        bool
+		}{
+			{"a takeover back", true, true, true},
+			{"its own backup", true, false, false},
+			{"a new machine", false, true, false},
+		} {
+			dir := t.TempDir()
+			if c.ran {
+				if err := Tick(ctx, db, dir, server, day); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := store.DropConfig(ctx, db, gapKey); err != nil {
+				t.Fatal(err)
+			}
+			g, err := Look(ctx, db, dir, server, day, c.elsewhere, day.Add(time.Hour))
+			if err != nil || g == nil || g.Foreign != c.foreign {
+				t.Errorf("%s: %+v, %v, want foreign %v", c.what, g, err, c.foreign)
+			}
 		}
 	})
 }

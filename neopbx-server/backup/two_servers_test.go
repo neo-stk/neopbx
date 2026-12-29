@@ -37,11 +37,11 @@ func TestSchedulesOfTwoServersWithOneIDRemoveNoBackup(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(cfg.DataDir, "secret"), secret+"\n")
 			second.env.Config = &cfg
-			env := in.env
-			env.Now = mc.Now
 			run := func(when string, s *Service, want int) {
 				t.Helper()
 				mc.Advance(time.Minute)
+				env := s.env
+				env.Now = mc.Now
 				info, err := Create(t.Context(), env, CreateOptions{Kind: KindScheduled, Dir: t.TempDir()})
 				if err != nil {
 					t.Fatal(err)

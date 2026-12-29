@@ -600,7 +600,7 @@ func TestNoFaxGoesRightAfterARestore(t *testing.T) {
 			if err := db.DeleteConfig(f.ctx, "backup.database_mark"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := found.Look(f.ctx, db, t.TempDir(), "s1", at.AddDate(0, 0, -20), at); err != nil {
+			if _, err := found.Look(f.ctx, db, t.TempDir(), "s1", at.AddDate(0, 0, -20), false, at); err != nil {
 				t.Fatal(err)
 			}
 		}

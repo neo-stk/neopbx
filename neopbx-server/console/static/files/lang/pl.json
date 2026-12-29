@@ -299,7 +299,7 @@
     "backup_too_large": "Plik jest większy niż limit przesyłania tego serwera.",
     "backup_unsigned": "Ta kopia nie ma podpisu, więc mogła zostać zmieniona po utworzeniu. Przywróć ją tylko wtedy, gdy ufasz miejscu, z którego pochodzi.",
     "backup_upload_failed": "Kopiowanie do celu nie powiodło się:",
-    "backup_used_by_standby": "Serwer zapasowy przejmie pracę z tą kopią, dlatego nie można jej usunąć. Zastąpi ją następna, którą pobierze.",
+    "backup_used_by_standby": "Serwer zapasowy przejmie pracę z tą kopią, dlatego nie można jej usunąć. Aby ją usunąć, najpierw wybierz inny cel dla serwera zapasowego albo ustaw ten serwer jako aktywny.",
     "blocked_number_not_found": "Ten zablokowany numer nie istnieje.",
     "body_required": "Żądanie musi zawierać treść w formacie JSON.",
     "body_too_large": "Treść żądania jest zbyt duża. Wysyłaj mniej danych w jednym żądaniu.",

@@ -725,14 +725,15 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 // anything that does.
 func lookForOlderDatabase(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) error {
 	var from time.Time
+	elsewhere := false
 	if res != nil {
-		from = res.Backup.CreatedAt
+		from, elsewhere = res.Backup.CreatedAt, res.Backup.Elsewhere
 	}
 	id, err := bridges.ServerID(ctx, db)
 	if err != nil {
 		return err
 	}
-	gap, err := found.Look(ctx, db, cfg.DataDir, id, from, time.Now())
+	gap, err := found.Look(ctx, db, cfg.DataDir, id, from, elsewhere, time.Now())
 	if gap != nil {
 		log.Printf("The database is from %s, older than this server's files: files without an entry are kept until %s and listed in Settings, Backup",
 			gap.From.UTC().Format(time.RFC3339), gap.Until.UTC().Format(time.RFC3339))

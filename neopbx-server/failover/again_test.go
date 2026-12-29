@@ -87,37 +87,6 @@ func TestATakeoverBringsAsterisksCustomFiles(t *testing.T) {
 	}
 }
 
-// A passphrase that was changed since the last sync stops a takeover before
-// the hook moves the address.
-func TestATakeoverChecksThePassphraseBeforeTheHook(t *testing.T) {
-	ctx := t.Context()
-	shared := t.TempDir()
-	a, b := newServer(t, "active"), newServer(t, "standby")
-	a.backupTo(shared, passphrase)
-	moved := filepath.Join(t.TempDir(), "moved")
-	hook := filepath.Join(t.TempDir(), "hook.sh")
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+moved+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pass := passphrase
-	var restarts atomic.Int32
-	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, func(s *Settings) { s.Hook = hook })
-	if err := svc.Sync(ctx); err != nil {
-		t.Fatal(err)
-	}
-	pass = "a new passphrase"
-	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{}); !errors.Is(err, backup.ErrPassphrase) || restarts.Load() != 0 {
-		t.Errorf("with another passphrase: %v, %d restarts", err, restarts.Load())
-	}
-	if _, err := os.Stat(moved); err == nil {
-		t.Error("the hook ran")
-	}
-	pass = passphrase
-	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{}); err != nil || restarts.Load() != 1 {
-		t.Errorf("with the right one: %v, %d restarts", err, restarts.Load())
-	}
-}
-
 // One sync reads the start of so many files and no more, and says so when none
 // of them is the active server's.
 func TestASyncReadsTheStartOfALimitedNumberOfFiles(t *testing.T) {

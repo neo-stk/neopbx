@@ -299,7 +299,7 @@
     "backup_too_large": "Ukuran file melebihi batas unggahan server.",
     "backup_unsigned": "Cadangan ini tidak punya tanda tangan, jadi mungkin sudah diubah sejak dibuat. Pulihkan hanya jika Anda memercayai tempat asalnya.",
     "backup_upload_failed": "Penyalinan ke tujuan gagal:",
-    "backup_used_by_standby": "Server cadangan mengambil alih dengan cadangan ini, jadi tidak dapat dihapus. Cadangan berikutnya yang diambilnya akan menggantikannya.",
+    "backup_used_by_standby": "Server cadangan mengambil alih dengan cadangan ini, jadi tidak dapat dihapus. Untuk menghapusnya, pilih dulu tujuan lain untuk server cadangan atau jadikan server ini server aktif.",
     "blocked_number_not_found": "Nomor yang diblokir ini tidak ada.",
     "body_required": "Isi permintaan harus berformat JSON.",
     "body_too_large": "Isi permintaan terlalu besar. Kirim data lebih sedikit dalam satu permintaan.",

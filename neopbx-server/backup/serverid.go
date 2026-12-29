@@ -17,9 +17,9 @@ import (
 // is no secret.
 const ServerIDFile = "server-id"
 
-// serverID is the server's id, made the first time; "" while the data folder
+// ServerID is the server's id, made the first time; "" while the data folder
 // takes none, which a backup does without.
-func serverID(dataDir string) string {
+func ServerID(dataDir string) string {
 	path := filepath.Join(dataDir, ServerIDFile)
 	read := func() (string, error) {
 		b, err := os.ReadFile(path)
@@ -71,10 +71,13 @@ func writeNew(path string, data []byte, mode fs.FileMode) error {
 }
 
 // MadeHere reports whether this server made the backup. One from before
-// backups named their server counts by its secret.
+// backups named their server counts by its secret, and so does every one while
+// this server's id does not read.
 func MadeHere(env Env, m *Manifest) bool {
 	if m.ServerID != "" {
-		return m.ServerID == serverID(env.Config.DataDir)
+		if id := ServerID(env.Config.DataDir); id != "" {
+			return m.ServerID == id
+		}
 	}
 	own := Fingerprint(installSecret(env))
 	return own != "" && m.SecretFingerprint == own

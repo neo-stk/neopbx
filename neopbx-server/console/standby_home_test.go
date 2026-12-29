@@ -176,6 +176,21 @@ func TestSyncNowAnswersTheStateWithABackup(t *testing.T) {
 	if a := owner.do("DELETE", "/api/backups/"+good, nil); a.status != 409 || a.code() != "backup_used_by_standby" {
 		t.Errorf("deleting the backup: %d %s", a.status, a.raw)
 	}
+	// A saved state that does not read holds nothing up
+	saved, _, err := db.GetConfig(t.Context(), failover.StateKey)
+	if err == nil {
+		err = store.PutConfig(t.Context(), db, failover.StateKey, "{", time.Now())
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.do("GET", "/api/console/home", nil).want(t, 200, "Admin home with a state that does not read")
+	if id, err := backup.StandbyBackup(t.Context(), db); id != "" || err != nil {
+		t.Errorf("the backup of a state that does not read: %q, %v", id, err)
+	}
+	if err := store.PutConfig(t.Context(), db, failover.StateKey, saved, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	owner.do("PUT", "/api/system/standby", map[string]any{"role": "active"}).want(t, 200, "active again")
 	owner.do("DELETE", "/api/backups/"+good, nil).want(t, 200, "deleting it on an active server")
 }

@@ -363,6 +363,19 @@ describe('One Save bar for the whole section', () => {
 		expect(await screen.findAllByText(left)).toHaveLength(2);
 		expect(screen.queryByText(en.system.standby.synced)).toBeNull();
 	});
+
+	test('reads the state again after a sync that failed, which says why in full', async () => {
+		const data = { ...standby.data, role: 'standby', running: true };
+		const why = "the target has no backup of the active server; it left out 3 with this server's own id";
+		server.reply('GET /api/system/standby', ok(data));
+		server.reply('GET /api/system/standby', ok({ ...data, state: { ...data.state, sync_error: why } }));
+		serve();
+		server.reply('POST /api/system/standby/sync', fail(409, 'standby_none_found'));
+		render(BackupPage);
+		await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+		expect(await screen.findByText(why)).toBeInTheDocument();
+		expect(screen.getByText(/server says standby_none_found/)).toBeInTheDocument();
+	});
 });
 
 describe('Help only where the reader needs it', () => {

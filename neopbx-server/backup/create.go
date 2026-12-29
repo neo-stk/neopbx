@@ -135,7 +135,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.SecretFingerprint, m.ServerID = Fingerprint(secret), serverID(cfg.DataDir)
+	m.SecretFingerprint, m.ServerID = Fingerprint(secret), ServerID(cfg.DataDir)
 	if err := protectSpeech(ctx, env.Store, secret, o.Speech); err != nil {
 		return nil, err
 	}

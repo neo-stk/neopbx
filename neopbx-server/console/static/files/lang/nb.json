@@ -299,7 +299,7 @@
     "backup_too_large": "Filen er større enn serveren tar imot ved opplasting.",
     "backup_unsigned": "Denne sikkerhetskopien har ingen signatur, så den kan være endret etter at den ble laget. Gjenopprett den bare hvis du stoler på stedet den kommer fra.",
     "backup_upload_failed": "Kopieringen til målet gikk ikke:",
-    "backup_used_by_standby": "Reserveserveren tar over med denne sikkerhetskopien, så den kan ikke slettes. Den neste den henter, erstatter den.",
+    "backup_used_by_standby": "Reserveserveren tar over med denne sikkerhetskopien, så den kan ikke slettes. Velg først et annet mål for reserveserveren, eller gjør denne serveren til den aktive, hvis du vil slette den.",
     "blocked_number_not_found": "Dette sperrede nummeret finnes ikke.",
     "body_required": "Forespørselen må ha innhold i JSON-format.",
     "body_too_large": "Innholdet i forespørselen er for stort. Send mindre data i hver forespørsel.",

@@ -126,9 +126,11 @@ the database names them. The server deletes none of it for that reason (`neopbx-
   notes the time between the backup and now as lost. So a database that was put back by hand is noticed
   too, from the first version with the mark on. Stop the server before you put one back, and keep `DATA_DIR`:
   a copy less than ten minutes old, put back on a server that was killed, is not noticed.
-- **It keeps.** A restore of this server's own backup that brings the folder of voicemail, faxes,
+- **It keeps.** A restore of an earlier state of this server's data that brings the folder of voicemail, faxes,
   recordings, prompts or chat files moves what the old folder has and the backup does not into the new one
-  (`Item.KeepNewer`). For 30 days nothing deletes a file without an entry, and what is taken back does not
+  (`Item.KeepNewer`). That is a backup made here (`server_id` in the manifest, `DATA_DIR/server-id`), or one that is
+  no newer than a restored one of the same server (`DATA_DIR/restore/carries.json`). A backup of the other server of a
+  takeover is none, although both have the same secret: what it does not have may have been deleted there. For 30 days nothing deletes a file without an entry, and what is taken back does not
   go for its age.
 - **It lists.** Once an hour the server looks through its folders and all enabled backup targets.
   **Settings**, **Backup and updates** shows **Files without an entry** (`GET /api/backups/found-files`), and Admin
@@ -172,8 +174,8 @@ that file (`backup/copies/proof.go`, #2945):
 
 A server that is restored without its keys has another secret, so its older copies are only listed then.
 
-A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
-server's disk get no entry at all.
+A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), or comes
+from the other server of a takeover, the files on this server's disk get no entry at all.
 
 | | Deleted | Kept |
 |---|---|---|
@@ -283,7 +285,8 @@ far back, such as from daily to hourly with the same number, takes a signed-in p
 are never removed by the schedule. On a target that several servers share, each counts and removes only the
 backups it made itself (#2915): the server reads the start of each scheduled backup there, whose manifest
 names the server's secret and is signed with it. One it cannot read stays. Those from before backups were
-signed go once enough signed ones are newer, or for their age. While another server with the
+signed, and those the other server of a takeover made with the same secret, go once enough of the server's own are
+newer, or for their age. While another server with the
 same id uses the target, none is removed ([below](#two-servers-with-the-same-id)). A run that falls into a time the server was down is skipped, not
 made up.
 

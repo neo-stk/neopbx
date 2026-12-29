@@ -299,7 +299,7 @@
     "backup_too_large": "Filen er større, end serveren tillader ved upload.",
     "backup_unsigned": "Denne sikkerhedskopi har ingen signatur, så den kan være ændret, siden den blev lavet. Gendan den kun, hvis du stoler på stedet, den kommer fra.",
     "backup_upload_failed": "Kopieringen til målet lykkedes ikke:",
-    "backup_used_by_standby": "Standby-serveren overtager med denne sikkerhedskopi, så den kan ikke slettes. Den næste, den henter, erstatter den.",
+    "backup_used_by_standby": "Standby-serveren overtager med denne sikkerhedskopi, så den kan ikke slettes. Vælg først et andet mål til standby-serveren, eller gør denne server til den aktive, hvis du vil slette den.",
     "blocked_number_not_found": "Dette blokerede nummer findes ikke.",
     "body_required": "Anmodningen skal indeholde data i JSON-format.",
     "body_too_large": "Forespørgslens indhold er for stort. Send færre data i én forespørgsel.",

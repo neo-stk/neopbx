@@ -299,7 +299,7 @@
     "backup_too_large": "Filen är större än vad servern tar emot vid uppladdning.",
     "backup_unsigned": "Den här säkerhetskopian har ingen signatur, så den kan ha ändrats sedan den gjordes. Återställ den bara om du litar på platsen den kommer från.",
     "backup_upload_failed": "Kopieringen till målet misslyckades:",
-    "backup_used_by_standby": "Reservservern tar över med den här säkerhetskopian, så den kan inte tas bort. Nästa som den hämtar ersätter den.",
+    "backup_used_by_standby": "Reservservern tar över med den här säkerhetskopian, så den kan inte tas bort. Välj först ett annat mål för reservservern eller gör den här servern till den aktiva om du vill ta bort den.",
     "blocked_number_not_found": "Det spärrade numret finns inte.",
     "body_required": "Begäran måste innehålla data i JSON-format.",
     "body_too_large": "Förfrågans innehåll är för stort. Skicka mindre data i varje förfrågan.",

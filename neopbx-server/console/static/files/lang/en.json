@@ -299,7 +299,7 @@
     "backup_too_large": "The file is larger than the server takes as an upload.",
     "backup_unsigned": "This backup has no signature, so it may have been changed since it was made. Restore it only if you trust the place it came from.",
     "backup_upload_failed": "The copy to the target did not work:",
-    "backup_used_by_standby": "The standby server takes over with this backup, so it cannot be deleted. The next one it takes replaces it.",
+    "backup_used_by_standby": "The standby server takes over with this backup, so it cannot be deleted. To delete it, choose another backup target for the standby or make this server the active one first.",
     "blocked_number_not_found": "This blocked number does not exist.",
     "body_required": "The request needs a JSON body.",
     "body_too_large": "The request body is too large. Send less data in one request.",

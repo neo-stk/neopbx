@@ -299,7 +299,7 @@
     "backup_too_large": "Die Datei ist größer, als der Server zum Hochladen annimmt.",
     "backup_unsigned": "Diese Sicherung hat keine Signatur, sie kann also nachträglich verändert worden sein. Stelle sie nur wieder her, wenn du dem Ort vertraust, von dem sie kommt.",
     "backup_upload_failed": "Die Kopie auf das Ziel hat nicht geklappt:",
-    "backup_used_by_standby": "Mit diesem Backup übernimmt der Standby-Server, deshalb lässt es sich nicht löschen. Das nächste, das er holt, ersetzt es.",
+    "backup_used_by_standby": "Mit diesem Backup übernimmt der Standby-Server, deshalb lässt es sich nicht löschen. Wähle zuerst ein anderes Backup-Ziel für den Standby-Server oder mache diesen Server zum aktiven, dann kannst du es löschen.",
     "blocked_number_not_found": "Diese gesperrte Nummer gibt es nicht.",
     "body_required": "Die Anfrage braucht einen JSON-Inhalt.",
     "body_too_large": "Der Inhalt der Anfrage ist zu groß. Sende weniger Daten in einer Anfrage.",

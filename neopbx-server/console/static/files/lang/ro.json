@@ -299,7 +299,7 @@
     "backup_too_large": "Fișierul este mai mare decât limita de încărcare a serverului.",
     "backup_unsigned": "Această copie de siguranță nu are semnătură, deci este posibil să fi fost modificată de când a fost făcută. Restaureaz-o doar dacă ai încredere în locul de unde vine.",
     "backup_upload_failed": "Copierea către destinație a eșuat:",
-    "backup_used_by_standby": "Serverul de rezervă preia cu această copie de rezervă, deci nu poate fi ștearsă. Următoarea pe care o aduce o înlocuiește.",
+    "backup_used_by_standby": "Serverul de rezervă preia cu această copie de rezervă, deci nu poate fi ștearsă. Ca să o ștergi, alege mai întâi altă destinație pentru serverul de rezervă sau fă din acest server serverul activ.",
     "blocked_number_not_found": "Acest număr blocat nu există.",
     "body_required": "Cererea trebuie să conțină un corp în format JSON.",
     "body_too_large": "Corpul cererii este prea mare. Trimite mai puține date într-o singură cerere.",

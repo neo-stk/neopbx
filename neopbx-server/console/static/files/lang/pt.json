@@ -299,7 +299,7 @@
     "backup_too_large": "O ficheiro é maior do que o servidor aceita carregar.",
     "backup_unsigned": "Esta cópia de segurança não tem assinatura, por isso pode ter sido alterada depois de criada. Restaura-a apenas se confiares no local de onde veio.",
     "backup_upload_failed": "A cópia para o destino falhou:",
-    "backup_used_by_standby": "O servidor de reserva assume com esta cópia de segurança, por isso não pode ser eliminada. A próxima que obtiver substitui-a.",
+    "backup_used_by_standby": "O servidor de reserva assume com esta cópia de segurança, por isso não pode ser eliminada. Para a eliminar, escolha primeiro outro destino para o servidor de reserva ou torne este servidor o ativo.",
     "blocked_number_not_found": "Este número bloqueado não existe.",
     "body_required": "O corpo do pedido tem de estar em formato JSON.",
     "body_too_large": "O corpo do pedido é demasiado grande. Envie menos dados num só pedido.",

@@ -299,7 +299,7 @@
     "backup_too_large": "Soubor je větší, než server při nahrávání přijímá.",
     "backup_unsigned": "Tato záloha nemá podpis, takže mohla být od vytvoření změněna. Obnov ji jen tehdy, když věříš místu, odkud pochází.",
     "backup_upload_failed": "Kopírování do cíle se nezdařilo:",
-    "backup_used_by_standby": "Záložní server převezme provoz s touto zálohou, proto ji nelze smazat. Nahradí ji další, kterou si stáhne.",
+    "backup_used_by_standby": "Záložní server převezme provoz s touto zálohou, proto ji nelze smazat. Chcete-li ji smazat, vyberte nejdřív pro záložní server jiný cíl záloh nebo nastavte tento server jako aktivní.",
     "blocked_number_not_found": "Toto blokované číslo neexistuje.",
     "body_required": "Požadavek musí obsahovat tělo ve formátu JSON.",
     "body_too_large": "Tělo požadavku je příliš velké. Posílej v jednom požadavku méně dat.",

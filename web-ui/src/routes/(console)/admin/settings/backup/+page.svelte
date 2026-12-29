@@ -433,6 +433,8 @@
 				message: failureText(err, t('system.standby.sync_failed')) ?? '',
 				tone: 'error'
 			};
+			// The state says in full why there is none
+			standby = await getStandby().catch(() => standby);
 		} finally {
 			standbyBusy = '';
 		}

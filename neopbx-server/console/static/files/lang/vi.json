@@ -299,7 +299,7 @@
     "backup_too_large": "Tệp lớn hơn giới hạn tải lên của máy chủ.",
     "backup_unsigned": "Bản sao lưu này không có chữ ký nên có thể đã bị thay đổi sau khi tạo. Chỉ khôi phục nếu bạn tin nơi nó xuất phát.",
     "backup_upload_failed": "Sao chép tới đích không thành công:",
-    "backup_used_by_standby": "Máy chủ dự phòng sẽ tiếp quản bằng bản sao lưu này nên không thể xóa. Bản tiếp theo mà nó lấy về sẽ thay thế.",
+    "backup_used_by_standby": "Máy chủ dự phòng sẽ tiếp quản bằng bản sao lưu này nên không thể xóa. Để xóa, trước tiên hãy chọn đích khác cho máy chủ dự phòng hoặc đặt máy chủ này làm máy chủ đang hoạt động.",
     "blocked_number_not_found": "Số bị chặn này không tồn tại.",
     "body_required": "Yêu cầu phải có phần nội dung ở định dạng JSON.",
     "body_too_large": "Nội dung yêu cầu quá lớn. Hãy gửi ít dữ liệu hơn trong mỗi yêu cầu.",

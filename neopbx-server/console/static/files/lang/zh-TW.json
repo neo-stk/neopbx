@@ -299,7 +299,7 @@
     "backup_too_large": "檔案大小超過伺服器允許的上傳上限。",
     "backup_unsigned": "此備份沒有簽章，建立後可能已被更改。只有在信任它的來源時才還原它。",
     "backup_upload_failed": "複製到目標失敗：",
-    "backup_used_by_standby": "備用伺服器會以此備份接手，因此無法刪除。它取得的下一份備份會取代此備份。",
+    "backup_used_by_standby": "備用伺服器會以此備份接手，因此無法刪除。若要刪除，請先為備用伺服器選擇其他備份目標，或將此伺服器設為使用中伺服器。",
     "blocked_number_not_found": "這個封鎖號碼不存在。",
     "body_required": "要求必須包含 JSON 格式的本文。",
     "body_too_large": "要求內容太大。請減少每次要求傳送的資料。",

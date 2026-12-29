@@ -299,7 +299,7 @@
     "backup_too_large": "Dosya, sunucunun yükleme olarak kabul ettiğinden daha büyük.",
     "backup_unsigned": "Bu yedeğin imzası yok, bu yüzden oluşturulduktan sonra değiştirilmiş olabilir. Yalnızca geldiği yere güveniyorsan geri yükle.",
     "backup_upload_failed": "Hedefe kopyalama başarısız oldu:",
-    "backup_used_by_standby": "Yedek sunucu görevi bu yedekle devralır, bu yüzden silinemez. Aldığı bir sonraki yedek bunun yerine geçer.",
+    "backup_used_by_standby": "Yedek sunucu görevi bu yedekle devralır, bu yüzden silinemez. Silmek için önce yedek sunucuya başka bir hedef seç ya da bu sunucuyu etkin sunucu yap.",
     "blocked_number_not_found": "Bu engellenmiş numara yok.",
     "body_required": "İstek, JSON biçiminde bir gövde içermeli.",
     "body_too_large": "İsteğin gövdesi çok büyük. Tek istekte daha az veri gönderin.",

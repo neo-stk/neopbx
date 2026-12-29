@@ -299,7 +299,7 @@
     "backup_too_large": "Het bestand is groter dan de server als upload accepteert.",
     "backup_unsigned": "Deze back-up heeft geen handtekening en kan dus sinds het maken zijn gewijzigd. Herstel hem alleen als je de plek vertrouwt waar hij vandaan komt.",
     "backup_upload_failed": "Het kopiëren naar het doel is mislukt:",
-    "backup_used_by_standby": "De standby-server neemt het met deze back-up over, dus die kan niet worden verwijderd. De volgende die hij ophaalt, vervangt hem.",
+    "backup_used_by_standby": "De standby-server neemt het met deze back-up over, dus die kan niet worden verwijderd. Kies eerst een ander doel voor de standby-server of maak deze server de actieve als je de back-up wilt verwijderen.",
     "blocked_number_not_found": "Dit geblokkeerde nummer bestaat niet.",
     "body_required": "Het verzoek moet een hoofdtekst in JSON-indeling bevatten.",
     "body_too_large": "De inhoud van het verzoek is te groot. Stuur minder gegevens in één verzoek.",

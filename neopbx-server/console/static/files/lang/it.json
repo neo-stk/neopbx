@@ -299,7 +299,7 @@
     "backup_too_large": "Il file supera la dimensione massima consentita per il caricamento.",
     "backup_unsigned": "Questo backup non ha una firma, quindi potrebbe essere stato modificato dopo la creazione. Ripristinalo solo se ti fidi del posto da cui viene.",
     "backup_upload_failed": "La copia verso la destinazione non è riuscita:",
-    "backup_used_by_standby": "Il server di riserva subentra con questo backup, quindi non si può eliminare. Il prossimo che recupera lo sostituirà.",
+    "backup_used_by_standby": "Il server di riserva subentra con questo backup, quindi non si può eliminare. Per eliminarlo, scegli prima un'altra destinazione per il server di riserva o rendi attivo questo server.",
     "blocked_number_not_found": "Questo numero bloccato non esiste.",
     "body_required": "La richiesta deve avere un corpo in formato JSON.",
     "body_too_large": "Il corpo della richiesta è troppo grande. Invia meno dati in una sola richiesta.",
