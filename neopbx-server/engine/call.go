@@ -118,7 +118,7 @@ type Leg struct {
 	// station is in it (door.go).
 	absorbed bool
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
-	// it yet (dialAgain), or the dial waits for its app (kept.go).
+	// it yet (dialAgain), or the dial waits: for its app (kept.go), for a hang-up (soon.go).
 	unmade bool
 	// mark is what CallerVar says of the caller of an emergency call.
 	mark string
@@ -128,10 +128,14 @@ type Leg struct {
 	// hangupAt is when Asterisk was asked to, or last stood still since: how much
 	// longer it may do so counts from then (hangupReadFor).
 	hangupAt time.Time
-	// hangsUp is set while the hang-up of a leg of an ended call is out, and closed with
-	// Asterisk's answer (hangupSoon). afterHangup is what waits for that.
-	hangsUp     chan struct{}
+	// hangsUp is set while the hang-up of a leg of an ended call is out (hangupSoon).
+	// afterHangup is what waits for Asterisk's answer.
+	hangsUp     bool
 	afterHangup []func()
+	// awaitsPlace: the leg is dialled once a hang-up on its full line is answered
+	// (awaitPlace). instead is what is dialled when Asterisk refuses that, nil for nothing.
+	awaitsPlace bool
+	instead     func() asterisk.OriginateRequest
 	// asking: a try is out, or the hang-up of a silent leg. The events of its channel
 	// wait in early until Asterisk's answer says whether it is the leg's (dialled), or
 	// whether the leg is gone (leaveLeg).
@@ -1289,7 +1293,7 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		c.syncLeg(l)
 		return l, ErrNotRegistered
 	}
-	if old := c.e.hangsUpOn(dev.ID); old != nil && !c.rec.Emergency {
+	if old := c.e.hangsUpOn(dev.ID); old != nil && !c.forHelp(dev) {
 		// Its last call is over and not hung up yet: it would have two
 		c.held++
 		l.unmade = true
@@ -1343,7 +1347,7 @@ func (c *Call) dropLeg(l *Leg) {
 // result unless it has one. Once Asterisk took the request the leg counts
 // as gone. A leg that is gone is left alone.
 func (c *Call) Hangup(l *Leg, cause asterisk.Cause, result LegResult) {
-	if l.Gone || l.hangsUp != nil {
+	if l.Gone || l.hangsUp {
 		return
 	}
 	if l.Result == "" && result != "" {
@@ -2193,7 +2197,7 @@ func (c *Call) retryCleanup() {
 			return
 		}
 		c.retries++
-		c.e.hurried = true // no other call waits for a second try
+		c.e.stepWaited = moment // no other call waits for a second try
 		c.cleanup()
 		c.cleanedUp()
 	})
