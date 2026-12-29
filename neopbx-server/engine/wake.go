@@ -121,6 +121,19 @@ func (c *Call) wakeSnapshot() []string {
 	return ids
 }
 
+// callsBackSnapshot are the sleeping devices the emergency service may be
+// calling back on.
+func (c *Call) callsBackSnapshot() []string {
+	var ids []string
+	for id, dev := range c.wakeDevices {
+		if c.callBackMark(dev) != "" {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
 func (c *Call) declinedWakeSnapshot() []string {
 	if len(c.declinedWake) == 0 {
 		return nil

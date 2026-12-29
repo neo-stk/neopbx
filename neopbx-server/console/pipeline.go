@@ -55,10 +55,10 @@ func (s *Server) steps(o Options, protector *csrf.Protector) []step {
 	return []step{
 		{"body deadline", middleware.BodyDeadline(bodyTimeout)},
 		{"security headers", middleware.SecurityHeaders(middleware.SecurityOptions{HSTS: cfg.HSTS, Secure: kit.Secure})},
-		{"address list", secroutes.Middleware(s.security)},
+		{"address list", secroutes.Middleware(s.security, o.MobilePush)},
 		{"CORS", middleware.CORS(cfg.CORSOrigins)},
 		{"sign-in", seam(o.Seams.Identify)},
-		{"signed in", secroutes.SignedIn(s.security)},
+		{"signed in", secroutes.SignedIn(s.security, o.MobilePush)},
 		{"CSRF token", s.csrfProvider(protector)},
 		{"access", seam(o.Seams.Access)},
 		{"request language", s.language},

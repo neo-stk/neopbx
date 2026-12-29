@@ -20,15 +20,17 @@ import (
 // failed SIP requests holds for SIP alone. After failed sign-ins, a request
 // that names a sign-in goes on to SignedIn, which refuses it unless that
 // sign-in holds; at any other blocked address so does one that an emergency
-// call needs (callsEmergency). Loopback addresses always pass, so a command on the server
+// call needs (callsEmergency) or that answers a call. The app a call back of the
+// emergency service woke reads that call (readsCallBack). Loopback addresses always pass, so a command on the server
 // still reaches the API.
-func Middleware(s *security.Service) kit.Middleware {
+func Middleware(s *security.Service, woken CallBacks) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if s != nil {
 				ip := kit.ClientIP(r)
 				v := s.CheckConsole(ip)
-				goesOn := renews(r) || namesSignIn(r) && (v.Reach == security.ReachSignIn || callsEmergency(r))
+				goesOn := renews(r) || namesSignIn(r) && (v.Reach == security.ReachSignIn || callsEmergency(r) || answeredCall(r) != "") ||
+					v.Blocked() && readsCallBack(r, woken)
 				if v.Blocked() && !(goesOn && (v.Reach == security.ReachSignIn || s.EmergencyOnly(ip))) {
 					Refuse(w, r)
 					return
@@ -47,8 +49,9 @@ func Middleware(s *security.Service) kit.Middleware {
 // session's step-up: an admin who is signed in there removes the block with
 // it, and authn's lockout counts wrong passwords there as elsewhere. At an
 // address an admin or a feed blocked, whoever is signed in gets what an
-// emergency call needs and nothing else.
-func SignedIn(s *security.Service) kit.Middleware {
+// emergency call needs, their app that a call back of the emergency service woke
+// answers that call, and nothing else.
+func SignedIn(s *security.Service, woken CallBacks) kit.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if s != nil && !renews(r) {
@@ -57,7 +60,11 @@ func SignedIn(s *security.Service) kit.Middleware {
 				if v.Blocked() && v.Reach == security.ReachAll && signedIn(r) {
 					s.Tried(strconv.FormatInt(authn.From(r).Account.ID, 10), ip)
 				}
-				if v.Blocked() && (!signedIn(r) || provesPassword(r) || v.Reach == security.ReachAll && !(s.EmergencyOnly(ip) && callsEmergency(r))) {
+				if v.Blocked() && readsCallBack(r, woken) && (v.Reach == security.ReachSignIn || s.EmergencyOnly(ip)) {
+					next.ServeHTTP(w, r)
+					return
+				}
+				if v.Blocked() && (!signedIn(r) || provesPassword(r) || v.Reach == security.ReachAll && !(s.EmergencyOnly(ip) && (callsEmergency(r) || answersCallBack(r, woken)))) {
 					Refuse(w, r)
 					return
 				}
@@ -109,6 +116,57 @@ func callsEmergency(r *http.Request) bool {
 		})
 	}
 	return false
+}
+
+// CallBacks knows the phone apps that were woken because the emergency service
+// may be calling back (mobilepush.Service).
+type CallBacks interface {
+	ForCallBack(device int64, handle string) bool
+	WokenByCallBack(call string, session int64, appSession string) bool
+}
+
+// readsCallBack reports whether a woken app reads the call that woke it, and
+// that is the emergency service calling back. It sends its device credential,
+// which the route checks, and no sign-in.
+func readsCallBack(r *http.Request, woken CallBacks) bool {
+	id, ok := between(r.URL.Path, "/api/me/devices/", "/push/pending")
+	if !ok || r.Method != http.MethodGet || !strings.HasPrefix(r.Header.Get("Authorization"), "Device ") {
+		return false
+	}
+	device, err := strconv.ParseInt(id, 10, 64)
+	return err == nil && woken.ForCallBack(device, r.URL.Query().Get("handle"))
+}
+
+// answeredCall is the call a request takes on a phone of the person, "" for
+// any other request.
+func answeredCall(r *http.Request) string {
+	id, ok := between(r.URL.Path, "/api/me/calls/", "/answer")
+	if !ok || r.Method != http.MethodPost {
+		return ""
+	}
+	return id
+}
+
+// answersCallBack reports whether a woken app takes the call that woke it, and
+// that is the emergency service calling back.
+func answersCallBack(r *http.Request, woken CallBacks) bool {
+	call, p := answeredCall(r), authn.From(r)
+	switch {
+	case call == "" || p == nil || p.Impersonator != nil:
+		return false
+	case p.App != nil:
+		return woken.WokenByCallBack(call, 0, p.App.ID)
+	case p.Session != nil:
+		return woken.WokenByCallBack(call, p.Session.ID, "")
+	}
+	return false
+}
+
+// between is the one part of a path between its start and its end.
+func between(p, start, end string) (string, bool) {
+	rest, ok := strings.CutPrefix(p, start)
+	part, ends := strings.CutSuffix(rest, end)
+	return part, ok && ends && part != "" && !strings.Contains(part, "/")
 }
 
 // provesPassword reports whether a request signs in or proves a password, a
