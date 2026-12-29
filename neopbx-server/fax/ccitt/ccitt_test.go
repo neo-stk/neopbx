@@ -319,3 +319,10 @@ func TestARowHasNoMoreRunsThanItsWidthAllows(t *testing.T) {
 		t.Fatalf("%+v, %v", img, err)
 	}
 }
+
+func TestMRDataThatEndsAfterItsFirstEOLIsTruncated(t *testing.T) {
+	img, err := Decode([]byte{0x00, 0x01}, Options{Coding: MR, Width: 200, Rows: 10})
+	if err != nil || !img.Truncated {
+		t.Fatalf("%+v, %v", img, err)
+	}
+}
