@@ -120,6 +120,9 @@ type Leg struct {
 	// hangupLost: Asterisk did not answer a hang-up of the leg, and may still carry
 	// it out (OutboundDial.connect).
 	hangupLost bool
+	// hangupAt is when Asterisk was asked to, or last stood still since: how much
+	// longer it may do so counts from then (hangupReadFor).
+	hangupAt time.Time
 	// asking: a try is out. The events of its channel wait in early until
 	// Asterisk's answer says whether it is the leg's (dialled).
 	asking bool
@@ -1341,7 +1344,7 @@ func (c *Call) hungUp(l *Leg, cause asterisk.Cause, err error) {
 	case errors.Is(err, asterisk.ErrNotFound):
 		l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause}, c.e.now())
 	case unanswered(err):
-		l.hangupLost = true
+		l.hangupLost, l.hangupAt = true, c.e.now()
 	}
 }
 

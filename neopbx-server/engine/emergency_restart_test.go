@@ -62,27 +62,27 @@ func TestTheLineThatTakesOverFromOneHungUpIsKept(t *testing.T) {
 }
 
 // Asterisk tells neither the state of an emergency call nor the mark of its line as the
-// server starts, and the mark ten seconds later. The line answers: the caller talks to
-// it, although the state still cannot be read.
+// server starts, and the mark ten seconds later. The line has answered: the caller talks
+// to it, although the state still cannot be read. So they do when Asterisk does not even
+// tell what is there at that moment.
 func TestALineWhoseMarkIsToldLateIsConnectedToAWaitingCaller(t *testing.T) {
-	for name, before := range map[string]bool{"it answers after that": false, "it had answered": true} {
+	for name, silent := range map[string]bool{"at once": false, "Asterisk is silent then": true} {
 		t.Run(name, func(t *testing.T) {
 			h := silentHarness(t, time.Hour, onlyLine1)
 			line := lineChannel(h, "1")
+			port := &silentAtDial{dialsLost: dialsLost{Port: h.ast, lost: map[string]int{}}}
+			h.cfg.Asterisk = port
 			h.restart(func() {
 				h.ast.Stall("get global variable", forGood)
 				h.ast.FailVariableReads(line, forGood)
 			})
-			if before {
-				h.carrierA.Answer()
-			}
+			h.carrierA.Answer()
 			h.advance(emergencyPairWait - time.Second)
 			h.ast.FailVariableReads(line, 0)
-			h.advance(2 * time.Second)
-			if !before {
-				h.carrierA.Answer()
-			}
-			h.advance(time.Second)
+			port.silent.Store(silent)
+			h.advance(1500 * time.Millisecond)
+			port.silent.Store(false)
+			h.advance(stockAgain)
 			if !h.a1.TalksTo(h.carrierA) {
 				t.Fatalf("the caller waits in silence: %v", h.ast.Leftovers())
 			}
@@ -152,6 +152,16 @@ func TestAHangupFromBeforeARestartDoesNotEndTheCall(t *testing.T) {
 			h.carrierA.Answer()
 			h.settle()
 			h.restart(func() { hangsUpLate(t, h, line) })
+		},
+		"while they talk, it is carried out meanwhile, and Asterisk does not tell about their bridge": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
+			h.carrierA.Answer()
+			h.settle()
+			h.restart(func() {
+				hangsUpLate(t, h, line)
+				h.ast.Stall("get bridge", forGood)
+			})
+			h.advance(emergencyPairWait + time.Second)
+			h.ast.Stall("get bridge", -forGood)
 		},
 		"while they talk, and Asterisk does not tell about their bridge": func(t *testing.T, h *routingHarness, line asterisk.ChannelID) {
 			h.carrierA.Answer()
@@ -279,7 +289,7 @@ func TestTheStateOfACallIsKeptWhileItIsConnected(t *testing.T) {
 	if h.a1.TalksTo(h.carrierA) {
 		t.Fatal("they are connected already")
 	}
-	savedWith(t, h, `"hangup_lost":true`)
+	savedWith(t, h, `"hangup_at":`)
 	h.advance(5 * time.Second)
 	wantTalk(t, h, h.carrierA, "once Asterisk goes on")
 	h.overAndClean()
@@ -467,4 +477,112 @@ func TestAHangupFromBeforeARestartAtALinesSecondServer(t *testing.T) {
 	h.settle()
 	wantTalk(t, h, second, "once more")
 	h.overAndClean()
+}
+
+// Asterisk may carry the hang-up out for half a minute from when it went out, however
+// often the server restarts. A line that goes later was hung up by the other side, or
+// for good: the call ends, and nobody is dialled. So it does when the saved time is of
+// no use.
+func TestAHangupFromBeforeARestartCountsForHalfAMinute(t *testing.T) {
+	at := func(t *testing.T, h *routingHarness, set func(leg map[string]any)) {
+		editSnapshots(t, h, func(m map[string]any) {
+			for _, l := range m["legs"].([]any) {
+				if leg := l.(map[string]any); leg["hangup_at"] != nil {
+					set(leg)
+				}
+			}
+		})
+	}
+	for name, goes := range map[string]func(t *testing.T, h *routingHarness){
+		"the server was away for long": func(_ *testing.T, h *routingHarness) {
+			h.restart(func() {
+				h.clk.Advance(hangupReadFor)
+				h.carrierA.HangUp()
+			})
+		},
+		"it restarted again and again": func(t *testing.T, h *routingHarness) {
+			for range 4 {
+				h.advance(hangupReadFor - 2*recheckEvery)
+				h.restart(nil)
+			}
+			wantTalk(t, h, h.carrierA, "after the restarts")
+			h.restart(func() { h.carrierA.HangUp() })
+		},
+		"it is there again after long, and the line then goes": func(t *testing.T, h *routingHarness) {
+			h.restart(func() { h.clk.Advance(hangupReadFor) })
+			wantTalk(t, h, h.carrierA, "after the restart")
+			h.carrierA.HangUp()
+		},
+		"the time is still to come": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				at(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
+				h.carrierA.HangUp()
+			})
+		},
+		"the time is still to come, and the line goes later": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				at(t, h, func(leg map[string]any) { leg["hangup_at"] = h.clk.Now().Add(24 * time.Hour) })
+			})
+			h.advance(hangupReadFor + recheckEvery)
+			hangsUpLate(t, h, lineChannel(h, "1"))
+		},
+		"there is no time": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				at(t, h, func(leg map[string]any) { delete(leg, "hangup_at") })
+				h.carrierA.HangUp()
+			})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := leftAsItAnswers(t)
+			h.carrierA.Answer()
+			h.settle()
+			savedWith(t, h, `"hangup_at":`)
+			goes(t, h)
+			h.advance(emergencyPairWait + recheckEvery)
+			if wantDials(t, h, "1"); h.a1.Calls() != 0 {
+				t.Errorf("the call did not end: %v", h.ast.Leftovers())
+			}
+			h.assertClean()
+		})
+	}
+}
+
+// The state says that the hang-up of a line is out before Asterisk answered it: the
+// server may stop at any moment.
+func TestTheStateNamesAHangupThatIsOut(t *testing.T) {
+	t.Run("at the ring time", func(t *testing.T) {
+		h, _, port := ringsUntilTheEnd(t, time.Minute, 2, false)
+		port.holdHangups(1, false)
+		h.clk.Advance(time.Second)
+		port.waitHangups(t, 1)
+		savedWith(t, h, `"hangup_at":`)
+		port.hangUp()
+		h.settle()
+		h.overAndClean()
+	})
+	t.Run("for the location", func(t *testing.T) {
+		h, _, port := hookedLocationHarness(t)
+		onlyLineOne(h)
+		h.stopEngine()
+		h.cfg.CommandTimeout = time.Minute
+		h.startEngine()
+		port.silent = true
+		h.ast.Phone("trk-1"+LocationSuffix).SetNumber("112", fake.Behaviour{RespondAfter: time.Minute, AnswerAfter: time.Hour})
+		out, release := make(chan struct{}), make(chan struct{})
+		port.set(&port.hangup, func(context.Context) error {
+			port.set(&port.hangup, nil)
+			close(out)
+			<-release
+			return nil
+		})
+		h.a1.Dial("112")
+		h.settle()
+		h.clk.Advance(locationSilence)
+		reached(t, "to hang the line up", out)
+		savedWith(t, h, `"hangup_at":`)
+		close(release)
+		h.settle()
+		h.overAndClean()
+	})
 }

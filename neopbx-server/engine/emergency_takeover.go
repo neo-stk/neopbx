@@ -57,10 +57,15 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	}
 	c.state = CallRinging
 	if s.cut {
+		// As in Call.lineCut: a recording of the talk ends with it
 		c.closeSegment("left")
 		c.stopBridgeMOH()
 		c.ringingTone = c.caller.State == LegUp
 		c.state = CallRouting
+		c.takeCompanions(s, app)
+		if c.notifyCompanions(); c.ended {
+			return true
+		}
 	}
 	// The snapshot's ringing hop: its line and number, also when its leg
 	// left during the restart

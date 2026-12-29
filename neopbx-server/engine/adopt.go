@@ -199,7 +199,7 @@ type adoptSnapshot struct {
 	Recording string   `json:"recording,omitempty"`
 	Asked     []string `json:"asked,omitempty"`
 	// Dial is where a ringing emergency call is in its route (#2358), and where one
-	// goes on that talks on a line with HangupLost (unsureLine). An older server
+	// goes on that talks on a line with HangupAt (unsureLine). An older server
 	// reads it in a ringing call only.
 	Dial *adoptDial `json:"dial,omitempty"`
 	// paired: made from emergency marks without a snapshot (pairEmergency).
@@ -334,9 +334,10 @@ type adoptLeg struct {
 	Outside   *legOutside    `json:"outside,omitempty"`
 	// Waits: the leg has no channel yet, its dial waits for an app (kept.go)
 	Waits bool `json:"waits,omitempty"`
-	// HangupLost: a hang-up of an emergency call's line is out, and Asterisk has not
-	// answered it. It may carry it out after the line's answer too (Leg.hangupLost).
-	HangupLost bool `json:"hangup_lost,omitempty"`
+	// HangupAt: a hang-up of an emergency call's line is out, and Asterisk has not
+	// answered it. For hangupReadFor from then on it may carry it out, after the
+	// line's answer too (Leg.hangupAt).
+	HangupAt time.Time `json:"hangup_at,omitzero"`
 }
 
 // adoptable says whether the call is in the one shape a fresh engine
@@ -524,12 +525,16 @@ func (c *Call) keepForAdoption() {
 			// whoever takes the call over sees in Asterisk that it is up
 			legState = LegRinging
 		}
+		var hangupAt time.Time
+		if s.Dial != nil && (l.hangupLost || dial.hangsUp(l)) {
+			hangupAt = l.hangupAt
+		}
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
-			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupLost: s.Dial != nil && (l.hangupLost || dial.hangsUp(l)),
+			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
 			s.Callee = string(l.Channel)
@@ -760,7 +765,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 	rest := found[:0:0]
 	snapOf, inDoubt := map[string]adoptSnapshot{}, map[string]bool{}
 	takeEmergency := func(s adoptSnapshot) {
-		if s.lineCut(app) {
+		if s.lineCut(app, e.now()) {
 			s = s.afterLineCut()
 		}
 		snapOf[s.Call] = s
@@ -922,7 +927,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 const whyNoAnswer = "Asterisk did not answer a question about it"
 
 // whyLineLeft is its answer when the line of an emergency call that a hang-up may
-// still end (unsureLeg) went between two of its questions: the call goes on without
+// have ended (cutLeg) went between two of its questions: the call goes on without
 // it (afterLineCut).
 const whyLineLeft = "its line is gone"
 
@@ -1644,13 +1649,23 @@ func (s adoptSnapshot) unsureLeg() int {
 	if s.State != adoptTalking || !s.Head.Emergency || s.Dial == nil {
 		return -1
 	}
-	return slices.IndexFunc(s.Legs, func(l adoptLeg) bool { return l.HangupLost && l.Role == RoleCallee && l.Trunk != "" })
+	return slices.IndexFunc(s.Legs, func(l adoptLeg) bool { return !l.HangupAt.IsZero() && l.Role == RoleCallee && l.Trunk != "" })
 }
 
-// lineCut reports whether such a line went while no server ran, and the caller did
-// not.
-func (s adoptSnapshot) lineCut(app asterisk.Application) bool {
+// cutLeg is that leg while the hang-up may be why it is gone. Later its end is one as
+// always, as with a time that is still to come.
+func (s adoptSnapshot) cutLeg(now time.Time) int {
 	i := s.unsureLeg()
+	if i >= 0 && (s.Legs[i].HangupAt.After(now) || !now.Before(s.Legs[i].HangupAt.Add(hangupReadFor))) {
+		return -1
+	}
+	return i
+}
+
+// lineCut reports whether the hang-up may have ended the line while no server ran,
+// and the caller is there.
+func (s adoptSnapshot) lineCut(app asterisk.Application, now time.Time) bool {
+	i := s.cutLeg(now)
 	return i >= 0 && len(s.Legs) == 2 && !slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[i].Channel)) &&
 		slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[1-i].Channel))
 }
@@ -1706,7 +1721,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				want = append(want, asterisk.ChannelID(sl.Channel))
 			}
 		}
-		if i := s.unsureLeg(); i >= 0 && !slices.Contains(br.Channels, asterisk.ChannelID(s.Legs[i].Channel)) {
+		if i := s.cutLeg(e.now()); i >= 0 && !slices.Contains(br.Channels, asterisk.ChannelID(s.Legs[i].Channel)) {
 			return whyLineLeft
 		}
 		got := slices.Clone(br.Channels)
@@ -1739,7 +1754,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		if why == whyNoAnswer && s.Head.Emergency && !listed {
 			why = "a channel is gone"
 		}
-		if why == "a channel is gone" && i == s.unsureLeg() {
+		if why == "a channel is gone" && i == s.cutLeg(e.now()) {
 			return whyLineLeft
 		}
 		if why != "" {
@@ -1942,17 +1957,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	// (a running recording) take their state over before the rules look
 	// at the call again, as at an answer.
 	c.companionsDue = true
-	if e.cfg.Companions != nil && !c.helpLine {
-		c.companionsAsked = true
-		c.adoptChannels = app.Channels
-		for _, comp := range e.cfg.Companions(c) {
-			c.Attach(comp)
-			if t, ok := comp.(CompanionTakeover); ok && s.Comps[comp.Name()] != nil {
-				t.Resume(c, s.Comps[comp.Name()])
-			}
-		}
-		c.adoptChannels = nil
-	}
+	c.takeCompanions(s, app)
 	if !c.rec.Emergency && !s.LimitEnds.IsZero() && s.Limit > 0 {
 		if left := s.LimitEnds.Sub(e.now()); left > 0 {
 			c.limitFor = left
@@ -1971,6 +1976,23 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.publish(LiveCallChanged)
 	c.save()
 	return ""
+}
+
+// takeCompanions gives the call its companions with what the former engine's had to
+// hand over.
+func (c *Call) takeCompanions(s adoptSnapshot, app asterisk.Application) {
+	if c.e.cfg.Companions == nil || c.helpLine {
+		return
+	}
+	c.companionsAsked = true
+	c.adoptChannels = app.Channels
+	for _, comp := range c.e.cfg.Companions(c) {
+		c.Attach(comp)
+		if t, ok := comp.(CompanionTakeover); ok && s.Comps[comp.Name()] != nil {
+			t.Resume(c, s.Comps[comp.Name()])
+		}
+	}
+	c.adoptChannels = nil
 }
 
 // adoptWaiting goes on with a ringing call that waited for apps when the server
@@ -2196,7 +2218,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: sl.HangupLost,
+		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }
 

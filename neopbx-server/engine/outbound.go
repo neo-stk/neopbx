@@ -144,9 +144,6 @@ type unsureLine struct {
 	// former engine had it.
 	dial  *OutboundDial
 	place *adoptDial
-	// since is when Asterisk first told that the channel is there, and has told so
-	// at once since then.
-	since time.Time
 	timer *timer // for the next question
 }
 
@@ -172,7 +169,7 @@ func (o *OutboundDial) connect(c *Call, leg *Leg) {
 }
 
 // lineUnsure takes over from the snapshot that a hang-up of the line the caller talks
-// to is out.
+// to is out. Its time goes on.
 func (c *Call) lineUnsure(s adoptSnapshot) {
 	i := s.unsureLeg()
 	if c == nil || i < 0 || c.ended || c.unsure != nil {
@@ -182,7 +179,7 @@ func (c *Call) lineUnsure(s adoptSnapshot) {
 	if leg == nil || leg.call != c || leg.Gone {
 		return
 	}
-	leg.hangupLost = true
+	leg.hangupLost, leg.hangupAt = true, s.Legs[i].HangupAt
 	c.unsure = &unsureLine{leg: leg, place: s.Dial}
 	c.unsure.ask(c)
 }
@@ -233,8 +230,8 @@ func (e *Engine) dialAgainAt(c *Call, place *adoptDial, leg *Leg) *OutboundDial 
 	return o
 }
 
-// ask asks beside the loop, every recheckEvery, until Asterisk has told for
-// hangupReadFor that the channel is there: then the hang-up is lost, and an end of
+// ask asks beside the loop, every recheckEvery, until Asterisk has answered at once
+// for hangupReadFor and the channel is there: then the hang-up is lost, and an end of
 // the line ends the call as always.
 func (u *unsureLine) ask(c *Call) {
 	if c.unsure != u {
@@ -258,11 +255,10 @@ func (u *unsureLine) ask(c *Call) {
 				c.e.dispatch(u.leg, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: u.leg.Channel}, Cause: asterisk.CauseNormal})
 			})
 			return
-		case err != nil || !quick:
-			u.since = time.Time{} // it stands still
-		case u.since.IsZero():
-			u.since = c.e.now()
-		case !c.e.now().Before(u.since.Add(hangupReadFor)):
+		case err != nil || !quick || u.leg.hangupAt.After(c.e.now()):
+			// It stands still, or the clock of the server before was ahead
+			u.leg.hangupAt = c.e.now()
+		case !c.e.now().Before(u.leg.hangupAt.Add(hangupReadFor)):
 			c.lineSure()
 			u.leg.hangupLost = false
 			c.keepForAdoption()
@@ -516,7 +512,7 @@ func (o *OutboundDial) hearLine(c *Call) {
 // not be hung up is connected when it answered, else it is asked about again.
 func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
 	c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
-	o.dropped = leg
+	o.dropped, leg.hangupAt = leg, c.e.now()
 	c.dirty = true // the next server has to know of the hang-up
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		return p.Hangup(ctx, leg.Channel, asterisk.CauseNormal)
@@ -1293,7 +1289,7 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 	c.dirty = true // the next server has to know of the hang-up
 	ids, errs := make([]asterisk.ChannelID, len(a.legs)), make([]error, len(a.legs))
 	for i, l := range a.legs {
-		ids[i] = l.Channel
+		ids[i], l.hangupAt = l.Channel, c.e.now()
 	}
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		var asked sync.WaitGroup
