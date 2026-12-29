@@ -77,6 +77,8 @@ func (e *Engine) savedOwnCall(s adoptSnapshot, who Person) (OwnCall, bool) {
 		}
 	}
 	oc.CalledFor = s.Flags.CalledFor[oc.ExtensionID]
-	oc.Kept = oc.DeviceID != "" && (oc.Call.Emergency || oc.Call.CallBack)
+	// Whether the device was called for help is not known here (calledForHelp), so
+	// a possible call back is not said to outlive the session
+	oc.Kept = oc.DeviceID != "" && oc.Call.Emergency
 	return oc, oc.DeviceID != "" || len(oc.RingingDeviceIDs) > 0
 }

@@ -162,7 +162,7 @@ func TestACallWhoseTakeoverIsHeldBackStaysInTheOwnCalls(t *testing.T) {
 	s.a1.Dial("202")
 	s.settle()
 	s.rings(t, "before")
-	var heldBack, takenOver []OwnCall
+	var heldBack, takenOver, callBack, emergency []OwnCall
 	if err := s.eng.Exec(t.Context(), func() {
 		e, bob, order := s.eng, Person{{ExtensionID: "bob"}}, s.eng.order
 		var held adoptSnapshot
@@ -171,6 +171,11 @@ func TestACallWhoseTakeoverIsHeldBackStaysInTheOwnCalls(t *testing.T) {
 		}
 		e.held, e.order = []adoptSnapshot{held}, nil
 		heldBack = e.savedOwnCalls(bob)
+		alice := Person{{ExtensionID: "alice"}}
+		e.held[0].Flags.CallBack = true
+		callBack = e.savedOwnCalls(alice)
+		e.held[0].Head.Emergency = true
+		emergency = e.savedOwnCalls(alice)
 		e.order = order
 		takenOver = e.savedOwnCalls(bob)
 		e.held = nil
@@ -179,6 +184,13 @@ func TestACallWhoseTakeoverIsHeldBackStaysInTheOwnCalls(t *testing.T) {
 	}
 	if len(heldBack) != 1 || heldBack[0].Call.ID != "c1" || heldBack[0].Call.State != CallRinging || !slices.Equal(heldBack[0].RingingDeviceIDs, []string{"b1", "b2"}) {
 		t.Errorf("held back: %+v", heldBack)
+	}
+	// Only an emergency call is said to outlive the session (OwnCall.Kept)
+	if len(callBack) != 1 || callBack[0].DeviceID != "a1" || !callBack[0].Call.CallBack || callBack[0].Kept {
+		t.Errorf("a possible call back: %+v", callBack)
+	}
+	if len(emergency) != 1 || !emergency[0].Kept {
+		t.Errorf("an emergency call: %+v", emergency)
 	}
 	if len(takenOver) != 0 {
 		t.Errorf("twice once it is taken over: %+v", takenOver)
