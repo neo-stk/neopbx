@@ -47,6 +47,9 @@ class _Keeper implements ConnectionKeeper {
 }
 
 class _Calls extends Fake implements MobileCallService {
+  @override
+  Set<String> keptWithoutPush = {};
+
   final registrations = StreamController<void>.broadcast(sync: true);
   @override
   Set<String> registeredSystems = {};
@@ -174,10 +177,12 @@ void main() {
       ..reached = {'a', 'b'}
       ..changes.add(null);
     expect(keeper.said.last, 'stop');
+    expect(calls.keptWithoutPush, isEmpty);
     push
       ..reached = {'a'}
       ..changes.add(null);
     expect(keeper.said.last, 'Ready for calls');
+    expect(calls.keptWithoutPush, {'b'});
   });
 
   testWidgets('the switch ends it, also at the next start', (tester) async {

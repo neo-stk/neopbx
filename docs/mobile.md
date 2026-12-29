@@ -2047,13 +2047,27 @@ What wakes a phone that lies still:
 | | How often |
 |---|---|
 | The app's alarm (`USE_EXACT_ALARM`, on Android 12 `SCHEDULE_EXACT_ALARM`) | every 4 minutes; 10 where the person took that right away |
-| The server's ping on the SIP connection and on the one for live events, both at the same moment | every 30 seconds |
-| Asterisk's OPTIONS | every 60 seconds |
+| Asterisk's OPTIONS, and with it the server's ping on the SIP connection and on the one for live events | every 60 seconds |
+
+Off the screen and without a call the app says to its servers that it rests
+([live-events.md](live-events.md#the-socket), `console/ws/rest.go`, #3235). The server then pings its two
+connections together with Asterisk's check instead of every 30 seconds. A ping without an answer is repeated after 30
+seconds, and the connection ends 30 seconds after that. So a line that is gone ends within two minutes, and a phone
+without reception for up to a minute keeps its connections.
+The usual pings stay
+
+- while the app is on the screen, or a call is up or rings;
+- behind a reverse proxy, because many close a connection that is quiet for a minute;
+- when the SIP connection or the one for live events was cut twice in a row within three minutes, as something on the
+  way may close quiet connections too. They stay until the person has opened the app again;
+- for a phone system that reaches the app by push, for a second one, whose live events the app does not follow off the
+  screen, and with an older server or app.
 
 The app has timers of its own too, which run only while something else keeps the phone awake: a ping on both
-connections every 30 seconds and SIP's keep-alive every 25. An emulator does not stop them. Counted there over eight
-minutes, a phone sends or receives in about six short bursts a minute. The server begins two of them, since it pings all
-connections of a person together; people have moments of their own (`firstPing` in `console/ws/registry.go`).
+connections every 30 seconds, and SIP's keep-alive every 25 except while it rests. An emulator does
+not stop them. Counted there in forced deep idle, a phone sent or received in 6.0 short bursts a minute before this, of
+which the server began 3.0, and now in 5.4, of which the server begins 1.2. On a phone that sleeps, only the server's
+and the app's alarm are left.
 
 The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
 when all of them are, it says that calls do not ring now.

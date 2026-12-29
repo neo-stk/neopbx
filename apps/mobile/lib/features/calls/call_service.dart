@@ -897,6 +897,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (_disposed || _screenShown == shown) return;
     _screenShown = shown;
     if (shown) {
+      _syncRest();
       _idleTimer?.cancel();
       _idleTimer = null;
       _reachAsked = false;
@@ -912,6 +913,29 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       }
     } else {
       checkIdle();
+    }
+  }
+
+  /// The phone systems the app stays connected to while it is closed, since no push
+  /// reaches it from there.
+  set keptWithoutPush(Set<String> systems) {
+    _keptWithoutPush = systems;
+    _syncRest();
+  }
+
+  Set<String> _keptWithoutPush = const {};
+
+  /// Off the screen and without a call, an app kept connected to ring only has to
+  /// be reachable: those servers then wake the phone less often (#3235).
+  void _syncRest() {
+    if (_disposed) return;
+    final idle = _idle;
+    for (final slot in _slots.values) {
+      final rests = idle && _keptWithoutPush.contains(slot.system.id);
+      if (rests == slot.rests) continue;
+      slot.rests = rests;
+      slot.connection.liveEvents().rest(rests);
+      slot.engine.resting = rests;
     }
   }
 
@@ -945,6 +969,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// registration reached the server.
   void checkIdle() {
     if (_disposed) return;
+    _syncRest();
     if (!_idle || !_slots.values.any((s) => _canSleep(s, askReach: _mayAskReach))) {
       _idleTimer?.cancel();
       _idleTimer = null;
@@ -1593,6 +1618,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final engine = _engineBuilder(system.id, config);
     slot = _SystemSlot(system: system, connection: connection, engine: engine);
     _slots[system.id] = slot;
+    _syncRest();
 
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));
     slot.attachStepSubscription(
@@ -1603,6 +1629,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
               s.step == ce.SipStep.serverRestart || slot.serverRestarts && s.step != ce.SipStep.registerAnswer;
         diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status);
         _emergencyThroughRestart(slot, s.step);
+        if (s.step == ce.SipStep.socketOpen) connection.liveEvents().sipOpened();
+        if (s.step == ce.SipStep.socketLost) connection.liveEvents().sipLost(s.status ?? 1006);
       }),
     );
     // A hang-up or an answer that could not go out at once, and what became
@@ -4778,6 +4806,9 @@ class _SystemSlot {
   // The app left the screen while a hang-up waited: the slot sleeps once it
   // went out (#2324)
   bool sleepAfterHangups = false;
+
+  /// The app rests, connected to this one only to ring (#3235).
+  bool rests = false;
 
   // An emergency call rings through a server's restart: the notice that it
   // may not have gone out, and whether it is shown (#2324)

@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
@@ -138,6 +139,8 @@ func (s *fakeSessions) SessionOfSocket(r *http.Request) (authn.SocketSession, st
 			return authn.SocketSession{}, authn.SocketSignedOut, false
 		}
 		return ss, "", true
+	case "app-1":
+		return authn.SocketSession{AccountID: 1, SessionID: 11, App: &appsession.Session{ID: "s1", Kind: "mobile", AccountID: 1}}, "", true
 	case "account-2":
 		return authn.SocketSession{AccountID: 2, SessionID: 22}, "", true
 	case "account-3":

@@ -124,6 +124,14 @@ void main() {
         // Keep-alive sent after 25 seconds.
         async.elapse(const Duration(seconds: 25));
         expect(h.server.keepAliveCount, 1);
+        // How an open socket ends is said with its code (#3235)
+        final ends = <int?>[];
+        final endsSub = h.engine.sipSteps.where((s) => s.step == SipStep.socketLost).listen((s) => ends.add(s.status));
+        // None while the app rests: the WebSocket's pings go on
+        h.engine.resting = true;
+        async.elapse(const Duration(seconds: 50));
+        expect(h.server.keepAliveCount, 1);
+        h.engine.resting = false;
 
         // Incoming OPTIONS receives 200 OK.
         final optFuture = h.server.sendOptions();
@@ -145,9 +153,15 @@ void main() {
         expect(h.server.registerSuccessCount, greaterThan(regBeforeRenewal));
         expect(h.engine.state.registration, RegistrationState.registered);
 
+        h.server.activeSocket!.closeFromServer(1006);
+        async.elapse(const Duration(minutes: 1));
+        expect(h.engine.state.registration, RegistrationState.registered);
+
         // Clean stop sends REGISTER Expires: 0.
         unawaited(h.engine.stop());
         async.flushMicrotasks();
+        expect(ends, [1006]);
+        unawaited(endsSub.cancel());
         expect(h.server.unregisterCount, 1);
         expect(h.engine.state.registration, RegistrationState.off);
         expect(h.server.sipwsViolations, isEmpty);
