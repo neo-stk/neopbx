@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:call_engine/call_engine.dart';
 import 'package:call_engine/flutter_webrtc.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +21,7 @@ void main() {
   // Before the two sides agreed, WebRTC lists no encoding of the sender
   late bool agreed;
   late int refusedParameters;
+  Completer<void>? parametersGate;
   late String currentDirection;
   // The addresses found, and whether they come after the description is set
   late bool gathersLate;
@@ -94,6 +97,7 @@ void main() {
     senderActive = true;
     agreed = true;
     refusedParameters = 0;
+    parametersGate = null;
     currentDirection = 'sendrecv';
     gathersLate = false;
     candidates = <String>[];
@@ -176,6 +180,9 @@ void main() {
               }
               return null;
             case 'rtpSenderSetParameters':
+              if (parametersGate != null) {
+                await parametersGate!.future;
+              }
               if (refusedParameters > 0) {
                 refusedParameters--;
                 throw PlatformException(code: 'error', message: 'refused');
@@ -327,6 +334,42 @@ void main() {
     candidates = <String>['1 1 udp 2130706431 192.0.2.7 40000 typ host'];
     await gathering('complete');
     expect(await offer, contains('192.0.2.7'));
+  });
+
+  test('a search for addresses that its dial gave up leaves the next one alone', () async {
+    final pc = await FlutterWebRtcPeerConnection.create(
+      iceServers: const <IceServer>[],
+      iceGatheringTimeout: const Duration(seconds: 2),
+    );
+    addTearDown(pc.close);
+    gathersLate = true;
+    Future<void> gathering(String state) => emitPeerEvent(<String, Object?>{
+      'event': 'iceGatheringState',
+      'state': state,
+    });
+    final over = Completer<void>();
+    final waited = Stopwatch()..start();
+    final first = pc.createOffer(iceRestart: true, until: over.future);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await gathering('gathering');
+    await gathering('complete');
+    await first;
+
+    // The time runs out while a later search is on
+    final next = pc.createOffer(iceRestart: true);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    over.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await gathering('gathering');
+    candidates = <String>['1 1 udp 2130706431 192.0.2.7 40000 typ host'];
+    await gathering('complete');
+    expect(await next, contains('192.0.2.7'));
+    expect(waited.elapsed, lessThan(const Duration(seconds: 1)));
+
+    // Over already, it waits for nothing
+    waited.reset();
+    await pc.createOffer(iceRestart: true, until: over.future);
+    expect(waited.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
   test('an offer the far side did not take is withdrawn for what was agreed '
@@ -507,6 +550,25 @@ void main() {
       expect(senderActive, isTrue, reason: 'unmuted, the other side hears it');
     });
 
+    test('unmutes after a second mute while WebRTC switches the sender off', () async {
+      await pc.attachLocalTrack(mic);
+      mic.enabled = false;
+      parametersGate = Completer<void>();
+      final answer = pc.setRemoteAnswer(buildTestSdp());
+      await settle();
+      expect(calls.last.method, 'rtpSenderSetParameters');
+      mic.enabled = true;
+      await settle();
+      mic.enabled = false;
+      parametersGate!.complete();
+      await answer;
+      expect(senderActive, isFalse);
+
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+    });
+
     test('tries on when WebRTC refuses to switch it on', () async {
       mic.enabled = false;
       await pc.attachLocalTrack(mic);
@@ -544,6 +606,22 @@ void main() {
       calls.clear();
       await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 1.5);
       expect(calls, isEmpty);
+    });
+
+    test('a key goes another way until the call sends again', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      await pc.setRemoteAnswer(buildTestSdp());
+      refusedParameters = 2;
+      hasAttachedSenderTrack = true;
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isFalse);
+      expect(await pc.sendDtmf('1'), isFalse);
+      expect(calls.map((c) => c.method), isNot(contains('sendDtmf')));
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 2);
+      expect(senderActive, isTrue);
+      expect(await pc.sendDtmf('1'), isTrue);
     });
 
     test('never leaves an unmuted call silent when WebRTC refuses once', () async {

@@ -2170,11 +2170,17 @@ class _SipClientSession implements SipCallSession {
     if (_ended) {
       return;
     }
+    var expired = false;
     final response = await _sendInDialogRequest(
       method: 'INFO',
       contentType: 'application/dtmf-relay',
       body: 'Signal=$tone\r\nDuration=$durationMs\r\n',
-    );
+      stillWanted: () => !expired,
+    ).timeout(SipCallSession.dtmfTimeout, onTimeout: () {
+      // The socket may still open or an authentication challenge arrive.
+      expired = true;
+      throw const SipTransactionException('DTMF key expired');
+    });
     if (!response.isSuccess) {
       throw SipTransactionException(
         'SIP INFO DTMF rejected',
@@ -2223,13 +2229,16 @@ class _SipClientSession implements SipCallSession {
     String? contentType,
     String body = '',
     bool sendAckOnFailure = false,
+    bool Function()? stillWanted,
   }) {
     return _client._sendRequestWithAuth(
       method: method,
       requestUri: _remoteTarget,
       sendAckOnFailure: sendAckOnFailure,
       // Only a BYE goes out for a call that ended while its request waited
-      stillWanted: method == 'BYE' ? null : () => !_ended,
+      stillWanted: method == 'BYE'
+          ? null
+          : () => !_ended && (stillWanted?.call() ?? true),
       buildRequest:
           (String branch, String? authHeaderName, String? authValue) {
         _cseq++;

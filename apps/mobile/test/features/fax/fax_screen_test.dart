@@ -6,8 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/api/cookie_jar.dart';
+import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/display_time.dart';
 import 'package:neopbx/core/events/live_events.dart';
+import 'package:neopbx/core/phone_systems/connection.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -36,6 +40,7 @@ void main() {
     FakeFaxFiles? files,
     FaxScanner? scanner,
     AppPermissions? permissions,
+    List<PhoneSystem>? systems,
     List<Override> overrides = const [],
     Duration emergencyLookup = Duration.zero,
   }) async {
@@ -43,6 +48,7 @@ void main() {
     addTearDown(live.close);
     final container = await pumpApp(
       tester,
+      systems: systems,
       faxRepository: repo,
       faxFiles: files,
       faxScanner: scanner,
@@ -103,6 +109,48 @@ void main() {
   });
 
   group('the list', () {
+    testWidgets('another phone system whose connection fails shows no list of the one before', (tester) async {
+      final repo = await sampleRepository(tester);
+      final other = PhoneSystem(
+        id: 'harbour',
+        address: ServerAddress.parse('pbx.harbour.example').$1!,
+        name: 'Harbour',
+        version: '0.0.92',
+        username: 'e2e_owner',
+        displayName: 'Clara Fernhill',
+        extension: '200',
+        signedIn: true,
+        installKeyId: 'key-harbour',
+      );
+      final late = Completer<ServerConnection?>();
+      final (container, _) = await pump(
+        tester,
+        systems: [fernhill(), other],
+        overrides: [
+          connectionProvider.overrideWith(
+            (ref, id) => id == 'harbour' ? late.future : Completer<ServerConnection?>().future,
+          ),
+          faxAvailableProvider.overrideWithValue(true),
+          faxRepositoryProvider.overrideWith((ref) {
+            final id = ref.watch(activeSystemProvider)?.id;
+            ref.watch(connectionProvider('harbour'));
+            return id == 'fernhill' ? repo : null;
+          }),
+        ],
+      );
+      await openFax(tester);
+      expect(rowOrder(tester), isNotEmpty);
+
+      await container.read(phoneSystemsProvider.notifier).setActive('harbour');
+      await tester.pump();
+      await tester.pump();
+      expect(rowOrder(tester), isEmpty, reason: 'they are of the other system');
+      late.complete(null);
+      await tester.pumpAndSettle();
+      expect(rowOrder(tester), isEmpty);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
     testWidgets('newest first, unread marked, one count on the tab for voicemail and fax', (tester) async {
       await pump(
         tester,
@@ -693,6 +741,52 @@ void main() {
       expect(await problemOf(FakeChatPlatform()), isNull);
     });
 
+    testWidgets('retrying a failed connection previews the same fax draft', (tester) async {
+      final repo = await sampleRepository(tester);
+      final attempts = <Completer<ServerConnection?>>[];
+      final (container, _) = await pump(
+        tester,
+        overrides: [
+          connectionProvider.overrideWith((ref, id) {
+            attempts.add(Completer());
+            return attempts.last.future;
+          }),
+          faxAvailableProvider.overrideWithValue(true),
+          faxRepositoryProvider.overrideWith(
+            (ref) => ref.watch(connectionProvider('fernhill')).value == null ? null : repo,
+          ),
+        ],
+      );
+      openFaxSenderWithDocuments(container.read, [
+        doc('Angebot.pdf', repo),
+      ], recipient: const FaxContact('Clara', '030 23125950'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      attempts.single.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Angebot.pdf'), findsOneWidget);
+      expect(repo.previews, isEmpty);
+      expect(find.text('Could not reach the server. Check your connection and try again.'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(attempts, hasLength(2));
+      attempts.last.complete(
+        ServerConnection(
+          address: fernhill().address,
+          cookies: CookieJar(),
+          caller: _UnusedCaller(),
+          openLive: () => throw UnimplementedError(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.byKey(const ValueKey('fax-preview-pages')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('fax-send')));
+      await tester.pumpAndSettle();
+      expect(repo.sent.single.number, '030 23125950');
+      expect(repo.sent.single.documents.single.name, 'Angebot.pdf');
+    });
+
     testWidgets('someone who may not send is told once, with no fields', (tester) async {
       final repo = NoSendRepository(await sampleRepository(tester));
       await pump(tester, repo: repo);
@@ -702,6 +796,8 @@ void main() {
     });
   });
 }
+
+class _UnusedCaller extends Fake implements ApiCaller {}
 
 /// A person without an extension: reads their box, may send from none.
 class NoSendRepository extends FakeFaxRepository {

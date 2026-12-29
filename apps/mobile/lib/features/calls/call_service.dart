@@ -2812,7 +2812,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       case tc.CallDtmfEvent(:final callId, :final digits):
         final ref = _lookupByTelecomId(callId);
         if (ref != null && digits.isNotEmpty) {
-          unawaited(ref.slot.engine.sendDtmf(ref.engineCallId, digits).catchError(_noticeIfNotSent));
+          unawaited(ref.slot.engine.sendDtmf(ref.engineCallId, digits).catchError(_noticeKeyUnconfirmed));
         }
       case tc.CallsSwappedEvent(:final activeCallId, :final heldCallId):
         if (_pendingTelecomSwaps > 0) {
@@ -2883,6 +2883,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _noticeIfNotSent(Object e) {
     if (e is ce.CallEngineException && e.code == ce.CallEngineErrorCode.network) {
       _emitNotice(const CallNotice(kind: CallNoticeKind.actionNotSent));
+    }
+  }
+
+  // The other end may have taken the key before the socket closed.
+  void _noticeKeyUnconfirmed(Object e) {
+    if (e is ce.SipTransactionException || e is ce.CallEngineException && e.code == ce.CallEngineErrorCode.network) {
+      _emitNotice(const CallNotice(kind: CallNoticeKind.keyUnconfirmed));
     }
   }
 
@@ -3091,7 +3098,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // The person hears the key as on the phone's own dialer (Android, when
     // the phone's dial pad tones are on).
     unawaited(_telecom.playDtmf(key).catchError((Object _) {}));
-    unawaited(active.slot.engine.sendDtmf(active.snapshot.id, key).catchError(_noticeIfNotSent));
+    unawaited(active.slot.engine.sendDtmf(active.snapshot.id, key).catchError(_noticeKeyUnconfirmed));
   }
 
   @override

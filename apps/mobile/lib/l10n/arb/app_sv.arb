@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Fungerar igen när samtalet är tillbaka",
   "callKeyOffTwoCalls": "Fungerar med ett samtal: koppla ihop eller avsluta det andra först",
   "callKeyOffUntilAnswered": "Fungerar när samtalet har besvarats",
+  "callKeyUnconfirmed": "Din knapptryckning kanske inte nådde fram.",
   "callMicChanged": "Mikrofonen bytt till {name}",
   "callMicChangedUnnamed": "Mikrofonen bytt till datorns standard",
   "callMicMissing": "Din mikrofon är av: den andra parten hör dig inte.",

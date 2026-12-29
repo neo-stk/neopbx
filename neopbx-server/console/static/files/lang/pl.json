@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Zadziała ponownie po przywróceniu połączenia",
       "key_off_two_calls": "Działa przy jednym połączeniu: najpierw połącz lub zakończ drugie",
       "key_off_until_answered": "Działa po odebraniu połączenia",
+      "key_unconfirmed": "Sygnał z klawiatury mógł nie dotrzeć do odbiorcy.",
       "mic_changed": "Mikrofon zmieniony na {name}",
       "mic_changed_unnamed": "Mikrofon zmieniony na domyślny mikrofon komputera",
       "mic_missing": "Mikrofon jest wyłączony: druga strona cię nie słyszy.",

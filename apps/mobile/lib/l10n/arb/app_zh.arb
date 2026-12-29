@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "通话恢复后可再次使用",
   "callKeyOffTwoCalls": "仅一路通话时可用：请先合并或结束另一路",
   "callKeyOffUntilAnswered": "接通后可用",
+  "callKeyUnconfirmed": "对方可能未收到您在拨号键盘上的输入。",
   "callMicChanged": "麦克风已切换为 {name}",
   "callMicChangedUnnamed": "麦克风已切换为电脑的默认设备",
   "callMicMissing": "麦克风已关闭：对方听不到你的声音。",

@@ -99,7 +99,8 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   Future<void> attachLocalTrack(ce.LocalAudioTrack? track) async => microphone = track;
 
   @override
-  Future<String> createOffer({bool iceRestart = false}) async => 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
+  Future<String> createOffer({bool iceRestart = false, Future<void>? until}) async =>
+      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
 
   @override
   Future<String> createReInviteOffer({required ce.SdpDirection direction, bool iceRestart = false}) async =>
@@ -255,6 +256,7 @@ class _FakeSipSession implements ce.SipCallSession {
   // socket is down (#2324)
   Object? answerError;
   Object? reInviteError;
+  Object? dtmfError;
 
   /// The server never answers a re-INVITE.
   bool ignoresReInvites = false;
@@ -283,6 +285,7 @@ class _FakeSipSession implements ce.SipCallSession {
   @override
   Future<void> sendDtmfInfo(String tone, {int durationMs = 100}) async {
     sentDtmfInfo.add(tone);
+    if (dtmfError != null) throw dtmfError!;
   }
 
   @override
@@ -1783,6 +1786,31 @@ void main() {
       expect(service.current, isNull, reason: 'the call still shows: ${service.current?.phase}');
       expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
+
+    for (final phone in [false, true]) {
+      test(
+        'a failed muted key on the ${phone ? 'phone' : 'app'} keypad gives a warning without repeating it',
+        () async {
+          await sync([_system('fernhill')]);
+          final incoming = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          service.setMuted(true);
+          await _pumpMicrotasks();
+          if (phone) {
+            incoming.dtmfError = const ce.SipTransactionException('Socket closed', connectionLost: true);
+            telecom.simulateSystemDtmf(telecom.activeCalls.single.callId, '5');
+          } else {
+            incoming.dtmfError = const ce.SipTransactionException('INFO rejected', statusCode: 405);
+            service.sendTone('5');
+          }
+          await _pumpMicrotasks();
+          expect(incoming.sentDtmfInfo, ['5']);
+          expect(notices.map((x) => x.kind), [CallNoticeKind.keyUnconfirmed]);
+        },
+      );
+    }
 
     test('a resume that could not reach the server stays on hold and says it did not go through', () async {
       await sync([_system('fernhill')]);
@@ -3574,7 +3602,7 @@ void main() {
       service.setMuted(false);
       await _pumpMicrotasks();
       service.sendTone('7');
-      await _pumpMicrotasks();
+      await _pumpUntil(() => media.peerConnections.last.sentDtmf.isNotEmpty);
       expect(media.peerConnections.last.sentDtmf, ['7']);
       expect(session.sentDtmfInfo, hasLength(2));
       expect(telecom.dtmfTones, ['5#', '7'], reason: 'the person hears the keys');

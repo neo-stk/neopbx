@@ -292,6 +292,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Geht, sobald der Anruf angenommen ist';
 
   @override
+  String get callKeyUnconfirmed => 'Deine Tasteneingabe ist vielleicht nicht angekommen.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofon gewechselt zu $name';
   }

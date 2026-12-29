@@ -293,6 +293,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Funciona cuando se responde la llamada';
 
   @override
+  String get callKeyUnconfirmed => 'Es posible que no se haya recibido lo que marcaste en el teclado.';
+
+  @override
   String callMicChanged(String name) {
     return 'Micrófono cambiado a $name';
   }

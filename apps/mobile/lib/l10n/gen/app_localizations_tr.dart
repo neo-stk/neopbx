@@ -290,6 +290,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Arama yanıtlanınca çalışır';
 
   @override
+  String get callKeyUnconfirmed => 'Tuşlama karşı tarafa ulaşmamış olabilir.';
+
+  @override
   String callMicChanged(String name) {
     return 'Mikrofon $name olarak değişti';
   }

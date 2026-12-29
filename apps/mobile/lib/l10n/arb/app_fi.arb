@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Toimii taas, kun puhelu palaa",
   "callKeyOffTwoCalls": "Toimii yhdellä puhelulla: yhdistä tai lopeta toinen ensin",
   "callKeyOffUntilAnswered": "Toimii, kun puheluun on vastattu",
+  "callKeyUnconfirmed": "Näppäinpainallus ei ehkä välittynyt perille.",
   "callMicChanged": "Mikrofoni vaihdettu: {name}",
   "callMicChangedUnnamed": "Mikrofoni vaihdettu tietokoneen oletukseen",
   "callMicMissing": "Mikrofonisi on pois päältä: toinen osapuoli ei kuule sinua.",

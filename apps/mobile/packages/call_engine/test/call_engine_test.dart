@@ -18,6 +18,7 @@ class _TestHarness {
     Duration recoveryTimeout = const Duration(seconds: 30),
     int maxIceRestartAttempts = 3,
     FakeMicrophoneWatch? microphoneWatch,
+    void Function(SipCallSession session)? onSession,
   })  : server = FakeSipServer(digestAlgorithm: digestAlgorithm),
         media = FakeMediaEngine(),
         connectivity = FakeConnectivityMonitor(),
@@ -31,6 +32,13 @@ class _TestHarness {
         credentialProvider: credentials,
         mediaEngine: media,
         socketConnector: server.connect,
+        userAgentFactory: onSession == null
+            ? null
+            : (config) => _SeenClient(
+                  config: config,
+                  connectSocket: server.connect,
+                  onSession: onSession,
+                ),
         iceServers: initialIceServers,
         iceServerProvider: iceServerProvider,
         connectivityMonitor: connectivity,
@@ -61,6 +69,32 @@ class _TestHarness {
     await connectivity.dispose();
     await audioRoute.dispose();
   }
+}
+
+/// Shows a test the session of each call it places.
+class _SeenClient extends SipClient {
+  _SeenClient({
+    required super.config,
+    required super.connectSocket,
+    required this.onSession,
+  });
+
+  final void Function(SipCallSession session) onSession;
+
+  @override
+  Future<SipCallSession> invite(
+    String target,
+    String localSdpOffer, {
+    void Function(SipCallSession session)? onCreated,
+  }) =>
+      super.invite(
+        target,
+        localSdpOffer,
+        onCreated: (session) {
+          onCreated?.call(session);
+          onSession(session);
+        },
+      );
 }
 
 void main() {
@@ -1578,6 +1612,82 @@ void main() {
         m.cseq?.method == 'INVITE' &&
         m.callId == callId;
 
+    for (final late in [false, true]) {
+      test('a muted key waiting for SIP and the next unmuted key '
+          '${late ? 'expire together' : 'go out in order'}', () {
+        fakeAsync((async) {
+          final h = started(async);
+          final id = answeredCall(h, async);
+          final media = h.media.createdPeers.single;
+          restart(h, async, failures: late ? 20 : 0);
+          final errors = <Object>[];
+          void press(String key) {
+            unawaited(h.engine.sendDtmf(id, key).catchError(errors.add));
+            async.flushMicrotasks();
+          }
+
+          unawaited(h.engine.setMuted(muted: true));
+          press('1');
+          unawaited(h.engine.setMuted(muted: false));
+          press('2');
+          expect(media.rtpDtmfSent, isEmpty);
+          expect(h.server.dtmfInfos, isEmpty);
+
+          async.elapse(SipCallSession.dtmfTimeout);
+          if (late) {
+            expect(errors, hasLength(2));
+            h.server.failNextConnects = 0;
+            async.elapse(const Duration(seconds: 1));
+            expect(h.server.activeSocket!.isOpen, isTrue);
+            expect(h.server.dtmfInfos, isEmpty);
+            expect(media.rtpDtmfSent, isEmpty);
+            press('3');
+            expect(media.rtpDtmfSent, ['3']);
+          } else {
+            expect(errors, isEmpty);
+            expect(h.server.dtmfInfos.single.signal, '1');
+            expect(media.rtpDtmfSent, ['2']);
+          }
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a key behind a long code goes out once the code is through', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final id = answeredCall(h, async);
+        final code = '12345' * 6;
+        unawaited(h.engine.sendDtmf(id, code));
+        unawaited(h.engine.sendDtmf(id, '#'));
+        async.elapse(const Duration(seconds: 5));
+        expect(h.media.createdPeers.single.rtpDtmfSent, [code]);
+        async.elapse(const Duration(seconds: 1));
+        expect(h.media.createdPeers.single.rtpDtmfSent, [code, '#']);
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a key that waits when its call is hung up is no failure', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final id = answeredCall(h, async);
+        restart(h, async, failures: 20);
+        final errors = <Object>[];
+        unawaited(h.engine.setMuted(muted: true));
+        unawaited(h.engine.sendDtmf(id, '1').catchError(errors.add));
+        async.flushMicrotasks();
+        unawaited(h.engine.hangup(id).catchError((Object _) {}));
+        async.elapse(const Duration(seconds: 10));
+        expect(errors, isEmpty);
+        expect(h.server.dtmfInfos, isEmpty);
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test(
         'a hang-up and an answer in a restart go out on the new socket, the '
         'hang-up first, and nothing tells the person the hang-up failed', () {
@@ -2231,6 +2341,80 @@ void main() {
       });
     }
 
+    test('an emergency number whose search found an address once has no more '
+        'than its 5 seconds for another', () {
+      fakeAsync((async) {
+        late SipCallSession session;
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          onSession: (created) => session = created,
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.media.offline = true;
+        h.server
+          ..challengeInviteWith407 = true
+          ..autoAnswerOutgoing = false;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.flushMicrotasks();
+        final media = h.media.createdPeers.last..offline = false;
+        async.elapse(const Duration(seconds: 1));
+        expect(
+          h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE')
+              .last
+              .body,
+          contains('a=candidate:'),
+        );
+
+        media.offline = true;
+        String? offer;
+        final again = (session as dynamic).onNewOffer as Future<String> Function();
+        unawaited(again().then((o) => offer = o));
+        async.elapse(const Duration(milliseconds: 3900));
+        expect(offer, isNull);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(offer, contains('m=audio'));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    // 3 seconds of them are over before the server hears of the call at all
+    for (final refuses in [false, true]) {
+      test(
+          'an emergency number leaves 5 seconds after its dial, '
+          '${refuses ? 'also when WebRTC makes no new offer' : 'however long each search for an address takes'}',
+          () {
+        fakeAsync((async) {
+          final h = started(async);
+          h.media
+            ..offline = true
+            ..slowGathering = true;
+          h.server
+            ..challengeInviteWith407 = true
+            ..autoAnswerOutgoing = false;
+          unawaited(h.engine.dial('112', microphoneOptional: true));
+          async.flushMicrotasks();
+          h.media.createdPeers.last.refusesOffers = refuses;
+          List<SipRequest> invites() => h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE')
+              .toList();
+          async.elapse(const Duration(milliseconds: 4900));
+          expect(invites(), hasLength(1));
+          async.elapse(const Duration(milliseconds: 200));
+          expect(invites(), hasLength(2));
+          expect(invites().last.body, contains('m=audio'));
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     for (final emergency in [true, false]) {
       test(
           '${emergency ? 'an emergency number leaves' : 'another number ends'} '
@@ -2289,6 +2473,29 @@ void main() {
         expect(h.server.activeSocket, isNot(same(stalled)));
         expect(h.server.clientReInvites, hasLength(1));
         expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a switch while a reconnect asks whether its connection is alive goes '
+        'on with the new network', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        final media = h.media.createdPeers.last;
+        h.server.halfOpen.add(h.server.activeSocket!);
+        media.emitIceState(PeerIceState.failed);
+        async.elapse(const Duration(seconds: 1));
+        expect(media.reInviteOffers, hasLength(1));
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(media.reInviteOffers, hasLength(2));
+        expect(h.server.clientReInvites.single.iceUfrag, 'ufrag3');
 
         unawaited(h.dispose());
         async.flushMicrotasks();
@@ -3159,6 +3366,24 @@ void main() {
       });
     });
 
+    test('answering while the first call gathers addresses sends only a hold',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        media
+          ..reInviteGate = Completer<void>()
+          ..emitIceState(PeerIceState.failed);
+        async.flushMicrotasks();
+        expect(media.reInviteOffers.single.direction, SdpDirection.sendrecv);
+        answer(h, second, async);
+        media.reInviteGate!.complete();
+        async.flushMicrotasks();
+        expectAside(h, first, media);
+        expect(h.server.clientReInvites.single.direction, SdpDirection.sendonly);
+        done(h, async);
+      });
+    });
+
     test('a call that reconnects goes on hold when the person turns to another',
         () {
       fakeAsync((async) {
@@ -3173,13 +3398,73 @@ void main() {
           h.engine.state.callById(second)?.state,
           CallState.reconnecting,
         );
+        final before = h.server.clientReInvites.length;
         unawaited(h.engine.resume(first));
+        async.flushMicrotasks();
+        expect(h.server.clientReInvites, hasLength(before));
         async.elapse(const Duration(seconds: 30));
         expectTalking(h, first, media);
         expectAside(h, second, h.media.createdPeers[1]);
+        for (final (id, dir) in [
+          (first, SdpDirection.sendrecv),
+          (second, SdpDirection.sendonly),
+        ]) {
+          final offers = h.server.clientReInvites.where((r) => r.callId == id);
+          final correction = offers.skip(offers.length - 2);
+          expect(correction.last.direction, dir);
+          expect(correction.last.iceUfrag, correction.first.iceUfrag);
+        }
         done(h, async);
       });
     });
+
+    for (final refused in [false, true]) {
+      for (final back in [false, true]) {
+        test(
+            '${back ? 'a resume' : 'a hold'} during the answer of a reconnect '
+            '${refused ? 'that the server refuses leaves the call up' : 'follows it'}',
+            () {
+          fakeAsync((async) {
+            final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+            if (back) {
+              unawaited(h.engine.hold(first));
+              async.elapse(const Duration(seconds: 3));
+              expectAside(h, first, media);
+            }
+            h.server
+              ..clientReInvites.clear()
+              ..reInviteDelay = const Duration(milliseconds: 500);
+            media.emitIceState(PeerIceState.failed);
+            async.elapse(const Duration(milliseconds: 100));
+            Iterable<SdpDirection> sent() => h.server.clientReInvites
+                .where((r) => r.callId == first)
+                .map((r) => r.direction);
+            final (before, after) = back
+                ? (SdpDirection.sendonly, SdpDirection.sendrecv)
+                : (SdpDirection.sendrecv, SdpDirection.sendonly);
+            expect(sent(), [before]);
+            if (back) {
+              unawaited(h.engine.resume(first));
+            } else {
+              answer(h, second, async);
+            }
+            async.elapse(const Duration(milliseconds: 500));
+            if (refused) {
+              h.server.nextReInviteErrorStatuses.addAll([488, 488, 488, 488]);
+            }
+            async.elapse(const Duration(seconds: 40));
+            expect(sent(), [before, for (var i = 0; i < (refused ? 3 : 1); i++) after]);
+            expect(h.server.byeCount, 0);
+            if (back && !refused) {
+              expectTalking(h, first, media);
+            } else {
+              expectAside(h, first, media);
+            }
+            done(h, async);
+          });
+        });
+      }
+    }
 
     test('stays on hold when the button asked and the answer comes after', () {
       fakeAsync((async) {
@@ -3325,7 +3610,7 @@ void main() {
 
         // RFC 4733 path succeeds -> no SIP INFO sent.
         unawaited(h.engine.sendDtmf(callId, '159#'));
-        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 700));
         expect(h.media.createdPeers.single.rtpDtmfSent, <String>['159#']);
         expect(h.server.dtmfInfos, isEmpty);
 
@@ -3585,6 +3870,49 @@ void main() {
         async.flushMicrotasks();
       });
     });
+
+    for (final answering in [false, true]) {
+      test(
+          'another switch while the first one ${answering ? 'waits for its answer' : 'looks for addresses'} '
+          'starts over with the addresses of the new network', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.flushMicrotasks();
+          final media = h.media.createdPeers.single;
+          final gate = Completer<void>();
+          if (answering) {
+            h.server.reInviteDelay = const Duration(milliseconds: 200);
+          } else {
+            media.reInviteGate = gate;
+          }
+          void switchTo(NetworkType type) {
+            h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
+            async.flushMicrotasks();
+          }
+
+          switchTo(NetworkType.mobile);
+          expect(media.reInviteOffers, hasLength(1));
+          switchTo(NetworkType.wifi);
+          gate.complete();
+          async.elapse(const Duration(seconds: 3));
+          expect(h.server.clientReInvites, hasLength(answering ? 2 : 1));
+          // The last offer made, and not the first
+          expect(media.reInviteOffers.length, greaterThan(1));
+          expect(h.server.clientReInvites.last.iceUfrag,
+              'ufrag${media.reInviteOffers.length + 1}');
+          expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
 
     test('brief offline recovers when network returns; prolonged offline ends as lostNetwork',
         () {

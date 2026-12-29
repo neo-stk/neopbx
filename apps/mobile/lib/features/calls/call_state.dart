@@ -195,6 +195,9 @@ enum CallNoticeKind {
   /// what it was before (#2324).
   actionNotSent,
 
+  /// The keypad entry was refused or its delivery could not be confirmed.
+  keyUnconfirmed,
+
   /// The message a caller was declined with did not go out.
   replyNotSent,
 

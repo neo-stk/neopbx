@@ -294,6 +294,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Disponible dès que l\'appel est décroché';
 
   @override
+  String get callKeyUnconfirmed => 'Votre saisie sur le clavier n’a peut-être pas été reçue.';
+
+  @override
   String callMicChanged(String name) {
     return 'Micro changé pour $name';
   }

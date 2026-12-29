@@ -7700,6 +7700,7 @@
       "key_off_reconnecting": "Funcționează din nou după ce apelul revine",
       "key_off_two_calls": "Funcționează cu un singur apel: unește sau încheie mai întâi celălalt",
       "key_off_until_answered": "Funcționează după ce apelul este preluat",
+      "key_unconfirmed": "Este posibil ca ce ai tastat să nu fi ajuns la destinatar.",
       "mic_changed": "Microfon schimbat la {name}",
       "mic_changed_unnamed": "Microfon schimbat la cel implicit al computerului",
       "mic_missing": "Microfonul este oprit: cealaltă parte nu te aude.",

@@ -81,6 +81,7 @@
   "callKeyOffReconnecting": "Dùng lại được khi cuộc gọi kết nối lại",
   "callKeyOffTwoCalls": "Dùng được khi chỉ có một cuộc gọi: hãy gộp hoặc kết thúc cuộc kia trước",
   "callKeyOffUntilAnswered": "Dùng được khi cuộc gọi được trả lời",
+  "callKeyUnconfirmed": "Đầu bên kia có thể chưa nhận được phím bạn bấm.",
   "callMicChanged": "Đã đổi micrô sang {name}",
   "callMicChangedUnnamed": "Đã đổi micrô sang mặc định của máy tính",
   "callMicMissing": "Micrô của bạn đang tắt: bên kia không nghe thấy bạn.",

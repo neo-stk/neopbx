@@ -1266,6 +1266,7 @@ class FakePeerConnection implements CallPeerConnection {
 
   List<RtcStatEntry> nextStats = const <RtcStatEntry>[];
   Completer<void>? answerGate;
+  Completer<void>? reInviteGate;
 
   @override
   PeerIceState get iceState => _iceState;
@@ -1282,6 +1283,12 @@ class FakePeerConnection implements CallPeerConnection {
 
   /// No network: an offer has no address.
   bool offline = false;
+
+  /// WebRTC makes no new offer.
+  bool refusesOffers = false;
+
+  /// The search for an address takes all its time.
+  bool slowGathering = false;
 
   String _made(String sdp) => offline
       ? sdp.replaceAll(RegExp('a=candidate:.*\r\n'), '')
@@ -1306,7 +1313,10 @@ class FakePeerConnection implements CallPeerConnection {
   }
 
   @override
-  Future<String> createOffer({bool iceRestart = false}) async {
+  Future<String> createOffer({
+    bool iceRestart = false,
+    Future<void>? until,
+  }) async {
     if (signalingState != 'stable' && signalingState != 'have-local-offer') {
       throw StateError('createOffer called in wrong state: $signalingState');
     }
@@ -1314,6 +1324,15 @@ class FakePeerConnection implements CallPeerConnection {
     _offered = SdpDirection.sendrecv;
     if (iceRestart) {
       _ufragCounter++;
+    }
+    if (iceRestart && refusesOffers) {
+      throw StateError('WebRTC refused');
+    }
+    if (slowGathering) {
+      await Future.any(<Future<void>>[
+        Future<void>.delayed(iceGatheringTimeout!),
+        ?until,
+      ]);
     }
     return _made(prioritizeAudioCodecs(buildTestSdp(iceUfrag: _ufragCounter)));
   }
@@ -1383,6 +1402,9 @@ class FakePeerConnection implements CallPeerConnection {
     }
     _offered = direction;
     reInviteOffers.add((direction: direction, iceRestart: iceRestart));
+    if (reInviteGate != null) {
+      await reInviteGate!.future;
+    }
     return _made(
       prioritizeAudioCodecs(
         buildTestSdp(direction: direction, iceUfrag: _ufragCounter),
@@ -1467,6 +1489,9 @@ class FakeMediaEngine implements MediaEngine {
   /// The next peer connections find no network.
   bool offline = false;
 
+  /// Their search for an address takes all its time.
+  bool slowGathering = false;
+
   final List<FakeLocalAudioTrack> openedTracks = <FakeLocalAudioTrack>[];
   final List<FakePeerConnection> createdPeers = <FakePeerConnection>[];
   int _trackCounter = 1;
@@ -1515,6 +1540,7 @@ class FakeMediaEngine implements MediaEngine {
       canSendRtpDtmf: canSendRtpDtmf,
     )
       ..answerGate = nextPeerAnswerGate
+      ..slowGathering = slowGathering
       ..offline = offline;
     nextPeerAnswerGate = null;
     createdPeers.add(pc);

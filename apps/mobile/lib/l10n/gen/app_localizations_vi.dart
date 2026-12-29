@@ -290,6 +290,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Dùng được khi cuộc gọi được trả lời';
 
   @override
+  String get callKeyUnconfirmed => 'Đầu bên kia có thể chưa nhận được phím bạn bấm.';
+
+  @override
   String callMicChanged(String name) {
     return 'Đã đổi micrô sang $name';
   }
