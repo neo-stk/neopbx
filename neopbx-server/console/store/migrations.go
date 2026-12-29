@@ -123,6 +123,24 @@ func (d *DB) Migrate(ctx context.Context) (MigrateResult, error) {
 	return d.migrate(ctx, all)
 }
 
+// MigrateTo brings a new database to the migration version and no further, for
+// the rows of a backup from then.
+func (d *DB) MigrateTo(ctx context.Context, version int) error {
+	all, err := Migrations(d.dialect)
+	if err != nil {
+		return err
+	}
+	if version < 1 || version > len(all) {
+		return fmt.Errorf("there is no migration %d", version)
+	}
+	for _, m := range all[:version] {
+		if err := d.apply(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (d *DB) migrate(ctx context.Context, all []Migration) (MigrateResult, error) {
 	unlock, err := d.lockMigrations(ctx)
 	if err != nil {

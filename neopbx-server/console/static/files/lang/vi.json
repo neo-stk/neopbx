@@ -262,7 +262,7 @@
     "avatar_type": "Hãy dùng ảnh JPEG, PNG, WebP hoặc GIF.",
     "backup_busy": "Đang có bản sao lưu hoặc khôi phục chạy. Hãy đợi cho đến khi kết thúc.",
     "backup_corrupt": "Tệp sao lưu bị hỏng. Hãy dùng bản sao khác.",
-    "backup_database_kind": "Cơ sở dữ liệu của bản sao lưu khác loại (SQLite hoặc PostgreSQL) với máy chủ này.",
+    "backup_database_kind": "Không thể chuyển cơ sở dữ liệu của bản sao lưu giữa SQLite và PostgreSQL mà không mất dữ liệu. Không có gì thay đổi.",
     "backup_exists": "Đã có một bản sao lưu khác trùng tên.",
     "backup_failed": "Sao lưu không thành công. Nhật ký máy chủ cho biết lý do.",
     "backup_leave_out": "Chỉ có thể bỏ qua các phần tùy chọn như bản ghi âm.",

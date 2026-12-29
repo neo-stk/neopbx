@@ -262,7 +262,7 @@
     "avatar_type": "Använd en bild i JPEG, PNG, WebP eller GIF.",
     "backup_busy": "En säkerhetskopiering eller återställning pågår. Vänta tills den är klar.",
     "backup_corrupt": "Säkerhetskopian är skadad. Använd en annan kopia.",
-    "backup_database_kind": "Databasen i säkerhetskopian är av en annan typ (SQLite eller PostgreSQL) än på den här servern.",
+    "backup_database_kind": "Databasen i säkerhetskopian kan inte flyttas mellan SQLite och PostgreSQL utan förlust. Inget har ändrats.",
     "backup_exists": "Det finns redan en annan säkerhetskopia med samma namn.",
     "backup_failed": "Säkerhetskopieringen misslyckades. Serverloggen visar varför.",
     "backup_leave_out": "Bara valfria delar som inspelningar kan utelämnas.",

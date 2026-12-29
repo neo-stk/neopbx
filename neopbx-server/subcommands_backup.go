@@ -303,6 +303,9 @@ func restoreAsIs(ctx context.Context, cfg *config.Config, file string, from back
 	}
 	fmt.Fprintf(stdout, "Restored %s from %s. Start the server: it updates the database, ends every session and writes Asterisk's configuration.\n",
 		res.Backup.ID, res.Backup.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
+	if from := res.Backup.MovedFrom; from != "" {
+		fmt.Fprintf(stdout, "The database moved over from %s.\n", map[string]string{"sqlite": "SQLite", "postgres": "PostgreSQL"}[from])
+	}
 	printLeftOut(stdout, res.Backup.SkippedPostgresLines, res.Backup.AdjustedPostgresSequences)
 	return exitOK
 }
@@ -484,6 +487,9 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "Restored %s from %s. Start the server: it updates the database, ends every session and writes Asterisk's configuration.\n",
 		res.Backup.ID, res.Backup.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
+	if from := res.Backup.MovedFrom; from != "" {
+		fmt.Fprintf(stdout, "The database moved over from %s.\n", map[string]string{"sqlite": "SQLite", "postgres": "PostgreSQL"}[from])
+	}
 	printLeftOut(stdout, res.Backup.SkippedPostgresLines, res.Backup.AdjustedPostgresSequences)
 	if _, err := os.Stat(cfg.DataDir + "/" + backup.RestoredEnvFile); err == nil {
 		fmt.Fprintf(stdout, "The backup's settings file is in %s/%s; compare it with this server's.\n", cfg.DataDir, backup.RestoredEnvFile)
@@ -693,6 +699,9 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	}
 	if skipped := res.Backup.SkippedPostgresLines; len(skipped) > 0 {
 		details["skipped_postgres_lines"] = skipped
+	}
+	if res.Backup.MovedFrom != "" {
+		details["moved_from"] = res.Backup.MovedFrom
 	}
 	if adjusted := res.Backup.AdjustedPostgresSequences; len(adjusted) > 0 {
 		details["adjusted_postgres_sequences"] = adjusted

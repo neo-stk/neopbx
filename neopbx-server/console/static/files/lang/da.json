@@ -262,7 +262,7 @@
     "avatar_type": "Brug et billede i JPEG, PNG, WebP eller GIF.",
     "backup_busy": "En sikkerhedskopiering eller gendannelse er i gang. Vent til den er færdig.",
     "backup_corrupt": "Sikkerhedskopifilen er beskadiget. Brug en anden kopi.",
-    "backup_database_kind": "Sikkerhedskopiens database er af en anden type (SQLite eller PostgreSQL) end denne servers.",
+    "backup_database_kind": "Sikkerhedskopiens database kan ikke flyttes mellem SQLite og PostgreSQL uden tab. Intet blev ændret.",
     "backup_exists": "Der findes allerede en anden sikkerhedskopi med samme navn.",
     "backup_failed": "Sikkerhedskopieringen lykkedes ikke. Serverloggen viser hvorfor.",
     "backup_leave_out": "Kun valgfrie dele som optagelser kan udelades.",

@@ -262,7 +262,7 @@
     "avatar_type": "Käytä JPEG-, PNG-, WebP- tai GIF-kuvaa.",
     "backup_busy": "Varmuuskopiointi tai palautus on käynnissä. Odota, kunnes se päättyy.",
     "backup_corrupt": "Varmuuskopiotiedosto on vioittunut. Käytä toista kopiota.",
-    "backup_database_kind": "Varmuuskopion tietokanta on eri tyyppiä (SQLite tai PostgreSQL) kuin tämän palvelimen.",
+    "backup_database_kind": "Varmuuskopion tietokantaa ei voi siirtää SQLiten ja PostgreSQL:n välillä menettämättä jotakin. Mitään ei muutettu.",
     "backup_exists": "Samanniminen varmuuskopio on jo olemassa.",
     "backup_failed": "Varmuuskopiointi ei onnistunut. Palvelimen loki kertoo syyn.",
     "backup_leave_out": "Vain valinnaisia osia, kuten tallenteita, voi jättää pois.",

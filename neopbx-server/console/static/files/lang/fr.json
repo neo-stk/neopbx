@@ -262,7 +262,7 @@
     "avatar_type": "Utilise une image JPEG, PNG, WebP ou GIF.",
     "backup_busy": "Une sauvegarde ou une restauration est déjà en cours. Attendez qu'elle se termine.",
     "backup_corrupt": "Le fichier de sauvegarde est endommagé. Utilisez une autre copie.",
-    "backup_database_kind": "La base de données de la sauvegarde est d'un autre type (SQLite ou PostgreSQL) que celle de ce serveur.",
+    "backup_database_kind": "La base de données de la sauvegarde ne peut pas passer entre SQLite et PostgreSQL sans perte. Rien n'a été modifié.",
     "backup_exists": "Une autre sauvegarde portant ce nom existe déjà.",
     "backup_failed": "La sauvegarde a échoué. Le journal du serveur indique pourquoi.",
     "backup_leave_out": "Seuls des éléments facultatifs comme les enregistrements peuvent être exclus.",

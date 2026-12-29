@@ -262,7 +262,7 @@
     "avatar_type": "Gebruik een JPEG-, PNG-, WebP- of GIF-afbeelding.",
     "backup_busy": "Er loopt al een back-up of herstel. Wacht tot die klaar is.",
     "backup_corrupt": "Het back-upbestand is beschadigd. Gebruik een andere kopie.",
-    "backup_database_kind": "De database in de back-up is van een ander type (SQLite of PostgreSQL) dan op deze server.",
+    "backup_database_kind": "De database in de back-up kan niet zonder verlies tussen SQLite en PostgreSQL worden overgezet. Er is niets gewijzigd.",
     "backup_exists": "Er bestaat al een andere back-up met dezelfde naam.",
     "backup_failed": "De back-up is mislukt. In het serverlog staat waarom.",
     "backup_leave_out": "Alleen optionele onderdelen zoals opnames kunnen worden weggelaten.",

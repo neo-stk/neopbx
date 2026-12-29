@@ -262,7 +262,7 @@
     "avatar_type": "JPEG, PNG, WebP vagy GIF képet használj.",
     "backup_busy": "Folyamatban van egy mentés vagy visszaállítás. Várd meg, amíg befejeződik.",
     "backup_corrupt": "A mentési fájl sérült. Használj másik másolatot.",
-    "backup_database_kind": "A mentés adatbázisa más típusú (SQLite vagy PostgreSQL), mint ennek a szervernek az adatbázisa.",
+    "backup_database_kind": "A mentés adatbázisa nem helyezhető át veszteség nélkül az SQLite és a PostgreSQL között. Semmi sem változott.",
     "backup_exists": "Már létezik másik mentés ezzel a névvel.",
     "backup_failed": "A biztonsági mentés nem sikerült. A szervernapló mutatja az okát.",
     "backup_leave_out": "Csak választható részek, például a felvételek hagyhatók ki.",

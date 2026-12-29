@@ -165,7 +165,8 @@ func (s *Service) openRemote(ctx context.Context, id int64) (target.Target, Targ
 
 // CheckRemote reads the start of a backup on a target as a restore from there
 // does, without fetching the file: the manifest, its signature and its
-// version, and with a passphrase whether that opens it.
+// version, and with a passphrase whether that opens it. For a standby, whose
+// database is of the active server's kind.
 func CheckRemote(ctx context.Context, env Env, tg target.Target, name string, passphrase *string) (*Manifest, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -173,7 +174,11 @@ func CheckRemote(ctx context.Context, env Env, tg target.Target, name string, pa
 	if err != nil {
 		return nil, err
 	}
-	return b.Manifest, checkVersion(env, b.Manifest)
+	err = checkVersion(env, b.Manifest)
+	if err == nil && !ownKind(env, b.Manifest) {
+		err = ErrDialect
+	}
+	return b.Manifest, err
 }
 
 // remoteHead reads and checks the manifest of a file on a target and says

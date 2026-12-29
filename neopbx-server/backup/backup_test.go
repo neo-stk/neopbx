@@ -529,10 +529,6 @@ func TestRestoreRefusesAWrongPassphraseADamagedFileAndANewerVersion(t *testing.T
 	if _, err := Stage(ctx, b.env, newerProduct, StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrNewer) {
 		t.Errorf("newer product: %v", err)
 	}
-	pg := rewriteManifest(t, info.Path, func(m *Manifest) { m.Database.Dialect = "postgres"; m.Database.File = postgresFile })
-	if _, err := Stage(ctx, b.env, pg, StageOptions{Passphrase: testPassphrase}); !errors.Is(err, ErrDialect) {
-		t.Errorf("other database kind: %v", err)
-	}
 	if got := b.config("timezone"); got != "UTC" {
 		t.Errorf("a refused restore changed the install: timezone %q", got)
 	}

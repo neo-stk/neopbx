@@ -81,8 +81,7 @@ reload all of it, `custom/` included.
 The rules:
 
 - A backup of a newer NeoPBX (product version or database schema) is refused. Update first.
-- The database kind must match: a SQLite backup restores into SQLite, a PostgreSQL backup into
-  PostgreSQL.
+- A SQLite backup restores into PostgreSQL and the other way round ([below](#between-sqlite-and-postgresql)).
 - A server that has accounts gets a safety backup first. On PostgreSQL this requires `pg_dump`.
   The safety backup includes keys only if you supply a passphrase for the restore.
 - Every session, app sign-in, open password link, app invitation and address change ends. The accounts,
@@ -201,7 +200,7 @@ backup restores after you upload it, with the old server's secret.
 A target is not trusted (`backup/remote.go`):
 
 - Only names of the backups' form are asked for, and the manifest must carry the same name.
-- Before the file is fetched, its start is checked: manifest, version, database kind, signature,
+- Before the file is fetched, its start is checked: manifest, version, signature,
   passphrase and free disk space. Nothing on the server has changed until then.
 - The fetch ends at the size the manifest names, at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, after two
   minutes without data, or when it stays below 128 KiB a second on the whole. The file goes under
@@ -501,6 +500,39 @@ lock table is full", the server runs on its data from before, and its log names 
 NeoPBX omits row values from its error messages. PostgreSQL can include them in its own error
 log, so restrict access to that log.
 
+### Between SQLite and PostgreSQL
+
+A server moves to the other kind of database by a restore, in the console or on the server
+(`backup/move.go`). To move a server where it is, with its data folder:
+
+1. Stop NeoPBX and make a backup with a passphrase: `neopbx-server backup --passphrase-file FILE`. Stopped, so that no
+   call or message comes after it.
+2. Set `NEOPBX_DATABASE_URL` in the settings file to an empty PostgreSQL database, or remove it for SQLite.
+3. `neopbx-server restore BACKUP --passphrase-file FILE`, then start NeoPBX.
+
+In the Docker install the manager's `backup` needs the running server, so make it when nobody calls. Then change `.env` and run
+the manager's `restore`, which stops the server, restores and starts it again.
+
+The old database stays as it was: `DATA_DIR/neopbx.db`, or the PostgreSQL database. Delete it once everything works. It
+holds the server's passwords and keys, and a start with the old setting runs on it.
+
+The move is part of the check, before anything of the install changes and before the safety backup. The tables come from
+NeoPBX's own migrations up to the backup's version, the rows from the backup:
+
+- Every value moves as it is: texts, numbers up to 64 bits, bytes, empty values. Times are kept to the microsecond, which is all
+  PostgreSQL has; NeoPBX writes milliseconds. New rows get numbers after the highest one ever given out.
+- For PostgreSQL the check loads the rows once into a schema of its own (`neopbx_move_<ID>`), in a transaction it takes
+  back. So PostgreSQL's own rules decide there, and not while the server is stopped. The account needs the right to
+  create schemas, as for every restore.
+- At the end the rows of every table are compared with the backup's: their number, and a checksum of all values.
+- What does not go into the other database as it is refuses the restore (`backup_database_kind`), and the error names the table
+  and the column. Two names that differ only in the case of a letter such as Ä are one: SQLite tells them apart and
+  PostgreSQL does not. Rename one on the old server and make a new backup. A table NeoPBX does not know refuses it too.
+
+The `backup.restored` audit entry has `moved_from`. A move takes room for a second copy of the database in `DATA_DIR/restore`,
+and longer than a restore into the same kind: two to three minutes more for 2.6 million rows (540 MB) on a busy machine. A
+standby server takes only backups of its own kind of database, as it has to be ready at once.
+
 ## API and command line
 
 | Route | Command | Permission |
@@ -557,7 +589,6 @@ image. Start the test server with `-c max_locks_per_transaction=1024`: one resto
 
 ## Not there yet
 
-- Restoring a SQLite backup into PostgreSQL or the other way round.
 - FTP and SMB targets; S3 uploads over 5 GB (multipart).
 - Restic: the targets give off-site copies; restic's own repository format is not carried over
   from NeoDesk.
