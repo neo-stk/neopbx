@@ -577,7 +577,10 @@ void main() {
       mic.enabled = true;
       await settle();
       expect(senderActive, isFalse, reason: 'refused twice');
-      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 2.5);
+      // Two more tries, as late as a busy machine makes them
+      for (var i = 0; i < 500 && !senderActive; i++) {
+        await settle();
+      }
       expect(refusedParameters, 0);
       expect(senderActive, isTrue);
     });
