@@ -11044,6 +11044,7 @@
         "reason": {
           "corrupt": "Nie udało się odczytać załącznika.",
           "dmarc_only": "Serwer poczty nie zgłosił wystarczająco dużo, aby potwierdzić, że e-mail jest od Ciebie.",
+          "failed": "Na serwerze wystąpił błąd i nie udało się zamienić wiadomości na faks. Wyślij ją ponownie.",
           "no_document": "E-mail nie zawiera nic do wysłania. Załącz PDF lub obraz.",
           "not_allowed": "Twoje konto nie może wysyłać faksów. Potrzebuje skrzynki faksowej i numeru wewnętrznego.",
           "number_missing": "E-mail nie mówi, na jaki numer ma iść faks.",

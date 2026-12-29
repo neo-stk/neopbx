@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "Não foi possível ler um anexo.",
           "dmarc_only": "O servidor de e-mail não informou o suficiente para comprovar que o e-mail é seu.",
+          "failed": "Houve uma falha no servidor e não foi possível transformar o e-mail em fax. Envie-o de novo.",
           "no_document": "O e-mail não tem nada para enviar. Anexe um PDF ou uma imagem.",
           "not_allowed": "Sua conta não pode enviar faxes. Ela precisa de uma caixa de fax e de um ramal.",
           "number_missing": "O e-mail não diz para qual número vai o fax.",

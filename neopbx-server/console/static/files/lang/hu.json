@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "Egy mellékletet nem sikerült beolvasni.",
           "dmarc_only": "A levelezőszerver nem jelentett eleget ahhoz, hogy igazolja, hogy a levél tőled jött.",
+          "failed": "Hiba történt a szerveren, ezért a levélből nem lett fax. Küldd el újra.",
           "no_document": "A levélben nincs mit elküldeni. Csatolj egy PDF-et vagy képet.",
           "not_allowed": "A fiókod nem küldhet faxot. Faxpostafiók és mellék kell hozzá.",
           "number_missing": "A levélből nem derül ki, melyik számra menjen a fax.",

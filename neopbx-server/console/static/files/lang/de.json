@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "Ein Anhang konnte nicht gelesen werden.",
           "dmarc_only": "Der Mailserver hat nicht genug gemeldet, um nachzuweisen, dass die Mail von dir ist.",
+          "failed": "Auf dem Server gab es einen Fehler, deshalb konnte aus der Mail kein Fax werden. Schick sie noch einmal.",
           "no_document": "Die Mail enthält nichts zum Senden. Häng ein PDF oder ein Bild an.",
           "not_allowed": "Dein Konto darf keine Faxe senden. Es braucht ein Faxpostfach und eine Nebenstelle.",
           "number_missing": "Die Mail sagt nicht, an welche Nummer das Fax geht.",

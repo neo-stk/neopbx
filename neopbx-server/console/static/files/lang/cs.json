@@ -11043,6 +11043,7 @@
         "reason": {
           "corrupt": "Přílohu se nepodařilo přečíst.",
           "dmarc_only": "Poštovní server nenahlásil dost na to, aby bylo prokázáno, že je e-mail od vás.",
+          "failed": "Na serveru nastala chyba a e-mail se nepodařilo převést na fax. Pošlete ho znovu.",
           "no_document": "E-mail neobsahuje nic k odeslání. Přiložte PDF nebo obrázek.",
           "not_allowed": "Váš účet nesmí odesílat faxy. Potřebuje faxovou schránku a linku.",
           "number_missing": "E-mail neuvádí, na jaké číslo má fax jít.",

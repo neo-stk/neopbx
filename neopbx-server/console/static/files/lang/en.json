@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "An attachment could not be read.",
           "dmarc_only": "The mail server did not report enough to prove that the mail is yours.",
+          "failed": "The server had a fault and could not make a fax of the mail. Send it again.",
           "no_document": "The mail has nothing to send. Attach a PDF or an image.",
           "not_allowed": "Your account may not send faxes. It needs a fax box and an extension.",
           "number_missing": "The mail does not say which number the fax goes to.",

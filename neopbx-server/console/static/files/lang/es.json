@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "No se pudo leer un adjunto.",
           "dmarc_only": "El servidor de correo no informó lo suficiente para probar que el correo es tuyo.",
+          "failed": "Hubo un fallo en el servidor y no se pudo convertir el correo en un fax. Envíalo de nuevo.",
           "no_document": "El correo no tiene nada que enviar. Adjunta un PDF o una imagen.",
           "not_allowed": "Tu cuenta no puede enviar faxes. Necesita un buzón de fax y una extensión.",
           "number_missing": "El correo no dice a qué número va el fax.",

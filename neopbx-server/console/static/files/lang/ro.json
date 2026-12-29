@@ -11043,6 +11043,7 @@
         "reason": {
           "corrupt": "Un atașament nu a putut fi citit.",
           "dmarc_only": "Serverul de e-mail nu a raportat destul pentru a dovedi că e-mailul este al tău.",
+          "failed": "Serverul a avut o problemă și nu a putut transforma e-mailul în fax. Trimite-l din nou.",
           "no_document": "E-mailul nu are nimic de trimis. Atașează un PDF sau o imagine.",
           "not_allowed": "Contul tău nu poate trimite faxuri. Are nevoie de o căsuță de fax și de un interior.",
           "number_missing": "E-mailul nu spune la ce număr merge faxul.",

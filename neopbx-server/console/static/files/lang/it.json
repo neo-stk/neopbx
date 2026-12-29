@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "Non è stato possibile leggere un allegato.",
           "dmarc_only": "Il server di posta non ha riportato abbastanza per dimostrare che la mail è tua.",
+          "failed": "Il server ha avuto un problema e non ha potuto trasformare la mail in un fax. Inviala di nuovo.",
           "no_document": "La mail non ha nulla da inviare. Allega un PDF o un'immagine.",
           "not_allowed": "Il tuo account non può inviare fax. Gli servono una casella fax e un interno.",
           "number_missing": "La mail non dice a quale numero va il fax.",

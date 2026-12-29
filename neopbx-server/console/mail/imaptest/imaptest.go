@@ -116,6 +116,15 @@ func (s *Server) MarkDeleted(uid uint32) {
 	}
 }
 
+// See marks every mail read, as if a person had looked at them.
+func (s *Server) See() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.mails {
+		m.Seen = true
+	}
+}
+
 // Unsee takes \Seen off every mail, as if another program had.
 func (s *Server) Unsee() {
 	s.mu.Lock()

@@ -11042,6 +11042,7 @@
         "reason": {
           "corrupt": "Liitettä ei voitu lukea.",
           "dmarc_only": "Sähköpostipalvelin ei ilmoittanut tarpeeksi todistaakseen, että viesti on sinulta.",
+          "failed": "Palvelimessa oli vika, eikä sähköpostista voitu tehdä faksia. Lähetä se uudelleen.",
           "no_document": "Sähköpostissa ei ole mitään lähetettävää. Liitä PDF tai kuva.",
           "not_allowed": "Tilisi ei saa lähettää fakseja. Se tarvitsee faksilaatikon ja alanumeron.",
           "number_missing": "Sähköpostista ei käy ilmi, mihin numeroon faksi lähtee.",
