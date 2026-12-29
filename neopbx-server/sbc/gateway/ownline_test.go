@@ -380,6 +380,21 @@ func TestTheGatewayTestsNoEmergencyNumber(t *testing.T) {
 	}
 }
 
+// The server says how the site dials its emergency numbers. A number that is none in
+// any country does not go over the line, whatever the server calls it.
+func TestOnlyEmergencyNumbersGoOverTheLine(t *testing.T) {
+	d := newLineDevice(t)
+	o := d.line(t)
+	line := *o.line
+	line.Forms = map[string]string{"112": "112", "0112": "112", "911": "911", "110": "03023125010", "115": "+4930231250"}
+	o.apply(t.Context(), &line)
+	for dialled, want := range map[string]string{"112": "112", "0112": "112", "911": "911", "110": "", "115": "", "03023125010": ""} {
+		if got := o.reads(dialled); got != want {
+			t.Errorf("%s goes out as %q, want %q", dialled, got, want)
+		}
+	}
+}
+
 // A phone from outside the gateway's networks gets neither the line nor an answer to
 // its REGISTER, though it dials an emergency number while the server is away.
 func TestAPhoneFromOutsideGetsNothingOfTheLine(t *testing.T) {

@@ -180,6 +180,9 @@ type lineConn struct {
 	// forgets and forgot wait for the gateway to have dropped its line (takeLine).
 	forgets []byte
 	forgot  chan struct{}
+	// reports are the calls that wait to be written down, waits the same by ID.
+	reports chan sbc.LineCall
+	waits   map[string]bool
 }
 
 // TestsPerDay is how many test calls a site makes within 24 hours: they cost
@@ -419,7 +422,7 @@ func testNumber(n string) bool {
 }
 
 // fromLine takes what a gateway says about its line.
-func (sc *siteConn) fromLine(l sbc.Link, body []byte) {
+func (sc *siteConn) fromLine(body []byte) {
 	var m sbc.LineMessage
 	if json.Unmarshal(body, &m) != nil {
 		return
@@ -444,18 +447,107 @@ func (sc *siteConn) fromLine(l sbc.Link, body []byte) {
 		if sc.s.o.LineCalled == nil {
 			return
 		}
-		call := clean(*m.Call)
-		go func() {
-			// The gateway tells it again until the server says it is written down
-			if err := sc.s.o.LineCalled(sc.ctx, sc.id, call); err != nil {
-				if sc.ctx.Err() == nil {
-					log.Printf("ERROR: sites: write down an emergency call over the line of %q: %v", sc.name, err)
-				}
-				return
-			}
-			_ = l.WriteFrame(jsonFrame(sbc.FrameLine, sbc.LineMessage{Noted: call.ID}))
-		}()
+		sc.report(clean(*m.Call))
 	}
+}
+
+const (
+	// reportsAtOnce is how many calls over its line a site's gateway may tell at
+	// once, more than twice what it keeps while the server is away. Further ones are
+	// written down one every reportEvery. None is dropped for that.
+	reportsAtOnce = 500
+	reportEvery   = 10 * time.Second
+	// reportsWait is how many wait for their turn here. The gateway keeps each until
+	// it is written down, and tells it again over its next tunnel.
+	reportsWait = 1000
+)
+
+// reportShare is what a site may still tell at once, as of a time.
+type reportShare struct {
+	left int
+	at   time.Time
+}
+
+// report has a call written down in its turn. One that waits already is not taken
+// twice, as when the gateway tells it again over a new tunnel.
+func (sc *siteConn) report(call sbc.LineCall) {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	n := &sc.line
+	if n.reports == nil {
+		n.reports, n.waits = make(chan sbc.LineCall, reportsWait), map[string]bool{}
+		go sc.writeReports(n.reports)
+	}
+	if n.waits[call.ID] {
+		return
+	}
+	select {
+	case n.reports <- call:
+		n.waits[call.ID] = true
+	default:
+	}
+}
+
+// writeReports writes the calls a gateway tells down, one after the other.
+func (sc *siteConn) writeReports(in <-chan sbc.LineCall) {
+	var warned time.Time
+	for {
+		var call sbc.LineCall
+		select {
+		case <-sc.ctx.Done():
+			return
+		case call = <-in:
+		}
+		for wait := sc.s.reportWait(sc.id, time.Now()); wait > 0; wait = sc.s.reportWait(sc.id, time.Now()) {
+			if time.Since(warned) > time.Hour {
+				warned = time.Now()
+				log.Printf("WARN: sites: the gateway of %q told of more than %d emergency calls at once; further ones are written down one every %s", sc.name, reportsAtOnce, reportEvery)
+			}
+			select {
+			case <-sc.ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+		}
+		err := sc.s.o.LineCalled(sc.ctx, sc.id, call)
+		sc.mu.Lock()
+		delete(sc.line.waits, call.ID)
+		l := sc.link
+		sc.mu.Unlock()
+		switch {
+		case err == nil && l != nil:
+			_ = l.WriteFrame(jsonFrame(sbc.FrameLine, sbc.LineMessage{Noted: call.ID}))
+		case err != nil && sc.ctx.Err() == nil:
+			// The gateway tells it again until the server says it is written down
+			log.Printf("ERROR: sites: write down an emergency call over the line of %q: %v", sc.name, err)
+		}
+	}
+}
+
+// reportWait is how long a site's next report waits, 0 for not at all, which takes
+// one of its share.
+func (s *Service) reportWait(id int64, now time.Time) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.reports == nil {
+		s.reports = map[int64]*reportShare{}
+	}
+	r := s.reports[id]
+	if r == nil {
+		r = &reportShare{left: reportsAtOnce, at: now}
+		s.reports[id] = r
+	}
+	if n := int(now.Sub(r.at) / reportEvery); n > 0 {
+		r.left, r.at = min(r.left+n, reportsAtOnce), r.at.Add(time.Duration(n)*reportEvery)
+	}
+	if r.left == 0 {
+		return r.at.Add(reportEvery).Sub(now)
+	}
+	if r.left == reportsAtOnce {
+		r.at = now // nothing to win back until now
+	}
+	r.left--
+	return 0
 }
 
 // clean cuts what a gateway says about a call to what such a call can have.

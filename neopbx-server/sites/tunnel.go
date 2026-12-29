@@ -75,6 +75,7 @@ type Service struct {
 	quicPort int
 	stopped  bool
 	tests    map[int64]*LineTest // the last test call of each site
+	reports  map[int64]*reportShare
 	ports    *ports
 
 	amu      sync.Mutex
@@ -769,7 +770,7 @@ func (sc *siteConn) frameLoop(l sbc.Link) {
 			}
 			sc.fromGateway(l, id, msg)
 		case sbc.FrameLine:
-			sc.fromLine(l, f.Body)
+			sc.fromLine(f.Body)
 		case sbc.FramePing:
 			_ = l.WriteFrame(sbc.Frame{Type: sbc.FramePong, Body: f.Body})
 		case sbc.FramePong:

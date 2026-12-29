@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -758,6 +759,64 @@ func TestALineThatOnlyTriesLeavesTheCallToAServerThatIsBack(t *testing.T) {
 // hangUpWait is longer than the gateway asks a device to end a call it does not
 // answer about.
 const hangUpWait = 9 * time.Second
+
+// A gateway may tell of far more calls at once than it can keep, and each is written
+// down once. Whatever comes on top waits for its turn, and none is dropped.
+func TestAGatewaysReportsHaveALimit(t *testing.T) {
+	var mu sync.Mutex
+	written := map[string]int{}
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(written) }
+	s := &Service{o: Options{LineCalled: func(_ context.Context, _ int64, c sbc.LineCall) error {
+		mu.Lock()
+		defer mu.Unlock()
+		written[c.ID]++
+		return nil
+	}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sc := &siteConn{s: s, id: 1, name: "Hamburg office", ctx: ctx}
+	tell := func(id string) {
+		b, err := json.Marshal(sbc.LineMessage{Call: &sbc.LineCall{ID: id, Number: "112"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc.fromLine(b)
+	}
+	const more = 3
+	for i := range reportsAtOnce + more {
+		tell(fmt.Sprintf("%04x", i))
+	}
+	waitFor(t, "the first ones are written down", func() bool { return count() == reportsAtOnce })
+	tell(fmt.Sprintf("%04x", reportsAtOnce+more-1)) // over a new tunnel, while it waits
+	time.Sleep(100 * time.Millisecond)
+	if n := count(); n != reportsAtOnce {
+		t.Fatalf("%d calls are written down at once, want %d", n, reportsAtOnce)
+	}
+	sc.mu.Lock()
+	waits := len(sc.line.waits)
+	sc.mu.Unlock()
+	if waits != more {
+		t.Errorf("%d calls wait for their turn, want %d", waits, more)
+	}
+	// Another site has its own share, and time gives the first one more
+	now := time.Now()
+	if s.reportWait(2, now) != 0 {
+		t.Error("another site waits too")
+	}
+	if w := s.reportWait(1, now); w <= 0 || w > reportEvery {
+		t.Errorf("the next one waits %s", w)
+	}
+	for i := range more {
+		if w := s.reportWait(1, now.Add(more*reportEvery)); w != 0 {
+			t.Errorf("number %d still waits %s after %s", i+1, w, more*reportEvery)
+		}
+	}
+	for id, n := range written {
+		if n != 1 {
+			t.Errorf("call %s is written down %d times", id, n)
+		}
+	}
+}
 
 // A gateway says about a call what such a call can have, whatever it sends.
 func TestAGatewaysReportIsCut(t *testing.T) {
