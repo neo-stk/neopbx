@@ -387,6 +387,53 @@ func TestEndingTheCallsEndsARingingOne(t *testing.T) {
 	w.assertClean()
 }
 
+// A ringing call whose end is being told, by an admin or because its message
+// did not go out, ends: it neither enters the channel when the bot's
+// connection for the sound comes up meanwhile, nor goes on when that fails.
+func TestARingingCallThatEndsStaysOutOfTheRoom(t *testing.T) {
+	end := func(w *discordWorld) error { return w.eng.DiscordEnd(context.Background(), "dc1") }
+	unwritten := func(w *discordWorld) error { return w.eng.DiscordUnwritten(context.Background(), "c1", 1) }
+	for name, tc := range map[string]struct {
+		ways  []DiscordEnd
+		end   func(*discordWorld) error
+		fails bool
+	}{
+		"an admin ends it, the bot comes":       {[]DiscordEnd{DiscordUnavailable}, end, false},
+		"an admin ends it, the bot cannot join": {[]DiscordEnd{DiscordUnavailable}, end, true},
+		"no message, the bot comes":             {nil, unwritten, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, h, went := ringingWorld(t, tc.ways...)
+			ch := w.src.channels["dc1"]
+			ch.Sounds.Ring = DiscordSoundRing
+			w.src.channels["dc1"] = ch
+			if tc.fails {
+				w.peer.gate, w.peer.fail = make(chan struct{}), errBusyHere
+			} else {
+				w.ast.SetExternalEnterDelay(1500 * time.Millisecond)
+			}
+			w.a1.Dial("859")
+			w.until("the bot to be on its way", func() bool {
+				w.peer.mu.Lock()
+				defer w.peer.mu.Unlock()
+				return w.peer.opens == 1 && (tc.fails || w.media() != "")
+			})
+			if err := tc.end(w); err != nil {
+				t.Fatal(err)
+			}
+			if tc.fails {
+				close(w.peer.gate)
+				waitTrue(t, "the failure to arrive", func() bool { return len(w.channels()) == 0 })
+			}
+			w.advance(3 * time.Second)
+			if !w.ended("c1")() || len(went) != 0 || !w.call("c1").AnsweredAt.IsZero() {
+				t.Fatalf("the caller was not disconnected unanswered: %s, went %d ways, hears %v", h.words(), len(went), w.a1.Audible())
+			}
+			w.assertClean()
+		})
+	}
+}
+
 // The bot gives way while only ringing calls want it in the channel, and
 // after the last caller left.
 func TestTheBotGivesWayWhenItIsThereForASound(t *testing.T) {

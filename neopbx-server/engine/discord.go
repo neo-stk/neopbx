@@ -700,6 +700,7 @@ func (a *discordApp) refuse(c *Call, key string) {
 		return
 	}
 	a.result = string(end)
+	a.stopWaiting(c)
 	a.step, a.greeting = "closing", false
 	a.tellOver(c, discordReason(key))
 	if key == "discord.no_message" {
@@ -1210,8 +1211,17 @@ func (a *discordApp) unanswered(c *Call, end DiscordEnd) {
 	a.closing(c, "discord.unavailable")
 }
 
+// stopWaiting takes a caller who is not in the room yet off its list: whose
+// call is ending does not enter once the room opens, nor go on when it fails.
+func (a *discordApp) stopWaiting(c *Call) {
+	if a.step != "joined" {
+		a.dropFromRoom(c)
+	}
+}
+
 // closing tells a caller in the room why the call ends, then ends it.
 func (a *discordApp) closing(c *Call, key string, more ...string) {
+	a.stopWaiting(c)
 	a.step, a.greeting = "closing", false
 	a.tellOver(c, discordReason(key))
 	a.stopSaying(c)
@@ -1566,7 +1576,7 @@ func (e *Engine) discordMediaUp(r *discordRoom) {
 		// The others stay on the list: one who cannot join does not close
 		// the room under them
 		r.waiting = slices.DeleteFunc(r.waiting, func(x *discordApp) bool { return x == a })
-		if !a.call.ended {
+		if !a.call.ended && a.step == "waiting" {
 			a.join(a.call, r)
 			if !a.call.ended && a.call.dirty {
 				a.call.save()
@@ -1593,7 +1603,7 @@ func (e *Engine) discordFailed(r *discordRoom, prompt string, err error) {
 	for _, a := range waiting {
 		a.room = nil
 		// A call that rings goes on ringing: the bot was there for the sound
-		if !a.call.ended && a.step != "ringing" {
+		if !a.call.ended && a.step == "waiting" {
 			a.refuse(a.call, prompt)
 			if !a.call.ended && a.call.dirty {
 				a.call.save()
@@ -1618,10 +1628,10 @@ func (e *Engine) discordLost(r *discordRoom, prompt string) {
 	callers := append(append([]*discordApp(nil), r.members...), r.waiting...)
 	var on []*discordApp
 	for _, a := range callers {
-		if a.call.ended || a.step == "ringing" {
-			continue
+		if a.call.ended || a.step == "ringing" || a.step == "closing" {
+			continue // rings on without the sound, or hears already why it ends
 		}
-		if a.step != "closing" && a.next(a.call, DiscordUnavailable, prompt) != nil {
+		if a.next(a.call, DiscordUnavailable, prompt) != nil {
 			// Out of the bridge before it goes, and on once the room is
 			// closed, so the same channel gives a room of its own
 			if err := a.call.LeaveBridge(a.call.caller); err != nil {
