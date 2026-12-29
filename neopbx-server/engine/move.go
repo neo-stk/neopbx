@@ -872,8 +872,8 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 					return !l.Gone && l.Device.ExtensionID == extensionID && c.onHold(l)
 				})
 			}
-			if _, called := e.emergencyDevices[oc.DeviceID]; oc.DeviceID != "" {
-				oc.Kept = c.rec.Emergency || called && c.MayBeCallBack()
+			if oc.DeviceID != "" {
+				oc.Kept = c.rec.Emergency || c.calledForHelp(oc.DeviceID) && c.MayBeCallBack()
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)

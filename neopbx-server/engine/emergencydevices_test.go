@@ -597,3 +597,54 @@ func TestTheCallBackSaysWhichExtensionItCameInFor(t *testing.T) {
 	h.carrierA.HangUp()
 	h.settle()
 }
+
+// The emergency service may call a device back for an hour after its call, also
+// while a colleague's later emergency call still has the department wait for
+// one. A call that began within the hour stays a call back as long as it lasts.
+func TestADeviceIsCalledBackWithinItsOwnHourAlone(t *testing.T) {
+	h := callBackHarness(t)
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	desk := h.device(h.alice, "a9", fake.Behaviour{})
+	ctx := t.Context()
+	callIn := func(mark string) {
+		t.Helper()
+		h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if got := h.a1.Variables()["PJSIP_HEADER(add,"+CallBackHeader+")"]; !h.a1.Ringing() || got != mark {
+			t.Fatalf("the phone that called rings %v, marked %q, want %q", h.a1.Ringing(), got, mark)
+		}
+		h.a1.Answer()
+		h.settle()
+	}
+	kept := func(want bool, when string) {
+		t.Helper()
+		own, err := h.eng.OwnCalls(ctx, Person{{ExtensionID: "alice"}})
+		if err != nil || len(own) != 1 || own[0].Kept != want {
+			t.Errorf("%s: %+v, %v, want kept %v", when, own, err, want)
+		}
+		devices, err := h.eng.EmergencyDevices(ctx)
+		if err != nil || devices["a1"].OnCall != want {
+			t.Errorf("%s: the device is on an emergency call %v, %v, want %v", when, devices["a1"].OnCall, err, want)
+		}
+		if n, err := h.eng.EndOtherCalls(ctx, "a1", nil); err != nil || (n == 0) != want {
+			t.Errorf("%s: ended %d calls, %v, want kept %v", when, n, err, want)
+		}
+		h.settle()
+	}
+	emergencyCall(t, h)
+	h.advance(50 * time.Minute)
+	callIn(CallBackStays)
+	h.b1.Dial("112")
+	h.advance(time.Minute)
+	h.b1.HangUp()
+	h.advance(15 * time.Minute)
+	kept(true, "the call back past the hour")
+	h.a1.HangUp()
+	h.carrierA.HangUp()
+	h.settle()
+	callIn("")
+	if got := desk.Variables()["PJSIP_HEADER(add,"+CallBackHeader+")"]; got != "" {
+		t.Errorf("another phone of hers is marked %q", got)
+	}
+	kept(false, "a call after her hour")
+}
