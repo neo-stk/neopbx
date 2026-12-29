@@ -1837,21 +1837,20 @@ func (c *Call) bridgeTwo(leg *Leg) error {
 // the call as failed.
 func (c *Call) notConnected(leg *Leg, err error) {
 	if u := c.unsure; u != nil && u.leg == leg && errors.Is(err, asterisk.ErrNotInApplication) && leg.bridge != c.bridge {
-		// The old hang-up is being carried out: the channel left the application
-		// and is gone in a moment
+		// The channel left the application and is gone in a moment, for the old
+		// hang-up or as the other side hung up
 		c.hangupBeside(leg, asterisk.CauseNormal, "")
-		if c.lineCut(leg, nil) {
-			return
-		}
+		c.app = &connecting{leg: leg}
+		u.gone(c)
+		return
 	}
 	if errors.Is(err, asterisk.ErrNotFound) && c.bridgeAlive {
 		for _, l := range []*Leg{c.caller, leg} {
 			if c.channelGone(l.Channel) {
-				if l == leg && c.unsure != nil {
-					l.apply(asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseNormal}, c.e.now())
-					if c.lineCut(l, nil) {
-						return
-					}
+				if u := c.unsure; l == leg && u != nil && u.leg == leg {
+					c.app = &connecting{leg: leg}
+					u.gone(c)
+					return
 				}
 				c.endAnswered(leg, l)
 				return

@@ -562,8 +562,9 @@ A hang-up Asterisk gave no answer to may still be carried out when it goes on, a
 stay, and nobody at the emergency service waits in silence. When the line then goes for the old hang-up, the
 call does not end but goes on as if the line had been hung up in time, with the next hop, and the caller hears
 the ringing tone again (`Call.lineCut`). The old hang-up shows as a soft `ChannelHangupRequest`, or as an end
-nobody told about, or, while the two are being connected, as a channel that has left the application; when the
-other side hangs up, the call ends. The engine asks for the channel every 3 seconds,
+nobody told about; when the other side hangs up, the call ends. A line that is found gone before its events are here
+has a second for them to say which it was (`whyWaits`, `unsureLine.gone`); without a word it counts as cut, and the
+caller waits that second for the next line. The engine asks for the channel every 3 seconds,
 beside the loop, until Asterisk has told for half a minute (`hangupReadFor`) that it is there. From then on the
 end of the line ends the call as always.
 
@@ -582,7 +583,8 @@ A call taken over from its marks because Asterisk did not tell its state counts 
 (`adoptedRing.untold`, #3334): for half a minute after Asterisk answers about the state again. When the line goes for
 that, or fails before it answers, the route is built anew from the number the caller dialled, and the lines in it are
 dialled from the start, the one that went last. A caller who did not dial the number themselves, as after a transfer,
-has no such route, and the call ends.
+has no such route, and the call ends. Only the server that sees the line go does so: the snapshot it writes says
+nothing of a hang-up, so after another restart a line that is gone ends the call.
 
 The lines and the caller of an emergency call that ends
 while it rings are hung up beside the loop as well, until Asterisk answers; the call counts as over at

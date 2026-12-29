@@ -150,6 +150,8 @@ type unsureLine struct {
 	// it stands still.
 	until time.Time
 	timer *timer // for the next question
+	// went: the line is gone, and its events are waited for.
+	went bool
 }
 
 // hangupReadFor is how long an Asterisk that answers may take to carry out a hang-up
@@ -160,6 +162,27 @@ const hangupReadFor = 30 * time.Second
 // hangupWatchFor is how long a line is watched at least once Asterisk answers: after a
 // restart that half minute may be over although nobody saw whether Asterisk did.
 const hangupWatchFor = 10 * time.Second
+
+// whyWaits is how long the events that say why a line is gone may be behind the answer
+// that it is. They decide as soon as they come; only when none does the caller waits
+// that long for the next line.
+const whyWaits = time.Second
+
+// gone has the call go on without the line, once its events had time to say that the
+// other side hung up: that ends the call.
+func (u *unsureLine) gone(c *Call) {
+	if u.went {
+		return
+	}
+	u.went = true
+	if u.timer != nil {
+		c.e.cancel(u.timer)
+	}
+	u.timer = c.e.after(whyWaits, func() {
+		u.timer = nil
+		c.e.dispatch(u.leg, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: u.leg.Channel}, Cause: asterisk.CauseNormal})
+	})
+}
 
 // connect connects the caller to the line that answered, at once also when a
 // hang-up of it is out: most such lines stay, and nobody at the emergency service
@@ -243,8 +266,8 @@ func (e *Engine) dialAgainAt(c *Call, place *adoptDial, leg *Leg) *OutboundDial 
 }
 
 // ask asks beside the loop, every recheckEvery, until Asterisk has answered at once
-// for hangupReadFor, and for hangupWatchFor to this server, and the channel is there: then the hang-up is lost, and an end of
-// the line ends the call as always.
+// for hangupReadFor, and for hangupWatchFor to this server, and the channel is there:
+// then the hang-up is lost, and an end of the line ends the call as always.
 func (u *unsureLine) ask(c *Call) {
 	if c.unsure != u {
 		return
@@ -259,16 +282,12 @@ func (u *unsureLine) ask(c *Call) {
 		quick = time.Since(began) <= readsOn
 		return err
 	}, func(err error) {
-		if c.unsure != u {
+		if c.unsure != u || u.went {
 			return
 		}
 		switch {
 		case errors.Is(err, asterisk.ErrNotFound):
-			// Why it went is in its events, which are here in a moment
-			u.timer = c.e.after(readsOn, func() {
-				u.timer = nil
-				c.e.dispatch(u.leg, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: u.leg.Channel}, Cause: asterisk.CauseNormal})
-			})
+			u.gone(c)
 			return
 		case err != nil || !quick || u.leg.hangupAt.After(c.e.now()):
 			// It stands still, or the clock of the server before was ahead

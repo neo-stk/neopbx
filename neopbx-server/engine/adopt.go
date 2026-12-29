@@ -487,7 +487,9 @@ func (c *Call) keepForAdoption() {
 	dial, _ := c.app.(*OutboundDial)
 	if dial != nil && dial.emergency && state == adoptRinging {
 		s.Dial = dial.place(c)
-	} else if u := c.unsure; u != nil && state == adoptTalking {
+	} else if u := c.unsure; u != nil && !u.untold && state == adoptTalking {
+		// Of an untold one nobody knows that a hang-up is out: only this server,
+		// which sees the line go, goes on without it
 		s.Dial = u.where(c)
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
