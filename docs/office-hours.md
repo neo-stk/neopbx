@@ -41,8 +41,9 @@ The code:
 6. otherwise `closed`.
 
 A date starts and ends at midnight in the schedule's zone, and times are read on the clock there, also
-on the days it changes. A yearly day or run comes back on the same month and day, also over New Year;
-29 February is 1 March in other years.
+on the days it changes. A yearly day or run comes back on the same month and day, also over New Year.
+In a year without 29 February, a day or run that starts on it starts on 1 March, and a run that ends on
+it ends on 28 February.
 
 The API adds when the state changes next (`until`) and to what (`next`), looking up to eight days
 ahead, and the name of the open day that decides today (`open_day`). The engine asks
