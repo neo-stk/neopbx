@@ -67,19 +67,35 @@
 		untrack(() => void load(status));
 	});
 
+	/** Many statuses change at once at the end of a day: they are asked for together */
+	let soon: ReturnType<typeof setTimeout> | undefined;
+	function loadSoon() {
+		soon ??= setTimeout(() => {
+			soon = undefined;
+			void load(filter);
+		}, 300);
+	}
+	$effect(() => () => clearTimeout(soon));
+
 	// A status someone sets shows at once, without asking the server again
 	$effect(() =>
 		onConsoleEvents((e) => {
 			if (e.type !== 'extension.status') return;
-			const st = e.status as { extension_id?: unknown; status?: unknown; message?: unknown } | undefined;
+			const st = e.status as
+				{ extension_id?: unknown; status?: unknown; message?: unknown; until?: unknown } | undefined;
 			if (typeof st?.extension_id !== 'string' || typeof st.status !== 'string') return;
 			if (!(STATUSES as readonly string[]).includes(st.status)) return;
+			// Someone who changes to the status shown is not among its rows yet, and an answer
+			// on its way may be from before the change
+			if (loading || (st.status === filter && !rows.some((r) => r.extension_id === st.extension_id)))
+				loadSoon();
 			rows = rows.map((r) =>
 				r.extension_id === st.extension_id
 					? {
 							...r,
 							status: st.status as StatusValue,
-							message: typeof st.message === 'string' ? st.message : r.message
+							message: typeof st.message === 'string' ? st.message : r.message,
+							until: typeof st.until === 'string' && st.until ? st.until : null
 						}
 					: r
 			);
