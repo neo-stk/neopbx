@@ -103,7 +103,10 @@
 #   mobile-telecom-ios      apps/mobile/packages/telecom,
 #                           not on a merge to main
 #   desktop-app             apps/mobile, @helper
-#   desktop-app-macos       @macos
+#   desktop-app-macos       @macos,
+#                           apps/mobile/lib/core/platform/network_route.dart,
+#                           apps/mobile/lib/core/platform/desktop_connectivity.dart,
+#                           apps/mobile/test/core/platform/desktop_connectivity_test.dart
 #   desktop-packages        apps/mobile/linux, apps/mobile/windows,
 #                           apps/mobile/tool/package_*,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
@@ -140,6 +143,7 @@
 #                           apps/mobile/lib/features/desktop,
 #                           apps/mobile/integration_test/desktop_smoke_test.dart,
 #                           apps/mobile/test/core/api/app_session_test.dart,
+#                           apps/mobile/test/core/platform/desktop_connectivity_test.dart,
 #                           apps/mobile/test/core/platform/windows_registry_test.dart,
 #                           apps/mobile/test/features/desktop/update*,
 #                           apps/mobile/test/features/desktop/windows*,
