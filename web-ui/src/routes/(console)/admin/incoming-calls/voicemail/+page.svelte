@@ -110,6 +110,12 @@
 		searchTimer = setTimeout(() => show({ q: value, page: null }), 250);
 		return () => clearTimeout(searchTimer);
 	});
+	$effect(() => {
+		const value = q;
+		untrack(() => {
+			if (value !== searchInput.trim()) searchInput = value;
+		});
+	});
 
 	function show(params: Record<string, string | null>) {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built once for the next address, never kept
