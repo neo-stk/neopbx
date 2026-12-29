@@ -2221,8 +2221,9 @@ class DialClipboardPlugin: NSObject, FlutterPlugin {
 /// several pages in one go. `isSupported` is false where the device has no
 /// camera for it (the simulator); the app then takes photos and crops them
 /// itself. `scan` answers the pages as JPEG files in the temporary folder,
-/// first page first, or an empty list when the person cancelled. The app
-/// turns them into black and white and deletes the files.
+/// first page first, an empty list when the person cancelled, or `scan_failed`
+/// when a page could not be kept. The app turns them into black and white and
+/// deletes the files.
 class FaxScannerPlugin: NSObject, FlutterPlugin, VNDocumentCameraViewControllerDelegate {
   private var pending: FlutterResult?
 
@@ -2273,13 +2274,18 @@ class FaxScannerPlugin: NSObject, FlutterPlugin, VNDocumentCameraViewControllerD
     for i in 0..<scan.pageCount {
       // The page as the camera straightened it; no location or other
       // metadata: the image is drawn again from its pixels.
-      guard let data = scan.imageOfPage(at: i).jpegData(compressionQuality: 0.9) else { continue }
       let url = dir.appendingPathComponent("\(UUID().uuidString).jpg")
       do {
+        guard let data = scan.imageOfPage(at: i).jpegData(compressionQuality: 0.9) else {
+          throw CocoaError(.fileWriteUnknown)
+        }
         try data.write(to: url, options: [.completeFileProtection])
         files.append(url.path)
       } catch {
-        continue
+        // Never a fax with a page missing: the whole scan fails, and the app says so
+        for file in files { try? FileManager.default.removeItem(atPath: file) }
+        finish(controller, FlutterError(code: "scan_failed", message: nil, details: nil))
+        return
       }
     }
     finish(controller, files)

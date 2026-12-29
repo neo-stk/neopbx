@@ -18,6 +18,7 @@ import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
@@ -919,6 +920,7 @@ class _FakePushApi implements PushServerApi {
 class _PushSecretStore extends MemorySecretStore {
   Set<String> locked = const {};
   bool writable = false;
+  bool refuseDeletes = false;
 
   bool _isLocked(String key) => locked.any((id) => key == PushService.stateKey(id));
 
@@ -928,6 +930,10 @@ class _PushSecretStore extends MemorySecretStore {
   @override
   Future<void> write(String key, String value) async =>
       _isLocked(key) && !writable ? throw StateError('locked') : super.write(key, value);
+
+  @override
+  Future<void> delete(String key) async =>
+      refuseDeletes ? throw StateError('unlock prompt dismissed') : super.delete(key);
 }
 
 class _FakePushAlerts implements PushAlertSink {
@@ -5065,6 +5071,24 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.phase, CallPhase.moved);
       expect(service.current?.movedTo, 'Desktop app');
+      service.mobileName = 'Mein Handy';
+      for (final to in [
+        {'to_device_id': 'dev-desk-2', 'to_mobile': false},
+        {'to_device_id': '', 'to_mobile': true},
+      ]) {
+        service.handleLiveMessage(
+          'fernhill',
+          LiveMessage('call.move', now, {
+            'type': 'call.move',
+            'move': {'call_id': 'srv-201', 'state': 'failed', 'reason': 'busy', 'take': false, ...to},
+          }),
+        );
+      }
+      await _pumpMicrotasks();
+      expect(notices.where((n) => n.kind == CallNoticeKind.moveBusy).map((n) => n.deviceName), [
+        'Desktop app',
+        'Mein Handy',
+      ]);
 
       // Move back to this phone -> POST /api/me/calls/srv-201/take -> auto-answers X-NeoPBX-Take INVITE!
       service.moveBack();
@@ -5184,6 +5208,7 @@ void main() {
       late _FakePushApi pushApi;
       late _FakePushAlerts alerts;
       late _PushSecretStore secrets;
+      late PhoneSystemsRepository repo;
       late List<(String, String)> recordedKeys;
       late PushService push;
 
@@ -5199,7 +5224,11 @@ void main() {
           calls: service,
           secrets: secrets,
           apiFor: (id) async => connected && signedIn.contains(id) ? pushApi : null,
-          recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
+          recordSecretKey: (id, key) async {
+            recordedKeys.add((id, key));
+            await repo.keepSecret(key);
+          },
+          deleteOwed: repo.deleteOwed,
           alerts: alerts,
           ringPoll: ringPoll,
           clock: clock,
@@ -5222,6 +5251,8 @@ void main() {
         pushApi = _FakePushApi();
         alerts = _FakePushAlerts();
         secrets = _PushSecretStore();
+        repo = PhoneSystemsRepository(preferences: MemoryPreferencesStore(), secrets: secrets);
+        addTearDown(repo.dispose);
         recordedKeys = [];
       });
 
@@ -5612,6 +5643,7 @@ void main() {
           secrets: secrets,
           apiFor: (id) async => pushApi,
           recordSecretKey: (id, key) async {},
+          deleteOwed: (key) async => false,
           alerts: alerts,
           preferences: prefs,
           clock: () => clock,
@@ -6077,6 +6109,26 @@ void main() {
         expect(pushApi.pendingReads.last.credential, pushApi.accountRegistered.single.deviceCredential);
         expect(alerts.voicemails, [('fernhill', 'vm-9')]);
       });
+
+      test(
+        'a sign-in without an extension keeps its push state when the delete of the one before comes late',
+        () async {
+          final old = jsonEncode({'device_id': '', 'credential': 'A' * 44, 'server_id': 'srv-fernhill'});
+          secrets.values['push.fernhill'] = old;
+          secrets.refuseDeletes = true;
+          expect(await repo.deleteSecret('fernhill', 'push.fernhill'), isFalse);
+          secrets.refuseDeletes = false;
+
+          callers['fernhill'] = _FakeApiCaller()
+            ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+          await sync([_system('fernhill')]);
+          await startPush();
+          await _pumpUntil(() => pushApi.accountRegistered.isNotEmpty);
+          await repo.retryDeletes();
+          expect(secrets.values['push.fernhill'], contains(pushApi.accountRegistered.single.deviceCredential));
+          expect(secrets.values['push.fernhill'], isNot(old));
+        },
+      );
 
       test(
         'a person who gets an extension moves the phone to the calling device when the app comes back (#1614)',

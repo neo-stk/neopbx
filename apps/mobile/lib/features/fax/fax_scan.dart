@@ -131,7 +131,7 @@ class CameraFaxScanner implements FaxScanner {
       try {
         photo = await _chat.takePhoto();
       } on PlatformException catch (e) {
-        if (out.isNotEmpty) break;
+        // Also after the first page: the pages so far are not the whole scan
         throw FaxScanException(_problemOf(e));
       }
       if (photo == null || !context.mounted) break;

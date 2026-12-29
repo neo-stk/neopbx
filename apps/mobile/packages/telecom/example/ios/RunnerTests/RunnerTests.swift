@@ -580,8 +580,14 @@ struct RunnerTests {
 
     h.provider.eventDelegate?.providerDidDeactivateAudioSession()
     #expect(h.manager.isAudioSessionActive == false)
-    #expect(h.audio.resetOverridesCount == 1)
     #expect(events.contains(.audioSessionStateChanged(active: false)))
+    // The call goes on, as on hold: its route stays chosen for the next activation (#797).
+    #expect(h.audio.resetOverridesCount == 0)
+    h.provider.eventDelegate?.providerDidActivateAudioSession()
+    #expect(h.audio.reapplyCount == 2)
+
+    try await h.manager.endCall(callId: "out-1", reason: .remoteEnded)
+    #expect(h.audio.resetOverridesCount == 1)
   }
 
   @Test func proximitySensorReportsChangesAndDisablesWhenLastCallEnds() async throws {

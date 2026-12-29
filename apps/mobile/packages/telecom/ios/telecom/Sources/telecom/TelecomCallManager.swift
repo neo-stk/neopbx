@@ -737,7 +737,7 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     callIdByUuid.removeAll()
     pushKeyToCallId.removeAll()
     recentlyHeldCallId = nil
-    proximityMonitor.isEnabled = false
+    cleanupAfterCallEnd()
     if isAudioSessionActive {
       isAudioSessionActive = false
       emit(.audioSessionStateChanged(active: false))
@@ -946,7 +946,11 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
       tonePlayer.stop()
       playingTone = nil
     }
-    audioSession.resetVoiceChatOverrides()
+    // A call that goes on (on hold, or beside another call) keeps the route the
+    // person chose for the next activation (#797).
+    if callsById.isEmpty {
+      audioSession.resetVoiceChatOverrides()
+    }
     emit(.audioSessionStateChanged(active: false))
   }
 

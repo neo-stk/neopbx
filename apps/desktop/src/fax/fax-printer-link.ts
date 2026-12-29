@@ -268,6 +268,12 @@ export class PrinterLink {
 		fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
 		const child = spawn(this.program, ['run', '--dir', this.dir, ...this.args], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 		this.child = child;
+		// A program that cannot run ends here, with no 'exit'
+		child.on('error', (err) => {
+			this.log('fax.program_failed', (err as NodeJS.ErrnoException).code);
+			if (child.pid === undefined && this.child === child) this.child = null;
+		});
+		child.stdin?.on('error', () => undefined);
 		child.stdin?.write(`${JSON.stringify({ secret: this.secret() })}\n`);
 		child.stderr?.on('data', (d: Buffer) => this.log('fax.program_says', d.toString('utf8').trim().slice(0, 2000)));
 		child.on('exit', (code) => {
@@ -296,6 +302,7 @@ export class PrinterLink {
 				}
 			});
 			child.on('exit', () => resolve(null));
+			child.on('error', () => resolve(null));
 		});
 		if (!hello) {
 			child.kill();

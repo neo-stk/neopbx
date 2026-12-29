@@ -1087,6 +1087,11 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failList;
   ApiException? failMessages;
   ApiException? failSend;
+  ApiException? failEdit;
+
+  /// What the next sends wait for, and a people search by its text.
+  Future<void>? holdSend;
+  final holdPeople = <String, Future<void>>{};
   ApiException? failUpload;
   Duration delay;
 
@@ -1454,6 +1459,7 @@ class FakeChatRepository implements ChatRepository {
     String? clientId,
   }) async {
     await _pause();
+    await holdSend;
     if (failSend != null) throw failSend!;
     final conv = await getConversation(id);
     final now = DateTime.now().toUtc();
@@ -1539,6 +1545,7 @@ class FakeChatRepository implements ChatRepository {
   @override
   Future<ChatMessage> editMessage(String messageId, String body) async {
     await _pause();
+    if (failEdit != null) throw failEdit!;
     for (final entry in _messages.entries) {
       final idx = entry.value.indexWhere((m) => m.id == messageId);
       if (idx < 0) continue;
@@ -1961,6 +1968,7 @@ class FakeChatRepository implements ChatRepository {
   Future<List<ChatPersonResult>> listPeople({String? search, int limit = 100}) async {
     await _pause();
     final q = (search ?? '').trim().toLowerCase();
+    await holdPeople[q];
     if (q.isEmpty) return List.unmodifiable(_people.take(limit));
     return List.unmodifiable(
       _people

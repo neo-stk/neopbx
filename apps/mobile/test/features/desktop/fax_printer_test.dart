@@ -1111,6 +1111,41 @@ void main() {
     expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
   }, variant: linux);
 
+  testWidgets('popup says too many pages for Add pages only when they are, not when the second print was cancelled', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final limits = Completer<FaxUploadLimits>();
+    await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      popup: popup,
+      extra: [faxLimitsProvider.overrideWith((ref) => limits.future)],
+    );
+    popup.mount(tester);
+    printer.printPage('invoice');
+    await _settle(tester);
+    printer.printPage('terms');
+    await _settle(tester);
+    await tester.tap(find.text('Add pages'));
+    await tester.pump();
+    printer.items.removeLast();
+    printer.changes.add(const PrinterEvent('printouts'));
+    await tester.pump(const Duration(milliseconds: 500));
+    limits.complete(const FaxUploadLimits(maxPages: 1));
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    expect(find.textContaining('at most 1 page'), findsNothing);
+    printer.printPage('letter');
+    await _settle(tester);
+    await tester.tap(find.text('Add pages'));
+    await _settle(tester);
+    expect(find.textContaining('at most 1 page'), findsOneWidget);
+    expect(printer.joined, isEmpty);
+  }, variant: linux);
+
   testWidgets('popup stays on the first print when the program accepts a second one', (tester) async {
     final printer = _Printer();
     final popup = _Popup();

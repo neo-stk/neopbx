@@ -14,8 +14,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+import org.json.JSONObject
 
 /**
  * The channel org.neopbx.app/chat_notifications: local notifications with
@@ -126,6 +130,13 @@ class ChatNotifications(context: Context) {
                     result.success(null)
                 }
 
+                "keptActions" -> result.success(keptActions(appContext))
+
+                "actionDone" -> {
+                    call.argument<String>("id")?.let { actionDone(appContext, it) }
+                    result.success(null)
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -156,6 +167,13 @@ class ChatNotifications(context: Context) {
         @Volatile
         private var activeChannel: MethodChannel? = null
         private val pendingActions = mutableListOf<Pair<String, Map<String, String>>>()
+
+        /** Replies and read marks from notifications, by id, until the app has dealt with them. */
+        private const val KEPT_ACTIONS = "chat_notification_actions"
+
+        /** The broadcasts of kept actions, held open so that Android leaves the process running. */
+        private val openBroadcasts = mutableMapOf<String, BroadcastReceiver.PendingResult>()
+        private const val BROADCAST_MS = 9_000L
 
         private fun notificationId(systemId: String, conversationId: String): Int =
             "$systemId:$conversationId".hashCode()
@@ -348,6 +366,9 @@ class ChatNotifications(context: Context) {
                     manager.cancel(active.tag, active.id)
                 }
             }
+            for (action in keptActions(context)) {
+                if (action["systemId"] == systemId) action["id"]?.let { actionDone(context, it) }
+            }
         }
 
         fun deliverOpen(systemId: String, conversationId: String) {
@@ -363,15 +384,30 @@ class ChatNotifications(context: Context) {
             putBoolean("android.support.action.showsUserInterface", false)
         }
 
-        fun deliverRead(systemId: String, conversationId: String) {
-            dispatch("onNotificationRead", mapOf("systemId" to systemId, "conversationId" to conversationId))
+        /**
+         * Keeps a reply or a read mark on the phone and has the app deal with it, also when it is
+         * closed: the engine starts without a screen and asks for what is kept.
+         */
+        fun keepAction(context: Context, broadcast: BroadcastReceiver.PendingResult, action: Map<String, String>) {
+            // By time first: they are handed over in the order of their ids
+            val id = "nr-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}"
+            context.getSharedPreferences(KEPT_ACTIONS, Context.MODE_PRIVATE)
+                .edit().putString(id, JSONObject(action).toString()).commit()
+            openBroadcasts[id] = broadcast
+            Handler(Looper.getMainLooper()).postDelayed({ openBroadcasts.remove(id)?.finish() }, BROADCAST_MS)
+            MainActivity.startEngineInBackground(context)
+            activeChannel?.invokeMethod("onActionKept", null)
         }
 
-        fun deliverReply(systemId: String, conversationId: String, replyText: String) {
-            dispatch(
-                "onNotificationReply",
-                mapOf("systemId" to systemId, "conversationId" to conversationId, "replyText" to replyText),
-            )
+        private fun keptActions(context: Context): List<Map<String, String>> =
+            context.getSharedPreferences(KEPT_ACTIONS, Context.MODE_PRIVATE).all.toSortedMap().map { (id, kept) ->
+                val action = JSONObject(kept as String)
+                action.keys().asSequence().associateWith { action.getString(it) } + ("id" to id)
+            }
+
+        private fun actionDone(context: Context, id: String) {
+            context.getSharedPreferences(KEPT_ACTIONS, Context.MODE_PRIVATE).edit().remove(id).apply()
+            openBroadcasts.remove(id)?.finish()
         }
 
         private fun dispatch(method: String, args: Map<String, String>) {
@@ -404,7 +440,15 @@ class ChatNotificationReplyReceiver : BroadcastReceiver() {
         val conversationId = intent.getStringExtra(ChatNotifications.EXTRA_CONVERSATION_ID) ?: return
         if (intent.action == ChatNotifications.ACTION_CHAT_READ) {
             ChatNotifications.cancelConversation(context, systemId, conversationId)
-            ChatNotifications.deliverRead(systemId, conversationId)
+            ChatNotifications.keepAction(
+                context,
+                goAsync(),
+                mapOf(
+                    "method" to "onNotificationRead",
+                    "systemId" to systemId,
+                    "conversationId" to conversationId,
+                ),
+            )
             return
         }
         if (intent.action != ChatNotifications.ACTION_CHAT_REPLY) return
@@ -412,6 +456,15 @@ class ChatNotificationReplyReceiver : BroadcastReceiver() {
         val replyText = results.getCharSequence(ChatNotifications.KEY_REPLY_TEXT)?.toString()?.trim() ?: return
         if (replyText.isEmpty()) return
         ChatNotifications.cancelConversation(context, systemId, conversationId)
-        ChatNotifications.deliverReply(systemId, conversationId, replyText)
+        ChatNotifications.keepAction(
+            context,
+            goAsync(),
+            mapOf(
+                "method" to "onNotificationReply",
+                "systemId" to systemId,
+                "conversationId" to conversationId,
+                "replyText" to replyText,
+            ),
+        )
     }
 }

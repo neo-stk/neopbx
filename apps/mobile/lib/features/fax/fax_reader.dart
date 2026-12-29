@@ -185,6 +185,15 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
     }
   }
 
+  Future<void> _markUnread(FaxItem f) async {
+    try {
+      await ref.read(faxControllerProvider.notifier).markUnread(f);
+      if (mounted && !widget.embedded) _back();
+    } on Object {
+      if (mounted) _notice(context.l10n.faxActionFailed);
+    }
+  }
+
   Future<void> _cancel(FaxItem f) async {
     final l10n = context.l10n;
     final name = faxPartyName(l10n, f);
@@ -624,10 +633,7 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
                 icon: NeoIcons.notifications,
                 label: l10n.faxMarkUnread,
                 opens: false,
-                onPressed: () => run(() {
-                  unawaited(ref.read(faxControllerProvider.notifier).markUnread(f));
-                  if (!widget.embedded) _back();
-                }),
+                onPressed: () => run(() => unawaited(_markUnread(f))),
               ),
             LineRow(
               key: const ValueKey('fax-more-delete'),

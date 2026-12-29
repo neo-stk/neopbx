@@ -595,6 +595,16 @@ class FakeNeoPbx {
     return session;
   }
 
+  /// Every access token of the app ends now: the next request has to refresh.
+  void endAppAccess() {
+    for (final session in _appSessions.values) {
+      session.accessExpiresAt = _clock().toUtc();
+    }
+  }
+
+  /// Every session of the app ends now, as when an admin signs them out.
+  void endAppSessions() => _appSessions.clear();
+
   static String _installBinding(String thumbprint, String name, String kind) => '$thumbprint|$kind|$name';
 
   FakeAccount? _whoCookie(HttpRequest r) => _sessions[_cookie(r, 'neopbx.sid')];

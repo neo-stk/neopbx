@@ -230,8 +230,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
 
   Future<void> _submit() async {
     final text = _inputCtrl.text;
-    await ref.read(chatThreadProvider(widget.conversationId).notifier).submitText(text);
-    _inputCtrl.clear();
+    final id = widget.conversationId;
+    final done = await ref.read(chatThreadProvider(id).notifier).submitText(text);
+    if (done && mounted && widget.conversationId == id) _inputCtrl.clear();
   }
 
   @override
@@ -385,7 +386,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(NeoSpace.s4, NeoSpace.s2, NeoSpace.s4, 0),
               child: _InlineBanner(
-                text: _bannerNotice ?? thread.actionError!,
+                text: _bannerNotice ?? (thread.actionError!.isEmpty ? l10n.chatActionFailed : thread.actionError!),
                 isError: _bannerNotice != null ? _bannerIsError : true,
                 onOpenSettings: _bannerNotice != null && _bannerCameraOff
                     ? () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings())

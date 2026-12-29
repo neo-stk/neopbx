@@ -422,6 +422,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// Latest call on another device, or null.
   ElsewhereCall? get elsewhereCall => _elsewhereCall;
 
+  /// What the person's mobile is called in the app's language, for a call that
+  /// moves there; the app's screen sets it.
+  String mobileName = '';
+
   /// Stream of transient notices (emergency handoff, errors, move outcomes).
   Stream<CallNotice> get notices => _notices.stream;
 
@@ -3578,7 +3582,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
     final isMobile = targetId == 'mobile';
     final deviceLabel = isMobile
-        ? 'Mobile'
+        ? mobileName
         : (slot.devices.where((d) => d.id == targetId).firstOrNull?.name ?? targetId);
 
     try {
@@ -4033,7 +4037,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (move == null) return;
     final state = move['state'] as String? ?? '';
     final reason = move['reason'] as String? ?? '';
-    final deviceName = move['target_name'] as String? ?? move['device_name'] as String? ?? '';
+    final toDevice = move['to_device_id'];
+    final deviceName = move['to_mobile'] == true
+        ? mobileName
+        : (_slots[systemId]?.devices.where((d) => d.id == toDevice).firstOrNull?.name ?? '');
     if (state == 'failed') {
       for (final meta in _callMeta.values) {
         if (meta.systemId == systemId) {
@@ -4050,8 +4057,6 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _ => CallNoticeKind.moveFailed,
       };
       _emitNotice(CallNotice(kind: kind, deviceName: deviceName));
-    } else if (state == 'completed') {
-      _emitNotice(CallNotice(kind: CallNoticeKind.moveDone, deviceName: deviceName));
     }
     unawaited(_refreshSlotOwnState(systemId));
   }

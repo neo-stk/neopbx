@@ -71,6 +71,19 @@ describe('ChatState', () => {
 		await vi.waitFor(() => expect(s.conversations.find((c) => c.id === '7')?.unread_count).toBe(0));
 	});
 
+	test('after a lost socket every message missed is read, also more than one answer holds', async () => {
+		const s = state();
+		await s.loadList('failed');
+		await s.select('7', 'failed');
+		const all = Array.from({ length: 401 }, (_, i) => msg(String(12 + i)));
+		api.listMessages.mockImplementation(async (_: string, q: { after_id?: string; limit: number }) =>
+			page(all.filter((m) => Number(m.id) > Number(q.after_id)).slice(0, q.limit))
+		);
+		s.onEvent({ type: 'resync' });
+		await vi.waitFor(() => expect(s.messages.at(-1)?.id).toBe('412'));
+		expect(s.messages).toHaveLength(403);
+	});
+
 	test('nothing is marked read while the tab is hidden', async () => {
 		looking = false;
 		const s = state();

@@ -79,19 +79,24 @@
 			found = [];
 			return;
 		}
+		// An answer to what was typed before counts no more
+		let current = true;
 		const id = setTimeout(
 			() =>
 				void untrack(async () => {
 					try {
 						const page = await listPeople(q);
-						found = page.items.filter((p) => !members.some((m) => m.id === p.id));
+						if (current) found = page.items.filter((p) => !members.some((m) => m.id === p.id));
 					} catch {
-						found = [];
+						if (current) found = [];
 					}
 				}),
 			250
 		);
-		return () => clearTimeout(id);
+		return () => {
+			current = false;
+			clearTimeout(id);
+		};
 	});
 
 	async function act(run: () => Promise<ChatMember[] | undefined>, done: string) {

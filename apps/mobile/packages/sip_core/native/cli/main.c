@@ -101,16 +101,19 @@ static void jesc(char *out, size_t sz, const char *s)
 
 static void print_event(const sipcore_event *e)
 {
-	static char text[9000], peer[600], name[300], line[11000];
+	static char text[9000], peer[600], name[300], line[12000];
+	static char account[2 * sizeof(e->account)], call[2 * sizeof(e->call)];
 
 	jesc(text, sizeof(text), e->text);
 	jesc(peer, sizeof(peer), e->peer_uri);
 	jesc(name, sizeof(name), e->peer_name);
+	jesc(account, sizeof(account), e->account);
+	jesc(call, sizeof(call), e->call);
 	snprintf(line, sizeof(line),
 		 "{\"type\":\"%s\",\"account\":\"%s\",\"call\":\"%s\","
 		 "\"status\":%d,\"direction\":%d,\"value\":%d,\"value2\":%d,"
 		 "\"peer\":\"%s\",\"peer_name\":\"%s\",\"text\":\"%s\"}\n",
-		 type_name(e->type), e->account, e->call, e->status,
+		 type_name(e->type), account, call, e->status,
 		 e->direction, e->value, e->value2, peer, name, text);
 	fputs(line, stdout);
 	fflush(stdout);
@@ -250,9 +253,10 @@ static void run_line(char *line)
 	else if (!strcmp(cmd, "register"))
 		err = sipcore_account_register(a1, on(a2));
 	else if (!strcmp(cmd, "dial")) {
-		char call[SIPCORE_HANDLE] = "";
+		char call[SIPCORE_HANDLE] = "", handle[2 * SIPCORE_HANDLE];
 		err = sipcore_call_dial(a1, a2, call, sizeof(call));
-		snprintf(extra, sizeof(extra), "\"call\":\"%s\"", call);
+		jesc(handle, sizeof(handle), call);
+		snprintf(extra, sizeof(extra), "\"call\":\"%s\"", handle);
 	}
 	else if (!strcmp(cmd, "answer"))
 		err = sipcore_call_answer(a1);
@@ -287,6 +291,8 @@ static void run_line(char *line)
 					      "{\"type\":\"calls\",\"calls\":[");
 			for (i = 0; i < k && i < 16; i++) {
 				const sipcore_call_info *c = &info[i];
+				char handle[2 * SIPCORE_HANDLE];
+				jesc(handle, sizeof(handle), c->call);
 				m += (size_t)snprintf(list + m,
 					sizeof(list) - m,
 					"%s{\"call\":\"%s\",\"account\":\"%s\","
@@ -294,7 +300,7 @@ static void run_line(char *line)
 					"\"onhold\":%s,\"muted\":%s,"
 					"\"secure\":%s,\"codec\":\"%s\","
 					"\"srate\":%d}", i ? "," : "",
-					c->call, c->account, c->state,
+					handle, c->account, c->state,
 					c->direction,
 					c->on_hold ? "true" : "false",
 					c->muted ? "true" : "false",

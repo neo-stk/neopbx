@@ -95,18 +95,19 @@ class ChatOpenConversationNotifier extends Notifier<(String, String)?> {
 /// Localized labels used for OS notifications (updated from the active locale).
 @immutable
 class ChatNotificationStrings {
-  const ChatNotificationStrings({
-    this.replyLabel = 'Reply',
-    this.replyHint = 'Write a reply',
-    this.channelName = 'Chat messages',
-    this.newMessageFallback = 'New message',
-    this.readLabel = 'Mark as read',
-  });
+  ChatNotificationStrings(AppLocalizations l10n)
+    : replyLabel = l10n.chatNotificationReply,
+      replyHint = l10n.chatNotificationReplyHint,
+      channelName = l10n.chatNotificationChannel,
+      newMessageFallback = l10n.chatNewMessage,
+      sendFailed = l10n.chatSendFailed,
+      readLabel = l10n.chatNotificationMarkRead;
 
   final String replyLabel;
   final String replyHint;
   final String channelName;
   final String newMessageFallback;
+  final String sendFailed;
   final String readLabel;
 }
 
@@ -130,14 +131,7 @@ ChatNotificationStrings _resolveNotificationStringsForLocale(Locale? chosen) {
       }).firstOrNull ??
       AppLocalizations.supportedLocales.where((l) => l.languageCode == candidate.languageCode).firstOrNull ??
       const Locale('en');
-  final l10n = lookupAppLocalizations(matched);
-  return ChatNotificationStrings(
-    replyLabel: l10n.chatNotificationReply,
-    replyHint: l10n.chatNotificationReplyHint,
-    channelName: l10n.chatNotificationChannel,
-    newMessageFallback: l10n.chatNewMessage,
-    readLabel: l10n.chatNotificationMarkRead,
-  );
+  return ChatNotificationStrings(lookupAppLocalizations(matched));
 }
 
 class ChatNotificationStringsNotifier extends Notifier<ChatNotificationStrings> {
@@ -152,6 +146,7 @@ class ChatNotificationStringsNotifier extends Notifier<ChatNotificationStrings> 
         state.replyHint == next.replyHint &&
         state.channelName == next.channelName &&
         state.newMessageFallback == next.newMessageFallback &&
+        state.sendFailed == next.sendFailed &&
         state.readLabel == next.readLabel) {
       return;
     }
@@ -171,6 +166,7 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
     replyHint: strings.replyHint,
     channelName: strings.channelName,
     newMessageFallback: strings.newMessageFallback,
+    sendFailed: strings.sendFailed,
     readLabel: strings.readLabel,
     resolveReadLabel: () async {
       final chosen = ref.read(localeProvider).value;
@@ -265,6 +261,7 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
         replyHint: resolved.replyHint,
         channelName: resolved.channelName,
         newMessageFallback: resolved.newMessageFallback,
+        sendFailed: resolved.sendFailed,
       );
     },
   );
@@ -327,9 +324,64 @@ final _chatCoordinatorProvider = Provider<_ChatCoordinator>((ref) {
       unawaited(coordinator.reconcile(systems));
     }
   }, fireImmediately: true);
-  ref.onDispose(() => unawaited(coordinator.dispose()));
+  final actions = coordinator.notifier.actions.listen((action) => _onNotificationAction(ref, coordinator, action));
+  ref.onDispose(() {
+    unawaited(actions.cancel());
+    unawaited(coordinator.dispose());
+  });
   return coordinator;
 });
+
+/// Keeps what chat does with no screen: a push or a reply in a notification
+/// may start the app without one.
+void keepChatWithoutScreen(ProviderContainer container) => container.listen(_chatCoordinatorProvider, (_, _) {});
+
+void _onNotificationAction(Ref ref, _ChatCoordinator coordinator, ChatNotificationAction action) {
+  switch (action.kind) {
+    case ChatNotificationActionKind.open:
+      if (ref.read(chatControllerProvider.exists)) {
+        unawaited(_openFromNotification(ref, action));
+      } else {
+        coordinator.toOpen = action;
+      }
+    case ChatNotificationActionKind.reply:
+      // One after the other, so they arrive as they were written
+      coordinator.replies = coordinator.replies.then((_) => _replyFromNotification(ref, action)).catchError((Object _) {
+        // Android keeps it for the next start of the app
+      });
+    case ChatNotificationActionKind.read:
+      unawaited(_readFromNotification(ref, action));
+  }
+}
+
+Future<void> _openFromNotification(Ref ref, ChatNotificationAction action) => ref
+    .read(chatNotificationHandlerProvider)
+    .handleNotificationOpen(systemId: action.systemId, conversationId: action.conversationId);
+
+Future<void> _replyFromNotification(Ref ref, ChatNotificationAction action) async {
+  await ref
+      .read(chatNotificationHandlerProvider)
+      .handleNotificationReply(
+        systemId: action.systemId,
+        conversationId: action.conversationId,
+        replyText: action.replyText,
+        clientId: action.keptId.isEmpty ? null : action.keptId,
+      );
+  await ref.read(chatLocalNotifierProvider).actionDone(action);
+  if (ref.read(chatControllerProvider.exists)) {
+    await ref.read(chatControllerProvider.notifier)._onNotificationReply(action);
+  }
+}
+
+Future<void> _readFromNotification(Ref ref, ChatNotificationAction action) async {
+  try {
+    final repo = await ref.read(chatSystemRepositoryProvider(action.systemId).future);
+    await repo?.markRead(action.conversationId);
+  } on Object {
+    // The next open of the conversation marks it read anyway.
+  }
+  await ref.read(chatLocalNotifierProvider).actionDone(action);
+}
 
 class _ChatCoordinator {
   _ChatCoordinator({required this.cache, required this.notifier, required this.platform});
@@ -338,6 +390,12 @@ class _ChatCoordinator {
   final ChatLocalNotifier notifier;
   final ChatPlatform platform;
   final events = StreamController<_ThreadEvent>.broadcast();
+
+  /// The replies from notifications on their way.
+  Future<void> replies = Future.value();
+
+  /// A notification tapped before the chat was there to open it.
+  ChatNotificationAction? toOpen;
 
   bool _reconciled = false;
   Map<String, (bool, String)> _knownSystems = const {};
@@ -400,7 +458,6 @@ final chatThreadProvider = NotifierProvider.autoDispose.family<ChatThreadControl
 class ChatController extends Notifier<ChatListState> {
   StreamSubscription<LiveMessage>? _liveMessagesSub;
   StreamSubscription<LiveConnection>? _liveStatesSub;
-  StreamSubscription<ChatNotificationAction>? _notificationActionsSub;
   Timer? _searchTimer;
 
   int _epoch = 0;
@@ -420,21 +477,16 @@ class ChatController extends Notifier<ChatListState> {
 
   @override
   ChatListState build() {
-    // Keep coordinator alive so sign-out / removal cache wipes always run.
-    ref.watch(_chatCoordinatorProvider);
+    // Keep coordinator alive so sign-out / removal cache wipes and notification actions always run.
+    final coordinator = ref.watch(_chatCoordinatorProvider);
+    final toOpen = coordinator.toOpen;
+    coordinator.toOpen = null;
+    if (toOpen != null) unawaited(Future.microtask(() => _openFromNotification(ref, toOpen)));
 
     ref.onDispose(() {
       _epoch++;
       _searchTimer?.cancel();
       unawaited(_cancelLive());
-      unawaited(_notificationActionsSub?.cancel());
-    });
-
-    // Wire notification open and inline reply actions.
-    final notifier = ref.read(chatLocalNotifierProvider);
-    unawaited(_notificationActionsSub?.cancel());
-    _notificationActionsSub = notifier.actions.listen((action) {
-      unawaited(_handleNotificationAction(action));
     });
 
     // Rebuild cleanly whenever the active phone system, its signed-in state or its account changes.
@@ -906,6 +958,8 @@ class ChatController extends Notifier<ChatListState> {
       }
     } finally {
       _flushingOutbox = false;
+      // The phone system was switched meanwhile: its own messages waited for this
+      if (epoch != _epoch && ref.mounted) unawaited(_flushOutbox());
     }
   }
 
@@ -1223,38 +1277,21 @@ class ChatController extends Notifier<ChatListState> {
     }
   }
 
-  Future<void> _handleNotificationAction(ChatNotificationAction action) async {
-    final handler = ref.read(chatNotificationHandlerProvider);
-    switch (action.kind) {
-      case ChatNotificationActionKind.open:
-        await handler.handleNotificationOpen(systemId: action.systemId, conversationId: action.conversationId);
-      case ChatNotificationActionKind.reply:
-        await handler.handleNotificationReply(
-          systemId: action.systemId,
-          conversationId: action.conversationId,
-          replyText: action.replyText,
-        );
-        if (action.systemId == state.systemId) {
-          final diskOutbox = await _cache.readOutbox(action.systemId);
-          final knownIds = {for (final m in state.outbox) m.clientId};
-          final mergedOutbox = [
-            ...state.outbox,
-            for (final m in diskOutbox)
-              if (!knownIds.contains(m.clientId)) m,
-          ];
-          if (mergedOutbox.length != state.outbox.length) {
-            state = state.copyWith(outbox: List.unmodifiable(mergedOutbox));
-          }
-          await _reloadOneConversation(_epoch, action.systemId, action.conversationId);
-        }
-      case ChatNotificationActionKind.read:
-        try {
-          final repo = await ref.read(chatSystemRepositoryProvider(action.systemId).future);
-          await repo?.markRead(action.conversationId);
-        } on Object {
-          // The next open of the conversation marks it read anyway.
-        }
+  /// A reply from a notification went out or into the outbox on disk: the list and the outbox show it.
+  Future<void> _onNotificationReply(ChatNotificationAction action) async {
+    if (action.systemId != state.systemId) return;
+    final diskOutbox = await _cache.readOutbox(action.systemId);
+    if (action.systemId != state.systemId) return;
+    final knownIds = {for (final m in state.outbox) m.clientId};
+    final mergedOutbox = [
+      ...state.outbox,
+      for (final m in diskOutbox)
+        if (!knownIds.contains(m.clientId)) m,
+    ];
+    if (mergedOutbox.length != state.outbox.length) {
+      state = state.copyWith(outbox: List.unmodifiable(mergedOutbox));
     }
+    await _reloadOneConversation(_epoch, action.systemId, action.conversationId);
   }
 
   /// Starts or opens a direct conversation with a colleague.
@@ -1515,15 +1552,22 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     final repo = await _repo();
     if (systemId == null || repo == null) return;
     final epoch = _epoch;
-    final afterId = state.messages.isEmpty ? null : state.messages.last.id;
+    var afterId = state.messages.isEmpty ? null : state.messages.last.id;
     try {
-      final page = await repo.listMessages(conversationId, afterId: afterId, limit: 100);
-      if (epoch != _epoch) return;
-      var merged = state.messages;
-      for (final m in page.items) {
-        merged = upsertChatMessage(merged, m);
+      const limit = 100;
+      List<ChatMessage> merged;
+      while (true) {
+        final page = await repo.listMessages(conversationId, afterId: afterId, limit: limit);
+        if (epoch != _epoch) return;
+        merged = state.messages;
+        for (final m in page.items) {
+          merged = upsertChatMessage(merged, m);
+        }
+        state = state.copyWith(messages: merged);
+        // After an id the server answers the oldest first, and never says that there are more
+        if (afterId == null || page.items.length < limit) break;
+        afterId = page.items.last.id;
       }
-      state = state.copyWith(messages: merged);
       await _cache.writeMessages(systemId, conversationId, merged);
       if (merged.isNotEmpty) {
         unawaited(markRead(merged.last.id));
@@ -1555,20 +1599,17 @@ class ChatThreadController extends Notifier<ChatThreadState> {
   }
 
   /// Sends a new message (or saves an edit when [ChatThreadState.editing] is set).
-  Future<void> submitText(String rawText) async {
+  /// False when the edit was not saved: its text stays with the person.
+  Future<bool> submitText(String rawText) async {
     final text = rawText.trim();
     final editing = state.editing;
-    if (editing != null) {
-      if (text.isEmpty) return;
-      await saveEdit(editing.id, text);
-      return;
-    }
+    if (editing != null) return text.isNotEmpty && await saveEdit(editing.id, text);
 
     final uploaded = [
       for (final u in state.pendingUploads)
         if (u.status == AttachmentUploadStatus.uploaded && u.uploaded != null) u.uploaded!,
     ];
-    if (text.isEmpty && uploaded.isEmpty) return;
+    if (text.isEmpty && uploaded.isEmpty) return false;
 
     final reply = state.replyTo;
     final replyRef = reply == null
@@ -1586,6 +1627,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     await ref
         .read(chatControllerProvider.notifier)
         .enqueueMessage(conversationId: conversationId, body: text, replyTo: replyRef, attachments: uploaded);
+    return true;
   }
 
   void startReply(ChatMessage message) => state = state.copyWith(replyTo: message, clearEditing: true);
@@ -1596,17 +1638,22 @@ class ChatThreadController extends Notifier<ChatThreadState> {
 
   void clearEdit() => state = state.copyWith(clearEditing: true);
 
-  Future<void> saveEdit(String messageId, String body) async {
+  Future<bool> saveEdit(String messageId, String body) async {
     final systemId = _systemId;
     final repo = await _repo();
-    if (systemId == null || repo == null) return;
+    if (systemId == null || repo == null) {
+      state = state.copyWith(actionError: '');
+      return false;
+    }
     try {
       final updated = await repo.editMessage(messageId, body);
       final next = upsertChatMessage(state.messages, updated);
       state = state.copyWith(messages: next, clearEditing: true, clearActionError: true);
       await _cache.writeMessages(systemId, conversationId, next);
+      return true;
     } on ApiException catch (e) {
       state = state.copyWith(actionError: e.message);
+      return false;
     }
   }
 
