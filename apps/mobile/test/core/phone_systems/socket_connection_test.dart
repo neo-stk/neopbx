@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,13 +12,20 @@ import '../../support/memory_install_key.dart';
 /// A connection kept from a request can lead nowhere after a change of the
 /// network, and nothing tells before a time limit (#3336).
 void main() {
-  setUp(() => HttpOverrides.global = null);
+  late List<int> requests;
+  late List<int> sockets;
+  late ServerConnection connection;
 
-  test('the sockets for calls and live events never take a connection kept from a request', () async {
+  /// Holds the answers to requests, when set.
+  Completer<void>? hold;
+
+  setUp(() async {
+    HttpOverrides.global = null;
+    hold = null;
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
-    final requests = <int>[];
-    final sockets = <int>[];
+    requests = [];
+    sockets = [];
     server.listen((request) async {
       final from = request.connectionInfo!.remotePort;
       if (WebSocketTransformer.isUpgradeRequest(request)) {
@@ -31,6 +39,7 @@ void main() {
         return;
       }
       requests.add(from);
+      await hold?.future;
       request.response
         ..headers.contentType = ContentType.json
         ..write(jsonEncode({'success': true, 'data': <String, Object?>{}}));
@@ -48,7 +57,7 @@ void main() {
       accessExpiresAt: now.add(const Duration(minutes: 10)),
       refreshExpiresAt: now.add(const Duration(days: 30)),
     );
-    final connection = HttpConnectionFactory().connectApp(
+    connection = HttpConnectionFactory().connectApp(
       systemId: 'fernhill',
       address: ServerAddress.parse('http://127.0.0.1:${server.port}', allowPlainHttp: true).$1!,
       session: session,
@@ -59,8 +68,11 @@ void main() {
       lock: MemorySessionRefreshLock(),
     );
     addTearDown(() => connection.close(force: true));
+  });
 
-    Future<void> ask() => connection.caller.json('GET', '/api/health');
+  Future<void> ask() => connection.caller.json('GET', '/api/health');
+
+  test('the sockets for calls and live events never take a connection kept from a request', () async {
     await ask();
     await ask();
     expect(requests.toSet(), hasLength(1), reason: 'requests share a connection, or this would prove nothing');
@@ -74,5 +86,34 @@ void main() {
     // And the socket stays open without the client that opened it
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(sip.readyState, WebSocket.open);
+  });
+
+  test('on another network a request never takes a connection of the one before', () async {
+    await ask();
+    connection.networkChanged();
+    await ask();
+    expect(requests, hasLength(2));
+    expect(requests.last, isNot(requests.first));
+    await ask();
+    expect(requests.last, requests[1], reason: 'the new one is kept again');
+  });
+
+  test('a request on its way when the network changes still gets its answer', () async {
+    hold = Completer<void>();
+    final answer = ask();
+    while (requests.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    connection.networkChanged();
+    hold!.complete();
+    await answer;
+  });
+
+  test('a closed connection stays closed when the network changes', () async {
+    connection
+      ..close()
+      ..networkChanged();
+    await expectLater(ask(), throwsA(anything));
+    expect(requests, isEmpty);
   });
 }
