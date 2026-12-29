@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "請再次透過身分提供者登入。",
     "session_signed_out": "你已被登出，請重新登入。",
     "setting_out_of_range": "有一項設定值超出允許範圍。",
-    "setup_code_wrong": "設定碼不正確。設定碼顯示在虛擬機的主控台畫面上。",
+    "setup_code_wrong": "設定碼不正確。",
     "setup_done": "此伺服器已設定，請直接登入。",
     "setup_not_required": "此應用程式已設定好。",
     "show_name_invalid": "請為響鈴電話上的名稱選擇關閉、之前或之後。",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "設定碼",
-    "code_hint": "顯示在虛擬機主控台畫面上的位址下方。",
+    "code_hint": "在虛擬機的畫面上，或伺服器上的檔案中：/opt/neopbx/data/neopbx/setup-code（Docker）、/etc/neopbx/setup-code（不使用 Docker）。",
     "company": "公司名稱",
     "company_hint": "將作為第一個部門的名稱。你之後可以重新命名並新增部門。",
     "done_text": "已經有人設定了此伺服器。請用你的帳號登入。",

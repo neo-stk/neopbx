@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Sign in with your identity provider again.",
     "session_signed_out": "You were signed out. Sign in again.",
     "setting_out_of_range": "A setting is outside its allowed range.",
-    "setup_code_wrong": "The setup code is wrong. It is on the console screen of the virtual machine.",
+    "setup_code_wrong": "The setup code is wrong.",
     "setup_done": "This server is set up already. Sign in instead.",
     "setup_not_required": "This app is set up already.",
     "show_name_invalid": "Choose off, before or after for the name on ringing phones.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Setup code",
-    "code_hint": "Shown on the console screen of the virtual machine, under the address.",
+    "code_hint": "On the screen of the virtual machine, or in a file on the server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (without Docker).",
     "company": "Company name",
     "company_hint": "Becomes the name of the first department. You can rename it and add departments later.",
     "done_text": "Someone has set up this server already. Sign in with your account.",

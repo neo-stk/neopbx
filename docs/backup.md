@@ -2,7 +2,7 @@
 
 A NeoPBX backup is one file that holds everything needed to bring a server back: the database, the
 keys of the data folder, the settings file and Asterisk's `custom/` folder. Backups are made in the
-console (Settings › Backups), by a schedule, through the API and the command line, and on the
+console (Admin › Settings › Backup and updates), by a schedule, through the API and the command line, and on the
 server itself. A restore puts the whole install back, on the same server or on a new one.
 
 ## What a backup holds
@@ -218,7 +218,7 @@ in `backup.restored` in the restored database.
 
 ## In the console
 
-Settings › Backups (permission `backup.view`; changes need `backup.run`, which only system roles
+Admin › Settings › Backup and updates (permission `backup.view`; changes need `backup.run`, which only system roles
 hold; making or downloading a backup with keys, a schedule with a passphrase and its targets, the
 backup targets, uploading and restoring need `backup.restore`, which only the owner holds by
 default, because a backup with keys holds the server secret, a target is where backups leave the

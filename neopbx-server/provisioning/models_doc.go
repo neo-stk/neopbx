@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -54,8 +55,12 @@ func VendorModelsMarkdown(v *Vendor) string {
 		if m.TestedFirmware != "" {
 			tested = m.TestedFirmware
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %d | %d | %s | %s | %s | %s | %s |\n", m.Name, m.Family, firmware, m.Lines,
-			m.LineKeys, expansion, strings.Join(m.Codecs, ", "), strings.Join(m.TLSVersions, ", "), srtp, tested)
+		keys := strconv.Itoa(m.LineKeys)
+		if v.ID == "grandstream" && m.LineKeys > 0 && grandstreamDialects[m.Family].noKeys {
+			keys += ", set on the phone only"
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s | %s | %s | %s |\n", m.Name, m.Family, firmware, m.Lines,
+			keys, expansion, strings.Join(m.Codecs, ", "), strings.Join(m.TLSVersions, ", "), srtp, tested)
 	}
 	return b.String()
 }

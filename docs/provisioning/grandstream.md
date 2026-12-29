@@ -52,14 +52,14 @@ NeoPBX provisions these phones: [provisioning.md](../provisioning.md).
 | GXP1760W | GXP17xx | 1.0.1.133 | 3 | 24 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | GXP1780 | GXP17xx | 1.0.1.133 | 4 | 32 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | GXP1782 | GXP17xx | 1.0.1.133 | 4 | 32 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP610 | GHP6xx | 1.0.1.101 | 2 | 3 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP610W | GHP6xx | 1.0.1.101 | 2 | 3 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP611 | GHP6xx | 1.0.1.101 | 2 | 3 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP611W | GHP6xx | 1.0.1.101 | 2 | 3 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP620 | GHP6xx | 1.0.1.101 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP620W | GHP6xx | 1.0.1.101 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP621 | GHP6xx | 1.0.1.101 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
-| GHP621W | GHP6xx | 1.0.1.101 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP610 | GHP6xx | 1.0.1.101 | 2 | 3, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP610W | GHP6xx | 1.0.1.101 | 2 | 3, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP611 | GHP6xx | 1.0.1.101 | 2 | 3, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP611W | GHP6xx | 1.0.1.101 | 2 | 3, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP620 | GHP6xx | 1.0.1.101 | 2 | 6, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP620W | GHP6xx | 1.0.1.101 | 2 | 6, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP621 | GHP6xx | 1.0.1.101 | 2 | 6, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP621W | GHP6xx | 1.0.1.101 | 2 | 6, set on the phone only |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | WP816 | WP8x6 | 1.0.3.44 | 2 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | WP826 | WP8x6 | 1.0.3.44 | 3 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | WP836 | WP8x6 | 1.0.3.44 | 3 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |

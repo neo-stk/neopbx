@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Kimlik sağlayıcın üzerinden yeniden oturum aç.",
     "session_signed_out": "Oturumun kapatıldı. Tekrar oturum aç.",
     "setting_out_of_range": "Bir ayarın değeri izin verilen aralığın dışında.",
-    "setup_code_wrong": "Kurulum kodu yanlış. Kod, sanal makinenin konsol ekranında yazar.",
+    "setup_code_wrong": "Kurulum kodu yanlış.",
     "setup_done": "Bu sunucu zaten kurulu. Bunun yerine oturum aç.",
     "setup_not_required": "Bu uygulama zaten kurulu.",
     "show_name_invalid": "Çalan telefonlardaki ad için kapalı, önce veya sonra seçin.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Kurulum kodu",
-    "code_hint": "Sanal makinenin konsol ekranında, adresin altında yazar.",
+    "code_hint": "Sanal makinenin ekranında veya sunucudaki bir dosyada: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (Docker olmadan).",
     "company": "Şirket adı",
     "company_hint": "İlk departmanın adı olur. Daha sonra yeniden adlandırabilir ve departman ekleyebilirsin.",
     "done_text": "Bu sunucuyu biri zaten kurdu. Hesabınla oturum aç.",

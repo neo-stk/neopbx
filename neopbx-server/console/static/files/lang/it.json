@@ -1264,7 +1264,7 @@
     "session_provider_sign_in": "Accedi di nuovo con il tuo provider di identità.",
     "session_signed_out": "Sei stato disconnesso. Accedi di nuovo.",
     "setting_out_of_range": "Un’impostazione è fuori dall’intervallo consentito.",
-    "setup_code_wrong": "Il codice di configurazione non è corretto. Si trova sulla schermata della console della macchina virtuale.",
+    "setup_code_wrong": "Il codice di configurazione non è corretto.",
     "setup_done": "Questo server è già configurato. Accedi invece.",
     "setup_not_required": "Questa app è già configurata.",
     "show_name_invalid": "Scegli disattivato, prima o dopo per il nome sui telefoni che squillano.",
@@ -12290,7 +12290,7 @@
   },
   "setup": {
     "code": "Codice di configurazione",
-    "code_hint": "Compare sulla schermata della console della macchina virtuale, sotto l'indirizzo.",
+    "code_hint": "Sullo schermo della macchina virtuale o in un file sul server: /opt/neopbx/data/neopbx/setup-code (Docker), /etc/neopbx/setup-code (senza Docker).",
     "company": "Nome dell'azienda",
     "company_hint": "Diventa il nome del primo reparto. Puoi rinominarlo e aggiungere reparti in seguito.",
     "done_text": "Qualcuno ha già configurato questo server. Accedi con il tuo account.",
