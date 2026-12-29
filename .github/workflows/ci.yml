@@ -458,6 +458,10 @@ jobs:
           SHARD: ${{ toJSON(matrix.shard) }}
         run: |
           printf '%s' "$SHARD" >"$RUNNER_TEMP/shard.json"
+          # The certificates' tests need Pebble, which the test doesn't pull
+          if grep -q certs/certtest "$RUNNER_TEMP/shard.json"; then
+            ../.github/retry.sh 2 180 docker pull --quiet "$(sed -n 's/^const PebbleImage = "\(.*\)"$/\1/p' certs/certtest/doc.go)"
+          fi
           python3 -I ../.github/ci/again.py shard "$RUNNER_TEMP/shard.json"
 
       - uses: ./.github/actions/chance
