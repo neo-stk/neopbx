@@ -86,6 +86,16 @@ describe('a selection', () => {
 		expect(numberInSelection('#31#/112', home, all)).toBe('#31#112');
 	});
 
+	it('keeps the zero in parentheses of a landline in Italy only', () => {
+		const all = countries() as Plan[];
+		for (const [s, want] of [
+			['+39 (0)6 1234 5678', '+390612345678'],
+			['+39 (0)335 123 4567', '+393351234567'],
+			['+48 (0)22 123 45 67', '+48221234567']
+		] as const)
+			expect(numberInSelection(s, DE, all), s).toBe(want);
+	});
+
 	it('is no number when it holds words', () => {
 		expect(numberInSelection('call me at 202', DE, plans)).toBeNull();
 		expect(numberInSelection('', DE, plans)).toBeNull();

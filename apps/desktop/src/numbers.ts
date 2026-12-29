@@ -100,18 +100,21 @@ const EMERGENCY_NUMBERS = new Set([
 	'10111'
 ]);
 
-/**
- * Calling codes of the server's countries whose numbers have no national
- * prefix (Italy, Luxembourg, Poland): a 0 after them belongs to the number.
- */
-const KEEP_ZERO = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
+/** Calling codes of the server's countries without a national prefix (Italy, Luxembourg, Poland). */
+const NO_PREFIX = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
 
 /** What people write numbers with goes; null when what is left is no number. */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim();
-	// "+49 (0)30 ...": the national prefix in parentheses is not dialled,
-	// where the country has one ("+39 (0)6 ..." keeps it, as the server does)
-	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all, cc: string) => (KEEP_ZERO.has(cc) ? all : `+${cc}`));
+	// "+49 (0)30 ...": the national prefix in parentheses is not dialled. Only
+	// landlines in Italy begin with the zero ("+39 (0)6 ..."), no mobiles
+	// there ("+39 (0)335 123 4567"). Without a national prefix the server
+	// reads no emergency number behind a zero: "+352 (0) 113" stays as it is
+	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all: string, cc: string) => {
+		const rest = t.slice(all.length).replace(/\D/g, '');
+		const keep = cc === '39' ? !/^3[2-9]\d{8}$/.test(rest) : NO_PREFIX.has(cc) && EMERGENCY_NUMBERS.has(rest);
+		return keep ? all : `+${cc}`;
+	});
 	t = t.replace(/[\s\u00a0()./-]/g, '');
 	return NUMBER.test(t) ? t : null;
 }

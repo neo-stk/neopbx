@@ -101,6 +101,22 @@ function planOfInternational(digits: string, plans: readonly Plan[]): Plan | nul
 	return best;
 }
 
+/**
+ * An international number without the national prefix in parentheses, which is
+ * not dialled: "+49 (0)30 ...". Only landlines in Italy begin with the zero
+ * ("+39 (0)6 ..."), neither mobiles there ("+39 (0)335 123 4567") nor
+ * emergency numbers.
+ */
+function withoutTrunkPrefix(text: string, plans: readonly Plan[]): string {
+	const p = text.startsWith('+') ? planOfInternational(digitsOf(text), plans) : null;
+	if (!p) return text;
+	const [before, after] = text.split(`(${p.national_prefix || '0'})`, 2);
+	if (after === undefined || digitsOf(before!) !== p.country_code) return text;
+	const rest = digitsOf(after);
+	const keep = p.country === 'IT' && !/^3[2-9]\d{8}$/.test(rest) && !p.emergency_and_help?.includes(rest);
+	return keep ? text : before! + after;
+}
+
 /** Whether the digits of an international number fit E.164, and its plan when the country is known. */
 function internationalOk(digits: string, plans: readonly Plan[]): boolean {
 	if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return false;
@@ -140,11 +156,7 @@ export function classify(
 	const parts = text.split('/').map(digitsOf);
 	if (parts.length > 1 && parts.some((p) => home.emergency_and_help?.includes(p))) return null;
 	if (text.startsWith('+')) {
-		let d = digits;
-		// "+49 (0)30 ...": drop the national prefix in parentheses
-		const p = planOfInternational(d, plans);
-		if (p && p.national_prefix && text.includes(`(${p.national_prefix})`))
-			d = p.country_code + d.slice(p.country_code.length + p.national_prefix.length);
+		const d = digitsOf(withoutTrunkPrefix(text, plans));
 		return internationalOk(d, plans) ? `+${d}` : null;
 	}
 	const ip = home.international_prefix;
@@ -229,7 +241,7 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 	if (!t || t.length > 40 || holdsSeparateHelpNumber(t, home)) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
-	const cleaned = t.replace(/[\s ()./-]/g, '');
+	const cleaned = withoutTrunkPrefix(t, plans).replace(/[\s ()./-]/g, '');
 	return isDialable(cleaned, plans) ? cleaned : null;
 }
 

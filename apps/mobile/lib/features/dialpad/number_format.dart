@@ -208,13 +208,11 @@ String normalizePastedNumber(String value) {
 }
 
 /// Removes the national prefix in brackets after a country code, which is not
-/// dialled: "+49 (0)30 ...". Where a country has none the zero is part of the
-/// number ("+39 (0)6 ..."), but not before an emergency number.
-String _withoutTrunkZero(String text) => text.replaceFirstMapped(_trunkPrefix, (m) {
-  final rest = text.substring(m.end).replaceAll(RegExp(r'\D'), '');
-  final kept = EmergencyNumbers.keepsZero(m[1]!.substring(1)) && !proseEmergencyNumbers.contains(rest);
-  return kept ? m[0]! : m[1]!;
-});
+/// dialled: "+49 (0)30 ...", not "+39 (0)6 ...".
+String _withoutTrunkZero(String text) => text.replaceFirstMapped(
+  _trunkPrefix,
+  (m) => EmergencyNumbers.keepsZero(m[1]!.substring(1), text.substring(m.end)) ? m[0]! : m[1]!,
+);
 
 /// Cleans a phone-number-like chunk: strips leading service code temporarily,
 /// converts international `00` to `+` (without altering `000`), removes `(0)`

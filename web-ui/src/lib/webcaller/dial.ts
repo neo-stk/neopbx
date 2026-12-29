@@ -39,8 +39,8 @@ export function isNumberLike(text: string): boolean {
 /**
  * The number in a text people pasted: "+49 (30) 231 25-000" gives
  * "+493023125000", "tel:+49-30-23125000" the same. A "(0)" after the
- * country code goes, as people write it in Germany, where the country has a
- * national prefix. Returns null for a text that is no number.
+ * country code goes, as people write it in Germany, but not that of a
+ * landline in Italy. Returns null for a text that is no number.
  */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim().replace(/^tel:/i, '');
