@@ -314,6 +314,12 @@ func writeGuardPaletteBlock(
 		fmt.Fprintf(b, "\t\t%s: %s;\n", kv[0], kv[1])
 	}
 	b.WriteString("\t}\n")
+	// Keep the theme-reset button in normal protected text colour so it stays
+	// readable on any theme without clashing with the active theme's link blue.
+	fmt.Fprintf(b, "\t:root[data-theme='%s']:not([data-a11y-more-contrast='true']) [data-theme-reset] {\n", mode)
+	fmt.Fprintf(b, "\t\t--btn-ink: %s;\n", pal["textPrimary"])
+	fmt.Fprintf(b, "\t\tcolor: %s;\n", pal["textPrimary"])
+	b.WriteString("\t}\n")
 }
 
 func renderTokenLines(t ThemeTokens) []string {

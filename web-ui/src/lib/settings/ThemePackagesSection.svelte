@@ -36,10 +36,11 @@
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
-	import Tag from '#lib/ui/Tag.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import SettingRow from '#lib/ui/settings/SettingRow.svelte';
@@ -257,7 +258,12 @@
 		}
 	}
 
-	function statusLabel(pkg: ThemePackage): string {
+	function packageSub(pkg: ThemePackage): string {
+		if (pkg.active) {
+			if (pkg.verified) return t('settings.appearance.packages_verified_used');
+			if (pkg.source_kind === 'builtin') return t('settings.appearance.packages_builtin_used');
+			return t('settings.appearance.packages_unsigned_used');
+		}
 		if (pkg.verified) return t('settings.appearance.packages_verified');
 		if (pkg.source_kind === 'builtin') return t('settings.appearance.packages_builtin');
 		return t('settings.appearance.packages_unsigned');
@@ -287,10 +293,7 @@
 	{:else}
 		<RowList label={t('settings.appearance.packages_title')}>
 			{#each packages as pkg (pkg.id)}
-				<ListRow
-					title={`${pkg.name} ${pkg.version}`}
-					sub={pkg.active ? t('settings.appearance.theme_used') : pkg.description || pkg.package_id}
-				>
+				<ListRow title={`${pkg.name} ${pkg.version}`} sub={packageSub(pkg)}>
 					{#snippet start()}
 						<span class="swatches" aria-hidden="true">
 							<span class="swatch" style:background={pkg.light_swatches?.[0] ?? '#ffffff'}
@@ -302,28 +305,31 @@
 						</span>
 					{/snippet}
 					{#snippet actions()}
-						<Tag label={statusLabel(pkg)} />
 						{#if !pkg.active}
 							<Button size="sm" variant="primary" onclick={() => void activate(pkg)}
 								>{t('settings.appearance.packages_activate')}</Button
 							>
 						{/if}
-						<a
-							class="export-link"
-							href={`/api/themes/${encodeURIComponent(pkg.id)}/export`}
-							download={`${pkg.package_id}-${pkg.version}.neopkg`}
-							>{t('settings.appearance.packages_export')}</a
-						>
-						<Button size="sm" variant="ghost" onclick={() => void remove(pkg)}
-							>{t('settings.appearance.theme_delete')}</Button
-						>
+						<MenuButton kebab label={t('settings.appearance.theme_actions', { name: pkg.name })}>
+							<MenuItem
+								icon={ICONS.export}
+								href={`/api/themes/${encodeURIComponent(pkg.id)}/export`}
+								download={`${pkg.package_id}-${pkg.version}.neopkg`}
+								>{t('settings.appearance.packages_export')}</MenuItem
+							>
+							{#if pkg.source_kind !== 'builtin'}
+								<MenuItem icon={ICONS.delete} danger onselect={() => void remove(pkg)}
+									>{t('settings.appearance.theme_delete')}</MenuItem
+								>
+							{/if}
+						</MenuButton>
 					{/snippet}
 				</ListRow>
 			{/each}
 		</RowList>
 	{/if}
 
-	<Disclosure title={t('settings.appearance.packages_trust_title')}>
+	<Disclosure title={t('settings.appearance.packages_trust_title')} class="trust-disclosure">
 		<div class="trust">
 			<SettingRow
 				id="require-signed-packages"
@@ -346,9 +352,8 @@
 				{#if directories.length > 0}
 					<RowList label={t('settings.appearance.packages_dirs_title')}>
 						{#each directories as d (d.id)}
-							<ListRow title={d.name} sub={d.url}>
+							<ListRow title={d.name} sub={`${d.url} (${d.key_id})`}>
 								{#snippet actions()}
-									<Tag label={d.key_id} />
 									{#if session.isOwner}
 										<Button size="sm" variant="ghost" onclick={() => void removeDir(d)}
 											>{t('settings.appearance.theme_delete')}</Button
@@ -472,14 +477,8 @@
 		height: 10px;
 		border-radius: 50%;
 	}
-	.export-link {
-		color: var(--accent);
-		font-size: var(--text-sm);
-		text-decoration: none;
-		padding: 0 var(--space-2);
-	}
-	.export-link:hover {
-		text-decoration: underline;
+	:global(.trust-disclosure.disclosure) {
+		border-bottom: 0;
 	}
 	.trust {
 		display: flex;
