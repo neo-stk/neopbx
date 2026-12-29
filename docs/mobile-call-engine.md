@@ -178,6 +178,9 @@ what happens at the other end stay the same:
   second recovery cap and 3 retry attempts. Another change during that starts it over, with the
   addresses of the new network. A hold or resume that comes meanwhile goes out with it or right
   after its answer.
+- **Connections of the network before**: each change of the network also gives the app's requests to a
+  phone system new connections (`ServerConnection.networkChanged`), before the engine hears of it. One
+  kept from the network before leads nowhere, and only the time limit of 20 seconds would tell.
 - **Network handoff on a computer**: no desktop system reports a change in a way all three share. So
   `DesktopConnectivityMonitor` asks the system every 2 seconds which address it would reach the
   signed-in phone systems from (a UDP `connect` and `getsockname`, which send nothing). Another

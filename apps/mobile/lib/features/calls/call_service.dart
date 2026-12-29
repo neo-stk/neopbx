@@ -1530,6 +1530,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   Future<void> _addSlot(PhoneSystem system, ServerConnection connection) async {
+    _watchNetworkForConnections();
     final socketBase = _wsBase(system.address);
     late final _SystemSlot slot;
 
@@ -2421,6 +2422,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _syncRingbackTone();
     _syncTicker();
     _rebuildAndEmit();
+  }
+
+  StreamSubscription<ce.NetworkStatus>? _networkWatch;
+
+  /// Tells each connection of a change of the network. Begun before an engine
+  /// listens, so that what the engine asks for then goes over a new one (#3336).
+  void _watchNetworkForConnections() {
+    _networkWatch ??= _connectivity.changes.listen((next) {
+      if (!next.connected) return;
+      for (final slot in _slots.values) {
+        slot.connection.networkChanged();
+      }
+    });
   }
 
   StreamSubscription<ce.NetworkStatus>? _replacedWatch;
@@ -4450,6 +4464,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _signOutWatch = null;
     _phoneRetry?.cancel();
     _phoneRetry = null;
+    unawaited(_networkWatch?.cancel());
     unawaited(_replacedWatch?.cancel());
     phoneWatch.dispose();
     unawaited(_registrationChanges.close());

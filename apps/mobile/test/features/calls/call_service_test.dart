@@ -5592,6 +5592,29 @@ void main() {
       expect(uas['fernhill'], isNot(same(removed)));
     });
 
+    test('the connection hears of another network before its phone does, and not of none (#3336)', () async {
+      final system = _system('fernhill');
+      final told = <int>[];
+      final connection = ServerConnection(
+        address: system.address,
+        cookies: CookieJar({'neopbx.sid': 'session-cookie-secret'}),
+        caller: _FakeApiCaller(),
+        openLive: () => Completer<WebSocket>().future,
+        onNetworkChanged: () => told.add(uas['fernhill']!.reconnectCalls),
+      );
+      addTearDown(connection.close);
+      await service.syncSystems([system], activeSystemId: system.id, connectionFor: (_) async => connection);
+      await _pumpMicrotasks();
+      final before = uas['fernhill']!.reconnectCalls;
+      connectivity.emit(const ce.NetworkStatus.online(ce.NetworkType.mobile));
+      await _pumpMicrotasks();
+      expect(told, [before]);
+      expect(uas['fernhill']!.reconnectCalls, before + 1);
+      connectivity.emit(const ce.NetworkStatus.offline());
+      await _pumpMicrotasks();
+      expect(told, hasLength(1));
+    });
+
     test('a phone another copy took tries once when the app opens and once on a new network', () async {
       await sync([_system('fernhill')]);
       Future<void> taken() async {

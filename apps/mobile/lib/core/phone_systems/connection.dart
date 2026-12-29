@@ -96,6 +96,7 @@ class ServerConnection {
     this.onLiveSessionRejected,
     this._openSip,
     this._authHeaders,
+    this._onNetworkChanged,
   });
 
   final ServerAddress address;
@@ -125,6 +126,7 @@ class ServerConnection {
 
   final Future<WebSocket> Function({required String deviceId, String path})? _openSip;
   final Future<Map<String, String>> Function(String method, String path)? _authHeaders;
+  final void Function()? _onNetworkChanged;
 
   /// Opens `/ws/console-events` with this connection's session.
   final LiveSocketOpener openLive;
@@ -222,6 +224,13 @@ class ServerConnection {
     }
   }
 
+  /// The device is on another network: the next request opens a connection of
+  /// its own. One kept from the network before leads nowhere, and only a time
+  /// limit would tell (#3336).
+  void networkChanged() {
+    if (!_closed) _onNetworkChanged?.call();
+  }
+
   /// Closes the connection's HTTP client, disposes the shared live event
   /// socket, and forgets any cached state.
   void close({bool force = false}) {
@@ -310,7 +319,6 @@ class HttpConnectionFactory implements ConnectionFactory {
     Future<bool> Function()? storeUnlocked,
     SpentTokenNotes? spentNotes,
   }) {
-    final http = _client();
     late final AppSessionManager manager;
     late final AppApiCaller caller;
     manager = AppSessionManager(
@@ -330,7 +338,7 @@ class HttpConnectionFactory implements ConnectionFactory {
       refreshGate: refreshGate,
       clock: clock,
     );
-    caller = AppApiCaller(address: address, sessionManager: manager, client: http, language: language);
+    caller = AppApiCaller(address: address, sessionManager: manager, client: _client(), language: language);
 
     String? lastSocketAccessToken;
 
@@ -425,10 +433,8 @@ class HttpConnectionFactory implements ConnectionFactory {
       liveReplacedBackoff: liveReplacedBackoff,
       openSip: openSip,
       authHeaders: socketAuthHeaders,
-      onClose: ({bool force = false}) {
-        manager.dispose();
-        http.close(force: force);
-      },
+      onNetworkChanged: () => caller.useClient(_client()),
+      onClose: caller.close,
     );
   }
 
