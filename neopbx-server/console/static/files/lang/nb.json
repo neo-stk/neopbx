@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Et vedlegg kunne ikke leses.",
           "dmarc_only": "E-postserveren meldte ikke nok til å bevise at e-posten er din.",
+          "failed": "Det var en feil på serveren, og e-posten kunne ikke gjøres om til en faks. Send den på nytt.",
           "no_document": "E-posten har ingenting å sende. Legg ved en PDF eller et bilde.",
           "not_allowed": "Kontoen din kan ikke sende faks. Den trenger en faksboks og et internnummer.",
           "number_missing": "E-posten sier ikke hvilket nummer faksen skal til.",

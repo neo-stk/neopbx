@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Une pièce jointe n'a pas pu être lue.",
           "dmarc_only": "Le serveur de mail n'a pas signalé assez d'éléments pour prouver que le mail vient de vous.",
+          "failed": "Le serveur a rencontré une erreur et n'a pas pu faire un fax de ce mail. Envoyez-le de nouveau.",
           "no_document": "Le mail n'a rien à envoyer. Joignez un PDF ou une image.",
           "not_allowed": "Votre compte ne peut pas envoyer de fax. Il lui faut une boîte de fax et un poste.",
           "number_missing": "Le mail n'indique pas à quel numéro envoyer le fax.",

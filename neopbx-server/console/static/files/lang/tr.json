@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Bir ek okunamadı.",
           "dmarc_only": "Posta sunucusu, e-postanın senden geldiğini kanıtlamaya yetecek kadar bilgi bildirmedi.",
+          "failed": "Sunucuda bir hata oldu ve e-posta faksa dönüştürülemedi. Yeniden gönder.",
           "no_document": "E-postada gönderilecek bir şey yok. Bir PDF ya da görsel ekle.",
           "not_allowed": "Hesabın faks gönderemez. Bir faks kutusu ve bir dahili numara gerekir.",
           "number_missing": "E-posta, faksın hangi numaraya gideceğini söylemiyor.",

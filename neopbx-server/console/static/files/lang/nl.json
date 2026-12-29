@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Een bijlage kon niet worden gelezen.",
           "dmarc_only": "De mailserver meldde niet genoeg om te bewijzen dat de mail van jou is.",
+          "failed": "Er was een storing op de server en van de mail kon geen fax worden gemaakt. Stuur hem opnieuw.",
           "no_document": "De mail heeft niets om te versturen. Voeg een pdf of afbeelding toe.",
           "not_allowed": "Je account mag geen faxen versturen. Het heeft een faxbox en een toestel nodig.",
           "number_missing": "De mail zegt niet naar welk nummer de fax gaat.",

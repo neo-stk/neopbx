@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "En vedhæftning kunne ikke læses.",
           "dmarc_only": "Mailserveren meldte ikke nok til at bevise, at mailen er din.",
+          "failed": "Der var en fejl på serveren, og mailen kunne ikke laves om til en fax. Send den igen.",
           "no_document": "Mailen har intet at sende. Vedhæft en PDF eller et billede.",
           "not_allowed": "Din konto må ikke sende fax. Den skal have en faxboks og et lokalnummer.",
           "number_missing": "Mailen siger ikke, hvilket nummer faxen skal til.",

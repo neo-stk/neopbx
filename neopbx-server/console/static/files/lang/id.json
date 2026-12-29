@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Ada lampiran yang tidak dapat dibaca.",
           "dmarc_only": "Server email tidak melaporkan cukup bukti bahwa email itu dari Anda.",
+          "failed": "Terjadi gangguan pada server sehingga email tidak dapat dijadikan faks. Kirim lagi.",
           "no_document": "Email tidak berisi apa pun untuk dikirim. Lampirkan PDF atau gambar.",
           "not_allowed": "Akun Anda tidak boleh mengirim faks. Akun memerlukan kotak faks dan ekstensi.",
           "number_missing": "Email tidak menyebutkan nomor tujuan faks.",

@@ -1371,10 +1371,12 @@ reason, is set aside as below. Mark it unread once that is put right: it is then
 mail, and one that is refused again without having waited is deleted, with or without an answer.
 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
-tried at the next reading, and the reading goes on with the next mail. After three failures it is
-set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
-is `fax_mail_skipped`. Mark it unread to have it tried again. A mail whose header alone is larger
-than that limit is set aside the same way at once, and the reading goes on. A refused mail's log
+tried again after 1, 2, 4 and so on minutes, and the reading goes on with the next mail. Once it has
+failed for an hour it is set aside: marked read, not deleted, also with `delete` on, and the last
+reading's error is `fax_mail_skipped`. The audit log has an entry for each such mail
+(`fax.mail_set_aside`) with its sender and the reason, and the person hears that the
+server could not make a fax of it. Mark it unread to have it tried again. A mail whose header alone
+is larger than that limit is set aside the same way at once, without a mail to anyone. A refused mail's log
 line says which part of the proof was missing: no header of the trusted server, no check that
 passed, only a DMARC pass, the trusted server's headers disagreeing, or the line a signature did not cover.
 

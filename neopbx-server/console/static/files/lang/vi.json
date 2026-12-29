@@ -11037,6 +11037,7 @@
         "reason": {
           "corrupt": "Không đọc được một tệp đính kèm.",
           "dmarc_only": "Máy chủ email không báo đủ thông tin để chứng minh email là của bạn.",
+          "failed": "Máy chủ gặp sự cố và không thể chuyển email thành fax. Hãy gửi lại.",
           "no_document": "Email không có gì để gửi. Hãy đính kèm PDF hoặc hình ảnh.",
           "not_allowed": "Tài khoản của bạn không được gửi fax. Cần có hộp fax và số máy lẻ.",
           "number_missing": "Email không cho biết fax gửi tới số nào.",
