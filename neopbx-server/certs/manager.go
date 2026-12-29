@@ -440,14 +440,16 @@ func (m *Manager) reloadFiles(s Settings) {
 	if same {
 		return
 	}
-	b, err := readFiles(s.CertFile, s.KeyFile)
+	b, err := ReadFiles(s.CertFile, s.KeyFile)
 	m.mu.Lock()
 	m.stamps[SourceFiles] = st
 	m.setBundle(SourceFiles, b, err)
 	m.mu.Unlock()
 }
 
-func readFiles(certFile, keyFile string) (*Bundle, error) {
+// ReadFiles reads a certificate and its key from two files. The error of one
+// that does not open names the file and the reason.
+func ReadFiles(certFile, keyFile string) (*Bundle, error) {
 	c, err := os.ReadFile(certFile)
 	if err != nil {
 		return nil, &Problem{Code: ProblemUnreadable, Detail: fmt.Sprintf("%s: %v", certFile, errors.Unwrap(err))}
@@ -777,7 +779,7 @@ func (m *Manager) CheckSource(src Source, s Settings) error {
 		if s.CertFile == "" || s.KeyFile == "" {
 			return &Problem{Code: ProblemNoCertificate, Detail: "no certificate file and key file are set"}
 		}
-		b, err := readFiles(s.CertFile, s.KeyFile)
+		b, err := ReadFiles(s.CertFile, s.KeyFile)
 		if err != nil {
 			return err
 		}
