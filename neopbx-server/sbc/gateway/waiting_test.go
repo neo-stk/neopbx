@@ -386,3 +386,27 @@ func TestATryThatIsReplacedDoesNotWait(t *testing.T) {
 		t.Errorf("the %s try ends", name)
 	}
 }
+
+// Only the phone's next INVITE for the same number moves a try at the line. One for
+// another number under the same Call-ID is a call of its own.
+func TestAnotherNumberDoesNotMoveTheTry(t *testing.T) {
+	d := &desk{t: t}
+	invite := func(number, cseq string) {
+		m := sipMessage(t, "INVITE sip:"+number+"@pbx.test SIP/2.0", "sos", cseq+" INVITE", 0)
+		d.w.note(m, newCall{flow: deskFlow, emergency: true, number: number, raw: m.Bytes(), invite: m.Bytes(), cancel: sbc.Cancel(m),
+			away: sbc.Response(m, 503, "Service Unavailable"), answer: d.hear})
+	}
+	moved := 0
+	invite("112", "1")
+	for key := range d.w.divert() {
+		d.w.tries(key, &lineTry{giveUp: func(bool) {}, moves: func(string, []byte) { moved++ }})
+	}
+	d.want("the first call", d.tunnel(9), "INVITE sos")
+	d.answers(401, "INVITE", "sos", "1")
+	if invite("110", "2"); moved != 0 {
+		t.Error("a call to another number moves the try")
+	}
+	if invite("112", "3"); moved != 1 {
+		t.Error("the call to the same number does not move the try")
+	}
+}
