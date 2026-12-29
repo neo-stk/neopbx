@@ -71,14 +71,14 @@ func newPair(t *testing.T, set func(*Settings)) *pair {
 	return p
 }
 
-// run lets time pass in steps of 30 seconds. The active server leaves signs of
-// life while alive.
+// run lets time pass in steps of 30 seconds, until the standby took over. The
+// active server leaves signs of life while alive.
 func (p *pair) run(d time.Duration, alive bool) {
-	for end := p.now.Add(d); p.now.Before(end); p.now = p.now.Add(30 * time.Second) {
+	for end := p.now.Add(d); p.now.Before(end) && p.restarts.Load() == 0; p.now = p.now.Add(30 * time.Second) {
+		p.standby.Probe(p.t.Context())
 		if alive && p.now.Sub(end)%time.Minute == 0 {
 			p.active.giveSigns(p.t.Context())
 		}
-		p.standby.Probe(p.t.Context())
 	}
 }
 
@@ -113,6 +113,89 @@ func TestAStandbyAsksTheWitnessBeforeItTakesOver(t *testing.T) {
 	p.run(3*time.Minute, false)
 	if p.restarts.Load() == 0 {
 		t.Fatalf("it did not take over without signs: %+v", p.standby.State())
+	}
+}
+
+// A server that dies has left a sign a moment before. The standby waits for the
+// next one without a word, and takes over when none comes.
+func TestAStandbyDoesNotCallADeadServerAlive(t *testing.T) {
+	p := newPair(t, nil)
+	p.run(10*time.Minute, true)
+	p.active.giveSigns(t.Context())
+	p.answers.Store(false)
+	p.run(5*time.Minute, false)
+	if got := strings.Join(codes(t, p.b.db), ","); p.restarts.Load() == 0 || got != "failover.active_down,failover.took_over" {
+		t.Errorf("%d takeovers, events %s", p.restarts.Load(), got)
+	}
+}
+
+// The wait for the next sign begins anew when the standby starts: it saw
+// nothing while it was off.
+func TestAStandbyThatWasOffWaitsAnew(t *testing.T) {
+	p := newPair(t, nil)
+	p.run(10*time.Minute, true)
+	p.standby.keep(t.Context())
+	p.now = p.now.Add(6 * time.Hour)
+	p.answers.Store(false)
+	p.standby = New(t.Context(), p.standby.o)
+	p.run(silentFor-time.Minute, false)
+	if p.restarts.Load() != 0 {
+		t.Fatal("it took over right after its start")
+	}
+	p.run(2*time.Minute, false)
+	if p.restarts.Load() == 0 {
+		t.Errorf("it did not take over: %+v", p.standby.State())
+	}
+}
+
+// The count goes up also when the active server's clock was set back.
+func TestSignsAfterAClockThatWasSetBack(t *testing.T) {
+	p := newPair(t, nil)
+	p.run(10*time.Minute, true)
+	o := p.active.o
+	o.Now = func() time.Time { return p.now.Add(-24 * time.Hour) }
+	p.active = New(t.Context(), o)
+	p.answers.Store(false)
+	p.run(30*time.Minute, true)
+	if got := p.says(); got != WitnessAlive || p.restarts.Load() != 0 {
+		t.Errorf("%s, %d takeovers, %+v", got, p.restarts.Load(), p.standby.State().Witness)
+	}
+}
+
+// After a restore of another backup on the active server its signs have another
+// key. Admin home says at once what brings it, and the next backup does.
+func TestSignsWithTheKeyOfAnotherBackup(t *testing.T) {
+	p := newPair(t, nil)
+	p.run(10*time.Minute, true)
+	if err := os.WriteFile(filepath.Join(p.a.cfg.DataDir, "secret"), []byte("a secret of another server, long enough\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p.active.places = nil
+	// The standby's note has the old key too, so nobody asks: the last sign goes on
+	key := backup.StandbyKey(p.a.env())
+	tg, err := notes(t.Context(), target.Settings{Kind: target.KindFolder, Path: p.shared}, target.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tg.Close()
+	me := backup.ServerID(p.a.cfg.DataDir)
+	if err := leaveNote(t.Context(), tg, key, note{Kind: noteAlive, From: me, Count: p.now.UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	p.run(time.Minute, false)
+	if reason, why, _ := WitnessHint(t.Context(), p.b.db, p.now); reason != HintNotWorking || !strings.Contains(why, "Make a backup there") {
+		t.Errorf("Admin home says %q %q", reason, why)
+	}
+	p.a.at(p.now, p.shared, passphrase)
+	if err := p.standby.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := leaveNote(t.Context(), tg, key, note{Kind: noteAlive, From: me, Count: p.now.UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	p.run(time.Minute, false)
+	if got := p.says(); got != WitnessAlive {
+		t.Errorf("with the next backup: %s, %+v", got, p.standby.State().Witness)
 	}
 }
 
@@ -167,6 +250,12 @@ func TestNotesThatDoNotCount(t *testing.T) {
 			raw, _ := json.Marshal(n)
 			_ = os.WriteFile(file, raw, 0o600)
 		}},
+		{"a good sign of another server put under this name", func(p *pair, file string, _ []byte) {
+			n := note{Version: noteVersion, Kind: noteAlive, From: strings.Repeat("c", 32), Count: p.now.UnixMilli()}
+			n.Signature = n.sign(backup.StandbyKey(p.a.env()))
+			raw, _ := json.Marshal(n)
+			_ = os.WriteFile(file, raw, 0o600)
+		}},
 		{"a sign of another server under this name", func(p *pair, file string, _ []byte) {
 			n := note{Version: noteVersion, Kind: noteAlive, From: backup.ServerID(p.a.cfg.DataDir), Count: p.now.UnixMilli()}
 			n.Signature = n.sign([]byte("the key of another pair"))
@@ -212,11 +301,17 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Nobody asked yet, so the next look is an hour after the first
+	p.now = p.now.Add(lookForFirst - time.Second)
+	p.active.giveSigns(t.Context())
+	if _, err := os.Stat(alive); !os.IsNotExist(err) {
+		t.Errorf("it looked again within the hour: %v", err)
+	}
 	// Somebody else's words under the standby's name
 	if err := os.WriteFile(ask, []byte(strings.Replace(string(raw), `"count":`, `"count":1`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p.now = p.now.Add(lookForStandby)
+	p.now = p.now.Add(lookForFirst)
 	p.active.giveSigns(t.Context())
 	if _, err := os.Stat(alive); !os.IsNotExist(err) {
 		t.Errorf("a sign for a note with a wrong signature: %v", err)
@@ -224,7 +319,7 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 	if err := os.WriteFile(ask, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p.now = p.now.Add(lookForStandby)
+	p.now = p.now.Add(lookForFirst)
 	p.active.giveSigns(t.Context())
 	if _, err := os.Stat(alive); err != nil {
 		t.Errorf("no sign for the standby: %v", err)

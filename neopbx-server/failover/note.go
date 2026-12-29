@@ -63,8 +63,12 @@ func (n note) sign(key []byte) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// errNoNote: the target has no such note, or one that does not count.
-var errNoNote = errors.New("the note is not there")
+// errNoNote: the target has no such note, or one that does not count. errOtherKey
+// is one that another key signed.
+var (
+	errNoNote   = errors.New("the note is not there")
+	errOtherKey = fmt.Errorf("%w: another key signed it", errNoNote)
+)
 
 // notes opens the folder of the notes on a target. ctx ends whatever the target
 // leaves without an answer.
@@ -93,9 +97,11 @@ func readNote(ctx context.Context, t target.Files, key []byte, kind, from string
 		return note{}, err
 	}
 	var n note
-	if json.Unmarshal(b.Bytes(), &n) != nil || n.Version != noteVersion || n.Kind != kind || n.From != from ||
-		!hmac.Equal([]byte(n.sign(key)), []byte(n.Signature)) {
+	if json.Unmarshal(b.Bytes(), &n) != nil || n.Version != noteVersion || n.Kind != kind || n.From != from {
 		return note{}, errNoNote
+	}
+	if !hmac.Equal([]byte(n.sign(key)), []byte(n.Signature)) {
+		return note{}, errOtherKey
 	}
 	return n, nil
 }

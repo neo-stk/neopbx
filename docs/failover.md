@@ -104,18 +104,21 @@ whichever they reach, and calls get lost. So the automatic takeover is off by de
 The witness is the backup target both servers use anyway (`failover/witness.go`).
 
 - While an automatic takeover is on, the standby leaves a note on the target, renewed every hour. The active server looks
-  for it every five minutes on the targets of its backup schedule, and then leaves a **sign of life** there every minute.
+  for it at its start and then every five minutes on the targets of its backup schedule, and leaves a **sign of life** there
+  every minute. As long as no standby ever asked, it looks once an hour, so a new standby may wait that long for the first sign.
+  Restart the active server to have it look at once.
 - When the health check fails often enough, the standby goes by the signs:
 
 | Signs of life | What it means | The standby |
 |---|---|---|
-| New ones come | The active server runs, and this one does not reach it | stays a standby |
+| New ones came since the first failed check | The active server runs, and this one does not reach it | stays a standby |
 | The target answers, and none came for as long as the failed checks take, three minutes at least | The active server is gone | takes over |
 | They came before, and cannot be read now | This server may be the one that is cut off | stays a standby |
 | None ever came | The active server is older, its schedule does not copy to this target, or the standby may not write there | takes over as without a witness |
 
   A standby that stays one says why on Admin home (`standby_witness`), in the event log and in the system notifications
   (`failover.takeover_failed`). **Take over** by hand always works.
+  When a server dies, its last sign is from right before. The standby then waits without a word until none has come for that long.
 - The standby counts by its own clock from the last new sign, so the clocks of the two need not agree.
 
 What it does not guard against:
@@ -138,6 +141,12 @@ So somebody who can write to the target, but has no key, cannot make a server lo
 another pair of servers, counts for nothing. They can delete the notes. Then the standby cannot tell and stays one.
 On S3 the keys of both servers need to list, read and write below `standby/`. With a key that may only read, the standby has
 no witness, and its settings say why.
+
+After a restore of another server's backup on the active server its signs have another key. Admin home of the standby says so.
+Make a backup on the active server by hand with a copy to the target: the standby gets the key from it.
+
+**What it costs.** With a check every 30 seconds the standby makes about 2,900 lists and 2,900 reads a day, and the active server
+1,440 writes and 290 lists. At Amazon's prices that is roughly a dollar a month. A server without a standby makes 24 lists a day.
 
 ## What moves when it takes over
 

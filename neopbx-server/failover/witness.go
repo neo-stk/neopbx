@@ -23,9 +23,11 @@ import (
 
 const (
 	// signEvery is how often an active server leaves a sign of life, and
-	// lookForStandby how often it looks whether a standby wants them.
+	// lookForStandby how often it looks whether a standby wants them: once an
+	// hour as long as none ever did, as most servers have none.
 	signEvery      = time.Minute
 	lookForStandby = 5 * time.Minute
+	lookForFirst   = time.Hour
 	// askEvery is how often a standby renews its note, and asksFor how long one
 	// counts: a standby that is gone wants no signs any more.
 	askEvery = time.Hour
@@ -36,11 +38,15 @@ const (
 	// settleIn is how long the witness may take to begin before Admin home
 	// says that it does not work, and quietFor how long the signs may be away
 	// while the active server answers.
-	settleIn = 20 * time.Minute
+	settleIn = 80 * time.Minute
 	quietFor = 45 * time.Minute
 	// keepEvery is how often the count of the signs is saved.
 	keepEvery = 10 * time.Minute
 )
+
+// askedKey is the server_config key of a server that a standby asked for signs
+// of life once.
+const askedKey = "failover.asked"
 
 // WitnessKey is the server_config key of the key a standby checks the signs of
 // life with, sealed.
@@ -67,8 +73,10 @@ type Witness struct {
 	// this server's clock.
 	Count  int64     `json:"count,omitempty"`
 	SeenAt time.Time `json:"seen_at,omitzero"`
-	// Error is why the last look could not read the newest sign.
-	Error string `json:"error,omitempty"`
+	// Error is why the last look could not read the newest sign, OtherKey that
+	// another key signed it.
+	Error    string `json:"error,omitempty"`
+	OtherKey bool   `json:"other_key,omitempty"`
 	// AskedAt is when this standby last left its note, AskError why it could
 	// not; Since when it began to.
 	AskedAt  time.Time `json:"asked_at,omitzero"`
@@ -107,6 +115,10 @@ var (
 	errStillAlive = errors.New("not taken over, as the active server is alive: it does not answer the health check here, but goes on leaving signs of life on the backup target. Look at the network between the two servers. If it does not serve its phones all the same, take over by hand")
 	errCannotTell = errors.New("not taken over, as this standby cannot tell whether the active server is gone: it does not answer the health check, and its signs of life on the backup target cannot be read either. This server may be the one that is cut off. If the active server is gone, take over by hand")
 )
+
+// aliveNow reports whether a sign came since the active server first did not
+// answer. Before that it may be the last one of a server that just died.
+func (w Witness) aliveNow(failingSince time.Time) bool { return w.SeenAt.After(failingSince) }
 
 // keepsBack is the error of an automatic takeover the witness keeps back, nil
 // for none.
@@ -199,7 +211,7 @@ func (s *Service) lookAtWitness(ctx context.Context, set Settings) {
 		s.askAndRead(ctx, set, server, me, key, now, &is)
 	}
 	is.Error, is.AskError = cleantext.Cut(is.Error, 500), cleantext.Cut(is.AskError, 500)
-	save := (is.Error == "") != (was.Error == "") || (is.AskError == "") != (was.AskError == "") || (is.Count > 0) != (was.Count > 0) ||
+	save := is.OtherKey != was.OtherKey || (is.Error == "") != (was.Error == "") || (is.AskError == "") != (was.AskError == "") || (is.Count > 0) != (was.Count > 0) ||
 		now.Sub(is.keptAt) >= keepEvery
 	if save {
 		is.keptAt = now
@@ -232,11 +244,15 @@ func (s *Service) askAndRead(ctx context.Context, set Settings, server, me strin
 	n, err := readNote(ctx, t, key, noteAlive, server)
 	switch {
 	case err == nil:
+		w.OtherKey = false
 		// One that was there before says nothing, whoever put it back
 		if n.Count > w.Count {
 			w.Count, w.SeenAt = n.Count, now
 		}
 		w.Error = ""
+	case errors.Is(err, errOtherKey):
+		w.OtherKey = true
+		w.Error = "another key signed the signs of life there, as after a restore of another backup on the active server. Make a backup there by hand with a copy to this target: it brings the key"
 	case errors.Is(err, errNoNote) && w.Count == 0:
 		w.Error = ""
 	case errors.Is(err, errNoNote):
@@ -258,9 +274,10 @@ func (s *Service) askAndRead(ctx context.Context, set Settings, server, me strin
 // signs is what an active server knows of a place it leaves signs of life at.
 type signs struct {
 	lookedAt time.Time
-	wanted   bool
-	count    int64
-	failed   bool
+	// ever says that a standby asked at this place since the start.
+	wanted, ever bool
+	count        int64
+	failed       bool
 }
 
 // giveSigns leaves a sign of life on each target of the backup schedule where a
@@ -278,6 +295,10 @@ func (s *Service) giveSigns(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	_, asked, err := s.o.DB.GetConfig(ctx, askedKey)
+	if err != nil {
+		return
+	}
 	places := map[string]*signs{}
 	done := make(chan struct{})
 	for _, ts := range to {
@@ -292,8 +313,9 @@ func (s *Service) giveSigns(ctx context.Context) {
 		// One target that does not answer keeps no sign from another
 		go func() {
 			defer func() { done <- struct{}{} }()
-			err := s.giveSign(ctx, ts, key, me, at)
-			if err != nil && !at.failed && ctx.Err() == nil {
+			err := s.giveSign(ctx, ts, key, me, at, asked)
+			// A key that may only write is no fault of a server without a standby
+			if err != nil && asked && !at.failed && ctx.Err() == nil {
 				logging.Logf("failover", "WARN: leave a sign of life for the standby server on %s: %v", ts.Place(), err)
 			}
 			at.failed = err != nil
@@ -305,9 +327,13 @@ func (s *Service) giveSigns(ctx context.Context) {
 	s.places = places
 }
 
-func (s *Service) giveSign(ctx context.Context, ts target.Settings, key []byte, me string, at *signs) error {
+func (s *Service) giveSign(ctx context.Context, ts target.Settings, key []byte, me string, at *signs, asked bool) error {
 	now := s.o.Now()
-	look := now.Sub(at.lookedAt) >= lookForStandby
+	every := lookForFirst
+	if asked || at.ever {
+		every = lookForStandby
+	}
+	look := now.Sub(at.lookedAt) >= every
 	if !look && !at.wanted {
 		return nil
 	}
@@ -319,13 +345,20 @@ func (s *Service) giveSign(ctx context.Context, ts target.Settings, key []byte, 
 	}
 	defer t.Close()
 	if look {
+		// Also after a look that fails: the next one is due as late
+		at.lookedAt = now
 		asks, err := notesFor(ctx, t, key, noteStandby, me)
 		if err != nil {
 			return err
 		}
-		at.lookedAt, at.wanted = now, false
+		at.wanted = false
 		for _, n := range asks {
 			at.wanted = at.wanted || now.Sub(time.UnixMilli(n.Count)).Abs() < asksFor
+		}
+		if at.ever = at.ever || at.wanted; at.wanted && !asked {
+			if err := setConfig(ctx, s.o.DB, askedKey, "1", now); err != nil {
+				return err
+			}
 		}
 	}
 	if !at.wanted {
@@ -377,6 +410,8 @@ func WitnessHint(ctx context.Context, db *store.DB, now time.Time) (reason, why 
 		return HintAlive, "", nil
 	case w.Waits == WitnessAway:
 		return HintAway, w.Error, nil
+	case w.OtherKey:
+		return HintNotWorking, w.Error, nil
 	case w.Since.IsZero() || now.Sub(w.Since) < settleIn:
 		return "", "", nil
 	case w.AskError != "":

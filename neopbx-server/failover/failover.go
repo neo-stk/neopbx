@@ -206,11 +206,13 @@ type State struct {
 	Dropped     string    `json:"dropped,omitempty"`
 	DroppedTold time.Time `json:"dropped_told"`
 
-	Active      string    `json:"active"`
-	Failures    int       `json:"failures"`
-	ProbedAt    time.Time `json:"probed_at"`
-	TookOverAt  time.Time `json:"took_over_at"`
-	TookOverWhy string    `json:"took_over_why"`
+	Active   string `json:"active"`
+	Failures int    `json:"failures"`
+	// FailingSince is when the first of the failures was, zero without any.
+	FailingSince time.Time `json:"failing_since,omitzero"`
+	ProbedAt     time.Time `json:"probed_at"`
+	TookOverAt   time.Time `json:"took_over_at"`
+	TookOverWhy  string    `json:"took_over_why"`
 
 	// Witness is what the active server's signs of life say.
 	Witness Witness `json:"witness,omitzero"`
@@ -932,16 +934,21 @@ func (s *Service) Probe(ctx context.Context) {
 	var failures int
 	var att Attempts
 	var kept error
-	waited := false
+	waited, soon := false, false
 	if err := s.with(ctx, func(_ Settings, st *State) error {
 		if s.drops != drops {
 			return errOtherSource
 		}
 		prev, st.ProbedAt = st.Active, s.o.Now().UTC()
 		if up {
-			st.Active, st.Failures = ActiveUp, 0
-		} else if st.Failures++; st.Failures >= set.FailuresToTakeOver {
-			st.Active = ActiveDown
+			st.Active, st.Failures, st.FailingSince = ActiveUp, 0, time.Time{}
+		} else {
+			if st.Failures++; st.Failures == 1 {
+				st.FailingSince = s.o.Now()
+			}
+			if st.Failures >= set.FailuresToTakeOver {
+				st.Active = ActiveDown
+			}
 		}
 		now, failures = st.Active, st.Failures
 		if set.AutoTakeOver && st.Attempts.Hook != set.Hook {
@@ -954,7 +961,8 @@ func (s *Service) Probe(ctx context.Context) {
 		// Once the hook moved the address, there is no way back
 		waits := ""
 		if set.AutoTakeOver && now == ActiveDown && att.Hook == "" {
-			if is := st.Witness.Now(set, s.o.Now()); keepsBack(is) != nil {
+			is := st.Witness.Now(set, s.o.Now())
+			if soon = is == WitnessAlive && !st.Witness.aliveNow(st.FailingSince); !soon && keepsBack(is) != nil {
 				waits, kept = is, keepsBack(is)
 			}
 		}
@@ -977,6 +985,11 @@ func (s *Service) Probe(ctx context.Context) {
 	}
 	// Once the hook moved the address, this server may be the one that answers
 	// the check
+	if soon {
+		// The last sign was from before the first failed check: the server just
+		// died, or its next sign is due. Either shows soon
+		return
+	}
 	if kept != nil {
 		s.tookOver(ctx, kept)
 	} else if set.AutoTakeOver && (now == ActiveDown || att.Hook != "") {
