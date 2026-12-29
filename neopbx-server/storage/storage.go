@@ -349,7 +349,7 @@ func (w *Watcher) now() time.Time {
 	return time.Now()
 }
 
-// Last is the last measurement, nil before the first.
+// Last is the last measurement, nil before the first. It is never changed.
 func (w *Watcher) Last() *Report {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -387,7 +387,10 @@ func (w *Watcher) CheckDisks(ctx context.Context) []Disk {
 		changed = append(changed, d)
 	}
 	if w.last != nil {
-		w.last.Disks = disks
+		// A new one: who got the last report still reads it
+		r := *w.last
+		r.Disks = disks
+		w.last = &r
 	}
 	w.mu.Unlock()
 	if w.Config != nil && !w.Config.DiskEvents {
