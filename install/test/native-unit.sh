@@ -627,6 +627,33 @@ out=$( (
 check "without the notes file the update says it alone" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
 rm -f "$notes" "$work/new.tar.gz"
 
+# An update that is run once more, with the server and the Asterisk that are
+# there already, leaves the way back as it is. One with another server alone
+# takes Asterisk out of it.
+echo "the build" >"$work/same.tar.gz"
+# shellcheck disable=SC2329 # the stubs run inside update_asterisk
+marker_after() { # RUNNING CALLS TARBALL SERVER_CHANGED [VERSION]
+	(
+		up=$1 count=$2
+		active() { [ "$up" = yes ]; }
+		active_calls() { echo "$count"; }
+		systemctl() { up=yes; }
+		wait_asterisk() { :; }
+		# shellcheck disable=SC2034 # neopbx.sh's
+		SERVER_CHANGED=$4 NEW_TARBALL=$work/$3 NEW_SERVER_VERSION=${5:-0.0.9}
+		state_set asterisk_changed_by 0.0.9 asterisk_sha256 "$(sha256 "$work/same.tar.gz")"
+		update_asterisk
+	) >/dev/null 2>&1
+	echo "[$(state_get asterisk_changed_by)]"
+}
+echo "another build" >"$work/other.tar.gz"
+check "the same update again keeps Asterisk's way back: running, stopped, with calls up" "[0.0.9] [0.0.9] [0.0.9]" \
+	"$(marker_after yes 0 same.tar.gz false) $(marker_after no 0 same.tar.gz false) $(marker_after yes 2 other.tar.gz false)"
+check "another server with the same Asterisk has none" "[] [] []" \
+	"$(marker_after yes 0 same.tar.gz true) $(marker_after no 0 same.tar.gz true) $(marker_after yes 2 other.tar.gz true)"
+check "nor has one that was cut before Asterisk's turn, from the update before" "[]" "$(marker_after yes 0 same.tar.gz false 0.0.10)"
+rm -f "$work/same.tar.gz" "$work/other.tar.gz" "$ROOT/opt/neopbx/state"
+
 # --- The calls Asterisk has up ---
 
 calls() { (ast() { printf '%b' "$answer"; return "$code"; } && active_calls) 2>&1 || echo failed; }
@@ -643,11 +670,11 @@ check "an answer without a count: unknown, not none" failed "$(calls)"
 
 fake_server "$work/s1" 0.0.8
 fake_server "$work/s2" 0.0.9
-install_server "$work/s1" >/dev/null
+stage_server "$work/s1" && install_server >/dev/null
 check "the first binary goes in" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
 check "the first install keeps no .prev" no "$([ -e "$ROOT/opt/neopbx/bin/neopbx-server.prev" ] && echo yes || echo no)"
 check "neopbx is the server binary" neopbx-server "$(readlink "$ROOT/opt/neopbx/bin/neopbx")"
-install_server "$work/s2" >/dev/null
+stage_server "$work/s2" && install_server >/dev/null
 check "the new binary goes in" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
 check "the one before stays as .prev" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server.prev")"
 check "the state names the new version" 0.0.9 "$(state_get server_version)"
@@ -671,6 +698,11 @@ out=$( (unpack_asterisk "$work/t3.tar.gz") 2>&1)
 check "a tree whose Asterisk does not start is refused" yes "$(grep -q 'does not start on this system' <<<"$out" && echo yes || echo no)"
 check "and leaves no half tree" no "$([ -e "$ROOT/opt/neopbx/asterisk.new" ] && echo yes || echo no)"
 
+# shellcheck disable=SC2329 # unpack_asterisk runs the stub
+out=$( (tar() { mkdir -p "$ROOT/opt/neopbx/.unpack/opt"; return 2; }; unpack_asterisk "$work/t2.tar.gz") 2>&1)
+check "a build that does not fit leaves the tree there and nothing half unpacked" "1 yes recipe_ref=24.0.0-222222222222 no" \
+	"$? $(grep -q 'could not be unpacked into /opt/neopbx.*stays' <<<"$out" && echo yes || echo no) $(cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt") $([ -e "$ROOT/opt/neopbx/.unpack" ] && echo yes || echo no)"
+
 # Going back puts back the Asterisk tree of the update it leaves, and
 # going forward again swaps the trees once more (#823)
 buildinfo() { cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt" "$ROOT/opt/neopbx/asterisk.prev/share/neopbx/buildinfo.txt" | paste -sd' '; }
@@ -691,6 +723,99 @@ check "with calls up the rollback stops before it changes anything" "1 yes" "$? 
 check "--force goes back anyway" yes "$(yes_no bash -c "$(declare -f rollback_calls_check asterisk_goes_back state_get at active active_calls die); FORCE=true; ROOT=$ROOT; rollback_calls_check 0.0.9")"
 check "no call up: it goes back" yes "$(yes_no eval '(active() { return 0; }; active_calls() { echo 0; }; rollback_calls_check 0.0.9)')"
 state_set asterisk_changed_by ""
+
+# A full disk while the state is written: every line it had stays. A program
+# that may write nothing (ulimit -f 0) stands for it
+noted=$(cat "$ROOT/opt/neopbx/state")
+out=$( (trap '' XFSZ; ulimit -f 0; state_set asterisk_changed_by 0.0.9 asterisk_ref x) 2>&1)
+check "a state file that cannot be written stays whole, and the run goes on" "0 $noted" "$? $(cat "$ROOT/opt/neopbx/state")"
+check "it is said, and no half file is left" "yes no" \
+	"$(grep -q 'Could not note asterisk_changed_by=0.0.9 asterisk_ref=x' <<<"$out" && echo yes || echo no) $([ -e "$ROOT/opt/neopbx/state.tmp" ] && echo yes || echo no)"
+state_set asterisk_changed_by 0.0.7 new_key 1
+check "several values go in at once" "0.0.7 1 1" "$(state_get asterisk_changed_by) $(state_get new_key) $(grep -c '^asterisk_changed_by=' "$ROOT/opt/neopbx/state")"
+state_set asterisk_changed_by "" new_key ""
+
+# A cut after each rename of an update, of one that fails and of a rollback:
+# the unit finds an Asterisk to start, and the manager's next run leaves trees
+# and state that belong together. Trees of 1.4.0 and older do not say which
+# tarball they are of.
+A=$ROOT/opt/neopbx/asterisk
+pre=$(asterisk_unit | sed -n "s/^ExecStartPre=-+\/bin\/sh -c '\(.*\)'$/\1/p" | sed "s#/opt/neopbx#$ROOT/opt/neopbx#g")
+sha1=$(sha256 "$work/t1.tar.gz") sha2=$(sha256 "$work/t2.tar.gz")
+one="24.0.0-111111111111 $sha1" two="24.0.0-222222222222 $sha2"
+trees() { # AGE: 0.0.8 with the first build runs, as after an install
+	rm -rf "$A" "$A".*
+	unpack_asterisk "$work/t1.tar.gz" >/dev/null && swap_asterisk "$work/t1.tar.gz"
+	[ "$1" = new ] || rm "$A/share/neopbx/tarball.sha256"
+}
+# shellcheck disable=SC2329 # the stubs run inside the functions
+cut_after() { # RENAMES COMMAND...: whether it was cut
+	(
+		left=$1
+		shift
+		mv() {
+			command mv "$@"
+			case "$*" in *asterisk.*) left=$((left - 1)) ;; esac
+			[ "$left" -gt 0 ] || exit 9
+		}
+		systemctl() { :; }
+		active() { return 1; }
+		journal() { :; }
+		"$@"
+	) >/dev/null 2>&1
+	[ $? = 9 ] && echo cut || echo through
+}
+matches() { # the build in place, what the state says, and whether both agree
+	local say=wrong with
+	with="$(tree_ref "$A") $(state_get asterisk_sha256)"
+	[ "$with" != "$one" ] || say=one
+	[ "$with" != "$two" ] || say=two
+	[ "$(state_get asterisk_ref)" = "$(tree_ref "$A")" ] || say=wrong
+	if [ "$say" = two ] && [ "$(tree_ref "$A.prev") $(state_get asterisk_prev_sha256)" != "$one" ]; then say="two, before it wrong"; fi
+	echo "$say, back from [$(state_get asterisk_changed_by)] $(cd "$A/.." && echo asterisk.*)"
+}
+for age in new old; do
+	for renames in 1 2; do
+		trees "$age"
+		unpack_asterisk "$work/t2.tar.gz" >/dev/null
+		cut=$(NEW_SERVER_VERSION=0.0.9 cut_after "$renames" swap_asterisk "$work/t2.tar.gz")
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.9; }; put_right_asterisk) >/dev/null
+		case $renames in 1) want="one, back from [] asterisk.new" ;; 2) want="two, back from [0.0.9] asterisk.prev" ;; esac
+		check "an update cut after rename $renames, trees of an $age release: one starts, and all agree" "cut yes $want" "$cut $started $(matches)"
+	done
+	for renames in 1 2 3; do
+		trees "$age"
+		unpack_asterisk "$work/t2.tar.gz" >/dev/null
+		NEW_SERVER_VERSION=0.0.9 swap_asterisk "$work/t2.tar.gz"
+		# shellcheck disable=SC2329 # cut_after runs it
+		cut=$(wait_asterisk() { :; }; cut_after "$renames" rollback_asterisk 0.0.9 0.0.8)
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.8; }; put_right_asterisk) >/dev/null
+		case $renames in
+		1) want="two, back from [0.0.9] asterisk.prev" ;;
+		*) want="one, back from [0.0.8] asterisk.prev" ;;
+		esac
+		check "a rollback cut after rename $renames, trees of an $age release: one starts, and all agree" "cut yes $want" "$cut $started $(matches)"
+	done
+	# The first of them unpacks the build, two swap it in
+	for renames in 4 5; do
+		trees "$age"
+		# shellcheck disable=SC2329 # cut_after runs it
+		cut=$(wait_asterisk() { return 1; }; NEW_SERVER_VERSION=0.0.9 NEW_ASTERISK_REF=two NEW_TARBALL=$work/t2.tar.gz cut_after "$renames" update_asterisk)
+		sh -c "$pre" 2>/dev/null
+		started=$(yes_no "$A/sbin/asterisk" -V)
+		(binary_version() { echo 0.0.9; }; put_right_asterisk) >/dev/null
+		check "an update that fails and is cut after rename $renames, trees of an $age release: the one before is back" "cut yes one, back from [] asterisk.*" \
+			"$cut $started $(matches)"
+	done
+done
+trees new
+before=$(cat "$ROOT/opt/neopbx/state")
+put_right_asterisk
+check "without a cut nothing changes" "$before" "$(cat "$ROOT/opt/neopbx/state")"
 
 sed -i '/NEOPBX_DATABASE_URL/d' "$env_file"
 mkdir -p "$ROOT/var/lib/neopbx"
@@ -964,6 +1089,45 @@ check "a start that returns an error puts the server from before back" "1 yes 0.
 	"$? $(grep -q 'rolled back: the server runs 0.0.9 again' <<<"$out" && echo yes || echo no) $(binary_version "$B") $(grep start "$units" | xargs)"
 rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
 rm -f "$units"
+# No room beside the server that runs: it is not stopped. A write that fails
+# once it is stopped, at whatever step, brings it back
+# shellcheck disable=SC2329,SC2030,SC2031 # the stubs run inside update_server
+stops_at() { # STUBS: the update from 0.0.9 to 0.0.8 with these functions replaced
+	cp "$work/s2" "$B"
+	cp "$work/s0" "$B.prev"
+	rm -f "$B".older "$B".new "$B".prev.tmp "$units"
+	state_set server_version 0.0.9
+	(
+		set -e
+		systemctl() { case "$1" in show) ;; stop | start) echo "$1" >>"$units" ;; esac; }
+		restarts() { echo 0; }
+		active() { return 0; }
+		wait_server() { return 0; }
+		write_system_files() { :; }
+		NEW_SERVER=$work/s1 NEW_SERVER_VERSION=0.0.8
+		eval "$1"
+		update_server
+	) 2>&1
+	echo "status $?"
+}
+stands() { echo "$(binary_version "$B") $(binary_version "$B.prev") $(state_get server_version) [$(xargs <"$units" 2>/dev/null)] $(find "${B%/*}" -name 'neopbx-server*' ! -name '*.sha256' -printf '%f\n' | sort | xargs)"; }
+fake_server "$work/s0" 0.0.7
+# shellcheck disable=SC2016 # expanded by the script under test
+out=$(stops_at 'cp() { case "$*" in *prev.tmp*) return 1 ;; esac; command cp "$@"; }')
+check "without room for both binaries the server is not stopped" "yes 0.0.9 0.0.7 0.0.9 [] neopbx-server neopbx-server.prev" \
+	"$(grep -q 'There is no room in /opt/neopbx.*Nothing changed; the server runs on' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands)"
+for step in 'starts_on_its_own() { false; }' \
+	'mv() { case "$*" in *prev.tmp*) return 1 ;; esac; command mv "$@"; }' \
+	'mv() { case "$*" in *server.new*) return 1 ;; esac; command mv "$@"; }' \
+	'ln() { case "$*" in *-sfn*) return 1 ;; esac; command ln "$@"; }' \
+	'write_system_files() { die "Could not write /etc/systemd/system/neopbx-server.service."; }'; do
+	out=$(stops_at "$step")
+	check "it stops with [$step]: the server before runs again" "yes 0.0.9 0.0.7 0.0.9 [stop start] neopbx-server neopbx-server.prev" \
+		"$(grep -q 'runs 0.0.9 again' <<<"$out" && grep -q 'status 1' <<<"$out" && echo yes || echo no) $(stands | sed 's/stop stop/stop/')"
+	rm -rf "$D/before-update" "$D"/neopbx.db.before-rollback-*
+done
+rm -f "$units" "$B.prev"
+cp "$work/s1" "$B.prev"
 # So does every other call of systemctl: with the new program in place the
 # check goes on and says it, and before that nothing has changed
 # shellcheck disable=SC2329
@@ -1056,6 +1220,42 @@ out=$( (
 ) 2>&1)
 check "--native without a source refuses a release without a release key and names --download" yes \
 	"$(grep -q 'has no release key yet' <<<"$out" && grep -q -- '--native --download' <<<"$out" && echo yes || echo no)"
+
+# A minimal system has no logrotate, which keeps Asterisk's own log files small
+# shellcheck disable=SC2329,SC2034 # the stubs run inside check_logrotate
+logrotate_check() { # PRESENT ANSWER APT
+	(
+		# shellcheck source=install/install.sh
+		. "$install/install.sh"
+		LOGROTATE_BIN=$work/no-logrotate
+		[ "$1" = no ] || LOGROTATE_BIN=/bin/sh
+		answer=$2 apt=$3
+		ask() { echo asked; [ "$answer" = yes ]; }
+		apt-get() { echo "apt-get $*" >>"$work/apt.log"; [ "$apt" = works ]; }
+		check_logrotate 2>&1 | cut -c1-50 | paste -sd'|'
+		echo "${PIPESTATUS[0]}"
+	) | xargs
+	rm -f "$work/apt.log"
+}
+check "with logrotate there the installer asks nothing" "0" "$(logrotate_check yes yes works)"
+check "without it the installer asks and installs it" "asked|OK Installed logrotate 0" "$(logrotate_check no yes works)"
+check "a no, or an install that fails, goes on and says what to do" \
+	"asked|WARNING: Install logrotate before you turn NEOPBX_ 0 / asked|WARNING: logrotate could not be installed.|WARNING: Install logrotate before you turn NEOPBX_ 0" \
+	"$(logrotate_check no no works) / $(logrotate_check no yes fails)"
+# An update of an install that has none says it, while the files are written
+# shellcheck disable=SC2329 # the stubs run inside write_system_files
+rotation_note() { # SETTING
+	(
+		env_get() { [ "$1" = NEOPBX_ASTERISK_LOG_FILES ] && echo "$setting" || echo "${2:-}"; }
+		setting=$1
+		systemctl() { :; }
+		write_system_files
+	) 2>&1 | grep -c 'logrotate is missing, so the files in /var/log/asterisk grow'
+}
+check "an update without logrotate warns while the log files are on" "1 0" "$(rotation_note on) $(rotation_note off)"
+mkdir -p "$ROOT/usr/sbin" && : >"$ROOT/usr/sbin/logrotate" && chmod 0755 "$ROOT/usr/sbin/logrotate"
+check "and not with it" 0 "$(rotation_note on)"
+rm -r "${ROOT:?}/usr"
 
 # A refused port names the program that holds it (#1172)
 ss() {

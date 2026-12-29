@@ -472,7 +472,8 @@ checks the folders, loads or pulls the images, and:
 
 1. When the server's image changed, first makes a backup with the running server (without keys,
    recordings, voicemail and faxes), and notes it with the images it replaces in
-   `/opt/neopbx/rollback.env` (see [The way back](#the-way-back)). When the backup fails, or the
+   `/opt/neopbx/rollback.env` (see [The way back](#the-way-back)). It always goes into
+   `data/neopbx/backups`, also when `NEOPBX_BACKUP_DIR` names another folder. When the backup fails, or the
    server does not run, the update stops before it changes anything; `--no-backup` updates
    without it, and without a way back.
 2. Recreates the server when its image or configuration changed, and waits until it is healthy.
@@ -528,10 +529,11 @@ hold any the rollback changes nothing and says how many; `--force` goes back any
    `DATA_ROOT/neopbx/backups/database-as-is-<time>` instead of a safety backup. An image from
    before that option leaves the restore to the update's image. If neither can, the update's server
    starts again, and the output says whether it is healthy.
-4. The files of voicemail, faxes and recordings made since the update move to
-   `DATA_ROOT/after-update-<time of the update>` beside the data folder, so the server's
-   housekeeping, which removes files no row names, cannot delete them. Items deleted since the
-   update come back in the lists without their files.
+4. The files of voicemail, faxes and recordings made since the update are kept in
+   `DATA_ROOT/after-update-<time of the update>` beside the data folder too, so the server's
+   housekeeping, which removes files no row names, cannot delete them. On the same disk they take
+   no more room. They stay in place as well, since the backup holds what came in while the update
+   was starting. Items deleted since the update come back in the lists without their files.
 5. The server's image from before the update starts; then Asterisk's, if the update replaced it.
    That ends Asterisk's calls, so with calls up, or when Asterisk cannot say how many, it keeps its
    image from after the update until `rollback` runs again with none up, or with `--force`.
@@ -590,7 +592,7 @@ sudo bash /opt/neopbx/neopbx-docker.sh backup --passphrase-file /root/neopbx-pas
 sudo bash /opt/neopbx/neopbx-docker.sh restore FILE --passphrase-file /root/neopbx-passphrase
 ```
 
-`backup` makes a backup while NeoPBX runs, into `data/neopbx/backups`, with `.env` when it has a
+`backup` makes a backup while NeoPBX runs, into `data/neopbx/backups` or the folder `NEOPBX_BACKUP_DIR` names, with `.env` when it has a
 passphrase. `restore` stops the server, restores FILE (after a safety backup) and starts it again;
 Asterisk keeps running. Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
 that copies them to a folder, an SFTP server or S3 storage. [backup.md](backup.md) describes what a
@@ -768,7 +770,8 @@ also writes `messages.log` and `security.log` into `/var/log/asterisk`. logrotat
 weeks of them and tells Asterisk to reopen them; `maxsize 50M` rotates a file early, and
 `neopbx-asterisk-logrotate.timer` runs that rule every 15 minutes, with its own state file, so a
 flood is cut within a quarter of an hour and not only at the system's daily logrotate run. The run
-is skipped while there are no log files.
+is skipped while there are no log files. A minimal system has no logrotate: `install.sh --native`
+installs it after asking, and an update warns while the log files are on without it.
 
 ### The settings file
 
@@ -813,8 +816,10 @@ Run from a newer checkout, the script first puts itself into `/opt/neopbx`. Then
 settings the file lacks, checks the folders and:
 
 1. The server, when its binary changed (`--force`: also when not): it checks that the disk has room
-   for a copy of the SQLite database, stops the server, puts the new binary in place and keeps the
-   one before as `neopbx-server.prev`, and starts it. The new server works on a copy of the
+   for a copy of the SQLite database, writes the new binary and a copy of the one that runs beside
+   it, stops the server, renames both into place (the one before stays as `neopbx-server.prev`), and
+   starts it. Without room in `/opt` the server is not stopped, and when a later step fails before
+   the start, the server before runs again. The new server works on a copy of the
    database until it is healthy, and then keeps the one from before in
    `/var/lib/neopbx/before-update` ([updates.md](updates.md#the-database-at-an-update)). When the server does not
    answer `GET /api/health` within `--timeout` (240 seconds), or systemd restarted it three
@@ -826,6 +831,8 @@ settings the file lacks, checks the folders and:
    running and the script says so; `update --force` replaces it anyway and ends those calls. The
    new tree is unpacked next to the old one and must start (`asterisk -V`) before Asterisk stops.
    The tree before stays as `asterisk.prev`; when the new Asterisk does not come up, it goes back.
+   After a power cut between the two renames, the unit puts the tree back that was in place before
+   it starts, and the next `update`, `rollback` or `start` brings the notes in line with it.
 3. The units are written again; a change to the Asterisk unit applies at its next start.
 4. The SIP keeper, after a new server binary, starts with it in its free slot: the one whose
    keeper holds no connection (restarted in place), else the unit that does not run. Once the new
@@ -958,7 +965,7 @@ stage. `.node-version` and the Dockerfile's `ARG NODE_VERSION` must agree; CI ch
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, which `COMPOSE_PROFILES` turn the meetings fence on, the update's plan for the meetings' containers (made again, removed, and held while meetings are live or the count fails, `--force` going ahead), the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (the one-slot install: started, replaced at 0, kept with calls or without an answer; the two slots: the free one recreated and the one before drained, swapped back at the next update, the one before kept when the new keeper does not answer, both kept while both hold calls), the backup before an update (without keys and the optional groups, a failure or a stopped server stopping the update, `--no-backup`) and the backup of the update before removed after a healthy one, `rollback` (refused without a way back or without room for the safety backup; the question with what came since and where its files go; the restore as-is with the image from before, else the update's, else the update's server started again and said as it is; the files since the update moved beside the data; Asterisk kept while calls are up or uncounted, put back by the next rollback; used once), the arguments, refusal to install a release without a key |
+| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, which `COMPOSE_PROFILES` turn the meetings fence on, the update's plan for the meetings' containers (made again, removed, and held while meetings are live or the count fails, `--force` going ahead), the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (the one-slot install: started, replaced at 0, kept with calls or without an answer; the two slots: the free one recreated and the one before drained, swapped back at the next update, the one before kept when the new keeper does not answer, both kept while both hold calls), the backup before an update (without keys and the optional groups, a failure or a stopped server stopping the update, `--no-backup`) and the backup of the update before removed after a healthy one, `rollback` (refused without a way back or without room for the safety backup; the question with what came since and where its files go; the restore as-is with the image from before, else the update's, else the update's server started again and said as it is; the files since the update kept beside the data and in place; Asterisk kept while calls are up or uncounted, put back by the next rollback; used once), the arguments, refusal to install a release without a key |
 | `install/test/remote-update.sh` | CI (install-checks), anywhere | `remote-update.sh`: the arguments (hosts, folders and numbers it refuses), the quoting of commands for the remote shell, the upload folder (made for the ssh user alone, links refused), the host check (sudo, architecture), when Asterisk's image is copied, the health check, and a dry run that prints the whole update and calls no ssh, scp or Docker |
 | `install/test/native-walk.sh` | CI (native-walk), anywhere | Every way of up to four steps through updates and rollbacks of the native install, with servers that are scripts: after each step a version runs with its data, the kept database is one its version opens, and every command a message names helps |
 | `install/test/native-unit.sh` | CI (install-checks), anywhere | The native manager: the settings file, the fixed folders, the database file, `--from` (one file per kind, copies checked and used, the folder left as it is, `.sha256` checked, a binary that is no server refused), a tarball with files outside `opt/neopbx/asterisk` refused, `--download` (refused without pins, both files fetched and read, a blob with another digest refused, the sound packs of the pinned commit's lock fetched and checked), the sound packs of `--from DIR/sounds` and their replacement, both units (no dependency on each other, hardening, the capability only below port 1024, also for the HTTPS ports, the launcher), the SIP keeper's two units (the second on its own socket in the same folder) and the update that starts the new keeper in the free slot and drains the one before once it answers, meetings (dial-in and recordings refused naming Docker, an ICE TCP port below 1024 refused, the meetings folder fixed, LiveKit's unit as a user of its own with a root step copying the configuration into its runtime folder, no credentials and no capability, its tarball checked against the pin, dial-in refused without LiveKit SIP's and Valkey's builds, taken with their pins or both beside the build, their tarballs checked against their `.sha256` and the pin, and without `--from` downloaded from their own packages by the pinned digests, their units of LiveKit's kind and in order after Valkey, the server's unit saying dial-in runs natively, their ports named when another program holds one, dial-in off removing both, its restart decided from what it was started with: held while meetings are live or the count fails, done at the next update with none or with `--force`, meetings off held the same way, changed meetings settings restarting the server once), the update's plan for Asterisk, the calls count, the binary and tree swaps with `.prev`, the database copy, the arguments, `install.sh --native` |

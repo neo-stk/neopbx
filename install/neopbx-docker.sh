@@ -846,6 +846,32 @@ data_root() {
 	esac
 }
 
+# host_path PATH: where a file of the server's container is on this machine;
+# empty when it is not in the data folder
+host_path() {
+	case "$1" in
+	/var/lib/neopbx/*) printf '%s\n' "$(data_root)/neopbx/${1#/var/lib/neopbx/}" ;;
+	esac
+}
+
+# database_kb: the size of the SQLite database with its log in KB; empty for
+# PostgreSQL and for one outside the data folder
+database_kb() {
+	local db f files=()
+	db=$(env_get NEOPBX_DATABASE_URL)
+	case "$db" in
+	'') db=/var/lib/neopbx/neopbx.db ;;
+	postgres://* | postgresql://*) return 0 ;;
+	sqlite://*) db=${db#sqlite://} ;;
+	sqlite:*) db=${db#sqlite:} ;;
+	esac
+	db=$(host_path "$db")
+	for f in "$db" "$db-wal" "$db-shm"; do
+		[ -z "$db" ] || [ ! -f "$f" ] || files+=("$f")
+	done
+	[ ${#files[@]} -eq 0 ] || du -ck "${files[@]}" | tail -n 1 | cut -f1
+}
+
 # make_folders gives the data folders the owner and mode both containers
 # need. The server's entrypoint checks the same at every start.
 make_folders() {
@@ -1969,19 +1995,24 @@ rollback_get() {
 	sed -n "s/^$1=//p" "$DIR/$ROLLBACK_FILE" | tail -n 1
 }
 
-# rollback_set KEY=VALUE...: rollback.env with these values; an empty
-# value removes its key
+# rollback_set KEY=VALUE...: rollback.env with these values, all of them or
+# none; an empty value removes its key
 rollback_set() {
-	local file=$DIR/$ROLLBACK_FILE tmp kv
-	tmp=$(mktemp "$DIR/.rollback.XXXXXX")
-	[ -f "$file" ] && cat "$file" >"$tmp"
+	local file=$DIR/$ROLLBACK_FILE tmp kv sum=0
+	local -a drop=() add=()
 	for kv in "$@"; do
-		grep -v "^${kv%%=*}=" "$tmp" >"$tmp.k" || true
-		mv -f "$tmp.k" "$tmp"
-		[ -z "${kv#*=}" ] || printf '%s\n' "$kv" >>"$tmp"
+		drop+=(-e "^${kv%%=*}=")
+		[ -z "${kv#*=}" ] || add+=("$kv")
 	done
-	chmod 0600 "$tmp"
-	mv -f "$tmp" "$file"
+	tmp=$(mktemp "$DIR/.rollback.XXXXXX")
+	# grep's 1 is no other line, above it an error
+	[ ! -f "$file" ] || grep -v "${drop[@]}" "$file" >"$tmp" || sum=$?
+	if [ "$sum" -le 1 ] && { [ ${#add[@]} -eq 0 ] || printf '%s\n' "${add[@]}" >>"$tmp"; } &&
+		chmod 0600 "$tmp" && mv -f "$tmp" "$file"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	die "Could not write $file, which notes the way back from an update." "Free some disk space (df -h $DIR), then run this again."
 }
 
 # drop_update_backup NAME: removes a backup an earlier update made
@@ -1991,19 +2022,20 @@ drop_update_backup() {
 	rm -f "$(data_root)/neopbx/backups/$1"
 }
 
-# update_backup: the backup before an update, made by the running server;
-# prints its file name
+# update_backup: the backup before an update, made by the running server into
+# the folder the way back takes it from, also when NEOPBX_BACKUP_DIR names
+# another one; prints its file name
 update_backup() {
-	local out file errs
+	local out file errs dir=/var/lib/neopbx/backups
 	errs=$(mktemp)
 	# What the server says while it works (the conversion of transcripts
 	# can take long) shows as it comes; its answer is read afterwards
-	if ! out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+	if ! out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" --out "$dir" \
 		--leave-out "$UPDATE_LEAVE_OUT" 2> >(tee "$errs" | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)); then
 		if grep -q 'can be left out' "$errs"; then
 			# A server that knows other optional groups: the whole backup
 			warn "The server does not take the groups this script leaves out ($UPDATE_LEAVE_OUT); the backup holds them."
-			out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+			out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" --out "$dir" \
 				2> >(LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)) || out=""
 		else
 			out=""
@@ -2018,6 +2050,8 @@ update_backup() {
 	file=${file##*/}
 	[ -n "$file" ] || die "The backup before the update did not name its file, so nothing was updated." \
 		"Update without a way back: --no-backup"
+	[ -f "$(host_path "$dir/$file")" ] || die "The backup before the update, $file, is not in $(host_path "$dir"), so nothing was updated." \
+		"Is that folder the one the server's container has as /var/lib/neopbx? Or update without a way back: --no-backup"
 	printf '%s\n' "$file"
 }
 
@@ -2079,25 +2113,31 @@ healthy_within() {
 # rollback's restore leaves as they are: recordings, voicemail, faxes
 MEDIA_KINDS="recordings voicemail fax"
 
-# move_after_update AT TO: the files of recordings, voicemail and faxes
-# made after AT go to TO, with their folders, so that the server's
-# housekeeping, which removes files no row names, cannot delete them;
-# prints how many moved
-move_after_update() {
-	local at=$1 to=$2 media kind f rel n=0
+# keep_after_update AT TO: the files of recordings, voicemail and faxes made
+# after AT are in TO too, with their folders, as second names where the disk
+# allows. The server's housekeeping removes the ones that no row names, and
+# cannot delete them there. They stay in place as well: the backup was made a
+# while after AT, so its database can name some of them. Prints how many.
+keep_after_update() {
+	local at=$1 to=$2 media kind f rel n=0 failed=0
 	media=$(data_root)/neopbx/media
 	for kind in $MEDIA_KINDS; do
 		[ -d "$media/$kind" ] || continue
 		while IFS= read -r -d '' f; do
 			rel=${f#"$media"/}
-			mkdir -p "$to/$(dirname "$rel")"
-			mv "$f" "$to/$rel" && n=$((n + 1))
+			if mkdir -p "$to/$(dirname "$rel")" && { ln -f "$f" "$to/$rel" 2>/dev/null || cp -p "$f" "$to/$rel"; }; then
+				n=$((n + 1))
+			else
+				failed=$((failed + 1))
+			fi
 		done < <(find "$media/$kind" -type f -newermt "$at" -print0 2>/dev/null)
 	done
+	[ "$failed" = 0 ] || warn "$failed file(s) of voicemail, faxes and recordings since the update could not be copied to $to." \
+		"The server deletes those that the restored data does not name. Copy them from $media by hand soon."
 	printf '%s\n' "$n"
 }
 
-# rollback_question FILE AT MOVED_TO: what the way back changes, in plain
+# rollback_question FILE AT KEPT_IN: what the way back changes, in plain
 # words, with what the server counts since the backup
 rollback_question() {
 	local file=$1 at=$2 to=$3 counts line="" k v
@@ -2121,7 +2161,7 @@ The way back puts back the version from before the update of $at and the data of
 $line
 They leave the lists, and so do the accounts, settings, extensions and API tokens changed since then:
 a token revoked or a password changed since then works again, and everyone signs in again.
-The files of voicemail, faxes and recordings since then move to $to, where nothing deletes them.
+The files of voicemail, faxes and recordings since then are kept in $to, where nothing deletes them.
 Items deleted since then come back in the lists without their files.
 The database as it is now is kept first, in the backup folder (database-as-is-...).
 EOF
@@ -2198,17 +2238,19 @@ cmd_rollback() {
 	[ -f "$root/neopbx/backups/$file" ] || die "The backup from before the update, $file, is no longer in $root/neopbx/backups."
 	docker image inspect "$server" >/dev/null 2>&1 || die "The server's image from before the update ($server) is no longer on this machine."
 	# The restore keeps the database as it lies in the backup folder
-	local need free
-	need=$(du -ck "$root/neopbx"/neopbx.db* 2>/dev/null | tail -n 1 | cut -f1)
-	free=$(df -Pk "$root/neopbx/backups" 2>/dev/null | awk 'NR == 2 {print $4}')
+	local need free copies
+	need=$(database_kb)
+	# The restore puts the copy into the server's own backup folder
+	copies=$(host_path "$(env_get NEOPBX_BACKUP_DIR /var/lib/neopbx/backups)")
+	free=$({ [ -z "$copies" ] || df -Pk "$copies" 2>/dev/null || true; } | awk 'NR == 2 {print $4}')
 	if [ -n "$need" ] && [ -n "$free" ] && [ "$free" -lt $((need + need / 10)) ]; then
-		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
+		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $copies has $((free / 1024)) MB free. Nothing changed." \
 			"Free some disk space, then run rollback again."
 	fi
-	local moved_to
-	moved_to=$root/after-update-$(tr -d ':' <<<"${at:-unknown}")
+	local kept_in
+	kept_in=$root/after-update-$(tr -d ':' <<<"${at:-unknown}")
 	step "What the way back changes"
-	rollback_question "$file" "$at" "$moved_to" | sed 's/^/  /'
+	rollback_question "$file" "$at" "$kept_in" | sed 's/^/  /'
 	ask "Go back to the version from before the update?" || die "Nothing changed."
 	local one_slot=false
 	if two_keepers && ! image_keeper_slots "$server"; then
@@ -2241,9 +2283,9 @@ cmd_rollback() {
 		fi
 		docker tag "$server" "$(image_tag_of server)"
 	fi
-	local moved
-	moved=$(move_after_update "$at" "$moved_to")
-	[ "$moved" = 0 ] || ok "Moved $moved file(s) of voicemail, faxes and recordings since the update to $moved_to"
+	local kept
+	kept=$(keep_after_update "$at" "$kept_in")
+	[ "$kept" = 0 ] || ok "Kept $kept file(s) of voicemail, faxes and recordings since the update in $kept_in"
 	step "Starting the server from before the update"
 	compose up -d --no-deps --force-recreate server
 	WAIT_HINT="Its data is the backup's and its image the one from before the update. To go forward again: neopbx-docker.sh update"
@@ -2680,7 +2722,7 @@ cmd_backup() {
 	if [ -n "$PASSPHRASE_FILE" ] && [ ! -r "$PASSPHRASE_FILE" ]; then
 		die "The passphrase file $PASSPHRASE_FILE cannot be read."
 	fi
-	local root settings args rc=0
+	local root settings args out file rc=0
 	root=$(data_root)
 	settings="$root/neopbx/.backup-settings.env"
 	args=(neopbx-server backup)
@@ -2691,13 +2733,20 @@ cmd_backup() {
 	[ -n "$BACKUP_NAME" ] && args+=(--name "$BACKUP_NAME")
 	if [ -n "$PASSPHRASE_FILE" ]; then
 		args+=(--passphrase-file -)
-		docker exec -i -u neopbx "$SERVER_CONTAINER" "${args[@]}" <"$PASSPHRASE_FILE" || rc=$?
+		out=$(docker exec -i -u neopbx "$SERVER_CONTAINER" "${args[@]}" <"$PASSPHRASE_FILE") || rc=$?
 	else
-		docker exec -u neopbx "$SERVER_CONTAINER" "${args[@]}" || rc=$?
+		out=$(docker exec -u neopbx "$SERVER_CONTAINER" "${args[@]}") || rc=$?
 	fi
 	rm -f "$settings"
+	[ -z "$out" ] || printf '%s\n' "$out"
 	[ "$rc" = 0 ] || die "The backup failed."
-	ok "The backup is in $root/neopbx/backups. Copy it off this machine."
+	# NEOPBX_BACKUP_DIR can be another folder than data/neopbx/backups
+	file=$(sed -n 's/^Wrote \([^ ]*\.tar\) .*/\1/p' <<<"$out" | head -n 1)
+	if [ -n "$(host_path "$file")" ]; then
+		ok "The backup is $(host_path "$file"). Copy it off this machine."
+	else
+		ok "The backup is $file in the container $SERVER_CONTAINER. Copy it off this machine."
+	fi
 }
 
 # cmd_restore: stop the server (Asterisk keeps running with the

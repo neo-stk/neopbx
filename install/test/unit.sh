@@ -814,21 +814,51 @@ rollback_set A=1 B=2
 rollback_set A=3 B=
 check "rollback.env takes new values and drops empty ones" "3||600" "$(rollback_get A)|$(rollback_get B)|$(stat -c %a "$DIR/rollback.env")"
 
+out=$( (trap '' XFSZ; ulimit -f 0; rollback_set C=4) 2>&1)
+check "one that cannot be written stays whole and says so" "1 A=3 yes" \
+	"$? $(cat "$DIR/rollback.env") $(grep -q 'Could not write .*rollback.env' <<<"$out" && echo yes || echo no)"
+
 # The backup before an update: the server's own backup command, without
 # keys and without the groups an update does not change
 # shellcheck disable=SC2329 # the stubs run inside the functions
 docker() {
 	echo "docker $*" >>"$work/wb.log"
 	case "$1 $2" in
-	"exec -u") printf 'Wrote /var/lib/neopbx/backups/neopbx-20261217-120000-manual-abc123.tar (1234 bytes): database, asterisk_custom.\nThe backup has no keys.\n' ;;
+	"exec -u")
+		: >"$backups/neopbx-20261217-120000-manual-abc123.tar"
+		printf 'Wrote /var/lib/neopbx/backups/neopbx-20261217-120000-manual-abc123.tar (1234 bytes): database, asterisk_custom.\nThe backup has no keys.\n' ;;
 	"inspect -f") echo sha256:ast-old ;;
 	esac
 }
 : >"$work/wb.log"
 check "the backup before an update names its file" neopbx-20261217-120000-manual-abc123.tar "$(update_backup)"
 check "it asks the server for a backup without keys or the optional groups" \
-	"docker exec -u neopbx neopbx-server neopbx-server backup --name Before the update --leave-out recordings,voicemail,fax" \
+	"docker exec -u neopbx neopbx-server neopbx-server backup --name Before the update --out /var/lib/neopbx/backups --leave-out recordings,voicemail,fax" \
 	"$(head -n 1 "$work/wb.log")"
+# A backup that is not where the way back looks for it is none
+rm "$backups"/neopbx-*.tar
+# shellcheck disable=SC2329
+docker() { echo "Wrote /var/lib/neopbx/snapshots/b0.tar (1 bytes): database."; }
+out=$( (update_backup) 2>&1)
+check "a backup that is not in its folder stops the update" "1 yes" \
+	"$? $(grep -q "b0.tar, is not in $backups, so nothing was updated" <<<"$out" && echo yes || echo no)"
+# The backup an admin asks for says where it is, with NEOPBX_BACKUP_DIR too
+backup_says() { # PATH: where the server wrote it
+	(
+		need_root() { :; }
+		need_docker() { :; }
+		running() { true; }
+		install() { :; }
+		eval "docker() { echo 'Wrote $1 (1 bytes): database.'; }"
+		cmd_backup
+	) 2>&1 | tail -n 1
+}
+touch "$DIR/compose.yml"
+check "the backup names its file on this machine" "OK  The backup is $work/wayback-data/neopbx/snapshots/a.tar. Copy it off this machine." \
+	"$(backup_says /var/lib/neopbx/snapshots/a.tar)"
+check "or in the container, when its folder is not in the data" "OK  The backup is /backup/a.tar in the container neopbx-server. Copy it off this machine." \
+	"$(backup_says /backup/a.tar)"
+rm "$DIR/compose.yml"
 # shellcheck disable=SC2329
 docker() { echo "the disk is full" >&2; return 1; }
 out=$( (update_backup) 2>&1)
@@ -837,7 +867,7 @@ check "a failed backup stops the update and says why and the way out" "1 yes yes
 
 # keep_way_back notes the backup and the images it replaces
 # shellcheck disable=SC2329
-docker() { case "$1 $2" in "exec -u") echo "Wrote /var/lib/neopbx/backups/b2.tar (1 bytes): database." ;; "inspect -f") echo sha256:ast-old ;; esac; }
+docker() { case "$1 $2" in "exec -u") : >"$backups/b2.tar"; echo "Wrote /var/lib/neopbx/backups/b2.tar (1 bytes): database." ;; "inspect -f") echo sha256:ast-old ;; esac; }
 # shellcheck disable=SC2329
 running() { [ "$wb_running" = true ]; }
 rollback_set UPDATE_BACKUP=b1.tar
@@ -910,6 +940,8 @@ wb_rollback() {
 				return "$rc"
 			fi
 		}
+		# As the script runs
+		set -Eeuo pipefail
 		cmd_rollback
 	) >"$work/wb.out" 2>&1
 	local rc=$?
@@ -950,9 +982,21 @@ check "the rollback restores with the server from before, starts it, then puts A
 check "the question counts what came since the update" yes \
 	"$(grep -q 'Since then: 3 call(s) in the journal, 1 voicemail(s), 0 fax(es), 2 recording(s), 5 chat message(s).' "$work/wb.out" && echo yes || echo no)"
 check "and says revoked tokens work again and where the files go" yes \
-	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "move to $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
-check "the files made since the update moved beside the data, the older one stayed" "yes yes no yes" \
-	"$([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/recordings/2026/new.ogg" ] && echo yes || echo no) $([ -e "$media/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$media/voicemail/1/old.wav" ] && echo yes || echo no)"
+	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
+aside=$work/wayback-data/after-update-2026-12-17T100000Z
+check "the files made since the update are kept beside the data" "recordings/2026/new.ogg voicemail/1/new.wav" \
+	"$(cd "$aside" && find . -type f | sed 's#^\./##' | sort | xargs)"
+check "and stay where the restored data can name them, without a second copy" "new.ogg new.wav old.wav 2 2" \
+	"$(find "$media" -type f -printf '%f\n' | sort | xargs) $(stat -c %h "$media/voicemail/1/new.wav" "$media/recordings/2026/new.ogg" 2>/dev/null | xargs)"
+rm "$media/voicemail/1/new.wav"
+check "what the server deletes later is still there" yes "$([ -f "$aside/voicemail/1/new.wav" ] && echo yes || echo no)"
+# shellcheck disable=SC2329 # keep_after_update runs the stubs
+out=$( (ln() { return 1; }; keep_after_update 2026-12-17T10:00:00Z "$work/other-disk") 2>&1)
+check "on another disk they are copied" "1 yes" "$out $([ -f "$work/other-disk/recordings/2026/new.ogg" ] && echo yes || echo no)"
+# shellcheck disable=SC2329
+out=$( (ln() { return 1; }; cp() { return 1; }; keep_after_update 2026-12-17T10:00:00Z "$work/full-disk") 2>&1)
+check "and when that fails it is said" "yes yes" \
+	"$(grep -q '1 file(s) .* could not be copied' <<<"$out" && echo yes || echo no) $([ -f "$media/recordings/2026/new.ogg" ] && echo yes || echo no)"
 check "and the way back is used up, the backup kept" "||b3.tar yes" \
 	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
 
@@ -993,8 +1037,26 @@ check "a server that does not come up after them is said as it is" "1 yes no" \
 	"$? $(grep -q 'does not come up either' "$work/wb.out" && echo yes || echo no) $(grep -q 'runs the new version again' "$work/wb.out" && echo yes || echo no)"
 wb_healthy=true
 
-# The safety backup needs room
+# The safety backup needs room. A PostgreSQL install has no database file, and
+# a SQLite one can have a name of its own
 wb_restores="0"
+D=$work/wayback-data/neopbx
+size_of() { # URL: what it says for this setting, with the script's own set -e
+	sed -i '/^NEOPBX_DATABASE_URL=/d' "$DIR/.env"
+	[ -z "$1" ] || echo "NEOPBX_DATABASE_URL=$1" >>"$DIR/.env"
+	(set -Eeuo pipefail; need=$(database_kb); echo "[${need:+some}]") 2>&1
+}
+check "without a database file there is no size, and no error" "[] [] []" \
+	"$(size_of "") $(size_of postgres://neopbx@db/neopbx) $(size_of sqlite:///srv/elsewhere.db)"
+echo x >"$D/neopbx.db"
+echo x >"$D/own.db"
+check "a SQLite database has one, under any name in the data folder" "[some] [some] []" \
+	"$(size_of "") $(size_of sqlite:///var/lib/neopbx/own.db) $(size_of postgresql://neopbx@db/neopbx)"
+rm "$D/neopbx.db" "$D/own.db"
+wb_way_back
+check "the rollback of a PostgreSQL install goes through" "compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+size_of "" >/dev/null
+echo x >"$D/neopbx.db"
 wb_way_back
 # shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 du() { printf '1048576\ttotal\n'; }
@@ -1004,6 +1066,7 @@ out=$(wb_rollback)
 check "without room for the safety backup nothing changes" "1 yes" \
 	"$? $([ -z "$out" ] && grep -q 'keeps needs about 1024 MB' "$work/wb.out" && echo yes || echo no)"
 unset -f du df
+rm "$D/neopbx.db"
 ASSUME_YES=false
 unset -f docker running
 

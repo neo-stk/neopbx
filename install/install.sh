@@ -311,6 +311,20 @@ check_curl() {
 	apt_install ca-certificates curl
 }
 
+# check_logrotate: a minimal system has none, and Asterisk's own log files,
+# where they are on, would grow without end
+check_logrotate() {
+	[ ! -x "${LOGROTATE_BIN:-/usr/sbin/logrotate}" ] || return 0
+	if ask "logrotate is missing; it keeps Asterisk's log files small. Install it?"; then
+		if apt-get update -q >/dev/null && apt_install logrotate; then
+			ok "Installed logrotate"
+			return
+		fi
+		warn "logrotate could not be installed."
+	fi
+	warn "Install logrotate before you turn NEOPBX_ASTERISK_LOG_FILES on: apt-get install logrotate"
+}
+
 # check_native: what the native install needs besides curl: systemd as the
 # service manager and the tools neopbx.sh calls
 check_native() {
@@ -321,6 +335,7 @@ check_native() {
 		command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
 	done
 	[ ${#missing[@]} -eq 0 ] || die "The native install needs these commands, which are missing: ${missing[*]}."
+	check_logrotate
 	ok "systemd $(systemctl --version | awk 'NR == 1 {print $2}')"
 }
 

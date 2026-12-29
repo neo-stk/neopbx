@@ -311,13 +311,18 @@ arch() {
 	esac
 }
 
+# clear_work: the folder workdir made goes
+WORK_MADE=false
+clear_work() { [ "$WORK_MADE" != true ] || rm -rf "$WORK"; }
+
 # workdir: WORK becomes a folder for downloads and unpacking, removed at
 # the end. Call it as a command, never in $(...): the folder and its trap
 # must belong to this shell, not to a subshell that ends at once.
 workdir() {
 	if [ -z "$WORK" ]; then
 		WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx.XXXXXX")
-		trap 'rm -rf "$WORK"' EXIT
+		WORK_MADE=true
+		trap clear_work EXIT
 	fi
 }
 
@@ -946,17 +951,30 @@ state_get() {
 	sed -n "s/^$1=//p" "$file" | tail -n 1
 }
 
-# state_set KEY VALUE: changes one line of the state file
+# state_set KEY VALUE [KEY VALUE]...: changes these lines of the state file,
+# all of them or none. On a full disk the file stays as it was, with a warning:
+# what is under way goes on, and put_right catches up with it later.
 state_set() {
-	local file tmp
+	local file tmp sum=0
+	local -a drop=() add=()
 	file=$(at "$STATE_FILE")
 	tmp=$file.tmp
-	{
-		[ -f "$file" ] && grep -v "^$1=" "$file"
-		printf '%s=%s\n' "$1" "$2"
-	} >"$tmp" || true
-	mv -f "$tmp" "$file"
-	chmod 0644 "$file"
+	while [ $# -gt 0 ]; do
+		drop+=(-e "^$1=")
+		add+=("$1=$2")
+		shift 2
+	done
+	if [ -f "$file" ]; then
+		# 1 is no other line, above it an error
+		grep -v "${drop[@]}" "$file" >"$tmp" || sum=$?
+	else
+		: >"$tmp" || sum=2
+	fi
+	if [ "$sum" -le 1 ] && printf '%s\n' "${add[@]}" >>"$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$file"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	warn "Could not note ${add[*]} in $file. Is the disk full? df -h $OPT"
 }
 
 installed() {
@@ -2229,6 +2247,9 @@ Type=simple
 User=$ASTERISK_USER
 Group=$ASTERISK_USER
 Environment=TZ=UTC
+# An update or a rollback that a power cut ended between two renames: the build
+# that was in place comes back (put_right_asterisk does the same)
+ExecStartPre=-+/bin/sh -c '[ -d $OPT/asterisk ] || mv -T $OPT/asterisk.swap $OPT/asterisk || mv -T $OPT/asterisk.prev $OPT/asterisk'
 ExecStart=$OPT/asterisk/sbin/asterisk -f -n -C $AST_ETC/asterisk.conf
 WorkingDirectory=$AST_LIB
 RuntimeDirectory=asterisk
@@ -2508,6 +2529,9 @@ write_system_files() {
 	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
 		warn "The firewall helper needs nft: install nftables (apt-get install nftables). Until then Asterisk rejects blocked SIP addresses (docs/security.md)."
 	fi
+	if [ ! -x "$(at /usr/sbin/logrotate)" ] && on_off NEOPBX_ASTERISK_LOG_FILES; then
+		warn "NEOPBX_ASTERISK_LOG_FILES is on and logrotate is missing, so the files in $AST_LOG grow without end. Install it: apt-get install logrotate"
+	fi
 	# The server looks for the helper when it starts, so a running server
 	# starts again when the helper comes or goes
 	local had_helper=false changed=false
@@ -2545,25 +2569,42 @@ write_system_files() {
 	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, the SIP keeper's two units, $LOGROTATE with its timer, and $CLI"
 }
 
-# install_server BIN: BIN becomes the server binary; the one before stays
-# as neopbx-server.prev
-install_server() {
+# stage_server BIN: BIN and a copy of the server binary that runs, beside it, so
+# that install_server only renames. It fails when they do not fit.
+stage_server() {
 	local bin
 	bin=$(at "$OPT/bin/neopbx-server")
 	mkdir -p "$(dirname "$bin")"
 	chmod 0755 "$(dirname "$bin")"
+	if cp "$1" "$bin.new" && chmod 0755 "$bin.new" && { [ ! -f "$bin" ] || cp -p "$bin" "$bin.prev.tmp"; }; then
+		return 0
+	fi
+	unstage_server
+	return 1
+}
+
+# unstage_server: what stage_server put beside goes
+unstage_server() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	rm -f "$bin.new" "$bin.prev.tmp"
+}
+
+# install_server: the binary stage_server put beside becomes the server binary;
+# the one before stays as neopbx-server.prev
+install_server() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
 	if [ -f "$bin" ]; then
-		cp -p "$bin" "$bin.prev.tmp"
 		# The one before that comes back when this update fails, so the
 		# copy of its database still has its server (rollback_server)
 		rm -f "$bin.older"
 		[ ! -f "$bin.prev" ] || ln "$bin.prev" "$bin.older"
 		mv -f "$bin.prev.tmp" "$bin.prev"
 	fi
-	place "$1" "$OPT/bin/neopbx-server" 0755
+	mv -f "$bin.new" "$bin"
 	ln -sfn neopbx-server "$(at "$OPT/bin/neopbx")"
-	state_set server_version "$(binary_version "$bin" || echo unknown)"
-	state_set server_sha256 "$(sha256 "$bin")"
+	state_set server_version "$(binary_version "$bin" || echo unknown)" server_sha256 "$(sha256 "$bin")"
 }
 
 # unpack_asterisk TARBALL: the tree into $OPT/asterisk.new, checked that
@@ -2574,7 +2615,11 @@ unpack_asterisk() {
 	stage=$(at "$OPT/.unpack")
 	rm -rf "$new" "$stage"
 	mkdir -p "$stage"
-	tar -xzf "$1" -C "$stage" --no-same-owner
+	if ! tar -xzf "$1" -C "$stage" --no-same-owner; then
+		rm -rf "$stage"
+		die "Asterisk's build $1 could not be unpacked into $OPT: $(free_bytes "$(at "$OPT")") bytes free there. The Asterisk that is there stays." \
+			"Free some disk space (df -h $OPT) and run this again."
+	fi
 	mv "$stage/opt/neopbx/asterisk" "$new"
 	rm -rf "$stage"
 	chown -R root:root "$new"
@@ -2584,22 +2629,69 @@ unpack_asterisk() {
 		rm -rf "$new"
 		die "The Asterisk of $1 does not start on this system: $out"
 	}
+	# Which build it is, for put_right_asterisk
+	mkdir -p "$new/share/neopbx"
+	sha256 "$1" >"$new/share/neopbx/tarball.sha256"
 	say "    $out"
 }
 
+# tree_ref DIR: the recipe ref of an installed Asterisk
+tree_ref() { sed -n 's/^recipe_ref=//p' "$1/share/neopbx/buildinfo.txt" 2>/dev/null || true; }
+
+# tree_sha DIR: the SHA-256 of the tarball an installed Asterisk came from,
+# empty for one that 1.4.0 or older put there
+tree_sha() { cat "$1/share/neopbx/tarball.sha256" 2>/dev/null || true; }
+
 # swap_asterisk TARBALL: the unpacked tree in place; the one before stays
-# as asterisk.prev
+# as asterisk.prev, and going back from this server puts it back too (#823)
 swap_asterisk() {
-	local dir
+	local dir was="" from=""
 	dir=$(at "$OPT/asterisk")
 	if [ -d "$dir" ]; then
-		rm -rf "$dir.prev"
-		mv "$dir" "$dir.prev"
-		state_set asterisk_prev_sha256 "$(state_get asterisk_sha256)"
+		was=$(state_get asterisk_sha256)
+		from=${NEW_SERVER_VERSION:-}
+		# Gone at once, not half: a cut leaves no broken tree to go back to
+		rm -rf "$dir.failed"
+		[ ! -d "$dir.prev" ] || mv -T "$dir.prev" "$dir.failed"
+		rm -rf "$dir.failed"
+		mv -T "$dir" "$dir.prev"
 	fi
-	mv "$dir.new" "$dir"
-	state_set asterisk_ref "$(tarball_ref "$1")"
-	state_set asterisk_sha256 "$(sha256 "$1")"
+	mv -T "$dir.new" "$dir"
+	state_set asterisk_ref "$(tarball_ref "$1")" asterisk_sha256 "$(sha256 "$1")" asterisk_prev_sha256 "$was" \
+		asterisk_changed_by "$from"
+}
+
+# put_right_asterisk: finishes what a cut left between the renames of an update
+# or a rollback. The build that was in place comes back when none is, and the
+# state says which one is there.
+put_right_asterisk() {
+	local dir f have was sha
+	dir=$(at "$OPT/asterisk")
+	for f in "$dir.swap" "$dir.prev"; do
+		if [ ! -d "$dir" ] && [ -d "$f" ]; then
+			mv -T "$f" "$dir"
+			ok "Put back $dir, which a cut had left as $(basename "$f")"
+		fi
+	done
+	[ -d "$dir" ] || return 0
+	if [ -d "$dir.swap" ] && [ ! -d "$dir.prev" ]; then
+		mv -T "$dir.swap" "$dir.prev"
+	fi
+	rm -rf "$dir.swap" "$dir.failed"
+	sha=$(state_get asterisk_sha256)
+	have=$(tree_sha "$dir")
+	was=$(tree_sha "$dir.prev")
+	if [ -n "$have" ]; then
+		[ "$have" != "$sha" ] || return 0
+	elif [ "$(tree_ref "$dir")" = "$(state_get asterisk_ref)" ] && { [ -z "$was" ] || [ "$was" != "$sha" ]; }; then
+		return 0
+	fi
+	# The trees changed places and the state does not say so yet. The server had
+	# changed before them, so going back from it changes them again
+	f=""
+	[ ! -d "$dir.prev" ] || f=$(binary_version "$(at "$OPT/bin/neopbx-server")" || true)
+	state_set asterisk_ref "$(tree_ref "$dir")" asterisk_sha256 "${have:-$(state_get asterisk_prev_sha256)}" \
+		asterisk_prev_sha256 "${was:-$sha}" asterisk_changed_by "$f"
 }
 
 # ---- Running state ----
@@ -3023,7 +3115,8 @@ cmd_install() {
 	install_sounds
 	unpack_asterisk "$NEW_TARBALL"
 	swap_asterisk "$NEW_TARBALL"
-	install_server "$NEW_SERVER"
+	stage_server "$NEW_SERVER" || die "Could not write $OPT/bin/neopbx-server. Is the disk full? df -h $OPT"
+	install_server
 	server_env_missing "$(at "$OPT/bin/neopbx-server")"
 	write_system_files
 	write_livekit
@@ -3660,12 +3753,13 @@ put_right() {
 			mv -f "$f" "$bin.left-$(binary_version "$f" 2>/dev/null | tr -cd '0-9A-Za-z.-')"
 		fi
 	done
-	rm -f "$bin.prev.tmp"
+	unstage_server
 	now=$(binary_version "$bin" 2>/dev/null || true)
 	if [ -n "$now" ] && [ "$(state_get server_version)" != "$now" ]; then
 		state_set server_version "$now"
 		state_set server_sha256 "$(sha256 "$bin")"
 	fi
+	put_right_asterisk
 	dir=$(at "$DATA/before-update")
 	rm -rf "$dir.snap"
 	if [ -d "$dir.old" ]; then
@@ -3765,6 +3859,37 @@ rollback_server() {
 	[ "$STAYS" = false ]
 }
 
+# server_comes_back SHA256: the update ended between the server's stop and its
+# start, such as on a full disk. When the new binary was in place already, the
+# one before (with this sum) goes back. The server starts again.
+server_comes_back() {
+	local bin base up=false
+	trap - EXIT
+	set +e
+	bin=$(at "$OPT/bin/neopbx-server")
+	warn "The update stopped half way; going back to the server before."
+	if [ -f "$bin" ] && [ "$(sha256 "$bin")" = "$1" ]; then
+		# mv does nothing between two names of one file
+		if [ "$bin.older" -ef "$bin.prev" ]; then
+			rm -f "$bin.older"
+		elif [ -f "$bin.older" ]; then
+			mv -f "$bin.older" "$bin.prev"
+		fi
+		unstage_server
+		base=$(restarts "$SERVER_UNIT")
+		systemctl start "$SERVER_UNIT"
+		! wait_server "$base" || up=true
+	else
+		! rollback_server || up=true
+	fi
+	if [ "$up" = true ]; then
+		ok "The server runs $(state_get server_version) again."
+	else
+		warn "The server before does not come up. Its log: sudo bash $OPT/neopbx.sh logs server"
+	fi
+	clear_work
+}
+
 # running_version: the version a healthy server answers with, empty for none
 running_version() { api /api/health 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 
@@ -3802,28 +3927,37 @@ update_server() {
 		active "$SERVER_UNIT" || way="$way. $(way_on)"
 		die "NeoPBX $NEW_SERVER_VERSION cannot open the database: a newer version changed it. Nothing changed." "$way"
 	fi
+	stage_server "$NEW_SERVER" ||
+		die "There is no room in $OPT for the new server beside the one that runs: $(free_bytes "$(at "$OPT")") bytes free, it needs $(($(stat -c %s "$NEW_SERVER") + $(stat -c %s "$bin"))). Nothing changed; the server runs on." \
+			"Free some disk space (df -h $OPT) and update again."
 	local fits
 	fits=$(opens "$bin")
 	COPY_BEFORE=$(copy_info at)
 	SNAPSHOT_MADE=false
 	if ! systemctl stop "$SERVER_UNIT" && active "$SERVER_UNIT"; then
+		unstage_server
 		die "The update stopped before it changed anything: systemd could not stop the server. It runs $(state_get server_version)." \
 			"systemctl status $SERVER_UNIT says why. Then update again."
 	fi
 	if [ "$SERVER_COPIES" != true ] && ! snapshot_db; then
 		# Nothing changed yet: the server before starts again
 		local again
+		unstage_server
 		again=$(restarts "$SERVER_UNIT")
 		systemctl start "$SERVER_UNIT" || true
 		wait_server "$again" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
 		die "The update stopped before it changed anything: there is no copy of the database to go back to. The server runs $(state_get server_version) again." \
 			"Free some disk space (df -h $DATA) and update again."
 	fi
+	# Until the new server is started, whatever ends this script brings the one
+	# before back
+	trap 'server_comes_back "$have"' EXIT
 	starts_on_its_own "$NEW_SERVER_VERSION" "$fits"
-	install_server "$NEW_SERVER"
+	install_server
 	SERVER_CHANGED=true
 	server_env_missing "$bin"
 	write_system_files
+	trap clear_work EXIT
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	systemctl enable "$SERVER_UNIT" >/dev/null 2>&1 || warn "The server may not start with the computer: systemctl enable $SERVER_UNIT says why."
 	local base
@@ -3859,6 +3993,14 @@ note_update() {
 	echo "$1" >>"$APPLIANCE_UPDATE_NOTES"
 }
 
+# new_server_alone: Asterisk's build stays in this update, so going back leaves
+# it alone too. When it is the same update once more, the server and Asterisk
+# still belong together as they did.
+new_server_alone() {
+	[ "$SERVER_CHANGED" != true ] && [ "$(state_get asterisk_changed_by)" = "$NEW_SERVER_VERSION" ] ||
+		state_set asterisk_changed_by ""
+}
+
 # update_asterisk: the new tarball when it changed and no call is up
 update_asterisk() {
 	local want have is_running=false calls=0 shown plan
@@ -3875,12 +4017,12 @@ update_asterisk() {
 	case "$plan" in
 	keep)
 		ok "Asterisk's tarball is unchanged; it keeps running"
-		state_set asterisk_changed_by ""
+		new_server_alone
 		return
 		;;
 	start)
 		step "Starting Asterisk"
-		state_set asterisk_changed_by ""
+		new_server_alone
 		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 		return
@@ -3893,7 +4035,7 @@ update_asterisk() {
 		fi
 		say "  Update again once the calls are over, or end them now: neopbx.sh update --force"
 		note_update asterisk_waits
-		state_set asterisk_changed_by ""
+		new_server_alone
 		return
 		;;
 	esac
@@ -3906,8 +4048,6 @@ update_asterisk() {
 	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 	if wait_asterisk; then
 		ok "Asterisk runs $NEW_ASTERISK_REF; the tree before is $OPT/asterisk.prev"
-		# Going back from this version puts that tree back too (#823)
-		state_set asterisk_changed_by "$NEW_SERVER_VERSION"
 		return
 	fi
 	journal "$ASTERISK_UNIT"
@@ -3917,12 +4057,10 @@ update_asterisk() {
 	systemctl stop "$ASTERISK_UNIT" || true
 	if [ -d "$dir.prev" ]; then
 		rm -rf "$dir.failed"
-		mv "$dir" "$dir.failed"
-		mv "$dir.prev" "$dir"
+		mv -T "$dir" "$dir.failed"
+		mv -T "$dir.prev" "$dir"
 		rm -rf "$dir.failed"
-		state_set asterisk_sha256 "$have"
-		state_set asterisk_ref "$(cat "$dir/share/neopbx/buildinfo.txt" 2>/dev/null | sed -n 's/^recipe_ref=//p')"
-		state_set asterisk_changed_by ""
+		state_set asterisk_sha256 "$have" asterisk_ref "$(tree_ref "$dir")" asterisk_changed_by ""
 	fi
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 	systemctl start "$ASTERISK_UNIT" || true
@@ -3948,13 +4086,10 @@ rollback_asterisk() {
 	prev=$(state_get asterisk_prev_sha256)
 	step "Putting back the Asterisk build from before $1"
 	systemctl stop "$ASTERISK_UNIT" || true
-	mv "$dir" "$dir.swap"
-	mv "$dir.prev" "$dir"
-	mv "$dir.swap" "$dir.prev"
-	state_set asterisk_sha256 "$prev"
-	state_set asterisk_prev_sha256 "$now"
-	state_set asterisk_ref "$(sed -n 's/^recipe_ref=//p' "$dir/share/neopbx/buildinfo.txt" 2>/dev/null)"
-	state_set asterisk_changed_by "$2"
+	mv -T "$dir" "$dir.swap"
+	mv -T "$dir.prev" "$dir"
+	mv -T "$dir.swap" "$dir.prev"
+	state_set asterisk_sha256 "$prev" asterisk_prev_sha256 "$now" asterisk_ref "$(tree_ref "$dir")" asterisk_changed_by "$2"
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 	systemctl start "$ASTERISK_UNIT" || true
 	wait_asterisk || die "The Asterisk build from before does not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
@@ -4363,6 +4498,7 @@ cmd_start() {
 		[ "$was" = true ] || state_set meetings_settings "$(meetings_settings)"
 	fi
 	if [ "$TARGET" != server ]; then
+		put_right_asterisk
 		systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || {
