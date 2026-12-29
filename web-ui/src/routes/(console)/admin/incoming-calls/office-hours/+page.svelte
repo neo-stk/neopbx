@@ -17,6 +17,7 @@
 	import { link } from '#lib/nav.ts';
 	import HoursStatus from '#lib/officehours/HoursStatus.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
+	import { poll } from '#lib/state/live.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
@@ -46,7 +47,6 @@
 
 	async function load() {
 		const gen = ++generation;
-		loading = true;
 		try {
 			const result = await listSchedules({ limit: PAGE_SIZE, offset: (pageNo - 1) * PAGE_SIZE });
 			if (gen !== generation) return;
@@ -64,7 +64,9 @@
 	$effect(() => {
 		if (!allowed) return;
 		void pageNo;
-		untrack(() => void load());
+		loading = true;
+		// Open or closed changes on its own with the clock
+		return untrack(() => poll(load, { every: 30_000 }));
 	});
 
 	$effect(() => {

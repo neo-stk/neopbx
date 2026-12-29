@@ -134,3 +134,19 @@ test('a new name or opening by hand keeps the days that are not saved yet', asyn
 	expect(patches()[0]!.body).toEqual({ name: 'Front desk' });
 	expect(patches()[2]).toMatchObject({ body: { holidays: [hours.holidays[1]] }, ifMatch: `"${opened.updated_at}"` });
 });
+
+test('open turns to closed on the page when the time comes, and keeps the days typed there', async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	const byHand = { state: 'closed', until: later, set_by: 'owner', set_at: later };
+	const closed = { ...hours, override: byHand, state: { ...hours.state, state: 'closed', reason: 'closed' } };
+	server.reply('GET /api/schedules/4', ok(hours), ok(closed));
+	render(HoursPage);
+	const status = (key: 'status_open' | 'status_closed') => en.officehours[key].replace('{name}', hours.name);
+	expect(await screen.findByText(status('status_open'))).toBeInTheDocument();
+	await removeDay('Bridge day');
+	await vi.advanceTimersByTimeAsync(30_000);
+	expect(await screen.findByText(status('status_closed'))).toBeInTheDocument();
+	expect(screen.queryByText('Bridge day')).toBeNull();
+	// An opening by hand that has ended leaves nothing to resume
+	expect(screen.queryByRole('button', { name: en.officehours.resume })).toBeNull();
+});

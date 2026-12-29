@@ -55,6 +55,7 @@
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
+	import { poll } from '#lib/state/live.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -171,6 +172,12 @@
 		}
 	}
 
+	/** Open or closed now, which changes on its own with the clock */
+	async function loadState() {
+		const now = await getSchedule(id);
+		if (schedule?.id === now.id) schedule = { ...schedule, state: now.state, override: now.override };
+	}
+
 	$effect(() => {
 		if (!allowed) return;
 		void id;
@@ -178,6 +185,7 @@
 			schedule = null;
 			void load().then(() => void loadCalendar());
 		});
+		return poll(loadState, { every: 30_000, immediate: false });
 	});
 
 	$effect(() => {
@@ -509,7 +517,7 @@
 			<span class="muted zone">{schedule.state.time_zone.replace(/_/g, ' ')}</span>
 			{#if canOverride}
 				<div class="override-actions">
-					{#if schedule.override}
+					{#if schedule.state.reason === 'override'}
 						<Button size="sm" class="resume" icon={ICONS.reset} onclick={() => void resume()}
 							>{t('officehours.resume')}</Button
 						>
