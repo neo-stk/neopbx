@@ -461,6 +461,14 @@ type aPhone struct {
 	mu    sync.Mutex
 	heard map[string][]string
 	there bool // it answers requests
+	asked map[string]int
+}
+
+// times is how often the phone got a request.
+func (p *aPhone) times(method string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.asked[method]
 }
 
 func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
@@ -470,7 +478,7 @@ func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	p := &aPhone{conn: conn, heard: map[string][]string{}, there: true}
+	p := &aPhone{conn: conn, heard: map[string][]string{}, asked: map[string]int{}, there: true}
 	go func() {
 		buf := make([]byte, 65536)
 		for {
@@ -486,6 +494,7 @@ func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
 			what := fmt.Sprint(m.Status)
 			if m.Request {
 				what = m.Method
+				p.asked[what]++
 			}
 			if list := p.heard[m.CallID()]; len(list) == 0 || list[len(list)-1] != what {
 				p.heard[m.CallID()] = append(list, what)
@@ -521,18 +530,37 @@ func (p *aPhone) said(callID string) string {
 const to112 = "<sip:112@h>"
 
 // A phone on hold sends nothing at all, as one does that leaves out silence. It is
-// asked before its call gives the line up, and any answer keeps the call, for a new
-// one as for the end after long silence. Only a phone that does not answer is gone.
+// asked before its call ends after long silence, and any answer keeps the call.
+func TestAPhoneThatAnswersKeepsItsCallThroughSilence(t *testing.T) {
+	t.Parallel()
+	d := newLineDevice(t)
+	o := d.line(t)
+	o.lost = 300 * time.Millisecond
+	held := newAPhone(t, o.opens(t))
+	held.sends("INVITE", "held", 1, to112)
+	eventually(t, "the phone is not asked again and again", func() bool { return held.times("OPTIONS") >= 3 })
+	if got := d.heard(); got != "112 200" || held.said("held") != "100 200 OPTIONS" {
+		t.Fatalf("a call on hold: the device got %s, its phone %s", got, held.said("held"))
+	}
+}
+
+// The same when a new call wants the line. Only a phone that does not answer is gone.
 func TestAPhoneThatAnswersKeepsItsCall(t *testing.T) {
 	t.Parallel()
 	d := newLineDevice(t)
 	o := d.line(t)
-	o.gone, o.lost = 200*time.Millisecond, 1500*time.Millisecond
+	o.gone = 200 * time.Millisecond
 	at := o.opens(t)
 	held, second := newAPhone(t, at), newAPhone(t, at)
+	silent := func() bool {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		return len(o.calls) == 1 && o.calls[0].quiet() >= o.gone
+	}
 	held.sends("INVITE", "held", 1, to112)
 	eventually(t, "the call is not answered", func() bool { return held.said("held") == "100 200" })
-	time.Sleep(3 * time.Second) // longer than the end after silence
+	// Heard a moment ago, the phone would not be asked
+	eventually(t, "the phone on hold is not silent", silent)
 	second.sends("INVITE", "second", 1, to112)
 	eventually(t, "the second call hears nothing", func() bool { return second.said("second") == "100 503" })
 	if got := d.heard(); got != "112 200" || held.said("held") != "100 200 OPTIONS" {
@@ -541,7 +569,7 @@ func TestAPhoneThatAnswersKeepsItsCall(t *testing.T) {
 	held.mu.Lock()
 	held.there = false // the battery is empty
 	held.mu.Unlock()
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, "the phone that is gone is not silent", silent)
 	second.sends("INVITE", "third", 1, to112)
 	eventually(t, "a phone that is gone keeps the line", func() bool { return second.said("third") == "100 200" })
 }
