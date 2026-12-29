@@ -2388,7 +2388,9 @@ update_to_release() {
 	done
 	[ -n "$IMAGES_FROM" ] || [ "$PULL" = true ] || args+=(--pull)
 	step "Updating to the release $RELEASE with its own manager"
-	# Not exec: the folder goes when it is done
+	# Not exec: the folder goes when the manager is done, also when only this
+	# script is told to end
+	trap : TERM HUP
 	bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR" || status=$?
 	exit "$status"
 }

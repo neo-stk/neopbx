@@ -242,6 +242,8 @@ install_release() {
 	[ -n "$RELEASE" ] || die "Name the release to install: --release VERSION"
 	local dir
 	dir=$(mktemp -d)
+	RELEASE_STAGE=$dir
+	trap 'rm -rf "$RELEASE_STAGE"' EXIT
 	if [ "$NATIVE" = true ]; then
 		fetch_release "$RELEASE" "$dir" neopbx.sh
 		SCRIPT_DIR=$dir
@@ -403,6 +405,17 @@ installed_version() {
 	sed -n 's/^VERSION="\(.*\)"$/\1/p' "$file" 2>/dev/null | head -n 1
 }
 
+# run_manager SCRIPT ARGUMENT...: the manager takes over. A downloaded one runs
+# as a child, so its folder goes when it is done, also when only this script is
+# told to end.
+run_manager() {
+	[ -n "${RELEASE_STAGE:-}" ] || exec bash "$@"
+	local status=0
+	trap : TERM HUP
+	bash "$@" || status=$?
+	exit "$status"
+}
+
 main() {
 	parse_args "$@"
 	say "${BOLD}NeoPBX installer $VERSION${NC}"
@@ -430,7 +443,7 @@ main() {
 		[ -f "$SCRIPT_DIR/neopbx.sh" ] || die "neopbx.sh is not next to this script." \
 			"Run it from a checkout of github.com/neo-stk/neopbx: sudo bash install/install.sh --native ..."
 		check_native
-		exec bash "$SCRIPT_DIR/neopbx.sh" "$verb" "${PASS[@]}"
+		run_manager "$SCRIPT_DIR/neopbx.sh" "$verb" "${PASS[@]}"
 	fi
 	check_docker
 	local manager="$SCRIPT_DIR/neopbx-docker.sh"
@@ -438,7 +451,7 @@ main() {
 		die "neopbx-docker.sh and compose.yml are not next to this script." \
 			"Run it from a checkout of github.com/neo-stk/neopbx: sudo bash install/install.sh ..."
 	fi
-	exec bash "$manager" "$verb" "${PASS[@]}"
+	run_manager "$manager" "$verb" "${PASS[@]}"
 }
 
 # trap_faults: a command that fails where no check expects it ends the

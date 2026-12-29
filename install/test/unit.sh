@@ -189,17 +189,42 @@ check "a rightly signed release of another version under the asked one's name is
 out=$( (fetch_release 9.9.8 "$got") 2>&1)
 check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
 # update --release: the release's manager runs, its status is the update's, and
-# its folder goes, also when the release is refused
-printf 'VERSION="9.9.9"\necho "manager $*" >"%s"\nexit 7\n' "$work/ran" >"$rel/neopbx-docker.sh"
+# its folder goes, also when the release is refused. Its folder stays as long as
+# it runs, also when the script that started it is told to end.
+cat >"$rel/neopbx-docker.sh" <<EOF
+VERSION="9.9.9"
+kill -TERM "\$PPID"
+sleep 0.3
+[ -e "\$0" ] || echo "without its folder"
+echo "manager \$*"
+exit 7
+EOF
 (cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
 sign "$work/k.pem"
 mkdir -p "$work/tmp"
-release_to() { (export TMPDIR=$work/tmp; RELEASE=$1; ARGS=(update --release "$1" --yes); update_to_release) >/dev/null 2>&1; }
+release_to() { (export TMPDIR=$work/tmp; RELEASE=$1; ARGS=(update --release "$1" --yes); update_to_release) >"$work/ran" 2>/dev/null; }
 release_to 9.9.9
 check "an update to a release runs its manager and leaves no folder" "7 manager update --yes --pull --dir $DIR 0" \
-	"$? $(cat "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
 release_to 9.9.8
 check "a refused release leaves no folder either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
+# install.sh --release the same
+installer_to() {
+	(
+		export TMPDIR=$work/tmp
+		key=$RELEASE_KEY
+		# shellcheck source=install/install.sh
+		. "$install/install.sh"
+		RELEASE_KEY=$key RELEASE=$1
+		install_release
+		run_manager "$SCRIPT_DIR/neopbx-docker.sh" update "${PASS[@]}"
+	) >"$work/ran" 2>/dev/null
+}
+installer_to 9.9.9
+check "install.sh --release runs the release's manager and leaves no folder" "7 manager update --pull 0" \
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+installer_to 9.9.8
+check "install.sh leaves no folder of a refused release either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
 unset -f curl
 RELEASE_KEY=$real_key
 for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 yes" \
