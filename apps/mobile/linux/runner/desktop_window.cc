@@ -191,7 +191,8 @@ void Dock(bool right, int width, int reserve, bool focus) {
     gtk_window_resize(window, width, geo.height);
     gtk_window_move(window, right ? geo.x + geo.width - width : geo.x, geo.y);
     SetStrut(window, right, reserve, geo, scale);
-    if (focus) gtk_window_present(window);
+    // In the tray it stays there: present would show it
+    if (focus && gtk_widget_get_visible(GTK_WIDGET(window))) gtk_window_present(window);
   }
 #endif
 }
