@@ -4347,15 +4347,45 @@ void main() {
       expect(api.ownCallReads, reads + 4);
     });
 
+    Map<String, Object?> called(String number, String name) => {
+      'extension_id': '',
+      'extension': number,
+      'name': name,
+      'device_id': '',
+      'number': number,
+      'trunk_id': '',
+    };
+
+    test('a waiting call says the line of its own phone system, and calls of two cannot be joined', () async {
+      callers['fernhill'] = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-1', number: '201'), 'called': called('700', 'Sales')},
+        ];
+      callers['branch'] = _FakeApiCaller()
+        ..deviceId = 'dev-app-2'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-2', number: '305'), 'state': 'ringing', 'called': called('800', 'Support')},
+        ];
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example'),
+        _system('branch', host: 'pbx2.fernhill.example'),
+      ], activeId: 'fernhill');
+      uas['fernhill']!.simulateIncoming(number: '201', serverCallId: 'srv-1');
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      uas['branch']!.simulateIncoming(number: '305', serverCallId: 'srv-2');
+      await _pumpMicrotasks();
+      expect(service.current?.line, 'Sales');
+      expect(service.current?.waitingLine, 'Support');
+      service.holdAndAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.onHoldCall?.number, '201');
+      expect(service.current?.joinAllowed, isFalse);
+    });
+
     test('a ringing call says which queue or which former extension it came in on (#2881)', () async {
-      Map<String, Object?> called(String number, String name) => {
-        'extension_id': '',
-        'extension': number,
-        'name': name,
-        'device_id': '',
-        'number': number,
-        'trunk_id': '',
-      };
       callers['fernhill'] = _FakeApiCaller()
         ..deviceId = 'dev-app-1'
         ..ownCalls = [
