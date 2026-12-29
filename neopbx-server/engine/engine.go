@@ -814,11 +814,11 @@ func (e *Engine) handle(ev asterisk.Event) {
 		}
 	case asterisk.ContactsListed:
 		if ev.Failed {
-			e.contacts.Fail()
+			e.contacts.Fail(ev.Contacts)
 		} else {
 			e.contacts.List(ev.Contacts)
 		}
-		e.allKeptReached(ev)
+		e.allKeptReached()
 		return
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()

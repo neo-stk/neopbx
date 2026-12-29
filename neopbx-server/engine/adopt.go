@@ -208,6 +208,11 @@ type adoptSnapshot struct {
 	cut bool
 	// untold: paired, for Asterisk did not tell the call's state.
 	untold bool
+	// unsaved: paired, for nothing was saved of the call, and its caller was never
+	// connected (neverSaved).
+	unsaved bool
+	// callerRings: paired, and Asterisk said that the caller is not up.
+	callerRings bool
 }
 
 // adoptDial is where a ringing emergency call's dial is in its route: the
@@ -416,7 +421,14 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 	}
-	if o, ok := c.app.(*OutboundDial); len(legs) < 2 && !(ok && o.emergency) {
+	o, ok := c.app.(*OutboundDial)
+	if ok && o.emergency {
+		// The dial's place is that of the first line leg
+		if i := slices.Index(legs, o.leg); i > 1 {
+			legs = slices.Insert(slices.Delete(legs, i, i+1), 1, o.leg)
+		}
+	}
+	if len(legs) < 2 && !(ok && o.emergency) {
 		// Without a line leg only an emergency dial, which has a line still to
 		// try then: a fresh engine finds it in the dial's place
 		return nil, ""
@@ -821,7 +833,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 		known, has := snapOf[call]
 		untold := !has && slices.ContainsFunc(ids, func(id asterisk.ChannelID) bool { return slices.Contains(unread, id) })
 		if ok && (!untold || e.waited(call) || slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return l.State == LegUp })) {
-			s.untold = untold
+			s.untold, s.unsaved = untold, !has && !untold && s.neverSaved()
 			switch why := e.adoptCall(s, app); why {
 			case "":
 			case whyNoAnswer:
@@ -833,6 +845,13 @@ func (e *Engine) adopt(about ...*doubt) bool {
 		}
 		// Its line may be the channel whose mark Asterisk did not tell
 		silent = silent || slices.ContainsFunc(markedAll, func(id asterisk.ChannelID) bool { return callOf[id] == "" })
+		if !ok && !has && !untold && (!silent || e.waited(call)) && len(ids) == 1 && len(s.Legs) == 1 && s.neverSaved() && !e.theirs {
+			// Its line is gone, or was never dialled: the route begins
+			s.paired, s.Dial = false, &adoptDial{EmergencyDial: true}
+			if why := e.adoptCall(s, app); why == "" {
+				continue
+			}
+		}
 		// A caller without a line may have lines to try yet, which only the
 		// snapshot tells: that nobody could read it is no reason to end the call
 		waits := adoptSnapshot{Call: call}
@@ -1594,6 +1613,7 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, roles map[
 			c := ch
 			caller = &c
 			s.Head.From = Party{Number: ch.Caller.Number, Name: ch.Caller.Name, DeviceID: l.DeviceID}
+			s.callerRings = err == nil && l.State != LegUp
 			s.Legs = append([]adoptLeg{l}, s.Legs...)
 			continue
 		}
@@ -1611,6 +1631,14 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, roles map[
 		s.Bridge = call
 	}
 	return s, true, silent
+}
+
+// neverSaved reports whether a paired call without a snapshot is one whose server
+// stopped before it saved the first: Asterisk says that its caller is not up, so
+// nobody has talked to them. A caller who is up may have been connected, and the
+// service that hung up then is not called again.
+func (s adoptSnapshot) neverSaved() bool {
+	return s.Legs[0].Role == RoleCaller && s.callerRings
 }
 
 // channels are the channels a snapshot names.
@@ -1915,7 +1943,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			}
 			return ""
 		}
-		ring := &adoptedRing{untold: s.untold}
+		ring := &adoptedRing{untold: s.untold, unsaved: s.unsaved}
 		c.app = ring
 		if s.Dest != nil {
 			ring.extension = s.Dest.Extension.ID
@@ -2197,6 +2225,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string, late bool) (*Leg, string)
 	l := legOfSnapshot(sl)
 	up := ch.State == asterisk.StateUp || unread && e.answeredHeld[id]
 	l.unread = unread && !up
+	l.hopRead(ep)
 	if up && l.State != LegUp {
 		l.State = LegUp
 		if l.AnsweredAt.IsZero() {
@@ -2383,7 +2412,8 @@ type RingsFor interface {
 // caller's hang-up ends the call. An extension's call whose ring time runs
 // out, or whose devices all fail, goes on as one nobody answered (to the
 // voicemail box where there is one); an emergency call whose lines all
-// fail ends, so the caller can dial again.
+// fail ends, so the caller can dial again, unless others may be left (untold,
+// unsaved).
 type adoptedRing struct {
 	extension string
 	winner    *Leg
@@ -2391,6 +2421,8 @@ type adoptedRing struct {
 	// untold is an emergency call whose state Asterisk did not tell: its lines, and
 	// whether a hang-up of the one it is on is out (#3334).
 	untold bool
+	// unsaved is one nothing was saved of: when its lines fail, others may be left.
+	unsaved bool
 }
 
 // connect connects the caller to the line that answered. When nobody could tell
@@ -2438,7 +2470,7 @@ func (a *adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 		return
 	}
-	if a.untold {
+	if a.untold || a.unsaved {
 		// Its route is built anew: the caller may have lines left
 		if o := c.e.dialAgainAt(c, &adoptDial{EmergencyDial: true}, leg); o.leg != nil || len(o.d.Trunks) > 0 {
 			o.cut = leg

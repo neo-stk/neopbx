@@ -35,6 +35,19 @@ func callerAlone(t *testing.T, between func(h *routingHarness)) *routingHarness 
 	return h
 }
 
+// connectedBefore leaves of an emergency call a caller who was connected, and nothing
+// that is saved: no server takes such a call over.
+func connectedBefore(t *testing.T, h *routingHarness) {
+	t.Helper()
+	putSnapshots(h, nil)
+	if err := h.ast.Answer(t.Context(), dialler(h)); err != nil {
+		t.Fatal(err)
+	}
+	for h.ast.Pending() > 0 {
+		<-h.ast.Events()
+	}
+}
+
 // The state of an emergency call was read as the server started, and Asterisk does
 // not tell it again when the takeover is tried once more: what was read counts. The
 // caller is not cut off, and the call keeps its other lines.
@@ -132,7 +145,7 @@ func (p *leavesAsAsked) Variable(ctx context.Context, id asterisk.ChannelID, nam
 func TestAServerThatStopsEndsNoCallerItAsksAbout(t *testing.T) {
 	port := &leavesAsAsked{}
 	h := callerAlone(t, func(h *routingHarness) {
-		putSnapshots(h, nil)
+		connectedBefore(t, h)
 		port.Port, h.cfg.Asterisk = h.ast, port
 	})
 	h.advance(emergencyPairWait - time.Second)
@@ -166,11 +179,11 @@ func TestACleanUpFromBeforeTouchesNoCallOfAnotherClient(t *testing.T) {
 		{"an emergency caller without a line", func(t *testing.T) *routingHarness {
 			return callerAlone(t, func(h *routingHarness) {
 				kept = snapshots(h)
-				putSnapshots(h, nil)
+				connectedBefore(t, h)
 			})
 		}, true, 1},
 		{"an emergency caller nobody took", func(t *testing.T) *routingHarness {
-			return callerAlone(t, func(h *routingHarness) { putSnapshots(h, nil) })
+			return callerAlone(t, func(h *routingHarness) { connectedBefore(t, h) })
 		}, false, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -296,7 +309,7 @@ func TestACleanUpWaitsUntilTheServerIsConnectedAgain(t *testing.T) {
 		kept := map[asterisk.ChannelID]string{}
 		h := callerAlone(t, func(h *routingHarness) {
 			kept = snapshots(h)
-			putSnapshots(h, nil)
+			connectedBefore(t, h)
 		})
 		h.advance(time.Second)
 		if takes {

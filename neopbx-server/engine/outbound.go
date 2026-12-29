@@ -1502,6 +1502,12 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	o.leg = nil
 	refused := o.choice.Location != "" && refusesLocation(leg)
 	if refused {
+		if o.plain != nil {
+			// That of a line that went before, while this one rang
+			before := *o.plain
+			before.Location, before.noLocation = "", true
+			o.comesBack(before)
+		}
 		plain := o.choice
 		o.plain = &plain
 	}
@@ -1510,6 +1516,9 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		// dialled while it lives (#2358)
 		o.leg = live[len(live)-1]
 		o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l == o.leg })
+		if o.emergency {
+			o.hopIs(o.hopOf(c, o.leg))
+		}
 		return
 	}
 	if !o.emergency {
@@ -1555,6 +1564,16 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		c.GiveUp(OutcomeUnavailable, cause)
 	}
+}
+
+// hopIs makes another line leg's hop the ringing one, after the dial's own is gone.
+// The other server of that one's line is still to try, after the lines of the route.
+func (o *OutboundDial) hopIs(ch TrunkChoice) {
+	if o.second != nil && o.second.TrunkID != ch.TrunkID {
+		o.comesBack(*o.second)
+		o.second = nil
+	}
+	o.choice = ch
 }
 
 // TonePause is how long a comma in the tones after a number waits, as

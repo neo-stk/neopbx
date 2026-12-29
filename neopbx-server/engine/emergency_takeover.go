@@ -358,11 +358,13 @@ func (o *OutboundDial) wentOn(was []TrunkChoice, line string, second bool) {
 // wentUnseen notes a hop whose leg was gone when the engine first looked. It had
 // failed, unless its ring time was over: then the former engine may just have left
 // it for the next one, and the call comes back to it. So it does when a leg turns
-// up that shows that the former engine went on (snapshotBehind).
+// up that shows that the former engine went on (snapshotBehind). The last hop is
+// tried once more, as while the server stops (staysForNext), unless the caller is up.
 func (o *OutboundDial) wentUnseen(c *Call, hop TrunkChoice, ends time.Time) {
 	hop.Location, hop.noLocation = "", true
 	o.unseen, o.unseenEnds = &hop, ends
-	if !ends.IsZero() && !c.e.now().Before(ends) && o.hasNextHop() {
+	over := !ends.IsZero() && !c.e.now().Before(ends)
+	if next := o.hasNextHop(); next && over || !next && o.plain == nil && c.caller != nil && c.caller.State != LegUp {
 		o.comesBack(hop)
 	}
 }
@@ -743,6 +745,7 @@ func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent 
 		return false, true
 	}
 	l.unread = false
+	l.hopRead(ch.Endpoint())
 	c.lineTold(l, ch)
 	if ch.State == asterisk.StateUp && l.State != LegUp {
 		l.State, l.AnsweredAt = LegUp, c.e.now()
@@ -814,7 +817,7 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 	}
 	trunk := trunkOfEndpoint(ch.Endpoint())
 	if trunk == "" {
-		return false, true
+		return e.latePhone(c, id, ch), true
 	}
 	l, why := e.lineLegOf(c, id, ch, trunk)
 	if why != "" {
@@ -857,6 +860,51 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) (took, told bool) {
 	c.Logger().Info("a line leg of an emergency call turned up after the caller was connected; released", "line", trunk)
 	c.Hangup(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
 	return true, true
+}
+
+// latePhone is lateLineLeg for a phone of a call that was handed on: it rings on for
+// one taken over from its marks until somebody answers.
+func (e *Engine) latePhone(c *Call, id asterisk.ChannelID, ch asterisk.Channel) bool {
+	a, ok := c.app.(*adoptedRing)
+	device, phone := strings.CutPrefix(ch.Endpoint(), "PJSIP/"+EndpointPrefix)
+	if !ok || a.winner != nil || !phone {
+		return false
+	}
+	l, why := e.adoptLegOf(adoptLeg{Channel: string(id), Role: RoleCallee, Index: len(c.legs), DeviceID: device,
+		State: LegRinging, Started: ch.CreatedAt, Emergency: true}, adoptRinging, false)
+	if why != "" {
+		return false
+	}
+	c.Logger().Info("a phone of an emergency call turned up after the start; it rings on", "device", device)
+	e.attachLeg(c, l)
+	a.Event(c, l, nil)
+	return true
+}
+
+// hopRead notes from a line leg's endpoint which server of the line it is at, and
+// whether it carries the caller's location. A leg this server dialled has it all.
+func (l *Leg) hopRead(endpoint string) {
+	if l.Trunk == "" || l.shown.TrunkID != "" || trunkOfEndpoint(endpoint) != l.Trunk {
+		return
+	}
+	l.shown = TrunkChoice{TrunkID: l.Trunk, Second: endpointOnSecond(endpoint)}
+	if strings.HasSuffix(endpoint, LocationSuffix) {
+		l.shown.Location = locationSent
+	}
+}
+
+// hopOf is the hop a line leg rings at, as a choice of the route built again.
+func (o *OutboundDial) hopOf(c *Call, l *Leg) TrunkChoice {
+	if l.shown.Number != "" {
+		return l.shown // dialled by this server
+	}
+	choices, _, _ := c.e.emergencyChoicesAgain(c, &adoptDial{Extension: o.forExtension, Device: o.forDevice}, o.d.Number)
+	ch := TrunkChoice{TrunkID: l.Trunk, Number: o.d.Number, E164: o.d.Number, Emergency: true}
+	if i := slices.IndexFunc(choices, func(ch TrunkChoice) bool { return ch.TrunkID == l.Trunk }); i >= 0 {
+		ch = choices[i]
+	}
+	ch.Second, ch.Location, ch.noLocation = l.shown.Second, l.shown.Location, l.shown.Location == ""
+	return ch
 }
 
 // attachLeg makes a leg the takeover found the call's. No snapshot names

@@ -205,3 +205,121 @@ func TestAnEmergencyCallThatEndsWhileTheServerStops(t *testing.T) {
 		h.assertClean()
 	})
 }
+
+// Neither server of the only line takes the call during the stop: whoever goes on with
+// it, the next server or this one, tries both again, in the line's order.
+func TestAnEmergencyCallTriesBothServersOfItsLineAgainAfterAStop(t *testing.T) {
+	for name, onSecond := range map[string]bool{"": false, ", on its second server": true} {
+		for who, next := range map[string]bool{"the next server": true, "this server": false} {
+			t.Run(who+name, func(t *testing.T) {
+				h, _, _ := checkedHarness(t)
+				onlyLines(h, "1")
+				first, second, order := h.carrierA, secondServerOf(h, "1"), "1 1-2"
+				if onSecond {
+					first, second, order = second, first, "1-2 1"
+				}
+				h.stopEngine()
+				h.cfg.OnSecondServer = func(string) bool { return onSecond }
+				h.startEngine()
+				h.settle()
+				first.SetNumber("112", refuses)
+				second.SetNumber("112", rings)
+				h.a1.Dial("112")
+				h.settle()
+				h.eng.Leaving()
+				second.Refuse(asterisk.CauseCongestion)
+				h.settle()
+				wantDials(t, h, order)
+				second.SetNumber("112", answers)
+				if next {
+					h.restart(nil)
+				}
+				h.advance(leavingAgain[0] + 2*time.Second)
+				wantDials(t, h, order+" "+order)
+				wantTalk(t, h, second, "after the stop")
+				h.overAndClean()
+			})
+		}
+	}
+}
+
+// The line takes the caller's location. When the call begins its route again, it carries
+// the location again, and goes out without it only when the line does not take it.
+func TestAnEmergencyCallCarriesTheLocationAgainAfterAStop(t *testing.T) {
+	for how, takes := range map[string]bool{"the line takes it": true, "the line does not take it": false} {
+		for who, next := range map[string]bool{", the next server": true, ", this server": false} {
+			t.Run(how+who, func(t *testing.T) {
+				h, loc := locationHarness(t)
+				onlyLineOne(h)
+				loc.SetNumber("112", refuses)
+				h.carrierA.SetNumber("112", rings)
+				h.a1.Dial("112")
+				h.settle()
+				h.eng.Leaving()
+				h.carrierA.Refuse(asterisk.CauseCongestion)
+				h.settle()
+				wantDials(t, h, "1-loc 1")
+				line, dials := h.carrierA, "1-loc 1 1-loc 1"
+				if h.carrierA.SetNumber("112", answers); takes {
+					loc.SetNumber("112", answers)
+					line, dials = loc, "1-loc 1 1-loc"
+				}
+				if next {
+					h.restart(nil)
+				}
+				h.advance(leavingAgain[0] + 2*time.Second)
+				wantDials(t, h, dials)
+				wantTalk(t, h, line, "after the stop")
+				h.overAndClean()
+			})
+		}
+	}
+}
+
+// The connection to Asterisk goes during the stop. The call is kept, whatever its line
+// does meanwhile, and the next server goes on with it once it is connected.
+func TestAnEmergencyCallOutlivesAConnectionLostDuringAStop(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before, after bool // when the line fails: before the connection goes, or while it is away
+		dials         string
+	}{
+		"its line rings on":               {dials: "1"},
+		"its line fails before":           {before: true, dials: "1 1"},
+		"its line fails while it is away": {after: true, dials: "1 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			onlyLines(h, "1")
+			h.carrierA.SetNumber("112", rings)
+			h.a1.Dial("112")
+			h.settle()
+			h.eng.Leaving()
+			if tc.before {
+				h.carrierA.Refuse(asterisk.CauseCongestion)
+				h.settle()
+			}
+			h.ast.Disconnect()
+			h.settle()
+			if tc.after {
+				h.carrierA.Refuse(asterisk.CauseCongestion)
+			}
+			h.advance(500 * time.Millisecond)
+			h.carrierA.SetNumber("112", answers)
+			h.stopEngine()
+			h.startEngine()
+			h.advance(3 * time.Second)
+			if h.a1.Calls() != 1 {
+				t.Fatalf("the caller was hung up: %+v", h.call("c1"))
+			}
+			h.ast.Reconnect()
+			h.settle()
+			if !tc.before && !tc.after {
+				h.carrierA.Answer()
+			}
+			h.advance(3 * time.Second)
+			wantDials(t, h, tc.dials)
+			wantTalk(t, h, h.carrierA, "after the stop")
+			h.overAndClean()
+		})
+	}
+}

@@ -75,8 +75,11 @@ func (c *Contacts) keep(res string) {
 }
 
 // Fail goes on without Asterisk's list, which kept failing: the events have to
-// do until a list comes after all.
-func (c *Contacts) Fail() {
+// do until a list comes after all, and online, the endpoints that are.
+func (c *Contacts) Fail(online []ListedContact) {
+	for _, l := range online {
+		c.keep(l.Resource)
+	}
 	for _, all := range c.byResource {
 		maps.DeleteFunc(all, func(_ string, st ContactStatus) bool { return st == ContactRemoved })
 	}
@@ -84,7 +87,7 @@ func (c *Contacts) Fail() {
 }
 
 // Unsure reports whether nothing is known about an endpoint's contacts: the
-// list failed and no event told of them.
+// list failed, the endpoint was not online then and no event told of them.
 func (c *Contacts) Unsure(resource string) bool {
 	_, told := c.byResource[resource]
 	return c.failed && !told
