@@ -20,6 +20,8 @@ package failover
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +40,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
@@ -163,6 +166,14 @@ const (
 
 // State is what the standby knows now.
 type State struct {
+	// Source is the active server and the target that everything below comes
+	// from (Service.source). The settings may name another one by now: with
+	// drops the state then.
+	Source string `json:"source,omitempty"`
+	// Replaced is the backup taken from the source before. The next one
+	// that is taken replaces it.
+	Replaced string `json:"replaced,omitempty"`
+
 	// Backup is the newest backup taken and checked; empty before the
 	// first one.
 	BackupID        string    `json:"backup_id"`
@@ -218,6 +229,10 @@ type Options struct {
 type Service struct {
 	o Options
 
+	// settings is held while the server takes over, and while its settings
+	// are saved: a takeover ends with the source it began with.
+	settings sync.Mutex
+
 	mu    sync.Mutex
 	state State
 	busy  bool
@@ -244,6 +259,97 @@ func (s *Service) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.state
+}
+
+// source names the active server and the target that set says, "" for a
+// server that is no standby. A target whose settings were changed to another
+// place is another source under the same id.
+func (s *Service) source(ctx context.Context, set Settings) (string, error) {
+	if set.Role != RoleStandby {
+		return "", nil
+	}
+	ts, err := s.o.Target(ctx, set.TargetID)
+	if err != nil {
+		return "", fmt.Errorf("the backup target: %w", err)
+	}
+	sum := sha256.Sum256([]byte(strings.Join([]string{strings.TrimSuffix(set.ActiveURL, "/"), fmt.Sprint(set.TargetID), ts.Kind, ts.Place()}, "\x00")))
+	return hex.EncodeToString(sum[:16]), nil
+}
+
+// with reads the settings and runs f with them and the state of their source.
+// A checked backup and failed health checks of another source are dropped
+// first: nothing of it may count for this one.
+func (s *Service) with(ctx context.Context, f func(Settings, *State) error) error {
+	s.mu.Lock()
+	set, err := Read(ctx, s.o.DB)
+	src := ""
+	if err == nil {
+		src, err = s.source(ctx, set)
+	}
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	moved := s.state.Source != src
+	switch {
+	case moved && s.state.Source == "" && s.unchangedSince(ctx, set, s.state):
+		s.state.Source = src
+	case moved:
+		next := State{Source: src, Replaced: s.state.BackupID, Active: ActiveUnknown}
+		if next.Replaced == "" {
+			next.Replaced = s.state.Replaced
+		}
+		s.state = next
+	}
+	err = f(set, &s.state)
+	s.mu.Unlock()
+	if moved {
+		s.keep(ctx)
+	}
+	return err
+}
+
+// unchangedSince reports whether the backup in st, the state of a release that
+// did not keep its source (1.3.0 and older), is of the one set names: neither
+// the settings nor the target were saved after it was taken.
+func (s *Service) unchangedSince(ctx context.Context, set Settings, st State) bool {
+	if st.BackupID == "" {
+		return false
+	}
+	var saved, target httpx.Time
+	err := s.o.DB.QueryRow(ctx, `SELECT c.updated_at, t.updated_at FROM server_config c, backup_targets t WHERE c.key = ? AND t.id = ?`,
+		SettingsKey, set.TargetID).Scan(&saved, &target)
+	return err == nil && saved.Before(st.SyncedAt) && target.Before(st.SyncedAt)
+}
+
+// Current is the state, of the source the settings name now.
+func (s *Service) Current(ctx context.Context) (st State, err error) {
+	err = s.with(ctx, func(_ Settings, now *State) error {
+		st = *now
+		return nil
+	})
+	return st, err
+}
+
+// Change saves the settings and what extra writes with them. While the server
+// takes over it answers ErrBusy.
+func (s *Service) Change(ctx context.Context, set Settings, extra func(*store.Tx) error) error {
+	if !s.settings.TryLock() {
+		return ErrBusy
+	}
+	defer s.settings.Unlock()
+	if err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		if err := Save(ctx, tx, set, s.o.Now()); err != nil {
+			return err
+		}
+		return extra(tx)
+	}); err != nil {
+		return err
+	}
+	// Dropped here already: by the next look the settings may name the source
+	// from before again
+	_, _ = s.Current(ctx)
+	return nil
 }
 
 func (s *Service) keep(ctx context.Context) {
@@ -278,35 +384,77 @@ func (s *Service) secretFingerprint() string {
 // restore would (manifest, version, checksums, passphrase, database). A
 // backup this server made itself is never taken.
 func (s *Service) Sync(ctx context.Context) error {
-	set, err := Read(ctx, s.o.DB)
-	if err != nil {
+	for {
+		if err := s.syncOnce(ctx); !errors.Is(err, errOtherSource) {
+			return err
+		}
+	}
+}
+
+// errOtherSource ends a sync whose source was changed while it ran.
+var errOtherSource = errors.New("failover: the standby's source was changed")
+
+func (s *Service) syncOnce(ctx context.Context) error {
+	var set Settings
+	var cur State
+	err := s.with(ctx, func(now Settings, st *State) error {
+		switch {
+		case now.Role != RoleStandby:
+			return ErrNotStandby
+		case s.busy:
+			return ErrBusy
+		}
+		set, cur, s.busy = now, *st, true
+		return nil
+	})
+	if errors.Is(err, ErrNotStandby) || errors.Is(err, ErrBusy) {
 		return err
 	}
-	if set.Role != RoleStandby {
-		return ErrNotStandby
+	prev := ""
+	settle := func(st *State, err error) {
+		prev, st.SyncError, st.SyncTried = st.SyncError, "", s.o.Now().UTC()
+		if err != nil {
+			st.SyncError = err.Error()
+		}
 	}
-	s.mu.Lock()
-	if s.busy {
-		s.mu.Unlock()
-		return ErrBusy
-	}
-	s.busy = true
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.busy = false
-		s.mu.Unlock()
-	}()
-	err = s.sync(ctx, set)
-	s.mu.Lock()
-	s.state.SyncTried = s.o.Now().UTC()
-	prev := s.state.SyncError
 	if err != nil {
-		s.state.SyncError = err.Error()
+		s.mu.Lock()
+		settle(&s.state, err)
+		s.mu.Unlock()
 	} else {
-		s.state.SyncError = ""
+		defer func() {
+			s.mu.Lock()
+			s.busy = false
+			s.mu.Unlock()
+		}()
+		var info *backup.Info
+		info, err = s.fetch(ctx, set, cur)
+		// Fetching and checking can take long. What came from a source that
+		// is no longer the standby's is not taken
+		if wErr := s.with(ctx, func(_ Settings, st *State) error {
+			if st.Source != cur.Source {
+				if info != nil && info.Manifest.ID != st.Replaced {
+					s.prune(info.Manifest.ID)
+				}
+				return errOtherSource
+			}
+			if info != nil {
+				st.BackupID, st.BackupCreatedAt, st.BackupVersion = info.Manifest.ID, info.Manifest.CreatedAt, info.Manifest.ProductVersion
+				st.SyncedAt, st.Replaced = s.o.Now().UTC(), ""
+			}
+			settle(st, err)
+			return nil
+		}); wErr != nil {
+			return wErr
+		}
+		if info != nil {
+			for _, old := range []string{cur.BackupID, cur.Replaced} {
+				if old != info.Manifest.ID {
+					s.prune(old)
+				}
+			}
+		}
 	}
-	s.mu.Unlock()
 	if err != nil && prev == "" {
 		s.event(ctx, eventlog.CodeFailoverSyncFailed, map[string]string{"error": err.Error()})
 	}
@@ -314,26 +462,27 @@ func (s *Service) Sync(ctx context.Context) error {
 	return err
 }
 
-func (s *Service) sync(ctx context.Context, set Settings) error {
+// fetch is the newest backup of the active server, checked and kept in the
+// backup folder, nil when cur has it already.
+func (s *Service) fetch(ctx context.Context, set Settings, cur State) (*backup.Info, error) {
 	ts, err := s.o.Target(ctx, set.TargetID)
 	if err != nil {
-		return fmt.Errorf("the backup target: %w", err)
+		return nil, fmt.Errorf("the backup target: %w", err)
 	}
 	tg, err := target.Open(ctx, ts, s.o.TargetOptions)
 	if err != nil {
-		return fmt.Errorf("open the backup target: %w", err)
+		return nil, fmt.Errorf("open the backup target: %w", err)
 	}
 	defer tg.Close()
 	objects, err := tg.List(ctx)
 	if err != nil {
-		return fmt.Errorf("list the backup target: %w", err)
+		return nil, fmt.Errorf("list the backup target: %w", err)
 	}
 	sort.Slice(objects, func(i, j int) bool { return objects[i].Name > objects[j].Name })
 	own := s.secretFingerprint()
-	cur := s.State()
 	tmpDir := filepath.Join(s.o.Config.DataDir, "failover")
 	if err := os.MkdirAll(tmpDir, 0o700); err != nil {
-		return err
+		return nil, err
 	}
 	for _, obj := range objects {
 		if !target.IsBackupName(obj.Name) {
@@ -342,26 +491,26 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 		id := strings.TrimSuffix(obj.Name, ".tar")
 		if id <= cur.BackupID {
 			// Names sort by time; nothing newer is left
-			return nil
+			return nil, nil
 		}
 		path := filepath.Join(tmpDir, obj.Name+".part")
 		limit := s.o.Config.BackupUploadMaxBytes
 		if obj.SizeBytes > limit {
 			// Not fetched at every sync only to end at the limit
-			return fmt.Errorf("fetch %s: %w", obj.Name, overLimit(limit))
+			return nil, fmt.Errorf("fetch %s: %w", obj.Name, overLimit(limit))
 		}
 		if err := download(ctx, tg, obj.Name, path, limit); err != nil {
-			return fmt.Errorf("fetch %s: %w", obj.Name, err)
+			return nil, fmt.Errorf("fetch %s: %w", obj.Name, err)
 		}
 		m, err := backup.ReadManifest(path)
 		if err != nil {
 			_ = os.Remove(path)
-			return fmt.Errorf("%s: %w", obj.Name, err)
+			return nil, fmt.Errorf("%s: %w", obj.Name, err)
 		}
 		if m.ID != id {
 			// The name decides which backup is the newest
 			_ = os.Remove(path)
-			return fmt.Errorf("%s: %w: it is not the backup its name says", obj.Name, backup.ErrCorrupt)
+			return nil, fmt.Errorf("%s: %w: it is not the backup its name says", obj.Name, backup.ErrCorrupt)
 		}
 		if own != "" && m.SecretFingerprint == own {
 			// A backup of this standby itself
@@ -371,19 +520,14 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 		info, err := s.importChecked(ctx, path)
 		_ = os.Remove(path)
 		if err != nil {
-			return fmt.Errorf("%s: %w", obj.Name, err)
+			return nil, fmt.Errorf("%s: %w", obj.Name, err)
 		}
-		s.mu.Lock()
-		s.state.BackupID, s.state.BackupCreatedAt, s.state.BackupVersion = info.Manifest.ID, info.Manifest.CreatedAt, info.Manifest.ProductVersion
-		s.state.SyncedAt = s.o.Now().UTC()
-		s.mu.Unlock()
-		s.prune(cur.BackupID)
-		return nil
+		return info, nil
 	}
 	if cur.BackupID == "" {
-		return ErrNoneFound
+		return nil, ErrNoneFound
 	}
-	return nil
+	return nil, nil
 }
 
 // download copies a file of the target to path and ends at limit bytes: a
@@ -462,25 +606,32 @@ func (s *Service) prune(previous string) {
 // automatic rule on, the standby takes over once the active server failed
 // FailuresToTakeOver checks in a row and a checked backup is there.
 func (s *Service) Probe(ctx context.Context) {
-	set, err := Read(ctx, s.o.DB)
-	if err != nil || set.Role != RoleStandby {
+	var set Settings
+	src := ""
+	if err := s.with(ctx, func(now Settings, st *State) error {
+		set, src = now, st.Source
+		return nil
+	}); err != nil || set.Role != RoleStandby {
 		return
 	}
 	up := s.healthy(ctx, set.ActiveURL)
-	s.mu.Lock()
-	prev := s.state.Active
-	s.state.ProbedAt = s.o.Now().UTC()
-	if up {
-		s.state.Failures = 0
-		s.state.Active = ActiveUp
-	} else {
-		s.state.Failures++
-		if s.state.Failures >= set.FailuresToTakeOver {
-			s.state.Active = ActiveDown
+	var prev, now string
+	var failures int
+	if err := s.with(ctx, func(_ Settings, st *State) error {
+		if st.Source != src {
+			return errOtherSource
 		}
+		prev, st.ProbedAt = st.Active, s.o.Now().UTC()
+		if up {
+			st.Active, st.Failures = ActiveUp, 0
+		} else if st.Failures++; st.Failures >= set.FailuresToTakeOver {
+			st.Active = ActiveDown
+		}
+		now, failures = st.Active, st.Failures
+		return nil
+	}); err != nil {
+		return
 	}
-	now, failures := s.state.Active, s.state.Failures
-	s.mu.Unlock()
 	if prev != now {
 		switch {
 		case now == ActiveDown:
@@ -517,21 +668,24 @@ func (s *Service) healthy(ctx context.Context, base string) bool {
 // takeover, so a floating address that did not move does not leave two
 // servers answering for it.
 func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) error {
-	set, err := Read(ctx, s.o.DB)
-	if err != nil {
-		return err
-	}
-	if set.Role != RoleStandby {
-		return ErrNotStandby
-	}
-	s.mu.Lock()
-	if s.busy {
-		s.mu.Unlock()
+	if !s.settings.TryLock() {
 		return ErrBusy
 	}
-	s.busy = true
-	id := s.state.BackupID
-	s.mu.Unlock()
+	defer s.settings.Unlock()
+	var set Settings
+	id := ""
+	if err := s.with(ctx, func(now Settings, st *State) error {
+		switch {
+		case now.Role != RoleStandby:
+			return ErrNotStandby
+		case s.busy:
+			return ErrBusy
+		}
+		set, id, s.busy = now, st.BackupID, true
+		return nil
+	}); err != nil {
+		return err
+	}
 	defer func() {
 		s.mu.Lock()
 		s.busy = false
@@ -579,15 +733,24 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 
 // Run syncs and probes on the settings' intervals while the server is a
 // standby; it looks at the settings every few seconds, so a change applies
-// without a restart.
+// without a restart, and another source is synced and probed at once.
 func (s *Service) Run(ctx context.Context) {
 	var lastSync, lastProbe time.Time
+	last := ""
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for {
-		set, err := Read(ctx, s.o.DB)
+		var set Settings
+		src := ""
+		err := s.with(ctx, func(now Settings, st *State) error {
+			set, src = now, st.Source
+			return nil
+		})
 		if err == nil && set.Role == RoleStandby {
 			now := s.o.Now()
+			if src != last {
+				last, lastSync, lastProbe = src, time.Time{}, time.Time{}
+			}
 			if now.Sub(lastSync) >= time.Duration(set.SyncMinutes)*time.Minute {
 				lastSync = now
 				_ = s.Sync(ctx)

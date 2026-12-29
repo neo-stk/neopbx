@@ -386,3 +386,207 @@ func (e *endlessTarget) Get(_ context.Context, _ string, w io.Writer) error {
 	}
 	return nil
 }
+
+// moved is a standby that took a backup of its first active server and whose
+// settings can name another one, with a target of its own.
+type moved struct {
+	*Service
+	a, b     *server
+	pass     string
+	restarts atomic.Int32
+	folders  map[int64]string
+	first    *backup.Info
+	during   func()
+}
+
+func newMoved(t *testing.T, url string, set func(*Settings)) *moved {
+	t.Helper()
+	m := &moved{a: newServer(t, "active"), b: newServer(t, "standby"), pass: passphrase, folders: map[int64]string{1: t.TempDir(), 2: t.TempDir()}}
+	m.first = m.a.backupTo(m.folders[1], passphrase)
+	m.Service = standby(t, m.b, url, "", &m.pass, &m.restarts, set)
+	m.o.Target = func(_ context.Context, id int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: m.folders[id]}, nil
+	}
+	m.o.Passphrase = func(context.Context) (string, error) {
+		if m.during != nil {
+			m.during()
+		}
+		return m.pass, nil
+	}
+	if err := m.Sync(t.Context()); err != nil || m.State().BackupID != m.first.Manifest.ID {
+		t.Fatalf("the first source: %+v, %v", m.State(), err)
+	}
+	return m
+}
+
+func (m *moved) change(t *testing.T, edit func(*Settings)) error {
+	t.Helper()
+	set, err := Read(t.Context(), m.b.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(&set)
+	return m.Change(t.Context(), set, func(*store.Tx) error { return nil })
+}
+
+// A standby whose source changes, by its address, its target or where that
+// target is, does not take over with what it took from the one before, also
+// after a restart. It takes the new one's backup, which replaces the old.
+func TestAStandbyWithAnotherSourceNeedsItsBackup(t *testing.T) {
+	for name, move := range map[string]func(*testing.T, *moved){
+		"address": func(t *testing.T, m *moved) {
+			_ = os.Rename(m.first.Path, filepath.Join(t.TempDir(), "away"))
+			if err := m.change(t, func(s *Settings) { s.ActiveURL = "https://next.example" }); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"target": func(t *testing.T, m *moved) {
+			if err := m.change(t, func(s *Settings) { s.TargetID = 2 }); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"the target's place": func(_ *testing.T, m *moved) { m.folders[1] = m.folders[2] },
+		"role": func(t *testing.T, m *moved) {
+			_ = os.Rename(m.first.Path, filepath.Join(t.TempDir(), "away"))
+			for _, role := range []string{RoleActive, RoleStandby} {
+				if err := m.change(t, func(s *Settings) { s.Role = role }); err != nil {
+					t.Fatal(err)
+				}
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			m := newMoved(t, "https://first.example", nil)
+			move(t, m)
+			for _, s := range []*Service{New(ctx, m.o), m.Service, New(ctx, m.o)} {
+				if err := s.TakeOver(ctx, "manual", auditlog.Actor{}); !errors.Is(err, ErrNoBackup) {
+					t.Fatalf("a takeover with the backup of the source before: %v", err)
+				}
+			}
+			if err := m.Sync(ctx); !errors.Is(err, ErrNoneFound) || m.State().BackupID != "" {
+				t.Fatalf("a new source without a backup: %+v, %v", m.State(), err)
+			}
+			time.Sleep(1100 * time.Millisecond) // backup ids carry the second
+			set, _ := Read(ctx, m.b.db)
+			next := m.a.backupTo(m.folders[set.TargetID], passphrase)
+			if err := m.Sync(ctx); err != nil || m.State().BackupID != next.Manifest.ID {
+				t.Fatalf("the new source: %+v, %v", m.State(), err)
+			}
+			if _, err := backup.Get(m.b.cfg.BackupDir, m.first.Manifest.ID); err == nil {
+				t.Error("the backup of the source before stays for good")
+			}
+			if err := m.TakeOver(ctx, "manual", auditlog.Actor{}); err != nil || m.restarts.Load() != 1 {
+				t.Errorf("the takeover: %v", err)
+			}
+			if p, err := backup.Pending(m.b.cfg.DataDir); err != nil || p == nil || p.Backup.ID != next.Manifest.ID {
+				t.Errorf("the restore that waits: %+v, %v", p, err)
+			}
+		})
+	}
+}
+
+// Failed checks of the active server before do not count for the new one.
+func TestFailedChecksOfAnotherSourceDoNotCount(t *testing.T) {
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
+	defer down.Close()
+	m := newMoved(t, down.URL, nil)
+	m.Probe(t.Context())
+	m.Probe(t.Context())
+	if err := m.change(t, func(s *Settings) { s.ActiveURL = down.URL + "/next" }); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	m.Probe(t.Context())
+	m.Probe(t.Context())
+	if st := m.State(); st.Failures != 2 || st.Active == ActiveDown || m.restarts.Load() != 0 {
+		t.Errorf("after two failed checks of the new one: %+v", st)
+	}
+	m.Probe(t.Context())
+	if m.restarts.Load() != 1 {
+		t.Error("no takeover after three")
+	}
+}
+
+// The settings can be changed while a sync runs. What it brings from the
+// source before is not taken, and it goes on with the new one.
+func TestASourceChangedDuringASync(t *testing.T) {
+	m := newMoved(t, "https://first.example", nil)
+	time.Sleep(1100 * time.Millisecond) // backup ids carry the second
+	next := m.a.backupTo(m.folders[2], passphrase)
+	time.Sleep(1100 * time.Millisecond)
+	late := m.a.backupTo(m.folders[1], passphrase)
+	m.during = func() {
+		m.during = nil
+		if err := m.change(t, func(s *Settings) { s.TargetID = 2 }); err != nil {
+			t.Errorf("a change during a sync: %v", err)
+		}
+	}
+	if err := m.Sync(t.Context()); err != nil || m.State().BackupID != next.Manifest.ID {
+		t.Fatalf("after the sync: %+v, %v", m.State(), err)
+	}
+	for _, old := range []*backup.Info{m.first, late} {
+		if _, err := backup.Get(m.b.cfg.BackupDir, old.Manifest.ID); err == nil {
+			t.Errorf("%s of the source before stays", old.Manifest.ID)
+		}
+	}
+}
+
+// A takeover ends with the source it began with: the settings stay as they
+// are while it runs.
+func TestTheSourceStaysDuringATakeover(t *testing.T) {
+	m := newMoved(t, "https://first.example", nil)
+	m.during = func() {
+		if err := m.change(t, func(s *Settings) { s.TargetID = 2 }); !errors.Is(err, ErrBusy) {
+			t.Errorf("a change during a takeover: %v", err)
+		}
+	}
+	if err := m.TakeOver(t.Context(), "manual", auditlog.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := backup.Pending(m.b.cfg.DataDir); p == nil || p.Backup.ID != m.first.Manifest.ID {
+		t.Errorf("the restore that waits: %+v", p)
+	}
+}
+
+// The state of release 1.3.0 does not say where its backup is from. It counts
+// after an update unless the settings or the target were saved since.
+func TestTheStateOfRelease130CountsForTheSourceItIsFrom(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		at := time.Now().UTC().Truncate(time.Millisecond)
+		if _, err := db.Exec(ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (1, 'Shared', 'folder', '{}', ?, ?)`,
+			store.TimeValue(at), store.TimeValue(at)); err != nil {
+			t.Fatal(err)
+		}
+		set := Settings{Role: RoleStandby, ActiveURL: "https://first.example", TargetID: 1, SyncMinutes: 15, ProbeSeconds: 30, FailuresToTakeOver: 3}
+		kept := func(what string, saved, changed time.Duration, want string) {
+			t.Helper()
+			if err := Save(ctx, db, set, at.Add(saved)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(ctx, `UPDATE backup_targets SET updated_at = ? WHERE id = 1`, store.TimeValue(at.Add(changed))); err != nil {
+				t.Fatal(err)
+			}
+			raw := `{"backup_id":"neopbx-20261201-010000-scheduled-0a1b2c","synced_at":"` + at.Add(time.Hour).Format(time.RFC3339Nano) + `","active":"up"}`
+			if err := setConfig(ctx, db, StateKey, raw, at); err != nil {
+				t.Fatal(err)
+			}
+			o := Options{DB: db, Target: func(context.Context, int64) (target.Settings, error) {
+				return target.Settings{Kind: target.KindFolder, Path: "/srv/shared"}, nil
+			}}
+			// The second look reads what the first one kept
+			for range 2 {
+				if st, err := New(ctx, o).Current(ctx); err != nil || st.BackupID != want || st.Source == "" {
+					t.Errorf("%s: %+v, %v", what, st, err)
+				}
+			}
+		}
+		id := "neopbx-20261201-010000-scheduled-0a1b2c"
+		kept("nothing saved since", 0, 0, id)
+		kept("the settings saved since", 2*time.Hour, 0, "")
+		kept("the target saved since", 0, 2*time.Hour, "")
+	})
+}
