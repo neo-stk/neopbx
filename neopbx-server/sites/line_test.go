@@ -359,6 +359,32 @@ func TestASiteCallsTheEmergencyServicesOverItsOwnLine(t *testing.T) {
 	}
 }
 
+// The server has a call when it stops: Asterisk goes on with it, and the next server
+// takes it over. The line does not call the emergency services once more beside it.
+func TestACallTheServerHasIsNotTheLines(t *testing.T) {
+	t.Parallel()
+	a := newAdapter(t)
+	st, o, w := lineOffice(t, a, "adapter-secret", 1)
+	ph := newPhone(t, o, o.mine)
+	st.signIn(t, ph)
+	ph.dial("at-the-server")
+	m, from := st.asteriskRead(t)
+	st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 100, "", "")), from)
+	if m := ph.read(); m.Status != 100 {
+		t.Fatalf("the phone hears %d", m.Status)
+	}
+	st.away(t, o, w, "goodbye")
+	time.Sleep(3 * time.Second) // the calls that wait went to the line long ago
+	a.got("for a call the server has")
+	st.again(t, w)
+	st.back(t, o, 15*time.Second)
+	st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 180, "", "")), from)
+	if m := ph.hears("at-the-server"); m.Status != 180 {
+		t.Fatalf("the phone hears %d from the server that is back", m.Status)
+	}
+	a.got("for a call the server still has")
+}
+
 // A line that refuses the call or says nothing changes nothing about today's rule:
 // the call goes on waiting for the server, and hears 503 when that is over. So it
 // does although the last check said that the device is there, and one that does not
