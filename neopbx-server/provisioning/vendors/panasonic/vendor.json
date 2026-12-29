@@ -53,7 +53,7 @@
       "America/New_York": "EST5EDT,M3.2.0/2,M11.1.0/2",
       "America/Phoenix": "MST7",
       "America/Toronto": "EST5EDT,M3.2.0/2,M11.1.0/2",
-      "America/Vancouver": "PST8PDT,M3.2.0/2,M11.1.0/2",
+      "America/Vancouver": "MST7",
       "Asia/Dubai": "<+04>-4",
       "Asia/Kolkata": "IST-5:30",
       "Asia/Shanghai": "CST-8",

@@ -210,3 +210,35 @@ func TestAvayaUserAgents(t *testing.T) {
 		}
 	}
 }
+
+// British Columbia keeps the time it has had since March 2026 (time zone data
+// 2026f: UTC-7, no change after it). Avaya and Panasonic phones get rules
+// instead of the zone's name, and theirs hold no change either.
+func TestVancouverChangesItsClocksNoMore(t *testing.T) {
+	c, drivers := testDrivers(t)
+	for model, want := range map[string][]string{
+		"avaya-j179":       {"SET GMTOFFSET \"-7:00\"", "SET DAYLIGHT_SAVING_SETTING_MODE \"0\""},
+		"panasonic-hdv230": {"LOCAL_TIME_ZONE_POSIX=\"MST7\""},
+	} {
+		m := c.Model(model)
+		mac := macFor(m.VendorID)
+		p := sampleProfile(model, mac, 1)
+		p.TimeZone = "America/Vancouver"
+		d, body := drivers[m.VendorID], ""
+		for _, spec := range d.Files(m, mac) {
+			r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac})
+			if err != nil {
+				t.Fatal(err)
+			}
+			body += string(r.Body)
+		}
+		for _, line := range want {
+			if !strings.Contains(body, line) {
+				t.Errorf("%s lacks %s", model, line)
+			}
+		}
+		if strings.Contains(body, "DSTSTART") || strings.Contains(body, "PDT") {
+			t.Errorf("%s changes the clock", model)
+		}
+	}
+}
