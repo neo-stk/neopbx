@@ -563,7 +563,7 @@ func (s *Service) push(ctx context.Context, entries []Entry, all bool) {
 	failed := false
 	for _, e := range entries {
 		state, pres := asteriskState(e)
-		want := string(state) + "|" + string(pres.State) + "|" + pres.Message
+		want := string(state) + "|" + string(pres.State) + "|" + pres.Subtype + "|" + pres.Message
 		s.mu.Lock()
 		had := s.pushed[e.Number]
 		s.mu.Unlock()
