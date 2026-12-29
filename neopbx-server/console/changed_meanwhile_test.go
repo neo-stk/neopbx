@@ -180,3 +180,36 @@ func TestSavesOnOneCopyAtTheSameMomentOneGoesThrough(t *testing.T) {
 		}
 	})
 }
+
+// Two admins have the backup schedule of a new server open. One turns the
+// backups on, the other changes only the time on the copy from before, which
+// says off: the backups stay on.
+func TestAScheduleSavedOnAnOlderCopyDoesNotTurnBackupsOff(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		const path = "/api/backups/schedule"
+		on := func(what string) string {
+			t.Helper()
+			return `"` + owner.do("GET", path, nil).want(t, 200, what).data()["revision"].(string) + `"`
+		}
+		old := on("the schedule nobody saved yet")
+		body := map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "keep_count": 7, "keep_days": 30}
+		owner.headers = map[string]string{"If-Match": old}
+		saved := owner.do("PUT", path, body).want(t, 200, "turned on").data()
+		stale := map[string]any{"enabled": false, "frequency": "daily", "time": "03:30", "keep_count": 7, "keep_days": 30}
+		if a := owner.do("PUT", path, stale).want(t, 412, "the time on the older copy"); a.code() != "changed_meanwhile" {
+			t.Errorf("code %s", a.code())
+		}
+		got := owner.do("GET", path, nil).want(t, 200, "after it").data()
+		if got["enabled"] != true || got["time"] != "02:30" || got["next_run_at"] == nil || got["revision"] != saved["revision"] {
+			t.Errorf("after the refused save: %v", got)
+		}
+		body["time"] = "03:30"
+		owner.headers = map[string]string{"If-Match": on("loaded again")}
+		owner.do("PUT", path, body).want(t, 200, "the time on what holds")
+		// Without a copy, as from a script, it saves as before
+		owner.headers = nil
+		owner.do("PUT", path, stale).want(t, 200, "without If-Match")
+	})
+}

@@ -17507,6 +17507,17 @@
           { "session": [] },
           { "apiToken": [] }
         ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The `revision` of the copy the change was made on. When the schedule changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -17557,6 +17568,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "412": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "422": { "$ref": "#/components/responses/Error" },
@@ -79226,6 +79240,7 @@
       "BackupSchedule": {
         "type": "object",
         "required": [
+          "revision",
           "enabled",
           "frequency",
           "time",
@@ -79240,6 +79255,10 @@
         ],
         "additionalProperties": false,
         "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Names what is saved, for `If-Match` of a change."
+          },
           "enabled": { "type": "boolean" },
           "frequency": { "enum": ["hourly", "daily", "weekly"] },
           "time": { "type": "string" },

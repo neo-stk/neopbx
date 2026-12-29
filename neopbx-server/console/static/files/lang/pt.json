@@ -1840,6 +1840,7 @@
     "backup_running": "A criar uma cópia de segurança",
     "bucket": "Bucket",
     "bucket_invalid": "Introduza o nome do bucket: letras minúsculas, dígitos, pontos e hífenes.",
+    "changed_meanwhile": "Entretanto, outra pessoa alterou o agendamento. A página mostra o estado atual; as suas alterações continuam aqui. Guarde novamente.",
     "contents_title": "Uma cópia de segurança criada agora conteria",
     "delete": "Eliminar",
     "delete_confirm": "Eliminar a cópia de segurança {name} deste servidor? As cópias nos destinos mantêm-se.",

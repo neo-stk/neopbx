@@ -1840,6 +1840,7 @@
     "backup_running": "Eine Sicherung wird erstellt",
     "bucket": "Bucket",
     "bucket_invalid": "Gib den Namen des Buckets ein: Kleinbuchstaben, Ziffern, Punkte und Bindestriche.",
+    "changed_meanwhile": "Jemand anderes hat den Zeitplan inzwischen geändert. Die Seite zeigt den aktuellen Stand, deine Änderungen sind noch da. Speichere noch einmal.",
     "contents_title": "Eine Sicherung von jetzt enthielte",
     "delete": "Löschen",
     "delete_confirm": "Sicherung {name} von diesem Server löschen? Kopien auf Zielen bleiben.",

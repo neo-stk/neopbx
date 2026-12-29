@@ -1840,6 +1840,7 @@
     "backup_running": "Varmuuskopiota luodaan",
     "bucket": "Säiliö (bucket)",
     "bucket_invalid": "Anna säiliön nimi: pieniä kirjaimia, numeroita, pisteitä ja väliviivoja.",
+    "changed_meanwhile": "Joku muu muutti aikataulua sillä välin. Sivu näyttää nykyisen tilan; muutoksesi ovat yhä tallella. Tallenna uudelleen.",
     "contents_title": "Nyt tehty varmuuskopio sisältäisi",
     "delete": "Poista",
     "delete_confirm": "Poistetaanko varmuuskopio {name} tältä palvelimelta? Kohteissa olevat kopiot säilyvät.",

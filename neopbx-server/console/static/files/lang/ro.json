@@ -1840,6 +1840,7 @@
     "backup_running": "Se creează o copie de siguranță",
     "bucket": "Bucket",
     "bucket_invalid": "Introdu numele bucketului: litere mici, cifre, puncte și cratime.",
+    "changed_meanwhile": "Între timp, altcineva a modificat programul. Pagina arată starea actuală; modificările tale sunt încă aici. Salvează din nou.",
     "contents_title": "O copie de siguranță creată acum ar conține",
     "delete": "Șterge",
     "delete_confirm": "Ștergi copia de siguranță {name} de pe acest server? Copiile de pe destinații rămân.",

@@ -1840,6 +1840,7 @@
     "backup_running": "En sikkerhetskopi blir laget",
     "bucket": "Bucket",
     "bucket_invalid": "Skriv inn navnet på bucketen: små bokstaver, sifre, punktum og bindestreker.",
+    "changed_meanwhile": "Noen andre har endret tidsplanen i mellomtiden. Siden viser det som gjelder nå; endringene dine er her fortsatt. Lagre på nytt.",
     "contents_title": "En sikkerhetskopi som lages nå vil inneholde",
     "delete": "Slett",
     "delete_confirm": "Slette sikkerhetskopien {name} fra denne serveren? Kopier på målene blir liggende.",

@@ -259,12 +259,21 @@ func Unchanged(w http.ResponseWriter, r *http.Request, updatedAt httpx.Time) boo
 // Matches reports whether the request's If-Match header names updatedAt,
 // or the request has none.
 func Matches(r *http.Request, updatedAt httpx.Time) bool {
-	h := strings.TrimSpace(r.Header.Get("If-Match"))
-	if h == "" || h == "*" {
+	version := ""
+	if !updatedAt.IsZero() {
+		version = httpx.ISOTime(updatedAt.Time)
+	}
+	return MatchesVersion(r, version)
+}
+
+// MatchesVersion is Matches for a record whose version is no time. The
+// version "" matches no header.
+func MatchesVersion(r *http.Request, version string) bool {
+	if !hasIfMatch(r) {
 		return true
 	}
-	h = strings.Trim(strings.TrimPrefix(h, "W/"), `"`)
-	return !updatedAt.IsZero() && h == httpx.ISOTime(updatedAt.Time)
+	h := strings.TrimPrefix(strings.TrimSpace(r.Header.Get("If-Match")), "W/")
+	return version != "" && strings.Trim(h, `"`) == version
 }
 
 // StillUnchanged repeats Unchanged inside the write transaction, on the

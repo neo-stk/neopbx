@@ -1840,6 +1840,7 @@
     "backup_running": "Cadangan sedang dibuat",
     "bucket": "Bucket",
     "bucket_invalid": "Masukkan nama bucket: huruf kecil, angka, titik, dan tanda hubung.",
+    "changed_meanwhile": "Sementara itu orang lain mengubah jadwal. Halaman menampilkan yang berlaku sekarang; perubahan Anda masih ada di sini. Simpan lagi.",
     "contents_title": "Cadangan yang dibuat sekarang akan memuat",
     "delete": "Hapus",
     "delete_confirm": "Hapus cadangan {name} dari server ini? Salinan di tujuan tetap disimpan.",

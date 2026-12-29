@@ -1840,6 +1840,7 @@
     "backup_running": "En säkerhetskopia skapas",
     "bucket": "Bucket",
     "bucket_invalid": "Ange bucketens namn: små bokstäver, siffror, punkter och bindestreck.",
+    "changed_meanwhile": "Någon annan har ändrat schemat under tiden. Sidan visar vad som gäller nu; dina ändringar finns kvar. Spara igen.",
     "contents_title": "En säkerhetskopia som skapas nu skulle innehålla",
     "delete": "Ta bort",
     "delete_confirm": "Ta bort säkerhetskopian {name} från den här servern? Kopior på mål blir kvar.",

@@ -1,6 +1,7 @@
 {
 	"success": true,
 	"data": {
+		"revision": "f28ff67e4c92d6df808cc0afeebb1ff0",
 		"enabled": true,
 		"frequency": "daily",
 		"time": "02:30",

@@ -1840,6 +1840,7 @@
     "backup_running": "Trwa tworzenie kopii zapasowej",
     "bucket": "Bucket",
     "bucket_invalid": "Podaj nazwę bucketa: małe litery, cyfry, kropki i myślniki.",
+    "changed_meanwhile": "W międzyczasie ktoś inny zmienił harmonogram. Strona pokazuje aktualny stan; Twoje zmiany nadal tu są. Zapisz ponownie.",
     "contents_title": "Kopia zapasowa utworzona teraz zawierałaby",
     "delete": "Usuń",
     "delete_confirm": "Usunąć kopię zapasową {name} z tego serwera? Kopie w celach pozostaną.",

@@ -1840,6 +1840,7 @@
     "backup_running": "Đang tạo bản sao lưu",
     "bucket": "Bucket",
     "bucket_invalid": "Nhập tên bucket: chữ thường, chữ số, dấu chấm và dấu gạch ngang.",
+    "changed_meanwhile": "Trong lúc đó có người khác đã thay đổi lịch. Trang hiển thị trạng thái hiện tại; các thay đổi của bạn vẫn còn đây. Hãy lưu lại.",
     "contents_title": "Bản sao lưu tạo lúc này sẽ gồm",
     "delete": "Xóa",
     "delete_confirm": "Xóa bản sao lưu {name} khỏi máy chủ này? Các bản sao ở đích vẫn giữ nguyên.",

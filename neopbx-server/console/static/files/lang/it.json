@@ -1840,6 +1840,7 @@
     "backup_running": "Creazione backup in corso",
     "bucket": "Bucket",
     "bucket_invalid": "Inserisci il nome del bucket: lettere minuscole, cifre, punti e trattini.",
+    "changed_meanwhile": "Nel frattempo qualcun altro ha modificato la pianificazione. La pagina mostra lo stato attuale; le tue modifiche sono ancora qui. Salva di nuovo.",
     "contents_title": "Un backup creato ora conterrebbe",
     "delete": "Elimina",
     "delete_confirm": "Eliminare il backup {name} da questo server? Le copie sulle destinazioni restano.",

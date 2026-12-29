@@ -1840,6 +1840,7 @@
     "backup_running": "Er wordt een back-up gemaakt",
     "bucket": "Bucket",
     "bucket_invalid": "Voer de naam van de bucket in: kleine letters, cijfers, punten en koppeltekens.",
+    "changed_meanwhile": "Iemand anders heeft het schema intussen gewijzigd. De pagina toont de huidige stand; je wijzigingen staan er nog. Sla opnieuw op.",
     "contents_title": "Een back-up die nu wordt gemaakt bevat",
     "delete": "Verwijderen",
     "delete_confirm": "De back-up {name} van deze server verwijderen? Kopieën op doelen blijven staan.",

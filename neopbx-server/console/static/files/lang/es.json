@@ -1840,6 +1840,7 @@
     "backup_running": "Se está haciendo una copia de seguridad",
     "bucket": "Bucket",
     "bucket_invalid": "Introduce el nombre del bucket: letras minúsculas, dígitos, puntos y guiones.",
+    "changed_meanwhile": "Otra persona cambió la programación mientras tanto. La página muestra lo que vale ahora; tus cambios siguen aquí. Vuelve a guardar.",
     "contents_title": "Una copia hecha ahora incluiría",
     "delete": "Eliminar",
     "delete_confirm": "¿Eliminar la copia de seguridad {name} de este servidor? Las copias en los destinos se conservan.",

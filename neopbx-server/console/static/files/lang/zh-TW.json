@@ -1840,6 +1840,7 @@
     "backup_running": "正在建立備份",
     "bucket": "儲存貯體",
     "bucket_invalid": "請輸入儲存貯體名稱：小寫字母、數字、句點和連字號。",
+    "changed_meanwhile": "這段期間有其他人變更了排程。頁面現在顯示目前的狀態；你的變更仍在這裡。請再儲存一次。",
     "contents_title": "現在建立的備份將包含",
     "delete": "刪除",
     "delete_confirm": "要從此伺服器刪除備份 {name} 嗎？目標上的副本會保留。",

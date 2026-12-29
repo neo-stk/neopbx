@@ -1840,6 +1840,7 @@
     "backup_running": "Bir yedek oluşturuluyor",
     "bucket": "Bucket",
     "bucket_invalid": "Bucket adını gir: küçük harfler, rakamlar, noktalar ve tireler.",
+    "changed_meanwhile": "Bu arada başka biri zamanlamayı değiştirdi. Sayfa şu anki durumu gösteriyor; değişiklikleriniz hâlâ burada. Yeniden kaydedin.",
     "contents_title": "Şimdi oluşturulacak bir yedek şunları içerir",
     "delete": "Sil",
     "delete_confirm": "{name} yedeği bu sunucudan silinsin mi? Hedeflerdeki kopyalar kalır.",

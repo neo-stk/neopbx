@@ -1840,6 +1840,7 @@
     "backup_running": "Vytváří se záloha",
     "bucket": "Bucket",
     "bucket_invalid": "Zadejte název bucketu: malá písmena, číslice, tečky a pomlčky.",
+    "changed_meanwhile": "Mezitím někdo jiný změnil plán. Stránka ukazuje aktuální stav; tvoje změny tu zůstaly. Ulož znovu.",
     "contents_title": "Záloha vytvořená nyní bude obsahovat",
     "delete": "Smazat",
     "delete_confirm": "Smazat zálohu {name} z tohoto serveru? Kopie v cílech zůstanou.",

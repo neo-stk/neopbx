@@ -1840,6 +1840,7 @@
     "backup_running": "Sauvegarde en cours",
     "bucket": "Bucket",
     "bucket_invalid": "Saisissez le nom du bucket : lettres minuscules, chiffres, points et tirets.",
+    "changed_meanwhile": "Quelqu'un d'autre a modifié la planification entre-temps. La page affiche l'état actuel ; vos modifications sont toujours là. Enregistrez à nouveau.",
     "contents_title": "Une sauvegarde créée maintenant contiendrait",
     "delete": "Supprimer",
     "delete_confirm": "Supprimer la sauvegarde {name} de ce serveur ? Les copies sur les cibles restent.",

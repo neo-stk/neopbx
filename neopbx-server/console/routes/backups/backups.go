@@ -14,6 +14,9 @@ package backups
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -731,6 +734,8 @@ func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
 
 // Schedule is the schedule as the API answers it.
 type Schedule struct {
+	// Revision names what is saved. A save on an older copy is refused.
+	Revision      string      `json:"revision"`
 	Enabled       bool        `json:"enabled"`
 	Frequency     string      `json:"frequency"`
 	Time          string      `json:"time"`
@@ -744,8 +749,16 @@ type Schedule struct {
 	NextRunAt     *httpx.Time `json:"next_run_at"`
 }
 
+// revisionOf is the same for the same settings, also for the default of a
+// server that saved none, which has no time of its last change.
+func revisionOf(s backup.Schedule) string {
+	raw, _ := json.Marshal(s)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:16])
+}
+
 func (h *handlers) scheduleOf(s backup.Schedule, passphraseSet bool) Schedule {
-	out := Schedule{Enabled: s.Enabled, Frequency: s.Frequency, Time: s.Time, Weekday: s.Weekday, KeepCount: s.KeepCount,
+	out := Schedule{Revision: revisionOf(s), Enabled: s.Enabled, Frequency: s.Frequency, Time: s.Time, Weekday: s.Weekday, KeepCount: s.KeepCount,
 		KeepDays: s.KeepDays, LeaveOut: append([]string{}, s.LeaveOut...), TargetIDs: []string{},
 		PassphraseSet: passphraseSet, TimeZone: h.zone()}
 	for _, id := range s.TargetIDs {
@@ -819,6 +832,12 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	passphraseSet, err := h.svc.SchedulePassphraseSet(r.Context())
 	if err != nil {
 		routeutil.Internal(w, r, "read the schedule's passphrase", err)
+		return
+	}
+	// The save replaces all of it, so one made on an older copy would undo
+	// what somebody else changed since. keeping holds other saves back
+	if !routeutil.MatchesVersion(r, revisionOf(cur)) {
+		routeutil.Internal(w, r, "save the schedule", routeutil.ErrChangedMeanwhile)
 		return
 	}
 	if in.Passphrase == nil && passphraseSet && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {

@@ -1840,6 +1840,7 @@
     "backup_running": "A backup is being made",
     "bucket": "Bucket",
     "bucket_invalid": "Enter the bucket's name: lower case letters, digits, dots and hyphens.",
+    "changed_meanwhile": "Someone else changed the schedule meanwhile. The page shows what holds now; your changes are still here. Save again.",
     "contents_title": "A backup made now would hold",
     "delete": "Delete",
     "delete_confirm": "Delete the backup {name} from this server? Copies on targets stay.",

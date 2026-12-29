@@ -1840,6 +1840,7 @@
     "backup_running": "Biztonsági mentés készül",
     "bucket": "Tároló (bucket)",
     "bucket_invalid": "Add meg a tároló nevét: kisbetűk, számjegyek, pontok és kötőjelek.",
+    "changed_meanwhile": "Időközben valaki más módosította az ütemezést. Az oldal az aktuális állapotot mutatja; a módosításaid megmaradtak. Mentsd el újra.",
     "contents_title": "A most készített mentés tartalma",
     "delete": "Törlés",
     "delete_confirm": "Törlöd a(z) {name} mentést erről a szerverről? A célokon lévő másolatok megmaradnak.",

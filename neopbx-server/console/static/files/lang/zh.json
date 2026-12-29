@@ -1840,6 +1840,7 @@
     "backup_running": "正在创建备份",
     "bucket": "存储桶",
     "bucket_invalid": "请输入存储桶名称：小写字母、数字、点号和连字符。",
+    "changed_meanwhile": "其间有人更改了计划。页面现在显示当前状态；你的更改仍在这里。请再次保存。",
     "contents_title": "现在创建的备份将包含",
     "delete": "删除",
     "delete_confirm": "要从此服务器删除备份 {name} 吗？目标上的副本会保留。",
