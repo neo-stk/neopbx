@@ -237,7 +237,6 @@
 	}
 
 	async function setDestination(n: ChatSMSNumber, destination: Destination | null) {
-		if (!destination) return;
 		try {
 			const out = await updateSMSNumber(n.id, { destination });
 			numbers = numbers.map((x) => (x.id === n.id ? out : x));

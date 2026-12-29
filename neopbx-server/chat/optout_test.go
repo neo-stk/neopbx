@@ -85,7 +85,7 @@ func TestAStopHoldsAfterTheNumbersDestinationMoves(t *testing.T) {
 		w := newHoursWorld(t, db)
 		const from = "+493023125852"
 		w.stopThenClose(from)
-		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: w.deskDest()}))
+		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: w.deskDest()}}))
 		w.inbound(from, "Hello again")
 		ev := w.viewer(w.eva)
 		moved := w.openFrom(ev, from)
@@ -111,7 +111,7 @@ func TestStartEndsTheOptOutInEveryDepartment(t *testing.T) {
 		const from = "+493023125853"
 		day := w.stopThenClose(from)
 		mv, bv, ev := w.viewer(w.mia), w.viewer(w.ben), w.viewer(w.eva)
-		must(w.s.UpdateSMSNumber(w.ctx, mv, act, w.number, SMSNumberInput{Destination: w.deskDest()}))
+		must(w.s.UpdateSMSNumber(w.ctx, mv, act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: w.deskDest()}}))
 		w.inbound(from, "Hello again")
 		moved := w.openFrom(ev, from)
 		w.inbound(from, "start")
@@ -140,7 +140,7 @@ func (w *smsWorld) addNumber(number string) int64 {
 	})
 	didID := idText(did)
 	n := must(w.s.CreateSMSNumber(w.ctx, w.viewer(w.mia), act, SMSNumberInput{DIDID: &didID,
-		Destination: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}}))
+		Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}}}))
 	return mustID(n.ID)
 }
 
@@ -206,7 +206,7 @@ func TestEverySendPathAsksMayText(t *testing.T) {
 		if delivery != DeliveryFailed || reason != "chat_contact_opted_out" {
 			t.Errorf("the queued answer is %s (%s)", delivery, reason)
 		}
-		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: w.deskDest()}))
+		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: w.deskDest()}}))
 		flow := FlowText{DepartmentID: w.support, Flow: "Reminders", DID: ourNumber, To: from, Body: "Your appointment is tomorrow"}
 		wantErr(t, "a call flow's text from Support", w.s.TextFromFlow(w.ctx, flow), ErrOptedOut)
 		if err := mayText(w.ctx, db, ourNumber, from); err != ErrOptedOut {

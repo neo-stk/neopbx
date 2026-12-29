@@ -69,7 +69,7 @@ func newQueueWorld(t *testing.T, db *store.DB, strategy string, limit int, durin
 		}
 		return nil
 	})
-	must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: &calling.Destination{Kind: "queue", ID: idText(w.queue)}}))
+	must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "queue", ID: idText(w.queue)}}}))
 	w.s.o.Queues = w.agents
 	return w
 }
@@ -821,7 +821,7 @@ func TestDeletingAQueueEndsItsChatsOffers(t *testing.T) {
 			_, err = tx.Exec(w.ctx, `INSERT INTO queue_agents (queue_id, extension_id, position, logged_in) VALUES (?, ?, 0, 1)`, other, w.benExt)
 			return err
 		})
-		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: &calling.Destination{Kind: "queue", ID: idText(other)}}))
+		must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "queue", ID: idText(other)}}}))
 		w.want("a chat of the other queue", w.chat(), w.ben)
 	})
 }

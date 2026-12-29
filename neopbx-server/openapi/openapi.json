@@ -66059,7 +66059,15 @@
                     "type": "string"
                   },
                   "destination": {
-                    "$ref": "#/components/schemas/Destination"
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where its messages go: an extension, ring group or queue; null for none (only supervisors see them then)."
                   },
                   "enabled": {
                     "type": "boolean"

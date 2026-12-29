@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -551,7 +552,7 @@ func newSMSWorld(t *testing.T, db *store.DB) *smsWorld {
 	}
 	didID := idText(did)
 	n, err := w.s.CreateSMSNumber(w.ctx, w.viewer(w.mia), act, SMSNumberInput{DIDID: &didID,
-		Destination: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}})
+		Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "ring_group", ID: idText(w.ringGroup)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,6 +577,31 @@ func (w *smsWorld) only(v Viewer, show string) []Conversation {
 		w.t.Fatal(err)
 	}
 	return list
+}
+
+func TestAnSMSNumberCanLoseItsDestination(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		mv := w.viewer(w.mia)
+		// change sends a PATCH's body as it comes in
+		change := func(body string) SMSNumber {
+			var in SMSNumberInput
+			if err := json.Unmarshal([]byte(body), &in); err != nil {
+				t.Fatal(err)
+			}
+			return must(w.s.UpdateSMSNumber(w.ctx, mv, act, w.number, in))
+		}
+		if n := change(`{"enabled":true}`); n.Destination == nil {
+			t.Error("a change without the member cleared the destination")
+		}
+		if n := change(`{"destination":null}`); n.Destination != nil {
+			t.Errorf("null left the destination %+v", n.Destination)
+		}
+		w.inbound("493023125831", "Is my order ready?")
+		if got := w.only(w.viewer(w.ben), "waiting"); len(got) != 0 {
+			t.Errorf("the ring group still gets %v", ids(got))
+		}
+	})
 }
 
 func TestAnSMSWaitsForTheRingGroupAndTheFirstAnswerTakesIt(t *testing.T) {

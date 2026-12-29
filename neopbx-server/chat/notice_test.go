@@ -246,7 +246,7 @@ func TestTheSupervisorNoticeGoesToTheSupervisorsOfTheDestination(t *testing.T) {
 			return err
 		})
 		route := func(q int64) {
-			must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: &calling.Destination{Kind: "queue", ID: idText(q)}}))
+			must(w.s.UpdateSMSNumber(w.ctx, w.viewer(w.mia), act, w.number, SMSNumberInput{Destination: calling.DestPatch{Set: true, Value: &calling.Destination{Kind: "queue", ID: idText(q)}}}))
 		}
 		route(queue)
 		w.inbound("+493023125831", "Hello")
