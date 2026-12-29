@@ -106,10 +106,12 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
 
-    await player.load('r1', _wav());
+    final download = _wav();
+    await player.load('r1', download);
     expect((player.state.duration, player.state.error), (const Duration(seconds: 2), null));
     await player.play();
     expect(output.played.single, (firstFrame: 0, bytes: 64000, rate: 8000, channels: 2));
+    download.fillRange(0, download.length, 0);
     await after(const Duration(milliseconds: 500));
     expect(player.state.position, const Duration(milliseconds: 500));
     await player.pause();
