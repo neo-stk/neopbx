@@ -473,7 +473,9 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     int durationMs = 100,
     int interToneGapMs = 70,
   }) async {
-    if (_closed) {
+    if (_closed || !_active) {
+      // Just unmuted, the call can take a moment until it sends. WebRTC takes
+      // the keys all the same, and nobody gets them
       return false;
     }
     final sender = await _findAudioSender();

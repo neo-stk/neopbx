@@ -608,6 +608,22 @@ void main() {
       expect(calls, isEmpty);
     });
 
+    test('a key goes another way until the call sends again', () async {
+      mic.enabled = false;
+      await pc.attachLocalTrack(mic);
+      await pc.setRemoteAnswer(buildTestSdp());
+      refusedParameters = 2;
+      hasAttachedSenderTrack = true;
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isFalse);
+      expect(await pc.sendDtmf('1'), isFalse);
+      expect(calls.map((c) => c.method), isNot(contains('sendDtmf')));
+      await Future<void>.delayed(FlutterWebRtcPeerConnection.tryAgainAfter * 2);
+      expect(senderActive, isTrue);
+      expect(await pc.sendDtmf('1'), isTrue);
+    });
+
     test('never leaves an unmuted call silent when WebRTC refuses once', () async {
       refusedParameters = 1;
       mic.enabled = false;
