@@ -2230,6 +2230,45 @@ void main() {
       });
     }
 
+    for (final fails in [false, true]) {
+      test('a call placed on another phone system holds the conversation'
+          '${fails ? ' only when it goes out' : ''}', () async {
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+        await sync([
+          _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+          _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+        ], activeId: 'branch');
+        // On a computer nothing but the app holds a call
+        telecom.holdsOthers = false;
+        final first = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+        await _pumpMicrotasks();
+        service.answer();
+        await _pumpMicrotasks();
+        final pc = media.peerConnections.single;
+
+        uas['branch']!.throwOnInvite = fails;
+        await service.call('305');
+        await _pumpMicrotasks();
+        if (fails) {
+          expect(service.current?.party.number, '201');
+          expect(service.current?.phase, CallPhase.active);
+          expect((pc.microphone != null, pc.remoteAudioEnabled), (true, true));
+          return;
+        }
+        expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
+        final second = uas['branch']!.sessions.last;
+        await second.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, '305');
+        expect(service.current?.onHoldCall?.number, '201');
+        expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect((first.hungUp, second.hungUp), (false, true));
+      });
+    }
+
     test('a call answered on another phone system comes before a dial that rings', () async {
       callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
       callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';

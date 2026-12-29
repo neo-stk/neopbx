@@ -2357,7 +2357,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
-      if (emergency) _putOthersAside(slot, forEmergency: true);
+      if (emergency || (slot.engine.state.callById(engineCallId)?.isLive ?? false)) {
+        _putOthersAside(slot, forEmergency: emergency);
+      }
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta
@@ -3228,9 +3230,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       );
 
   /// Puts the calls of the other phone systems aside for one answered on
-  /// [slot], or an emergency call placed there; the engine does so with those
-  /// of its own. Another emergency call is left as it is. Calls that nobody
-  /// answered yet go aside for an emergency call only.
+  /// [slot], or a call placed there; the engine does so with those of its own.
+  /// Another emergency call is left as it is. Calls that nobody answered yet go
+  /// aside for an emergency call only.
   void _putOthersAside(_SystemSlot slot, {bool forEmergency = false}) {
     for (final c in _allLiveCalls()) {
       if (identical(c.slot, slot) || (_callMeta[c.key]?.emergency ?? false)) continue;
