@@ -1,0 +1,248 @@
+{
+ "id": "themes/read",
+ "request": {
+  "method": "GET",
+  "path": "/api/themes/{slate_id}"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "active": false,
+      "author": "NeoPBX",
+      "created_at": "<time>",
+      "dark_swatches": [
+       "#16191c",
+       "#1e2226",
+       "#38bdf8",
+       "#e8edf1"
+      ],
+      "department_configurable": true,
+      "description": "Dark slate navigation chrome paired with crisp cyan highlights and high-contrast light and dark workspaces.",
+      "has_custom_css": true,
+      "id": "{slate_id}",
+      "license": "AGPL-3.0-or-later",
+      "light_swatches": [
+       "#ffffff",
+       "#f4f6f8",
+       "#006d9c",
+       "#171c20"
+      ],
+      "manifest": {
+       "author": "NeoPBX",
+       "department_configurable": true,
+       "description": "Dark slate navigation chrome paired with crisp cyan highlights and high-contrast light and dark workspaces.",
+       "id": "<id>",
+       "kind": "theme",
+       "license": "AGPL-3.0-or-later",
+       "name": "Slate Cyan",
+       "products": [
+        "any"
+       ],
+       "schema_version": 1,
+       "theme": {
+        "assets": {
+         "favicon": "assets/favicon.svg",
+         "logo": "assets/logo-light.svg",
+         "logo_dark": "assets/logo-dark.svg"
+        },
+        "caller": {
+         "dark": {
+          "amber": "#f0be59",
+          "bg": "#16191c",
+          "canvas": "#111316",
+          "fill": "#22272b",
+          "focus": "#38bdf8",
+          "hover": "#282d32",
+          "ink": "#e8edf1",
+          "ink_2": "#9eabb5",
+          "ink_3": "#8896a1",
+          "lime": "#38bdf8",
+          "lime_hover": "#62ccf9",
+          "lime_ink": "#38bdf8",
+          "line": "#2d3339",
+          "line_strong": "#434c54",
+          "on_lime": "#0b1921",
+          "on_red": "#ffffff",
+          "pressed": "#31373d",
+          "radius_l": "12px",
+          "radius_m": "8px",
+          "radius_s": "5px",
+          "raised": "#1e2226",
+          "red": "#c8372c",
+          "red_hover": "#b22f25",
+          "red_ink": "#ff8b7d",
+          "tint": "#122633"
+         },
+         "light": {
+          "amber": "#875300",
+          "bg": "#ffffff",
+          "canvas": "#f4f6f8",
+          "fill": "#eef2f5",
+          "focus": "#006d9c",
+          "hover": "#e7ecf0",
+          "ink": "#171c20",
+          "ink_2": "#4a555e",
+          "ink_3": "#5b6770",
+          "lime": "#006d9c",
+          "lime_hover": "#005a82",
+          "lime_ink": "#006d9c",
+          "line": "#d8dfe5",
+          "line_strong": "#b7c2cb",
+          "on_lime": "#ffffff",
+          "on_red": "#ffffff",
+          "pressed": "#dbe2e8",
+          "radius_l": "12px",
+          "radius_m": "8px",
+          "radius_s": "5px",
+          "raised": "#ffffff",
+          "red": "#b42318",
+          "red_hover": "#961d14",
+          "red_ink": "#b42318",
+          "tint": "#eaf4f9"
+         }
+        },
+        "custom_css": "styles/theme.css",
+        "default_mode": "light",
+        "tokens": {
+         "dark": {
+          "chrome": {
+           "rail_active_bg": "#0077a8",
+           "rail_active_text": "#ffffff",
+           "rail_bg": "#121518",
+           "rail_text": "#dce3e8",
+           "topbar_bg": "#121518",
+           "topbar_text": "#e8edf1"
+          },
+          "density": "default",
+          "fonts": {},
+          "palette": {
+           "accentBlue": "#38bdf8",
+           "accentGreen": "#5cd18b",
+           "accentPurple": "#a8bdc9",
+           "accentRed": "#ff8b7d",
+           "accentYellow": "#f0be59",
+           "bgElevated": "#22272b",
+           "bgPrimary": "#16191c",
+           "bgSecondary": "#1e2226",
+           "bgTertiary": "#282d32",
+           "borderPrimary": "#6c7882",
+           "borderSecondary": "#31373d",
+           "textPrimary": "#e8edf1",
+           "textSecondary": "#9eabb5"
+          },
+          "radius": "5px",
+          "series": [
+           "#38bdf8",
+           "#e5894b",
+           "#39bfb6"
+          ]
+         },
+         "light": {
+          "chrome": {
+           "rail_active_bg": "#0077a8",
+           "rail_active_text": "#ffffff",
+           "rail_bg": "#232629",
+           "rail_text": "#e5eaee",
+           "topbar_bg": "#232629",
+           "topbar_text": "#f0f4f7"
+          },
+          "density": "default",
+          "fonts": {},
+          "palette": {
+           "accentBlue": "#006d9c",
+           "accentGreen": "#176b3a",
+           "accentPurple": "#435664",
+           "accentRed": "#b42318",
+           "accentYellow": "#7c4d00",
+           "bgElevated": "#ffffff",
+           "bgPrimary": "#ffffff",
+           "bgSecondary": "#f4f6f8",
+           "bgTertiary": "#e7ecf0",
+           "borderPrimary": "#6f7b85",
+           "borderSecondary": "#d8dfe5",
+           "textPrimary": "#171c20",
+           "textSecondary": "#4a555e"
+          },
+          "radius": "5px",
+          "series": [
+           "#006d9c",
+           "#b85c1b",
+           "#147a74"
+          ]
+         }
+        }
+       },
+       "version": "1.0.0"
+      },
+      "name": "Slate Cyan",
+      "package_id": "<id>",
+      "revision": "673b1ad519ac",
+      "signed": false,
+      "signer_key_id": "",
+      "source_kind": "builtin",
+      "updated_at": "<time>",
+      "verified": false,
+      "version": "1.0.0"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

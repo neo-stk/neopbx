@@ -34,6 +34,14 @@
     root.dataset.a11yUnderlineLinks = String(a.underlineLinks === true);
     root.dataset.a11yReadableFont = String(a.readableFont === true);
     window.__NEOPBX_BOOT__ = boot;
+    // Safe theme recovery: ?safe_theme=1 switches the branding stylesheet to the built-in default
+    var safeTheme = false;
+    try { safeTheme = new URLSearchParams(location.search).get('safe_theme') === '1'; } catch (e) { safeTheme = false; }
+    window.__NEOPBX_SAFE_THEME__ = safeTheme;
+    if (safeTheme) {
+        var cssLink = document.querySelector('link[href^="/css/branding.css"]');
+        if (cssLink) cssLink.setAttribute('href', '/css/branding.css?safe=1');
+    }
     // Start both requests now, before the app's modules load
     var opts = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
     boot.strings = fetch(boot.strings_url, opts);

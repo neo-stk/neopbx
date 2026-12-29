@@ -43,19 +43,21 @@
 </script>
 
 {#if imp}
-	<ViewingAsBanner
-		username={viewedName(session.user)}
-		expiresAt={imp.expires_at}
-		serverNow={imp.server_now}
-		canExtend={imp.can_extend}
-		extendMinutes={15}
-		onextend={extend}
-		onstop={stop}
-		onexpire={back}
-	/>
-	{#if leftOut.length}
-		<p class="left-out">{t('impersonation.left_out', { rights: leftOut.join(', ') })}</p>
-	{/if}
+	<div data-theme-protected>
+		<ViewingAsBanner
+			username={viewedName(session.user)}
+			expiresAt={imp.expires_at}
+			serverNow={imp.server_now}
+			canExtend={imp.can_extend}
+			extendMinutes={15}
+			onextend={extend}
+			onstop={stop}
+			onexpire={back}
+		/>
+		{#if leftOut.length}
+			<p class="left-out">{t('impersonation.left_out', { rights: leftOut.join(', ') })}</p>
+		{/if}
+	</div>
 {/if}
 
 <style>

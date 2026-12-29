@@ -149,7 +149,7 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		if safeAns.status != 200 || strings.Contains(string(safeAns.raw), "--rail-bg: #232629") {
 			t.Fatalf("safe mode should bypass custom theme: status=%d", safeAns.status)
 		}
-		assetAns := anon.do("GET", "/themes/"+demoID+"/assets/assets/logo-light.svg", nil)
+		assetAns := anon.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil)
 		if assetAns.status != 200 || !strings.Contains(assetAns.header.Get("Content-Security-Policy"), "default-src 'none'") {
 			t.Fatalf("asset headers wrong: status=%d csp=%q", assetAns.status, assetAns.header.Get("Content-Security-Policy"))
 		}
@@ -193,7 +193,7 @@ func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
 		owner.uploadMultipart("/api/themes/upload", "file", "slate.neopkg", raw, map[string]string{"allow_unsigned": "true"}).want(t, 200, "unsigned confirmed")
 
 		// Turn on require_signed_packages -> unsigned upload is rejected even with allow_unsigned=true.
-		owner.do("PATCH", "/api/extensions/policy", map[string]any{"require_signed_packages": true}).want(t, 200, "enable require_signed")
+		owner.do("PATCH", "/api/packages/policy", map[string]any{"require_signed_packages": true}).want(t, 200, "enable require_signed")
 		if a := owner.uploadMultipart("/api/themes/upload", "file", "slate.neopkg", raw, map[string]string{"allow_unsigned": "true"}); a.status != 422 || a.code() != "theme_signature_required" {
 			t.Fatalf("unsigned with require_signed: %d %s", a.status, a.raw)
 		}
@@ -204,27 +204,27 @@ func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
 			t.Fatal(err)
 		}
 		pubB64 := base64.StdEncoding.EncodeToString(pub)
-		if a := owner.do("POST", "/api/extensions/keys", map[string]any{"key_id": "BAD KEY!", "name": "Bad", "public_key": pubB64}); a.status != 400 || a.code() != "key_id_invalid" {
+		if a := owner.do("POST", "/api/packages/keys", map[string]any{"key_id": "BAD KEY!", "name": "Bad", "public_key": pubB64}); a.status != 400 || a.code() != "key_id_invalid" {
 			t.Fatalf("bad key_id: %d %s", a.status, a.raw)
 		}
-		key := owner.do("POST", "/api/extensions/keys", map[string]any{
+		key := owner.do("POST", "/api/packages/keys", map[string]any{
 			"key_id":     "org-release-1",
 			"name":       "Org Release Key",
 			"public_key": pubB64,
 		}).want(t, 201, "add key").data()
-		if a := owner.do("POST", "/api/extensions/keys", map[string]any{"key_id": "org-release-1", "name": "Dup", "public_key": pubB64}); a.status != 409 || a.code() != "key_exists" {
+		if a := owner.do("POST", "/api/packages/keys", map[string]any{"key_id": "org-release-1", "name": "Dup", "public_key": pubB64}); a.status != 409 || a.code() != "key_exists" {
 			t.Fatalf("dup key: %d %s", a.status, a.raw)
 		}
 
 		// Register, duplicate-check, disable, and delete directory feed.
-		dir := owner.do("POST", "/api/extensions/directories", map[string]any{
+		dir := owner.do("POST", "/api/packages/directories", map[string]any{
 			"name":       "Main Feed",
 			"url":        "https://directory.example/index.json",
 			"key_id":     "org-release-1",
 			"public_key": pubB64,
 		}).want(t, 201, "add dir").data()
 		dirID := dir["id"].(string)
-		if a := owner.do("POST", "/api/extensions/directories", map[string]any{
+		if a := owner.do("POST", "/api/packages/directories", map[string]any{
 			"name":       "Dup Feed",
 			"url":        "https://directory.example/index.json",
 			"key_id":     "org-release-1",
@@ -235,10 +235,10 @@ func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
 		if _, err := db.Exec(context.Background(), `UPDATE extension_directories SET enabled = 0 WHERE id = ?`, dirID); err != nil {
 			t.Fatal(err)
 		}
-		if a := owner.do("GET", "/api/extensions/directories/"+dirID+"/catalog", nil); a.status != 409 || a.code() != "directory_disabled" {
+		if a := owner.do("GET", "/api/packages/directories/"+dirID+"/catalog", nil); a.status != 409 || a.code() != "directory_disabled" {
 			t.Fatalf("disabled dir catalog: %d %s", a.status, a.raw)
 		}
-		owner.do("DELETE", "/api/extensions/directories/"+dirID, nil).want(t, 200, "delete dir")
+		owner.do("DELETE", "/api/packages/directories/"+dirID, nil).want(t, 200, "delete dir")
 
 		// Upload signed package -> succeeds!
 		sig, err := extkit.SignBundle(b, "org-release-1", priv, time.Now().UTC())
@@ -255,6 +255,6 @@ func TestThemeUploadSigningAndPolicyEnforcement(t *testing.T) {
 		}
 
 		// Delete trusted key cleanly.
-		owner.do("DELETE", "/api/extensions/keys/"+key["id"].(string), nil).want(t, 200, "delete key")
+		owner.do("DELETE", "/api/packages/keys/"+key["id"].(string), nil).want(t, 200, "delete key")
 	})
 }

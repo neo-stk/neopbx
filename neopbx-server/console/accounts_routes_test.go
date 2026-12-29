@@ -24,7 +24,7 @@ var publicRoutes = map[string]bool{
 	"GET /branding/logo-dark":                    true,
 	// Active theme payload and validated theme assets (sign-in gets server-wide only)
 	"GET /api/theme/active":               true,
-	"GET /themes/{id}/assets/{path...}":   true,
+	"GET /themes/{id}/asset":              true,
 	"GET /api/console/strings/{lang}":     true,
 	"PUT /api/console/language":                  true,
 	"GET /api/auth/state":                        true,

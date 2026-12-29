@@ -1,0 +1,155 @@
+{
+ "id": "themes/activate",
+ "request": {
+  "method": "POST",
+  "path": "/api/themes/{uploaded_id}/activate",
+  "notes": [
+   "header Authorization: Bearer {secret:themes_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.css_url",
+    "data.revision"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "app_description": "",
+      "app_name": "NeoPBX",
+      "assets": {
+       "favicon_url": "/branding/favicon.svg",
+       "logo_url": "/themes/2/asset?path=assets%2Flogo.svg&v=2a14a03c55db"
+      },
+      "css_url": "<volatile>",
+      "footer_text": "",
+      "name": "Contract Test",
+      "package_id": "<id>",
+      "palettes": {
+       "dark": {
+        "accentBlue": "#5ca6ff",
+        "accentBlueHover": "#7db8ff",
+        "accentBlueMuted": "rgba(92, 166, 255, 0.15)",
+        "accentGreen": "#6bc98e",
+        "accentGreenHover": "#89d4a5",
+        "accentGreenMuted": "rgba(107, 201, 142, 0.15)",
+        "accentPurple": "#a5b7c4",
+        "accentPurpleHover": "#b7c5d0",
+        "accentPurpleMuted": "rgba(165, 183, 196, 0.15)",
+        "accentRed": "#ff8d80",
+        "accentRedHover": "#ffa499",
+        "accentRedMuted": "rgba(255, 141, 128, 0.15)",
+        "accentYellow": "#e6b85c",
+        "accentYellowHover": "#ebc67d",
+        "accentYellowMuted": "rgba(230, 184, 92, 0.15)",
+        "bgElevated": "#202428",
+        "bgPrimary": "#151719",
+        "bgSecondary": "#1c2023",
+        "bgTertiary": "#252a2e",
+        "borderPrimary": "#6e7880",
+        "borderSecondary": "#2e3439",
+        "textPrimary": "#e5e9ec",
+        "textSecondary": "#9ea7ae"
+       },
+       "light": {
+        "accentBlue": "#1b5ec9",
+        "accentBlueHover": "#1750ab",
+        "accentBlueMuted": "rgba(27, 94, 201, 0.15)",
+        "accentGreen": "#1a6e39",
+        "accentGreenHover": "#165e30",
+        "accentGreenMuted": "rgba(26, 110, 57, 0.15)",
+        "accentPurple": "#495763",
+        "accentPurpleHover": "#3e4a54",
+        "accentPurpleMuted": "rgba(73, 87, 99, 0.15)",
+        "accentRed": "#b0261e",
+        "accentRedHover": "#96201a",
+        "accentRedMuted": "rgba(176, 38, 30, 0.15)",
+        "accentYellow": "#7f5200",
+        "accentYellowHover": "#6c4600",
+        "accentYellowMuted": "rgba(127, 82, 0, 0.15)",
+        "bgElevated": "#ffffff",
+        "bgPrimary": "#ffffff",
+        "bgSecondary": "#f5f6f7",
+        "bgTertiary": "#e9ecee",
+        "borderPrimary": "#737d85",
+        "borderSecondary": "#dadfe3",
+        "textPrimary": "#1a1d20",
+        "textSecondary": "#525b63"
+       }
+      },
+      "revision": "<volatile>",
+      "safe_css_url": "/css/branding.css?safe=1",
+      "scope": "server",
+      "source": "package",
+      "theme_mode": "system",
+      "tokens": {
+       "dark": {
+        "fonts": {},
+        "palette": {
+         "accentBlue": "#5ca6ff",
+         "accentGreen": "#6bc98e",
+         "accentPurple": "#a5b7c4",
+         "accentRed": "#ff8d80",
+         "accentYellow": "#e6b85c",
+         "bgElevated": "#202428",
+         "bgPrimary": "#151719",
+         "bgSecondary": "#1c2023",
+         "bgTertiary": "#252a2e",
+         "borderPrimary": "#6e7880",
+         "borderSecondary": "#2e3439",
+         "textPrimary": "#e5e9ec",
+         "textSecondary": "#9ea7ae"
+        }
+       },
+       "light": {
+        "fonts": {},
+        "palette": {
+         "accentBlue": "#1b5ec9",
+         "accentGreen": "#1a6e39",
+         "accentPurple": "#495763",
+         "accentRed": "#b0261e",
+         "accentYellow": "#7f5200",
+         "bgElevated": "#ffffff",
+         "bgPrimary": "#ffffff",
+         "bgSecondary": "#f5f6f7",
+         "bgTertiary": "#e9ecee",
+         "borderPrimary": "#737d85",
+         "borderSecondary": "#dadfe3",
+         "textPrimary": "#1a1d20",
+         "textSecondary": "#525b63"
+        }
+       }
+      },
+      "version": "1.0.0"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

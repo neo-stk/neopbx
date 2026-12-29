@@ -53,7 +53,7 @@ func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *theme
 
 	// Public or optional-auth active theme contract and validated theme assets.
 	d.Router.Get("/api/theme/active", h.activeTheme)
-	d.Router.Get("/themes/{id}/assets/{path...}", h.asset)
+	d.Router.Get("/themes/{id}/asset", h.asset)
 
 	// Installed theme packages.
 	d.Router.Get("/api/themes", h.listThemes, d.RequireAuth)
@@ -72,15 +72,15 @@ func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *theme
 	d.Router.Delete("/api/departments/{id}/theme", h.clearDepartmentTheme, deptPerm, step)
 
 	// Shared package trust policy, directory feeds, and Ed25519 publisher keys.
-	d.Router.Get("/api/extensions/policy", h.getPolicy, manage)
-	d.Router.Patch("/api/extensions/policy", h.savePolicy, manage, step)
-	d.Router.Get("/api/extensions/directories", h.listDirectories, manage)
-	d.Router.Post("/api/extensions/directories", h.addDirectory, manage, step)
-	d.Router.Delete("/api/extensions/directories/{id}", h.deleteDirectory, manage, step)
-	d.Router.Get("/api/extensions/directories/{id}/catalog", h.directoryCatalog, manage)
-	d.Router.Get("/api/extensions/keys", h.listKeys, manage)
-	d.Router.Post("/api/extensions/keys", h.addKey, manage, step)
-	d.Router.Delete("/api/extensions/keys/{id}", h.deleteKey, manage, step)
+	d.Router.Get("/api/packages/policy", h.getPolicy, manage)
+	d.Router.Patch("/api/packages/policy", h.savePolicy, manage, step)
+	d.Router.Get("/api/packages/directories", h.listDirectories, manage)
+	d.Router.Post("/api/packages/directories", h.addDirectory, manage, step)
+	d.Router.Delete("/api/packages/directories/{id}", h.deleteDirectory, manage, step)
+	d.Router.Get("/api/packages/directories/{id}/catalog", h.directoryCatalog, manage)
+	d.Router.Get("/api/packages/keys", h.listKeys, manage)
+	d.Router.Post("/api/packages/keys", h.addKey, manage, step)
+	d.Router.Delete("/api/packages/keys/{id}", h.deleteKey, manage, step)
 }
 
 func (h *handlers) now() time.Time {
@@ -218,7 +218,7 @@ func (h *handlers) asset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rel, err := extkit.CleanRelativePath(r.PathValue("path"))
+	rel, err := extkit.CleanRelativePath(r.URL.Query().Get("path"))
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -808,7 +808,7 @@ func (h *handlers) savePolicy(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
-			Action:     "extensions.policy_changed",
+			Action:     "packages.policy_changed",
 			TargetType: "settings",
 			TargetID:   "extensions",
 			Details:    map[string]any{"require_signed_packages": p.RequireSignedPackages},
@@ -900,7 +900,7 @@ func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
-			Action:     "extensions.directory_added",
+			Action:     "packages.directory_added",
 			TargetType: "extension_directory",
 			TargetID:   routeutil.IDText(rec.ID),
 			Details:    map[string]any{"name": name, "url": rawURL, "key_id": keyID},
@@ -928,7 +928,7 @@ func (h *handlers) deleteDirectory(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
-			Action:     "extensions.directory_deleted",
+			Action:     "packages.directory_deleted",
 			TargetType: "extension_directory",
 			TargetID:   routeutil.IDText(id),
 		})
@@ -1036,7 +1036,7 @@ func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
-			Action:     "extensions.key_added",
+			Action:     "packages.key_added",
 			TargetType: "extension_key",
 			TargetID:   routeutil.IDText(rec.ID),
 			Details:    map[string]any{"key_id": keyID, "name": name},
@@ -1065,7 +1065,7 @@ func (h *handlers) deleteKey(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
-			Action:     "extensions.key_deleted",
+			Action:     "packages.key_deleted",
 			TargetType: "extension_key",
 			TargetID:   routeutil.IDText(id),
 		})

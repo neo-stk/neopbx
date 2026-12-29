@@ -32,7 +32,7 @@
 	const none = () => undefined;
 </script>
 
-<main id="main-content" class="np-app over" data-testid="emergency-only">
+<main id="main-content" class="np-app over" data-testid="emergency-only" data-theme-protected>
 	<p class="why" role="status">{t('mobile.sign_in.session_after_call')}</p>
 	{#if snap?.emergency_notice}
 		<p class="alert" role="alert">{t(EMERGENCY_NOTICE_KEY[snap.emergency_notice.code])}</p>

@@ -43,7 +43,9 @@
 	import SettingsMore from '#lib/settings/SettingsMore.svelte';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import PictureRow from '../PictureRow.svelte';
+	import ThemePackagesSection from '../ThemePackagesSection.svelte';
 	import ThemeSheet from '../ThemeSheet.svelte';
+	import { canWrite } from '#lib/state/session.svelte.ts';
 	import {
 		TEXT_LIMITS,
 		appearanceChange,
@@ -421,6 +423,10 @@
 				{/if}
 				<FormStatus message={themeMessage} tone={themeTone} />
 			</SettingsGroup>
+
+			{#if canWrite('theme.manage')}
+				<ThemePackagesSection />
+			{/if}
 		</SettingsMore>
 		{#snippet bar()}<ChangesBar {draft} onsave={save} />{/snippet}
 	</SettingsBody>

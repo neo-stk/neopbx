@@ -323,6 +323,10 @@
     {
       "name": "discord",
       "summary": "Discord voice channels callers can dial: the bots, the channels and who may call in."
+    },
+    {
+      "name": "themes",
+      "summary": "Theme packages, department theme overrides, signed directory feeds, trusted keys, and signature policy."
     }
   ],
   "commands": [
@@ -1087,7 +1091,9 @@
           "help": "the department's id, from neopbx departments list"
         }
       ],
-      "examples": ["neopbx departments presence 2"]
+      "examples": [
+        "neopbx departments presence 2"
+      ]
     },
     {
       "name": "departments set-presence",
@@ -1106,7 +1112,10 @@
           "in": "body",
           "type": "string",
           "help": "who may pick up its calls",
-          "enum": ["department", "permission"]
+          "enum": [
+            "department",
+            "permission"
+          ]
         },
         {
           "name": "shared-with",
@@ -1117,7 +1126,10 @@
         }
       ],
       "changes_access": true,
-      "examples": ["neopbx departments set-presence 2 --pickup permission", "neopbx departments set-presence 2 --shared-with 3,4"]
+      "examples": [
+        "neopbx departments set-presence 2 --pickup permission",
+        "neopbx departments set-presence 2 --shared-with 3,4"
+      ]
     },
     {
       "name": "notifications list",
@@ -6723,8 +6735,17 @@
         }
       ],
       "rows": "keys",
-      "columns": ["position", "kind", "label", "number", "value", "line"],
-      "examples": ["neopbx devices keys 9"]
+      "columns": [
+        "position",
+        "kind",
+        "label",
+        "number",
+        "value",
+        "line"
+      ],
+      "examples": [
+        "neopbx devices keys 9"
+      ]
     },
     {
       "name": "devices set-keys",
@@ -6747,7 +6768,9 @@
           "help": "the keys as a JSON list: [{\"kind\":\"blf\",\"extension_id\":\"5\",\"label\":\"Ben\"},{\"kind\":\"speed_dial\",\"value\":\"+493023125000\"}]"
         }
       ],
-      "examples": ["neopbx devices set-keys 9 --keys '[{\"kind\":\"line\"},{\"kind\":\"blf\",\"extension_id\":\"5\"}]'"]
+      "examples": [
+        "neopbx devices set-keys 9 --keys '[{\"kind\":\"line\"},{\"kind\":\"blf\",\"extension_id\":\"5\"}]'"
+      ]
     },
     {
       "name": "devices key-targets",
@@ -6761,7 +6784,12 @@
         }
       ],
       "list": true,
-      "columns": ["extension_id", "number", "name", "department_id"],
+      "columns": [
+        "extension_id",
+        "number",
+        "name",
+        "department_id"
+      ],
       "flags": [
         {
           "name": "search",
@@ -6770,7 +6798,9 @@
           "help": "part of the number or the name"
         }
       ],
-      "examples": ["neopbx devices key-targets 9 --search ben"]
+      "examples": [
+        "neopbx devices key-targets 9 --search ben"
+      ]
     },
     {
       "name": "numbers list",
@@ -7243,7 +7273,9 @@
         }
       ],
       "exec": true,
-      "examples": ["neopbx trunks register 2"]
+      "examples": [
+        "neopbx trunks register 2"
+      ]
     },
     {
       "name": "trunks test",
@@ -7258,7 +7290,9 @@
         }
       ],
       "exec": true,
-      "examples": ["neopbx trunks test 2"]
+      "examples": [
+        "neopbx trunks test 2"
+      ]
     },
     {
       "name": "trunks states",
@@ -7537,7 +7571,9 @@
           "help": "where their calls go, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}"
         }
       ],
-      "examples": ["neopbx dids create-range --first +493023125100 --last +493023125199 --trunk 2"]
+      "examples": [
+        "neopbx dids create-range --first +493023125100 --last +493023125199 --trunk 2"
+      ]
     },
     {
       "name": "dids import",
@@ -7995,7 +8031,9 @@
           "required": true
         }
       ],
-      "examples": ["neopbx call-rules order-outbound --ids 3,1,2"]
+      "examples": [
+        "neopbx call-rules order-outbound --ids 3,1,2"
+      ]
     },
     {
       "name": "call-rules create-outbound",
@@ -8134,7 +8172,13 @@
       "route": "GET /api/destinations",
       "permission": "",
       "list": true,
-      "columns": ["kind", "id", "number", "name", "department_id"],
+      "columns": [
+        "kind",
+        "id",
+        "number",
+        "name",
+        "department_id"
+      ],
       "flags": [
         {
           "name": "kind",
@@ -8157,7 +8201,9 @@
           "field": "department_id"
         }
       ],
-      "examples": ["neopbx call-rules destinations --search reception"]
+      "examples": [
+        "neopbx call-rules destinations --search reception"
+      ]
     },
     {
       "name": "call-rules show-outbound",
@@ -8647,8 +8693,15 @@
       "route": "GET /api/calling/countries",
       "permission": "server.config",
       "list": true,
-      "columns": ["country", "country_code", "national_prefix", "emergency_numbers"],
-      "examples": ["neopbx emergency countries"]
+      "columns": [
+        "country",
+        "country_code",
+        "national_prefix",
+        "emergency_numbers"
+      ],
+      "examples": [
+        "neopbx emergency countries"
+      ]
     },
     {
       "name": "emergency settings",
@@ -11137,7 +11190,14 @@
       "route": "GET /api/presence",
       "permission": "",
       "list": true,
-      "columns": ["number", "name", "status", "line", "ringing", "devices_online"],
+      "columns": [
+        "number",
+        "name",
+        "status",
+        "line",
+        "ringing",
+        "devices_online"
+      ],
       "flags": [
         {
           "name": "department",
@@ -11153,7 +11213,10 @@
           "help": "part of the number or the name"
         }
       ],
-      "examples": ["neopbx presence list", "neopbx presence list --search 20 --value number --value line"]
+      "examples": [
+        "neopbx presence list",
+        "neopbx presence list --search 20 --value number --value line"
+      ]
     },
     {
       "name": "presence show",
@@ -11166,7 +11229,9 @@
           "help": "the extension's id, from neopbx extensions list"
         }
       ],
-      "examples": ["neopbx presence show 5"]
+      "examples": [
+        "neopbx presence show 5"
+      ]
     },
     {
       "name": "calls hold",
@@ -26172,6 +26237,413 @@
       "examples": [
         "neopbx discord mine"
       ]
+    },
+    {
+      "name": "themes active",
+      "summary": "Show the resolved active theme.",
+      "route": "GET /api/theme/active",
+      "public": true,
+      "examples": [
+        "neopbx themes active"
+      ]
+    },
+    {
+      "name": "themes list",
+      "summary": "List installed theme packages (needs theme.manage or theme.department).",
+      "route": "GET /api/themes",
+      "rows": "data.items",
+      "examples": [
+        "neopbx themes list"
+      ]
+    },
+    {
+      "name": "themes get",
+      "summary": "Show details and manifest of a theme package (needs theme.manage or theme.department).",
+      "route": "GET /api/themes/{id}",
+      "args": [
+        {
+          "name": "id",
+          "help": "the theme package's id"
+        }
+      ],
+      "examples": [
+        "neopbx themes get 1"
+      ]
+    },
+    {
+      "name": "themes upload",
+      "summary": "Upload a .neopkg or .zip theme package.",
+      "route": "POST /api/themes/upload",
+      "permission": "theme.manage",
+      "upload": "file",
+      "flags": [
+        {
+          "name": "allow-unsigned",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm installing an unsigned package",
+          "field": "allow_unsigned"
+        }
+      ],
+      "examples": [
+        "neopbx themes upload --file theme.neopkg"
+      ]
+    },
+    {
+      "name": "themes install-url",
+      "summary": "Install a theme package from an HTTPS URL.",
+      "route": "POST /api/themes/install-url",
+      "permission": "theme.manage",
+      "flags": [
+        {
+          "name": "source-url",
+          "in": "body",
+          "type": "string",
+          "help": "HTTPS URL of the .neopkg archive",
+          "field": "url",
+          "required": true
+        },
+        {
+          "name": "allow-unsigned",
+          "in": "body",
+          "type": "bool",
+          "help": "confirm installing an unsigned package",
+          "field": "allow_unsigned"
+        }
+      ],
+      "examples": [
+        "neopbx themes install-url --source-url https://example.org/theme.neopkg"
+      ]
+    },
+    {
+      "name": "themes install-directory",
+      "summary": "Install a signed theme package from a directory feed.",
+      "route": "POST /api/themes/install-directory",
+      "permission": "theme.manage",
+      "flags": [
+        {
+          "name": "directory-id",
+          "in": "body",
+          "type": "string",
+          "help": "directory feed id",
+          "field": "directory_id",
+          "required": true
+        },
+        {
+          "name": "package-id",
+          "in": "body",
+          "type": "string",
+          "help": "package id inside the catalog",
+          "field": "package_id",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx themes install-directory --directory-id 1 --package-id org.example.theme"
+      ]
+    },
+    {
+      "name": "themes activate",
+      "summary": "Activate an installed theme package server-wide.",
+      "route": "POST /api/themes/{id}/activate",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the theme package's id"
+        }
+      ],
+      "examples": [
+        "neopbx themes activate 1"
+      ]
+    },
+    {
+      "name": "themes reset",
+      "summary": "Reset the server-wide theme to the built-in NeoPBX theme.",
+      "route": "POST /api/themes/reset",
+      "permission": "theme.manage",
+      "examples": [
+        "neopbx themes reset"
+      ]
+    },
+    {
+      "name": "themes export",
+      "summary": "Download an installed theme package as a .neopkg archive.",
+      "route": "GET /api/themes/{id}/export",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the theme package's id"
+        }
+      ],
+      "examples": [
+        "neopbx themes export 1 --out theme.neopkg"
+      ]
+    },
+    {
+      "name": "themes delete",
+      "summary": "Delete an installed theme package.",
+      "route": "DELETE /api/themes/{id}",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the theme package's id"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx themes delete 1 --yes"
+      ]
+    },
+    {
+      "name": "themes department-get",
+      "summary": "Show a department's post-sign-in theme override.",
+      "route": "GET /api/departments/{id}/theme",
+      "permission": "theme.department",
+      "args": [
+        {
+          "name": "id",
+          "help": "the department's id"
+        }
+      ],
+      "examples": [
+        "neopbx themes department-get 1"
+      ]
+    },
+    {
+      "name": "themes department-set",
+      "summary": "Set a department's post-sign-in theme override.",
+      "route": "PUT /api/departments/{id}/theme",
+      "permission": "theme.department",
+      "args": [
+        {
+          "name": "id",
+          "help": "the department's id"
+        }
+      ],
+      "flags": [
+        {
+          "name": "theme-package-id",
+          "in": "body",
+          "type": "string",
+          "help": "theme package id",
+          "field": "theme_package_id"
+        },
+        {
+          "name": "theme-mode",
+          "in": "body",
+          "type": "string",
+          "help": "light, dark, or system",
+          "field": "theme_mode"
+        },
+        {
+          "name": "accent-light",
+          "in": "body",
+          "type": "string",
+          "help": "light accent #rrggbb",
+          "field": "accent_light"
+        },
+        {
+          "name": "accent-dark",
+          "in": "body",
+          "type": "string",
+          "help": "dark accent #rrggbb",
+          "field": "accent_dark"
+        }
+      ],
+      "examples": [
+        "neopbx themes department-set 1 --theme-package-id 1"
+      ]
+    },
+    {
+      "name": "themes department-clear",
+      "summary": "Clear a department's theme override.",
+      "route": "DELETE /api/departments/{id}/theme",
+      "permission": "theme.department",
+      "args": [
+        {
+          "name": "id",
+          "help": "the department's id"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx themes department-clear 1 --yes"
+      ]
+    },
+    {
+      "name": "themes policy",
+      "summary": "Show package trust policy settings.",
+      "route": "GET /api/packages/policy",
+      "permission": "theme.manage",
+      "examples": [
+        "neopbx themes policy"
+      ]
+    },
+    {
+      "name": "themes policy-set",
+      "summary": "Update package trust policy settings.",
+      "route": "PATCH /api/packages/policy",
+      "permission": "theme.manage",
+      "flags": [
+        {
+          "name": "require-signed-packages",
+          "in": "body",
+          "type": "bool",
+          "help": "require verified Ed25519 signatures for all installs",
+          "field": "require_signed_packages"
+        }
+      ],
+      "examples": [
+        "neopbx themes policy-set --require-signed-packages true"
+      ]
+    },
+    {
+      "name": "themes directories",
+      "summary": "List configured signed extension directory feeds.",
+      "route": "GET /api/packages/directories",
+      "permission": "theme.manage",
+      "rows": "data.items",
+      "examples": [
+        "neopbx themes directories"
+      ]
+    },
+    {
+      "name": "themes directory-add",
+      "summary": "Add a signed extension directory feed.",
+      "route": "POST /api/packages/directories",
+      "permission": "theme.manage",
+      "flags": [
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "display name",
+          "field": "name",
+          "required": true
+        },
+        {
+          "name": "source-url",
+          "in": "body",
+          "type": "string",
+          "help": "HTTPS URL of the signed directory envelope",
+          "field": "url",
+          "required": true
+        },
+        {
+          "name": "key-id",
+          "in": "body",
+          "type": "string",
+          "help": "signing key id",
+          "field": "key_id",
+          "required": true
+        },
+        {
+          "name": "public-key",
+          "in": "body",
+          "type": "string",
+          "help": "Ed25519 public key (base64 or hex)",
+          "field": "public_key",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx themes directory-add --name Official --source-url https://dir.example/index.json --key-id k1 --public-key BASE64"
+      ]
+    },
+    {
+      "name": "themes directory-delete",
+      "summary": "Remove an extension directory feed.",
+      "route": "DELETE /api/packages/directories/{id}",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the directory feed's id"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx themes directory-delete 1 --yes"
+      ]
+    },
+    {
+      "name": "themes directory-catalog",
+      "summary": "Fetch and verify a signed extension directory catalog.",
+      "route": "GET /api/packages/directories/{id}/catalog",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the directory feed's id"
+        }
+      ],
+      "examples": [
+        "neopbx themes directory-catalog 1"
+      ]
+    },
+    {
+      "name": "themes keys",
+      "summary": "List trusted publisher Ed25519 keys.",
+      "route": "GET /api/packages/keys",
+      "permission": "theme.manage",
+      "rows": "data.items",
+      "examples": [
+        "neopbx themes keys"
+      ]
+    },
+    {
+      "name": "themes key-add",
+      "summary": "Add a trusted publisher Ed25519 key.",
+      "route": "POST /api/packages/keys",
+      "permission": "theme.manage",
+      "flags": [
+        {
+          "name": "key-id",
+          "in": "body",
+          "type": "string",
+          "help": "publisher key id",
+          "field": "key_id",
+          "required": true
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "publisher display name",
+          "field": "name",
+          "required": true
+        },
+        {
+          "name": "public-key",
+          "in": "body",
+          "type": "string",
+          "help": "Ed25519 public key (base64 or hex)",
+          "field": "public_key",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx themes key-add --key-id k1 --name Publisher --public-key BASE64"
+      ]
+    },
+    {
+      "name": "themes key-delete",
+      "summary": "Remove a trusted publisher Ed25519 key.",
+      "route": "DELETE /api/packages/keys/{id}",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "id",
+          "help": "the trusted key's id"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx themes key-delete 1 --yes"
+      ]
     }
   ],
   "excluded": [
@@ -26846,6 +27318,10 @@
     {
       "route": "DELETE /api/me/avatar",
       "reason": "A person removes their own picture on their profile page in a browser session; with a token, neopbx users remove-avatar removes it."
+    },
+    {
+      "route": "GET /themes/{id}/asset",
+      "reason": "Validated theme asset files (images, icons, and fonts) loaded by browsers from the active theme stylesheet."
     }
   ]
 }

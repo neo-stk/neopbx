@@ -584,6 +584,18 @@
         "system": true
        },
        {
+        "about": "Install, activate and remove theme packages, directories and trusted keys.",
+        "name": "theme.manage",
+        "section": "settings",
+        "system": true
+       },
+       {
+        "about": "Pick and configure the department theme shown after sign-in.",
+        "name": "theme.department",
+        "section": "departments",
+        "system": false
+       },
+       {
         "about": "Switch SSH on the VM image on, which gives root on the machine.",
         "name": "server.ssh",
         "section": "settings",

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -423,7 +424,7 @@ func (s *Service) ResolveFor(deptID int64, safe bool) Resolved {
 		if !ok || len(am.SHA256) < 12 {
 			return ""
 		}
-		return fmt.Sprintf("/themes/%d/assets/%s?v=%s", rec.ID, rel, am.SHA256[:12])
+		return fmt.Sprintf("/themes/%d/asset?path=%s&v=%s", rec.ID, url.QueryEscape(rel), am.SHA256[:12])
 	}
 	if assets.LogoURL == "" && spec.Assets.Logo != "" {
 		assets.LogoURL = assetURL(spec.Assets.Logo)
