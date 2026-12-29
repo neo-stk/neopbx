@@ -396,8 +396,8 @@ because keys and sessions cannot move to another phone.
   with confirmation clearing the session and per-system keys), Appearance and language (system,
   light or dark, the phone's language or any of the 26 product languages, system text size),
   Status and forwarding, Calls (ring tone with preview, vibration, default audio route, call
-  waiting, phone call list, noise suppression default, echo cancellation (off for a headset whose
-  person cuts out, at once also in a call, #785), smart paste, audio test with live microphone
+  waiting, phone call list, noise suppression default, on computers echo cancellation (off for a
+  headset whose person cuts out, at once also in a call, #785; phones keep their own on), smart paste, audio test with live microphone
   level meter and test tone, and Run setup again), Notifications (permission state with a link to
   phone settings when off; calls stay on; toggles for messages, voicemail and missed calls), Security
   (biometric or device-passcode app lock through `local_auth` with configurable timeout, refresh

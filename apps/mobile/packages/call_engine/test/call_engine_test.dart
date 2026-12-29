@@ -4990,6 +4990,60 @@ void main() {
       });
     });
 
+    for (final (name, change) in [
+      ('echo cancellation', (CallEngine e, bool on) => e.setEchoCancellation(enabled: on)),
+      ('noise suppression', (CallEngine e, bool on) => e.setNoiseSuppression(enabled: on)),
+    ]) {
+      bool of(AudioCaptureConfig c) => name == 'echo cancellation' ? c.echoCancellation : c.noiseSuppression;
+
+      test('$name switched twice while the microphone opens: the last one holds', () {
+        fakeAsync((async) {
+          final (:h, id: _, :pc) = call(async);
+          for (final last in [true, false]) {
+            final gate = h.media.microphoneGate = Completer<void>();
+            unawaited(change(h.engine, !last));
+            async.flushMicrotasks();
+            unawaited(change(h.engine, last));
+            async.flushMicrotasks();
+            h.media.microphoneGate = null;
+            gate.complete();
+            async.flushMicrotasks();
+            final open = h.media.openedTracks.where((t) => !t.disposed).toList();
+            expect(open, hasLength(1));
+            expect(of(open.single.captureConfig), last);
+            expect(pc.attachedTrack, same(open.single));
+          }
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('$name switched while the first microphone opens holds for the call', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 12, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          final gate = h.media.microphoneGate = Completer<void>();
+          unawaited(h.engine.dial('201'));
+          async.flushMicrotasks();
+          unawaited(change(h.engine, false));
+          async.flushMicrotasks();
+          h.media.microphoneGate = null;
+          gate.complete();
+          async.flushMicrotasks();
+          final open = h.media.openedTracks.where((t) => !t.disposed).toList();
+          expect(open, hasLength(1));
+          expect(of(open.single.captureConfig), isFalse);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     test('noise suppression switched while the microphone cannot open: the call keeps the one it has', () {
       fakeAsync((async) {
         final (:h, :id, :pc) = call(async);

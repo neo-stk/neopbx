@@ -1231,7 +1231,10 @@ class CallEngine {
         return;
       }
       _micTrack = nextMic;
-      for (final call in _liveCalls()) {
+      for (final call in _liveCalls().toList()) {
+        if (!identical(_micTrack, nextMic)) {
+          break; // changed again: the later one goes to every call
+        }
         if (!call.isAside && call.peerConnection != null) {
           await call.peerConnection!.attachLocalTrack(nextMic);
         }
@@ -2560,19 +2563,35 @@ class CallEngine {
     }
   }
 
+  /// Opens the microphone as it is set. A setting changed while it opened
+  /// holds too: it is opened again then, and the one there is stays when that
+  /// fails.
   Future<LocalAudioTrack> _openRawMicrophone() async {
+    var (echo, noise) = (_echoCancellationEnabled, _noiseSuppressionEnabled);
+    var track = await _openMicrophoneOnce();
+    while (!_disposed && _started && (echo != _echoCancellationEnabled || noise != _noiseSuppressionEnabled)) {
+      (echo, noise) = (_echoCancellationEnabled, _noiseSuppressionEnabled);
+      final LocalAudioTrack next;
+      try {
+        next = await _openMicrophoneOnce();
+      } on Object {
+        break;
+      }
+      await track.dispose();
+      track = next;
+    }
+    track.enabled = !_muted;
+    return track;
+  }
+
+  Future<LocalAudioTrack> _openMicrophoneOnce() async {
     final capture = AudioCaptureConfig(
       echoCancellation: _echoCancellationEnabled,
       noiseSuppression: _noiseSuppressionEnabled,
       autoGainControl: _config.audioCaptureConfig.autoGainControl,
     );
-    var track = await _config.mediaEngine.openMicrophone(capture);
-    track = await _config.noiseSuppressionController.applyToTrack(
-      track,
-      enabled: _noiseSuppressionEnabled,
-    );
-    track.enabled = !_muted;
-    return track;
+    final track = await _config.mediaEngine.openMicrophone(capture);
+    return _config.noiseSuppressionController.applyToTrack(track, enabled: capture.noiseSuppression);
   }
 
   Future<void> _ensureAudioActivated() async {

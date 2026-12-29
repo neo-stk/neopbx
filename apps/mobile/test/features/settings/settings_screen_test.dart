@@ -554,6 +554,15 @@ void main() {
     ]);
   });
 
+  testWidgets('a phone has no switch for the echo cancellation, its own stays on (#785)', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Smart paste'), 100);
+    expect(find.text('Noise suppression by default'), findsOneWidget);
+    expect(find.text('Echo cancellation'), findsNothing);
+  });
+
   testWidgets('cold launch locks immediately when app lock is enabled in preferences', (tester) async {
     final bio = FakeBiometricAuthenticator(nextResult: false);
     await pumpApp(
@@ -580,8 +589,6 @@ void main() {
 
     // Open Sessions and devices.
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
-    await tester.ensureVisible(find.text('Sessions and devices'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
     expect(find.text('This phone'), findsOneWidget);
@@ -681,8 +688,6 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
-    await tester.ensureVisible(find.text('Sessions and devices'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
 
@@ -732,8 +737,6 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sessions and devices'), 250);
-    await tester.ensureVisible(find.text('Sessions and devices'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Sessions and devices'));
     await tester.pumpAndSettle();
 

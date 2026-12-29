@@ -624,22 +624,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             .updateSettings((s) => s.copyWith(noiseSuppressionDefault: !s.noiseSuppressionDefault)),
       ),
     );
+    // A phone's own echo cancellation can't be switched off
     final echo = <Widget>[
-      LineRow(
-        icon: NeoIcons.echo,
-        label: l10n.settingsEcho,
-        subtitle: isDesktopPlatform ? l10n.settingsEchoHint : null,
-        switchValue: callSettings.echoCancellation,
-        onPressed: () => unawaited(
-          ref
-              .read(callSettingsProvider.notifier)
-              .updateSettings((s) => s.copyWith(echoCancellation: !s.echoCancellation)),
-        ),
-      ),
-      if (!isDesktopPlatform)
-        Padding(
-          padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
-          child: Text(l10n.settingsEchoHint, style: NeoText.caption.copyWith(color: c.ink2)),
+      if (isDesktopPlatform)
+        LineRow(
+          icon: NeoIcons.echo,
+          label: l10n.settingsEcho,
+          subtitle: l10n.settingsEchoHint,
+          switchValue: callSettings.echoCancellation,
+          onPressed: () => unawaited(
+            ref
+                .read(callSettingsProvider.notifier)
+                .updateSettings((s) => s.copyWith(echoCancellation: !s.echoCancellation)),
+          ),
         ),
     ];
     final paste = <Widget>[
