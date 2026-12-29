@@ -155,7 +155,7 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 		if m.mailWaits {
 			details["mail_waits_for_transcript"] = true
 		}
-		if mailed && box.Delivery == DeliveryAttachDelete {
+		if mailed && goesWithMail(box, data, set) {
 			keep = false
 			if _, err := deleteMessage(ctx, tx, id); err != nil {
 				return err
@@ -337,13 +337,14 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 	var remove string
 	var boxID int64
 	// The mail takes the recording along, which may have to come from the
-	// archive: read before the transaction
+	// archive: read before the transaction. nil when it cannot be read: the
+	// mail goes without it, and the message stays
 	var data []byte
 	if m, err := GetMessage(ctx, s.o.DB, id); err == nil {
 		var waits int
 		if err := s.o.DB.QueryRow(ctx, `SELECT mail_waits FROM voicemail_messages WHERE id = ?`, id).Scan(&waits); err == nil && waits != 0 {
 			if data, err = s.readMessage(ctx, m); err != nil {
-				logging.Logf("voicemail", "WARN: the mail about message %d: %v", id, err)
+				logging.Logf("voicemail", "WARN: the mail about message %d goes without its recording: %v", id, err)
 			}
 		}
 	}
@@ -376,16 +377,13 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 		if err != nil {
 			return err
 		}
-		if data == nil {
-			return nil
-		}
 		mailed, err := s.queueMail(ctx, tx, box, m, data, set)
 		if err != nil {
 			logging.Logf("voicemail", "WARN: the mail about message %d: %v", id, err)
 			return nil
 		}
 		details := map[string]any{"message_id": idText(id), "transcript": state}
-		if mailed && box.Delivery == DeliveryAttachDelete {
+		if mailed && goesWithMail(box, data, set) {
 			if remove, err = deleteMessage(ctx, tx, id); err != nil {
 				return err
 			}

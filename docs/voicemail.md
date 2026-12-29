@@ -218,7 +218,7 @@ a new connection to Asterisk.
 | `none` | none |
 | `notify` | a notice with a link to the message in the console |
 | `attach` | the recording attached (a link instead when it is larger than the setting) |
-| `attach_delete` | the recording attached; the message is not kept |
+| `attach_delete` | the recording attached; the message is not kept. When the recording is larger than the setting or cannot be read, the mail has a link and the message stays |
 
 A mail goes to the box's mail address, else to the box's account, else (a shared box) to the
 accounts of its members, in each recipient's language (`server.mail.voicemail.*` in all 26
