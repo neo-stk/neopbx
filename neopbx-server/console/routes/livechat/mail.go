@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
 
@@ -25,13 +25,6 @@ func NewMailer(d *kit.Deps) *Mailer { return &Mailer{d: d} }
 
 func (m *Mailer) t(lang string) func(key string, vars i18n.Vars) string {
 	return func(key string, vars i18n.Vars) string { return m.d.I18n.T(lang, key, vars) }
-}
-
-func (m *Mailer) zone() *time.Location {
-	if m.d.Config != nil && m.d.Config.TimeZone != nil {
-		return m.d.Config.TimeZone
-	}
-	return time.UTC
 }
 
 func (m *Mailer) send(ctx context.Context, kind, to, lang, subject string, c brandmail.Content) error {
@@ -59,7 +52,7 @@ func (m *Mailer) Transcript(ctx context.Context, to, lang string, w widget.Widge
 		Paragraphs: []string{t("server.mail.live_chat.transcript_lead", i18n.Vars{"name": w.Name})},
 		Footer:     []string{t("server.mail.live_chat.transcript_footer", nil)},
 	}
-	zone := m.zone()
+	zone := serverzone.Location()
 	for _, msg := range msgs {
 		if msg.Direction == widget.DirectionSystem {
 			continue

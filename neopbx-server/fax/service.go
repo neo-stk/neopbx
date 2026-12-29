@@ -102,8 +102,6 @@ type Options struct {
 	// DefaultLanguage is the language of mails to addresses without an
 	// account.
 	DefaultLanguage func() string
-	// Zone is the time zone of times in mails and on cover pages.
-	Zone *time.Location
 	// Rasterizer draws uploaded PDFs; nil refuses them.
 	Rasterizer document.Rasterizer
 	Bus        *events.Bus
@@ -244,9 +242,6 @@ func New(o Options) *Service {
 	}
 	if o.Concurrent <= 0 {
 		o.Concurrent = 2
-	}
-	if o.Zone == nil {
-		o.Zone = time.UTC
 	}
 	if o.StaleAfter <= 0 {
 		o.StaleAfter = time.Hour

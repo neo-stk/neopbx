@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // SendInput is a fax someone sends from a box.
@@ -159,7 +160,7 @@ func (s *Service) pagesOf(ctx context.Context, in SendInput, set Settings, ext c
 		text := s.coverText(set.CoverTemplate, in.Language, CoverFields{
 			ToName: in.RecipientName, ToNumber: number, FromName: ext.Name, FromExtension: ext.Number,
 			FromFax: id.CallerID, Company: company,
-			Date: s.now().In(s.o.Zone).Format("2006-01-02 15:04"), Subject: in.Subject, Note: in.Note, Pages: len(pages) + 1,
+			Date: s.now().In(serverzone.Location()).Format("2006-01-02 15:04"), Subject: in.Subject, Note: in.Note, Pages: len(pages) + 1,
 		})
 		cover, err := document.Cover(text, set.YRes())
 		if err != nil {

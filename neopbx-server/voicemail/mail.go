@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // Mailer queues the mails about new messages.
@@ -183,7 +184,7 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 	if b.Number != "" {
 		box = strings.TrimSpace(b.Number + " " + b.Name)
 	}
-	zone := time.UTC
+	zone := serverzone.Location()
 	if r.zone != "" {
 		if z, err := time.LoadLocation(r.zone); err == nil {
 			zone = z
