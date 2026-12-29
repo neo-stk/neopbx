@@ -69,6 +69,8 @@
 	let serversLoaded = $state(false);
 	let busy = $state(false);
 	let status = $state('');
+	const said = (err: unknown) =>
+		err instanceof ApiError && err.message ? err.message : t('discord.action_failed');
 
 	$effect(() => {
 		const ctrl = new AbortController();
@@ -78,7 +80,9 @@
 				serversLoaded = true;
 				if (!form.server && list[0]) form.server = `${list[0].bot_id}/${list[0].id}`;
 			},
-			() => (serversLoaded = true)
+			(err: unknown) => {
+				if (!ctrl.signal.aborted) status = said(err);
+			}
 		);
 		return () => ctrl.abort();
 	});
@@ -87,6 +91,7 @@
 		const [bot, guild] = form.server.split('/');
 		voice = [];
 		roles = null;
+		status = '';
 		if (!bot || !guild) return;
 		const ctrl = new AbortController();
 		listRoles(bot, guild, ctrl.signal).then(
@@ -101,7 +106,9 @@
 					form.channel_id = free?.id ?? '';
 				}
 			},
-			() => {}
+			(err: unknown) => {
+				if (!ctrl.signal.aborted) status = said(err);
+			}
 		);
 		return () => ctrl.abort();
 	});
@@ -143,7 +150,7 @@
 			const saved = channel ? await updateChannel(channel.id, body) : await createChannel(body);
 			onsaved(saved, !channel);
 		} catch (err) {
-			status = err instanceof ApiError && err.message ? err.message : t('discord.action_failed');
+			status = said(err);
 		} finally {
 			busy = false;
 		}
