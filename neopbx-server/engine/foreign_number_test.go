@@ -172,6 +172,13 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			change: func(r *Routing) { single(r); apart(r) }, rings: "alice"},
 		{name: "single company, an account at another provider", on: "1", called: "s", to: "account2",
 			change: func(r *Routing) { single(r); apart(r) }, rings: "alice"},
+		{name: "single company, a main number a bridge at the same address has too", on: "1", called: "04066969000", change: func(r *Routing) {
+			single(r)
+			apart(r)
+			bridge := r.Trunks["1"]
+			bridge.ID, bridge.MainNumber, bridge.Numbers, bridge.Bridge = "0", "+494066969000", nil, &BridgeLink{Prefix: "8", LocalID: "srvhere"}
+			r.Trunks["0"] = bridge
+		}, rings: "alice"},
 		{name: "single company, a number of this line", on: "1", called: "03023125001", change: single, rings: "alice"},
 		{name: "single company, a number nobody has", on: "1", called: "03023125777", change: single, rings: "alice"},
 		{name: "single company, a call without a number", on: "1", called: "s", change: single, rings: "alice"},

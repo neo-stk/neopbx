@@ -917,7 +917,8 @@ trunks. Asterisk finds the trunk by the address alone when a call comes without 
 parameter of the contact registered now: at a provider that doesn't send it back, and when Asterisk ended without
 signing the trunk out, as in a power cut, until the trunk has signed in again. A call for a DID of a trunk at another provider is a number this trunk does
 not know: it goes to the trunk's default destination or is refused, and counts against no department's limit.
-What counts as the same provider stands below.
+What counts as the same provider stands below. The addresses calls may come from ("Provider addresses", `match`)
+are checked for the trunk the call arrives on only, not again for the one its number belongs to.
 
 The same holds in multi-company mode, between trunks of one company and of two: the default destination of the
 trunk a call arrived on never takes a call for another trunk there, which could hand it to the wrong company
