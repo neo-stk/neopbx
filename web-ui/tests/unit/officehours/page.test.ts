@@ -99,3 +99,38 @@ test('the list of holidays both changed is asked about', async () => {
 	expect(patches()).toHaveLength(1);
 	expect(screen.queryByText('Bridge day')).toBeNull();
 });
+
+test('a new name or opening by hand keeps the days that are not saved yet', async () => {
+	const renamed = { ...hours, name: 'Front desk', updated_at: later };
+	const opened = {
+		...renamed,
+		override: { state: 'open', until: null, set_by: 'owner', set_at: later },
+		state: { ...hours.state, reason: 'override' },
+		updated_at: '2027-01-02T09:00:00.000Z'
+	};
+	server.reply('GET /api/schedules/4', ok(hours), ok(opened));
+	server.reply('PATCH /api/schedules/4', ok(renamed), fail(412, 'changed_meanwhile'), ok(opened));
+	server.reply('PUT /api/schedules/4/override', ok(opened));
+	render(HoursPage);
+	await removeDay('Bridge day');
+
+	await fireEvent.click(screen.getByRole('button', { name: en.officehours.edit_settings }));
+	const sheet = within(await screen.findByRole('dialog'));
+	await fireEvent.input(sheet.getByRole('textbox', { name: new RegExp(`^${en.officehours.name}`) }), {
+		target: { value: 'Front desk' }
+	});
+	await fireEvent.click(sheet.getByRole('button', { name: en.officehours.save }));
+	expect(await screen.findByRole('heading', { name: 'Front desk' })).toBeInTheDocument();
+	expect(screen.queryByText('Bridge day')).toBeNull();
+
+	await fireEvent.click(screen.getByRole('button', { name: en.officehours.open_now }));
+	const ask = within(await screen.findByRole('dialog'));
+	await fireEvent.click(ask.getByRole('button', { name: en.officehours.open_now_title }));
+	expect(await screen.findByRole('button', { name: en.officehours.resume })).toBeInTheDocument();
+	expect(screen.queryByText('Bridge day')).toBeNull();
+
+	await save();
+	await waitFor(() => expect(patches()).toHaveLength(3));
+	expect(patches()[0]!.body).toEqual({ name: 'Front desk' });
+	expect(patches()[2]).toMatchObject({ body: { holidays: [hours.holidays[1]] }, ifMatch: `"${opened.updated_at}"` });
+});

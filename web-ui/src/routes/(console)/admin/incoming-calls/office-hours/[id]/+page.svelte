@@ -143,8 +143,10 @@
 		}
 	});
 
+	/** Shows a schedule; a week or days being changed stay, on the copy they were made on */
 	function fill(s: Schedule) {
 		schedule = s;
+		if (base?.id === s.id && form.dirty) return;
 		base = s;
 		form.reset(daysOf(s));
 	}
