@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/features/calls/emergency_numbers.dart';
 import 'package:neopbx/features/dialpad/number_format.dart';
 
 void main() {
@@ -56,6 +57,13 @@ void main() {
     expect(formatNumber('202'), '202');
     expect(formatNumber('+4930'), '+49 30');
     expect(formatNumber('12345678'), '123 456 78');
+  });
+
+  test('the zero after a country code without a national prefix belongs to the number', () {
+    expect(formatNumber('+39 (0)6 1234 5678'), formatNumber('+390612345678'));
+    expect(sameNumber('+39 (0)6 1234 5678', '+390612345678'), isTrue);
+    expect(EmergencyNumbers.normalize('+39 (0)6 1234 5678'), '+390612345678');
+    expect(EmergencyNumbers.normalize('+49 (0)30 23125 417'), '+493023125417');
   });
 
   test('anything that is not a number stays as it is', () {

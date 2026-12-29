@@ -28,7 +28,7 @@ const DASHES = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 const SPACES = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
 const NON_ASCII_NUMBER = /(?![0-9])\p{N}/u;
 const SERVICE_CODE = /^(?:#31#|\*31#|\*67|\*82)+/;
-const TRUNK = /^(\+\d{1,3})\s*\(0\)/;
+const TRUNK = /^(\+(\d{1,3}))\s*\(0\)/;
 const DOUBLE_ZERO = /^00(?=[1-9]\d[\d\s\-()/.]*\d)/;
 const URI_SCHEME = /^(tel|callto|sip|sips):(?:\/\/)?/i;
 const EMBEDDED_URI = /(?<![\p{L}\p{N}\p{M}_])(tel|callto|sip|sips):(?:\/\/)?[^\s<>)"']+/giu;
@@ -64,6 +64,20 @@ export const EMERGENCY: ReadonlySet<string> = new Set(
 		' '
 	)
 );
+
+/** Calling codes of the number plans without a national prefix (smartpaste.test.ts compares them). */
+export const KEEP_ZERO: ReadonlySet<string> = new Set(['34', '352', '39', '420', '423', '45', '48']);
+
+/**
+ * Removes the national prefix in brackets after a country code, which is not
+ * dialled: "+49 (0)30 ...". Where a country has none the zero is part of the
+ * number ("+39 (0)6 ..."), but not before an emergency number.
+ */
+export function withoutTrunkZero(text: string): string {
+	return text.replace(TRUNK, (all: string, code: string, cc: string) =>
+		KEEP_ZERO.has(cc) && !EMERGENCY.has(text.slice(all.length).replace(/\D/g, '')) ? all : code
+	);
+}
 
 /**
  * Whether a text holds an emergency number or help line beside another
@@ -133,7 +147,7 @@ function cleanChunk(text: string): string {
 		body = body.slice(service[0].length).trimStart();
 	}
 	if (DOUBLE_ZERO.test(body)) body = `+${body.slice(2)}`;
-	body = body.replace(TRUNK, '$1');
+	body = withoutTrunkZero(body);
 	return dialDigits(`${prefix}${body}`);
 }
 

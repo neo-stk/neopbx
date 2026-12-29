@@ -202,9 +202,17 @@ String normalizePastedNumber(String value) {
   if (pauseMatch != null) {
     text = text.substring(0, pauseMatch.start).trim();
   }
-  // The national trunk prefix in brackets after a country code is not dialled.
   return _cleanDialChunk(text);
 }
+
+/// Removes the national prefix in brackets after a country code, which is not
+/// dialled: "+49 (0)30 ...". Where a country has none the zero is part of the
+/// number ("+39 (0)6 ..."), but not before an emergency number.
+String _withoutTrunkZero(String text) => text.replaceFirstMapped(_trunkPrefix, (m) {
+  final rest = text.substring(m.end).replaceAll(RegExp(r'\D'), '');
+  final kept = EmergencyNumbers.keepsZero(m[1]!.substring(1)) && !proseEmergencyNumbers.contains(rest);
+  return kept ? m[0]! : m[1]!;
+});
 
 /// Cleans a phone-number-like chunk: strips leading service code temporarily,
 /// converts international `00` to `+` (without altering `000`), removes `(0)`
@@ -229,7 +237,7 @@ String _cleanDialChunk(String text) {
   if (_internationalDoubleZero.hasMatch(body)) {
     body = '+${body.substring(2)}';
   }
-  body = body.replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
+  body = _withoutTrunkZero(body);
   return dialDigits('$servicePrefix$body');
 }
 
@@ -422,7 +430,7 @@ String formatNumber(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return raw;
   if (_nonPhoneDisplayChars.hasMatch(trimmed) || !_hasDigit.hasMatch(trimmed)) return raw;
-  final withoutTrunk = trimmed.replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
+  final withoutTrunk = _withoutTrunkZero(trimmed);
   final digits = withoutTrunk.replaceAll(_nonNumberChars, '');
   if (!_plainNumber.hasMatch(digits)) return raw;
   if (!digits.startsWith('+') && digits.length <= 4) return digits;
@@ -482,8 +490,7 @@ const _homeNumbers = {
 /// "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all become
 /// "03023125417"; in Austria the last one is another number.
 String canonicalNumber(String value, {String? country}) {
-  final withoutTrunk = value.trim().replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
-  var digits = dialDigits(withoutTrunk);
+  var digits = dialDigits(_withoutTrunkZero(value.trim()));
   if (digits.startsWith('00') && digits.length > 2) {
     digits = '+${digits.substring(2)}';
   }
