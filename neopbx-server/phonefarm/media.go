@@ -112,6 +112,8 @@ type mediaSession struct {
 	ssrcs     map[uint32]*ssrcState
 	digits    []rune
 	inbandSet int
+	// keyLengths is how long each key received as an RFC 4733 event was, at 8 kHz
+	keyLengths []time.Duration
 
 	// SDES-SRTP. localKey is this side's master key and salt, cryptoTag
 	// the tag of the a=crypto line in use, remoteKey the far side's key.
@@ -790,7 +792,11 @@ func (m *mediaSession) eventLocked(ssrc, ts uint32, payload []byte) {
 		return
 	}
 	st := m.ssrcs[ssrc]
+	length := time.Duration(binary.BigEndian.Uint16(payload[2:])) * time.Second / 8000
 	if st.haveEvent && st.lastEventTS == ts {
+		if n := len(m.keyLengths); n > 0 {
+			m.keyLengths[n-1] = max(m.keyLengths[n-1], length)
+		}
 		return
 	}
 	key := dtmfEventKey(payload[0])
@@ -799,6 +805,7 @@ func (m *mediaSession) eventLocked(ssrc, ts uint32, payload []byte) {
 	}
 	st.haveEvent, st.lastEventTS = true, ts
 	m.digits = append(m.digits, key)
+	m.keyLengths = append(m.keyLengths, length)
 	m.logf("media: received DTMF %c (RFC 4733)", key)
 }
 

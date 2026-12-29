@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1624,6 +1625,18 @@ func (c *Call) addInfoDigit(k rune) {
 		m.notifyLocked()
 		m.mu.Unlock()
 	}
+}
+
+// DTMFLengths returns how long each key received as an RFC 4733 event at
+// 8 kHz was, in order.
+func (c *Call) DTMFLengths() []time.Duration {
+	m := c.currentMedia()
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.keyLengths)
 }
 
 // WaitDTMF waits until the keys received end with keys.
