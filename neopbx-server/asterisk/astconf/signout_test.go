@@ -1,0 +1,47 @@
+package astconf
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A standby server's lines do not sign in, and nothing else of them changes:
+// the failsafe still places emergency calls over them.
+func TestSigningTheLinesOutLeavesTheRest(t *testing.T) {
+	files, err := Render(sampleConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := files[FilePJSIPTrunks]
+	dir := t.TempDir()
+	path := filepath.Join(dir, FilePJSIPTrunks)
+	if there, err := SignLinesOut(dir); there || err != nil {
+		t.Errorf("without lines: %v, %v", there, err)
+	}
+	if err := os.WriteFile(path, was, FilePerm); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if there, err := SignLinesOut(dir); !there || err != nil {
+			t.Fatalf("%v, %v", there, err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(data []byte, typ string) int { return strings.Count(string(data), "\ntype = "+typ+"\n") }
+	if count(was, "registration") == 0 || count(got, "registration") != 0 {
+		t.Errorf("%d lines sign in, %d did before", count(got, "registration"), count(was, "registration"))
+	}
+	for _, typ := range []string{"endpoint", "aor", "auth", "identify"} {
+		if count(got, typ) != count(was, typ) {
+			t.Errorf("%d of %d sections %s are left", count(got, typ), count(was, typ), typ)
+		}
+	}
+	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != FilePerm {
+		t.Errorf("the file's mode: %v, %v", st, err)
+	}
+}

@@ -286,6 +286,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	if standbyLeavesAsteriskOff(saved, cfg) {
 		log.Printf("This server is a standby server: the link to Asterisk stays off until it takes over")
+		if !cfg.AsteriskSimulated {
+			go pbx.SignOutLines(ctx, cfg.AsteriskConfigDir, pbx.NewControl(cfg.AsteriskControl))
+		}
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
