@@ -107,7 +107,7 @@
 		const time = formatClock(e.seconds, { pad: false });
 		switch (e.kind) {
 			case 'voicemail':
-				return t('caller.person.voicemail', { time });
+				return joinParts([t('caller.tabs.voicemail'), time]);
 			case 'fax':
 				return joinParts([
 					t(
@@ -183,7 +183,7 @@
 {#if phase === 'loading'}
 	<ListState state="loading" />
 {:else if phase === 'error'}
-	<ListState state="error" message={t('caller.person.failed')} onretry={() => void load()} />
+	<ListState state="error" message={t('forwarding.load_failed')} onretry={() => void load()} />
 {:else if shown.length}
 	<ul>
 		{#each shown as e (e.kind + e.id)}
@@ -202,7 +202,7 @@
 				{#if openId === id}
 					<div class="more">
 						{#if openFailed}
-							<ListState state="error" message={t('caller.person.failed')} />
+							<ListState state="error" message={t('forwarding.load_failed')} />
 						{:else if message}
 							<VoicemailMessage
 								{message}
@@ -230,7 +230,9 @@
 		{/each}
 	</ul>
 	{#if total > items.length}
-		<div class="rest"><Btn variant="text" onclick={() => void load(true)}>{t('account.events_more')}</Btn></div>
+		<div class="rest">
+			<Btn variant="text" onclick={() => void load(true)}>{t('account.events_more')}</Btn>
+		</div>
 	{/if}
 {/if}
 

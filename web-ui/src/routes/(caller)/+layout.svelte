@@ -527,14 +527,7 @@
 
 	// Re-report desktop tray status, unread counts and recent numbers when they change
 	$effect(() => {
-		void [
-			myStatus.current,
-			recent.calls,
-			missed.unseen,
-			counts.chats,
-			counts.voicemails,
-			caller.colleagues
-		];
+		void [myStatus.current, recent.calls, missed.unseen, counts.chats, counts.voicemails, caller.colleagues];
 		desktopExtrasNotify?.();
 	});
 
@@ -653,7 +646,9 @@
 		{#if ui.firstRun}
 			<main bind:this={main} id="main-content" class="setup" tabindex="-1"><FirstRun /></main>
 		{:else}
-			{#if !onPhone}<div class="menu"><SideMenu here={place} narrow={viewport.layout === 'narrow'} /></div>{/if}
+			{#if !onPhone}<div class="menu">
+					<SideMenu here={place} narrow={viewport.layout === 'narrow'} />
+				</div>{/if}
 			{#if !onPhone || (!covered && (place === 'calls' || place === 'people'))}
 				<header class="top"><TopField bind:element={search} /></header>
 			{/if}

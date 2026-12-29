@@ -2211,6 +2211,7 @@
       "ringing": "Ringer hos {name}…",
       "title": "Lägg till en person i samtalet"
     },
+    "back": "Tillbaka till listan",
     "call": {
       "action_not_sent": "Det gick inte igenom. Servern kan inte nås.",
       "add": "Lägg till person",
@@ -2242,11 +2243,13 @@
       "mute": "Tyst",
       "noise": "Brusreducering",
       "on_hold": "Parkerat {time}",
+      "open_large": "Visa samtalet stort",
       "reconnecting": "Återansluter, {seconds} s",
       "record": "Spela in",
       "resume": "Återuppta",
       "second_call": "Andra samtalet",
       "shown": "Visas: {number}",
+      "shrink": "Gör samtalet litet",
       "swap": "Växla",
       "take_fax": "Ta emot som fax",
       "transfer": "Koppla vidare",
@@ -2258,7 +2261,6 @@
       "write": "Skriv ett meddelande"
     },
     "close": "Stäng",
-    "close_settings": "Stäng inställningar",
     "day": {
       "at": "{day}, {time}",
       "today": "I dag",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} ringer. Svara så startar samtalet.",
       "show_number": "Visat nummer",
       "title": "Knappsats",
-      "tones_sent": "Skickade toner",
-      "tones_to": "Knapparna skickar toner till {name}"
+      "tones_sent": "Skickade toner"
     },
     "done": "Klar",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Skickat till röstbrevlåda."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Fyrkant",
       "star": "Stjärna"
     },
     "loading": "Läser in",
+    "menu": {
+      "calls": "Samtal",
+      "people": "Personer"
+    },
     "mic": {
       "allowed": "Mikrofonen tillåten",
       "ask_again": "Fråga igen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parkerat på {slot} av {name}",
       "parked": "{name} är parkerat.",
-      "take": "Ta tillbaka",
-      "waiting": "{name}, väntar {time}"
+      "take": "Ta tillbaka"
+    },
+    "person": {
+      "admin_page": "Öppna i Admin",
+      "called_you": "Ringde dig, {time}",
+      "direct": "Direktnummer",
+      "fax_failed": "Fax inte skickat",
+      "fax_in": "Fax mottaget",
+      "fax_out": "Fax skickat",
+      "more_numbers": "Fler nummer",
+      "new": "Ny kontakt",
+      "save": "Spara kontakt",
+      "transfer_to": "Koppla till {name}",
+      "with": "Med {name}",
+      "you_called": "Du ringde, {time}",
+      "you_called_none": "Du ringde, inget svar",
+      "you_wrote": "Du: {text}"
     },
     "pick": {
       "colleagues": "Kollegor",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Lägg till i kontakter",
-      "back": "Tillbaka till senaste samtal",
       "chat_failed": "Chatten kunde inte öppnas.",
-      "empty_text": "Samtal du ringer och tar emot på dina enheter visas här.",
       "empty_title": "Inga samtal än",
-      "fact_call": "Samtal",
-      "fact_length": "Längd",
-      "fact_when": "När",
       "filter": "Visa samtal",
-      "line_incoming": "Inkommande, {number}",
       "line_incoming_on": "Inkommande på {line}",
-      "line_missed": "Missat, {number}",
       "line_missed_on": "Missat på {line}",
-      "line_outgoing": "Utgående, {number}",
       "mark_handled": "Markera som hanterat",
       "missed_fax": "Missat samtal, lät som en fax",
       "no_extension_title": "Ingen anknytning än",
-      "none_incoming": "Inga inkommande samtal.",
       "none_missed": "Inga missade samtal.",
-      "none_outgoing": "Inga utgående samtal.",
       "none_queues": "Inga kösamtal att följa upp.",
       "none_recorded": "Inga inspelade samtal.",
-      "open_dial_pad": "Öppna knappsatsen",
       "queue_waited": "{queue}, väntade {time}",
-      "queues": "Köer",
       "recorded": "Inspelade",
-      "recording": "Inspelning",
       "recording_failed": "Inspelningen av samtalet kunde inte sparas.",
       "recording_pending": "Inspelningen förbereds fortfarande.",
       "unseen": "nya missade samtal"
     },
     "search": {
-      "call_number": "Ring {number}",
-      "label": "Sök personer, nummer och samtal",
+      "label": "Namn eller nummer",
       "nothing": "Inget matchar.",
       "numbers": "Nummer",
-      "open": "Öppna",
-      "people": "Personer",
-      "providers": "Andra system",
-      "recent": "Senaste samtal",
       "results": "Sökresultat"
     },
     "sections": "Avsnitt",
     "settings": {
-      "console": "Öppna konsolen",
       "input_level": "Ingångsnivå",
       "last_sent": "Senaste avisering {when}",
       "sound": "Ljud",
@@ -2557,7 +2556,6 @@
       "title": "Testa ditt ljud"
     },
     "status": {
-      "button": "Din status: {status}. Ändra status",
       "title": "Din status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chatt",
-      "dial": "Knappsats",
       "fax": "Fax",
-      "recent": "Senaste",
       "team": "Team",
       "voicemail": "Röstbrevlåda"
     },
     "team": {
-      "back": "Tillbaka till teamet",
-      "choose_favourites": "Välj dem under Team",
       "everyone": "Alla",
       "extension": "Anknytning",
-      "favourite": "Favorit",
-      "favourites_only": "Visa bara favoriter",
-      "nobody": "Ingen i teamet matchar.",
-      "phonebook": "Telefonbok",
-      "search": "Sök i teamet"
+      "phonebook": "Telefonbok"
     },
     "transfer": {
       "done": "{name} är nu hos {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Kopplar {name} till {target}"
     },
     "voicemail": {
-      "back": "Tillbaka till röstbrevlådan",
       "delete": "Radera",
       "delete_ask": "Radera…",
       "delete_message": "Meddelandet tas bort från din röstbrevlåda.",
@@ -2607,9 +2596,7 @@
       "none": "Inga meddelanden.",
       "none_heard": "Inga hörda meddelanden.",
       "none_new": "Inga nya meddelanden.",
-      "transcript": "Utskrift",
-      "transcript_pending": "Utskriften skrivs.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Utskriften skrivs."
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "Okänt läge"
     },
     "contacts": {
-      "actions_for": "Åtgärder för {name}",
       "add": "Lägg till kontakt",
       "add_to": "Lägg till i",
       "added": "{name} lades till.",
       "added_at": "{name} lades till hos {provider}.",
       "call_kind": "Ring {kind}",
-      "colleagues": "Kollegor",
       "colleagues_failed": "Kollegorna kunde inte läsas in.",
       "company": "Företag",
       "delete": "Ta bort",
@@ -14065,7 +14050,6 @@
       "delete_message": "Kontakten och dess nummer tas bort ur telefonboken.",
       "delete_title": "Ta bort {name}?",
       "deleted": "{name} togs bort.",
-      "edit": "Redigera…",
       "edit_title": "Redigera kontakt",
       "email": "E-post",
       "empty_company": "Företagets telefonbok är tom.",
@@ -14112,7 +14096,6 @@
       "add": "Lägg till i favoriter",
       "added": "{name} är nu en favorit.",
       "call_name": "Ring {name}",
-      "empty": "Inga favoriter än.",
       "failed": "Favoriterna kunde inte sparas.",
       "pickup": "Plocka upp",
       "pickup_name": "Plocka upp samtalet som ringer hos {name}",
@@ -14134,7 +14117,6 @@
       "announce": "Inkommande samtal från {name}",
       "answer": "Svara",
       "decline": "Avvisa",
-      "holds_current": "När du svarar parkeras ditt pågående samtal.",
       "title": "Inkommande samtal"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "Statusen kunde inte ändras.",
       "changed": "Din status är nu {status}.",
       "custom_1": "Lunch",
-      "custom_2": "Tjänsteresa",
-      "forwarding": "Regler för vidarekoppling"
+      "custom_2": "Tjänsteresa"
     },
     "take_over": "Använd telefonen här",
     "title": "Telefon",

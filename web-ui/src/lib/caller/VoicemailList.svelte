@@ -70,10 +70,7 @@
 					: null}
 				onclick={() => (ui.selected = { kind: 'voicemail', message: m })}
 			>
-				{#snippet start()}{#if !m.heard}<span
-							class="new"
-							role="img"
-							aria-label={t('caller.voicemail.new')}
+				{#snippet start()}{#if !m.heard}<span class="new" role="img" aria-label={t('caller.voicemail.new')}
 						></span>{/if}{/snippet}
 				{#snippet end()}{formatClock(Math.round(m.duration_ms / 1000), { pad: true })}{/snippet}
 			</Row>

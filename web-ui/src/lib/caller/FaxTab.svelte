@@ -15,7 +15,7 @@
 	import FaxReader from '#lib/fax/FaxReader.svelte';
 	import FaxRow from '#lib/fax/FaxRow.svelte';
 	import FaxSendSheet from './FaxSendSheet.svelte';
-	import { callerFax, callerPrintouts, isLive, waitingText } from './fax.svelte.ts';
+	import { callerFax, callerPrintouts, waitingText } from './fax.svelte.ts';
 	import { faxPictures } from '#lib/fax/pictures.svelte.ts';
 	import ListState from './ListState.svelte';
 	import PersonSide from './PersonSide.svelte';
@@ -95,7 +95,6 @@
 		const id = callerFax.openId ?? '';
 		untrack(() => faxPictures.forget(id));
 	});
-
 </script>
 
 {#if callerFax.state === 'none'}
@@ -109,47 +108,47 @@
 {:else}
 	<Split label={t('caller.tabs.fax')} open={!!opened || person}>
 		{#snippet list()}
-				<FaxListHead>
-					{#snippet end()}
-						{#if !picking && shown.some(pickable)}
-							<Btn variant="text" onclick={() => (picking = true)}>{t('caller.fax.select')}</Btn>
-						{/if}
-					{/snippet}
-				</FaxListHead>
-				{#if callerPrintouts.waiting && !callerPrintouts.held.length && !callerFax.draft}
-					<p class="printouts">
-						<span>{waitingText(callerPrintouts.waiting, callerPrintouts.since)}</span>
-						<span class="printout-actions">
-							<Btn variant="text" onclick={() => void discardPrintouts()}
-								>{t('caller.fax.printouts_discard')}</Btn
-							>
-							<Btn onclick={() => void callerPrintouts.openWaiting()}>{t('caller.fax.printouts_open')}</Btn>
-						</span>
-					</p>
-				{/if}
-				{#if picking}
-					<div class="pick-line">
-						<span role="status">{tn('caller.fax.picked_one', 'caller.fax.picked_other', picked.length)}</span>
-						<Btn variant="text" glyph="trash" disabled={!picked.length} onclick={() => void deletePicked()}
-							>{t('caller.fax.delete_some')}</Btn
+			<FaxListHead>
+				{#snippet more()}
+					{#if !picking && shown.some(pickable)}
+						<Btn variant="text" onclick={() => (picking = true)}>{t('caller.fax.select')}</Btn>
+					{/if}
+				{/snippet}
+			</FaxListHead>
+			{#if callerPrintouts.waiting && !callerPrintouts.held.length && !callerFax.draft}
+				<p class="printouts">
+					<span>{waitingText(callerPrintouts.waiting, callerPrintouts.since)}</span>
+					<span class="printout-actions">
+						<Btn variant="text" onclick={() => void discardPrintouts()}
+							>{t('caller.fax.printouts_discard')}</Btn
 						>
-						<Btn variant="text" onclick={stopPicking}>{t('caller.fax.done')}</Btn>
-					</div>
-				{/if}
-				<div>
-					{#each shown as f (f.id)}
-						<FaxRow
-							store={callerFax}
-							fax={f}
-							showBox={callerFax.boxes.length > 1 && !callerFax.box}
-							selected={!picking && roomy && callerFax.openId === f.id}
-							checked={picking && pickable(f) ? picked.includes(f.id) : undefined}
-							onclick={() => (picking ? toggle(f) : callerFax.open(f))}
-						/>
-					{:else}
-						<p class="quiet">{t(callerFax.query ? 'caller.fax.none_found' : 'caller.fax.none')}</p>
-					{/each}
+						<Btn onclick={() => void callerPrintouts.openWaiting()}>{t('caller.fax.printouts_open')}</Btn>
+					</span>
+				</p>
+			{/if}
+			{#if picking}
+				<div class="pick-line">
+					<span role="status">{tn('caller.fax.picked_one', 'caller.fax.picked_other', picked.length)}</span>
+					<Btn variant="text" glyph="trash" disabled={!picked.length} onclick={() => void deletePicked()}
+						>{t('caller.fax.delete_some')}</Btn
+					>
+					<Btn variant="text" onclick={stopPicking}>{t('caller.fax.done')}</Btn>
 				</div>
+			{/if}
+			<div>
+				{#each shown as f (f.id)}
+					<FaxRow
+						store={callerFax}
+						fax={f}
+						showBox={callerFax.boxes.length > 1 && !callerFax.box}
+						selected={!picking && roomy && callerFax.openId === f.id}
+						checked={picking && pickable(f) ? picked.includes(f.id) : undefined}
+						onclick={() => (picking ? toggle(f) : callerFax.open(f))}
+					/>
+				{:else}
+					<p class="quiet">{t(callerFax.query ? 'caller.fax.none_found' : 'caller.fax.none')}</p>
+				{/each}
+			</div>
 		{/snippet}
 		{#snippet side()}
 			{#if person}<PersonSide />{:else if opened}

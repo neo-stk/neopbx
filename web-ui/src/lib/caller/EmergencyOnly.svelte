@@ -65,7 +65,7 @@
 					transfer: none,
 					add: none,
 					record: none,
-										move: none,
+					move: none,
 					moveBack: none,
 					mini: none
 				}}

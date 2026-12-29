@@ -2211,6 +2211,7 @@
       "ringing": "Gaat over bij {name}…",
       "title": "Een persoon aan het gesprek toevoegen"
     },
+    "back": "Terug naar de lijst",
     "call": {
       "action_not_sent": "Dat is niet gelukt. De server is niet bereikbaar.",
       "add": "Persoon toevoegen",
@@ -2242,11 +2243,13 @@
       "mute": "Dempen",
       "noise": "Ruisonderdrukking",
       "on_hold": "In de wacht {time}",
+      "open_large": "Gesprek groot tonen",
       "reconnecting": "Opnieuw verbinden, {seconds} s",
       "record": "Opnemen",
       "resume": "Hervatten",
       "second_call": "Tweede gesprek",
       "shown": "Getoond: {number}",
+      "shrink": "Gesprek klein maken",
       "swap": "Wisselen",
       "take_fax": "Als fax aannemen",
       "transfer": "Doorverbinden",
@@ -2258,7 +2261,6 @@
       "write": "Schrijf een bericht"
     },
     "close": "Sluiten",
-    "close_settings": "Instellingen sluiten",
     "day": {
       "at": "{day}, {time}",
       "today": "Vandaag",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} gaat over. Neem op en het gesprek begint.",
       "show_number": "Getoond nummer",
       "title": "Kiesblok",
-      "tones_sent": "Verzonden tonen",
-      "tones_to": "Toetsen sturen tonen naar {name}"
+      "tones_sent": "Verzonden tonen"
     },
     "done": "Klaar",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Naar voicemail gestuurd."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Hekje",
       "star": "Sterretje"
     },
     "loading": "Laden",
+    "menu": {
+      "calls": "Gesprekken",
+      "people": "Personen"
+    },
     "mic": {
       "allowed": "Microfoon toegestaan",
       "ask_again": "Opnieuw vragen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Geparkeerd op {slot} door {name}",
       "parked": "{name} is geparkeerd.",
-      "take": "Terugnemen",
-      "waiting": "{name}, wacht {time}"
+      "take": "Terugnemen"
+    },
+    "person": {
+      "admin_page": "Openen in Admin",
+      "called_you": "Heeft je gebeld, {time}",
+      "direct": "Direct nummer",
+      "fax_failed": "Fax niet verzonden",
+      "fax_in": "Fax ontvangen",
+      "fax_out": "Fax verzonden",
+      "more_numbers": "Meer nummers",
+      "new": "Nieuw contact",
+      "save": "Contact opslaan",
+      "transfer_to": "Doorverbinden met {name}",
+      "with": "Met {name}",
+      "you_called": "Je belde, {time}",
+      "you_called_none": "Je belde, niet opgenomen",
+      "you_wrote": "Jij: {text}"
     },
     "pick": {
       "colleagues": "Collega’s",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Toevoegen aan contacten",
-      "back": "Terug naar recente gesprekken",
       "chat_failed": "De chat kon niet worden geopend.",
-      "empty_text": "Gesprekken die je op een van je apparaten voert, verschijnen hier.",
       "empty_title": "Nog geen gesprekken",
-      "fact_call": "Gesprek",
-      "fact_length": "Duur",
-      "fact_when": "Wanneer",
       "filter": "Gesprekken tonen",
-      "line_incoming": "Inkomend, {number}",
       "line_incoming_on": "Inkomend op {line}",
-      "line_missed": "Gemist, {number}",
       "line_missed_on": "Gemist op {line}",
-      "line_outgoing": "Uitgaand, {number}",
       "mark_handled": "Markeren als afgehandeld",
       "missed_fax": "Gemiste oproep, klonk als een faxapparaat",
       "no_extension_title": "Nog geen toestel",
-      "none_incoming": "Geen inkomende gesprekken.",
       "none_missed": "Geen gemiste gesprekken.",
-      "none_outgoing": "Geen uitgaande gesprekken.",
       "none_queues": "Geen wachtrijoproepen om op te volgen.",
       "none_recorded": "Geen opgenomen gesprekken.",
-      "open_dial_pad": "Kiesblok openen",
       "queue_waited": "{queue}, wachtte {time}",
-      "queues": "Wachtrijen",
       "recorded": "Opgenomen",
-      "recording": "Opname",
       "recording_failed": "De opname van dit gesprek kon niet worden opgeslagen.",
       "recording_pending": "De opname wordt nog voorbereid.",
       "unseen": "nieuwe gemiste oproepen"
     },
     "search": {
-      "call_number": "{number} bellen",
-      "label": "Mensen, nummers en gesprekken zoeken",
+      "label": "Naam of nummer",
       "nothing": "Niets komt overeen.",
       "numbers": "Nummers",
-      "open": "Openen",
-      "people": "Mensen",
-      "providers": "Andere systemen",
-      "recent": "Recente gesprekken",
       "results": "Zoekresultaten"
     },
     "sections": "Onderdelen",
     "settings": {
-      "console": "Console openen",
       "input_level": "Invoerniveau",
       "last_sent": "Laatste melding {when}",
       "sound": "Geluid",
@@ -2557,7 +2556,6 @@
       "title": "Test je geluid"
     },
     "status": {
-      "button": "Je status: {status}. Status wijzigen",
       "title": "Je status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Kiesblok",
       "fax": "Fax",
-      "recent": "Recent",
       "team": "Team",
       "voicemail": "Voicemail"
     },
     "team": {
-      "back": "Terug naar het team",
-      "choose_favourites": "Kies ze bij Team",
       "everyone": "Iedereen",
       "extension": "Toestel",
-      "favourite": "Favoriet",
-      "favourites_only": "Alleen favorieten tonen",
-      "nobody": "Niemand in het team komt overeen.",
-      "phonebook": "Telefoonboek",
-      "search": "Team doorzoeken"
+      "phonebook": "Telefoonboek"
     },
     "transfer": {
       "done": "{name} is nu bij {target}",
@@ -2592,7 +2582,6 @@
       "sent": "{name} wordt doorverbonden met {target}"
     },
     "voicemail": {
-      "back": "Terug naar voicemail",
       "delete": "Verwijderen",
       "delete_ask": "Verwijderen…",
       "delete_message": "Het bericht wordt uit je voicemailbox verwijderd.",
@@ -2607,9 +2596,7 @@
       "none": "Geen berichten.",
       "none_heard": "Geen beluisterde berichten.",
       "none_new": "Geen nieuwe berichten.",
-      "transcript": "Transcriptie",
-      "transcript_pending": "De transcriptie wordt gemaakt.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "De transcriptie wordt gemaakt."
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "Status onbekend"
     },
     "contacts": {
-      "actions_for": "Acties voor {name}",
       "add": "Contact toevoegen",
       "add_to": "Toevoegen aan",
       "added": "{name} is toegevoegd.",
       "added_at": "{name} is toegevoegd bij {provider}.",
       "call_kind": "{kind} bellen",
-      "colleagues": "Collega's",
       "colleagues_failed": "De collega's konden niet worden geladen.",
       "company": "Bedrijf",
       "delete": "Verwijderen",
@@ -14065,7 +14050,6 @@
       "delete_message": "Het contact en zijn nummers worden uit het telefoonboek gehaald.",
       "delete_title": "{name} verwijderen?",
       "deleted": "{name} is verwijderd.",
-      "edit": "Bewerken…",
       "edit_title": "Contact bewerken",
       "email": "E-mail",
       "empty_company": "Het bedrijfstelefoonboek is leeg.",
@@ -14112,7 +14096,6 @@
       "add": "Aan favorieten toevoegen",
       "added": "{name} is nu een favoriet.",
       "call_name": "{name} bellen",
-      "empty": "Nog geen favorieten.",
       "failed": "De favorieten konden niet worden opgeslagen.",
       "pickup": "Overnemen",
       "pickup_name": "Het gesprek overnemen dat bij {name} overgaat",
@@ -14134,7 +14117,6 @@
       "announce": "Inkomend gesprek van {name}",
       "answer": "Aannemen",
       "decline": "Weigeren",
-      "holds_current": "Aannemen zet je huidige gesprek in de wacht.",
       "title": "Inkomend gesprek"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "De status kon niet worden gewijzigd.",
       "changed": "Je status is nu {status}.",
       "custom_1": "Lunch",
-      "custom_2": "Zakenreis",
-      "forwarding": "Doorschakelregels"
+      "custom_2": "Zakenreis"
     },
     "take_over": "De telefoon hier gebruiken",
     "title": "Telefoon",

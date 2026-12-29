@@ -318,7 +318,9 @@
 	{/if}
 	{#if ring && ringView && !ringLarge}
 		<CallRow
-			label={current ? t('caller.call.second_call') : t('webcaller.incoming.announce', { name: ringView.name })}
+			label={current
+				? t('caller.call.second_call')
+				: t('webcaller.incoming.announce', { name: ringView.name })}
 			title={ringView.name}
 			detail={joinParts([ringView.detail, ringView.line].filter(Boolean))}
 			number={ringView.number}
@@ -401,12 +403,7 @@
 			slot: parked.slotOf(p),
 			name: p.parker.name || p.parker.extension || p.parker.number
 		})}
-		<CallRow
-			label={where}
-			title={who}
-			detail={joinParts([where, waitedFor(p.parked_at)])}
-			glyph="pause"
-		>
+		<CallRow label={where} title={who} detail={joinParts([where, waitedFor(p.parked_at)])} glyph="pause">
 			<Pill
 				tone="plain"
 				glyph="call"

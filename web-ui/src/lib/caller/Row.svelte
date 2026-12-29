@@ -18,7 +18,13 @@
 		selected?: boolean;
 		strong?: boolean;
 		missed?: boolean;
-		action?: { word: string; label: string; glyph: GlyphName; disabled?: boolean; onclick: () => void } | null;
+		action?: {
+			word: string;
+			label: string;
+			glyph: GlyphName;
+			disabled?: boolean;
+			onclick: () => void;
+		} | null;
 		expanded?: boolean;
 		/** A row picked in a list where several can be picked (aria-pressed) */
 		pressed?: boolean;

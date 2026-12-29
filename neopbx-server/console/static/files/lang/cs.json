@@ -2211,6 +2211,7 @@
       "ringing": "Zvoní u {name}…",
       "title": "Přidat osobu do hovoru"
     },
+    "back": "Zpět na seznam",
     "call": {
       "action_not_sent": "Nepodařilo se to. Server není dostupný.",
       "add": "Přidat osobu",
@@ -2242,11 +2243,13 @@
       "mute": "Ztlumit",
       "noise": "Potlačení šumu",
       "on_hold": "Podrženo {time}",
+      "open_large": "Zobrazit hovor velký",
       "reconnecting": "Znovu se připojuje, {seconds} s",
       "record": "Nahrávat",
       "resume": "Pokračovat",
       "second_call": "Druhý hovor",
       "shown": "Zobrazeno: {number}",
+      "shrink": "Zmenšit hovor",
       "swap": "Přepnout",
       "take_fax": "Přijmout jako fax",
       "transfer": "Přepojit",
@@ -2258,7 +2261,6 @@
       "write": "Napište zprávu"
     },
     "close": "Zavřít",
-    "close_settings": "Zavřít nastavení",
     "day": {
       "at": "{day}, {time}",
       "today": "Dnes",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} zvoní. Zvedněte a hovor začne.",
       "show_number": "Zobrazené číslo",
       "title": "Číselník",
-      "tones_sent": "Odeslané tóny",
-      "tones_to": "Klávesy posílají tóny na {name}"
+      "tones_sent": "Odeslané tóny"
     },
     "done": "Hotovo",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Přesměrováno do hlasové schránky."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Mřížka",
       "star": "Hvězdička"
     },
     "loading": "Načítání",
+    "menu": {
+      "calls": "Hovory",
+      "people": "Lidé"
+    },
     "mic": {
       "allowed": "Mikrofon povolen",
       "ask_again": "Zeptat se znovu",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Zaparkováno na {slot}, zaparkoval(a) {name}",
       "parked": "{name} je zaparkováno.",
-      "take": "Převzít zpět",
-      "waiting": "{name}, čeká {time}"
+      "take": "Převzít zpět"
+    },
+    "person": {
+      "admin_page": "Otevřít v Admin",
+      "called_you": "Volal vám, {time}",
+      "direct": "Přímé číslo",
+      "fax_failed": "Fax neodeslán",
+      "fax_in": "Fax přijat",
+      "fax_out": "Fax odeslán",
+      "more_numbers": "Další čísla",
+      "new": "Nový kontakt",
+      "save": "Uložit kontakt",
+      "transfer_to": "Přepojit: {name}",
+      "with": "S kontaktem {name}",
+      "you_called": "Volali jste, {time}",
+      "you_called_none": "Volali jste, bez odpovědi",
+      "you_wrote": "Vy: {text}"
     },
     "pick": {
       "colleagues": "Kolegové",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Přidat do kontaktů",
-      "back": "Zpět na poslední hovory",
       "chat_failed": "Chat se nepodařilo otevřít.",
-      "empty_text": "Hovory, které uskutečníte a přijmete na svých zařízeních, se zobrazí tady.",
       "empty_title": "Zatím žádné hovory",
-      "fact_call": "Hovor",
-      "fact_length": "Délka",
-      "fact_when": "Kdy",
       "filter": "Zobrazit hovory",
-      "line_incoming": "Příchozí, {number}",
       "line_incoming_on": "Příchozí na {line}",
-      "line_missed": "Zmeškaný, {number}",
       "line_missed_on": "Zmeškaný na {line}",
-      "line_outgoing": "Odchozí, {number}",
       "mark_handled": "Označit jako vyřízené",
       "missed_fax": "Zmeškaný hovor, zněl jako fax",
       "no_extension_title": "Zatím žádná linka",
-      "none_incoming": "Žádné příchozí hovory.",
       "none_missed": "Žádné zmeškané hovory.",
-      "none_outgoing": "Žádné odchozí hovory.",
       "none_queues": "Žádné hovory z front k vyřízení.",
       "none_recorded": "Žádné nahrané hovory.",
-      "open_dial_pad": "Otevřít číselník",
       "queue_waited": "{queue}, čekal(a) {time}",
-      "queues": "Fronty",
       "recorded": "Nahrané",
-      "recording": "Nahrávka",
       "recording_failed": "Nahrávku tohoto hovoru se nepodařilo uložit.",
       "recording_pending": "Nahrávka se ještě připravuje.",
       "unseen": "nové zmeškané hovory"
     },
     "search": {
-      "call_number": "Volat {number}",
-      "label": "Hledat lidi, čísla a hovory",
+      "label": "Jméno nebo číslo",
       "nothing": "Nic neodpovídá.",
       "numbers": "Čísla",
-      "open": "Otevřít",
-      "people": "Lidé",
-      "providers": "Jiné systémy",
-      "recent": "Poslední hovory",
       "results": "Výsledky hledání"
     },
     "sections": "Oddíly",
     "settings": {
-      "console": "Otevřít konzoli",
       "input_level": "Vstupní úroveň",
       "last_sent": "Poslední oznámení {when}",
       "sound": "Zvuk",
@@ -2557,7 +2556,6 @@
       "title": "Vyzkoušejte zvuk"
     },
     "status": {
-      "button": "Váš stav: {status}. Změnit stav",
       "title": "Váš stav"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Číselník",
       "fax": "Fax",
-      "recent": "Poslední",
       "team": "Tým",
       "voicemail": "Hlasová schránka"
     },
     "team": {
-      "back": "Zpět na tým",
-      "choose_favourites": "Vyberte je v části Tým",
       "everyone": "Všichni",
       "extension": "Linka",
-      "favourite": "Oblíbený",
-      "favourites_only": "Zobrazit jen oblíbené",
-      "nobody": "Nikdo z týmu neodpovídá.",
-      "phonebook": "Telefonní seznam",
-      "search": "Hledat v týmu"
+      "phonebook": "Telefonní seznam"
     },
     "transfer": {
       "done": "{name} je teď s {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Přepojuje se {name} na {target}"
     },
     "voicemail": {
-      "back": "Zpět na hlasovou schránku",
       "delete": "Smazat",
       "delete_ask": "Smazat…",
       "delete_message": "Zpráva bude odstraněna z vaší hlasové schránky.",
@@ -2607,9 +2596,7 @@
       "none": "Žádné zprávy.",
       "none_heard": "Žádné poslechnuté zprávy.",
       "none_new": "Žádné nové zprávy.",
-      "transcript": "Přepis",
-      "transcript_pending": "Přepis se připravuje.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Přepis se připravuje."
     }
   },
   "callflows": {
@@ -14053,13 +14040,11 @@
       "state_unknown": "Stav neznámý"
     },
     "contacts": {
-      "actions_for": "Akce pro: {name}",
       "add": "Přidat kontakt",
       "add_to": "Přidat do",
       "added": "Přidáno: {name}.",
       "added_at": "Přidáno u {provider}: {name}.",
       "call_kind": "Volat: {kind}",
-      "colleagues": "Kolegové",
       "colleagues_failed": "Kolegy se nepodařilo načíst.",
       "company": "Firma",
       "delete": "Smazat",
@@ -14068,7 +14053,6 @@
       "delete_message": "Kontakt a jeho čísla budou odstraněny z telefonního seznamu.",
       "delete_title": "Smazat: {name}?",
       "deleted": "Smazáno: {name}.",
-      "edit": "Upravit…",
       "edit_title": "Upravit kontakt",
       "email": "E-mail",
       "empty_company": "Firemní telefonní seznam je prázdný.",
@@ -14115,7 +14099,6 @@
       "add": "Přidat do oblíbených",
       "added": "{name} je teď v oblíbených.",
       "call_name": "Volat: {name}",
-      "empty": "Zatím žádní oblíbení.",
       "failed": "Oblíbené se nepodařilo uložit.",
       "pickup": "Převzít",
       "pickup_name": "Převzít hovor, který zvoní u: {name}",
@@ -14137,7 +14120,6 @@
       "announce": "Příchozí hovor: {name}",
       "answer": "Přijmout",
       "decline": "Odmítnout",
-      "holds_current": "Přijetím se probíhající hovor podrží.",
       "title": "Příchozí hovor"
     },
     "lamp": {
@@ -14243,8 +14225,7 @@
       "change_failed": "Stav se nepodařilo změnit.",
       "changed": "Váš stav je teď: {status}.",
       "custom_1": "Oběd",
-      "custom_2": "Služební cesta",
-      "forwarding": "Pravidla přesměrování"
+      "custom_2": "Služební cesta"
     },
     "take_over": "Používat telefon zde",
     "title": "Telefon",

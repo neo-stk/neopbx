@@ -30,8 +30,7 @@ export type SheetKind = 'transfer' | 'add' | 'audio' | 'keypad' | 'me' | 'more' 
 
 /** What was picked from a list: it fills the side beside the list, on a phone the page */
 export type Selection =
-	| { kind: 'party'; party: Party; editing?: boolean }
-	| { kind: 'voicemail'; message: Message };
+	{ kind: 'party'; party: Party; editing?: boolean } | { kind: 'voicemail'; message: Message };
 
 /** Why nobody joined the call (AddState of the live calls) */
 const ADD_FAILED_KEY = {

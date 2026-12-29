@@ -25,15 +25,7 @@
 		onreply?: (anchor: HTMLElement | null) => void;
 	}
 
-	let {
-		call,
-		autofocus = true,
-		door = null,
-		onanswer,
-		ondecline,
-		onvoicemail,
-		onreply
-	}: Props = $props();
+	let { call, autofocus = true, door = null, onanswer, ondecline, onvoicemail, onreply }: Props = $props();
 
 	let answer = $state<HTMLButtonElement | null>(null);
 	onMount(() => {
@@ -74,21 +66,21 @@
 		</div>
 	{/if}
 	<div class="actions">
-			<RoundAction
-				tone="red"
-				glyph="end"
-				label={t('webcaller.incoming.decline')}
-				keyshortcuts="Escape"
-				onclick={ondecline}
-			/>
-			<RoundAction
-				tone="lime"
-				glyph="call"
-				label={t('webcaller.incoming.answer')}
-				keyshortcuts="Enter"
-				bind:element={answer}
-				onclick={onanswer}
-			/>
+		<RoundAction
+			tone="red"
+			glyph="end"
+			label={t('webcaller.incoming.decline')}
+			keyshortcuts="Escape"
+			onclick={ondecline}
+		/>
+		<RoundAction
+			tone="lime"
+			glyph="call"
+			label={t('webcaller.incoming.answer')}
+			keyshortcuts="Enter"
+			bind:element={answer}
+			onclick={onanswer}
+		/>
 	</div>
 </section>
 

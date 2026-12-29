@@ -83,8 +83,9 @@
 		element?.blur();
 		if (h.party) {
 			ui.open(h.party);
+			const list = h.colleague ? '/phone/team' : h.key.startsWith('r') ? '/phone/recent' : '/phone/contacts';
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			void goto(link(h.colleague ? '/phone/team' : h.key.startsWith('r') ? '/phone/recent' : '/phone/contacts'));
+			void goto(link(list));
 		} else if (h.contact) window.open(h.contact.open_url, '_blank', 'noopener,noreferrer');
 	}
 
@@ -188,7 +189,7 @@
 			<button
 				type="button"
 				class="clear"
-				aria-label={t('caller.search.clear')}
+				aria-label={t('mobile.desktop.clear_search')}
 				onclick={() => {
 					ui.number = '';
 					element?.focus();

@@ -15,13 +15,7 @@
 		onclick: () => void;
 	}
 
-	let {
-		label,
-		tone,
-		glyph,
-		disabled = false,
-		onclick
-	}: Props = $props();
+	let { label, tone, glyph, disabled = false, onclick }: Props = $props();
 </script>
 
 <button type="button" class={['np-pill', tone]} {disabled} {onclick}>

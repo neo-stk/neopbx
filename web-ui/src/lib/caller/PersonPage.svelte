@@ -202,9 +202,7 @@
 		starring = true;
 		try {
 			const on = await caller.toggleFavourite(colleague);
-			ui.say(
-				t(on ? 'webcaller.favourites.added' : 'webcaller.favourites.removed', { name: colleague.name })
-			);
+			ui.say(t(on ? 'webcaller.favourites.added' : 'webcaller.favourites.removed', { name: colleague.name }));
 		} catch {
 			ui.say(t('webcaller.favourites.failed'));
 		} finally {
@@ -321,7 +319,7 @@
 				<Btn variant="plain" glyph="fax" onclick={() => startFax(faxNumber)}>{t('caller.tabs.fax')}</Btn>
 			{/if}
 			{#if entry?.can_edit}
-				<Btn variant="plain" glyph="edit" onclick={() => (filling = true)}>{t('caller.person.edit')}</Btn>
+				<Btn variant="plain" glyph="edit" onclick={() => (filling = true)}>{t('chat.edit')}</Btn>
 			{:else if canKeep}
 				<Btn variant="plain" glyph="person_add" onclick={() => (filling = true)}
 					>{t('caller.person.save')}</Btn
@@ -335,10 +333,10 @@
 		{@render top?.()}
 
 		{#if numbers.length}
-			<h3>{t('caller.person.numbers')}</h3>
+			<h3>{t('mobile.team.numbers')}</h3>
 			<ul class="numbers">
 				{#each numbers as n (n.number)}
-					{@const word = n.kind ? t(WORD[n.kind]) : t('caller.person.number')}
+					{@const word = n.kind ? t(WORD[n.kind]) : t('chat.sms.number')}
 					<li>
 						{#if n.kind === 'fax'}
 							{#if faxNumber}
@@ -356,7 +354,9 @@
 						{:else}
 							<button
 								type="button"
-								aria-label={t('caller.person.call_number', { kind: word, number: formatPhone(n.number) })}
+								aria-label={t('webcaller.contacts.call_kind', {
+									kind: joinParts([word, formatPhone(n.number)])
+								})}
 								disabled={!canCall()}
 								onclick={() => void ui.dial(n.number)}
 								><span>{word}</span><span class="n">{formatPhone(n.number)}</span><Glyph

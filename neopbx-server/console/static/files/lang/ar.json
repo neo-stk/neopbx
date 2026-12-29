@@ -2211,6 +2211,7 @@
       "ringing": "يرن لدى {name}…",
       "title": "إضافة شخص إلى المكالمة"
     },
+    "back": "العودة إلى القائمة",
     "call": {
       "action_not_sent": "لم يتم ذلك. لا يمكن الوصول إلى الخادم.",
       "add": "إضافة شخص",
@@ -2242,11 +2243,13 @@
       "mute": "كتم الصوت",
       "noise": "إلغاء الضوضاء",
       "on_hold": "معلقة {time}",
+      "open_large": "عرض المكالمة بحجم كبير",
       "reconnecting": "جارٍ إعادة الاتصال، {seconds} ث",
       "record": "تسجيل",
       "resume": "استئناف",
       "second_call": "مكالمة ثانية",
       "shown": "الرقم الظاهر: {number}",
+      "shrink": "تصغير المكالمة",
       "swap": "تبديل",
       "take_fax": "الاستلام كفاكس",
       "transfer": "تحويل",
@@ -2258,7 +2261,6 @@
       "write": "اكتب رسالة"
     },
     "close": "إغلاق",
-    "close_settings": "إغلاق الإعدادات",
     "day": {
       "at": "{day}، {time}",
       "today": "اليوم",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} يرن. ارفع السماعة ليبدأ الاتصال.",
       "show_number": "الرقم المعروض",
       "title": "لوحة الاتصال",
-      "tones_sent": "النغمات المرسلة",
-      "tones_to": "المفاتيح ترسل نغمات إلى {name}"
+      "tones_sent": "النغمات المرسلة"
     },
     "done": "تم",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "تم الإرسال إلى البريد الصوتي."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "المربع",
       "star": "النجمة"
     },
     "loading": "جارٍ التحميل",
+    "menu": {
+      "calls": "المكالمات",
+      "people": "الأشخاص"
+    },
     "mic": {
       "allowed": "تم السماح بالميكروفون",
       "ask_again": "اسأل مرة أخرى",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "مركونة على {slot} بواسطة {name}",
       "parked": "تم ركن {name}.",
-      "take": "استعادة",
-      "waiting": "{name}، تنتظر منذ {time}"
+      "take": "استعادة"
+    },
+    "person": {
+      "admin_page": "فتح في الإدارة",
+      "called_you": "اتصل بك، {time}",
+      "direct": "رقم مباشر",
+      "fax_failed": "لم يُرسل الفاكس",
+      "fax_in": "فاكس مستلم",
+      "fax_out": "فاكس مُرسل",
+      "more_numbers": "أرقام أخرى",
+      "new": "جهة اتصال جديدة",
+      "save": "حفظ جهة الاتصال",
+      "transfer_to": "تحويل إلى {name}",
+      "with": "مع {name}",
+      "you_called": "اتصلت، {time}",
+      "you_called_none": "اتصلت، دون رد",
+      "you_wrote": "أنت: {text}"
     },
     "pick": {
       "colleagues": "الزملاء",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "إضافة إلى جهات الاتصال",
-      "back": "العودة إلى المكالمات الأخيرة",
       "chat_failed": "تعذر فتح المحادثة.",
-      "empty_text": "تظهر هنا المكالمات التي تجريها وتتلقاها على أي من أجهزتك.",
       "empty_title": "لا توجد مكالمات بعد",
-      "fact_call": "المكالمة",
-      "fact_length": "المدة",
-      "fact_when": "متى",
       "filter": "عرض المكالمات",
-      "line_incoming": "واردة، {number}",
       "line_incoming_on": "واردة على {line}",
-      "line_missed": "فائتة، {number}",
       "line_missed_on": "فائتة على {line}",
-      "line_outgoing": "صادرة، {number}",
       "mark_handled": "وضع علامة كمُعالج",
       "missed_fax": "مكالمة فائتة، بدت كجهاز فاكس",
       "no_extension_title": "لا توجد تحويلة بعد",
-      "none_incoming": "لا توجد مكالمات واردة.",
       "none_missed": "لا توجد مكالمات فائتة.",
-      "none_outgoing": "لا توجد مكالمات صادرة.",
       "none_queues": "لا توجد مكالمات قائمة انتظار للمتابعة.",
       "none_recorded": "لا توجد مكالمات مسجلة.",
-      "open_dial_pad": "فتح لوحة الاتصال",
       "queue_waited": "{queue}، انتظر {time}",
-      "queues": "قوائم الانتظار",
       "recorded": "المسجلة",
-      "recording": "التسجيل",
       "recording_failed": "تعذّر حفظ تسجيل هذه المكالمة.",
       "recording_pending": "لا يزال التسجيل قيد التجهيز.",
       "unseen": "مكالمات فائتة جديدة"
     },
     "search": {
-      "call_number": "الاتصال بـ {number}",
-      "label": "البحث عن أشخاص وأرقام ومكالمات",
+      "label": "الاسم أو الرقم",
       "nothing": "لا يوجد تطابق.",
       "numbers": "الأرقام",
-      "open": "فتح",
-      "people": "الأشخاص",
-      "providers": "أنظمة أخرى",
-      "recent": "المكالمات الأخيرة",
       "results": "نتائج البحث"
     },
     "sections": "الأقسام",
     "settings": {
-      "console": "فتح وحدة التحكم",
       "input_level": "مستوى الإدخال",
       "last_sent": "آخر إشعار {when}",
       "sound": "الصوت",
@@ -2557,7 +2556,6 @@
       "title": "اختبر الصوت"
     },
     "status": {
-      "button": "حالتك: {status}. تغيير الحالة",
       "title": "حالتك"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "الدردشة",
-      "dial": "لوحة الاتصال",
       "fax": "فاكس",
-      "recent": "الأخيرة",
       "team": "الفريق",
       "voicemail": "البريد الصوتي"
     },
     "team": {
-      "back": "العودة إلى الفريق",
-      "choose_favourites": "اخترهم في الفريق",
       "everyone": "الجميع",
       "extension": "التحويلة",
-      "favourite": "مفضّل",
-      "favourites_only": "عرض المفضلة فقط",
-      "nobody": "لا يوجد أحد في الفريق مطابق.",
-      "phonebook": "دليل الهاتف",
-      "search": "البحث في الفريق"
+      "phonebook": "دليل الهاتف"
     },
     "transfer": {
       "done": "{name} مع {target} الآن",
@@ -2592,7 +2582,6 @@
       "sent": "جارٍ تحويل {name} إلى {target}"
     },
     "voicemail": {
-      "back": "العودة إلى البريد الصوتي",
       "delete": "حذف",
       "delete_ask": "حذف…",
       "delete_message": "تتم إزالة الرسالة من بريدك الصوتي.",
@@ -2607,9 +2596,7 @@
       "none": "لا توجد رسائل.",
       "none_heard": "لا توجد رسائل مسموعة.",
       "none_new": "لا توجد رسائل جديدة.",
-      "transcript": "النص المكتوب",
-      "transcript_pending": "تتم كتابة النص.",
-      "when_from": "{when}، {number}"
+      "transcript_pending": "تتم كتابة النص."
     }
   },
   "callflows": {
@@ -14059,13 +14046,11 @@
       "state_unknown": "الحالة غير معروفة"
     },
     "contacts": {
-      "actions_for": "إجراءات لـ {name}",
       "add": "إضافة جهة اتصال",
       "add_to": "إضافة إلى",
       "added": "تمت إضافة {name}.",
       "added_at": "تمت إضافة {name} لدى {provider}.",
       "call_kind": "اتصال: {kind}",
-      "colleagues": "الزملاء",
       "colleagues_failed": "تعذر تحميل الزملاء.",
       "company": "الشركة",
       "delete": "حذف",
@@ -14074,7 +14059,6 @@
       "delete_message": "تُزال جهة الاتصال وأرقامها من دليل الهاتف.",
       "delete_title": "حذف {name}؟",
       "deleted": "تم حذف {name}.",
-      "edit": "تعديل…",
       "edit_title": "تعديل جهة الاتصال",
       "email": "البريد الإلكتروني",
       "empty_company": "دليل هاتف الشركة فارغ.",
@@ -14121,7 +14105,6 @@
       "add": "إضافة إلى المفضلة",
       "added": "أصبح {name} في المفضلة.",
       "call_name": "الاتصال بـ {name}",
-      "empty": "لا توجد مفضلة بعد.",
       "failed": "تعذر حفظ المفضلة.",
       "pickup": "التقاط",
       "pickup_name": "التقاط المكالمة التي ترن لدى {name}",
@@ -14143,7 +14126,6 @@
       "announce": "مكالمة واردة من {name}",
       "answer": "رد",
       "decline": "رفض",
-      "holds_current": "الرد يضع مكالمتك الحالية قيد الانتظار.",
       "title": "مكالمة واردة"
     },
     "lamp": {
@@ -14249,8 +14231,7 @@
       "change_failed": "تعذر تغيير الحالة.",
       "changed": "حالتك الآن {status}.",
       "custom_1": "الغداء",
-      "custom_2": "رحلة عمل",
-      "forwarding": "قواعد التحويل"
+      "custom_2": "رحلة عمل"
     },
     "take_over": "استخدام الهاتف هنا",
     "title": "الهاتف",

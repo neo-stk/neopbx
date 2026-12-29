@@ -10,6 +10,7 @@
 	import { desktopSystems } from '#lib/desktop/systems.svelte.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -70,7 +71,7 @@
 		type="button"
 		class="me"
 		aria-haspopup="dialog"
-		aria-label={word ? t('caller.menu.me_status', { name, status: word }) : name}
+		aria-label={word ? joinParts([name, word]) : name}
 		onclick={(e) => ui.openSheet('me', e.currentTarget)}
 	>
 		<span class="face"
@@ -82,10 +83,10 @@
 			<span class="copy">
 				<strong>{name}</strong>
 				{#if status}<span class="status"
-						><PresenceMark mark={statusMark(status.status)} label={word} />{#if myForwards.active.length}<Glyph
-								name="transfer"
-								size={16}
-							/>{/if}</span
+						><PresenceMark
+							mark={statusMark(status.status)}
+							label={word}
+						/>{#if myForwards.active.length}<Glyph name="transfer" size={16} />{/if}</span
 					>{/if}
 			</span>
 		{/if}

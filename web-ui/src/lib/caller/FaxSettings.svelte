@@ -1,5 +1,5 @@
 <!--
-  The Fax part of the web caller's Settings: the person's own fax number
+  Settings, Fax: the person's own fax number
   (the number faxes to their box arrive on and theirs go out with), and,
   when mail to fax is on, the address they write to instead, with Copy
   and a new address that ends the old one. Nothing shows without either.
@@ -53,8 +53,7 @@
 </script>
 
 {#if number || mail}
-	<div class="group" id="fax">
-		<h2 class="label">{t('caller.tabs.fax')}</h2>
+	<div>
 		{#if number}
 			<div class="fact">
 				<span class="key">{t('caller.fax.my_number')}</span>
@@ -80,30 +79,21 @@
 {/if}
 
 <style>
-	.group {
-		margin-top: var(--np-space-4);
-	}
-	.label {
-		margin: 0;
-		padding: var(--np-space-4) var(--np-space-1) var(--np-space-2);
-		border-bottom: 1px solid var(--np-line);
-		color: var(--np-ink-2);
-		font-size: var(--np-size-1);
-		font-weight: 500;
-		line-height: var(--np-line-1);
-	}
 	.fact {
-		display: grid;
-		gap: 2px;
-		padding: var(--np-space-3) var(--np-space-1);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--np-space-1) var(--np-space-4);
+		min-height: 60px;
 		border-bottom: 1px solid var(--np-line);
 	}
 	.key {
-		color: var(--np-ink-2);
-		font-size: var(--np-size-1);
+		font-size: 15px;
 	}
 	.value {
-		font-weight: 500;
+		color: var(--np-ink-2);
+		font-size: 15px;
 		font-variant-numeric: tabular-nums;
 	}
 	.address {
@@ -111,7 +101,8 @@
 		user-select: all;
 	}
 	.quiet {
-		margin: var(--np-space-3) var(--np-space-1) 0;
+		max-width: 68ch;
+		margin: var(--np-space-3) 0 0;
 		color: var(--np-ink-2);
 	}
 	.actions {

@@ -2211,6 +2211,7 @@
       "ringing": "正在振铃 {name}…",
       "title": "将某人添加到通话"
     },
+    "back": "返回列表",
     "call": {
       "action_not_sent": "未能完成。无法连接到服务器。",
       "add": "添加人员",
@@ -2242,11 +2243,13 @@
       "mute": "静音",
       "noise": "降噪",
       "on_hold": "保持中 {time}",
+      "open_large": "放大显示通话",
       "reconnecting": "正在重新连接，{seconds} 秒",
       "record": "录音",
       "resume": "恢复",
       "second_call": "第二个通话",
       "shown": "显示号码：{number}",
+      "shrink": "缩小通话",
       "swap": "切换",
       "take_fax": "作为传真接收",
       "transfer": "转接",
@@ -2258,7 +2261,6 @@
       "write": "输入消息"
     },
     "close": "关闭",
-    "close_settings": "关闭设置",
     "day": {
       "at": "{day} {time}",
       "today": "今天",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} 正在响铃。接听后开始呼叫。",
       "show_number": "显示号码",
       "title": "拨号盘",
-      "tones_sent": "已发送的按键音",
-      "tones_to": "按键会向 {name} 发送按键音"
+      "tones_sent": "已发送的按键音"
     },
     "done": "完成",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "已转至语音信箱。"
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "井号",
       "star": "星号"
     },
     "loading": "正在加载",
+    "menu": {
+      "calls": "通话",
+      "people": "人员"
+    },
     "mic": {
       "allowed": "已允许麦克风",
       "ask_again": "再问一次",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "由 {name} 停泊在 {slot}",
       "parked": "已停泊 {name}。",
-      "take": "取回",
-      "waiting": "{name}，等待 {time}"
+      "take": "取回"
+    },
+    "person": {
+      "admin_page": "在管理中打开",
+      "called_you": "对方来电，{time}",
+      "direct": "直拨号码",
+      "fax_failed": "传真未发送",
+      "fax_in": "已收到传真",
+      "fax_out": "已发送传真",
+      "more_numbers": "更多号码",
+      "new": "新建联系人",
+      "save": "保存联系人",
+      "transfer_to": "转接给 {name}",
+      "with": "与 {name} 的往来",
+      "you_called": "您拨打，{time}",
+      "you_called_none": "您拨打，未接听",
+      "you_wrote": "您：{text}"
     },
     "pick": {
       "colleagues": "同事",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "添加到联系人",
-      "back": "返回最近通话",
       "chat_failed": "无法打开聊天。",
-      "empty_text": "你在任何设备上拨打和接听的电话都会显示在这里。",
       "empty_title": "还没有通话",
-      "fact_call": "通话",
-      "fact_length": "时长",
-      "fact_when": "时间",
       "filter": "显示通话",
-      "line_incoming": "来电，{number}",
       "line_incoming_on": "来自{line}的来电",
-      "line_missed": "未接，{number}",
       "line_missed_on": "来自{line}的未接来电",
-      "line_outgoing": "去电，{number}",
       "mark_handled": "标记为已处理",
       "missed_fax": "未接来电，听起来像传真机",
       "no_extension_title": "还没有分机",
-      "none_incoming": "没有来电。",
       "none_missed": "没有未接来电。",
-      "none_outgoing": "没有去电。",
       "none_queues": "没有需要跟进的队列来电。",
       "none_recorded": "没有录音的通话。",
-      "open_dial_pad": "打开拨号盘",
       "queue_waited": "{queue}，等待 {time}",
-      "queues": "队列",
       "recorded": "已录音",
-      "recording": "录音",
       "recording_failed": "此通话的录音无法保存。",
       "recording_pending": "录音仍在准备中。",
       "unseen": "个新的未接来电"
     },
     "search": {
-      "call_number": "呼叫 {number}",
-      "label": "搜索人员、号码和通话",
+      "label": "姓名或号码",
       "nothing": "没有匹配项。",
       "numbers": "号码",
-      "open": "打开",
-      "people": "人员",
-      "providers": "其他系统",
-      "recent": "最近通话",
       "results": "搜索结果"
     },
     "sections": "分区",
     "settings": {
-      "console": "打开控制台",
       "input_level": "输入电平",
       "last_sent": "最近通知 {when}",
       "sound": "声音",
@@ -2557,7 +2556,6 @@
       "title": "测试你的音频"
     },
     "status": {
-      "button": "你的状态：{status}。更改状态",
       "title": "你的状态"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "聊天",
-      "dial": "拨号盘",
       "fax": "传真",
-      "recent": "最近",
       "team": "团队",
       "voicemail": "语音信箱"
     },
     "team": {
-      "back": "返回团队",
-      "choose_favourites": "请在团队中选择",
       "everyone": "所有人",
       "extension": "分机",
-      "favourite": "收藏",
-      "favourites_only": "只显示收藏",
-      "nobody": "团队中没有匹配的人。",
-      "phonebook": "电话簿",
-      "search": "搜索团队"
+      "phonebook": "电话簿"
     },
     "transfer": {
       "done": "{name} 现在与 {target} 通话",
@@ -2592,7 +2582,6 @@
       "sent": "正在将 {name} 转接给 {target}"
     },
     "voicemail": {
-      "back": "返回语音信箱",
       "delete": "删除",
       "delete_ask": "删除…",
       "delete_message": "该留言将从你的语音信箱中移除。",
@@ -2607,9 +2596,7 @@
       "none": "没有留言。",
       "none_heard": "没有已听的留言。",
       "none_new": "没有新留言。",
-      "transcript": "转写文本",
-      "transcript_pending": "正在生成转写文本。",
-      "when_from": "{when}，{number}"
+      "transcript_pending": "正在生成转写文本。"
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "状态未知"
     },
     "contacts": {
-      "actions_for": "{name} 的操作",
       "add": "添加联系人",
       "add_to": "添加到",
       "added": "已添加 {name}。",
       "added_at": "已在 {provider} 添加 {name}。",
       "call_kind": "呼叫：{kind}",
-      "colleagues": "同事",
       "colleagues_failed": "无法加载同事。",
       "company": "公司",
       "delete": "删除",
@@ -14065,7 +14050,6 @@
       "delete_message": "联系人及其号码将从电话簿中移除。",
       "delete_title": "删除 {name}？",
       "deleted": "已删除 {name}。",
-      "edit": "编辑…",
       "edit_title": "编辑联系人",
       "email": "电子邮件",
       "empty_company": "公司电话簿为空。",
@@ -14112,7 +14096,6 @@
       "add": "添加到收藏",
       "added": "{name} 已加入收藏。",
       "call_name": "呼叫 {name}",
-      "empty": "还没有收藏。",
       "failed": "无法保存收藏。",
       "pickup": "代接",
       "pickup_name": "代接 {name} 正在响铃的来电",
@@ -14134,7 +14117,6 @@
       "announce": "来自 {name} 的来电",
       "answer": "接听",
       "decline": "拒接",
-      "holds_current": "接听后，当前通话将被保持。",
       "title": "来电"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "无法更改状态。",
       "changed": "你的状态现在是 {status}。",
       "custom_1": "午餐",
-      "custom_2": "出差",
-      "forwarding": "转接规则"
+      "custom_2": "出差"
     },
     "take_over": "在这里使用电话",
     "title": "电话",

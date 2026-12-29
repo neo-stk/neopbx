@@ -2211,6 +2211,7 @@
       "ringing": "Ringing {name}…",
       "title": "Add a person to the call"
     },
+    "back": "Back to the list",
     "call": {
       "action_not_sent": "That didn't go through. The server cannot be reached.",
       "add": "Add person",
@@ -2242,11 +2243,13 @@
       "mute": "Mute",
       "noise": "Noise suppression",
       "on_hold": "On hold {time}",
+      "open_large": "Show the call large",
       "reconnecting": "Reconnecting, {seconds} s",
       "record": "Record",
       "resume": "Resume",
       "second_call": "Second call",
       "shown": "Shown: {number}",
+      "shrink": "Make the call small",
       "swap": "Swap",
       "take_fax": "Take as fax",
       "transfer": "Transfer",
@@ -2258,7 +2261,6 @@
       "write": "Write a message"
     },
     "close": "Close",
-    "close_settings": "Close settings",
     "day": {
       "at": "{day}, {time}",
       "today": "Today",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} rings. Pick up and the call starts.",
       "show_number": "Number shown",
       "title": "Dial pad",
-      "tones_sent": "Tones sent",
-      "tones_to": "Keys send tones to {name}"
+      "tones_sent": "Tones sent"
     },
     "done": "Done",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Sent to voicemail."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Hash",
       "star": "Star"
     },
     "loading": "Loading",
+    "menu": {
+      "calls": "Calls",
+      "people": "People"
+    },
     "mic": {
       "allowed": "Microphone allowed",
       "ask_again": "Ask again",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parked on {slot} by {name}",
       "parked": "{name} is parked.",
-      "take": "Take back",
-      "waiting": "{name}, waiting {time}"
+      "take": "Take back"
+    },
+    "person": {
+      "admin_page": "Open in Admin",
+      "called_you": "Called you, {time}",
+      "direct": "Direct number",
+      "fax_failed": "Fax not sent",
+      "fax_in": "Fax received",
+      "fax_out": "Fax sent",
+      "more_numbers": "More numbers",
+      "new": "New contact",
+      "save": "Save contact",
+      "transfer_to": "Transfer to {name}",
+      "with": "With {name}",
+      "you_called": "You called, {time}",
+      "you_called_none": "You called, not answered",
+      "you_wrote": "You: {text}"
     },
     "pick": {
       "colleagues": "Colleagues",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Add to contacts",
-      "back": "Back to recent calls",
       "chat_failed": "The chat could not be opened.",
-      "empty_text": "Calls you make and take on any of your devices show up here.",
       "empty_title": "No calls yet",
-      "fact_call": "Call",
-      "fact_length": "Length",
-      "fact_when": "When",
       "filter": "Show calls",
-      "line_incoming": "Incoming, {number}",
       "line_incoming_on": "Incoming on {line}",
-      "line_missed": "Missed, {number}",
       "line_missed_on": "Missed on {line}",
-      "line_outgoing": "Outgoing, {number}",
       "mark_handled": "Mark handled",
       "missed_fax": "Missed call, sounded like a fax machine",
       "no_extension_title": "No extension yet",
-      "none_incoming": "No incoming calls.",
       "none_missed": "No missed calls.",
-      "none_outgoing": "No outgoing calls.",
       "none_queues": "No queue calls to follow up.",
       "none_recorded": "No recorded calls.",
-      "open_dial_pad": "Open the dial pad",
       "queue_waited": "{queue}, waited {time}",
-      "queues": "Queues",
       "recorded": "Recorded",
-      "recording": "Recording",
       "recording_failed": "The recording of this call could not be saved.",
       "recording_pending": "The recording is still being prepared.",
       "unseen": "new missed calls"
     },
     "search": {
-      "call_number": "Call {number}",
-      "label": "Search people, numbers and calls",
+      "label": "Name or number",
       "nothing": "Nothing matches.",
       "numbers": "Numbers",
-      "open": "Open",
-      "people": "People",
-      "providers": "Other systems",
-      "recent": "Recent calls",
       "results": "Search results"
     },
     "sections": "Sections",
     "settings": {
-      "console": "Open the console",
       "input_level": "Input level",
       "last_sent": "Last notification {when}",
       "sound": "Sound",
@@ -2557,7 +2556,6 @@
       "title": "Test your audio"
     },
     "status": {
-      "button": "Your status: {status}. Change status",
       "title": "Your status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Dial pad",
       "fax": "Fax",
-      "recent": "Recent",
       "team": "Team",
       "voicemail": "Voicemail"
     },
     "team": {
-      "back": "Back to the team",
-      "choose_favourites": "Choose them in Team",
       "everyone": "Everyone",
       "extension": "Extension",
-      "favourite": "Favourite",
-      "favourites_only": "Show favourites only",
-      "nobody": "Nobody in the team matches.",
-      "phonebook": "Phonebook",
-      "search": "Search the team"
+      "phonebook": "Phonebook"
     },
     "transfer": {
       "done": "{name} is now with {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Sending {name} to {target}"
     },
     "voicemail": {
-      "back": "Back to voicemail",
       "delete": "Delete",
       "delete_ask": "Delete…",
       "delete_message": "The message is removed from your voicemail box.",
@@ -2607,9 +2596,7 @@
       "none": "No messages.",
       "none_heard": "No heard messages.",
       "none_new": "No new messages.",
-      "transcript": "Transcript",
-      "transcript_pending": "The transcript is being written.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "The transcript is being written."
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "State not known"
     },
     "contacts": {
-      "actions_for": "Actions for {name}",
       "add": "Add contact",
       "add_to": "Add to",
       "added": "{name} was added.",
       "added_at": "{name} was added at {provider}.",
       "call_kind": "Call {kind}",
-      "colleagues": "Colleagues",
       "colleagues_failed": "The colleagues could not be loaded.",
       "company": "Company",
       "delete": "Delete",
@@ -14065,7 +14050,6 @@
       "delete_message": "The contact and its numbers are removed from the phonebook.",
       "delete_title": "Delete {name}?",
       "deleted": "{name} was deleted.",
-      "edit": "Edit…",
       "edit_title": "Edit contact",
       "email": "Email",
       "empty_company": "The company phonebook is empty.",
@@ -14112,7 +14096,6 @@
       "add": "Add to favourites",
       "added": "{name} is now a favourite.",
       "call_name": "Call {name}",
-      "empty": "No favourites yet.",
       "failed": "The favourites could not be saved.",
       "pickup": "Pick up",
       "pickup_name": "Pick up the call ringing at {name}",
@@ -14134,7 +14117,6 @@
       "announce": "Incoming call from {name}",
       "answer": "Answer",
       "decline": "Decline",
-      "holds_current": "Answering puts your current call on hold.",
       "title": "Incoming call"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "The status could not be changed.",
       "changed": "Your status is {status} now.",
       "custom_1": "Lunch",
-      "custom_2": "Business trip",
-      "forwarding": "Forwarding rules"
+      "custom_2": "Business trip"
     },
     "take_over": "Use the phone here",
     "title": "Phone",

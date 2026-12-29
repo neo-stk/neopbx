@@ -119,8 +119,13 @@
 </script>
 
 <section class={['np-fax-detail', side && 'side']} aria-label={name}>
-	<DetailHead title={name} back={t('caller.fax.back')} {side} onclose={() => callerFax.open(null)}
-		onwho={f.remote_number ? () => ui.open(numberParty(f.remote_number, name)) : undefined}>
+	<DetailHead
+		title={name}
+		back={t('caller.fax.back')}
+		{side}
+		onclose={() => callerFax.open(null)}
+		onwho={f.remote_number ? () => ui.open(numberParty(f.remote_number, name)) : undefined}
+	>
 		{#snippet sub()}{subLine}{/snippet}
 	</DetailHead>
 

@@ -25,7 +25,8 @@
 	{#if links}
 		<nav class="words" aria-label={label}>
 			{#each options as o (o.value)}
-				<a class="word" href={o.href} aria-current={o.value === value ? 'page' : undefined}>{@render word(o)}</a
+				<a class="word" href={o.href} aria-current={o.value === value ? 'page' : undefined}
+					>{@render word(o)}</a
 				>
 			{/each}
 		</nav>

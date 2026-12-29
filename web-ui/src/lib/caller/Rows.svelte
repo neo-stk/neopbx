@@ -18,7 +18,11 @@
 </script>
 
 {#if label}<h3 class="np-group-label">{label}</h3>{/if}
-<div class={['np-rows', role === 'radiogroup' && 'choices']} {role} aria-label={role ? (name ?? label) : undefined}>
+<div
+	class={['np-rows', role === 'radiogroup' && 'choices']}
+	{role}
+	aria-label={role ? (name ?? label) : undefined}
+>
 	{@render children()}
 </div>
 

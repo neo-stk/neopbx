@@ -1,6 +1,6 @@
 <!--
   The top of the fax list: Send fax, the search (a field that opens on
-  demand) and what else the list offers (`end`), and the boxes as a filter
+  demand) and what else the list offers (`more`), and the boxes as a filter
   when the person reads more than one.
 -->
 <script lang="ts">
@@ -13,7 +13,7 @@
 	import ListHead from './ListHead.svelte';
 	import SearchField from './SearchField.svelte';
 
-	let { end }: { end?: Snippet } = $props();
+	let { more }: { more?: Snippet } = $props();
 
 	let searching = $state(untrack(() => callerFax.query !== ''));
 	let field = $state<HTMLInputElement | null>(null);
@@ -40,7 +40,7 @@
 				expanded={searching}
 				onclick={() => void toggleSearch()}
 			/>
-			{@render end?.()}
+			{@render more?.()}
 		{/snippet}
 	</ListHead>
 	{#if searching}

@@ -35,9 +35,9 @@ export function placeCount(id: CallerPlace, here: CallerPlace): { count: number;
 				key: 'caller.recent.unseen'
 			};
 		case 'chat':
-			return { count: counts.chats, key: 'caller.menu.unread' };
+			return { count: counts.chats, key: 'caller.fax.unread' };
 		case 'voicemail':
-			return { count: counts.voicemails, key: 'caller.menu.unread' };
+			return { count: counts.voicemails, key: 'caller.fax.unread' };
 		case 'fax':
 			return { count: callerFax.unread, key: 'caller.fax.unread' };
 		default:

@@ -25,7 +25,10 @@
 	onclick={(e) => ui.openSheet('system', e.currentTarget)}
 >
 	{#if dot}<span class="dot" aria-hidden="true"></span>{/if}
-	{#if narrow}<Glyph name="system" />{:else}<span class="name">{label}</span><Glyph name="down" size={18} />{/if}
+	{#if narrow}<Glyph name="system" />{:else}<span class="name">{label}</span><Glyph
+			name="down"
+			size={18}
+		/>{/if}
 </button>
 
 <style>

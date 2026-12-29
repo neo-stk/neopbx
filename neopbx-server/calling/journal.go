@@ -652,6 +652,38 @@ type CallFilter struct {
 	Own Own
 	// OnlyOwn leaves out every call that is not the person's own.
 	OnlyOwn bool
+	// With keeps the voice calls with somebody, by number or extension.
+	With With
+}
+
+// With is somebody a person was in touch with: numbers as the records keep
+// them (E.164 outside, an extension's number inside) and, for a colleague,
+// their extension. The zero With is nobody.
+type With struct {
+	Numbers     []string
+	ExtensionID int64
+}
+
+// None reports whether it names nobody.
+func (w With) None() bool { return len(w.Numbers) == 0 && w.ExtensionID == 0 }
+
+// SQL is the condition that a record's number column, or its extension
+// column (as text when asText), names them.
+func (w With) SQL(number, extension string, asText bool) (string, []any) {
+	cond, args := "1=0", []any{}
+	if len(w.Numbers) > 0 {
+		ph, a := inStringPlaceholders(w.Numbers)
+		cond, args = number+" IN ("+ph+")", append(args, a...)
+	}
+	if w.ExtensionID != 0 {
+		cond += " OR " + extension + " = ?"
+		if asText {
+			args = append(args, idText(w.ExtensionID))
+		} else {
+			args = append(args, w.ExtensionID)
+		}
+	}
+	return "(" + cond + ")", args
 }
 
 const callColumns = `c.id, c.department_id, c.direction, c.from_number, c.from_name, c.from_extension_id, c.from_device_id,
@@ -766,6 +798,15 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 			add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND c.from_number LIKE ? ESCAPE '\') OR c.to_number LIKE ? ESCAPE '\'
 				OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\'))`, like, like, like)
 		}
+	}
+	if !f.With.None() {
+		// A caller who hid their number is nobody's: the record names them, its reader may not
+		from, fa := f.With.SQL("c.from_number", "c.from_extension_id", true)
+		to, ta := f.With.SQL("c.to_number", "c.to_extension_id", true)
+		leg, la := With{Numbers: f.With.Numbers}.SQL("l.outside_number", "", true)
+		add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND `+from+`) OR `+to+`
+			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND `+leg+`))`, append(append(fa, ta...), la...)...)
+		add("NOT " + FaxCallCond)
 	}
 	if qtext := strings.TrimSpace(f.Query); qtext != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(qtext)) + "%"

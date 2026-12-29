@@ -16,14 +16,25 @@
 		count?: string;
 		disabled?: boolean;
 		href?: string;
+		target?: '_blank' | undefined;
 		onclick?: (e: MouseEvent) => void;
 	}
 
-	let { label, glyph, checked, haspopup = false, count = '', disabled = false, href, onclick }: Props = $props();
+	let {
+		label,
+		glyph,
+		checked,
+		haspopup = false,
+		count = '',
+		disabled = false,
+		href,
+		target,
+		onclick
+	}: Props = $props();
 </script>
 
 {#if href}
-	<a class="np-line-row" {href}
+	<a class="np-line-row" {href} {target} rel={target && 'noopener'}
 		><Glyph name={glyph} /><span class="label">{label}</span><Glyph name="next" /></a
 	>
 {:else}
@@ -39,8 +50,7 @@
 		<Glyph name={glyph} /><span class="label">{label}</span>
 		{#if checked === undefined}<span class="tail"
 				>{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
-			>{:else}<span class="switch" aria-hidden="true"
-			></span>{/if}
+			>{:else}<span class="switch" aria-hidden="true"></span>{/if}
 	</button>
 {/if}
 

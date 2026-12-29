@@ -42,7 +42,7 @@
 		class={['tab', inMore && 'in']}
 		aria-haspopup="dialog"
 		onclick={(e) => ui.openSheet('more', e.currentTarget)}
-		><Glyph name="more" /><span>{t('phone.more')}</span>{@render number(more, 'caller.menu.unread')}</button
+		><Glyph name="more" /><span>{t('phone.more')}</span>{@render number(more, 'caller.fax.unread')}</button
 	>
 </nav>
 

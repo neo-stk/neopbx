@@ -985,6 +985,35 @@ func ListMessages(ctx context.Context, q store.Querier, boxID int64, f MessageFi
 	return out, total, rows.Err()
 }
 
+// MessagesWith lists what somebody left in the boxes an account reads
+// itself, its own and the shared ones it is a member of, the newest first.
+func MessagesWith(ctx context.Context, q store.Querier, account int64, with calling.With, limit int) ([]Message, int, error) {
+	if account == 0 || with.None() {
+		return nil, 0, nil
+	}
+	who, args := with.SQL("m.caller_number", "m.caller_extension_id", false)
+	from := ` FROM voicemail_messages m WHERE ` + who + ` AND m.box_id IN (SELECT b.id` + boxFrom + ` WHERE ` + ownBoxSQL + `)`
+	args = append(args, account, account)
+	var total int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*)`+from, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count messages with somebody: %w", err)
+	}
+	rows, err := q.Query(ctx, `SELECT `+messageColumns+from+` ORDER BY m.received_at DESC, m.id DESC LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list messages with somebody: %w", err)
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, m)
+	}
+	return out, total, rows.Err()
+}
+
 // GetMessage reads one message.
 func GetMessage(ctx context.Context, q store.Querier, id int64) (Message, error) {
 	m, err := scanMessage(q.QueryRow(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.id = ?`, id))

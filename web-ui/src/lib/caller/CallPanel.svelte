@@ -121,10 +121,7 @@
 	}
 </script>
 
-<section
-	class={['np-call', only && 'only']}
-	aria-label={t('caller.call.label', { name: call.name })}
->
+<section class={['np-call', only && 'only']} aria-label={t('caller.call.label', { name: call.name })}>
 	{#if onshrink}
 		<button type="button" class="shrink" aria-label={t('caller.call.shrink')} onclick={onshrink}
 			><Glyph name="down" /></button

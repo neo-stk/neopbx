@@ -53,7 +53,12 @@
 		}
 		return out;
 	}
-	const days = $derived(byDay(groupCalls(shown, (at) => dayWord(at)), (g) => g.rows[0]?.at ?? ''));
+	const days = $derived(
+		byDay(
+			groupCalls(shown, (at) => dayWord(at)),
+			(g) => g.rows[0]?.at ?? ''
+		)
+	);
 	const followUpDays = $derived(byDay(followUp, (m) => m.started_at));
 
 	const options = $derived([
@@ -94,9 +99,7 @@
 
 	function title(g: CallGroup, r: HistoryRow): string {
 		const who = r.name || number(r.number);
-		return g.rows.length > 1
-			? t('caller.recent.times', { name: who, count: formatNumber(g.rows.length) })
-			: who;
+		return g.rows.length > 1 ? `${who} (${formatNumber(g.rows.length)})` : who;
 	}
 	/** Under a name the number; without a name how the call came */
 	function detail(r: HistoryRow): string {
@@ -131,7 +134,9 @@
 	/>
 {:else}
 	<ListTabs label={t('caller.recent.filter')} {options} value={filter} onchange={(v) => (filter = v)}>
-		{#snippet end()}<MorePages ids={['phone-calls', 'phone-recordings', 'phone-transcripts', 'phone-queues']} />{/snippet}
+		{#snippet end()}<MorePages
+				ids={['phone-calls', 'phone-recordings', 'phone-transcripts', 'phone-queues']}
+			/>{/snippet}
 	</ListTabs>
 	{#if (!caller.profile && !caller.profileFailed) || recent.state === 'loading'}
 		<ListState state="loading" />
@@ -159,7 +164,9 @@
 							{#if m.number}<Btn variant="lime" glyph="call" onclick={() => void settle(m, true)}
 									>{t('webcaller.history.call_back')}</Btn
 								>{/if}
-							<Btn variant="plain" onclick={() => void settle(m, false)}>{t('caller.recent.mark_handled')}</Btn>
+							<Btn variant="plain" onclick={() => void settle(m, false)}
+								>{t('caller.recent.mark_handled')}</Btn
+							>
 						</div>
 					{/if}
 				{/each}
@@ -171,7 +178,7 @@
 		{#each days as d (d.day)}
 			<Rows label={d.day}>
 				{#each d.items as g (g.key)}
-					{@const r = g.rows[0]!}
+					{@const r = g.rows[0] as HistoryRow}
 					<Row
 						title={title(g, r)}
 						detail={detail(r)}

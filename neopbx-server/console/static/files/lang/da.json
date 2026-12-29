@@ -2211,6 +2211,7 @@
       "ringing": "Ringer hos {name}…",
       "title": "Føj en person til opkaldet"
     },
+    "back": "Tilbage til listen",
     "call": {
       "action_not_sent": "Det gik ikke igennem. Serveren kan ikke nås.",
       "add": "Tilføj person",
@@ -2242,11 +2243,13 @@
       "mute": "Slå lyd fra",
       "noise": "Støjdæmpning",
       "on_hold": "Parkeret {time}",
+      "open_large": "Vis opkaldet stort",
       "reconnecting": "Genopretter forbindelse, {seconds} s",
       "record": "Optag",
       "resume": "Genoptag",
       "second_call": "Andet opkald",
       "shown": "Vises: {number}",
+      "shrink": "Gør opkaldet lille",
       "swap": "Skift",
       "take_fax": "Tag som fax",
       "transfer": "Viderestil",
@@ -2258,7 +2261,6 @@
       "write": "Skriv en besked"
     },
     "close": "Luk",
-    "close_settings": "Luk indstillinger",
     "day": {
       "at": "{day}, {time}",
       "today": "I dag",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} ringer. Tag den, så starter opkaldet.",
       "show_number": "Vist nummer",
       "title": "Taltastatur",
-      "tones_sent": "Sendte toner",
-      "tones_to": "Tasterne sender toner til {name}"
+      "tones_sent": "Sendte toner"
     },
     "done": "Færdig",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "Sendt til telefonsvarer."
     },
     "key": {
-      "ctrl": "Ctrl",
-      "enter": "Enter",
       "hash": "Firkant",
       "star": "Stjerne"
     },
     "loading": "Indlæser",
+    "menu": {
+      "calls": "Opkald",
+      "people": "Personer"
+    },
     "mic": {
       "allowed": "Mikrofon tilladt",
       "ask_again": "Spørg igen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Parkeret på {slot} af {name}",
       "parked": "{name} er parkeret.",
-      "take": "Tag tilbage",
-      "waiting": "{name}, venter {time}"
+      "take": "Tag tilbage"
+    },
+    "person": {
+      "admin_page": "Åbn i Admin",
+      "called_you": "Ringede til dig, {time}",
+      "direct": "Direkte nummer",
+      "fax_failed": "Fax ikke sendt",
+      "fax_in": "Fax modtaget",
+      "fax_out": "Fax sendt",
+      "more_numbers": "Flere numre",
+      "new": "Ny kontakt",
+      "save": "Gem kontakt",
+      "transfer_to": "Omstil til {name}",
+      "with": "Med {name}",
+      "you_called": "Du ringede, {time}",
+      "you_called_none": "Du ringede, ikke besvaret",
+      "you_wrote": "Dig: {text}"
     },
     "pick": {
       "colleagues": "Kolleger",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Tilføj til kontakter",
-      "back": "Tilbage til seneste opkald",
       "chat_failed": "Chatten kunne ikke åbnes.",
-      "empty_text": "Opkald, du foretager og tager på dine enheder, vises her.",
       "empty_title": "Ingen opkald endnu",
-      "fact_call": "Opkald",
-      "fact_length": "Varighed",
-      "fact_when": "Hvornår",
       "filter": "Vis opkald",
-      "line_incoming": "Indgående, {number}",
       "line_incoming_on": "Indgående på {line}",
-      "line_missed": "Ubesvaret, {number}",
       "line_missed_on": "Ubesvaret på {line}",
-      "line_outgoing": "Udgående, {number}",
       "mark_handled": "Markér som håndteret",
       "missed_fax": "Ubesvaret opkald, lød som en fax",
       "no_extension_title": "Intet lokalnummer endnu",
-      "none_incoming": "Ingen indgående opkald.",
       "none_missed": "Ingen ubesvarede opkald.",
-      "none_outgoing": "Ingen udgående opkald.",
       "none_queues": "Ingen køopkald at følge op på.",
       "none_recorded": "Ingen optagede opkald.",
-      "open_dial_pad": "Åbn taltastaturet",
       "queue_waited": "{queue}, ventede {time}",
-      "queues": "Køer",
       "recorded": "Optaget",
-      "recording": "Optagelse",
       "recording_failed": "Optagelsen af dette opkald kunne ikke gemmes.",
       "recording_pending": "Optagelsen er ved at blive klargjort.",
       "unseen": "nye ubesvarede opkald"
     },
     "search": {
-      "call_number": "Ring til {number}",
-      "label": "Søg efter personer, numre og opkald",
+      "label": "Navn eller nummer",
       "nothing": "Intet passer.",
       "numbers": "Numre",
-      "open": "Åbn",
-      "people": "Personer",
-      "providers": "Andre systemer",
-      "recent": "Seneste opkald",
       "results": "Søgeresultater"
     },
     "sections": "Afsnit",
     "settings": {
-      "console": "Åbn konsollen",
       "input_level": "Indgangsniveau",
       "last_sent": "Seneste besked {when}",
       "sound": "Lyd",
@@ -2557,7 +2556,6 @@
       "title": "Test din lyd"
     },
     "status": {
-      "button": "Din status: {status}. Skift status",
       "title": "Din status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Taltastatur",
       "fax": "Fax",
-      "recent": "Seneste",
       "team": "Team",
       "voicemail": "Telefonsvarer"
     },
     "team": {
-      "back": "Tilbage til teamet",
-      "choose_favourites": "Vælg dem under Team",
       "everyone": "Alle",
       "extension": "Lokalnummer",
-      "favourite": "Favorit",
-      "favourites_only": "Vis kun favoritter",
-      "nobody": "Ingen i teamet passer.",
-      "phonebook": "Telefonbog",
-      "search": "Søg i teamet"
+      "phonebook": "Telefonbog"
     },
     "transfer": {
       "done": "{name} er nu hos {target}",
@@ -2592,7 +2582,6 @@
       "sent": "Viderestiller {name} til {target}"
     },
     "voicemail": {
-      "back": "Tilbage til telefonsvareren",
       "delete": "Slet",
       "delete_ask": "Slet…",
       "delete_message": "Beskeden fjernes fra din telefonsvarer.",
@@ -2607,9 +2596,7 @@
       "none": "Ingen beskeder.",
       "none_heard": "Ingen hørte beskeder.",
       "none_new": "Ingen nye beskeder.",
-      "transcript": "Udskrift",
-      "transcript_pending": "Udskriften bliver skrevet.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Udskriften bliver skrevet."
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "Tilstand ukendt"
     },
     "contacts": {
-      "actions_for": "Handlinger for {name}",
       "add": "Tilføj kontakt",
       "add_to": "Føj til",
       "added": "{name} blev tilføjet.",
       "added_at": "{name} blev tilføjet hos {provider}.",
       "call_kind": "Ring til {kind}",
-      "colleagues": "Kolleger",
       "colleagues_failed": "Kollegerne kunne ikke indlæses.",
       "company": "Firma",
       "delete": "Slet",
@@ -14065,7 +14050,6 @@
       "delete_message": "Kontakten og dens numre fjernes fra telefonbogen.",
       "delete_title": "Slet {name}?",
       "deleted": "{name} blev slettet.",
-      "edit": "Rediger…",
       "edit_title": "Rediger kontakt",
       "email": "E-mail",
       "empty_company": "Firmaets telefonbog er tom.",
@@ -14112,7 +14096,6 @@
       "add": "Føj til favoritter",
       "added": "{name} er nu en favorit.",
       "call_name": "Ring til {name}",
-      "empty": "Ingen favoritter endnu.",
       "failed": "Favoritterne kunne ikke gemmes.",
       "pickup": "Overtag",
       "pickup_name": "Overtag opkaldet, der ringer hos {name}",
@@ -14134,7 +14117,6 @@
       "announce": "Indgående opkald fra {name}",
       "answer": "Besvar",
       "decline": "Afvis",
-      "holds_current": "Når du besvarer, parkeres dit nuværende opkald.",
       "title": "Indgående opkald"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "Status kunne ikke ændres.",
       "changed": "Din status er nu {status}.",
       "custom_1": "Frokost",
-      "custom_2": "Forretningsrejse",
-      "forwarding": "Viderestillingsregler"
+      "custom_2": "Forretningsrejse"
     },
     "take_over": "Brug telefonen her",
     "title": "Telefon",

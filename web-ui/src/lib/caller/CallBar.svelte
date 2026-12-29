@@ -76,7 +76,8 @@
 			<strong>{call.name}</strong>
 			<span class="line">
 				{#if words}<span>{words}</span>{/if}
-				{#if talking}<span role="timer" aria-label={t('caller.call.duration')}>{clock(call.seconds ?? 0)}</span
+				{#if talking}<span role="timer" aria-label={t('caller.call.duration')}
+						>{clock(call.seconds ?? 0)}</span
 					>{/if}
 				{#if call.recordingSeconds !== null}<span class="rec"
 						><span class="dot" aria-hidden="true"></span>{t('caller.call.record')}</span

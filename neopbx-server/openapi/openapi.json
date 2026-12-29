@@ -9178,6 +9178,99 @@
         }
       }
     },
+    "/api/me/history": {
+      "get": {
+        "operationId": "listMyHistory",
+        "tags": [
+          "me"
+        ],
+        "summary": "List what happened with somebody",
+        "description": "What happened between the signed-in account and somebody else, newest first: its own calls, the voicemail messages and faxes of the boxes it reads itself, and the chat messages of the conversations it may read. Name the other side by numbers, by a colleague's extension, or both. It shows nothing the account's own lists leave out: a caller who hid their number is not among the calls of that number, and recorded is only true for a recording the account may hear. total counts every event; a page reaches at most 1000 deep in each kind. Needs no permission.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Up to ten numbers of the other side, with commas between them, as people write them or in E.164."
+          },
+          {
+            "name": "extension_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "A colleague's extension."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HistoryEventPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/missed-calls": {
       "get": {
         "operationId": "getMyMissedCalls",
@@ -106124,6 +106217,93 @@
           }
         },
         "description": "The numbers the signed-in person's outside calls may show (#402)."
+      },
+      "HistoryEvent": {
+        "type": "object",
+        "description": "One thing that happened between a person and somebody else.",
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "direction",
+          "failed",
+          "seconds",
+          "pages",
+          "text",
+          "line",
+          "recorded",
+          "conversation_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the call, voicemail message, fax or chat message."
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "voicemail",
+              "fax",
+              "message"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "description": "in: from the other side; out: from the account."
+          },
+          "failed": {
+            "type": "boolean",
+            "description": "Nobody answered the call, or the fax was not sent."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "Talking time of a call, length of a voicemail message."
+          },
+          "pages": {
+            "type": "integer",
+            "description": "Pages of a fax."
+          },
+          "text": {
+            "type": "string",
+            "description": "The start of a chat message, or of a voicemail message's transcript."
+          },
+          "line": {
+            "type": "string",
+            "description": "The line, queue or ring group an incoming call was made to; empty for a call straight to the account's extension."
+          },
+          "recorded": {
+            "type": "boolean",
+            "description": "The call has a recording the account may hear."
+          },
+          "conversation_id": {
+            "type": "string",
+            "description": "The conversation of a chat message."
+          }
+        }
+      },
+      "HistoryEventPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEvent"
+            }
+          }
+        },
+        "unevaluatedProperties": false
       },
       "MissedCallsSummary": {
         "type": "object",

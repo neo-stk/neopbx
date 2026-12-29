@@ -2211,6 +2211,7 @@
       "ringing": "Klingelt bei {name}…",
       "title": "Eine Person zum Anruf hinzufügen"
     },
+    "back": "Zurück zur Liste",
     "call": {
       "action_not_sent": "Das hat nicht geklappt. Der Server ist nicht erreichbar.",
       "add": "Person hinzufügen",
@@ -2242,11 +2243,13 @@
       "mute": "Stumm",
       "noise": "Rauschunterdrückung",
       "on_hold": "Gehalten {time}",
+      "open_large": "Anruf groß zeigen",
       "reconnecting": "Neu verbinden, {seconds} s",
       "record": "Aufnehmen",
       "resume": "Fortsetzen",
       "second_call": "Zweiter Anruf",
       "shown": "Angezeigt: {number}",
+      "shrink": "Anruf klein machen",
       "swap": "Wechseln",
       "take_fax": "Als Fax annehmen",
       "transfer": "Weiterleiten",
@@ -2258,7 +2261,6 @@
       "write": "Nachricht schreiben"
     },
     "close": "Schließen",
-    "close_settings": "Einstellungen schließen",
     "day": {
       "at": "{day}, {time}",
       "today": "Heute",
@@ -2279,8 +2281,7 @@
       "rings_on": "{device} klingelt. Nimm ab, dann startet der Anruf.",
       "show_number": "Angezeigte Nummer",
       "title": "Wähltastatur",
-      "tones_sent": "Gesendete Töne",
-      "tones_to": "Tasten senden Töne an {name}"
+      "tones_sent": "Gesendete Töne"
     },
     "done": "Fertig",
     "door": {
@@ -2450,12 +2451,14 @@
       "sent_voicemail": "An Mailbox geleitet."
     },
     "key": {
-      "ctrl": "Strg",
-      "enter": "Enter",
       "hash": "Raute",
       "star": "Stern"
     },
     "loading": "Wird geladen",
+    "menu": {
+      "calls": "Anrufe",
+      "people": "Personen"
+    },
     "mic": {
       "allowed": "Mikrofon erlaubt",
       "ask_again": "Erneut fragen",
@@ -2483,8 +2486,23 @@
     "park": {
       "on_slot": "Geparkt auf {slot} von {name}",
       "parked": "{name} ist geparkt.",
-      "take": "Zurückholen",
-      "waiting": "{name}, wartet {time}"
+      "take": "Zurückholen"
+    },
+    "person": {
+      "admin_page": "In Admin öffnen",
+      "called_you": "Hat dich angerufen, {time}",
+      "direct": "Durchwahl",
+      "fax_failed": "Fax nicht gesendet",
+      "fax_in": "Fax empfangen",
+      "fax_out": "Fax gesendet",
+      "more_numbers": "Weitere Nummern",
+      "new": "Neuer Kontakt",
+      "save": "Kontakt speichern",
+      "transfer_to": "An {name} verbinden",
+      "with": "Mit {name}",
+      "you_called": "Du hast angerufen, {time}",
+      "you_called_none": "Du hast angerufen, nicht angenommen",
+      "you_wrote": "Du: {text}"
     },
     "pick": {
       "colleagues": "Kollegen",
@@ -2499,50 +2517,31 @@
     },
     "recent": {
       "add_contact": "Zu Kontakten hinzufügen",
-      "back": "Zurück zu den letzten Anrufen",
       "chat_failed": "Der Chat konnte nicht geöffnet werden.",
-      "empty_text": "Anrufe, die du auf einem deiner Geräte tätigst und annimmst, erscheinen hier.",
       "empty_title": "Noch keine Anrufe",
-      "fact_call": "Anruf",
-      "fact_length": "Dauer",
-      "fact_when": "Wann",
       "filter": "Anrufe zeigen",
-      "line_incoming": "Eingehend, {number}",
       "line_incoming_on": "Eingehend über {line}",
-      "line_missed": "Verpasst, {number}",
       "line_missed_on": "Verpasst über {line}",
-      "line_outgoing": "Ausgehend, {number}",
       "mark_handled": "Als erledigt markieren",
       "missed_fax": "Verpasster Anruf, klang wie ein Faxgerät",
       "no_extension_title": "Noch keine Durchwahl",
-      "none_incoming": "Keine eingehenden Anrufe.",
       "none_missed": "Keine verpassten Anrufe.",
-      "none_outgoing": "Keine ausgehenden Anrufe.",
       "none_queues": "Keine Warteschlangenanrufe zum Nachfassen.",
       "none_recorded": "Keine aufgenommenen Anrufe.",
-      "open_dial_pad": "Wähltastatur öffnen",
       "queue_waited": "{queue}, wartete {time}",
-      "queues": "Warteschlangen",
       "recorded": "Aufgenommen",
-      "recording": "Aufnahme",
       "recording_failed": "Die Aufnahme dieses Anrufs konnte nicht gespeichert werden.",
       "recording_pending": "Die Aufnahme wird noch vorbereitet.",
       "unseen": "neue verpasste Anrufe"
     },
     "search": {
-      "call_number": "{number} anrufen",
-      "label": "Personen, Nummern und Anrufe suchen",
+      "label": "Name oder Nummer",
       "nothing": "Nichts passt.",
       "numbers": "Nummern",
-      "open": "Öffnen",
-      "people": "Personen",
-      "providers": "Andere Systeme",
-      "recent": "Letzte Anrufe",
       "results": "Suchergebnisse"
     },
     "sections": "Bereiche",
     "settings": {
-      "console": "Konsole öffnen",
       "input_level": "Eingangspegel",
       "last_sent": "Letzte Benachrichtigung {when}",
       "sound": "Klang",
@@ -2557,7 +2556,6 @@
       "title": "Audio testen"
     },
     "status": {
-      "button": "Dein Status: {status}. Status ändern",
       "title": "Dein Status"
     },
     "system": {
@@ -2569,22 +2567,14 @@
     },
     "tabs": {
       "chat": "Chat",
-      "dial": "Wähltastatur",
       "fax": "Fax",
-      "recent": "Zuletzt",
       "team": "Team",
       "voicemail": "Mailbox"
     },
     "team": {
-      "back": "Zurück zum Team",
-      "choose_favourites": "Wähle sie unter Team aus",
       "everyone": "Alle",
       "extension": "Durchwahl",
-      "favourite": "Favorit",
-      "favourites_only": "Nur Favoriten zeigen",
-      "nobody": "Niemand im Team passt.",
-      "phonebook": "Telefonbuch",
-      "search": "Team durchsuchen"
+      "phonebook": "Telefonbuch"
     },
     "transfer": {
       "done": "{name} ist jetzt mit {target} verbunden",
@@ -2592,7 +2582,6 @@
       "sent": "{name} wird an {target} weitergeleitet"
     },
     "voicemail": {
-      "back": "Zurück zur Mailbox",
       "delete": "Löschen",
       "delete_ask": "Löschen…",
       "delete_message": "Die Nachricht wird aus deiner Mailbox entfernt.",
@@ -2607,9 +2596,7 @@
       "none": "Keine Nachrichten.",
       "none_heard": "Keine gehörten Nachrichten.",
       "none_new": "Keine neuen Nachrichten.",
-      "transcript": "Abschrift",
-      "transcript_pending": "Die Abschrift wird erstellt.",
-      "when_from": "{when}, {number}"
+      "transcript_pending": "Die Abschrift wird erstellt."
     }
   },
   "callflows": {
@@ -14050,13 +14037,11 @@
       "state_unknown": "Zustand unbekannt"
     },
     "contacts": {
-      "actions_for": "Aktionen für {name}",
       "add": "Kontakt hinzufügen",
       "add_to": "Hinzufügen zu",
       "added": "{name} wurde hinzugefügt.",
       "added_at": "{name} wurde bei {provider} hinzugefügt.",
       "call_kind": "{kind} anrufen",
-      "colleagues": "Kollegen",
       "colleagues_failed": "Die Kollegen konnten nicht geladen werden.",
       "company": "Firma",
       "delete": "Löschen",
@@ -14065,7 +14050,6 @@
       "delete_message": "Der Kontakt und seine Nummern werden aus dem Telefonbuch entfernt.",
       "delete_title": "{name} löschen?",
       "deleted": "{name} wurde gelöscht.",
-      "edit": "Bearbeiten…",
       "edit_title": "Kontakt bearbeiten",
       "email": "E-Mail",
       "empty_company": "Das Firmentelefonbuch ist leer.",
@@ -14112,7 +14096,6 @@
       "add": "Zu Favoriten hinzufügen",
       "added": "{name} ist jetzt ein Favorit.",
       "call_name": "{name} anrufen",
-      "empty": "Noch keine Favoriten.",
       "failed": "Die Favoriten konnten nicht gespeichert werden.",
       "pickup": "Heranholen",
       "pickup_name": "Den Anruf bei {name} heranholen",
@@ -14134,7 +14117,6 @@
       "announce": "Eingehender Anruf von {name}",
       "answer": "Annehmen",
       "decline": "Ablehnen",
-      "holds_current": "Beim Annehmen wird dein laufender Anruf gehalten.",
       "title": "Eingehender Anruf"
     },
     "lamp": {
@@ -14240,8 +14222,7 @@
       "change_failed": "Der Status konnte nicht geändert werden.",
       "changed": "Dein Status ist jetzt {status}.",
       "custom_1": "Mittagspause",
-      "custom_2": "Dienstreise",
-      "forwarding": "Weiterleitungsregeln"
+      "custom_2": "Dienstreise"
     },
     "take_over": "Telefon hier nutzen",
     "title": "Telefon",

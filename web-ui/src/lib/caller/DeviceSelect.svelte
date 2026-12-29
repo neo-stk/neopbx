@@ -49,9 +49,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--np-space-3);
-		min-height: 56px;
+		gap: var(--np-space-4);
+		min-height: 60px;
 		border-bottom: 1px solid var(--np-line);
+		font-size: 15px;
 	}
 	.select {
 		position: relative;
@@ -59,28 +60,40 @@
 		align-items: center;
 		min-width: 0;
 	}
+	/* The value reads as text at the end of its row; the whole of it opens the choice */
 	select {
-		max-width: 210px;
+		max-width: min(380px, 52vw);
 		min-height: var(--np-touch);
-		padding: 0 36px 0 var(--np-space-3);
-		border: 1px solid var(--np-line-strong);
-		border-radius: var(--np-radius-s);
+		padding: 0 32px 0 var(--np-space-3);
+		overflow: hidden;
+		border: 0;
+		border-radius: 10px;
 		background: var(--np-bg);
-		color: var(--np-ink);
+		color: var(--np-ink-2);
 		font: inherit;
+		text-align: end;
+		text-align-last: end;
+		text-overflow: ellipsis;
 		appearance: none;
+		cursor: pointer;
 	}
 	:global([dir='rtl']) select {
-		padding: 0 var(--np-space-3) 0 36px;
+		padding: 0 var(--np-space-3) 0 32px;
 	}
 	select:focus-visible {
 		outline: 2px solid var(--np-focus);
-		outline-offset: 1px;
+		outline-offset: -2px;
 	}
 	.select > :global(.np-glyph) {
 		position: absolute;
-		inset-inline-end: 8px;
+		inset-inline-end: 6px;
 		color: var(--np-ink-2);
 		pointer-events: none;
+	}
+	@media (hover: hover) {
+		select:hover {
+			background: var(--np-hover);
+			color: var(--np-ink);
+		}
 	}
 </style>
