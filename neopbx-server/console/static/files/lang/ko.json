@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "확인된 최신 백업은 {date}의 것입니다.",
     "att_standby_sync_none": "확인된 백업이 아직 없습니다.",
     "att_standby_sync_title": "대기 서버가 활성 서버의 백업을 가져올 수 없습니다",
+    "att_takeover_detail": "훅 스크립트가 {date}에 주소를 이 서버로 옮겼습니다. 이 서버는 넘겨받기가 끝날 때까지 스스로 계속하므로 이전 서버를 함께 실행하면 안 됩니다. 주소를 되돌렸다면 \"{rule}\"을(를) 끄세요.",
+    "att_takeover_title": "넘겨받기가 끝나지 않았습니다",
     "att_target_away_backups": "그때까지 서버는 자체 예약 백업을 보관합니다.",
     "att_target_away_detail": "{targets}의 폴더에 서버가 예상하는 사본이 없습니다. 드라이브가 돌아올 때까지 그곳에서 사본을 만들거나 제거하지 않습니다.",
     "att_target_away_title": "백업 대상을 찾을 수 없습니다",

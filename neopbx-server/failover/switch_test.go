@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
 
 func init() {
@@ -264,6 +265,20 @@ func TestAnAutomaticTakeoverRunsItsHookOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	probe("once the folder takes files", 5*time.Minute, 4, 1)
+	// The event of the failure after the hook says what to do
+	list, _, err := eventlog.List(ctx, b.db, eventlog.Filter{Source: eventlog.SourceFailover}, 50, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := 0
+	for _, e := range list {
+		if e.Code == eventlog.CodeFailoverTakeoverFailed && strings.Contains(e.Details["error"], addressMoved) {
+			said++
+		}
+	}
+	if said == 0 {
+		t.Errorf("no event says that the address is here: %v", list)
+	}
 	if restarts.Load() != 1 {
 		t.Errorf("%d restarts, want the takeover's", restarts.Load())
 	}

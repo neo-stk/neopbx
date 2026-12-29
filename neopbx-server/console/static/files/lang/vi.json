@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Bản sao lưu mới nhất đã kiểm tra là từ {date}.",
     "att_standby_sync_none": "Chưa có bản sao lưu nào đã kiểm tra.",
     "att_standby_sync_title": "Máy chủ dự phòng không lấy được bản sao lưu của máy chủ đang hoạt động",
+    "att_takeover_detail": "Tập lệnh hook đã chuyển địa chỉ sang máy chủ này vào {date}. Máy chủ này tự tiếp tục cho đến khi tiếp quản xong, nên máy chủ cũ không được chạy cùng lúc. Nếu bạn đã chuyển địa chỉ về, hãy tắt \"{rule}\".",
+    "att_takeover_title": "Việc tiếp quản chưa xong",
     "att_target_away_backups": "Cho đến lúc đó, máy chủ giữ lại các bản sao lưu theo lịch của chính nó.",
     "att_target_away_detail": "Thư mục của {targets} không chứa các bản sao mà máy chủ mong đợi. Không có bản sao nào được tạo hay gỡ ở đó cho đến khi ổ đĩa trở lại.",
     "att_target_away_title": "Một đích sao lưu không có mặt",

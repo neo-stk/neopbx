@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "La copia de seguridad comprobada más reciente es del {date}.",
     "att_standby_sync_none": "Aún no hay ninguna copia de seguridad comprobada.",
     "att_standby_sync_title": "El servidor de reserva no puede obtener la copia de seguridad del servidor activo",
+    "att_takeover_detail": "El script hook movió la dirección a este servidor el {date}. Este servidor sigue por sí mismo hasta tomar el relevo, así que el servidor antiguo no debe funcionar a la vez. Si devolviste la dirección, desactiva \"{rule}\".",
+    "att_takeover_title": "El relevo no ha terminado",
     "att_target_away_backups": "Hasta entonces, el servidor conserva sus propias copias de seguridad programadas.",
     "att_target_away_detail": "La carpeta de {targets} no contiene las copias que el servidor espera. Allí no se crea ni se quita ninguna copia hasta que vuelva su unidad.",
     "att_target_away_title": "Un destino de copia de seguridad no está",

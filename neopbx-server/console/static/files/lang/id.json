@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Cadangan terbaru yang sudah diperiksa berasal dari {date}.",
     "att_standby_sync_none": "Belum ada cadangan yang sudah diperiksa.",
     "att_standby_sync_title": "Server cadangan tidak bisa mendapatkan cadangan server aktif",
+    "att_takeover_detail": "Skrip hook memindahkan alamat ke server ini pada {date}. Server ini terus berjalan sendiri sampai mengambil alih, jadi server lama tidak boleh berjalan bersamanya. Jika Anda sudah memindahkan alamat kembali, matikan \"{rule}\".",
+    "att_takeover_title": "Pengambilalihan belum selesai",
     "att_target_away_backups": "Sampai saat itu server menyimpan cadangan terjadwalnya sendiri.",
     "att_target_away_detail": "Folder {targets} tidak berisi salinan yang diharapkan server. Tidak ada salinan yang dibuat atau dihapus di sana sampai drive-nya kembali.",
     "att_target_away_title": "Target cadangan tidak tersedia",

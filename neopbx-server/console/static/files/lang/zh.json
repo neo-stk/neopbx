@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "最新的已检查备份来自 {date}。",
     "att_standby_sync_none": "还没有已检查的备份。",
     "att_standby_sync_title": "备用服务器无法获取活动服务器的备份",
+    "att_takeover_detail": "钩子脚本已于 {date} 将地址移到此服务器。此服务器会自动继续，直到接管完成，因此旧服务器不能同时运行。如果你已将地址移回，请关闭“{rule}”。",
+    "att_takeover_title": "接管尚未完成",
     "att_target_away_backups": "在此之前，服务器会保留自己的计划备份。",
     "att_target_away_detail": "{targets} 的文件夹中没有服务器预期的副本。在驱动器恢复之前，不会在那里创建或移除副本。",
     "att_target_away_title": "找不到备份目标",

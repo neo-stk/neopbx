@@ -499,6 +499,13 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_standby_sync_action')
 			};
+		case 'standby_takeover_unfinished':
+			return {
+				title: t('home.att_takeover_title'),
+				detail:
+					`${t('home.att_takeover_detail', { date: formatDateTime(d.since ?? ''), rule: t('system.standby.auto') })} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_standby_sync_action')
+			};
 		case 'malware_check_failing':
 			return {
 				title: t('home.att_malware_check_title'),

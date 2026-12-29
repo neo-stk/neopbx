@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "La sauvegarde vérifiée la plus récente date du {date}.",
     "att_standby_sync_none": "Il n'y a pas encore de sauvegarde vérifiée.",
     "att_standby_sync_title": "Le serveur de secours ne peut pas obtenir la sauvegarde du serveur actif",
+    "att_takeover_detail": "Le script hook a déplacé l'adresse vers ce serveur le {date}. Ce serveur continue tout seul jusqu'à ce qu'il ait pris le relais, l'ancien serveur ne doit donc pas fonctionner en même temps. Si vous avez remis l'adresse en place, désactivez \"{rule}\".",
+    "att_takeover_title": "La prise de relais n'est pas terminée",
     "att_target_away_backups": "Le serveur garde ses propres sauvegardes planifiées jusque-là.",
     "att_target_away_detail": "Le dossier de {targets} ne contient pas les copies que le serveur attend. Aucune copie n'y est créée ni retirée tant que son disque n'est pas revenu.",
     "att_target_away_title": "Une cible de sauvegarde n'est pas là",

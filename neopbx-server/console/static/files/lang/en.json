@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "The newest checked backup is from {date}.",
     "att_standby_sync_none": "There is no checked backup yet.",
     "att_standby_sync_title": "The standby server cannot get the active server's backup",
+    "att_takeover_detail": "The hook script moved the address to this server on {date}. This server goes on by itself until it has taken over, so the old server must not run beside it. If you moved the address back, turn off \"{rule}\".",
+    "att_takeover_title": "The takeover is not finished",
     "att_target_away_backups": "The server keeps its own scheduled backups until then.",
     "att_target_away_detail": "The folder of {targets} does not hold the copies the server expects. No copy is made or removed there until its drive is back.",
     "att_target_away_title": "A backup target is away",

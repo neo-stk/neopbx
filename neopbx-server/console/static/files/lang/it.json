@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "Il backup verificato più recente è del {date}.",
     "att_standby_sync_none": "Non c'è ancora nessun backup verificato.",
     "att_standby_sync_title": "Il server di riserva non riesce a ottenere il backup del server attivo",
+    "att_takeover_detail": "Lo script hook ha spostato l'indirizzo su questo server il {date}. Questo server continua da solo finché non è subentrato, quindi il vecchio server non deve funzionare insieme. Se hai riportato indietro l'indirizzo, disattiva \"{rule}\".",
+    "att_takeover_title": "Il subentro non è terminato",
     "att_target_away_backups": "Fino ad allora il server conserva i propri backup pianificati.",
     "att_target_away_detail": "La cartella di {targets} non contiene le copie che il server si aspetta. Lì non viene creata né rimossa nessuna copia finché l'unità non torna.",
     "att_target_away_title": "Una destinazione di backup manca",

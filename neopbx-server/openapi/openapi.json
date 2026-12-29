@@ -88977,6 +88977,7 @@
               "backup_targets_same_place",
               "backup_target_other_server",
               "standby_sync_failed",
+              "standby_takeover_unfinished",
               "malware_check_failing",
               "voicemail_wrong_pins",
               "phone_identity_changed",

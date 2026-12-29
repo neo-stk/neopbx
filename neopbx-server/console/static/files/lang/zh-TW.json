@@ -5987,6 +5987,8 @@
     "att_standby_sync_from": "最新的已檢查備份來自 {date}。",
     "att_standby_sync_none": "尚無已檢查的備份。",
     "att_standby_sync_title": "備用伺服器無法取得使用中伺服器的備份",
+    "att_takeover_detail": "掛鉤指令碼已於 {date} 將位址移到此伺服器。此伺服器會自動繼續，直到接手完成，因此舊伺服器不可同時執行。如果你已將位址移回，請關閉「{rule}」。",
+    "att_takeover_title": "接手尚未完成",
     "att_target_away_backups": "在此之前，伺服器會保留自己的排程備份。",
     "att_target_away_detail": "{targets} 的資料夾中沒有伺服器預期的副本。在磁碟機恢復之前，不會在那裡建立或移除副本。",
     "att_target_away_title": "找不到備份目標",
