@@ -1362,6 +1362,11 @@
 {/if}
 
 <style>
+	/* A block inside another one: that one's gap is enough */
+	:global(#standby-witness-field) {
+		margin-bottom: 0;
+	}
+
 	.sub-block {
 		display: flex;
 		flex-direction: column;
