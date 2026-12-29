@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -236,7 +238,7 @@ func TestAMoveThatWouldLoseSomethingIsRefused(t *testing.T) {
 		{"sqlite", "a table of somebody else", []string{`CREATE TABLE notes (secret TEXT)`}, "table notes: NeoPBX has no such table"},
 		{"postgres", "a table of somebody else", []string{`CREATE TABLE notes (secret TEXT)`}, "table notes: NeoPBX has no such table"},
 		{"postgres", "a time without end", []string{department("x"), `UPDATE departments SET created_at = 'infinity'`}, "table departments, column created_at: a value is no time"},
-		{"postgres", "a time before the year 1", []string{department("x"), `UPDATE departments SET created_at = '0044-03-15 12:00:00+00 BC'`}, "table departments, column created_at: a value is no time"},
+		{"postgres", "a time before the year 1", []string{department("x"), `UPDATE departments SET created_at = make_timestamptz(-44, 3, 15, 0, 0, 0)`}, "table departments, column created_at: a value is no time"},
 	} {
 		t.Run(c.from+", "+c.what, func(t *testing.T) {
 			t.Parallel()
@@ -385,6 +387,29 @@ func TestTheLastLookAtAMoveSeesEachDifference(t *testing.T) {
 		if err := compare(store.SQLite, want, got); err == nil || !strings.Contains(err.Error(), "table calls: ") {
 			t.Errorf("%v: %v", got, err)
 		}
+	}
+}
+
+// A disk that is full is told as that, whoever finds it.
+func TestAFullDiskIsToldAsThat(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", sqliteuri.File(filepath.Join(t.TempDir(), "small.db"), "_pragma=max_page_count(3)"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, full := db.ExecContext(t.Context(), `CREATE TABLE t (a BLOB); INSERT INTO t VALUES (randomblob(100000))`)
+	for what, err := range map[string]error{
+		"SQLite":     fmt.Errorf("write the table t: %w", full),
+		"a file":     &os.PathError{Op: "write", Path: "moved.sql", Err: syscall.ENOSPC},
+		"PostgreSQL": postgresLoadError(&pgconn.PgError{Code: "53100"}, "rows"),
+	} {
+		if got := noRoom(err); ErrorCode(got) != "backup_no_space" || !errors.Is(got, err) {
+			t.Errorf("%s: %v", what, got)
+		}
+	}
+	if err := errors.New("other"); noRoom(err) != err {
+		t.Error("another error is changed")
 	}
 }
 

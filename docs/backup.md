@@ -529,8 +529,10 @@ NeoPBX's own migrations up to the backup's version, the rows from the backup:
   and the column. Two names that differ only in the case of a letter such as Ä are one: SQLite tells them apart and
   PostgreSQL does not. Rename one on the old server and make a new backup. A table NeoPBX does not know refuses it too.
 
-The `backup.restored` audit entry has `moved_from`. A move takes room for a second copy of the database in `DATA_DIR/restore`,
-and longer than a restore into the same kind: two to three minutes more for 2.6 million rows (540 MB) on a busy machine. A
+The `backup.restored` audit entry has `moved_from`. A move takes room for a second copy of the database in `DATA_DIR/restore`.
+Into PostgreSQL it takes room on that server too, for the rows and the write-ahead log, and already for the check. Look before
+you start where other databases run beside it, as PostgreSQL stops when its log finds no room. A full disk ends the restore and
+leaves everything as it was. A move takes longer than a restore into the same kind: two to three minutes more for 2.6 million rows (540 MB) on a busy machine. A
 standby server takes only backups of its own kind of database, as it has to be ready at once.
 
 ## API and command line

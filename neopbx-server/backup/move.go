@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -347,10 +348,25 @@ func (s *Staged) move(ctx context.Context, env Env, dump *postgresData) error {
 		err = moveToSQLite(ctx, src, dump, s.Manifest.SchemaVersion, filepath.Join(s.Dir, filepath.FromSlash(to.File)))
 	}
 	if err != nil {
-		return err
+		return noRoom(err)
 	}
 	s.db = to
 	return os.Remove(src)
+}
+
+// noRoom makes an error of a full disk, here or on the PostgreSQL server, an
+// ErrNoSpace.
+func noRoom(err error) error {
+	var lite *sqlite.Error
+	var pg *pgconn.PgError
+	switch {
+	case errors.Is(err, ErrNoSpace):
+	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT), errors.As(err, &lite) && lite.Code()&0xff == sqliteFull:
+		return fmt.Errorf("%w: %w", ErrNoSpace, err)
+	case errors.As(err, &pg) && pg.Code == "53100":
+		return fmt.Errorf("%w on the PostgreSQL server: %w", ErrNoSpace, err)
+	}
+	return err
 }
 
 // moveToPostgres writes the SQLite database src as a dump into dst and loads
@@ -767,8 +783,11 @@ func insertRows(ctx context.Context, tx *sql.Tx, file *os.File, block copyBlock,
 	}
 }
 
-// sqliteConstraint is SQLite's SQLITE_CONSTRAINT.
-const sqliteConstraint = 19
+// SQLite's SQLITE_FULL and SQLITE_CONSTRAINT.
+const (
+	sqliteFull       = 13
+	sqliteConstraint = 19
+)
 
 // setSQLiteSequences has the tables that never use a number again go on after
 // the highest one PostgreSQL gave out.

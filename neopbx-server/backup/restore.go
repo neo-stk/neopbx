@@ -485,7 +485,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		for _, pt := range p.Parts {
 			_ = os.RemoveAll(pt.staged())
 		}
-		return nil, err
+		return nil, noRoom(err)
 	}
 	stagePart := func(name, src, target string, companions ...string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {

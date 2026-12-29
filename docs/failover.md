@@ -78,7 +78,7 @@ an hour behind, plus the sync interval. Calls of that last hour are in the activ
 journal only.
 
 **PostgreSQL.** The same works with PostgreSQL: the backup carries a dump. Both servers need the same
-kind of database. For a smaller gap,
+kind of database: a standby has to take over quickly, without a conversion ([backup.md](backup.md#between-sqlite-and-postgresql)). For a smaller gap,
 run PostgreSQL streaming replication outside NeoPBX and point the standby's
 `NEOPBX_DATABASE_URL` at the replica only after promoting it; NeoPBX does not manage the
 replication. The standby's own database is a separate one until it takes over.
