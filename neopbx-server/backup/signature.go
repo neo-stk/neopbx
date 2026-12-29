@@ -39,6 +39,9 @@ func signature(secret string, m *Manifest) string {
 		// One without it is signed as before
 		fmt.Fprintf(mac, "%q\n", m.ServerID)
 	}
+	if !m.OverdueAt.IsZero() {
+		fmt.Fprintf(mac, "%q\n", m.OverdueAt.UTC().Format(time.RFC3339Nano))
+	}
 	return hex.EncodeToString(mac.Sum(nil))
 }
 

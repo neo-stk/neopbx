@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
@@ -106,7 +107,7 @@ func renderFailure(d *kit.Deps, r recipient, op backup.Operation) (pbxmail.Mail,
 	var failed []string
 	for _, u := range op.Uploads {
 		if !u.OK {
-			failed = append(failed, u.TargetName)
+			failed = append(failed, u.TargetName+": "+cleantext.Cut(u.Error, 300))
 		}
 	}
 	c := brandmail.Content{Lang: lang, RTL: lang == "ar",

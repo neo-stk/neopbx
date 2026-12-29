@@ -784,7 +784,7 @@ func (s *Service) RunScheduled(ctx context.Context) {
 		s.finish(ctx, op, err)
 		return
 	}
-	err = s.runBackup(ctx, op, CreateOptions{Kind: KindScheduled, Passphrase: passphrase, LeaveOut: sch.LeaveOut},
+	err = s.runBackup(ctx, op, CreateOptions{Kind: KindScheduled, Passphrase: passphrase, LeaveOut: sch.LeaveOut, OverdueAfter: sch.OverdueAfter()},
 		sch.TargetIDs, sch.KeepCount, sch.KeepDays)
 	s.finish(ctx, op, err)
 }

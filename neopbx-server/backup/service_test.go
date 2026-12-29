@@ -161,7 +161,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 		t.Fatalf("%d backups are kept, want 2", len(list))
 	}
 	for _, b := range list {
-		if b.Manifest.Kind != KindScheduled || !b.Manifest.Encrypted || !b.Manifest.Has(ContentKeys) {
+		if b.Manifest.Kind != KindScheduled || !b.Manifest.Encrypted || !b.Manifest.Has(ContentKeys) || !b.Manifest.OverdueAt.Equal(b.Manifest.CreatedAt.Add(26*time.Hour)) {
 			t.Errorf("backup %+v", b.Manifest)
 		}
 	}

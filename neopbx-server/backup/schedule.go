@@ -95,6 +95,18 @@ func (s Schedule) Reach() time.Duration {
 	return count
 }
 
+// OverdueAfter is how long after a backup the schedule is overdue with the
+// next one: its interval and some time to make it.
+func (s Schedule) OverdueAfter() time.Duration {
+	switch s.Frequency {
+	case Hourly:
+		return 2 * time.Hour
+	case Weekly:
+		return 8 * 24 * time.Hour
+	}
+	return 26 * time.Hour
+}
+
 // Next is the first run of the schedule after t, in loc.
 func (s Schedule) Next(t time.Time, loc *time.Location) time.Time {
 	m := timePattern.FindStringSubmatch(s.Time)

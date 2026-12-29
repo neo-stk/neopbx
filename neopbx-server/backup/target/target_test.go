@@ -382,6 +382,7 @@ type fakeS3 struct {
 	secret  string
 	region  string
 	bad     int
+	parts   *fakeParts
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -411,6 +412,9 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(r.URL.Path, prefix)
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.parts != nil && f.parts.serve(f, w, r, key, body) {
+		return
+	}
 	switch {
 	case r.Method == http.MethodPut:
 		f.objects[key] = body

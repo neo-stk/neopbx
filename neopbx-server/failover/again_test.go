@@ -156,3 +156,51 @@ func TestASyncThatLeavesAFileOutSaysWhetherThereIsABackup(t *testing.T) {
 		t.Errorf("without the file: %v, %q", err, svc.State().SyncError)
 	}
 }
+
+// A standby whose active server sends nothing new says so once the next
+// scheduled backup is overdue. It keeps the one it has, and a new one ends it.
+func TestAStandbySaysThatTheNextBackupIsMissing(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	begun := time.Now().Truncate(time.Second)
+	scheduled := func(at time.Time, every time.Duration) *backup.Info {
+		t.Helper()
+		env := a.env()
+		env.Now = func() time.Time { return at }
+		info, err := backup.Create(ctx, env, backup.CreateOptions{Kind: backup.KindScheduled, Passphrase: passphrase, Dir: shared, OverdueAfter: every})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	first := scheduled(begun, 26*time.Hour)
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:9", shared, &pass, &restarts, nil)
+	now := begun
+	svc.o.Now = func() time.Time { return now }
+	sync := func(what string, after time.Duration, want *backup.Info, late bool) {
+		t.Helper()
+		now = begun.Add(after)
+		err := svc.Sync(ctx)
+		var left *LeftOutError
+		if st := svc.State(); st.BackupID != want.Manifest.ID || (err != nil) != late || late && !errors.As(err, &left) || (st.SyncError != "") != late {
+			t.Errorf("%s: %v, %+v", what, err, st)
+		}
+	}
+	sync("the first one", time.Minute, first, false)
+	sync("while the next one is on its way", 26*time.Hour+30*time.Minute, first, false)
+	sync("once it is missing", 28*time.Hour, first, true)
+	// One made by hand says nothing about the schedule
+	byHand := a.at(begun.Add(28*time.Hour), shared, passphrase)
+	sync("with one made by hand", 29*time.Hour, byHand, true)
+	if got := codes(t, b.db); len(got) != 1 || got[0] != "failover.sync_failed" {
+		t.Errorf("events %v", got)
+	}
+	next := scheduled(begun.Add(30*time.Hour), 26*time.Hour)
+	sync("the next one", 31*time.Hour, next, false)
+	// It is still there after a restart
+	svc = New(ctx, svc.o)
+	sync("days later", 80*time.Hour, next, true)
+}
