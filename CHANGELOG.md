@@ -5,6 +5,122 @@
 
 ---
 
+## [1.4.0-rc.1] — 2026-12-29
+
+This is a release candidate: it is only offered to servers on the pre-release update channel.
+
+NeoPBX 1.4.0-rc.1 keeps emergency calls up in more moments of a restart, brings Discord into call flows, and has a new call flow
+editor. Asterisk stays the build of 1.3.0. If you use Discord, read
+[Upgrading from 1.3.0](https://github.com/neo-stk/neopbx/blob/v1.4.0-rc.1/CHANGELOG.md#upgrading-from-130) first.
+
+### Added
+- Call flows have a step for Discord channels, with ways for nobody there, not reachable, not let in, conversation over and
+  time is up. A call can ring in Discord first and joins once somebody answers (#3277).
+- The Discord bot writes one message per call into the voice channel's own chat and keeps it current. It can notify a role,
+  and people with a role you pick answer, mute, hang up and send the caller on with the buttons under it (#3277).
+- Soft sounds in the Discord channel when a caller joins, leaves or rings, each standard, off or your own (#3277).
+- Say what callers of a Discord channel hear, per channel or per step of a call flow: your own welcome, music, ringing or
+  nothing while they wait, and whether they hear how to mute (#3277).
+- A sidebar in the call flow editor has every step to drag onto the flow. A step can stand anywhere on the map, what follows
+  it comes along, and **Tidy up** puts every step back (#3297).
+- Admin Home names a block that keeps a phone, a person or a remote site out, and lifts it with one click (#3205).
+
+### Changed
+- A call no longer just ends when a Discord channel can't take it. A channel has a destination for when it cannot be reached,
+  nobody is there or the connection breaks, and a time after which a caller alone in the channel goes on (#3277).
+- In the call flow editor the wheel zooms the map. The list numbers the steps and says on one line where a way goes on
+  (#3297).
+- People, Incoming calls, Lines, Devices, Messaging and Calls show their pages as a list at the side, like Settings, instead
+  of a second row of tabs. In a narrow window the list is a select beside the title (#3296).
+- Android app without push: the server checks its connections at the same moment, not one by one, so a resting phone wakes
+  less often (#3235).
+- What parking, conference rooms, hot desking and Discord channels say follows the language the caller chose in a menu or a
+  call flow.
+- Desktop app: the switch for fax notifications is always under **Settings**, **Fax**, also for people who may not send faxes
+  (#3294).
+- A phone, the web caller or an app with a valid sign-in reaches emergency numbers from a blocked address, whoever or
+  whatever blocked it. Everything else from there stays refused. It starts once this version's Asterisk runs (#3205).
+- Logging a colleague in at a shared phone from the console or the API needs the right to change devices in the
+  colleague's department too. The PIN at the phone works as before.
+- API tokens with chosen permissions reach the fax boxes of the person who made them only with **See faxes of others**,
+  **Send faxes** or **Change fax boxes**, and the personal phonebook only with **See the phonebook** or **Change the
+  phonebook**. Tokens with all your permissions work as before.
+- API tokens that may not send faxes get the fax address without its secret.
+- Sending a phone through the redirect service asks for your password, and so does changing the MAC address of a phone
+  that is at the service.
+- Turning a file into a fax has a time limit that grows with the number of pages you allow. A picture has a minute.
+- With several companies on one server, `*4`, pickup and the supervisor codes treat a number of another company like one
+  that doesn't exist.
+
+### Fixed
+- An emergency call that rings while the server starts is no longer ended when Asterisk is slow to answer (#3230).
+- An emergency call goes back to a line the server had just left when it stopped, and goes on with the next line when
+  Asterisk hangs a line up late, after its answer (#3246).
+- The same holds when the server restarts between that hang-up and its end, a caller who waits after a restart is
+  connected as soon as Asterisk can tell their line, and a recording ends with its line (#3321).
+- Phone and desktop app: an emergency call goes out 5 seconds after you dial it at the latest, also when the phone has
+  just changed its network. It could take over half a minute (#3327).
+- A restore whose rollback was interrupted twice no longer deletes recordings, voicemail, certificates and custom
+  Asterisk files, and one reported as failed no longer runs at the next restart (#3325).
+- A standby server pointed at another server or backup target needs a checked backup from there before it takes over. It
+  took over with the old server's data (#3325).
+- **Delete all matching** in the recordings deletes exactly the ones the question counted, and says how many are gone
+  when the connection drops (#3330).
+- Changing the backup time no longer turns the automatic backups off when somebody else turned them on meanwhile, and
+  deleting a shared mailbox asks again when a message came in (#3330).
+- Phone and desktop app: a key pressed while the call is muted reaches the other side, for example in a voice menu or for a
+  conference PIN. The keypad showed it, but it was lost (#3298).
+- Phone and desktop app: a call no longer ends about 30 seconds after the phone left Wi-Fi and came back (#3314).
+- Phone and desktop app: a call comes back faster when the network changes twice in a row, and no longer ends when that
+  happens within a moment (#3327, #3335).
+- Phone and desktop app: a call you put on hold while it reconnects has hold music for the other side, not silence, and
+  Mute off works after muting twice while the call changes (#3327).
+- Phone and desktop app: keypad entries arrive in the order you pressed them, and the app says when one may not have
+  arrived (#3327).
+- Phone and desktop app: a new fax without a connection says so and offers to try again, and the list no longer shows
+  the faxes of the phone system you switched away from (#3327).
+- Fax: **To** in a new fax finds every contact by name, the fax numbers first, and says when nobody matches (#3332).
+- Mail to fax: failed tries no longer count for another mail after the mailbox is changed, and the notice about a mail
+  that was set aside says how to try it again (#3333, #3337).
+- Voicemail with several companies: the code to leave a message reaches a new mailbox as soon as it is there (#3333).
+- The setup page says where the setup code is for every kind of install (#3323).
+- Installed without Docker: time zones work on a system without the `tzdata` package (#3317).
+- Known limit of the phone and desktop apps: if you're muted while your network changes during a call, for example
+  from Wi-Fi to mobile data, the other side may not hear you after you take Mute off. Put the call on hold and resume
+  it, then they hear you again (#3314).
+- Phone and desktop app: a call that starts muted keeps the microphone closed until you take Mute off. Android showed it as
+  in use (#3291).
+- Android app: it finds its updates on an x86 device that runs the ARM app too, such as many Chromebooks. If a version has no
+  package for the device, Settings says so (#3295).
+- Android app: it no longer crashes when it opens signed out while the screen is off (#3282).
+- Faxes by mail wait up to an hour when the server is busy with other files. If it is still busy then, the sender gets
+  an answer.
+- A backup target you switch off gets no more recordings, and Admin home says so until you switch it on again or choose
+  another one. If you move recordings to the target instead of copying them, they stay on the server for that time.
+- Desktop app: Fax no longer jumps into the settings menu after it opens, and stands in the sidebar from the start (#3294).
+
+### Upgrading from 1.3.0
+- **Discord:** a bot added before this version cannot write messages yet. Copy its invitation link under **Settings**,
+  **Integrations and API**, **Discord**, open it again and add the bot to the same server. Until then calls work without a
+  message. The upgrade notes say what else to set.
+- **Discord channels you have** stay as they are: silent, without messages, and calls end as before until you set something
+  else.
+- **Android app on a Chromebook or another x86 device:** 1.3.0 finds no update there. Install this version by hand once.
+- **Blocked addresses:** phones with a valid sign-in reach emergency numbers from there once this version runs. The upgrade
+  notes say what else changes.
+- **Recordings archive:** it stops when the backup target it copies to is switched off. Up to 1.3.0 it went on. Look at
+  **Settings**, **Recording** and choose a target that is on.
+- **Roles of your own:** whoever logs colleagues of another department in at shared phones needs the right to change
+  devices in that department.
+- **Limited API tokens:** a token that reads faxes or personal contacts needs one of the permissions above. A person
+  whose role has none of the fax permissions uses a token with all their permissions for faxes.
+- **Fax addresses:** if you gave somebody a read-only or limited API token, make a new secret for your fax address, in
+  the web caller under **Settings**, **Fax**, or with `neopbx fax mail-new-secret`. The old address stops working then.
+- **nginx in front:** a very large file may take longer than nginx's default of 60 seconds. When it gives up, the fax
+  isn't sent. Raise `proxy_read_timeout` if you send such files.
+
+---
+
 ## [1.3.0] — 2026-12-27
 
 NeoPBX 1.3.0 has a new build of Asterisk, and some people see less than before, so read
