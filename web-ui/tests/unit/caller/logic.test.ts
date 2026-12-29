@@ -794,6 +794,11 @@ describe('who a call is with', () => {
 		expect(c.remote).toMatchObject({ number: '201', name: 'Jonas Weber' });
 	});
 
+	test('a call picked up from a colleague is named by who called, not by the code that took it', () => {
+		const c = withFarParty(sip('*20*300'), [own({})], 'web2', '200');
+		expect(c.remote).toMatchObject({ number: '201', name: 'Jonas Weber' });
+	});
+
 	test('a move that rings here is named by the far party too, before it is answered', () => {
 		const ringing = own({
 			device_id: 'web1',

@@ -42,7 +42,7 @@
 	const tip = (id: string, key: string) =>
 		features.tips ? { id: `np-bar-tip-${call.id}-${id}`, key } : null;
 	const anchor = (e: MouseEvent) => e.currentTarget as HTMLElement;
-	/** The number, then what the call does now when it does not simply talk */
+	/** What the call does now when it does not simply talk */
 	const words = $derived(
 		joinParts(
 			[
@@ -52,9 +52,7 @@
 								box: call.fax.box
 							})
 						: t(call.fax.direction === 'in' ? 'caller.fax.received' : 'caller.fax.sent')
-					: phone
-						? ''
-						: call.meta,
+					: '',
 				call.movedTo ? t('caller.move.now_on', { device: call.movedTo }) : '',
 				reconnecting
 					? t('caller.call.reconnecting', { seconds: formatNumber(call.reconnectingSeconds ?? 0) })
@@ -75,6 +73,7 @@
 		<span class="copy">
 			<strong>{call.name}</strong>
 			<span class="line">
+				{#if !call.fax && !phone && call.meta}<bdi dir="auto">{call.meta}</bdi>{/if}
 				{#if words}<span>{words}</span>{/if}
 				{#if talking}<span role="timer" aria-label={t('caller.call.duration')}
 						>{clock(call.seconds ?? 0)}</span
@@ -182,6 +181,7 @@
 		font: 600 20px/24px var(--np-font-display);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.phone strong {

@@ -59,6 +59,7 @@
 		font: 600 30px/36px var(--np-font-display);
 		letter-spacing: -0.01em;
 		overflow-wrap: anywhere;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.who {

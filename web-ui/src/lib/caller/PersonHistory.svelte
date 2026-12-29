@@ -241,6 +241,7 @@
 		font-size: 15px;
 		font-weight: 600;
 		line-height: 20px;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	ul {
@@ -277,6 +278,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	time {

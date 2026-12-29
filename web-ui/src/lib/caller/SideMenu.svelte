@@ -182,6 +182,7 @@
 		font-weight: 500;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.status {

@@ -106,6 +106,7 @@
 		margin: var(--np-space-2) 0 0;
 		font-size: 15px;
 		line-height: 22px;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 		white-space: pre-line;
 	}

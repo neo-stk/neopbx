@@ -746,6 +746,7 @@
 		letter-spacing: inherit;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		unicode-bidi: plaintext;
 		cursor: pointer;
 	}
 	.who:focus-visible {
@@ -770,6 +771,7 @@
 		letter-spacing: -0.02em;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.sub {
@@ -904,6 +906,7 @@
 		line-height: var(--np-line-2);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.body.deleted {

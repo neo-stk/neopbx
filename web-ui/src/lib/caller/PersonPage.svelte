@@ -413,6 +413,7 @@
 		font: 600 30px/36px var(--np-font-display);
 		letter-spacing: -0.01em;
 		overflow-wrap: anywhere;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.sub {
@@ -421,6 +422,8 @@
 		font-size: var(--np-size-3);
 		font-variant-numeric: var(--np-numbers);
 		line-height: var(--np-line-3);
+		unicode-bidi: plaintext;
+		text-align: var(--np-start);
 	}
 	.actions {
 		display: flex;
@@ -475,6 +478,7 @@
 		margin-inline-start: auto;
 		overflow-wrap: anywhere;
 		font-variant-numeric: var(--np-numbers);
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.provider {

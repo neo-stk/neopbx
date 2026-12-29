@@ -110,6 +110,7 @@
 		font-size: 17px;
 		font-weight: 600;
 		line-height: var(--np-line-3);
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.copy > span {

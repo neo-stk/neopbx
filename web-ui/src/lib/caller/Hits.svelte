@@ -140,6 +140,7 @@
 		line-height: var(--np-line-3);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.copy > span {

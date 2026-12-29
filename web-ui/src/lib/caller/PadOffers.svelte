@@ -66,25 +66,27 @@
 </script>
 
 {#if !ui.number}
-	{#if offer}
-		<button type="button" class="match clip" onclick={() => call(offer)}>
-			<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="paste" size={18} />
-			<span class="m-name">{formatPhone(offer)}</span>
-			<span class="m-number">{t('mobile.dial.smart_paste_label')}</span>
-		</button>
-	{/if}
-	{#if redial}
-		<button type="button" class="match redial" onclick={() => call(redial.callback)}>
-			<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="redial" size={18} />
-			<span class="m-name">{redial.name || formatPhone(redial.callback)}</span>
-			<span class="m-number">{redial.name ? formatPhone(redial.callback) : ''}</span>
-		</button>
-	{/if}
-	{#if pasteWord && !offer}
-		<button type="button" class="match paste" onclick={() => void pasteNow()}
-			><Glyph name="paste" size={18} /><span class="m-name">{t('mobile.dial.paste')}</span></button
-		>
-	{/if}
+	<div class="offers">
+		{#if offer}
+			<button type="button" class="match clip" onclick={() => call(offer)}>
+				<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="paste" size={18} />
+				<span class="m-name">{formatPhone(offer)}</span>
+				<span class="m-number">{t('mobile.dial.smart_paste_label')}</span>
+			</button>
+		{/if}
+		{#if redial}
+			<button type="button" class="match redial" onclick={() => call(redial.callback)}>
+				<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="redial" size={18} />
+				<span class="m-name">{redial.name || formatPhone(redial.callback)}</span>
+				<span class="m-number">{redial.name ? formatPhone(redial.callback) : ''}</span>
+			</button>
+		{/if}
+		{#if pasteWord && !offer}
+			<button type="button" class="match paste" onclick={() => void pasteNow()}
+				><Glyph name="paste" size={18} /><span class="m-name">{t('mobile.dial.paste')}</span></button
+			>
+		{/if}
+	</div>
 {/if}
 
 <style>
@@ -113,6 +115,7 @@
 		line-height: var(--np-line-3);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	.m-number {
@@ -123,6 +126,24 @@
 	.match:focus-visible {
 		outline: 2px solid var(--np-focus);
 		outline-offset: -2px;
+	}
+	/* A short phone has one line for them */
+	@media (max-width: 719px) and (max-height: 740px) {
+		.offers {
+			display: flex;
+		}
+		.match {
+			flex: 1 1 0;
+			grid-template-columns: 18px minmax(0, 1fr);
+			min-width: 0;
+		}
+		.paste {
+			flex: none;
+			width: auto;
+		}
+		.m-number {
+			display: none;
+		}
 	}
 	@media (hover: hover) {
 		.match:hover {

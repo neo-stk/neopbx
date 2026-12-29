@@ -87,6 +87,7 @@
 		font-weight: 500;
 		line-height: var(--np-line-3);
 		text-overflow: ellipsis;
+		text-align: var(--np-start);
 		unicode-bidi: plaintext;
 	}
 	[aria-checked='true'] strong {

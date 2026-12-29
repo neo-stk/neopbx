@@ -186,6 +186,8 @@
  * that still uses one of them looks like the rest of the caller.
  */
 .np-app {
+	/* A line that takes its own direction (a Latin name in an Arabic page) still starts at the page's side */
+	--np-start: left;
 	--bg: var(--np-bg);
 	--bg-subtle: var(--np-fill);
 	--bg-float: var(--np-raised);
@@ -214,4 +216,8 @@
 	font-size: var(--np-size-2);
 	line-height: var(--np-line-2);
 	font-variant-numeric: var(--np-numbers);
+}
+
+[dir='rtl'] .np-app {
+	--np-start: right;
 }
