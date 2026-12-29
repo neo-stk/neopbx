@@ -776,10 +776,10 @@ void main() {
         final h = _TestHarness(clock: () => DateTime.utc(2026, 12, 29));
         unawaited(h.engine.start());
         async.flushMicrotasks();
-        final answers = <int?>[];
-        final sub = h.engine.sipSteps
-            .where((s) => s.step == SipStep.inviteAnswered)
-            .listen((s) => answers.add(s.status));
+        final answers = <String>[];
+        final sub = h.engine.deliveries
+            .where((d) => d.what == SipDelivery.inviteAnswered)
+            .listen((d) => answers.add(d.callId));
 
         h.server.dropOutgoingInvites = true;
         unawaited(h.engine.dial('112', microphoneOptional: true));
@@ -790,7 +790,7 @@ void main() {
           ..sendEarlyMedia183 = true;
         unawaited(h.engine.dial('112', microphoneOptional: true));
         async.elapse(const Duration(seconds: 5));
-        expect(answers, [100]);
+        expect(answers, [h.engine.state.calls.last.id]);
 
         unawaited(sub.cancel());
         unawaited(h.dispose());
@@ -1912,7 +1912,10 @@ void main() {
 
     List<SipDelivery> deliveriesOf(_TestHarness h) {
       final seen = <SipDelivery>[];
-      h.engine.deliveries.listen((d) => seen.add(d.what));
+      h.engine.deliveries
+        // That a call went out is every call's
+        .where((d) => d.what != SipDelivery.inviteAnswered)
+        .listen((d) => seen.add(d.what));
       return seen;
     }
 
