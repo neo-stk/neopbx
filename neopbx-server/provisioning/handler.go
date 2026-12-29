@@ -427,7 +427,17 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 			mark = ""
 		}
 	}
-	p, err := s.Profile(ctx, set, ph)
+	// The firmware rule goes by what the phone runs now, not at its last fetch
+	asking := ph
+	if o.firmware != "" {
+		now := LastFetch{Firmware: o.firmware}
+		if ph.LastFetch != nil {
+			now = *ph.LastFetch
+			now.Firmware = o.firmware
+		}
+		asking.LastFetch = &now
+	}
+	p, err := s.Profile(ctx, set, asking)
 	if err != nil {
 		logging.Logf("provisioning", "WARN: %s asked for %s, which cannot be written: %v", ph, spec.Name, err)
 		return notReady()
@@ -572,7 +582,7 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	if fw := ph.Settings.Firmware; fw != nil {
 		pushed = fw.Version
 	}
-	base.identityChanged = identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
+	base.identityChanged = ph.replaced() || identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
 	switch {
 	case base.cert == CertInvalid:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertInvalid, true

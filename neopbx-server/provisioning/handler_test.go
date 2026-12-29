@@ -362,6 +362,92 @@ func TestTheFirmwareRule(t *testing.T) {
 	}
 }
 
+// The rule goes by the version a request names: a Snom that replaces one on the
+// wanted version, or went back to an older one itself, is told of the image
+// with its first file.
+func TestAnOlderPhoneGetsTheFirmwareAtOnce(t *testing.T) {
+	e := newTestEnv(t)
+	ph := e.phone("000413aabb01", "snom-d385", "17")
+	ph.Settings.Firmware = &FirmwareSet{URL: "https://pbx.example.com/fw/d385.bin", Version: "10.1.159.12"}
+	if err := e.store.UpdatePhone(t.Context(), ph); err != nil {
+		t.Fatal(err)
+	}
+	asks := func(ph Phone, ua string) bool {
+		t.Helper()
+		m := e.svc.Catalog.Model(ph.Model)
+		got := e.get(e.own(ph, e.svc.Drivers[m.VendorID].Files(m, ph.MAC)[0].Name, ua))
+		if got.status != 200 {
+			t.Fatalf("status %d: %+v", got.status, e.lastFetch())
+		}
+		return strings.Contains(got.body, "d385.bin")
+	}
+	older := strings.Replace(snomUAStr, "10.1.159.12", "10.1.141.13", 1)
+	if asks(ph, snomUAStr) {
+		t.Error("a phone on the version gets the image")
+	}
+	if !asks(e.reload(ph.ID), older) {
+		t.Error("the same phone on an older version gets no image")
+	}
+	if asks(e.reload(ph.ID), snomUAStr) {
+		t.Error("a phone that just updated gets the image again")
+	}
+	ph = e.reload(ph.ID)
+	ph.MAC = "000413aabb02"
+	if err := e.store.UpdatePhone(t.Context(), ph); err != nil {
+		t.Fatal(err)
+	}
+	if ph = e.reload(ph.ID); ph.LastFetch != nil {
+		t.Errorf("a phone with another MAC address has fetched already: %+v", ph.LastFetch)
+	}
+	if !asks(ph, strings.Replace(older, "000413AABB01", "000413AABB02", 1)) {
+		t.Error("the replacement gets no image")
+	}
+}
+
+// The addresses the old phone fetched from do not vouch for the one that took
+// its place: it needs a window a person opened, once, and is not counted
+// against its office's address until then.
+func TestAReplacedPhoneNeedsAWindow(t *testing.T) {
+	e := newTestEnv(t)
+	ph := e.phone("000413aabb01", "snom-d385", "17")
+	m := e.svc.Catalog.Model(ph.Model)
+	get := func(mac string) (int, Fetch) {
+		t.Helper()
+		ph := e.reload(ph.ID)
+		got := e.get(e.own(ph, e.svc.Drivers[m.VendorID].Files(m, ph.MAC)[0].Name, strings.Replace(snomUAStr, "000413AABB01", mac, 1)))
+		return got.status, e.lastFetch()
+	}
+	if status, f := get("000413AABB01"); status != 200 {
+		t.Fatalf("the first phone: %d %+v", status, f)
+	}
+	e.clock.Add(48 * time.Hour)
+	if status, f := get("000413AABB01"); status != 200 {
+		t.Fatalf("the first phone from its known address: %d %+v", status, f)
+	}
+	next := e.reload(ph.ID)
+	next.MAC = "000413aabb02"
+	if err := e.store.UpdatePhone(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	for range 30 {
+		if status, f := get("000413AABB02"); status != 404 || f.Reason != ReasonIdentity {
+			t.Fatalf("the replacement without a window: %d %+v", status, f)
+		}
+		e.clock.Add(time.Minute)
+	}
+	next = e.reload(ph.ID)
+	e.svc.OpenWindow(e.set, &next)
+	if err := e.store.UpdatePhone(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	for _, wait := range []time.Duration{0, 48 * time.Hour} {
+		e.clock.Add(wait)
+		if status, f := get("000413AABB02"); status != 200 {
+			t.Fatalf("the replacement after %s: %d %+v", wait, status, f)
+		}
+	}
+}
+
 // testCA is a certificate authority standing in for a vendor's.
 type testCA struct {
 	cert *x509.Certificate

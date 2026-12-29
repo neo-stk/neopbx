@@ -29,7 +29,7 @@ type Store interface {
 	// have a device.
 	CreatePhone(ctx context.Context, p Phone) (Phone, error)
 	// UpdatePhone replaces a phone, with the same errors as CreatePhone
-	// and ErrNotFound.
+	// and ErrNotFound. One with another MAC address has no last fetch.
 	UpdatePhone(ctx context.Context, p Phone) error
 	// DeletePhone removes a phone, ErrNotFound for none.
 	DeletePhone(ctx context.Context, id string) error
@@ -186,6 +186,11 @@ func (p Phone) Devices() []string {
 	}
 	return out
 }
+
+// replaced reports whether the phone took the place of one that fetched from
+// the known addresses (UpdatePhone with another MAC address) and has not
+// fetched yet itself: they say nothing about it.
+func (p Phone) replaced() bool { return p.LastFetch == nil && len(p.KnownAddresses) > 0 }
 
 // LastFetch is what the phone said when it last got a file.
 type LastFetch struct {
@@ -536,6 +541,10 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	}
 	if !p.UpdatedAt.After(cur.UpdatedAt) {
 		p.UpdatedAt = cur.UpdatedAt.Add(time.Millisecond)
+	}
+	if p.MAC != cur.MAC {
+		// Another phone, which has fetched nothing yet
+		p.LastFetch, p.WaitingSince = nil, time.Time{}
 	}
 	s.phones[p.ID] = clonePhone(p)
 	return nil

@@ -402,7 +402,8 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 
 // UpdatePhone implements provisioning.Store. It writes every column an
 // admin changes and leaves the last fetch alone, which only
-// RecordPhoneFetch writes.
+// RecordPhoneFetch writes. Another MAC address is another phone, which has
+// fetched nothing yet.
 func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
 	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.ChangePhoneInTx(ctx, tx, p, false) })
 }
@@ -423,7 +424,8 @@ func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone,
 	// FOR UPDATE holds the row on PostgreSQL until the write, so two
 	// writes on the same copy cannot both pass; SQLite has one writer
 	var current httpx.Time
-	err := tx.QueryRow(ctx, `SELECT updated_at FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current)
+	var mac string
+	err := tx.QueryRow(ctx, `SELECT updated_at, mac FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current, &mac)
 	if isNoRows(err) {
 		if !p.Version.IsZero() {
 			return prov.ErrPhoneChanged
@@ -450,6 +452,13 @@ func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone,
 		v.redirect, v.ipui, v.updated, id)
 	if err != nil {
 		return err
+	}
+	if v.mac != mac {
+		if _, err := tx.Exec(ctx, `UPDATE phones SET last_fetch_at = NULL, last_fetch_address = '', last_fetch_user_agent = '', last_fetch_firmware = '',
+			last_fetch_ipuis = '', last_fetch_authorities = '', last_fetch_hosts = '', last_fetch_config = '', config_waiting_since = NULL,
+			served_endpoint = '' WHERE id = ?`, id); err != nil {
+			return err
+		}
 	}
 	return writeHandsets(ctx, tx, id, v)
 }
