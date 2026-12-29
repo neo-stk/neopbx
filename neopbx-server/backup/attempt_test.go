@@ -87,7 +87,7 @@ func prepared(t *testing.T, in *install, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Prepare(ctx, in.env, s, ""); err != nil {
+	if _, err := Prepare(ctx, in.env, s, "", Request{}); err != nil {
 		t.Fatal(err)
 	}
 	in.close()
@@ -208,4 +208,86 @@ func TestTheSecretARestoreReplacesOpensTheSafetyBackup(t *testing.T) {
 	if b.read("data/secret") != secretB || b.config("timezone") != "Europe/Berlin" {
 		t.Errorf("after the safety backup: secret back %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
 	}
+}
+
+// A restore whose plan cannot be written is reported as failed, and no later
+// start runs it. One that is written says from the start who asked for it.
+func TestARestoreReportedAsFailedNeverRuns(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	in.setConfig("timezone", "Europe/Berlin")
+	info, err := Create(t.Context(), in.env, CreateOptions{Kind: KindManual})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newService(t, in, clock.NewManual(time.Now()), &notes{})
+	in.setConfig("timezone", "UTC")
+	restore := func(room int) error {
+		failpoint = func(step string) error {
+			if step == "write prepared plan" {
+				if room--; room < 0 {
+					return errors.New("disk full")
+				}
+			}
+			return nil
+		}
+		defer func() { failpoint = nil }()
+		op := &Operation{actor: auditlog.Actor{Name: "olivia", ID: 7}, TargetName: "offsite", Unsigned: true}
+		return s.runRestore(t.Context(), op, info, RestoreRequest{})
+	}
+	for room := range 2 {
+		err := restore(room)
+		p, readErr := Pending(in.cfg().DataDir)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if err != nil {
+			if p != nil {
+				t.Errorf("room for %d writes: the restore failed (%v) and its plan waits for the next start: %+v", room, err, p)
+			}
+			if left := leftovers(t, in.dir); len(left) > 0 {
+				t.Errorf("room for %d writes: copies left: %v", room, left)
+			}
+			continue
+		}
+		if p == nil || p.RequestedBy != "olivia" || p.RequestedByID != 7 || p.FromTarget != "offsite" || !p.Unsigned {
+			t.Errorf("room for %d writes: the plan does not say who asked: %+v", room, p)
+		}
+	}
+	if p, _ := Pending(in.cfg().DataDir); p == nil {
+		t.Error("one write is not enough for a restore")
+	}
+}
+
+// Release 1.3.0 wrote the plan first and who asked for it second. A plan with
+// both runs; one without the second belongs to a restore that was reported as
+// failed, and the start with this version drops it.
+func TestAPlanOfRelease130RunsOnlyWithItsRequest(t *testing.T) {
+	eachDialect(t, func(t *testing.T, dialect string) {
+		path := backupWithCustomFiles(t, dialect)
+		b := newInstall(t, dialect)
+		b.setConfig("timezone", "UTC")
+		start := func(by string) (*Result, error) {
+			prepared(t, b, path)
+			p, err := Pending(b.cfg().DataDir)
+			if err != nil || p == nil {
+				t.Fatal(p, err)
+			}
+			p.Revision, p.RequestedBy = 0, by
+			if err := writePlan(b.cfg().DataDir, p); err != nil {
+				t.Fatal(err)
+			}
+			res, err := Apply(t.Context(), b.env)
+			b.open()
+			return res, err
+		}
+		if res, err := start(""); res != nil || !errors.Is(err, ErrInterrupted) || b.config("timezone") != "UTC" {
+			t.Errorf("without the request: %+v, %v, timezone %q", res, err, b.config("timezone"))
+		}
+		if left := leftovers(t, b.dir); len(left) > 0 {
+			t.Errorf("copies left: %v", left)
+		}
+		if res, err := start("olivia"); err != nil || res == nil || res.RequestedBy != "olivia" || b.config("timezone") != "Europe/Berlin" {
+			t.Errorf("with the request: %+v, %v, timezone %q", res, err, b.config("timezone"))
+		}
+	})
 }

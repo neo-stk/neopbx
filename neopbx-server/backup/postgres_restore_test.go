@@ -160,7 +160,7 @@ func TestPostgresRestoreLostCommitReply(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+			if _, err := Prepare(ctx, target.env, staged, "", Request{}); err != nil {
 				t.Fatal(err)
 			}
 			target.close()
@@ -218,7 +218,7 @@ func TestPostgresRestoreRepeatingAnInterruptedBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+	if _, err := Prepare(ctx, target.env, staged, "", Request{}); err != nil {
 		t.Fatal(err)
 	}
 	target.close()
@@ -364,7 +364,7 @@ func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+	if _, err := Prepare(ctx, target.env, staged, "", Request{}); err != nil {
 		t.Fatal(err)
 	}
 	failpoint = func(step string) error {

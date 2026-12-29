@@ -71,7 +71,7 @@ func TestARestoreIntoAFolderWhereADriveIsMounted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Prepare(ctx, in.env, s, ""); err != nil {
+		if _, err := Prepare(ctx, in.env, s, "", Request{}); err != nil {
 			t.Fatal(err)
 		}
 		in.close()

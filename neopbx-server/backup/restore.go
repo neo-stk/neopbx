@@ -361,8 +361,9 @@ var mountPoint = func(dir string) bool {
 	return false
 }
 
-// planRevision marks a plan whose rollback leaves the staged copies alone
-// until it is done, so that a missing one says the swap moved it in.
+// planRevision marks a plan that was written once, with its request, and
+// whose rollback leaves the staged copies alone until it is done, so that a
+// missing one says the swap moved it in.
 const planRevision = 1
 
 // Plan is a prepared restore and how far its swap went. It lives in
@@ -381,6 +382,11 @@ type Plan struct {
 	// "" for none (an empty install).
 	SafetyBackup string    `json:"safety_backup"`
 	PreparedAt   time.Time `json:"prepared_at"`
+	Request
+}
+
+// Request is who asked for a restore, and what for.
+type Request struct {
 	// RequestedBy and RequestedByID name who asked for the restore, for
 	// the audit entry the server writes once it is done.
 	RequestedBy   string `json:"requested_by"`
@@ -429,12 +435,13 @@ type RestoredBackup struct {
 
 // Prepare puts every staged part next to its place on disk and writes the
 // plan; the swap is Apply's. safetyBackup is the id of the backup of the
-// install made before ("" for none).
-func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Plan, error) {
+// install made before ("" for none). The plan is written once and whole: from
+// then on the next start swaps the backup in, and after an error it never does.
+func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Request) (*Plan, error) {
 	cfg := env.Config
 	m := s.Manifest
 	p := &Plan{
-		AttemptID: rand.Text(), State: "prepared", Revision: planRevision, SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
+		AttemptID: rand.Text(), State: "prepared", Revision: planRevision, Request: by, SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
 			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...)},
 	}
@@ -807,6 +814,12 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 			return nil, fmt.Errorf("finish the interrupted restore: %w", err)
 		}
 	case "prepared":
+		if p.Revision == 0 && p.RequestedBy == "" {
+			// Up to 1.3.0 a second write added who asked. Without it the
+			// restore was reported as failed, or the server stopped before
+			// it was prepared
+			return nil, undo(cfg.DataDir, p, ErrInterrupted)
+		}
 		p.State, p.Revision = "swapping", planRevision
 		if err := writePlan(cfg.DataDir, p); err != nil {
 			return nil, err
@@ -1177,6 +1190,9 @@ func readPlanFile(dataDir, name string) (*Plan, error) {
 }
 
 func writePlan(dataDir string, p *Plan) error {
+	if err := hit("write " + p.State + " plan"); err != nil {
+		return err
+	}
 	raw, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err
@@ -1195,18 +1211,18 @@ func writeFileAtomic(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
 	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := f.Close(); err != nil {
-		return err
+	if err == nil {
+		err = os.Rename(tmp, path)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	syncDir(filepath.Dir(path))
@@ -1331,12 +1347,4 @@ func copyFile(src, dst string, mode fs.FileMode) error {
 		return err
 	}
 	return os.Chmod(dst, mode)
-}
-
-// SavePlan writes a changed plan back, before its swap started.
-func SavePlan(dataDir string, p *Plan) error {
-	if p.State != "prepared" {
-		return ErrPending
-	}
-	return writePlan(dataDir, p)
 }

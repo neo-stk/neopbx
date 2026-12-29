@@ -62,7 +62,7 @@ func TestARestoreKeepsTheFilesMadeAfterItsBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Prepare(ctx, a.env, s, ""); err != nil {
+	if _, err := Prepare(ctx, a.env, s, "", Request{}); err != nil {
 		t.Fatal(err)
 	}
 	a.close()

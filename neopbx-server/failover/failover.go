@@ -561,14 +561,9 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 	if err != nil {
 		return err
 	}
-	plan, err := backup.Prepare(ctx, env, staged, "")
-	if err != nil {
+	if _, err := backup.Prepare(ctx, env, staged, "", backup.Request{RequestedBy: "failover (" + why + ")",
+		TakeOver: &backup.TakeOverNote{Why: why, ActorName: by.Name, Via: by.Via, IP: by.IP}}); err != nil {
 		_ = backup.Cancel(s.o.Config.DataDir)
-		return err
-	}
-	plan.RequestedBy = "failover (" + why + ")"
-	plan.TakeOver = &backup.TakeOverNote{Why: why, ActorName: by.Name, Via: by.Via, IP: by.IP}
-	if err := backup.SavePlan(s.o.Config.DataDir, plan); err != nil {
 		return err
 	}
 	s.mu.Lock()

@@ -195,7 +195,7 @@ func TestARollbackStoppedTwiceKeepsWhatTheSwapNeverReached(t *testing.T) {
 		// The plan is done with, its copies are not gone yet
 		crashAt(t, b, "rolled back")
 		if len(leftovers(t, b.dir)) == 0 {
-			t.Fatal("the test did not stop before the copies were removed")
+			t.Error("the test did not stop before the copies were removed")
 		}
 		if _, err := Apply(t.Context(), b.env); !errors.Is(err, ErrInterrupted) {
 			t.Fatalf("the start after the third stop: %v", err)
