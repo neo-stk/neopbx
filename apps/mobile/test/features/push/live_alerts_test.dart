@@ -60,13 +60,17 @@ class _Entry extends Fake implements VoicemailEntry {
 }
 
 class _Voicemail extends Fake implements VoicemailRepository {
+  /// How often it was asked for the boxes.
+  int asked = 0;
+
   /// The ids nobody heard yet, by box: the person's own and a shared one.
   final waiting = <String, List<int>>{'1': [], '2': []};
 
   @override
-  Future<List<VoicemailBox>> listMyBoxes() async => [
-    for (final MapEntry(:key, :value) in waiting.entries) _Box(key, value.length),
-  ];
+  Future<List<VoicemailBox>> listMyBoxes() async {
+    asked++;
+    return [for (final MapEntry(:key, :value) in waiting.entries) _Box(key, value.length)];
+  }
 
   @override
   Future<VoicemailMessageList> listMessages(
@@ -150,6 +154,8 @@ void main() {
     return [for (final n in notifier.shown) n.body];
   }
 
+  Future<void> asksOnce() => Future<void>.delayed(LiveAlerts.together + const Duration(milliseconds: 100));
+
   Future<List<String>> recorded(int id, {String box = '1'}) {
     voicemail.waiting[box]?.add(id);
     return after('voicemail.message_created', 'voicemail', {'box_id': box, 'message_id': '$id', 'heard': false});
@@ -225,12 +231,15 @@ void main() {
     notifier.cancelledConversations.clear();
     voicemail.waiting['1'] = [6];
     await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '5', 'heard': true});
+    await asksOnce();
     expect(notifier.cancelledConversations, isEmpty);
     voicemail.waiting['1'] = [];
     await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '6', 'heard': true});
+    await asksOnce();
     expect(notifier.cancelledConversations, [('fernhill', voicemailNotificationConversation)]);
     faxes.faxes.clear();
     await after('fax.changed', 'fax', {'id': '7', 'box_id': '1', 'direction': 'in', 'event': 'read'});
+    await asksOnce();
     expect(notifier.cancelledConversations.last, ('fernhill', faxNotificationConversation));
   });
 
@@ -241,6 +250,7 @@ void main() {
     notifier.cancelledConversations.clear();
     voicemail.waiting['1'] = [];
     await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '5', 'heard': true});
+    await asksOnce();
     expect(notifier.cancelledConversations, [('fernhill', voicemailNotificationConversation)]);
   });
 
@@ -270,9 +280,10 @@ void main() {
     await chat('chat.read', {'conversation_id': '1', 'account_id': '1'});
     expect(notifier.cancelledConversations.last, ('branch', '1'));
 
-    push
-      ..reached.add('branch')
-      ..changes.add(null);
+    // Registered this moment, and the connection is still there: the push says it
+    push.reached.add('branch');
+    expect(await chat('chat.message', {...from('2'), 'message_id': '104'}), isEmpty);
+    push.changes.add(null);
     await pumpEventQueue();
     expect(second.hasListener, isFalse, reason: 'its connection may rest');
 
@@ -285,6 +296,42 @@ void main() {
     await container.read(phoneSystemsProvider.notifier).markSignedOut('branch');
     await pumpEventQueue();
     expect(second.hasListener, isFalse);
+  });
+
+  test('a chat message of the active phone system that no chat listens to is said once', () async {
+    final container = await start();
+    Future<int> says(String id) async {
+      await after('chat.message', 'chat', {
+        'conversation_id': '1',
+        'message_id': id,
+        'message': {
+          'author': {'kind': 'account', 'id': '2'},
+        },
+      });
+      await Future<void>.delayed(LiveAlerts.chatHasTime + const Duration(milliseconds: 200));
+      return notifier.shown.length;
+    }
+
+    expect(await says('103'), 1);
+    expect(await says('103'), 0);
+    container.read(saidChatsProvider).take('fernhill', '104');
+    expect(await says('104'), 0, reason: 'the chat said it');
+  });
+
+  test('events that come together are one question to the server', () async {
+    await start();
+    voicemail.asked = 0;
+    for (var id = 5; id < 10; id++) {
+      voicemail.waiting['1']!.add(id);
+      await after('voicemail.message_created', 'voicemail', {'box_id': '1', 'message_id': '$id', 'heard': false});
+      expect(notifier.shown, hasLength(1));
+    }
+    expect(voicemail.asked, 1);
+    for (var id = 5; id < 10; id++) {
+      await after('voicemail.message_updated', 'voicemail', {'box_id': '1', 'message_id': '$id', 'heard': true});
+    }
+    await asksOnce();
+    expect(voicemail.asked, 2);
   });
 
   test('says how a fax the person sent elsewhere ended, not one of a colleague', () async {

@@ -239,6 +239,11 @@ class PushService {
     _signedIn = Set.unmodifiable(signedIn);
     if (_signedIn.isNotEmpty) _hadSystems = true;
     _since.removeWhere((id, _) => !_signedIn.contains(id));
+    _late.removeWhere((id, timer) {
+      if (_signedIn.contains(id)) return false;
+      timer.cancel();
+      return true;
+    });
     for (final id in _signedIn) {
       _since.putIfAbsent(id, _clock);
     }
@@ -249,7 +254,6 @@ class PushService {
         _states.remove(id);
         _registered.removeWhere((k) => k.startsWith('$id|'));
         _polls.remove(id)?.cancel();
-        _late.remove(id)?.cancel();
       }
     }
     if (!_systemsKnown.isCompleted) _systemsKnown.complete();

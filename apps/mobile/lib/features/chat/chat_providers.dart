@@ -265,6 +265,19 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
   );
 });
 
+/// The chat messages the app dealt with, so that of two that listen only one says it.
+class SaidChats {
+  final _ids = <String>{};
+
+  /// Whether nobody took this message yet.
+  bool take(String systemId, String messageId) {
+    if (_ids.length > 500) _ids.remove(_ids.first);
+    return _ids.add('$systemId|$messageId');
+  }
+}
+
+final saidChatsProvider = Provider<SaidChats>((ref) => SaidChats());
+
 /// Internal event fanned out from [ChatController] to open [ChatThreadController]s.
 sealed class _ThreadEvent {
   const _ThreadEvent(this.systemId);
@@ -1127,7 +1140,10 @@ class ChatController extends Notifier<ChatListState> {
     final cached = await _cache.readMessages(systemId, message.conversationId);
     final updatedMessages = upsertChatMessage(cached, message);
     await _cache.writeMessages(systemId, message.conversationId, updatedMessages);
+    // Another phone system is active by now: liveAlertsProvider says it
     if (state.systemId != systemId) return;
+    final first = ref.read(saidChatsProvider).take(systemId, message.id);
+    final me = state.viewer.accountId;
 
     if (!fromSelfSend && message.clientId.isNotEmpty && state.outbox.any((m) => m.clientId == message.clientId)) {
       final remaining = state.outbox.where((m) => m.clientId != message.clientId).toList();
@@ -1178,15 +1194,10 @@ class ChatController extends Notifier<ChatListState> {
     }
 
     // 4. Show a local notification when a message arrives while the app is in the background.
-    if (!fromSelfSend && isFreshNewMessage && !seen) {
+    if (!fromSelfSend && isFreshNewMessage && !seen && first) {
       await ref
           .read(chatNotificationHandlerProvider)
-          .handleBackgroundLiveMessage(
-            systemId: systemId,
-            message: message,
-            conversation: matched,
-            myAccountId: state.viewer.accountId,
-          );
+          .handleBackgroundLiveMessage(systemId: systemId, message: message, conversation: matched, myAccountId: me);
     }
   }
 

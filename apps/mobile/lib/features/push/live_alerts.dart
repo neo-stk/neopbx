@@ -28,6 +28,9 @@ final liveAlertsProvider = Provider<LiveAlerts>((ref) {
     ..onDispose(() {
       unawaited(reach.cancel());
       alerts._followed.clear();
+      for (final timer in alerts._later.values) {
+        timer.cancel();
+      }
     });
   return alerts;
 });
@@ -110,14 +113,25 @@ class LiveAlerts {
     switch (message.type) {
       case LiveMessage.resync:
         _catchUp(system);
-      case 'chat.message' || 'chat.read' when !_isActive(system):
-        if (message.member('chat') case final chat?) _then(system, () => _chat(system, message.type, chat));
+      case 'chat.message' || 'chat.read':
+        final chat = message.member('chat');
+        if (chat == null) return;
+        if (!_isActive(system)) {
+          _then(system, () => _chat(system, message.type, chat));
+        } else if (message.type == 'chat.message') {
+          // The chat says it. In the moment of a switch it may listen to neither phone system
+          final key = Object();
+          _later[key] = Timer(chatHasTime, () {
+            _later.remove(key);
+            _then(system, () => _chat(system, message.type, chat));
+          });
+        }
       case 'voicemail.message_created':
         final m = message.member('voicemail');
         if (m == null || m['heard'] == true) return;
         _then(system, () => _arrived(system, _Kind.voicemail, '${m['message_id']}', '${m['box_id']}'));
       case 'voicemail.message_updated' || 'voicemail.message_deleted' || 'voicemail.box_updated':
-        _then(system, () => _takeBack(system, _Kind.voicemail));
+        _takeBackSoon(system, _Kind.voicemail);
       case 'fax.changed':
         final m = message.member('fax');
         if (m == null) return;
@@ -130,7 +144,7 @@ class LiveAlerts {
           case 'received':
             _then(system, () => _arrived(system, _Kind.fax, '${m['id']}', '${m['box_id']}'));
           case 'read' || 'deleted':
-            _then(system, () => _takeBack(system, _Kind.fax));
+            _takeBackSoon(system, _Kind.fax);
         }
     }
   }
@@ -148,10 +162,22 @@ class LiveAlerts {
 
   /// Not while the person has the phone system in front of them.
   Future<bool> _wanted(String systemId) async =>
-      !(_isActive(systemId) && await appSeen(_ref)) &&
-      await _ref.read(pushServiceProvider).isOutOfReach(systemId);
+      !(_isActive(systemId) && await appSeen(_ref)) && await _ref.read(pushServiceProvider).isOutOfReach(systemId);
 
-  /// A chat of a phone system that is not the active one, as a push says it.
+  /// How long the chat of the active phone system has to say a message itself.
+  static const chatHasTime = Duration(seconds: 1);
+
+  /// Events that come within this time are one question to the server.
+  static const together = Duration(milliseconds: 500);
+
+  final _later = <Object, Timer>{};
+
+  void _takeBackSoon(String systemId, _Kind kind) => _later[(systemId, kind)] ??= Timer(together, () {
+    _later.remove((systemId, kind));
+    _then(systemId, () => _takeBack(systemId, kind));
+  });
+
+  /// A chat that no other part of the app says, as a push says it.
   Future<void> _chat(String systemId, String type, Map<String, Object?> chat) async {
     final conversationId = '${chat['conversation_id']}';
     if (type == 'chat.read') {
@@ -166,6 +192,7 @@ class LiveAlerts {
     };
     if (author != null && author == await _me(systemId)) return;
     if (!await _wanted(systemId) || !_signedIn(systemId)) return;
+    if (!_ref.read(saidChatsProvider).take(systemId, '${chat['message_id']}')) return;
     await _ref
         .read(chatNotificationHandlerProvider)
         .handleIncomingWake(systemId: systemId, conversationId: conversationId, messageId: '${chat['message_id']}');
@@ -178,7 +205,7 @@ class LiveAlerts {
   Future<void> _arrived(String systemId, _Kind kind, String id, String boxId) async {
     final wanted = await _wanted(systemId);
     // The server also sends those of boxes the person may only look into
-    if (wanted && !(await _boxes(systemId, kind)).contains(boxId)) return;
+    if (wanted && !await _reads(systemId, kind, boxId)) return;
     if (wanted) await _show(systemId, kind, id);
     await _remember(systemId, kind, id);
   }
@@ -224,6 +251,18 @@ class LiveAlerts {
 
   Future<void> _cancel(String systemId, _Kind kind) =>
       _ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: kind.notification);
+
+  final _boxesAsked = <(String, _Kind), ({Set<String> boxes, DateTime at})>{};
+
+  /// Whether the person reads the box. Asked once for events that come together, and again
+  /// for a box the last answer did not have.
+  Future<bool> _reads(String systemId, _Kind kind, String boxId) async {
+    final last = _boxesAsked[(systemId, kind)];
+    if (last != null && DateTime.now().difference(last.at) < together && last.boxes.contains(boxId)) return true;
+    final boxes = await _boxes(systemId, kind);
+    _boxesAsked[(systemId, kind)] = (boxes: boxes, at: DateTime.now());
+    return boxes.contains(boxId);
+  }
 
   Future<Set<String>> _boxes(String systemId, _Kind kind) async => switch (kind) {
     _Kind.voicemail => {

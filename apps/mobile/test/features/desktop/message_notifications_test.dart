@@ -25,6 +25,11 @@ import 'package:neopbx/features/desktop/desktop_link.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/message_notifications.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
+import 'package:neopbx/features/push/live_alerts.dart';
+import 'package:neopbx/features/push/push_providers.dart';
+import 'package:neopbx/features/push/push_service.dart';
+import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 
 import '../../support/fake_registry.dart';
 import '../../support/harness.dart';
@@ -74,6 +79,13 @@ class _Links implements DesktopLinks {
   Future<String?> startServer() async => null;
 }
 
+class _NoPush extends Fake implements PushService {
+  @override
+  Stream<void> get reachChanges => const Stream.empty();
+  @override
+  Future<bool> isOutOfReach(String systemId) async => true;
+}
+
 class _Screen extends ScreenLock {
   Completer<void>? _until;
 
@@ -88,6 +100,15 @@ class _Screen extends ScreenLock {
   @override
   Future<void> unlocked() async => _until?.future;
 }
+
+final _branch = PhoneSystem(
+  id: 'branch',
+  address: ServerAddress.parse('branch.fernhill.example').$1!,
+  name: 'Fernhill branch',
+  username: 'clara',
+  signedIn: true,
+  installKeyId: 'key-branch',
+);
 
 ChatLocalNotification _message(String conversationId, String body, {String title = 'Jonas Weber', bool hide = false}) =>
     ChatLocalNotification(
@@ -245,7 +266,7 @@ void main() {
         size: const Size(1100, 720),
         systems: systems,
         chatNotifier: notifier ?? shown,
-        chatRepositoryFor: (_) => chat,
+        chatRepositoryFor: (id) => id == 'branch' ? FakeChatRepository.fernhill() : chat,
         extraPrefs: const {'desktop.dock': 'false'},
         overrides: [
           desktopWindowProvider.overrideWithValue(window),
@@ -262,8 +283,13 @@ void main() {
       return container;
     }
 
-    Future<void> says(WidgetTester tester, String id, {String conversation = '1'}) async {
-      chat.emitLive(
+    Future<void> says(
+      WidgetTester tester,
+      String id, {
+      String conversation = '1',
+      StreamController<LiveMessage>? through,
+    }) async {
+      (through?.add ?? chat.emitLive)(
         LiveMessage('chat.message', null, {
           'type': 'chat.message',
           'chat': {
@@ -286,7 +312,7 @@ void main() {
           },
         }),
       );
-      await tester.pumpAndSettle();
+      if (through == null) await tester.pumpAndSettle();
     }
 
     testWidgets('a click opens the conversation; read in front, notified behind another window', (tester) async {
@@ -404,6 +430,43 @@ void main() {
       expect(await read(preferences), key);
       expect(await read(MemoryPreferencesStore()), isNot(key));
     });
+
+    testWidgets('a message in the moment of a switch to another phone system is said once', (tester) async {
+      final live = StreamController<LiveMessage>.broadcast();
+      final container = await start(
+        tester,
+        systems: [fernhill(), _branch],
+        overrides: [
+          pushServiceProvider.overrideWithValue(_NoPush()),
+          systemLiveMessagesProvider.overrideWith((ref, id) => id == 'fernhill' ? live.stream : const Stream.empty()),
+          systemVoicemailRepositoryProvider.overrideWith((ref, id) => null),
+          systemFaxRepositoryProvider.overrideWith((ref, id) => null),
+        ],
+      );
+      container.listen(liveAlertsProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      Future<List<String>> comes(String id, {String? switchTo}) async {
+        shown.shown.clear();
+        // The chat and the notifier hear it over the same connection
+        final sub = live.stream.listen(chat.emitLive);
+        final message = says(tester, id, through: live);
+        if (switchTo != null) unawaited(container.read(phoneSystemsProvider.notifier).setActive(switchTo));
+        await message;
+        // The other phone system has no server here: its pages load for ever
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        unawaited(sub.cancel());
+        return [for (final n in shown.shown) n.systemId];
+      }
+
+      expect(await comes('9001'), ['fernhill']);
+      expect(await comes('9002', switchTo: 'branch'), ['fernhill']);
+      expect(await comes('9003', switchTo: 'fernhill'), ['fernhill']);
+      container.read(saidChatsProvider).take('fernhill', '9004');
+      expect(await comes('9004'), isEmpty, reason: 'the notifier was faster than the chat');
+    }, variant: desktop);
 
     testWidgets('a conversation left open behind another section is not read by itself', (tester) async {
       final container = await start(tester);

@@ -5473,6 +5473,31 @@ void main() {
         expect(await push.isOutOfReach('fernhill'), isTrue, reason: 'push is off on the phone system');
       });
 
+      test('after a sign-out and a new sign-in the time for a first registration starts again (#3444)', () async {
+        const time = Duration(milliseconds: 300);
+        telecom.simulatePushTokens(const tc.PushTokens(fcmToken: 'fcm', pushCompiledIn: true));
+        push = PushService(
+          telecom: telecom,
+          calls: service,
+          secrets: secrets,
+          apiFor: (_) async => null,
+          recordSecretKey: (_, _) async {},
+          deleteOwed: repo.deleteOwed,
+          alerts: alerts,
+          registersWithin: time,
+        )..syncSystems({'fernhill'});
+        await push.start();
+        await Future<void>.delayed(time ~/ 2);
+        push.syncSystems(const {});
+        final again = Stopwatch()..start();
+        final change = push.reachChanges.first;
+        push.syncSystems({'fernhill'});
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        await change;
+        expect(again.elapsed, greaterThanOrEqualTo(time));
+        expect(await push.isOutOfReach('fernhill'), isTrue);
+      });
+
       test('a phone system that turned push off keeps the app registered, after an earlier relay id (#868)', () async {
         await sync([_system('fernhill')]);
         await startPush();

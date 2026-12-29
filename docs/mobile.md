@@ -2095,7 +2095,9 @@ three minutes does not (`PushService.isOutOfReach`).
 
 This holds for every phone system the person is signed in to (#3444): the app keeps the connection for live events to
 each that no push reaches, and says the chat messages of one that is not the active one too, also while the app is in
-front, since no screen shows them. A tap opens the message on its phone system. After a sign-out the notifications of
+front, since no screen shows them. Of the chat and `liveAlertsProvider`, which both listen, the first to take a message says
+it (`SaidChats`), so none is lost or said twice in the moment of a switch. Events that come within half a second are
+one question to the server. A tap opens the message on its phone system. After a sign-out the notifications of
 that phone system go, at the latest at the app's next start.
 
 What a person can rely on:
