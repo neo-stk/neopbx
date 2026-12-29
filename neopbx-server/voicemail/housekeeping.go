@@ -2,7 +2,10 @@ package voicemail
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -391,6 +394,26 @@ func ReadUsage(ctx context.Context, q store.Querier) (Usage, error) {
 		u.UsedPercent = int(bytes * 100 / set.QuotaBytes)
 	}
 	return u, nil
+}
+
+// MessagesRevision names the messages a box has, and counts them. It changes
+// when one comes in or goes, also when their number stays the same.
+func MessagesRevision(ctx context.Context, q store.Querier, box int64) (string, int, error) {
+	rows, err := q.Query(ctx, `SELECT id FROM voicemail_messages WHERE box_id = ? ORDER BY id`, box)
+	if err != nil {
+		return "", 0, err
+	}
+	defer rows.Close()
+	sum, n := sha256.New(), 0
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return "", 0, err
+		}
+		fmt.Fprintln(sum, id)
+		n++
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:16]), n, rows.Err()
 }
 
 // DeleteBox removes a shared box in the transaction and returns its files

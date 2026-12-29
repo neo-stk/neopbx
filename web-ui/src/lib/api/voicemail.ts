@@ -53,7 +53,11 @@ const boxEntries = {
 	updated_at: v.string()
 };
 
-export const Box = v.object(boxEntries);
+export const Box = v.object({
+	...boxEntries,
+	/** Only from getBoxToDelete */
+	messages_revision: v.optional(v.string())
+});
 export type Box = v.InferOutput<typeof Box>;
 export const BoxPage = pageOf(Box);
 export type BoxPage = v.InferOutput<typeof BoxPage>;
@@ -219,8 +223,22 @@ export function updateBox(boxId: string, body: BoxFields, version?: string): Pro
 	});
 }
 
-export function deleteBox(boxId: string): Promise<unknown> {
-	return api(Ok, `/api/voicemail/boxes/${id(boxId)}`, { method: 'DELETE' });
+const BoxToDelete = v.object({ ...boxEntries, messages_revision: v.string() });
+export type BoxToDelete = v.InferOutput<typeof BoxToDelete>;
+
+/** A box as it is now, for the question before it is deleted: its messages are counted and named */
+export function getBoxToDelete(boxId: string): Promise<BoxToDelete> {
+	return api(wrapped(BoxToDelete), `/api/voicemail/boxes/${id(boxId)}`, {
+		query: { messages_revision: 'true' }
+	});
+}
+
+/** Deletes a box with the messages the person was asked about; with others it stays, 412 changed_meanwhile */
+export function deleteBox(box: BoxToDelete): Promise<unknown> {
+	return api(Ok, `/api/voicemail/boxes/${id(box.id)}`, {
+		method: 'DELETE',
+		headers: { 'If-Match': `"${box.messages_revision}"` }
+	});
 }
 
 export function setPin(boxId: string, pin: string): Promise<Box> {

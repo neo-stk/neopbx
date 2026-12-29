@@ -6,6 +6,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
+// scheduleRevision is made of the schedule with the ids of its targets.
+var scheduleRevision = []string{"?data.revision"}
+
 // Backups. The seed made two backups (the newer one encrypted), the
 // folder target Fernhill NAS and a daily schedule. Download, upload and
 // restore need a step-up in a browser session: the system admin and the
@@ -40,9 +43,9 @@ func init() {
 		contract.Case{Name: "found-files-remove-without-step-up", Method: "POST", Path: "/api/backups/found-files/remove", Roles: readers,
 			Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
 		contract.Case{Name: "target-take-over-without-step-up", Method: "POST", Path: "/api/backup-targets/1/take-over", Roles: readers},
-		contract.Case{Name: "schedule", Path: "/api/backups/schedule"},
+		contract.Case{Name: "schedule", Path: "/api/backups/schedule", Volatile: scheduleRevision},
 		contract.Case{
-			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
+			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "03:15", "weekday": 0,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
@@ -62,7 +65,7 @@ func init() {
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "keep_count": 0, "keep_days": 0},
 		},
 		contract.Case{
-			Name: "schedule-back", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
+			Name: "schedule-back", Method: "PUT", Path: "/api/backups/schedule", Roles: admin, Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}},
 		},
@@ -125,7 +128,7 @@ func init() {
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
 		},
 		contract.Case{
-			Name: "schedule-passphrase", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Name: "schedule-passphrase", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
 		},
@@ -136,12 +139,12 @@ func init() {
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
-			Name: "schedule-targets", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Name: "schedule-targets", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
-			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner", Volatile: scheduleRevision,
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": ""},
 		},

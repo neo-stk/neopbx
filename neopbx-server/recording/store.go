@@ -770,6 +770,33 @@ func (f Filter) where() (string, []any) {
 	return strings.Join(where, " AND "), args
 }
 
+func (f Filter) order() string {
+	order := "r.started_at DESC, r.id"
+	if f.FailedLast {
+		order = "CASE WHEN r.delete_failed_at IS NULL THEN 0 ELSE 1 END, r.delete_failed_at, " + order
+	}
+	return " ORDER BY " + order
+}
+
+// MatchingIDs names every recording a filter matches, in the list's order.
+func MatchingIDs(ctx context.Context, q store.Querier, f Filter) ([]string, error) {
+	cond, args := f.where()
+	rows, err := q.Query(ctx, `SELECT r.id FROM recordings r WHERE `+cond+f.order(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // List reads a page of recordings, newest first, with the total.
 func List(ctx context.Context, q store.Querier, f Filter) ([]Row, int, error) {
 	cond, args := f.where()
@@ -780,11 +807,7 @@ func List(ctx context.Context, q store.Querier, f Filter) ([]Row, int, error) {
 	if f.Limit <= 0 {
 		f.Limit = 50
 	}
-	order := "r.started_at DESC, r.id"
-	if f.FailedLast {
-		order = "CASE WHEN r.delete_failed_at IS NULL THEN 0 ELSE 1 END, r.delete_failed_at, " + order
-	}
-	rows, err := q.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE `+cond+` ORDER BY `+order+`
+	rows, err := q.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE `+cond+f.order()+`
 		LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err

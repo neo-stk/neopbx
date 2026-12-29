@@ -100,7 +100,16 @@
     "json": {
      "data": {
       "deleted": 0,
-      "items": [],
+      "items": [
+       {
+        "id": "<id>",
+        "result": "pending"
+       },
+       {
+        "id": "<id>",
+        "result": "pending"
+       }
+      ],
       "matched": 2,
       "remaining": 2
      },

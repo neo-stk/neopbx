@@ -42,6 +42,7 @@ describe('backup-draft', () => {
 	test('combines schedule, storage, alerts and standby with safe defaults and extracts schedule round-trip', () => {
 		const values = buildBackupDraftValues({
 			schedule: {
+				revision: 'saved',
 				enabled: true,
 				frequency: 'weekly',
 				time: '03:15',

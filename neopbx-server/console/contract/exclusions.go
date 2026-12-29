@@ -47,6 +47,8 @@ var matrixQueries = map[string]string{}
 // matrixVolatile are marks set by hand for a matrix route (jsonpath.go),
 // each with its reason.
 var matrixVolatile = map[string][]string{
+	// Made of the schedule with the ids of its targets
+	"GET /api/backups/schedule":    {"?data.revision"},
 	"GET /api/lookup/redirect-url": {"data.redirect_key", "data.redirect_url"},
 	// The link is a one-time credential. Its expiry depends on the run.
 	"POST /api/me/app-enrolments": {"?data.link", "?data.expires_at"},

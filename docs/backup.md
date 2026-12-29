@@ -232,6 +232,9 @@ alone a backup holds no keys and goes only to the targets someone with `backup.r
   password again (step-up).
 - **Schedule**: on or off, hourly, daily or weekly at a time in the server's time zone, how many
   scheduled backups and for how many days they are kept, the passphrase (write-only), the targets.
+  A save replaces the whole schedule, so the page sends the `revision` it loaded in `If-Match`. When
+  somebody else saved since, the server answers 412 `changed_meanwhile`, and the page puts the change
+  on what they saved and asks to save again.
 - **Targets**: a folder on the server (a mounted network drive), an SFTP server or S3-compatible
   storage.
 

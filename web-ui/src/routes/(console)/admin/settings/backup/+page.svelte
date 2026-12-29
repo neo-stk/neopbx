@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ApiError } from '#lib/api/client.ts';
 	import {
 		getBackupSchedule,
 		listBackupTargets,
@@ -209,6 +210,16 @@
 		untrack(() => void load());
 	});
 
+	/** Puts what the person changed on the schedule as somebody else saved it */
+	async function rebase() {
+		const [current, list] = await Promise.all([getBackupSchedule(), listBackupTargets()]);
+		const mine = draft.changes;
+		schedule = current;
+		targets = list.items;
+		syncDraft();
+		for (const c of mine) draft.set(c.field, c.toValue);
+	}
+
 	/* ── Validation ── */
 	const minPassphrase = $derived(backupStatus?.passphrase_min_length ?? 12);
 	const schedVals = $derived(extractScheduleValues(draft.values));
@@ -299,7 +310,15 @@
 			};
 
 			await runStep(schedChanged, async () => {
-				schedule = await withStepUp(() => setBackupSchedule(scheduleBody(schedVals)));
+				if (!schedule) throw new Error(t('system.load_failed'));
+				const { revision } = schedule;
+				try {
+					schedule = await withStepUp(() => setBackupSchedule(scheduleBody(schedVals), revision));
+				} catch (err) {
+					if (!(err instanceof ApiError && err.code === 'changed_meanwhile')) throw err;
+					await rebase();
+					throw new Error(t('backups.changed_meanwhile'), { cause: err });
+				}
 			});
 
 			await runStep(updChanged, async () => {

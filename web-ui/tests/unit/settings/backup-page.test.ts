@@ -232,6 +232,34 @@ describe('One Save bar for the whole section', () => {
 		});
 	});
 
+	test('puts the change on the schedule somebody else saved meanwhile, and saves it only when asked again', async () => {
+		serve();
+		// The copy on screen says on; meanwhile somebody moved it to 04:00
+		const theirs = { ...schedule.data, revision: 'theirs', time: '04:00' };
+		server.reply('GET /api/backups/schedule', ok(theirs));
+		server.reply('GET /api/backup-targets', { body: targets });
+		server.reply(
+			'PUT /api/backups/schedule',
+			fail(412, 'changed_meanwhile'),
+			ok({ ...theirs, revision: 'both', keep_count: 14 })
+		);
+		render(BackupPage);
+		await fireEvent.input(await screen.findByLabelText('Backups to keep'), { target: { value: '14' } });
+		await saveBar();
+		expect(await screen.findByText(/Someone else changed the schedule meanwhile/)).toBeInTheDocument();
+		expect(screen.getByLabelText('Time')).toHaveValue('04:00');
+		expect(screen.getByLabelText('Backups to keep')).toHaveValue(14);
+		expect(server.posted('PUT /api/backups/schedule')).toHaveLength(1);
+		await saveBar();
+		await waitFor(() => expect(server.posted('PUT /api/backups/schedule')).toHaveLength(2));
+		expect(server.posted('PUT /api/backups/schedule')[1]).toMatchObject({
+			enabled: true,
+			time: '04:00',
+			keep_count: 14
+		});
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull());
+	});
+
 	test('refuses to keep nothing', async () => {
 		serve();
 		render(BackupPage);
