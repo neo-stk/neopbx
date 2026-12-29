@@ -82,14 +82,19 @@ enum ChatNotificationActionKind { open, reply, read }
 class ChatNotificationAction {
   const ChatNotificationAction.open({required this.systemId, required this.conversationId})
     : kind = ChatNotificationActionKind.open,
-      replyText = '';
+      replyText = '',
+      keptId = '';
 
-  const ChatNotificationAction.reply({required this.systemId, required this.conversationId, required this.replyText})
-    : kind = ChatNotificationActionKind.reply;
+  const ChatNotificationAction.reply({
+    required this.systemId,
+    required this.conversationId,
+    required this.replyText,
+    this.keptId = '',
+  }) : kind = ChatNotificationActionKind.reply;
 
   /// Marked as read from the notification (Android Auto does it when it reads
   /// the message aloud).
-  const ChatNotificationAction.read({required this.systemId, required this.conversationId})
+  const ChatNotificationAction.read({required this.systemId, required this.conversationId, this.keptId = ''})
     : kind = ChatNotificationActionKind.read,
       replyText = '';
 
@@ -97,6 +102,10 @@ class ChatNotificationAction {
   final String systemId;
   final String conversationId;
   final String replyText;
+
+  /// Android keeps a reply and a read mark under this id until
+  /// [ChatLocalNotifier.actionDone]; empty elsewhere.
+  final String keptId;
 }
 
 /// Shows and cancels local OS notifications with inline reply support.
@@ -111,6 +120,9 @@ abstract interface class ChatLocalNotifier {
 
   Future<void> cancelSystem(String systemId);
 
+  /// [action] is dealt with: the phone need not keep it any longer.
+  Future<void> actionDone(ChatNotificationAction action);
+
   Future<void> dispose();
 }
 
@@ -118,21 +130,53 @@ abstract interface class ChatLocalNotifier {
 class PlatformChatLocalNotifier implements ChatLocalNotifier {
   PlatformChatLocalNotifier() {
     channel.setMethodCallHandler(_onNativeCall);
+    unawaited(_takeKept());
   }
 
   static const channel = MethodChannel('org.neopbx.app/chat_notifications');
 
   final _actions = StreamController<ChatNotificationAction>.broadcast();
+  final _taken = <String>{};
   bool _initialized = false;
 
   @override
   Stream<ChatNotificationAction> get actions => _actions.stream;
 
+  /// What the person did in a notification while the app was closed. Android
+  /// keeps it until it is done, so it survives the end of the app.
+  Future<void> _takeKept() async {
+    final List<Object?> kept;
+    try {
+      kept = await channel.invokeListMethod<Object?>('keptActions') ?? const [];
+    } on MissingPluginException {
+      return; // Only Android keeps them.
+    } on PlatformException {
+      return;
+    }
+    for (final action in kept.whereType<Map<Object?, Object?>>()) {
+      if (_taken.add('${action['id']}')) await _onNativeCall(MethodCall('${action['method']}', action));
+    }
+  }
+
+  @override
+  Future<void> actionDone(ChatNotificationAction action) async {
+    if (action.keptId.isEmpty) return;
+    try {
+      await channel.invokeMethod<void>('actionDone', {'id': action.keptId});
+    } on MissingPluginException {
+      // No native side.
+    } on PlatformException {
+      // Done again at the next start: a reply keeps its id, so the server takes it once.
+    }
+  }
+
   Future<void> _onNativeCall(MethodCall call) async {
+    if (call.method == 'onActionKept') return _takeKept();
     final args = call.arguments;
     if (args is! Map) return;
     final systemId = args['systemId'] as String? ?? '';
     final conversationId = args['conversationId'] as String? ?? '';
+    final keptId = args['id'] as String? ?? '';
     if (systemId.isEmpty || conversationId.isEmpty) return;
     if (call.method == 'onNotificationOpen') {
       if (!_actions.isClosed) {
@@ -140,12 +184,19 @@ class PlatformChatLocalNotifier implements ChatLocalNotifier {
       }
     } else if (call.method == 'onNotificationRead') {
       if (!_actions.isClosed) {
-        _actions.add(ChatNotificationAction.read(systemId: systemId, conversationId: conversationId));
+        _actions.add(ChatNotificationAction.read(systemId: systemId, conversationId: conversationId, keptId: keptId));
       }
     } else if (call.method == 'onNotificationReply') {
       final text = (args['replyText'] as String? ?? '').trim();
       if (text.isNotEmpty && !_actions.isClosed) {
-        _actions.add(ChatNotificationAction.reply(systemId: systemId, conversationId: conversationId, replyText: text));
+        _actions.add(
+          ChatNotificationAction.reply(
+            systemId: systemId,
+            conversationId: conversationId,
+            replyText: text,
+            keptId: keptId,
+          ),
+        );
       }
     }
   }
@@ -243,6 +294,9 @@ class FakeChatLocalNotifier implements ChatLocalNotifier {
   }
 
   @override
+  Future<void> actionDone(ChatNotificationAction action) async {}
+
+  @override
   Future<void> dispose() async {
     await _actions.close();
   }
@@ -273,10 +327,12 @@ abstract interface class ChatNotificationHandler {
   /// Sends an inline reply typed inside a notification and clears the
   /// notification. Offline it waits in the phone system's outbox; one the
   /// server refused stays there as not sent, and a notification says so.
+  /// A reply handled again under the same [clientId] goes out once.
   Future<void> handleNotificationReply({
     required String systemId,
     required String conversationId,
     required String replyText,
+    String? clientId,
   });
 
   /// Opens [conversationId] on phone system [systemId] when the person taps a
@@ -305,9 +361,7 @@ typedef ChatMessagesEnabledChecker = FutureOr<bool> Function();
 /// Callback returning localized notification labels, awaiting cold-start locale
 /// storage when needed.
 typedef ChatNotificationStringsResolver =
-    FutureOr<
-      ({String replyLabel, String replyHint, String channelName, String newMessageFallback, String sendFailed})
-    >
+    FutureOr<({String replyLabel, String replyHint, String channelName, String newMessageFallback, String sendFailed})>
     Function();
 
 /// Default [ChatNotificationHandler] wiring server fetches, per-system cache,
@@ -480,10 +534,11 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
     required String systemId,
     required String conversationId,
     required String replyText,
+    String? clientId,
   }) async {
     final trimmed = replyText.trim();
     if (trimmed.isEmpty) return;
-    final clientId = 'nr-${DateTime.now().millisecondsSinceEpoch}-${++_replySeq}';
+    clientId ??= 'nr-${DateTime.now().millisecondsSinceEpoch}-${++_replySeq}';
     final repo = await resolveRepository(systemId);
     ApiException? refused;
     if (repo != null) {
@@ -503,17 +558,18 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
       }
     }
     // Offline: persist reply in the phone system's ordered outbox so it sends on reconnect.
-    final outbox = List<OutboxMessage>.of(await cache.readOutbox(systemId))
-      ..add(
-        OutboxMessage(
-          clientId: clientId,
-          conversationId: conversationId,
-          body: trimmed,
-          createdAt: DateTime.now().toUtc().toIso8601String(),
-          status: refused == null ? OutboxStatus.queued : OutboxStatus.failed,
-          error: refused == null ? null : (refused.message.isNotEmpty ? refused.message : refused.failure.name),
-        ),
-      );
+    final outbox = [
+      for (final m in await cache.readOutbox(systemId))
+        if (m.clientId != clientId) m,
+      OutboxMessage(
+        clientId: clientId,
+        conversationId: conversationId,
+        body: trimmed,
+        createdAt: DateTime.now().toUtc().toIso8601String(),
+        status: refused == null ? OutboxStatus.queued : OutboxStatus.failed,
+        error: refused == null ? null : (refused.message.isNotEmpty ? refused.message : refused.failure.name),
+      ),
+    ];
     await cache.writeOutbox(systemId, outbox);
     await notifier.cancelConversation(systemId: systemId, conversationId: conversationId);
     if (refused == null) return;
