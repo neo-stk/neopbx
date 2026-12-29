@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ type pressed struct {
 	got       []string
 	err       error
 	unwritten chan string
+	written   atomic.Int64
 }
 
 func (p *pressed) DiscordPress(_ context.Context, call string, _ int64, a engine.DiscordAction, by string) error {
@@ -37,6 +39,11 @@ func (p *pressed) DiscordPress(_ context.Context, call string, _ int64, a engine
 	defer p.mu.Unlock()
 	p.got = append(p.got, call+" "+string(a)+" "+by)
 	return p.err
+}
+
+func (p *pressed) DiscordWritten(_ context.Context, call string, _ int64) error {
+	p.written.Add(1)
+	return nil
 }
 
 func (p *pressed) DiscordUnwritten(_ context.Context, call string, _ int64) error {
@@ -216,6 +223,7 @@ func TestOneMessageFollowsACall(t *testing.T) {
 	w := newMessageWorld(t, nil)
 	w.state(engine.DiscordRingingState, nil)
 	m := w.says("A caller is calling", "Answer", "Decline")
+	w.until("the engine to hear that the message is there", func() bool { return w.calls.written.Load() == 1 })
 	if m.Channel != discordfake.ChannelSupport || !slices.Equal(m.Pings, []string{discordfake.RoleSupport}) {
 		t.Fatalf("message %+v", m)
 	}
@@ -346,6 +354,11 @@ func TestAMessageThatCannotBeWritten(t *testing.T) {
 	release := w.fake.HoldWrites()
 	began := time.Now()
 	w.state(engine.DiscordRingingState, nil)
+	time.Sleep(200 * time.Millisecond)
+	if w.calls.written.Load() != 0 {
+		t.Fatal("the engine heard of a message that is not there yet")
+	}
+	began = time.Now()
 	w.state(engine.DiscordTalking, nil)
 	if took := time.Since(began); took > time.Second {
 		t.Fatalf("the engine waited %s for Discord", took)

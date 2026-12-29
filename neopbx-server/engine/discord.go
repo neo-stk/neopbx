@@ -57,6 +57,9 @@ const (
 	// discordRejoinNotice: callers hear that the connection is being
 	// restored when the bot has been joining the channel again that long.
 	discordRejoinNotice = 3 * time.Second
+	// discordMessageTime is how long the message of a ringing call may take.
+	// Whoever writes it gives up earlier and says so (DiscordUnwritten).
+	discordMessageTime = 15 * time.Second
 	// DiscordMuteKey mutes and unmutes the caller.
 	DiscordMuteKey = "1"
 )
@@ -551,6 +554,8 @@ type discordApp struct {
 	greeting bool
 	// acceptedBy is who in Discord took the ringing call, endedBy who ended it.
 	acceptedBy, endedBy string
+	// offered is set once the message about the ringing call is there.
+	offered bool
 	// visit is the number of this time in a channel.
 	visit int64
 	// startedAt is when the call came to the channel, told its last state
@@ -799,7 +804,8 @@ func (a *discordApp) ring(c *Call) {
 	}
 	a.step = "ringing"
 	c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
-	c.After("ring", a.ch.Ring)
+	// The time to answer starts once the message is there (DiscordWritten)
+	c.After("ring", discordMessageTime)
 	a.tell(c, DiscordRingingState)
 	if a.ownWelcome() {
 		a.greeting = true
@@ -1187,6 +1193,11 @@ func (a *discordApp) Timer(c *Call, name string) {
 		}
 	case "ring":
 		if a.step != "ringing" {
+			return
+		}
+		if !a.offered {
+			// Nobody had a button to answer with
+			a.refuse(c, "discord.no_message")
 			return
 		}
 		if a.goesOn(c, DiscordNoAnswer, "discord.no_answer") {
@@ -2007,6 +2018,18 @@ func (e *Engine) DiscordPress(ctx context.Context, callID string, visit int64, a
 			}
 		default:
 			return ErrDiscordTooLate
+		}
+		return nil
+	})
+}
+
+// DiscordWritten says that the message about a call is there: the time a call
+// rings starts now.
+func (e *Engine) DiscordWritten(ctx context.Context, callID string, visit int64) error {
+	return e.inLoop(ctx, func() error {
+		if a := e.discordCaller(callID, visit); a != nil && a.step == "ringing" && !a.offered {
+			a.offered = true
+			a.call.After("ring", a.ch.Ring)
 		}
 		return nil
 	})

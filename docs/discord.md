@@ -189,7 +189,8 @@ and who ended it. It can notify one role, once, when it is written.
 
 A call flow's step lets a call join at once (the default) or **ring first**: the message comes with Answer and Decline, the
 caller hears ringing (or what the step says), and the bot joins once somebody answers. Nobody within the step's
-time (30 seconds by default) is `no_answer`. **End** in the console ends a ringing call too. The channel's rules and its PIN come before the ringing. It needs
+time (30 seconds by default) is `no_answer`. That time starts when the message is there: Discord may take a few seconds for it, and a call
+whose message does not come within them is `unavailable`. **End** in the console ends a ringing call too. The channel's rules and its PIN come before the ringing. It needs
 a role that may answer and a bot that may write. The designer warns when nobody may answer, when the role is gone from the server and when the
 bot may not write there, by what Discord last told the bot; such a call goes on as `unavailable`.
 

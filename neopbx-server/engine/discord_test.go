@@ -207,6 +207,8 @@ type discordWorld struct {
 	spoken     []string
 	joins      []string
 	companions int
+	// ring is how long the flow's step lets a call ring (ringingWorld).
+	ring time.Duration
 	// silent is a prompt the speaker has no sound for.
 	silent string
 }

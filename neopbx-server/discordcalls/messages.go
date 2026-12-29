@@ -31,6 +31,7 @@ import (
 // Calls is the engine the buttons act on.
 type Calls interface {
 	DiscordPress(ctx context.Context, callID string, visit int64, action engine.DiscordAction, by string) error
+	DiscordWritten(ctx context.Context, callID string, visit int64) error
 	DiscordUnwritten(ctx context.Context, callID string, visit int64) error
 }
 
@@ -271,6 +272,11 @@ func (s *Service) create(m *callMessage) (shown string, err error) {
 			m.mu.Lock()
 			m.message = id
 			m.mu.Unlock()
+			if calls := s.callsNow(); calls != nil && d.State == engine.DiscordRingingState {
+				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
+				_ = calls.DiscordWritten(ctx, d.CallID, d.Visit)
+				cancel()
+			}
 			s.rememberMessage(m, s.text("discord.msg_over", i18n.Vars{"caller": s.callerText(m.ch, d)}))
 			return shown, nil
 		}
