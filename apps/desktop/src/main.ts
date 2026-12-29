@@ -83,7 +83,7 @@ import { registerHotkeys, validateHotkeys, type HotkeyAction, type HotkeyError }
 import { checkEmergency, EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
 import { decideLinkAction, inArrivalOrder } from './links.ts';
 import { hasExternalNetwork, networkFingerprint } from './network.ts';
-import { actionFromNotificationIndex, buildIncomingNotification } from './notifications.ts';
+import { actionFromNotificationIndex, buildIncomingNotification, RingingOrder } from './notifications.ts';
 import { formatDisplayNumber, linkInArgs, NO_LIST, numberInText, numberOfLink } from './numbers.ts';
 import { fetchPicture, PICTURE_WAIT_MS, pictureDataUrl } from './pictures.ts';
 import type {
@@ -236,6 +236,7 @@ const callPageTracker = new CallPageTracker();
 
 let setupWin: BrowserWindow | null = null;
 let incomingWin: BrowserWindow | null = null;
+const ringingOrder = new RingingOrder();
 let linkConfirmWin: BrowserWindow | null = null;
 let hidPickerWin: BrowserWindow | null = null;
 let screenPickerWin: BrowserWindow | null = null;
@@ -1446,19 +1447,10 @@ async function onDialHotkey(): Promise<void> {
 		new Notification({ title: 'NeoPBX', body: tr('desktop.hotkey_no_number'), silent: dndActive }).show();
 }
 
-function onAnswerHotkey(): void {
-	const active = getActiveHost();
-	const ordered = active
-		? [active, ...[...hosts.values()].filter((h) => h.system.id !== active.system.id)]
-		: [...hosts.values()];
-	for (const h of ordered) {
-		const ringing = h.state?.ringing;
-		if (ringing && ringing.length > 0) {
-			const newest = ringing[ringing.length - 1]!;
-			handleCallDecision(h.system.id, newest.call_id, 'answer');
-			return;
-		}
-	}
+/** Answers or declines the ring that began last on any system, the one the incoming call window names. */
+function decideNewestRing(action: 'answer' | 'decline'): void {
+	const newest = collectRingingAlerts().at(-1);
+	if (newest) handleCallDecision(newest.system_id, newest.call_id, action);
 }
 
 function onHangupHotkey(): void {
@@ -1475,14 +1467,7 @@ function onHangupHotkey(): void {
 			return;
 		}
 	}
-	for (const h of ordered) {
-		const ringing = h.state?.ringing;
-		if (ringing && ringing.length > 0) {
-			const newest = ringing[ringing.length - 1]!;
-			handleCallDecision(h.system.id, newest.call_id, 'decline');
-			return;
-		}
-	}
+	decideNewestRing('decline');
 }
 
 function applyAllHotkeys(hotkeys: HotkeySettings): Partial<Record<HotkeyAction, HotkeyError>> {
@@ -1490,7 +1475,7 @@ function applyAllHotkeys(hotkeys: HotkeySettings): Partial<Record<HotkeyAction, 
 		hotkeys,
 		{
 			dial: () => void onDialHotkey(),
-			answer: onAnswerHotkey,
+			answer: () => decideNewestRing('answer'),
 			hangup: onHangupHotkey
 		},
 		globalShortcut
@@ -1792,7 +1777,7 @@ function collectRingingAlerts(): IncomingAlertItem[] {
 			});
 		}
 	}
-	return items;
+	return ringingOrder.update(items);
 }
 
 /** Shows native OS notifications with Answer and Decline for every ringing call across systems. */
