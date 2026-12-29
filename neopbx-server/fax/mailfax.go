@@ -99,6 +99,10 @@ const mailWaits = time.Hour
 // for a converter in the same reading.
 const mailNextWait = 100 * time.Millisecond
 
+// errNoMailReply says a mail that waited for a converter is refused and no
+// answer can go out: it is set aside instead.
+var errNoMailReply = errors.New("it is refused and no answer can go out")
+
 // MailStatus is the last reading of the mailbox.
 type MailStatus struct {
 	LastPollAt httpx.Time `json:"last_poll_at"`
@@ -409,12 +413,14 @@ func (r *reading) takeAll(ctx context.Context, limit int, mails []newMail) error
 		switch {
 		case errors.Is(err, ErrBusy):
 			r.wait, r.busy[m.account] = 0, true
-			if !m.last {
-				r.waitOn(m)
-				reserved[m.key] = m.uid
-			} else if err := r.setAside(m.uid, fmt.Errorf("no converter was free for %s, and no answer can go out", mailWaits)); err != nil {
+			r.waitOn(m)
+			reserved[m.key] = m.uid
+		case errors.Is(err, errNoMailReply):
+			aside := func(uid uint32) error { return r.setAside(uid, err) }
+			if err := aside(m.uid); err != nil {
 				return err
 			}
+			settled[m.uid] = aside
 		case err != nil:
 			if err := r.failed(ctx, m.uid, err); err != nil {
 				return err
@@ -1213,7 +1219,7 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, try *m
 	if err != nil {
 		t.faxID = 0
 		p, ok := AsProblem(err)
-		if !ok || p == ErrBusy && !(try.last && s.ready(ctx)) {
+		if !ok || p == ErrBusy && !try.last {
 			return 0, false, err
 		}
 		t.outcome = submitRefusal(p)
@@ -1335,6 +1341,12 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 		return err
 	}
 	reply := (recent == 0 || t.waited) && s.ready(ctx)
+	// Without a row in fax_mail_messages the mail is tried again once an
+	// admin marks it unread
+	unanswered := fmt.Errorf("%w (%s)", errNoMailReply, t.outcome)
+	if t.waited && !reply {
+		return unanswered
+	}
 	var m mail.Mail
 	if reply {
 		var err error
@@ -1355,8 +1367,13 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 			return err
 		}
 		if reply {
-			if err := s.o.Mail.Enqueue(ctx, tx, m); err != nil && !errors.Is(err, mail.ErrAddress) {
-				return err
+			if err := s.o.Mail.Enqueue(ctx, tx, m); err != nil {
+				if !errors.Is(err, mail.ErrAddress) {
+					return err
+				}
+				if t.waited {
+					return unanswered
+				}
 			}
 		}
 		return nil

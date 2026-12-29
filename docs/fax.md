@@ -1364,8 +1364,9 @@ answer (`fax_busy`). A mail that waited always gets its answer, also when the se
 hour. While mails wait, the last reading's error is `fax_busy`. Waiting mails hold up no others:
 one reading waits for a converter once, new mails come before those that wait, and a mail is
 fetched only when a converter may be free for it. Waiting mails count towards `max_per_hour`, one that
-arrived twice once: its copies wait with it and end as it does. When the server can't send mail, one whose hour is over is
-set aside as below.
+arrived twice once: its copies wait with it and end as it does. When no
+answer can go out, because the server can't send mail, a mail that waited and is refused, for whatever
+reason, is set aside as below.
 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is

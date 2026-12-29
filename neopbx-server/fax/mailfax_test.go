@@ -1093,6 +1093,26 @@ func TestACopyCannotCancelAWaitingFax(t *testing.T) {
 	})
 }
 
+func TestAnExpiredCorruptFaxStaysInTheMailboxWithoutAReply(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.s.SetMail(nil)
+		broken := msg{id: "broken@example.com", auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\nbroken")}}}
+		m.add(broken)
+		free := m.busy()
+		m.waits()
+		m.add(broken) // delivered again
+		free()
+		m.advance(mailWaits)
+		err := m.s.PollMail(m.ctx)
+		left := m.srv.Mails()
+		if !errors.Is(err, ErrMailSkipped) || len(left) != 2 || !left[0].Seen || left[0].Deleted || !left[1].Seen || left[1].Deleted || len(m.outcomes()) != 0 {
+			t.Fatalf("poll: %v, left %d, outcomes %v", err, len(left), m.outcomes())
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
