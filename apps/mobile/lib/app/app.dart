@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,9 +87,14 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
           }),
         );
         printer.woken();
-      case MessageLink(:final systemId, :final conversationId):
+      case MessageLink(:final systemId, :final conversationId, :final key):
+        // Elsewhere a click comes without a link, and one the app did not make opens nothing. The runner
+        // leaves it to this to bring the window forward
+        if (defaultTargetPlatform != TargetPlatform.windows) return;
+        if (key != await ref.read(messageLinkKeyProvider.future)) return;
         final systems = await ref.read(phoneSystemsProvider.future);
         if (!mounted || !(systems.byId(systemId)?.signedIn ?? false)) return;
+        await ref.read(desktopWindowProvider).show();
         ref.read(desktopChatNotifierProvider).open(systemId, conversationId);
       case QuitRequest():
         unawaited(ref.read(quitForUninstallProvider)());

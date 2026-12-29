@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/windows_registry.dart';
 import '../chat/chat_notifications.dart';
 import 'desktop_integration.dart';
@@ -37,9 +40,20 @@ abstract interface class SystemMessages {
   Future<void> dispose();
 }
 
+/// Whether somebody can see the screen. A phone's app is not in front while the phone is
+/// locked; a computer's may stay in front below the locked screen.
+class ScreenLock {
+  const ScreenLock();
+
+  Future<bool> locked() async => false;
+
+  /// Ends once the screen is not locked.
+  Future<void> unlocked() async {}
+}
+
 /// [ChatLocalNotifier] on a computer: which words the notification has, and what a
 /// click does.
-class DesktopChatNotifier implements ChatLocalNotifier {
+class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
   DesktopChatNotifier(this._system, {required Future<void> Function(String? activation) bringForward}) {
     _clicks = _system.clicks.listen((click) async {
       await bringForward(click.activation);
@@ -55,6 +69,17 @@ class DesktopChatNotifier implements ChatLocalNotifier {
   void open(String systemId, String conversationId) {
     if (!_actions.isClosed) {
       _actions.add(ChatNotificationAction.open(systemId: systemId, conversationId: conversationId));
+    }
+  }
+
+  @override
+  Future<bool> locked() => _system.locked();
+
+  /// No system tells all desktops' lockers alike, so it asks, and only while somebody waits.
+  @override
+  Future<void> unlocked() async {
+    while (!_actions.isClosed && await locked()) {
+      await Future<void>.delayed(const Duration(seconds: 2));
     }
   }
 
@@ -328,11 +353,12 @@ class RunnerSystemMessages implements SystemMessages {
 /// Windows: a toast, which opens the app's own link on a click. So it also works from the
 /// notification centre, and once the app was closed.
 class WindowsSystemMessages extends RunnerSystemMessages {
-  WindowsSystemMessages({WindowsRegistry? registry, MethodChannel? channel, this._icon})
+  WindowsSystemMessages({required this._linkKey, WindowsRegistry? registry, MethodChannel? channel, this._icon})
     : _registry = registry ?? windowsRegistry,
       super(channel);
 
   final WindowsRegistry _registry;
+  final Future<String> Function() _linkKey;
   final String? _icon;
   bool _named = false;
 
@@ -357,12 +383,13 @@ class WindowsSystemMessages extends RunnerSystemMessages {
     required String title,
     required String body,
     required String discreet,
-  }) {
+  }) async {
     _name();
-    return _invoke<void>('show', {
+    final link = messageLink(systemId, conversationId, await _linkKey());
+    await _invoke<void>('show', {
       'group': systemId,
       'tag': conversationId,
-      'xml': toastXml(title: title, body: body, link: messageLink(systemId, conversationId)),
+      'xml': toastXml(title: title, body: body, link: link),
     });
   }
 
@@ -387,9 +414,28 @@ class WindowsSystemMessages extends RunnerSystemMessages {
       .replaceAll('"', '&quot;');
 }
 
-/// The app's own link to a conversation, or to Voicemail, Fax or Recent.
-String messageLink(String systemId, String conversationId) =>
-    'neopbx://message?system=${Uri.encodeQueryComponent(systemId)}&conversation=${Uri.encodeQueryComponent(conversationId)}';
+/// The app's own link to a conversation, or to Voicemail, Fax or Recent. [key] says that
+/// the app made it.
+String messageLink(String systemId, String conversationId, String key) =>
+    'neopbx://message?system=${Uri.encodeQueryComponent(systemId)}'
+    '&conversation=${Uri.encodeQueryComponent(conversationId)}&key=$key';
+
+/// What the links in this install's notifications carry, kept in the app's own storage. A
+/// link without it opens nothing.
+final messageLinkKeyProvider = FutureProvider<String>((ref) async {
+  const name = 'desktop.message_link_key';
+  final preferences = ref.watch(preferencesProvider);
+  final kept = await preferences.getString(name);
+  if (kept != null && RegExp(r'^[0-9a-f]{32}$').hasMatch(kept)) return kept;
+  final random = Random.secure();
+  final key = [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  await preferences.setString(name, key);
+  return key;
+});
+
+final screenLockProvider = Provider<ScreenLock>(
+  (ref) => isDesktopPlatform ? ref.watch(desktopChatNotifierProvider) : const ScreenLock(),
+);
 
 /// The app's messages in the computer's own notifications.
 final desktopChatNotifierProvider = Provider<DesktopChatNotifier>((ref) {
@@ -397,6 +443,7 @@ final desktopChatNotifierProvider = Provider<DesktopChatNotifier>((ref) {
     TargetPlatform.linux => LinuxSystemMessages(),
     // The installed app has the icon beside it (windows/runner/CMakeLists.txt)
     TargetPlatform.windows => WindowsSystemMessages(
+      linkKey: () => ref.read(messageLinkKeyProvider.future),
       icon: '${File(Platform.resolvedExecutable).parent.path}\\data\\neopbx.ico',
     ),
     _ => RunnerSystemMessages(),

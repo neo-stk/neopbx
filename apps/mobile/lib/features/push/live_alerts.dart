@@ -108,7 +108,7 @@ class LiveAlerts {
   }
 
   Future<bool> _wanted(String systemId) async =>
-      !_ref.read(chatForegroundProvider) && await _ref.read(pushServiceProvider).isOutOfReach(systemId);
+      !await appSeen(_ref) && await _ref.read(pushServiceProvider).isOutOfReach(systemId);
 
   Future<void> _arrived(String systemId, _Kind kind, String id, String boxId) async {
     final wanted = await _wanted(systemId);

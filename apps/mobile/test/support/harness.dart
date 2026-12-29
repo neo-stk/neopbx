@@ -34,6 +34,7 @@ import 'package:neopbx/features/chat/chat_repository.dart';
 import 'package:neopbx/features/contacts/contacts_providers.dart';
 import 'package:neopbx/features/contacts/contacts_repository.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
+import 'package:neopbx/features/desktop/message_notifications.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/dialpad/dial_contacts.dart';
 import 'package:neopbx/features/dialpad/dial_controller.dart';
@@ -227,6 +228,8 @@ Future<ProviderContainer> pumpApp(
   final defaults = <Override>[
     preferencesProvider.overrideWithValue(prefs),
     secretStoreProvider.overrideWithValue(secrets),
+    // Not this machine's own screen
+    screenLockProvider.overrideWithValue(const ScreenLock()),
     installKeyStoreProvider.overrideWithValue(resolvedInstallKeys),
     enrolmentPlatformProvider.overrideWithValue(enrolmentPlatform ?? defaultEnrolment!),
     sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),

@@ -61,7 +61,10 @@ class AppDelegate: FlutterAppDelegate {
 
   // Links from other programs (tel:, callto:, sip:, neopbx://, the identity
   // provider's way back). macOS runs one NeoPBX and sends them to it.
-  override func application(_ application: NSApplication, open urls: [URL]) {
+  override func application(_ application: NSApplication, open all: [URL]) {
+    // Windows' notifications come back by this link. Here a click needs none, so nothing takes it
+    let urls = all.filter { !$0.absoluteString.lowercased().hasPrefix("neopbx://message") }
+    if urls.isEmpty { return }
     DesktopLinksPlugin.deliver(urls.map { $0.absoluteString })
     // A print's link: the fax window shows the printout, and the app decides whether the main window comes
     // up (locked, signed out) (#2023)

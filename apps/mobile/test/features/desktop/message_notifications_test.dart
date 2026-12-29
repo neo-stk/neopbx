@@ -1,3 +1,4 @@
+// ignore_for_file: close_sinks
 import 'dart:async';
 import 'dart:io';
 
@@ -5,11 +6,17 @@ import 'package:dbus/dbus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' show ChatMessage, ChatParty;
+import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/events/live_events.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/windows_registry.dart';
+import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -53,6 +60,33 @@ class _Daemon extends DBusObject {
 
   void say(String signal, List<DBusValue> values) =>
       unawaited(emitSignal('org.freedesktop.Notifications', signal, values));
+}
+
+class _Links implements DesktopLinks {
+  final incoming = StreamController<String>.broadcast();
+  @override
+  Stream<String> get links => incoming.stream;
+  @override
+  Future<List<String>> takeInitialLinks() async => const [];
+  @override
+  Future<bool> startedHidden() async => false;
+  @override
+  Future<String?> startServer() async => null;
+}
+
+class _Screen extends ScreenLock {
+  Completer<void>? _until;
+
+  void lock() => _until = Completer<void>();
+  void unlock() {
+    _until?.complete();
+    _until = null;
+  }
+
+  @override
+  Future<bool> locked() async => _until != null;
+  @override
+  Future<void> unlocked() async => _until?.future;
 }
 
 ChatLocalNotification _message(String conversationId, String body, {String title = 'Jonas Weber', bool hide = false}) =>
@@ -151,7 +185,11 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final registry = FakeRegistry();
-    final messages = WindowsSystemMessages(registry: registry, icon: r'C:\NeoPBX\data\neopbx.ico');
+    final messages = WindowsSystemMessages(
+      linkKey: () async => 'k1',
+      registry: registry,
+      icon: r'C:\NeoPBX\data\neopbx.ico',
+    );
     await messages.show(
       systemId: 'a&b',
       conversationId: '1/2',
@@ -163,11 +201,11 @@ void main() {
     expect(sent['xml'], contains('<text>Weber &amp; &quot;Söhne&quot;</text><text>a&lt;b&gt;</text>'));
     final link = RegExp('launch="([^"]*)"').firstMatch(sent['xml']!)!.group(1)!.replaceAll('&amp;', '&');
     final opened = classifyDesktopLink(link)! as MessageLink;
-    expect((opened.systemId, opened.conversationId), ('a&b', '1/2'));
+    expect((opened.systemId, opened.conversationId, opened.key), ('a&b', '1/2', 'k1'));
     const key = r'Software\Classes\AppUserModelId\org.neopbx.app';
     expect(registry.readString(RegistryHive.currentUser, key, 'DisplayName'), 'NeoPBX');
     expect(registry.readString(RegistryHive.currentUser, key, 'IconUri'), r'C:\NeoPBX\data\neopbx.ico');
-    expect(classifyDesktopLink('neopbx://message?system=x'), isNull);
+    expect(classifyDesktopLink('neopbx://message?system=x&conversation=1'), isNull);
   });
 
   test('a click that started the app on macOS opens its conversation', () async {
@@ -187,18 +225,33 @@ void main() {
     const desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
     late FakeChatRepository chat;
     late FakeChatLocalNotifier shown;
+    late _Screen screen;
+    late _Links links;
+    late FixedDesktopWindow window;
 
-    Future<ProviderContainer> start(WidgetTester tester) async {
+    Future<ProviderContainer> start(
+      WidgetTester tester, {
+      List<PhoneSystem>? systems,
+      ChatLocalNotifier? notifier,
+      List<Override> overrides = const [],
+    }) async {
       chat = FakeChatRepository.fernhill();
       shown = FakeChatLocalNotifier();
+      screen = _Screen();
+      links = _Links();
+      window = FixedDesktopWindow();
       final container = await pumpApp(
         tester,
         size: const Size(1100, 720),
-        chatNotifier: shown,
+        systems: systems,
+        chatNotifier: notifier ?? shown,
         chatRepositoryFor: (_) => chat,
         extraPrefs: const {'desktop.dock': 'false'},
         overrides: [
-          desktopWindowProvider.overrideWithValue(FixedDesktopWindow()),
+          desktopWindowProvider.overrideWithValue(window),
+          desktopLinksProvider.overrideWithValue(links),
+          screenLockProvider.overrideWithValue(screen),
+          ...overrides,
           desktopIntegrationProvider.overrideWithValue(
             DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
           ),
@@ -259,6 +312,98 @@ void main() {
       expect(chat.readMarksSent.last, ('1', '9002'));
       expect(shown.cancelledConversations.last, ('fernhill', '1'));
     }, variant: desktop);
+
+    testWidgets('below a locked screen the open conversation is not read, once it is unlocked it is', (tester) async {
+      await start(tester);
+      shown.simulateAction(const ChatNotificationAction.open(systemId: 'fernhill', conversationId: '1'));
+      await tester.pumpAndSettle();
+      screen.lock();
+      await says(tester, '9001');
+      await says(tester, '9002');
+      expect([for (final n in shown.shown) n.messageId], ['9001', '9002']);
+      expect(chat.readMarksSent.where((m) => m.$2 == '9001' || m.$2 == '9002'), isEmpty);
+      screen.unlock();
+      await tester.pumpAndSettle();
+      expect([for (final m in chat.readMarksSent) m.$2].where((id) => id != null && id.startsWith('900')), ['9002']);
+
+      screen.lock();
+      await says(tester, '9003');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      screen.unlock();
+      await tester.pumpAndSettle();
+      expect(chat.readMarksSent.last.$2, '9002', reason: 'another program is in front now');
+    }, variant: desktop);
+
+    group('a link', () {
+      const windows = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.windows});
+      final away = PhoneSystem(
+        id: 'branch',
+        address: ServerAddress.parse('branch.fernhill.example').$1!,
+        name: 'Fernhill branch',
+      );
+
+      Future<(ProviderContainer, String)> open(WidgetTester tester) async {
+        final messenger = tester.binding.defaultBinaryMessenger
+          ..setMockMethodCallHandler(RunnerSystemMessages.defaultChannel, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(RunnerSystemMessages.defaultChannel, null));
+        final system = RunnerSystemMessages();
+        final notifier = DesktopChatNotifier(system, bringForward: (_) async {});
+        final container = await start(
+          tester,
+          systems: [fernhill(), away],
+          notifier: notifier,
+          overrides: [desktopChatNotifierProvider.overrideWithValue(notifier)],
+        );
+        addTearDown(notifier.dispose);
+        return (container, await container.read(messageLinkKeyProvider.future));
+      }
+
+      Future<void> comes(WidgetTester tester, String link) async {
+        window.events.clear();
+        links.incoming.add(link);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('of a notification opens its place, of anything else nothing', (tester) async {
+        final (container, key) = await open(tester);
+        final before = container.read(stripProvider).section;
+        for (final link in [
+          'neopbx://message?system=fernhill&conversation=neopbx-voicemail',
+          messageLink('fernhill', voicemailNotificationConversation, 'f' * 32),
+          messageLink('branch', voicemailNotificationConversation, key),
+          messageLink('elsewhere', voicemailNotificationConversation, key),
+        ]) {
+          await comes(tester, link);
+          expect(container.read(stripProvider).section, before, reason: link);
+          expect(container.read(activeSystemProvider)?.id, 'fernhill', reason: link);
+          expect(window.events, isEmpty, reason: link);
+        }
+        await comes(tester, messageLink('fernhill', voicemailNotificationConversation, key));
+        expect(container.read(stripProvider).section, StripSection.voicemail);
+        expect(window.events, ['show']);
+      }, variant: windows);
+
+      testWidgets('opens nothing where a click needs none', (tester) async {
+        final (container, key) = await open(tester);
+        final before = container.read(stripProvider).section;
+        await comes(tester, messageLink('fernhill', voicemailNotificationConversation, key));
+        expect(container.read(stripProvider).section, before);
+      }, variant: desktop);
+    });
+
+    test('the key of the links is kept, and another install has another', () async {
+      final preferences = MemoryPreferencesStore();
+      Future<String> read(PreferencesStore store) async {
+        final container = ProviderContainer(overrides: [preferencesProvider.overrideWithValue(store)]);
+        addTearDown(container.dispose);
+        return container.read(messageLinkKeyProvider.future);
+      }
+
+      final key = await read(preferences);
+      expect(key, matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(await read(preferences), key);
+      expect(await read(MemoryPreferencesStore()), isNot(key));
+    });
 
     testWidgets('a conversation left open behind another section is not read by itself', (tester) async {
       final container = await start(tester);

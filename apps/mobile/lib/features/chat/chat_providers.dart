@@ -14,7 +14,7 @@ import '../../core/phone_systems/connection.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../l10n/l10n.dart';
-import '../desktop/message_notifications.dart' show desktopChatNotifierProvider;
+import '../desktop/message_notifications.dart' show desktopChatNotifierProvider, screenLockProvider;
 import '../desktop/strip/strip_state.dart' show StripSection, stripProvider;
 import '../settings/settings_providers.dart' show localeProvider, notificationSettingsProvider;
 import 'chat_cache.dart';
@@ -80,6 +80,9 @@ class ChatForegroundNotifier extends Notifier<bool> with WidgetsBindingObserver 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) => this.state = state == AppLifecycleState.resumed;
 }
+
+/// Whether the person sees the app now: in front, on a screen that is not locked.
+Future<bool> appSeen(Ref ref) async => ref.read(chatForegroundProvider) && !await ref.read(screenLockProvider).locked();
 
 /// The `(systemId, conversationId)` currently open on screen, or null.
 final chatOpenConversationProvider = NotifierProvider<ChatOpenConversationNotifier, (String, String)?>(
@@ -218,8 +221,8 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
       if (isDesktopPlatform) ref.read(stripProvider.notifier).open(section);
       ref.read(routerProvider).go(path);
     },
-    isVisibleInForeground: (systemId, conversationId) =>
-        ref.read(chatForegroundProvider) && ref.read(chatOpenConversationProvider) == (systemId, conversationId),
+    isVisibleInForeground: (systemId, conversationId) async =>
+        ref.read(chatOpenConversationProvider) == (systemId, conversationId) && await appSeen(ref),
     messagesEnabled: () async {
       try {
         final current = ref.read(notificationSettingsProvider).value;
@@ -1118,6 +1121,7 @@ class ChatController extends Notifier<ChatListState> {
   }
 
   Future<void> _recordIncomingMessage(String systemId, ChatMessage message, {bool fromSelfSend = false}) async {
+    final seen = await appSeen(ref);
     // 1. Update per-system message cache immediately.
     final cached = await _cache.readMessages(systemId, message.conversationId);
     final updatedMessages = upsertChatMessage(cached, message);
@@ -1140,9 +1144,7 @@ class ChatController extends Notifier<ChatListState> {
         (message.author.kind == 'account' &&
             state.viewer.accountId.isNotEmpty &&
             message.author.id == state.viewer.accountId);
-    final isOpenInForeground =
-        ref.read(chatForegroundProvider) &&
-        ref.read(chatOpenConversationProvider) == (systemId, message.conversationId);
+    final isOpenInForeground = seen && ref.read(chatOpenConversationProvider) == (systemId, message.conversationId);
     final isFreshNewMessage = !message.deleted && message.editedAt == null && !cached.any((m) => m.id == message.id);
 
     ChatConversation? matched;
@@ -1175,7 +1177,7 @@ class ChatController extends Notifier<ChatListState> {
     }
 
     // 4. Show a local notification when a message arrives while the app is in the background.
-    if (!fromSelfSend && isFreshNewMessage && !ref.read(chatForegroundProvider)) {
+    if (!fromSelfSend && isFreshNewMessage && !seen) {
       await ref
           .read(chatNotificationHandlerProvider)
           .handleBackgroundLiveMessage(
@@ -1404,7 +1406,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     _eventSub = listCtrl._events.listen(_onThreadEvent);
     // Seen again: what came while another program or section was in front is read now
     void seen() {
-      if (_seen && !state.loading) unawaited(markRead());
+      if (!state.loading) unawaited(_markSeen());
     }
 
     ref
@@ -1424,9 +1426,26 @@ class ChatThreadController extends Notifier<ChatThreadState> {
 
   String? get _systemId => ref.read(activeSystemProvider)?.id;
 
-  /// Whether the person has this conversation in front of them.
-  bool get _seen =>
+  /// Whether this conversation is in front, also below a locked screen.
+  bool get _inFront =>
       ref.read(chatForegroundProvider) && ref.read(chatOpenConversationProvider) == (_systemId, conversationId);
+
+  bool _awaitsUnlock = false;
+
+  /// Marks it read up to [lastReadId] if the person has it in front of them: on a locked
+  /// screen once that is unlocked and it still is.
+  Future<void> _markSeen([String? lastReadId]) async {
+    if (!_inFront || _awaitsUnlock) return;
+    final lock = ref.read(screenLockProvider);
+    if (await lock.locked()) {
+      _awaitsUnlock = true;
+      await lock.unlocked();
+      if (!ref.mounted) return;
+      _awaitsUnlock = false;
+      return _markSeen();
+    }
+    if (ref.mounted && _inFront) await markRead(lastReadId);
+  }
 
   ChatCacheStore get _cache => ref.read(chatCacheStoreProvider);
 
@@ -1491,12 +1510,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
       ref.read(chatControllerProvider.notifier)._onThreadConversationUpdated(systemId, conv);
       await _cache.writeMessages(systemId, conversationId, ordered);
 
-      if (_seen) {
-        if (ordered.isNotEmpty) unawaited(markRead(ordered.last.id));
-        unawaited(
-          ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: conversationId),
-        );
-      }
+      if (ordered.isNotEmpty) unawaited(_markSeen(ordered.last.id));
     } on ApiException catch (e) {
       if (epoch != _epoch) return;
       if (e.status == 403) {
@@ -1578,8 +1592,8 @@ class ChatThreadController extends Notifier<ChatThreadState> {
         afterId = page.items.last.id;
       }
       await _cache.writeMessages(systemId, conversationId, merged);
-      if (merged.isNotEmpty && _seen) {
-        unawaited(markRead(merged.last.id));
+      if (merged.isNotEmpty) {
+        unawaited(_markSeen(merged.last.id));
       }
     } on ApiException {
       // Next reconnect will try again.
@@ -1594,7 +1608,9 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     final target = lastReadId ?? (state.messages.isEmpty ? null : state.messages.last.id);
     if (target == null || target.isEmpty) return;
     final conv = state.conversation;
-    if (conv != null && conv.unreadCount == 0 && conv.lastReadId == target) return;
+    if (conv != null && conv.unreadCount == 0 && conv.lastReadId == target) {
+      return ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: conversationId);
+    }
     try {
       final mark = await repo.markRead(conversationId, lastReadId: target);
       if (state.conversation != null) {
@@ -2042,9 +2058,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
           _typingTimers.remove(message.author.id)?.cancel();
         }
         state = state.copyWith(messages: next, typing: Map.unmodifiable(typing));
-        if (_seen) {
-          unawaited(markRead(message.id));
-        }
+        unawaited(_markSeen(message.id));
       case _ThreadReadEvent(:final conversationId, :final accountId, :final lastReadId):
         if (conversationId != this.conversationId) return;
         final myId = ref.read(chatControllerProvider).viewer.accountId;

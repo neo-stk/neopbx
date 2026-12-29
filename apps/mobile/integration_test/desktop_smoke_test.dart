@@ -365,7 +365,11 @@ void main() {
         debugPrint('desktop smoke: macOS shows no notification before the person allows it');
       }
       // What a click on a toast opens on Windows: the app's own link, by a second start
-      final open = messageLink(system.id, voicemailNotificationConversation);
+      final open = messageLink(
+        system.id,
+        voicemailNotificationConversation,
+        await pumpWhileWaiting(tester, container.read(messageLinkKeyProvider.future)),
+      );
       if (defaultTargetPlatform == TargetPlatform.windows) {
         final click = await pumpWhileWaiting(tester, Process.run(exe, [open]).timeout(const Duration(seconds: 30)));
         expect(click.exitCode, 0, reason: '${click.stderr}');
