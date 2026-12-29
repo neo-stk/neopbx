@@ -397,6 +397,41 @@ func TestAnOldHangupAfterATalkThatWasNotSavedDoesNotEndTheCall(t *testing.T) {
 	h.overAndClean()
 }
 
+// The same when Asterisk carries it out while no server runs: within half a minute the call
+// goes on, as after a talk that was saved. A line that goes later was hung up by the
+// emergency service, and nobody is dialled.
+func TestAnOldHangupDuringARestartAfterATalkThatWasNotSaved(t *testing.T) {
+	for away, dials := range map[time.Duration]string{0: "1 2", hangupReadFor - 2*time.Second: "1 2", hangupReadFor: "1"} {
+		t.Run(away.String(), func(t *testing.T) {
+			h, line := leftAsItAnswers(t)
+			h.settle()
+			rang := snapshots(h)
+			h.carrierA.Answer()
+			h.settle()
+			wantTalk(t, h, h.carrierA, "before the restart")
+			h.restart(func() {
+				putSnapshots(h, rang)
+				h.clk.Advance(away)
+				hangsUpLate(t, h, line)
+			})
+			h.advance(2 * time.Second)
+			wantDials(t, h, dials)
+			if dials == "1" {
+				h.advance(2 * emergencyPairWait)
+				if h.a1.Calls() != 0 {
+					t.Errorf("the caller waits for nobody: %v", h.ast.Leftovers())
+				}
+				h.assertClean()
+				return
+			}
+			h.carrierB.Answer()
+			h.settle()
+			wantTalk(t, h, h.carrierB, "after the hang-up")
+			h.overAndClean()
+		})
+	}
+}
+
 // The caller was up before, the line answered while no server ran, and the next one connects
 // them. That talk is not saved either, and the emergency service hangs up during a second
 // restart: the mark on the caller says that they were connected, and nobody is dialled.
