@@ -51,6 +51,8 @@ describe('numbers from outside', () => {
 		for (const t of ['030 23125 417 / 112', '110/03023125417', 'Call 030 23125 417 / 112 now'])
 			expect(numberInText(t), t).toBeNull();
 		expect(numberInText('030/23125417')).toBe('03023125417');
+		expect(numberInText('030 23125 - 100')).toBe('03023125100');
+		expect(numberInText('0711 / 12345 - 110')).toBe('071112345110');
 		expect(numberInText('00 49 / 112')).toBe('0049112');
 		expect(numberInText('#31#/112')).toBe('#31#112');
 		expect(cleanNumber('*20*202')).toBe('*20*202');

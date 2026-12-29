@@ -76,9 +76,11 @@ describe('a selection', () => {
 	it('is no number when an emergency number or help line stands beside another', () => {
 		const all = countries() as Plan[];
 		const home = all.find((p) => p.country === 'DE')!;
-		for (const s of ['030 23125 417 / 112', '030 23125 417 - 112', '110/03023125417', '110 / 112'])
+		for (const s of ['030 23125 417 / 112', '110/03023125417', '110 / 112'])
 			expect(numberInSelection(s, home, all), s).toBeNull();
 		expect(numberInSelection('030/23125417', home, all)).toBe('03023125417');
+		expect(numberInSelection('030 23125 - 100', home, all)).toBe('03023125100');
+		expect(numberInSelection('0711 / 12345 - 110', home, all)).toBe('071112345110');
 		expect(numberInSelection('0711/112', home, all)).toBe('0711112');
 		expect(numberInSelection('00 49 / 112', home, all)).toBe('0049112');
 		expect(numberInSelection('#31#/112', home, all)).toBe('#31#112');

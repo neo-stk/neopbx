@@ -122,8 +122,7 @@ final Set<String> proseEmergencyNumbers = {
   for (final c in EmergencyNumbers.serverCountries) ...EmergencyNumbers.byCountry[c]!,
 };
 
-final _betweenNumbers = RegExp(r'/|\s-\s');
-final _spacedNumbers = RegExp(r'\s/|/\s|\s-\s');
+final _spacedSlash = RegExp(r'\s/|/\s');
 
 /// What only goes before a number: a code that hides or shows the caller's
 /// number, the 9 for an outside line, a country or area code.
@@ -131,19 +130,22 @@ final _dialPrefix = RegExp(r'^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0
 
 /// Whether [text] holds an emergency number or help line beside another
 /// number: "030 23125 417 / 112" is not one number to dial. What only goes
-/// before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one.
+/// before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
+/// and so does "030 23125 - 112": that is how an extension is written.
 bool holdsSeparateHelpNumber(String text) {
   final t = _sanitizePasteText(text);
   final parts = [
-    for (final p in t.split(_betweenNumbers))
+    for (final p in t.split('/'))
       if (_hasDigit.hasMatch(p)) p.trim(),
   ];
   bool help(String part) => proseEmergencyNumbers.contains(part.replaceAll(' ', ''));
   if (parts.length < 2 || !parts.any(help)) return false;
   final before = parts.take(parts.length - 1).join().replaceAll(RegExp(r'[\s()]'), '');
   if (!help(parts.first) && help(parts.last) && _dialPrefix.hasMatch(before)) return false;
-  // In groups of two digits some look like one: "01/99/00/17/18"
-  return parts.length == 2 || _spacedNumbers.hasMatch(t);
+  if (parts.length == 2) return true;
+  // Of several groups some look like one: "06 / 12 / 34 / 17 / 78",
+  // "0800 / 100 / 2030"
+  return _spacedSlash.hasMatch(t) && [parts.first, parts.last].any((p) => help(p) && p.length > 2);
 }
 
 String _sanitizePasteText(String raw) =>

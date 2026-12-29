@@ -293,11 +293,12 @@ export function linkInArgs(argv: readonly string[]): string | null {
 /**
  * Whether a text holds an emergency number or help line beside another
  * number: "030 23125 417 / 112" is not one number to dial. What only goes
- * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one.
+ * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
+ * and so does "030 23125 - 112": that is how an extension is written.
  */
 function holdsSeparateHelpNumber(text: string): boolean {
 	const parts = text
-		.split(/\/|\s-\s/)
+		.split('/')
 		.map((p) => p.trim())
 		.filter((p) => /\d/.test(p));
 	const help = (p: string) => EMERGENCY_NUMBERS.has(p.replace(/\s/g, ''));
@@ -310,8 +311,10 @@ function holdsSeparateHelpNumber(text: string): boolean {
 		.replace(/[\s()]/g, '');
 	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
 	if (!help(parts[0]!) && help(parts.at(-1)!) && prefix) return false;
-	// In groups of two digits some look like one: "01/99/00/17/18"
-	return parts.length === 2 || /\s\/|\/\s|\s-\s/.test(text);
+	if (parts.length === 2) return true;
+	// Of several groups some look like one: "06 / 12 / 34 / 17 / 78",
+	// "0800 / 100 / 2030"
+	return /\s\/|\/\s/.test(text) && [parts[0]!, parts.at(-1)!].some((p) => help(p) && p.length > 2);
 }
 
 /**
