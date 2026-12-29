@@ -573,7 +573,7 @@ export function createSMSNumber(input: {
 export function updateSMSNumber(
 	id: string,
 	input: {
-		destination?: Destination;
+		destination?: Destination | null;
 		enabled?: boolean;
 		supervisor_notice_minutes?: number;
 		schedule_id?: string;

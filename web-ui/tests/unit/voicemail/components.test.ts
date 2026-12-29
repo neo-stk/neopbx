@@ -263,6 +263,24 @@ describe('GreetingsPanel', () => {
 		expect(screen.queryByRole('menuitem', { name: vm.listen })).toBeNull();
 	});
 
+	test('a slow answer for the box before does not show in the one picked since', async () => {
+		let slow!: (r: Response) => void;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string) =>
+				String(url).includes('/boxes/1/')
+					? new Promise<Response>((resolve) => (slow = resolve))
+					: Promise.resolve(json({ success: true, data: { ...greetings.data, items: [] } }))
+			)
+		);
+		const { rerender } = render(GreetingsPanel, { box: ownerBox, canChange: true });
+		await rerender({ box: { ...ownerBox, id: '2' } });
+		await waitFor(() => expect(screen.getAllByText(vm.greeting_default).length).toBe(4));
+		slow(json(greetings));
+		await new Promise((done) => setTimeout(done));
+		expect(screen.queryByText(vm.greeting_uploaded_state)).toBeNull();
+	});
+
 	test('someone who only listens cannot change them', async () => {
 		server({ 'GET /api/voicemail/boxes/1/greetings': () => json(greetings) });
 		render(GreetingsPanel, { box: ownerBox, canChange: false });

@@ -15,6 +15,7 @@ import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import AdvancedTab from '../../../src/routes/(console)/admin/settings/backup/system/AdvancedTab.svelte';
 import MailTemplateSheet from '../../../src/routes/(console)/admin/settings/backup/system/MailTemplateSheet.svelte';
+import OsSection from '../../../src/routes/(console)/admin/settings/backup/system/OsSection.svelte';
 import UpdatesTab from '../../../src/routes/(console)/admin/settings/backup/system/UpdatesTab.svelte';
 import DialogHost from '#lib/ui/DialogHost.svelte';
 import { closeDialogs } from '#lib/ui/dialogs.svelte.ts';
@@ -418,5 +419,31 @@ describe('AdvancedTab', () => {
 		await waitFor(() => expect(server.sent.some((s) => s.url.includes('q=secret'))).toBe(true), {
 			timeout: 2000
 		});
+	});
+});
+
+describe('OsSection', () => {
+	afterEach(() => vi.useRealTimers());
+
+	test('leaves a field the person changes alone while a saved change waits', async () => {
+		vi.useFakeTimers();
+		const os = (window_start: number, waiting: boolean) =>
+			ok({
+				available: true,
+				settings: { window_start, window_hours: 3, restart: true },
+				waiting,
+				status: null
+			});
+		server.reply('GET /api/system/os', os(4, true));
+		server.reply('GET /api/system/os', os(5, false));
+		render(OsSection);
+		await vi.advanceTimersByTimeAsync(100);
+		const hours = screen.getByRole('combobox', { name: new RegExp(en.system.os.window_hours) });
+		await fireEvent.change(hours, { target: { value: '6' } });
+		await vi.advanceTimersByTimeAsync(3100);
+		expect((hours as HTMLSelectElement).selectedOptions[0]?.textContent).toMatch(/6/);
+		// One nobody touched follows what is stored
+		const start = screen.getAllByRole('combobox')[0] as HTMLSelectElement;
+		expect(start.selectedOptions[0]?.textContent).toBe('05:00');
 	});
 });

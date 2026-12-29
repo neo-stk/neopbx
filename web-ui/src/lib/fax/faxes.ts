@@ -124,7 +124,15 @@ export function matches(f: Fax, name: string, box: string, query: string): boole
 	if (f.subject.toLowerCase().includes(q) || box.toLowerCase().includes(q)) return true;
 	const digits = q.replace(/[^\d]/g, '');
 	if (digits.length < 3 || /[a-z]/.test(q)) return false;
-	return numberKey(f.remote_number).includes(numberKey(q));
+	if (numberKey(f.remote_number).includes(numberKey(q))) return true;
+	// Other countries: 0662 0123456 and 0043 662 0123456 are +436620123456 too
+	const remote = f.remote_number.replace(/[^\d+]/g, '');
+	if (digits.startsWith('00')) return remote.startsWith(`+${digits.slice(2)}`);
+	return (
+		digits.startsWith('0') &&
+		!remote.startsWith('+49') &&
+		new RegExp(`^\\+\\d{1,3}${digits.slice(1)}`).test(remote)
+	);
 }
 
 /**

@@ -179,6 +179,8 @@ describe('rules', () => {
 		expect(ruleProblem({ ...ok, department_id: '' })).toBe('recording_rules.department_required');
 		expect(ruleProblem({ ...ok, retention_days: '-1' })).toBe('recording_rules.retention_invalid');
 		expect(ruleProblem({ ...ok, objection_key: '55' })).toBe('recording_rules.key_invalid');
+		// A rule that never records has no announcement and no key
+		expect(ruleProblem({ ...ok, objection_key: '', mode: 'never' })).toBe('');
 	});
 });
 

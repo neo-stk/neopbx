@@ -2,8 +2,8 @@
   Supervisor > Call detail (/supervisor/calls/[id]): one calm reading-width
   screen uniting the call's header & Call back action, chronological Call path,
   Recording player with download/delete, clickable synced Transcript & summary,
-  Call quality strip, and collapsible technical details. Loads once (zero
-  polling loop).
+  Call quality strip, and collapsible technical details. Loads once; only
+  while a transcript or a summary is being made it asks for that again.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -88,6 +88,8 @@
 	let notFound = $state(false);
 	let loadError = $state<string | null>(null);
 	let generation = 0;
+	/** Goes up when the transcript shown is another one or is made anew: an answer from before is dropped */
+	let speechAsked = 0;
 
 	/* ── Audio player state ── */
 	let player = $state<ReturnType<typeof AudioPlayer> | null>(null);
@@ -101,8 +103,19 @@
 	let speechStatusTone = $state<'ok' | 'error'>('ok');
 	let deletingRec = $state(false);
 
+	async function loadSpeech(recordingId: string) {
+		const asked = speechAsked;
+		try {
+			const result = await getTranscript('recording', recordingId);
+			if (asked === speechAsked) speech = result;
+		} catch {
+			// Transcript is optional; audio still works
+		}
+	}
+
 	async function loadAll(id: string) {
 		const gen = ++generation;
+		speechAsked++;
 		loading = true;
 		notFound = false;
 		loadError = null;
@@ -127,15 +140,7 @@
 					if (gen !== generation) return;
 					recordings = recPage.items;
 					const ready = recPage.items.find((r) => playable(r));
-					if (ready) {
-						try {
-							const tr = await getTranscript('recording', ready.id);
-							if (gen !== generation) return;
-							speech = tr;
-						} catch {
-							// Transcript is optional; audio still works
-						}
-					}
+					if (ready) await loadSpeech(ready.id);
 				} catch {
 					// Recording lookup is optional for callers without recording access
 				}
@@ -193,15 +198,28 @@
 		player?.seek(Math.max(0, startMS / 1000));
 	}
 
+	const speechWaits = $derived(
+		tstate === 'pending' || speech?.summary_state === 'pending' || speech?.sentiment_state === 'pending'
+	);
+	$effect(() => {
+		const id = primaryRec?.id;
+		if (!speechWaits || !id) return;
+		const timer = setInterval(() => speechBusy || void loadSpeech(id), 3000);
+		return () => clearInterval(timer);
+	});
+
 	async function askSpeech(what: 'transcript' | 'summary') {
 		if (!primaryRec) return;
+		const asked = ++speechAsked;
 		speechBusy = what;
 		speechStatus = '';
 		try {
-			speech =
+			const result =
 				what === 'transcript'
 					? await requestTranscript('recording', primaryRec.id)
 					: await requestSummary('recording', primaryRec.id);
+			if (asked !== speechAsked) return;
+			speech = result;
 			speechStatusTone = 'ok';
 			speechStatus = what === 'transcript' ? t('speech.transcript_requested') : t('speech.summary_requested');
 		} catch (err) {
@@ -215,8 +233,17 @@
 	async function onDeleteRecording(rec: Recording) {
 		try {
 			if ((await askAndDelete(rec.id, (on) => (deletingRec = on))) !== 'deleted') return;
+			const shown = primaryRec?.id === rec.id;
 			recordings = recordings.filter((r) => r.id !== rec.id);
-			if (primaryRec?.id === rec.id) speech = null;
+			if (!shown) return;
+			// The next recording of the call takes its place, with its own transcript
+			speechAsked++;
+			speech = null;
+			speechStatus = '';
+			playing = false;
+			currentTime = 0;
+			audioFailed = false;
+			if (primaryRec && playable(primaryRec)) await loadSpeech(primaryRec.id);
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('recordings.action_failed'));
 		}
@@ -509,6 +536,12 @@
 								<h3 class="summary-heading">{t('speech.summary_title')}</h3>
 								<p class="summary-body">{speech.summary}</p>
 							</div>
+						{:else if speech?.summary_state === 'pending'}
+							<p class="rec-note" aria-live="polite">{t('speech.summary_pending')}</p>
+						{:else if speech?.summary_state === 'failed'}
+							<p class="rec-note">
+								{t('speech.summary_failed', { reason: t(reasonKey(speech.summary_error)) })}
+							</p>
 						{/if}
 						{#if speech}
 							<CallMood result={speech} small />

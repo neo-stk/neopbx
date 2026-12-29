@@ -113,7 +113,14 @@
 		untrack(() => void load());
 	});
 
+	/** The field rounds to hundredths of an hour: untouched, the stored seconds stay */
+	const windowSeconds = $derived(
+		current && values.window_hours === valuesOf(current).window_hours
+			? current.window_seconds
+			: Math.round(Number(values.window_hours) * 3600)
+	);
 	const windowError = $derived.by(() => {
+		if (current && windowSeconds === current.window_seconds) return undefined;
 		const h = Number(values.window_hours);
 		return Number.isFinite(h) && h * 3600 >= 300 && h * 3600 <= 30 * 86400
 			? undefined
@@ -136,7 +143,7 @@
 			transport: v.transport,
 			tls_min_version: v.tls_min_version,
 			first_contact: v.first_contact,
-			window_seconds: Math.round(Number(v.window_hours) * 3600),
+			window_seconds: windowSeconds,
 			client_certificates: v.client_certificates,
 			resync_minutes: Number(v.resync_minutes),
 			pnp: v.pnp,

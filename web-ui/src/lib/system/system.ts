@@ -51,6 +51,8 @@ export function updateSummary(s: UpdateStatus): Said {
 	if (s.state === 'restarting') return { key: 'system.updates.restarting', tone: 'waiting' };
 	if (s.progress)
 		return { key: STEP_KEY[s.progress.step], vars: { version: s.progress.version }, tone: 'waiting' };
+	if (s.state === 'downloading' && s.available)
+		return { key: STEP_KEY.download, vars: { version: s.available.version }, tone: 'waiting' };
 	if (s.state === 'requested')
 		return { key: 'system.updates.requested', vars: { version: s.requested_version }, tone: 'waiting' };
 	if (s.check_error === 'update_bad_signature')

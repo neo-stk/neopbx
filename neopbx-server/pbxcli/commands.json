@@ -23817,7 +23817,7 @@
           "name": "destination",
           "in": "body",
           "type": "json",
-          "help": "where its messages go, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}"
+          "help": "where its messages go, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for none"
         },
         {
           "name": "enabled",

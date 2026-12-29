@@ -1656,10 +1656,12 @@ func (s *Service) SMSNumbers(ctx context.Context, v Viewer, limit, offset int) (
 
 // SMSNumberInput makes or changes an SMS number.
 type SMSNumberInput struct {
-	DIDID                   *string              `json:"did_id"`
-	Destination             *calling.Destination `json:"destination"`
-	Enabled                 *bool                `json:"enabled"`
-	SupervisorNoticeMinutes *int                 `json:"supervisor_notice_minutes"`
+	DIDID *string `json:"did_id"`
+	// Destination changes when it is there; null clears it, and only
+	// supervisors see the number's messages then.
+	Destination             calling.DestPatch `json:"destination"`
+	Enabled                 *bool             `json:"enabled"`
+	SupervisorNoticeMinutes *int              `json:"supervisor_notice_minutes"`
 	// ScheduleID and ClosedDestination are the office hours (#517): a
 	// member that is there changes, null clears the closed destination,
 	// and an empty schedule_id clears it too, as on a DID.
@@ -1816,13 +1818,10 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 		if n > 0 {
 			return ErrSMSNumberTaken
 		}
-		if err := checkSMSDestination(ctx, tx, in.Destination, dept); err != nil {
+		if err := checkSMSDestination(ctx, tx, in.Destination.Value, dept); err != nil {
 			return err
 		}
-		kind, dest := "", ""
-		if in.Destination != nil {
-			kind, dest = in.Destination.Kind, in.Destination.ID
-		}
+		kind, dest := destParts(in.Destination.Value)
 		enabled := 1
 		if in.Enabled != nil && !*in.Enabled {
 			enabled = 0
@@ -1874,15 +1873,15 @@ func (s *Service) UpdateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 			return err
 		}
 		details := map[string]any{}
-		if in.Destination != nil {
-			if err := checkSMSDestination(ctx, tx, in.Destination, n.DepartmentID); err != nil {
+		if in.Destination.Set {
+			if err := checkSMSDestination(ctx, tx, in.Destination.Value, n.DepartmentID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET destination_kind = ?, destination_id = ? WHERE id = ?`,
-				in.Destination.Kind, in.Destination.ID, id); err != nil {
+			kind, dest := destParts(in.Destination.Value)
+			if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET destination_kind = ?, destination_id = ? WHERE id = ?`, kind, dest, id); err != nil {
 				return err
 			}
-			details["destination_kind"], details["destination_id"] = in.Destination.Kind, in.Destination.ID
+			details["destination_kind"], details["destination_id"] = kind, dest
 		}
 		if in.Enabled != nil {
 			enabled := 0

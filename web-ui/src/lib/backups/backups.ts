@@ -173,7 +173,7 @@ export function scheduleProblems(v: ScheduleValues, minPassphrase: number): Reco
 	if (!Number.isInteger(count) || count < 0 || count > 1000) out.keep_count = 'backups.keep_count_invalid';
 	if (!Number.isInteger(days) || days < 0 || days > 3650) out.keep_days = 'backups.keep_days_invalid';
 	if (!out.keep_count && !out.keep_days && count === 0 && days === 0) out.keep_count = 'backups.keep_none';
-	if (v.passphrase && v.passphrase.length < minPassphrase) out.passphrase = 'backups.passphrase_short';
+	if (v.passphrase && [...v.passphrase].length < minPassphrase) out.passphrase = 'backups.passphrase_short';
 	return out;
 }
 

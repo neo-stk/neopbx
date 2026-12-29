@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { ApiError } from '#lib/api/client.ts';
 	import {
 		cancelPhoneRecording,
 		phoneRecording,
@@ -31,6 +32,8 @@
 
 	/** How often the page asks how the call is going */
 	const EVERY_MS = 1500;
+	/** How many questions in a row may go unanswered before the call counts as lost */
+	const MAX_LOST = 10;
 
 	let phase = $state<'ringing' | 'recording' | 'recorded' | 'saving' | 'failed'>('ringing');
 	let error = $state('');
@@ -75,11 +78,21 @@
 		}
 	}
 
-	function ask(id: string) {
+	function ask(id: string, lost = 0) {
 		timer = setTimeout(async () => {
+			let now;
 			try {
-				const now = await phoneRecording();
+				now = await phoneRecording();
+			} catch (err) {
 				if (closed) return;
+				// The phone goes on without this page: a lost answer does not end the call, a refusal does
+				const refused = err instanceof ApiError && err.status >= 400 && err.status < 500;
+				if (!refused && lost + 1 < MAX_LOST) return ask(id, lost + 1);
+				hangUp();
+				return fail(t('media.phone_failed'));
+			}
+			if (closed) return;
+			try {
 				if (now.state === 'failed' || now.id !== id) return fail(t('media.phone_failed'));
 				if (now.state !== 'ready') {
 					phase = now.state;

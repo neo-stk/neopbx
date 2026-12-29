@@ -250,6 +250,18 @@ describe('the summary of a call', () => {
 		expect(t.summary(2000)).toMatchObject({ relayed: true, level: 'good', reason: null, samples: 1 });
 	});
 
+	test('the worst stretch has its own time and length, also after a long hold', () => {
+		const t = new QualityTracker();
+		let s = sample(0);
+		t.add(s);
+		for (let i = 0; i < 10; i++) t.add((s = next(s, 100)));
+		t.restart(null);
+		t.add((s = sample(s.at + 600_000, { packets_received: s.packets_received })));
+		for (let i = 0; i < 5; i++) t.add((s = next(s, 80, 20)));
+		for (let i = 0; i < 5; i++) t.add((s = next(s, 100)));
+		expect(t.summary(640_000)!.worst).toMatchObject({ offset_ms: 620_000, duration_ms: 10_000 });
+	});
+
 	test('a gap after hold is not measured as silence', () => {
 		const t = new QualityTracker();
 		let s = sample(0);

@@ -388,11 +388,11 @@
 	};
 
 	Widget.prototype.error = function (where, err) {
+		if (err && err.code === 'widget_session_not_found' && !this.ended) return this.lost();
 		var p = where.querySelector('.e') || el('p', 'e');
 		p.setAttribute('role', 'alert');
 		p.textContent = this.tf(this.reason(err));
 		where.appendChild(p);
-		if (err && err.code === 'widget_session_not_found') this.reset();
 	};
 
 	Widget.prototype.page = function () {
@@ -409,6 +409,8 @@
 		var phone = this.field(form, 'phone', p.phone, 'tel');
 		var msg = this.field(form, 'message', 'required', 'textarea');
 		msg.maxLength = this.cfg.max_message_runes;
+		msg.value = this.draft || '';
+		this.draft = '';
 		var send = el('button', 'pr', this.t('start'));
 		send.type = 'submit';
 		form.appendChild(send);
@@ -641,7 +643,7 @@
 		}, function (err) {
 			if (u.ctl && u.ctl.signal.aborted) return;
 			self.fail(u, self.reason(err));
-			if (err.code === 'widget_session_not_found') self.reset();
+			if (err.code === 'widget_session_not_found') self.lost();
 		}).then(function () {
 			u.run = false;
 			u.file = null;
@@ -692,8 +694,8 @@
 				self.polling = false;
 				return;
 			}
-			var body = self.page();
-			body.token = self.token;
+			var body = self.page(), token = self.token;
+			body.token = token;
 			body.after_id = self.after;
 			self.post('poll', body).then(function (p) {
 				delay = 1000;
@@ -707,8 +709,9 @@
 				next();
 			}, function (err) {
 				if (err.code === 'widget_session_not_found') {
+					if (self.token !== token) return next();
 					self.polling = false;
-					self.reset();
+					self.lost();
 					return;
 				}
 				delay = Math.min(delay * 2, 30000);
@@ -774,6 +777,23 @@
 		this.offerMark(null);
 		this.token = '';
 		store(this.tokenKey, null);
+	};
+
+	// lost says that the server does not know the chat any more. What the
+	// visitor was writing goes into the next chat; a call goes on.
+	Widget.prototype.lost = function () {
+		if (this.ended) return;
+		this.ended = true;
+		this.unoffer();
+		this.draft = this.box ? this.box.value : '';
+		this.uploads = [];
+		this.reset();
+		this.foot.textContent = '';
+		var p = el('p', 'e', this.t('error_ended'));
+		p.setAttribute('role', 'alert');
+		p.style.margin = '8px 16px';
+		this.foot.appendChild(p);
+		this.again();
 	};
 
 	// finish shows the end: rating and transcript.
@@ -842,6 +862,12 @@
 			});
 			this.foot.appendChild(tf);
 		}
+		this.again();
+	};
+
+	// again offers a new chat.
+	Widget.prototype.again = function () {
+		var self = this;
 		var again = el('button', 'se', this.t('new_chat'));
 		again.type = 'button';
 		again.style.margin = '0 16px 8px';
@@ -851,6 +877,7 @@
 			self.after = '';
 			self.seen = {};
 			self.answered = false;
+			self.rating = '';
 			self.log.textContent = '';
 			self.open();
 		});

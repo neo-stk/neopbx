@@ -56,22 +56,31 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 
+	let generation = 0;
+
 	async function load() {
+		const gen = ++generation;
 		loading = true;
 		try {
-			greetings = await listGreetings(box.id);
+			const result = await listGreetings(box.id);
+			if (gen !== generation) return;
+			greetings = result;
 			loadError = null;
 		} catch (err) {
+			if (gen !== generation) return;
 			loadError =
 				err instanceof ApiError && err.status === 403 ? err.message : t('voicemail.greetings_failed');
 		} finally {
-			loading = false;
+			if (gen === generation) loading = false;
 		}
 	}
 
 	$effect(() => {
 		void box.id;
-		untrack(() => void load());
+		untrack(() => {
+			greetings = [];
+			void load();
+		});
 	});
 
 	const rows = $derived<Row[]>(

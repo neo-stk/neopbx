@@ -144,12 +144,20 @@ sw.addEventListener('notificationclick', (event) => {
 			const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
 			// Only a tab of the web caller takes the call by message; a
 			// console tab goes to the address, which takes it from there
-			const phone = windows.find((w) => new URL(w.url).pathname.startsWith(scope.pathname + 'phone'));
-			const open = phone ?? windows[0];
+			const isPhone = (w: WindowClient) => new URL(w.url).pathname.startsWith(scope.pathname + 'phone');
+			const phone = windows.find(isPhone);
+			if (phone && data.call_id) {
+				await phone.focus();
+				phone.postMessage({ type: 'answer', call_id: data.call_id });
+				return;
+			}
+			// The browser refuses to send a tab elsewhere that this worker does
+			// not control, as one loaded with shift and reload: a new one opens
+			const controlled = await sw.clients.matchAll({ type: 'window' });
+			const open = controlled.find(isPhone) ?? controlled[0];
 			if (open) {
 				await open.focus();
-				if (phone && data.call_id) phone.postMessage({ type: 'answer', call_id: data.call_id });
-				else if ('navigate' in open) await open.navigate(target.href);
+				if ('navigate' in open) await open.navigate(target.href);
 				return;
 			}
 			await sw.clients.openWindow(target.href);

@@ -140,3 +140,20 @@ test('an admin confirms the selected phone and resets only the version on screen
 	await openMore();
 	expect(screen.queryByRole('menuitem', label)).toBeNull();
 });
+
+test('an open preview shows the files as they are after a change', async () => {
+	const server = showPhone();
+	const files = (content: string) => ok({ files: [{ name: 'phone.cfg', content, warnings: [] }] });
+	server.reply('GET /api/phones/1/config', files('url = old'));
+	server.reply('POST /api/phones/1/provisioning/rotate', ok({ ...provisioning.data, redirect_error: null }));
+	const title = await screen.findByText(en.phones.preview_title);
+	const details = title.closest('details')!;
+	details.open = true;
+	await fireEvent(details, new Event('toggle'));
+	await screen.findByText(/url = old/);
+	server.reply('GET /api/phones/1/config', files('url = new'));
+	await openMore();
+	await fireEvent.click(screen.getByRole('menuitem', { name: en.phones.rotate_menu }));
+	await screen.findByText(/url = new/);
+	expect(screen.queryByText(/url = old/)).toBeNull();
+});

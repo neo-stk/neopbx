@@ -45,6 +45,18 @@ beforeEach(() => {
 	);
 });
 
+describe('the first load', () => {
+	test('says that it failed when the boxes cannot be read, and loads on another try', async () => {
+		const store = new FaxStore({ mine: true });
+		api.listBoxes.mockRejectedValue(new ApiError('Something went wrong.', 500));
+		await store.load();
+		expect([store.state, store.error]).toEqual(['error', 'Something went wrong.']);
+		api.listBoxes.mockResolvedValue(page([box('2')]));
+		await store.load();
+		expect(store.state).toBe('ready');
+	});
+});
+
 describe('a fax.changed message', () => {
 	test('of a box outside the scope is not loaded or told, even when the server would answer it', async () => {
 		const arrived = vi.fn();
