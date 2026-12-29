@@ -605,6 +605,9 @@ static int first_hop(char **hostp, const sipcore_account *a)
 }
 
 
+static void account_free(struct account_ref *ref, bool destroy);
+
+
 static int do_account_add(void *arg)
 {
 	struct account_args *x = arg;
@@ -712,6 +715,12 @@ static int do_account_add(void *arg)
 	ua = NULL;
 	if (a->register_seconds > 0)
 		err = ua_register(ref->ua);
+	if (err) {
+		/* An account that was refused is not there: it can be added
+		 * again, corrected. */
+		account_free(ref, true);
+		ref = NULL;
+	}
  out:
 	/* Not in the list yet: ref->ua and ua are still both held. */
 	if (ref && ua) {
