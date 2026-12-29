@@ -747,6 +747,10 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	if err != nil {
 		return Conversation{}, err
 	}
+	body, err := checkBody(in.Body, MaxSMSRunes)
+	if err != nil {
+		return Conversation{}, err
+	}
 	var id int64
 	var evs []event
 	var hooks []hookEvent
@@ -794,6 +798,12 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 		if err != nil {
 			return err
 		}
+		if body != "" {
+			// A message that cannot go out leaves no empty conversation
+			if err := s.checkOutbound(ctx, tx, c, smsSender{account: v.AccountID}); err != nil {
+				return err
+			}
+		}
 		evs = append(evs, conversationEvent(c))
 		hooks = externalHooks(c, true, 0, SenderAccount, "", now)
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.conversation_created", TargetType: "chat_conversation",
@@ -804,8 +814,8 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	}
 	s.publish(ctx, evs)
 	s.emitHooks(ctx, hooks)
-	if strings.TrimSpace(in.Body) != "" {
-		if _, err := s.Send(ctx, v, act, id, SendInput{Body: in.Body}); err != nil {
+	if body != "" {
+		if _, err := s.Send(ctx, v, act, id, SendInput{Body: body}); err != nil {
 			return Conversation{}, err
 		}
 	}

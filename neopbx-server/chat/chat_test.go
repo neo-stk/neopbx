@@ -1107,3 +1107,20 @@ func TestSearchFindsASenderHoweverItIsWritten(t *testing.T) {
 		}
 	})
 }
+
+func TestARefusedFirstSMSLeavesNoConversation(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		bv := w.viewer(w.ben)
+		start := func(body string) error {
+			_, _, err := w.s.Create(w.ctx, bv, act, CreateInput{Kind: KindExternal, NumberID: idText(w.number), To: "+493023125703", Body: body})
+			return err
+		}
+		wantErr(t, "a text too long", start(strings.Repeat("x", MaxSMSRunes+1)), ErrBodyTooLong)
+		w.ch.ready = false
+		wantErr(t, "a channel that is off", start("Hello"), ErrChannelOff)
+		if list := w.only(bv, "external"); len(list) != 0 {
+			t.Errorf("conversations stay: %+v", list)
+		}
+	})
+}
