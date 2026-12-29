@@ -633,6 +633,14 @@ turn, with its whole ring time (`waitsAgain`). While Asterisk cannot say it, the
 
 While the call waits with no line ringing (`waitsForRoute`), the resting hops are checked every 5 seconds too (`waits`).
 
+**The call has an end** (`overdue`), also when providers answer checks and take no call. Its time is what the rounds over
+the route take when every hop is left each time (`mostTime`): each round is one hop shorter, the last hop rings for the
+outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 14 ring times at most, seven
+minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more. The line
+that rings keeps its ring time, each resting hop has its try by address, and the caller hears the announcement. A server
+that takes the call over gives it that time anew. When the last line rang for the outbound ring time and nobody answered,
+the resting hops have their try by address too before the call ends.
+
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
 that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call
 over does not leave its ringing hop early.
