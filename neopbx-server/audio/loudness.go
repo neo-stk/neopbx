@@ -44,7 +44,7 @@ func Loudness(s Signal) float64 {
 		return math.Inf(-1)
 	}
 	relative := blockLUFS(sum/float64(n)) - 10
-	sum, n = gate(relative)
+	sum, n = gate(max(relative, -70))
 	if n == 0 {
 		return math.Inf(-1)
 	}
