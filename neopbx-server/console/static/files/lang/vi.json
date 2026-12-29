@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Cho điện thoại thử HTTP trước. Ở đó chúng không nhận tệp nào có mật khẩu. 0 sẽ tắt nó.",
     "prov_port": "Cổng cấu hình",
     "prov_port_hint": "Điện thoại tải tệp qua HTTPS trên cổng này. Cổng chuyển chúng tới máy chủ mà không đọc. 0 sẽ tắt nó.",
-    "range_invalid": "Dùng một dải như 20000-20999, trên 1023, có ít nhất bốn cổng.",
+    "range_invalid": "Dùng một dải như 20000-20999, trên 1023, có ít nhất bốn cổng tính từ một cổng chẵn.",
     "reason_auth_user_mismatch": "thông tin đăng nhập ghi thiết bị khác",
     "reason_device_disabled": "thiết bị đang tắt",
     "reason_device_not_of_site": "thiết bị không thuộc chi nhánh này",

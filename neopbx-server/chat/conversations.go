@@ -188,12 +188,12 @@ func (s *Service) ListSet(ctx context.Context, v Viewer, f Filter, limit, offset
 	}
 	if search := strings.TrimSpace(f.Search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (LOWER(c.title) LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM chat_contacts ct WHERE ct.id = c.contact_id
-			AND (LOWER(ct.name) LIKE ? ESCAPE '\' OR ct.address LIKE ? ESCAPE '\'))
-			OR EXISTS (SELECT 1 FROM departments d WHERE c.kind = 'department' AND d.id = c.department_id AND LOWER(d.name) LIKE ? ESCAPE '\')
+		cond += ` AND (` + store.LowerFor("c.title", search) + ` LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM chat_contacts ct WHERE ct.id = c.contact_id
+			AND (` + store.LowerFor("ct.name", search) + ` LIKE ? ESCAPE '\' OR LOWER(ct.address) LIKE ? ESCAPE '\'))
+			OR EXISTS (SELECT 1 FROM departments d WHERE c.kind = 'department' AND d.id = c.department_id AND ` + store.LowerFor("d.name", search) + ` LIKE ? ESCAPE '\')
 			OR EXISTS (SELECT 1 FROM chat_members cm2 JOIN accounts a2 ON a2.id = cm2.account_id WHERE c.kind = 'direct'
 				AND cm2.conversation_id = c.id AND cm2.account_id <> ? AND (LOWER(a2.username) LIKE ? ESCAPE '\'
-				OR LOWER(a2.first_name || ' ' || a2.last_name) LIKE ? ESCAPE '\')))`
+				OR ` + store.LowerFor("a2.first_name || ' ' || a2.last_name", search) + ` LIKE ? ESCAPE '\')))`
 		args = append(args, like, like, like, like, v.AccountID, like, like)
 	}
 	if f.Show == "closed" && len(f.Set) > 0 {

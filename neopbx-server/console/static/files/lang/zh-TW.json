@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "供先以 HTTP 探測的電話使用。在這裡它們拿不到含密碼的檔案。0 表示關閉。",
     "prov_port": "配置連接埠",
     "prov_port_hint": "電話在此連接埠透過 HTTPS 取得檔案。閘道不讀取內容，直接轉交伺服器。0 表示關閉。",
-    "range_invalid": "請使用類似 20000-20999 的範圍，高於 1023，至少四個連接埠。",
+    "range_invalid": "請使用類似 20000-20999 的範圍，高於 1023，從偶數埠起至少四個連接埠。",
     "reason_auth_user_mismatch": "其登入名稱指向另一個裝置",
     "reason_device_disabled": "裝置已關閉",
     "reason_device_not_of_site": "裝置不屬於此據點",

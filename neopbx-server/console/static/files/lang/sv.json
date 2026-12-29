@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "För telefoner som först provar över HTTP. Där får de ingen fil med lösenord. 0 stänger av den.",
     "prov_port": "Provisioneringsport",
     "prov_port_hint": "Telefonerna hämtar sina filer över HTTPS på den här porten. Gatewayen skickar dem oläst vidare till servern. 0 stänger av den.",
-    "range_invalid": "Använd ett intervall som 20000-20999, över 1023, med minst fyra portar.",
+    "range_invalid": "Använd ett intervall som 20000-20999, över 1023, med minst fyra portar från en jämn port.",
     "reason_auth_user_mismatch": "inloggningen angav en annan enhet",
     "reason_device_disabled": "enheten är avstängd",
     "reason_device_not_of_site": "enheten hör inte till den här platsen",

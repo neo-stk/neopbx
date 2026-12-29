@@ -264,6 +264,9 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 	if err := s.check(); err != nil {
 		return 0, err
 	}
+	if !s.Settings.RoomForTwoCalls() {
+		return 0, ErrSettings
+	}
 	if err := checkStore(ctx, tx, s); err != nil {
 		return 0, err
 	}
@@ -332,6 +335,9 @@ func Update(ctx context.Context, tx *store.Tx, s Site) ([]CountryChange, error) 
 	before, err := Get(ctx, tx, s.ID)
 	if err != nil {
 		return nil, err
+	}
+	if s.Settings.MediaPorts != before.Settings.MediaPorts && !s.Settings.RoomForTwoCalls() {
+		return nil, ErrSettings
 	}
 	if deptValue(s.DepartmentID) != deptValue(before.DepartmentID) {
 		if s.Country, err = movedCountry(ctx, tx, s, before.Country); err != nil {

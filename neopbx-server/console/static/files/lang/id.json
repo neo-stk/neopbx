@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Untuk telepon yang mencoba HTTP lebih dulu. Di sana mereka tidak mendapat file berisi kata sandi. 0 mematikannya.",
     "prov_port": "Port penyediaan",
     "prov_port_hint": "Telepon mengambil filenya lewat HTTPS di port ini. Gateway meneruskannya ke server tanpa membacanya. 0 mematikannya.",
-    "range_invalid": "Pakai rentang seperti 20000-20999, di atas 1023, dengan paling sedikit empat port.",
+    "range_invalid": "Pakai rentang seperti 20000-20999, di atas 1023, dengan paling sedikit empat port mulai dari port genap.",
     "reason_auth_user_mismatch": "loginnya menyebut perangkat lain",
     "reason_device_disabled": "perangkat nonaktif",
     "reason_device_not_of_site": "perangkat bukan milik kantor cabang ini",

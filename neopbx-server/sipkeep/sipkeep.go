@@ -470,15 +470,18 @@ func (h *held) attach(c *websocket.Conn, n int64) {
 		h.park = nil
 		h.k.logf("device %s: the browser is back; %d messages waited", h.device, len(h.buf))
 	}
+	var unsent []message
 	for i, m := range h.buf {
 		if h.send(c, m) != nil {
 			// The new side failed already: keep the rest for the next.
-			h.buf = h.buf[i:]
-			h.mu.Unlock()
-			return
+			unsent = h.buf[i:]
+			break
 		}
 	}
-	h.buf, h.bufSize = nil, 0
+	h.buf, h.bufSize = unsent, 0
+	for _, m := range unsent {
+		h.bufSize += len(m.data)
+	}
 	h.mu.Unlock()
 	if old != nil {
 		_ = old.Close(CloseReplaced, "replaced by a newer connection")

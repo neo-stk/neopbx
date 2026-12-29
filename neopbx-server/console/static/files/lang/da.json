@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Til telefoner, der først prøver over HTTP. Der får de ingen fil med adgangskode. 0 slår den fra.",
     "prov_port": "Provisioneringsport",
     "prov_port_hint": "Telefoner henter deres filer over HTTPS på denne port. Gatewayen sender dem ulæst videre til serveren. 0 slår den fra.",
-    "range_invalid": "Brug et område som 20000-20999, over 1023, med mindst fire porte.",
+    "range_invalid": "Brug et område som 20000-20999, over 1023, med mindst fire porte fra en lige port.",
     "reason_auth_user_mismatch": "dens login nævnte en anden enhed",
     "reason_device_disabled": "enheden er slået fra",
     "reason_device_not_of_site": "enheden hører ikke til denne lokation",

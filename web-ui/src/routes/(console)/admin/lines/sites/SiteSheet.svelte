@@ -61,7 +61,7 @@
 			log_level: (s?.log_level || 'info') as 'error' | 'info' | 'debug'
 		},
 		validate: (v) => {
-			const e = settingsErrors(v);
+			const e = settingsErrors(v, s?.media_ports);
 			const text = (k?: string) => (k ? t(k) : undefined);
 			return {
 				name: v.name.trim() ? undefined : t('sites.name_required'),

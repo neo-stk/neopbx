@@ -19349,7 +19349,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device), `name_invalid` (the new device's name), `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`; 412 `changed_meanwhile` (the new device's extension moved to another department meanwhile). A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -19414,6 +19414,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -100952,7 +100953,7 @@
           },
           "media_ports": {
             "type": "string",
-            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range."
+            "description": "Ports of the audio on the LAN, as 20000-20999; empty for that range. At least four, counted from the first even one."
           },
           "provisioning_port": {
             "type": "integer",

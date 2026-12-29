@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "먼저 HTTP로 시도하는 전화기용입니다. 여기서는 비밀번호가 든 파일을 받지 않습니다. 0이면 끕니다.",
     "prov_port": "프로비저닝 포트",
     "prov_port_hint": "전화기는 이 포트에서 HTTPS로 파일을 가져옵니다. 게이트웨이는 내용을 읽지 않고 서버로 전달합니다. 0이면 끕니다.",
-    "range_invalid": "20000-20999처럼 1023보다 크고 포트가 4개 이상인 범위를 사용하세요.",
+    "range_invalid": "20000-20999처럼 1023보다 크고 짝수 포트부터 세어 포트가 4개 이상인 범위를 사용하세요.",
     "reason_auth_user_mismatch": "로그인이 다른 기기를 가리켰습니다",
     "reason_device_disabled": "기기가 꺼져 있습니다",
     "reason_device_not_of_site": "기기가 이 지사에 속하지 않습니다",

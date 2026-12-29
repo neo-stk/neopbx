@@ -107,8 +107,7 @@ func (s Settings) Validate() error {
 	return nil
 }
 
-// ParsePortRange reads "20000-20999": an even first port and room for at
-// least two calls (each media session takes two ports).
+// ParsePortRange reads "20000-20999": at least four ports.
 func ParsePortRange(s string) (lo, hi int, err error) {
 	a, b, ok := strings.Cut(strings.TrimSpace(s), "-")
 	if !ok {
@@ -120,6 +119,14 @@ func ParsePortRange(s string) (lo, hi int, err error) {
 		return 0, 0, fmt.Errorf("sbc: port range %q is not between 1024 and 65535 with at least four ports", s)
 	}
 	return lo, hi, nil
+}
+
+// RoomForTwoCalls reports whether the audio ports, empty for the default,
+// have room for two calls: each takes an even port and the next one. A
+// gateway also runs with a range saved before that has room for one.
+func (s Settings) RoomForTwoCalls() bool {
+	lo, hi, err := ParsePortRange(s.WithDefaults().MediaPorts)
+	return err == nil && hi-(lo+lo%2) >= 3
 }
 
 // Welcome is the server's answer to a good Hello, and the body of a

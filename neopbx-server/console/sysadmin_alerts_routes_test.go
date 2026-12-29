@@ -212,6 +212,17 @@ func TestTheStandbySettingsNeedTheRestoreRight(t *testing.T) {
 		if a := owner.do("PUT", "/api/system/standby", body); a.status != 400 || a.code() != "standby_target_id_invalid" {
 			t.Fatalf("an unknown target: %d %s", a.status, a.raw)
 		}
+		// A database that fails says nothing about the target
+		rename := func(from, to string) {
+			if _, err := db.Exec(t.Context(), `ALTER TABLE `+from+` RENAME TO `+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("backup_targets", "backup_targets_away")
+		if a := owner.do("PUT", "/api/system/standby", body); a.status != 500 || a.code() != "internal" {
+			t.Errorf("a target the database cannot look up: %d %s", a.status, a.raw)
+		}
+		rename("backup_targets_away", "backup_targets")
 		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": folder}).want(t, 201, "target").data()
 		body["target_id"] = tgt["id"]
 		body["active_url"] = "pbx.fernhill-it.example"

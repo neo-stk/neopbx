@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "For phones that probe over HTTP first. They get no file with a password there. 0 turns it off.",
     "prov_port": "Provisioning port",
     "prov_port_hint": "Phones fetch their files over HTTPS on this port. The gateway passes them to the server unread. 0 turns it off.",
-    "range_invalid": "Use a range such as 20000-20999, above 1023, with at least four ports.",
+    "range_invalid": "Use a range such as 20000-20999, above 1023, with at least four ports starting at an even one.",
     "reason_auth_user_mismatch": "its login named another device",
     "reason_device_disabled": "the device is off",
     "reason_device_not_of_site": "the device is not one of this site",

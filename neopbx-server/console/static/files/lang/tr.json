@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Önce HTTP ile deneyen telefonlar için. Orada parola içeren dosya almazlar. 0 kapatır.",
     "prov_port": "Yapılandırma portu",
     "prov_port_hint": "Telefonlar dosyalarını bu portta HTTPS ile alır. Ağ geçidi onları okumadan sunucuya iletir. 0 kapatır.",
-    "range_invalid": "20000-20999 gibi, 1023'ün üstünde, en az dört portluk bir aralık kullan.",
+    "range_invalid": "20000-20999 gibi, 1023'ün üstünde, çift bir porttan başlayarak en az dört portluk bir aralık kullan.",
     "reason_auth_user_mismatch": "girişi başka bir cihazı belirtiyordu",
     "reason_device_disabled": "cihaz kapalı",
     "reason_device_not_of_site": "cihaz bu şubeye ait değil",

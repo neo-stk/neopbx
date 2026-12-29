@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Pour les téléphones qui sondent d'abord en HTTP. Ils n'y reçoivent aucun fichier avec mot de passe. 0 le désactive.",
     "prov_port": "Port de provisionnement",
     "prov_port_hint": "Les téléphones récupèrent leurs fichiers en HTTPS sur ce port. La passerelle les transmet au serveur sans les lire. 0 le désactive.",
-    "range_invalid": "Utilise une plage comme 20000-20999, au-dessus de 1023, avec au moins quatre ports.",
+    "range_invalid": "Utilise une plage comme 20000-20999, au-dessus de 1023, avec au moins quatre ports à partir d'un port pair.",
     "reason_auth_user_mismatch": "son identifiant désignait un autre appareil",
     "reason_device_disabled": "l'appareil est désactivé",
     "reason_device_not_of_site": "l'appareil n'appartient pas à ce site",

@@ -732,6 +732,10 @@ func (b *Bot) leaveVoice(guild string) {
 type Manager struct {
 	o Options
 
+	// setting lets one change of the bots at a time end and start them, so
+	// none is stopped before it started.
+	setting sync.Mutex
+
 	mu    sync.Mutex
 	bots  map[int64]*Bot
 	links map[string]*Link // by channel id
@@ -813,6 +817,8 @@ func (m *Manager) SetBots(cfgs []BotConfig) {
 
 // setBots is SetBots; it names the bots that are no more.
 func (m *Manager) setBots(cfgs []BotConfig) (removed []int64) {
+	m.setting.Lock()
+	defer m.setting.Unlock()
 	want := map[int64]string{}
 	for _, c := range cfgs {
 		want[c.ID] = c.Token

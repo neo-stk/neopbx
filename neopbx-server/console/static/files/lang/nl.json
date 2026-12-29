@@ -12466,7 +12466,7 @@
     "prov_http_port_hint": "Voor telefoons die eerst via HTTP proberen. Ze krijgen daar geen bestand met wachtwoord. 0 zet hem uit.",
     "prov_port": "Provisioningpoort",
     "prov_port_hint": "Telefoons halen hun bestanden via HTTPS op deze poort. De gateway geeft ze ongelezen door aan de server. 0 zet hem uit.",
-    "range_invalid": "Gebruik een bereik zoals 20000-20999, boven 1023, met minstens vier poorten.",
+    "range_invalid": "Gebruik een bereik zoals 20000-20999, boven 1023, met minstens vier poorten vanaf een even poort.",
     "reason_auth_user_mismatch": "de aanmelding noemde een ander apparaat",
     "reason_device_disabled": "het apparaat staat uit",
     "reason_device_not_of_site": "het apparaat hoort niet bij deze locatie",

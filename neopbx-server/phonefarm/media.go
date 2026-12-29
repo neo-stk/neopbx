@@ -74,8 +74,6 @@ type dtmfJob struct {
 
 type ssrcState struct {
 	base, highest uint32 // extended sequence numbers
-	cycles        uint32
-	lastSeq       uint16
 	received      int
 	lastEventTS   uint32
 	haveEvent     bool
@@ -718,17 +716,12 @@ func (m *mediaSession) countLocked(from string, ssrc uint32, seq uint16) {
 	}
 	st := m.ssrcs[ssrc]
 	if st == nil {
-		st = &ssrcState{base: uint32(seq), highest: uint32(seq), lastSeq: seq}
+		st = &ssrcState{base: uint32(seq), highest: uint32(seq)}
 		m.ssrcs[ssrc] = st
 		m.stats.SSRCs = len(m.ssrcs)
-	} else {
-		if seq < st.lastSeq && st.lastSeq-seq > 0x8000 {
-			st.cycles += 1 << 16
-		}
-		if ext := st.cycles | uint32(seq); ext > st.highest {
-			st.highest = ext
-		}
-		st.lastSeq = seq
+	} else if ahead := int16(seq - uint16(st.highest)); ahead > 0 {
+		// The nearer way round: a late packet from before a wrap is behind
+		st.highest += uint32(ahead)
 	}
 	st.received++
 	lost := 0

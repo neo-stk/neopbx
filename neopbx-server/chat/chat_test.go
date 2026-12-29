@@ -1041,6 +1041,11 @@ func TestQuickRepliesFollowChatEditInTheirDepartment(t *testing.T) {
 		if all.DepartmentID != nil {
 			t.Errorf("the system admin's reply %+v", all)
 		}
+		nowhere := "999999"
+		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(boss), act, QuickReplyInput{DepartmentID: &nowhere, Title: &title, Body: &body})
+		wantErr(t, "a reply for a department that does not exist", err, ErrQuickReplyInvalid)
+		_, err = w.s.UpdateQuickReply(w.ctx, w.viewer(boss), act, mustID(all.ID), QuickReplyInput{DepartmentID: &nowhere})
+		wantErr(t, "a reply moved to a department that does not exist", err, ErrQuickReplyInvalid)
 		_, err = w.s.CreateQuickReply(w.ctx, w.viewer(ben), act, QuickReplyInput{Title: &title, Body: &body})
 		wantErr(t, "a user adds a reply", err, ErrForbidden)
 		list, _, err := w.s.QuickReplies(w.ctx, w.viewer(ben), QuickReplyFilter{}, 50, 0)
@@ -1083,6 +1088,44 @@ func TestAReaderWhoLostAConversationIsToldItIsGone(t *testing.T) {
 		}
 		if !slices.Equal(gone, []int64{w.carl}) {
 			t.Errorf("gone for %v, want carl, the other agent", gone)
+		}
+	})
+}
+
+func TestSearchFindsASenderHoweverItIsWritten(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		w.inbound("Fernhill", "Your parcel is here")
+		for _, term := range []string{"fernhill", "FERNHILL"} {
+			if list, _, err := w.s.List(w.ctx, w.viewer(w.mia), Filter{Show: "waiting", Search: term}, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d conversations for %q: %v", len(list), term, err)
+			}
+			if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), term, false, 50, 0); err != nil || len(list) != 1 {
+				t.Errorf("%d contacts for %q: %v", len(list), term, err)
+			}
+		}
+		if _, err := db.Exec(w.ctx, `UPDATE chat_contacts SET name = 'Änne Böhm'`); err != nil {
+			t.Fatal(err)
+		}
+		if list, _, err := w.s.Contacts(w.ctx, w.viewer(w.mia), "änne", false, 50, 0); err != nil || len(list) != 1 {
+			t.Errorf("%d contacts for änne: %v", len(list), err)
+		}
+	})
+}
+
+func TestARefusedFirstSMSLeavesNoConversation(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		bv := w.viewer(w.ben)
+		start := func(body string) error {
+			_, _, err := w.s.Create(w.ctx, bv, act, CreateInput{Kind: KindExternal, NumberID: idText(w.number), To: "+493023125703", Body: body})
+			return err
+		}
+		wantErr(t, "a text too long", start(strings.Repeat("x", MaxSMSRunes+1)), ErrBodyTooLong)
+		w.ch.ready = false
+		wantErr(t, "a channel that is off", start("Hello"), ErrChannelOff)
+		if list := w.only(bv, "external"); len(list) != 0 {
+			t.Errorf("conversations stay: %+v", list)
 		}
 	})
 }
