@@ -384,9 +384,12 @@ time, and then the call goes back to the lines it left. So a provider that is ba
 seconds later at most, unless a line before it is back too and rings.
 
 A line that says nothing is not given up as long as the call goes on. While the call waits for such a line, the server
-checks all silent lines and those Asterisk refused every 5 seconds, and dials one whose provider answers at once. The
-line it left has its turn again after that. While another line rings as the last one, it checks the silent ones every
-10 seconds, and one whose provider answers has its turn once the ringing line had its ring time. Only a line that refused the call, or answered with an error, is not tried again.
+checks all silent lines and those Asterisk refused every 5 seconds, and dials one whose provider answers at once. Each
+line goes before others like this once in a call, and only for some seconds when nothing comes back from it either. Then
+the line that was left has its turn again. A line whose own provider answers checks may only be slow: it keeps the call
+5 seconds longer. While another line rings as the last one, the server checks the silent ones every 10 seconds, and one
+whose provider answers has its turn once the ringing line had its ring time. Only a line that refused the call, or
+answered with an error, is not tried again.
 
 The caller hears the ringing tone the whole time, also between two lines and while lines are checked. When no line
 took the call they hear the announcement.

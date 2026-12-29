@@ -102,10 +102,13 @@ type OutboundDial struct {
 	restSince         time.Time // when the last of them began to rest
 	looked            bool      // for the last time, before the call ends
 	// sooner is the hop whose provider answers a check while the ringing line says
-	// nothing: that line is hung up, and this one dialled at once. soon counts how often
-	// each hop had that.
+	// nothing: that line is hung up, and this one dialled at once. soon are those that had
+	// that: once in a call each, since a provider may answer checks and no calls.
 	sooner *TrunkChoice
-	soon   map[string]int
+	soon   map[string]bool
+	// alive is the ringing leg whose own provider answers checks since aliveAt.
+	alive   *Leg
+	aliveAt time.Time
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -602,8 +605,8 @@ type wholeRounds struct {
 	// over says that the route is through, and late how much later than in min.
 	over bool
 	late time.Duration
-	// until is when the call would have been through the hops that went before others, had
-	// each had its turn after the line that rang (isSooner).
+	// until is when each hop would have had its ring time after the first one that was left
+	// for another (isSooner). It is set once.
 	until time.Time
 }
 
@@ -992,7 +995,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.Cancel(hearTimer)
 		if choice.Location != "" {
 			c.After(hearTimer, locationSilence)
-		} else if o.noSign = choice.atLast || o.hopUntried() && (!o.emergency || o.pass == 0 && !choice.waited && checked == nil); o.noSign {
+		} else if o.noSign = choice.atLast || o.hopUntried() && (!o.emergency || o.pass == 0 && !choice.waited && checked == nil || choice.sooner); o.noSign {
 			wait := c.e.firstWord(choice.TrunkID)
 			if choice.atLast {
 				wait = connectSilence // its checks took too long
@@ -1296,7 +1299,8 @@ func (o *OutboundDial) checkResting(c *Call) {
 	silent := func(chs []TrunkChoice) {
 		hops = append(hops, slices.DeleteFunc(slices.Clone(chs), func(ch TrunkChoice) bool { return ch.rang || ch.Skipped != "" })...)
 	}
-	if !o.limited || quiet {
+	waits := o.waits(c)
+	if !o.limited || quiet || waits {
 		silent(o.left)
 	}
 	if quiet {
@@ -1316,11 +1320,11 @@ func (o *OutboundDial) checkResting(c *Call) {
 		return
 	}
 	again := restAgain
-	if quiet {
+	if quiet || waits {
 		again = quietAgain
 	}
 	c.After(restTimer, again)
-	if len(o.lineLegs()) == 0 || c.e.replaced {
+	if len(o.lineLegs()) == 0 && !waits || c.e.replaced {
 		return
 	}
 	for _, ch := range hops {
@@ -1343,8 +1347,16 @@ func (o *OutboundDial) checkResting(c *Call) {
 			if delete(o.asking, name); !up {
 				return
 			}
-			if o.quiet() && o.soon[name] < soonerMost {
-				o.isSooner(c, ch)
+			if o.quiet() && !o.soon[name] {
+				if o.choice.at(ch.TrunkID, ch.Second) && o.alive != o.leg {
+					o.alive, o.aliveAt = o.leg, c.e.now()
+				}
+				leg := o.leg
+				c.e.after(ownFirst, func() {
+					if !c.ended && c.app == Application(o) && o.leg == leg && o.quiet() && (o.alive != leg || c.e.now().Sub(o.aliveAt) >= aliveFor) {
+						o.isSooner(c, ch)
+					}
+				})
 			} else {
 				o.isBack(c, ch)
 			}
@@ -1352,17 +1364,26 @@ func (o *OutboundDial) checkResting(c *Call) {
 	}
 }
 
+// waits reports whether an emergency call is through its route and no line rings, while
+// refused hops are checked for the time that is left (waitsForRoute).
+func (o *OutboundDial) waits(c *Call) bool {
+	return o.whole.over && len(o.refused) > 0 && len(o.lineLegs()) == 0 && o.leaving == nil && len(o.doubtful) == 0 && c.e.now().Before(o.whole.ends())
+}
+
 const (
 	// quietAgain is how often the hops are checked while the ringing line says nothing.
 	quietAgain = 5 * time.Second
-	// soonerMost is how often a hop goes before others for its answer in one call: a
-	// provider may answer checks and no calls, and the others need their time.
-	soonerMost = 2
+	// aliveFor is how much longer a line that says nothing keeps the call once its own
+	// provider answers a check: it is there, and may only be slow with the call.
+	aliveFor = 5 * time.Second
+	// ownFirst is how long the answer of another provider waits for that one.
+	ownFirst = 500 * time.Millisecond
 )
 
 // isSooner leaves the line that says nothing for a hop whose provider answers, when Asterisk
 // says that nothing came back from that line. Its provider may answer itself: then it is
-// dialled anew. The line that is left has the next turn, with its whole ring time.
+// dialled anew. The line that is left has the next turn, with its whole ring time, and the
+// other one only seconds before that when it says nothing either.
 func (o *OutboundDial) isSooner(c *Call, ch TrunkChoice) {
 	leg, said := o.leg, false
 	if o.asked == leg || !o.queues(ch) {
@@ -1382,10 +1403,6 @@ func (o *OutboundDial) isSooner(c *Call, ch TrunkChoice) {
 			return
 		}
 		o.sooner = &ch
-		if w := &o.whole; w.until.Before(o.ends) {
-			w.until = o.ends
-		}
-		o.whole.until = o.whole.until.Add(o.emergencyRing(c))
 		o.dropSilent(c, leg)
 		if !c.ended && c.dirty {
 			c.save()
@@ -1409,13 +1426,14 @@ func (o *OutboundDial) takeSooner(c *Call) *refusedHop {
 	o.again, o.left, o.resting = slices.DeleteFunc(o.again, at), slices.DeleteFunc(o.left, at), slices.DeleteFunc(o.resting, at)
 	o.refused = slices.DeleteFunc(o.refused, func(h *refusedHop) bool { return at(h.TrunkChoice) })
 	if o.soon == nil {
-		o.soon = map[string]int{}
+		o.soon = map[string]bool{}
 	}
-	o.soon[hopEndpoint(ch)]++
+	o.soon[hopEndpoint(ch)] = true
 	if ch.waited {
 		o.whole.turn, o.whole.turnAt = ch.turn, c.e.now() // it had its turn with this
 	}
 	ch.Location, ch.noLocation, ch.waited, ch.silent, ch.byAddress, ch.last = "", true, false, false, false, false
+	ch.sooner = !o.choice.at(ch.TrunkID, ch.Second)
 	h := &refusedHop{TrunkChoice: ch, place: o.places, answered: c.e.now()}
 	o.places++
 	return h
@@ -1423,9 +1441,12 @@ func (o *OutboundDial) takeSooner(c *Call) *refusedHop {
 
 // waitsAgain gives the ringing hop, which is hung up for another one, the next turn after
 // that, with its whole ring time.
-func (o *OutboundDial) waitsAgain() {
+func (o *OutboundDial) waitsAgain(c *Call) {
+	if o.whole.until.IsZero() {
+		o.whole.until = o.ends.Add(time.Duration(o.turns) * o.emergencyRing(c))
+	}
 	ch := o.choice
-	ch.silent, ch.noLocation, ch.Location, ch.byAddress, ch.last = true, true, "", false, false
+	ch.silent, ch.noLocation, ch.Location, ch.byAddress, ch.last, ch.sooner = true, true, "", false, false, false
 	o.whole.ring = 0 // it counts then
 	if o.next < len(o.d.Trunks) || ch.waited {
 		ch.waited = true
@@ -1456,8 +1477,12 @@ func (o *OutboundDial) isBack(c *Call, ch TrunkChoice) {
 		}
 		o.limited, o.ends = true, from.Add(o.emergencyRing(c))
 		c.After("outbound", max(0, o.ends.Sub(c.e.now())))
+	} else if len(legs) == 0 {
+		o.hopChecked(c)
 	}
-	c.save()
+	if !c.ended {
+		c.save()
+	}
 }
 
 // addressOf is the SIP address of a hop's server, "" when none is known.
@@ -1648,7 +1673,7 @@ func (o *OutboundDial) comesBack(ch TrunkChoice) { o.left = withHop(o.left, ch) 
 // withHop adds a hop to a list that does not have it. One that is there loses
 // the location when ch has none.
 func withHop(hops []TrunkChoice, ch TrunkChoice) []TrunkChoice {
-	ch.waited, ch.silent, ch.byAddress, ch.atLast = false, false, false, false
+	ch.waited, ch.silent, ch.byAddress, ch.atLast, ch.sooner = false, false, false, false, false
 	i := slices.IndexFunc(hops, func(l TrunkChoice) bool { return l.TrunkID == ch.TrunkID && l.Second == ch.Second })
 	if i < 0 {
 		return append(hops, ch)
@@ -1990,10 +2015,10 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			c.syncLeg(leg)
 			if o.emergency && !o.choice.atLast {
 				if owed = true; o.sooner != nil {
-					o.waitsAgain()
+					o.waitsAgain(c)
 				} else {
 					silent := o.choice
-					silent.silent = true
+					silent.silent, silent.sooner = true, false
 					o.whole.turn = 0 // its turn is still to come
 					o.owe(silent)
 				}
