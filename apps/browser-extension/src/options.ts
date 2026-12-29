@@ -4,13 +4,14 @@
  * once and says so next to where it was made.
  */
 
-import { ApiError, health, NOT_NEOPBX, profile, revoke, serverOrigin, UNREACHABLE } from './api.ts';
+import { activeTheme, ApiError, health, NOT_NEOPBX, profile, revoke, serverOrigin, UNREACHABLE } from './api.ts';
 import { failureText } from './calling.ts';
 import { clientName, pair } from './pairing.ts';
 import { ALL_SITES, allowedOrigins, hostOfInput, modeNow, patternOf, type Mode } from './sites.ts';
 import { forgetPairing, load, save, type Stored } from './storage.ts';
 import { applyTexts } from './strings.ts';
 import { LANG, t } from './texts.ts';
+import { applyExtensionTheme, deserializeTheme, parseActiveTheme, serializeTheme } from './theme.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -226,8 +227,17 @@ async function main(): Promise<void> {
 		void renderSites();
 	};
 	const s = await load();
-	if (s.server && s.token) await showPaired(s);
-	else {
+	applyExtensionTheme(document, deserializeTheme(s.theme));
+	if (s.server && s.token) {
+		await showPaired(s);
+		void activeTheme(fetch, s.server, s.token)
+			.then(async (raw) => {
+				const next = parseActiveTheme(raw);
+				applyExtensionTheme(document, next);
+				await save({ theme: serializeTheme(next) });
+			})
+			.catch(() => undefined);
+	} else {
 		show('form');
 		if (s.server) $<HTMLInputElement>('server').value = s.server;
 	}

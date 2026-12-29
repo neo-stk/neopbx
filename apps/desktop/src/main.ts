@@ -112,6 +112,7 @@ import {
 } from './policy.ts';
 import { checkServer, serverOrigin } from './server.ts';
 import { pickLanguage, RTL, translator, type T } from './strings.ts';
+import { parseDesktopTheme, type DesktopTheme } from './theme.ts';
 import {
 	activeSystem,
 	addSystem,
@@ -188,6 +189,7 @@ interface SystemHost {
 	extensionId: string;
 	fetchedStatus: UserStatus | null;
 	fetchedStatusNames: StatusNames | null;
+	theme: DesktopTheme | null;
 	/** The system's pages the app loads into the window, started again when one never arrives */
 	loads: LoadWatch;
 }
@@ -728,6 +730,7 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		extensionId: '',
 		fetchedStatus: null,
 		fetchedStatusNames: null,
+		theme: null,
 		loads: new LoadWatch({
 			load: (url) => {
 				// A load that does not arrive is said by did-fail-load, or by the watch
@@ -821,6 +824,7 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 			);
 			win.webContents.send(CHANNEL.systemEvent, { type: 'dnd', quiet: dndActive });
 			void refreshSystemStatusFromServer(host);
+			void refreshSystemTheme(host);
 			void refreshEmergencyList(host);
 			updateAllUi();
 			scheduleFaxRefresh();
@@ -828,7 +832,10 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 	});
 	// Signing in and out moves the web app within its own page
 	win.webContents.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
-		if (isMainFrame) scheduleFaxRefresh();
+		if (isMainFrame) {
+			void refreshSystemTheme(host);
+			scheduleFaxRefresh();
+		}
 	});
 
 	win.webContents.on('did-fail-load', (_e, code, _desc, validatedURL, isMainFrame) => {
@@ -875,6 +882,22 @@ async function refreshEmergencyList(host: SystemHost, timeoutMs?: number): Promi
 const LINK_LIST_WAIT_MS = 1_500;
 
 /** Reads the signed-in user's status from the server so the tray menu reflects it even before caller-ui reports it. */
+async function refreshSystemTheme(host: SystemHost): Promise<void> {
+	if (host.offline || host.window.isDestroyed()) return;
+	try {
+		const res = await host.session.fetch(`${host.system.origin}/api/theme/active`, {
+			redirect: 'error',
+			signal: AbortSignal.timeout(5_000)
+		});
+		if (!res.ok) return;
+		const body = (await res.json()) as { success?: boolean; data?: unknown };
+		if (!body.success) return;
+		host.theme = parseDesktopTheme(body.data);
+	} catch {
+		// Older or unreachable servers keep built-in desktop tokens.
+	}
+}
+
 async function refreshSystemStatusFromServer(host: SystemHost): Promise<void> {
 	if (host.offline || host.window.isDestroyed()) return;
 	try {
@@ -2065,8 +2088,10 @@ function handleIpc(): void {
 
 	// Texts are safe for tracked app pages AND offline.html in a system window
 	ipcMain.handle('neopbx:texts', (e) => {
-		if (!isTrackedAppPage(e) && !validatedOfflineHost(e)) throw new Error('not an app page');
-		return { lang, dir: RTL.has(lang) ? 'rtl' : 'ltr', texts: { ...table.en, ...table[lang] } };
+		const offlineHost = validatedOfflineHost(e);
+		if (!isTrackedAppPage(e) && !offlineHost) throw new Error('not an app page');
+		const theme = offlineHost ? offlineHost.theme : (getActiveHost()?.theme ?? null);
+		return { lang, dir: RTL.has(lang) ? 'rtl' : 'ltr', texts: { ...table.en, ...table[lang] }, theme };
 	});
 
 	ipcMain.handle(
