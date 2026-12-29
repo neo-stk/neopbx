@@ -116,8 +116,13 @@ func TestFolderTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	exercise(t, tg)
-	if err := (&Settings{Kind: KindFolder, Path: "/var/lib/neopbx/backups/"}).Check("/var/lib/neopbx/backups"); err == nil {
-		t.Errorf("the server's own backup folder was taken")
+	for _, own := range []string{"/var/lib/neopbx/backups/", "/var/lib/neopbx//backups", "/var/lib/neopbx/./backups"} {
+		if err := (&Settings{Kind: KindFolder, Path: own}).Check("/var/lib/neopbx/backups"); err == nil {
+			t.Errorf("the server's own backup folder was taken as %s", own)
+		}
+	}
+	if err := (&Settings{Kind: KindFolder, Path: dir, AllowedNetworks: []string{"fe80::1%eth0"}}).Check("/x"); err == nil {
+		t.Errorf("a network was taken that no connection takes")
 	}
 	if err := (&Settings{Kind: KindFolder, Path: "backups"}).Check("/x"); err == nil {
 		t.Errorf("a relative path was taken")
