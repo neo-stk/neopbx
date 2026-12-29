@@ -291,16 +291,41 @@ export function linkInArgs(argv: readonly string[]): string | null {
 }
 
 /**
+ * Whether a text holds an emergency number or help line beside another
+ * number: "030 23125 417 / 112" is not one number to dial. What only goes
+ * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one.
+ */
+function holdsSeparateHelpNumber(text: string): boolean {
+	const parts = text
+		.split(/\/|\s-\s/)
+		.map((p) => p.trim())
+		.filter((p) => /\d/.test(p));
+	const help = (p: string) => EMERGENCY_NUMBERS.has(p.replace(/\s/g, ''));
+	if (parts.length < 2 || !parts.some(help)) return false;
+	// A code that hides or shows the caller's number, the 9 for an outside
+	// line, a country or area code
+	const before = parts
+		.slice(0, -1)
+		.join('')
+		.replace(/[\s()]/g, '');
+	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
+	if (!help(parts[0]!) && help(parts.at(-1)!) && prefix) return false;
+	// In groups of two digits some look like one: "01/99/00/17/18"
+	return parts.length === 2 || /\s\/|\/\s|\s-\s/.test(text);
+}
+
+/**
  * The number in a selected text: the whole selection when it is a number,
  * else the first run in it that reads as one (at least three digits).
  */
 export function numberInText(text: string): string | null {
 	const t = text.trim();
 	if (!t || t.length > 200) return null;
-	const whole = LINK_SCHEME.test(t) ? numberOfLink(t) : cleanNumber(t);
-	if (whole) return whole;
+	const link = LINK_SCHEME.test(t);
+	const whole = link ? numberOfLink(t) : cleanNumber(t);
+	if (whole) return !link && holdsSeparateHelpNumber(t) ? null : whole;
 	for (const m of t.matchAll(/\+?\(?\d[\d\s\u00a0()./-]{1,30}\d/g)) {
-		const n = cleanNumber(m[0]);
+		const n = holdsSeparateHelpNumber(m[0]) ? null : cleanNumber(m[0]);
 		if (n && n.replace(/\D/g, '').length >= 3) return n;
 	}
 	return null;

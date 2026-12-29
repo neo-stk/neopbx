@@ -226,11 +226,36 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 			return null;
 		}
 	}
-	if (!t || t.length > 40) return null;
+	if (!t || t.length > 40 || holdsSeparateHelpNumber(t, home)) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = t.replace(/[\s ()./-]/g, '');
 	return isDialable(cleaned, plans) ? cleaned : null;
+}
+
+/**
+ * Whether a selected text holds an emergency number or help line beside
+ * another number: "030 23125 417 / 112" is not one number to dial. What only
+ * goes before a number is none, so "0711/112", "0049/112" and "#31#/112" stay
+ * one.
+ */
+function holdsSeparateHelpNumber(text: string, home: Plan): boolean {
+	const parts = text
+		.split(/\/|\s-\s/)
+		.map((p) => p.trim())
+		.filter((p) => /\d/.test(p));
+	const help = (p: string) => !!home.emergency_and_help?.includes(p.replace(/\s/g, ''));
+	if (parts.length < 2 || !parts.some(help)) return false;
+	// A code that hides or shows the caller's number, the 9 for an outside
+	// line, a country or area code
+	const before = parts
+		.slice(0, -1)
+		.join('')
+		.replace(/[\s()]/g, '');
+	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
+	if (!help(parts[0]!) && help(parts.at(-1)!) && prefix) return false;
+	// In groups of two digits some look like one: "01/99/00/17/18"
+	return parts.length === 2 || /\s\/|\/\s|\s-\s/.test(text);
 }
 
 /** Whether a number is one numberInSelection gives: what a page may ask the extension to call. */

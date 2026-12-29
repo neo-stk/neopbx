@@ -47,6 +47,12 @@ describe('numbers from outside', () => {
 		expect(numberInText('sip:202@example.com')).toBe('202');
 		expect(numberInText('no number here')).toBeNull();
 		expect(numberInText('page 12')).toBeNull();
+		// An emergency number beside another number: not one to dial
+		for (const t of ['030 23125 417 / 112', '110/03023125417', 'Call 030 23125 417 / 112 now'])
+			expect(numberInText(t), t).toBeNull();
+		expect(numberInText('030/23125417')).toBe('03023125417');
+		expect(numberInText('00 49 / 112')).toBe('0049112');
+		expect(numberInText('#31#/112')).toBe('#31#112');
 		expect(cleanNumber('*20*202')).toBe('*20*202');
 	});
 

@@ -122,6 +122,30 @@ final Set<String> proseEmergencyNumbers = {
   for (final c in EmergencyNumbers.serverCountries) ...EmergencyNumbers.byCountry[c]!,
 };
 
+final _betweenNumbers = RegExp(r'/|\s-\s');
+final _spacedNumbers = RegExp(r'\s/|/\s|\s-\s');
+
+/// What only goes before a number: a code that hides or shows the caller's
+/// number, the 9 for an outside line, a country or area code.
+final _dialPrefix = RegExp(r'^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$');
+
+/// Whether [text] holds an emergency number or help line beside another
+/// number: "030 23125 417 / 112" is not one number to dial. What only goes
+/// before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one.
+bool holdsSeparateHelpNumber(String text) {
+  final t = _sanitizePasteText(text);
+  final parts = [
+    for (final p in t.split(_betweenNumbers))
+      if (_hasDigit.hasMatch(p)) p.trim(),
+  ];
+  bool help(String part) => proseEmergencyNumbers.contains(part.replaceAll(' ', ''));
+  if (parts.length < 2 || !parts.any(help)) return false;
+  final before = parts.take(parts.length - 1).join().replaceAll(RegExp(r'[\s()]'), '');
+  if (!help(parts.first) && help(parts.last) && _dialPrefix.hasMatch(before)) return false;
+  // In groups of two digits some look like one: "01/99/00/17/18"
+  return parts.length == 2 || _spacedNumbers.hasMatch(t);
+}
+
 String _sanitizePasteText(String raw) =>
     raw.replaceAll(_bidiControls, '').replaceAll(_unicodeDashes, '-').replaceAll(_unicodeSpaces, ' ').trim();
 
@@ -242,7 +266,7 @@ String? _unwrapPhoneUri(String uriText) {
 
 bool _looksLikeNonPhoneToken(String token) {
   final t = token.trim();
-  if (t.isEmpty) return true;
+  if (t.isEmpty || holdsSeparateHelpNumber(t)) return true;
   if (_isoDatePattern.stringMatch(t) == t) return true;
   if (_dottedOrSlashedDate.stringMatch(t) == t) return true;
   if (_dashedDate.hasMatch(t)) return true;

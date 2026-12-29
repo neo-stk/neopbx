@@ -73,6 +73,17 @@ describe('a selection', () => {
 		expect(numberInSelection('+49 (0)30 23125-000', DE, plans)).toBe('+493023125000');
 	});
 
+	it('is no number when an emergency number or help line stands beside another', () => {
+		const all = countries() as Plan[];
+		const home = all.find((p) => p.country === 'DE')!;
+		for (const s of ['030 23125 417 / 112', '030 23125 417 - 112', '110/03023125417', '110 / 112'])
+			expect(numberInSelection(s, home, all), s).toBeNull();
+		expect(numberInSelection('030/23125417', home, all)).toBe('03023125417');
+		expect(numberInSelection('0711/112', home, all)).toBe('0711112');
+		expect(numberInSelection('00 49 / 112', home, all)).toBe('0049112');
+		expect(numberInSelection('#31#/112', home, all)).toBe('#31#112');
+	});
+
 	it('is no number when it holds words', () => {
 		expect(numberInSelection('call me at 202', DE, plans)).toBeNull();
 		expect(numberInSelection('', DE, plans)).toBeNull();
