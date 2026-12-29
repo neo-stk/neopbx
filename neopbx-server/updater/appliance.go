@@ -150,6 +150,9 @@ func (a ApplianceRun) Run(ctx context.Context, req Request) (Result, error) {
 	res.At = a.now()
 	if err != nil {
 		res.Error = err.Error()
+		if res.Outcome == OutcomeFailed && res.Reason == "" {
+			res.Reason = reasonOf(err)
+		}
 	}
 	if werr := WriteResult(a.DataDir, res); werr != nil {
 		a.logf("WARN: result: %v", werr)
