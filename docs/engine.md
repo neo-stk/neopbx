@@ -529,7 +529,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
 - An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
   (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
   counts as answered, also when its channel cannot be read, and is preferred to another leg that is
-  up. When the bridge cannot be read, both sides are added again, and a refusal does not end the
+  up. When Asterisk does not tell on which line a paired channel is, it is asked every 3 seconds, also while the
+  caller talks, and the call counts on that line from then on (`Call.learnLine`). When the bridge cannot be read, both sides are added again, and a refusal does not end the
   call. Two marked channels that talk in their call's bridge but cannot be paired stay up without
   the engine; it asks every 3 seconds, beside the loop, and ends the one that is left once the other
   hung up. While Asterisk does not tell about that bridge, two marked channels of the application count

@@ -738,16 +738,55 @@ func (c *Call) legTold(l *Leg, ch asterisk.Channel, err error) (changed, silent 
 		return false, true
 	}
 	l.unread = false
-	if l.Trunk == "" && l.Device.ID == "" {
-		l.Trunk = trunkOfEndpoint(ch.Endpoint())
-		c.syncLeg(l)
-	}
+	c.lineTold(l, ch)
 	if ch.State == asterisk.StateUp && l.State != LegUp {
 		l.State, l.AnsweredAt = LegUp, c.e.now()
 		c.syncLeg(l)
 		return true, false
 	}
 	return false, false
+}
+
+// lineTold takes the line of a leg that was known by its mark alone from its channel.
+func (c *Call) lineTold(l *Leg, ch asterisk.Channel) {
+	if l.Trunk != "" || l.Device.ID != "" {
+		return
+	}
+	if l.Trunk = trunkOfEndpoint(ch.Endpoint()); l.Trunk == "" {
+		return
+	}
+	if c.rec.TrunkID == "" {
+		c.rec.TrunkID = l.Trunk
+	}
+	c.dirty = true
+	c.syncLeg(l)
+	c.lineStays(l)
+}
+
+// learnLine asks for the line of such a leg, beside the loop, until Asterisk tells:
+// from then on the call counts on the line. Also while the caller talks on it.
+func (c *Call) learnLine(l *Leg) {
+	if !l.onTrunk || l.Trunk != "" || l.Gone || c.ended {
+		return
+	}
+	id := l.Channel
+	var ch asterisk.Channel
+	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		ch, err = p.Channel(ctx, id)
+		return err
+	}, func(err error) {
+		if c.ended || l.Gone || errors.Is(err, asterisk.ErrNotFound) {
+			return
+		}
+		if err != nil {
+			c.e.after(recheckEvery, func() { c.learnLine(l) })
+			return
+		}
+		c.lineTold(l, ch)
+		if c.dirty {
+			c.save()
+		}
+	})
 }
 
 // lateLineLeg takes a live line channel of an emergency call the engine

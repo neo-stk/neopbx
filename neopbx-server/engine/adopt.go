@@ -1796,6 +1796,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 	if c.rec.Emergency {
 		c.markEmergency()
+		for _, l := range c.legs {
+			c.learnLine(l)
+		}
 	}
 
 	c.rebounds = s.Rebounds

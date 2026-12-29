@@ -342,6 +342,34 @@ func TestATalkOnALineThatWasLeftEndsAsAlwaysAfterARestart(t *testing.T) {
 	}
 }
 
+// A call goes on from its marks alone, and Asterisk did not tell on which line it is
+// before the answer: it counts there as soon as Asterisk does.
+func TestALineToldAfterTheAnswerCountsTheCall(t *testing.T) {
+	h := silentHarness(t, time.Hour, onlyLine1)
+	line := lineChannel(h, "1")
+	h.restart(func() {
+		putSnapshots(h, nil)
+		h.ast.FailChannelReads(line, forGood)
+	})
+	h.advance(time.Second)
+	h.carrierA.Answer()
+	h.advance(emergencyPairWait)
+	wantTalk(t, h, h.carrierA, "after the wait")
+	h.ast.FailChannelReads(line, 0)
+	h.advance(recheckEvery)
+	if states, err := h.eng.TrunkStates(t.Context()); err != nil || states["1"].Calls != 1 {
+		t.Errorf("line 1 counts %d calls, want the one that talks on it: %v", states["1"].Calls, err)
+	}
+	if rec := h.liveCalls(); len(rec) != 1 || rec[0].TrunkID != "1" {
+		t.Errorf("the call does not name its line: %+v", rec)
+	}
+	h.restart(nil)
+	if states, err := h.eng.TrunkStates(t.Context()); err != nil || states["1"].Calls != 1 {
+		t.Errorf("line 1 counts %d calls after another restart, want 1: %v", states["1"].Calls, err)
+	}
+	endsWithTheCaller(t, h)
+}
+
 // cutsAsAsked is an Asterisk where something happens to a line just as the server asks
 // about its bridge or its channel.
 type cutsAsAsked struct {
