@@ -50,6 +50,7 @@ class _NewConversationSheetState extends ConsumerState<_NewConversationSheet> {
   bool _loadingNumbers = false;
   bool _submitting = false;
   String? _error;
+  int _searchGen = 0;
 
   @override
   void initState() {
@@ -70,12 +71,13 @@ class _NewConversationSheetState extends ConsumerState<_NewConversationSheet> {
   }
 
   Future<void> _loadPeople([String? query]) async {
+    final gen = ++_searchGen;
     setState(() {
       _loadingPeople = true;
       _error = null;
     });
     final list = await ref.read(chatControllerProvider.notifier).listPeople(search: query);
-    if (!mounted) return;
+    if (!mounted || gen != _searchGen) return;
     final myId = ref.read(chatControllerProvider).viewer.accountId;
     setState(() {
       _people = list.where((p) => p.id != myId).toList();
@@ -787,6 +789,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
   final _searchCtrl = TextEditingController();
   List<ChatPersonResult> _people = const [];
   bool _loading = true;
+  int _searchGen = 0;
 
   @override
   void initState() {
@@ -801,9 +804,10 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
   }
 
   Future<void> _load([String? q]) async {
+    final gen = ++_searchGen;
     setState(() => _loading = true);
     final list = await ref.read(chatControllerProvider.notifier).listPeople(search: q);
-    if (!mounted) return;
+    if (!mounted || gen != _searchGen) return;
     setState(() {
       _people = list;
       _loading = false;

@@ -1032,6 +1032,26 @@ void main() {
     expect(repoB.sentBodies, ['For north']);
   });
 
+  testWidgets('a people search shows what was typed last, whichever answer comes last', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(tester, chatRepositoryFor: (_) => repo);
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('New conversation'));
+    await tester.pumpAndSettle();
+    final late = Completer<void>();
+    repo.holdPeople['j'] = late.future;
+    final search = find.descendant(of: find.byType(NeoSheet), matching: find.byType(TextField));
+    await tester.enterText(search, 'j');
+    await tester.pump();
+    await tester.enterText(search, 'nobody by this name');
+    await tester.pumpAndSettle();
+    late.complete();
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(NeoSheet), matching: find.text('Jonas Weber')), findsNothing);
+  });
+
   testWidgets('handles permanent outbox failure, Person sheet delete confirmation and SMS attach hiding', (
     tester,
   ) async {
