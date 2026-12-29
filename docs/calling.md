@@ -605,12 +605,12 @@ names it:
 | Italy | **114**; 1522, 116 000, 116 006, 116 111, 116 117, 116 123; the ten poison centres; the addiction and doping lines 800 940789, 800 940717, 800 558822, 800 554088, 800 632000, 800 186070, 800 896970 | AGCOM delibera 8/15/CIR, Allegato A, art. 12, 13 and 14; the Istituto Superiore di Sanità's lists of poison centres and of its addiction lines |
 | Luxembourg | 116 000, 116 111, 116 123; 8002 5500 (poison centre), 45 45 45 (SOS Détresse), 26 640 555, 12344, 274 965, 2478 6000, 26 432 432, 2060 1060 | ILR's register of 116 numbers (the assigned ones), the health ministry's list of other emergency numbers |
 | Belgium | **102**, **103**, **104** (children), **106**, **107**, **108** (Tele-Onthaal, Télé-Accueil), **110** (missing children), **1712**, **1813** (suicide prevention); 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 1733 (doctor on duty); 070 245 245 (poison centre), 0800 32 123, 02 649 95 55, 0800 30 030, 0800 98 100 | BIPT, access to emergency services (remote assistance); royal decree of 27 April 2007, art. 59 and 60; Brussels-Capital Region, emergency numbers (1733) |
-| Czechia, Denmark, Poland, Spain | the 116 numbers 000, 006, 016, 111, 117 and 123; Denmark also 1813 (medical advice) and 70 201 201 (Livslinien); Spain also 016 (violence against women), 017 (cybersecurity), 024 (suicide prevention) and 028 (violence against LGTBI people) | each country's numbering text, which keeps 116 for the EU's services of social value; the services' own pages |
-| Ireland | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123 | ComReg 15/136R4, Appendix 10 |
-| Liechtenstein | **143**, **145**, **147**; the six 116 numbers | LGBl. 2025 Nr. 54, art. 25 and 30 |
-| Netherlands | 113 and 0800-0113 (suicide prevention); the six 116 numbers | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
-| United Kingdom | 111 (NHS), 116 000, 116 006, 116 111, 116 117, 116 123 (Samaritans), 0800 1111 (Childline) | NHS, where to get urgent help for mental health; GOV.UK, call charges |
-| United States | **988** (Suicide and Crisis Lifeline) | 47 CFR 52.200 |
+| Czechia, Denmark, Poland, Spain | the 116 numbers 000, 006, 016, 111, 117 and 123; Czechia also 224 919 293 and 224 915 402 (poison centre); Denmark also 1813 (medical advice), 1888 (Lev Uden Vold, violence in close relationships), 70 201 201 (Livslinien) and 82 12 12 12 (poison centre); Poland also 800 120 002 (domestic violence), 800 70 2222 (adults in a crisis) and 800 12 12 12 (children); Spain also 016 (violence against women), 017 (cybersecurity), 024 (suicide prevention), 028 (violence against LGTBI people), 900 20 20 10 (ANAR, children) and 915 620 420 (poison centre) | each country's numbering text, which keeps 116 for the EU's services of social value; the services' own pages; Region Nordjylland (Danish poison centre), Spain's Ministry of Justice (Spanish one) |
+| Ireland | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 1800 666 666 (Childline), 1800 341 900 (Women's Aid), 1800 778 888 (rape crisis), 1800 247 247 (Pieta), 01 554 3811 (Men's Aid), 01 809 2166 (poison centre) | ComReg 15/136R4, Appendix 10; the services' own pages |
+| Liechtenstein | **143**, **145**, **147**; the six 116 numbers; 380 02 03 (Frauenhaus) | LGBl. 2025 Nr. 54, art. 25 and 30; the Frauenhaus's own page |
+| Netherlands | 113 and 0800-0113 (suicide prevention); the six 116 numbers; 0800-2000 (Veilig Thuis), 0800-0432 (Kindertelefoon), 0800-0188 (sexual violence), 088 0767 000 (Luisterlijn), 0900-0101 (victims of crime; a new server refuses 0900 until an admin allows the number) | Nummerplan telefoon- en ISDN-diensten, bijlage 1; Rijksoverheid; the services' own pages |
+| United Kingdom | 111 (NHS), 116 000, 116 006, 116 111, 116 117, 116 123 (Samaritans), 0800 1111 (Childline), 0808 800 5000 (NSPCC); domestic abuse: 0808 2000 247 (England), 0808 80 10 800 (Wales), 0800 027 1234 (Scotland), 0808 802 1414 (Northern Ireland), 0808 801 0327 (men); 0808 500 2222 (rape and sexual abuse) | NHS, where to get urgent help for mental health; GOV.UK, call charges, domestic abuse and report child abuse; Welsh Government, Live Fear Free; the rape and sexual abuse line's own page |
+| United States | **988** (Suicide and Crisis Lifeline); 800-799-7233 (domestic violence), 844-762-8483 (StrongHearts Native), 866-331-9474 (teen dating abuse), 800-656-4673 (sexual assault), 800-422-4453 (child abuse), 800-662-4357 (SAMHSA), 800-222-1222 (poison centres) | 47 CFR 52.200; the Administration for Children and Families, the Department of Justice, USA.gov and HRSA |
 
 **What stays visible (decision P92):** only an emergency number that calls out help to a place:
 police, fire, ambulance and rescue at sea, in the air or in the mountains, the general 112, their
@@ -650,8 +650,8 @@ caller or an app, placed by click-to-call, reached by a blind transfer, a forwar
 also when an outbound rule's digits to strip or prepend make the number that goes out a help line,
 and then keeps the number out of everything the call keeps: the dialled party, the trunk's leg,
 the answering party, `outside_number`, the live call, the log lines. The call keeps who called, its
-times, the trunk and its outcome, so counts, trunk use and the call limits stay right; help lines
-are free, so no daily minutes count them.
+times, the trunk and its outcome, so counts, trunk use and the call limits stay right; no daily
+minutes count a help line, as nearly all are free.
 
 What people see:
 

@@ -25,7 +25,13 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
     {"number": "116111", "note": "Helpline for children (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
-    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"}
+    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "1800666666", "note": "Childline (its own page)"},
+    {"number": "1800341900", "note": "Women's Aid, domestic abuse (its own page)"},
+    {"number": "1800778888", "note": "National Rape Crisis Helpline (Dublin Rape Crisis Centre, its own page)"},
+    {"number": "1800247247", "note": "Pieta, suicide and self-harm (its own page)"},
+    {"number": "015543811", "note": "Men's Aid, domestic abuse (its own page)"},
+    {"number": "018092166", "note": "National Poisons Information Centre, public line (its own page)"}
   ],
   "short_numbers": [
     {"prefix": "1800", "digits": 10, "note": "Freephone, dialled whole without a 0 (1800 and six digits)"}
@@ -40,6 +46,12 @@
   ],
   "sources": [
     {"url": "https://www.comreg.ie/media/2024/04/ComReg-15136R4.pdf", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.childline.ie/", "read_date": "2026-12-30"},
+    {"url": "https://www.womensaid.ie/get-help/talk-to-us/", "read_date": "2026-12-30"},
+    {"url": "https://www.drcc.ie/", "read_date": "2026-12-30"},
+    {"url": "https://www.pieta.ie/", "read_date": "2026-12-30"},
+    {"url": "https://www.mensaid.ie/", "read_date": "2026-12-30"},
+    {"url": "https://poisons.ie/contact-us/", "read_date": "2026-12-30"}
   ]
 }

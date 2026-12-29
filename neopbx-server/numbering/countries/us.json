@@ -18,7 +18,14 @@
     }
   },
   "help_lines": [
-    {"number": "988", "emergency": true, "note": "Suicide and Crisis Lifeline (47 CFR 52.200); on the emergency list, so routed as an emergency number and hidden (P92)"}
+    {"number": "988", "emergency": true, "note": "Suicide and Crisis Lifeline (47 CFR 52.200); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "8007997233", "note": "National Domestic Violence Hotline (Administration for Children and Families)"},
+    {"number": "8447628483", "note": "StrongHearts Native Helpline, domestic and sexual violence (Administration for Children and Families)"},
+    {"number": "8663319474", "note": "National Teen Dating Abuse Helpline (Administration for Children and Families)"},
+    {"number": "8006564673", "note": "National Sexual Assault Hotline (Department of Justice, Office on Violence Against Women)"},
+    {"number": "8004224453", "note": "Childhelp National Child Abuse Hotline (Department of Justice, Office for Victims of Crime)"},
+    {"number": "8006624357", "note": "SAMHSA National Helpline, substance use and mental health (USA.gov)"},
+    {"number": "8002221222", "note": "Poison Help (Health Resources and Services Administration)"}
   ],
   "short_numbers": [
     {"prefix": "211", "digits": 3, "note": "Community information and referral (211)"},
@@ -75,6 +82,11 @@
     {"url": "https://www.nanpa.com/numbering/abbreviated-codes", "read_date": "2026-12-22"},
     {"url": "https://www.nanpa.com/numbering/9yy-nxx-codes", "read_date": "2026-12-22"},
     {"url": "https://reports.nanpa.com/public/npa_report.csv", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://acf.gov/ofvps/programs-services/hotlines-helplines", "read_date": "2026-12-30"},
+    {"url": "https://www.justice.gov/ovw/resources-victims-and-survivors", "read_date": "2026-12-30"},
+    {"url": "https://ovc.ojp.gov/help-for-victims/toll-free-text-and-online-hotlines", "read_date": "2026-12-30"},
+    {"url": "https://www.usa.gov/substance-abuse", "read_date": "2026-12-30"},
+    {"url": "https://poisonhelp.hrsa.gov/", "read_date": "2026-12-30"}
   ]
 }

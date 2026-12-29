@@ -24,7 +24,14 @@
     {"number": "116111", "note": "Helpline for children (the UK's 116 freephone numbers, GOV.UK, call charges)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (the UK's 116 freephone numbers, GOV.UK, call charges)"},
     {"number": "116123", "note": "Samaritans (NHS, where to get urgent help for mental health)"},
-    {"number": "08001111", "note": "Childline (NHS, where to get urgent help for mental health)"}
+    {"number": "08001111", "note": "Childline (NHS, where to get urgent help for mental health)"},
+    {"number": "08082000247", "note": "National Domestic Abuse Helpline, England (GOV.UK, domestic abuse: how to get help)"},
+    {"number": "08088010800", "note": "Live Fear Free, violence against women and domestic abuse, Wales (Welsh Government)"},
+    {"number": "08000271234", "note": "Domestic Abuse and Forced Marriage Helpline, Scotland (GOV.UK, domestic abuse: how to get help)"},
+    {"number": "08088021414", "note": "Domestic and Sexual Abuse Helpline, Northern Ireland (GOV.UK, domestic abuse: how to get help)"},
+    {"number": "08088010327", "note": "Men's Advice Line, domestic abuse (GOV.UK, domestic abuse: how to get help)"},
+    {"number": "08085002222", "note": "24/7 Rape and Sexual Abuse Support Line, England and Wales (its own page)"},
+    {"number": "08088005000", "note": "NSPCC, adults worried about a child (GOV.UK, report child abuse)"}
   ],
   "short_numbers": [
     {"prefix": "101", "digits": 3, "note": "Police, non-emergency number (101)"},
@@ -52,6 +59,10 @@
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
     {"url": "https://www.bt.com/help/home-phone/calling-features-and-security/how-do-i-withhold-my-telephone-number-", "read_date": "2026-12-22"},
     {"url": "https://www.bt.com/pricing/current/Call_Charges_boo/2-1408_d0e5.htm", "read_date": "2026-12-22"},
-    {"url": "https://rnid.org.uk/information-and-support/technology-and-products/relay-uk/", "read_date": "2026-12-22"}
+    {"url": "https://rnid.org.uk/information-and-support/technology-and-products/relay-uk/", "read_date": "2026-12-22"},
+    {"url": "https://www.gov.uk/guidance/domestic-abuse-how-to-get-help", "read_date": "2026-12-30"},
+    {"url": "https://www.gov.wales/live-fear-free/contact-live-fear-free", "read_date": "2026-12-30"},
+    {"url": "https://247sexualabusesupport.org.uk/", "read_date": "2026-12-30"},
+    {"url": "https://www.gov.uk/report-child-abuse", "read_date": "2026-12-30"}
   ]
 }

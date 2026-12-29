@@ -24,7 +24,12 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
     {"number": "116111", "note": "Helpline for children (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
-    {"number": "116123", "note": "Emotional support helpline (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"}
+    {"number": "116123", "note": "Emotional support helpline (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "08002000", "note": "Veilig Thuis, domestic violence and child abuse (Rijksoverheid)"},
+    {"number": "08000432", "note": "De Kindertelefoon, children and young people (Rijksoverheid)"},
+    {"number": "08000188", "note": "Centrum Seksueel Geweld, sexual violence (its own page)"},
+    {"number": "0880767000", "note": "De Luisterlijn, emotional support (its own page)"},
+    {"number": "09000101", "note": "Slachtofferhulp Nederland, victims of crime (its own page). A new server refuses 0900 numbers, this one too, until an admin allows it"}
   ],
   "short_numbers": [
     {"prefix": "144", "digits": 3, "note": "National number for animals in need (144)"},
@@ -54,6 +59,11 @@
     {"url": "https://www.politie.nl/contact", "read_date": "2026-12-22"},
     {"url": "https://wetten.overheid.nl/BWBR0010198/2025-10-03", "read_date": "2026-12-22"},
     {"url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0010198/2025-10-03_0/xml/BWBR0010198_2025-10-03_0.xml", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.rijksoverheid.nl/vraag-en-antwoord/huiselijk-geweld/wat-moet-ik-doen-bij-huiselijk-geweld", "read_date": "2026-12-30"},
+    {"url": "https://www.rijksoverheid.nl/onderwerpen/kindermishandeling/vraag-en-antwoord/doen-bij-vermoedens-van-kindermishandeling", "read_date": "2026-12-30"},
+    {"url": "https://centrumseksueelgeweld.nl/", "read_date": "2026-12-30"},
+    {"url": "https://www.deluisterlijn.nl/", "read_date": "2026-12-30"},
+    {"url": "https://www.slachtofferhulp.nl/contact/", "read_date": "2026-12-30"}
   ]
 }

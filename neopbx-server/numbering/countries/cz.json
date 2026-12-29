@@ -26,7 +26,9 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
     {"number": "116111", "note": "Helpline for children (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
-    {"number": "116123", "note": "Emotional support helpline (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"}
+    {"number": "116123", "note": "Emotional support helpline (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "224919293", "note": "Poison centre (Toxikologické informační středisko, its own page)"},
+    {"number": "224915402", "note": "Poison centre, second line (Toxikologické informační středisko, its own page)"}
   ],
   "short_numbers": [
     {"prefix": "118", "digits": 4, "note": "Directory enquiries (1180 to 1189)"},
@@ -74,6 +76,7 @@
   "sources": [
     {"url": "https://www.zakonyprolidi.cz/cs/2007-117", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000350002PDFE.pdf", "read_date": "2026-12-22"},
-    {"url": "https://www.ppdistribuce.cz/sluzby/pohotovostni-linka-1239", "read_date": "2026-12-22"}
+    {"url": "https://www.ppdistribuce.cz/sluzby/pohotovostni-linka-1239", "read_date": "2026-12-22"},
+    {"url": "https://www.tis-cz.cz/", "read_date": "2026-12-30"}
   ]
 }
