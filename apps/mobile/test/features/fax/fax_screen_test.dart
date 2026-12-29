@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
+import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/display_time.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -38,6 +40,7 @@ void main() {
     FakeFaxFiles? files,
     FaxScanner? scanner,
     AppPermissions? permissions,
+    List<PhoneSystem>? systems,
     List<Override> overrides = const [],
     Duration emergencyLookup = Duration.zero,
   }) async {
@@ -45,6 +48,7 @@ void main() {
     addTearDown(live.close);
     final container = await pumpApp(
       tester,
+      systems: systems,
       faxRepository: repo,
       faxFiles: files,
       faxScanner: scanner,
@@ -105,6 +109,48 @@ void main() {
   });
 
   group('the list', () {
+    testWidgets('another phone system whose connection fails shows no list of the one before', (tester) async {
+      final repo = await sampleRepository(tester);
+      final other = PhoneSystem(
+        id: 'harbour',
+        address: ServerAddress.parse('pbx.harbour.example').$1!,
+        name: 'Harbour',
+        version: '0.0.92',
+        username: 'e2e_owner',
+        displayName: 'Clara Fernhill',
+        extension: '200',
+        signedIn: true,
+        installKeyId: 'key-harbour',
+      );
+      final late = Completer<ServerConnection?>();
+      final (container, _) = await pump(
+        tester,
+        systems: [fernhill(), other],
+        overrides: [
+          connectionProvider.overrideWith(
+            (ref, id) => id == 'harbour' ? late.future : Completer<ServerConnection?>().future,
+          ),
+          faxAvailableProvider.overrideWithValue(true),
+          faxRepositoryProvider.overrideWith((ref) {
+            final id = ref.watch(activeSystemProvider)?.id;
+            ref.watch(connectionProvider('harbour'));
+            return id == 'fernhill' ? repo : null;
+          }),
+        ],
+      );
+      await openFax(tester);
+      expect(rowOrder(tester), isNotEmpty);
+
+      await container.read(phoneSystemsProvider.notifier).setActive('harbour');
+      await tester.pump();
+      await tester.pump();
+      expect(rowOrder(tester), isEmpty, reason: 'they are of the other system');
+      late.complete(null);
+      await tester.pumpAndSettle();
+      expect(rowOrder(tester), isEmpty);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
     testWidgets('newest first, unread marked, one count on the tab for voicemail and fax', (tester) async {
       await pump(
         tester,
@@ -711,11 +757,9 @@ void main() {
           ),
         ],
       );
-      openFaxSenderWithDocuments(
-        container.read,
-        [doc('Angebot.pdf', repo)],
-        recipient: const FaxContact('Clara', '030 23125950'),
-      );
+      openFaxSenderWithDocuments(container.read, [
+        doc('Angebot.pdf', repo),
+      ], recipient: const FaxContact('Clara', '030 23125950'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       attempts.single.complete(null);
