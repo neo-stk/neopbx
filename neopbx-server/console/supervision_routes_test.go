@@ -1029,8 +1029,8 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 			t.Errorf("qsup diverted waiting call without call.control: %d %s", r.status, r.raw)
 		}
 
-		// 6. Group Admin (gadma: call.view + extension.view, NO status.edit, NO call.control, NO call.listen):
-		// may_open_status is true (via extension.view), may_control and may_listen are false, and control/listen actions are refused.
+		// 6. Group Admin (gadma: call.view + extension.view, call.control, NO call.listen):
+		// may_open_status and may_control are true, may_listen is false and listening is refused.
 		bGadm := gadma.do("GET", "/api/supervisor/live", nil).want(t, 200, "gadma live").data()
 		for _, raw := range bGadm["agents"].([]any) {
 			am := raw.(map[string]any)
@@ -1040,24 +1040,12 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		}
 		for _, raw := range bGadm["calls"].([]any) {
 			cm := raw.(map[string]any)
-			if cm["may_control"] != false || cm["may_listen"] != false {
-				t.Errorf("group_admin should have may_control=false and may_listen=false: %v", cm)
+			if cm["may_control"] != true || cm["may_listen"] != false {
+				t.Errorf("group_admin should have may_control=true and may_listen=false: %v", cm)
 			}
 		}
-		for _, act := range []struct {
-			path string
-			body any
-			want int
-		}{
-			{"/api/calls/" + talkAID + "/hangup", nil, 403},
-			{"/api/calls/" + talkAID + "/transfer", map[string]any{"number": "206", "extension_id": extPlain}, 403},
-			{"/api/calls/" + talkAID + "/park", map[string]any{"slot_id": slotA, "extension_id": extPlain}, 403},
-			{"/api/calls/" + ringAID + "/divert", map[string]any{"number": "206"}, 403},
-			{"/api/calls/" + talkAID + "/monitor", map[string]any{"mode": "listen", "extension_id": extPlain}, 409},
-		} {
-			if r := gadma.do("POST", act.path, act.body); r.status != act.want {
-				t.Errorf("group_admin POST %s: got %d %s, want %d", act.path, r.status, r.raw, act.want)
-			}
+		if r := gadma.do("POST", "/api/calls/"+talkAID+"/monitor", map[string]any{"mode": "listen", "extension_id": extPlain}); r.status != 409 {
+			t.Errorf("group_admin without call.listen monitored call: %d %s", r.status, r.raw)
 		}
 
 		// 7. Receptionist (reca: call.view + call.control, NO ringgroup.view, NO call.listen):

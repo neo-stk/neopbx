@@ -357,6 +357,16 @@ type Identity struct {
 	// RefreshToken is the token answer's, "" without one. It is a secret:
 	// kept sealed, never logged.
 	RefreshToken string
+	// Elsewhere are the claims the signed ID token names as too large to be in
+	// it (_claim_names, OpenID Connect Core 1.0, 5.6.2). Microsoft Entra ID
+	// does so for the groups of a person in many of them.
+	Elsewhere map[string]any
+	// NotGranted are the scopes the server asks for that the token answer,
+	// where it names the granted ones, lacks. A provider names them when they
+	// differ from the ones in the request it got (RFC 6749, 5.1).
+	NotGranted []string
+	// ScopeNamed is set when the token answer names the granted scopes at all.
+	ScopeNamed bool
 }
 
 // ExchangeRequest is the provider's answer and what the sign-in kept.
@@ -388,6 +398,8 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 		AccessToken  string `json:"access_token"`
 		IDToken      string `json:"id_token"`
 		RefreshToken string `json:"refresh_token"`
+		// Of any type: only a text counts, and no other stops a sign-in
+		Scope any `json:"scope"`
 	}
 	if err := json.Unmarshal(body, &tokens); err != nil {
 		return Identity{}, fmt.Errorf("%w: the token answer: %v", ErrProvider, err)
@@ -402,6 +414,12 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 	id := Identity{Subject: claims["sub"].(string), Claims: claims, RefreshToken: tokens.RefreshToken}
 	// The signed token's sid, before the userinfo answer goes on top
 	id.SessionID, _ = claims["sid"].(string)
+	id.Elsewhere, _ = claims["_claim_names"].(map[string]any)
+	if text, _ := tokens.Scope.(string); strings.TrimSpace(text) != "" {
+		granted := strings.Fields(text)
+		id.ScopeNamed = true
+		id.NotGranted = slices.DeleteFunc(scopes(c.cfg.Scopes), func(s string) bool { return slices.Contains(granted, s) })
+	}
 	id.AuthTime, _ = numericDate(claims["auth_time"])
 	if c.meta.UserinfoEndpoint != "" && tokens.AccessToken != "" {
 		var info map[string]any

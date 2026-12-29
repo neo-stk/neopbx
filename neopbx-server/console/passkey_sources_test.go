@@ -99,7 +99,8 @@ func TestADirectoryStepUpProvesTheSessionsOwnAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(renamed.Close)
-		owner.do("PATCH", "/api/settings/ldap", map[string]any{"port": renamed.Port, "ca_certificate": renamed.CertificatePEM}).want(t, 200, "switch")
+		owner.do("PATCH", "/api/settings/ldap", map[string]any{"port": renamed.Port, "ca_certificate": renamed.CertificatePEM,
+			"bind_password": dirPassword}).want(t, 200, "switch")
 		s.clock.Add(10 * 60e9)
 		if a := leaSession.do("POST", "/api/auth/step-up", map[string]any{"password": "yan-directory-pass"}); a.status != 403 || a.code() != "step_up_failed" {
 			t.Errorf("Yan's password stepped up Lea's session: %d %s", a.status, a.raw)

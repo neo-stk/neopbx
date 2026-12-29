@@ -174,7 +174,9 @@ func TestLiveMonitorAndDiversionFollowCallRights(t *testing.T) {
 		_, caller := add("201", main, "", 0)
 		ringing, _ := add("202", main, srv.addUser(owner, "ben", main, "user"), 0)
 		add("203", main, srv.addUser(owner, "mia", main, "manager"), time.Millisecond)
-		add("204", main, srv.addUser(owner, "eva", main, "group_admin"), 0)
+		owner.do("POST", "/api/roles", map[string]any{"key": "watcher", "name": "Watcher", "base_role": "group_admin",
+			"permissions": []string{"call.view", "extension.view"}}).want(t, 201, "watcher")
+		add("204", main, srv.addUser(owner, "eva", main, "watcher"), 0)
 		peer, _ := add("205", main, "", time.Millisecond)
 		emergencyExt, emergencyPhone := add("206", main, "", 0)
 		salesExt, _ := add("301", sales, srv.addUser(owner, "uma", sales, "manager"), time.Millisecond)

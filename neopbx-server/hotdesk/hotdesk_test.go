@@ -579,3 +579,48 @@ func TestALogInCodeReachedByADivertLogsNobodyIn(t *testing.T) {
 		})
 	}
 }
+
+// A disabled account is logged in at no shared phone and its PIN logs it in
+// nowhere. A shared phone that is its own takes others' logins.
+func TestADisabledAccountIsLoggedInAtNoSharedPhone(t *testing.T) {
+	w := newEngineWorld(t)
+	stamp := store.TimeValue(time.Now())
+	person, err := w.db.Insert(w.ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('alice', ?, ?)`, stamp, stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(query string, args ...any) {
+		t.Helper()
+		w.tx(func(tx *store.Tx) error { _, err := tx.Exec(w.ctx, query, args...); return err })
+	}
+	set(`UPDATE extensions SET account_id = ? WHERE id = ?`, person, w.alice)
+	login := func(phone *fake.Phone, dev, number, pin string) string {
+		t.Helper()
+		phone.Dial("*77*" + number)
+		w.settle()
+		phone.SendDTMF(pin + "#")
+		w.settle()
+		return w.s.LoggedIn(w.ctx, dev)
+	}
+	if got := login(w.phone, w.deskID, "201", "8264"); got != idText(w.alice) {
+		t.Fatalf("logged in %q, want alice", got)
+	}
+	set(`UPDATE accounts SET status = 'disabled' WHERE id = ?`, person)
+	if got := w.s.LoggedIn(w.ctx, w.deskID); got != "" {
+		t.Errorf("%q is still logged in", got)
+	}
+	if got := login(w.phone, w.deskID, "201", "8264"); got != "" {
+		t.Errorf("the PIN of a disabled account logged %q in", got)
+	}
+
+	own := w.device(w.alice, "Alice's desk", "desk_phone")
+	w.share(own, "")
+	w.allow(w.bob, "7315")
+	phone := w.ast.AddPhone("dev-"+idText(own), asterisk.Party{Number: "201"}, fake.Behaviour{})
+	if dev, err := w.s.Directory(w.calls.Directory()).DeviceByResource(w.ctx, "dev-"+idText(own)); err != nil || dev.Only != KindCode {
+		t.Errorf("her own shared phone may call %q %v", dev.Only, err)
+	}
+	if got := login(phone, idText(own), "202", "7315"); got != idText(w.bob) {
+		t.Errorf("Bob is not logged in at her shared phone: %q", got)
+	}
+}

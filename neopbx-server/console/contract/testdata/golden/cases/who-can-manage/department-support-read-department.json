@@ -60,7 +60,7 @@
     "kind": "json",
     "json": {
      "data": {
-      "can_edit_company_settings": false,
+      "can_edit_company_settings": true,
       "created_at": "<time>",
       "hide_number": false,
       "id": "{support_department}",

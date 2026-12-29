@@ -13,7 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// A restore ends every open app invitation: the backup's open one may have
+// A restore ends every open app invitation and password link: the backup's open one may have
 // been used since, and the account in the backup would take it again.
 func TestARestoreWithdrawsOpenAppInvitations(t *testing.T) {
 	ctx := context.Background()
@@ -30,6 +30,9 @@ func TestARestoreWithdrawsOpenAppInvitations(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := db.Exec(ctx, `INSERT INTO password_links (token_hash, account_id, created_at, expires_at) VALUES ('h', ?, ?, ?)`, id, now, later); err != nil {
+		t.Fatal(err)
+	}
 	dataDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dataDir, "restore"), 0o700); err != nil {
 		t.Fatal(err)
@@ -40,6 +43,10 @@ func TestARestoreWithdrawsOpenAppInvitations(t *testing.T) {
 	}
 	if res := afterRestore(ctx, &config.Config{DataDir: dataDir}, db); res == nil {
 		t.Fatal("no restore to finish")
+	}
+	var links int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM password_links`).Scan(&links); err != nil || links != 0 {
+		t.Errorf("%d open password links after the restore %v", links, err)
 	}
 	rows, err := db.Query(ctx, `SELECT state, ended_at IS NOT NULL FROM app_invitations ORDER BY id`)
 	if err != nil {

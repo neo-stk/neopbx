@@ -94,3 +94,58 @@ func TestALinkResetsTheExtensionsPINsAndNamesThePhonesThatKeepWorking(t *testing
 		}
 	})
 }
+
+// An account with a system role reaches every department, but becomes the person
+// of an extension only where it is a member, by its own hand, or by somebody who
+// decides over it or over every department's extensions.
+func TestLinkingAnAccountWithASystemRoleTakesARightOverIt(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		support := s.department(owner, "Support")
+		owner.stepUp(ownerPassword)
+		miaID := s.addUser(owner, "mia", support, "manager")
+		ada := s.addUser(owner, "ada", main, "user")
+		owner.do("PUT", "/api/users/"+ada+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system admin")
+		mia := s.login("mia", "mia-password", "192.0.2.191")
+		body := func(number string) map[string]any {
+			return map[string]any{"number": number, "name": "Desk " + number, "department_id": support, "account_id": ada}
+		}
+		refused := func(what string, a answer) {
+			t.Helper()
+			if a.status != 400 && a.status != 409 || a.code() != "account_not_in_department" {
+				t.Errorf("%s: %d %s", what, a.status, a.raw)
+			}
+		}
+		desk := mia.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Desk", "department_id": support}).want(t, 201, "desk").data()["id"].(string)
+		refused("create", mia.do("POST", "/api/extensions", body("302")))
+		refused("create several", mia.do("POST", "/api/extensions/bulk", map[string]any{"items": []any{body("303")}}))
+		refused("change", mia.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": ada}))
+		check := mia.do("POST", "/api/extensions/bulk/check", map[string]any{"items": []any{body("304")}}).want(t, 200, "check")
+		if got := check.data()["items"].([]any)[0].(map[string]any)["code"]; got != "account_not_in_department" {
+			t.Errorf("the check before several are made: %v", got)
+		}
+
+		// An owner links Ada, and the manager goes on editing that extension
+		owner.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": ada}).want(t, 200, "the owner links")
+		mia.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": ada, "ring_seconds": 25}).want(t, 200, "the person stays")
+		refused("a person who has an extension", mia.do("POST", "/api/extensions", body("305")))
+
+		// An import of extensions holds to it, for a person the importer sees elsewhere
+		owner.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": ""}).want(t, 200, "unlink")
+		owner.do("PUT", "/api/departments/"+main+"/members/"+miaID, map[string]any{"role": "manager"}).want(t, 200, "mia in both")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'ada@fernhill-it.example' WHERE username = 'ada'`); err != nil {
+			t.Fatal(err)
+		}
+		mia.importCSV("/api/extensions/import", "Number,FirstName,Department,Email\n306,Ada,Support,ada@fernhill-it.example\n")
+		var linked int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM extensions WHERE account_id = ?`, mustID(t, ada)).Scan(&linked); err != nil || linked != 0 {
+			t.Errorf("an import linked %d extensions %v", linked, err)
+		}
+
+		// A member of the department is linked like anybody else there
+		owner.do("PUT", "/api/departments/"+support+"/members/"+ada, map[string]any{"role": "user"}).want(t, 200, "member")
+		mia.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": ada}).want(t, 200, "a member")
+	})
+}

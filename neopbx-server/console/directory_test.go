@@ -63,6 +63,37 @@ func directorySettings(t *testing.T, owner *client, d *fakeldap.Server, extra ma
 	return body
 }
 
+// The stored bind password stays with the server it was saved for: a save that
+// names another one brings its own, or changes nothing.
+func TestTheBindPasswordIsSavedForItsServerOnly(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		d := fakeDirectory(t)
+		owner.do("PATCH", "/api/settings/ldap", directorySettings(t, owner, d, nil)).want(t, 200, "save")
+		save := func(in map[string]any) answer { return owner.do("PATCH", "/api/settings/ldap", in) }
+		for name, in := range map[string]map[string]any{
+			"host":              {"host": "directory.elsewhere.example"},
+			"port":              {"port": 1389},
+			"connection":        {"security": "none"},
+			"certificate check": {"skip_verify": true},
+		} {
+			if a := save(in); a.status != 400 || a.code() != "directory_password_required" {
+				t.Errorf("another %s: %d %s", name, a.status, a.raw)
+			}
+		}
+		v := owner.do("GET", "/api/settings/ldap", nil).want(t, 200, "settings").data()
+		if v["host"] != "127.0.0.1" || v["port"] != float64(d.Port) || v["security"] != "starttls" || v["skip_verify"] != false {
+			t.Errorf("the settings after the refusals: %v", v)
+		}
+		save(map[string]any{"base_dn": "dc=fernhill,dc=test", "host": "127.0.0.1", "port": d.Port}).want(t, 200, "the same server")
+		save(map[string]any{"host": "directory.elsewhere.example", "bind_password": "another-one"}).want(t, 200, "with its password")
+		save(map[string]any{"bind_password": ""}).want(t, 200, "no password")
+		save(map[string]any{"host": "directory.fernhill-it.example"}).want(t, 200, "nothing stored")
+	})
+}
+
 func TestDirectorySignInMakesTheAccountAndNeverTakesOverALocalOne(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)

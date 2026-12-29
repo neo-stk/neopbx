@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -170,5 +171,77 @@ func TestACodeThatCannotBeCountedIsNotChecked(t *testing.T) {
 		if err := s.CheckCode(ctx, a, right(t, secret, *now), "192.0.2.1"); err != nil {
 			t.Errorf("the same code afterwards: %v", err)
 		}
+	})
+}
+
+// Wrong codes over seven days add up too, whatever right codes come in between.
+// The lock is told of once, and a new password or authenticator app starts the
+// count again.
+func TestSlowWrongCodesAddUpOverSevenDays(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s, a, secret, now := withApp(t, db)
+		told := 0
+		s.SetOnCodesLocked(func(context.Context, CodesLocked) { told++ })
+		clean := housekeeping.NewAt(db, func() time.Time { return *now })
+		s.Housekeeping(clean)
+		// wrong enters n wrong codes, one every two hours, with a right one
+		// after every fifth
+		wrong := func(n int) {
+			t.Helper()
+			for i := range n {
+				if err := s.CheckCode(ctx, a, "000000", "192.0.2.1"); !errors.Is(err, ErrCode) {
+					t.Fatalf("wrong code %d: %v", i+1, err)
+				}
+				*now = now.Add(2 * time.Hour)
+				if i%5 == 4 && i < n-1 {
+					if err := s.CheckCode(ctx, a, right(t, secret, *now), "192.0.2.2"); err != nil {
+						t.Fatalf("a right code after %d wrong ones: %v", i+1, err)
+					}
+				}
+			}
+			*now = now.Add(-2 * time.Hour)
+			if _, err := clean.RunOnce(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refused := func(what string, want bool) {
+			t.Helper()
+			*now = now.Add(time.Minute)
+			err := s.CheckCode(ctx, a, right(t, secret, *now), "192.0.2.2")
+			var locked *LockedError
+			if want && (!errors.As(err, &locked) || !locked.Codes || locked.RetryAfter != CodeLockout-time.Minute) || !want && err != nil {
+				t.Errorf("%s: %v %+v", what, err, locked)
+			}
+		}
+		wrong(CodeFailuresLong - 1)
+		refused("one wrong code less", false)
+		*now = now.Add(time.Hour)
+		wrong(1)
+		refused("the last wrong code", true)
+		*now = now.Add(CodeLockout)
+		refused("an hour later", false)
+		wrong(1)
+		refused("one more", true)
+		if told != 1 {
+			t.Errorf("told %d times", told)
+		}
+
+		if _, err := db.Exec(ctx, `UPDATE accounts SET password_changed_at = ? WHERE id = ?`, store.TimeValue(*now), a.ID); err != nil {
+			t.Fatal(err)
+		}
+		refused("a new password", false)
+		*now = now.Add(time.Hour)
+		wrong(CodeFailuresLong)
+		refused("as many again", true)
+		if err := s.ForgetSetupCodes(ctx, db, a.Username, true); err != nil {
+			t.Fatal(err)
+		}
+		refused("a new app", false)
+		*now = now.Add(time.Hour)
+		wrong(CodeFailuresLong - 1)
+		*now = now.Add(CodeWindow)
+		wrong(1)
+		refused("after more than seven days", false)
 	})
 }

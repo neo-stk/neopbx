@@ -123,6 +123,15 @@ func fillRole(ctx context.Context, q store.Querier, v *RoleView) error {
 	return err
 }
 
+// RoleHolds are the permissions the role holds now, overrides included.
+func RoleHolds(ctx context.Context, q store.Querier, info RoleInfo) (auth.Set, error) {
+	o, err := readOverrides(ctx, q, []string{info.Key})
+	if err != nil {
+		return nil, err
+	}
+	return RolePermissions(info, o[info.Key]), nil
+}
+
 // RoleHolders counts the accounts that hold the role, as a system role or
 // in a department.
 func RoleHolders(ctx context.Context, q store.Querier, key string) (int, error) {

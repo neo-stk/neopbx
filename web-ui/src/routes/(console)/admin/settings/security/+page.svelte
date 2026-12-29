@@ -54,7 +54,7 @@
 	import RailToggle from '#lib/settings/RailToggle.svelte';
 	import { toSettings as toSignInSettings, type SignInValues } from '#lib/settings/tabs/signin.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { canPanel, canWritePanel } from '#lib/state/session.svelte.ts';
+	import { canPanel, canWritePanel, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
@@ -264,6 +264,27 @@
 	});
 
 	/* ── LDAP validation & live test connection ── */
+	/** Sign-ins go to the directory these name, so only an owner changes them */
+	const OWNER_FIELDS: readonly string[] = [
+		'host',
+		'port',
+		'security',
+		'skip_verify',
+		'ca_certificate',
+		'bind_dn',
+		'bind_password',
+		'base_dn',
+		'user_filter',
+		'direct_bind_dn',
+		'attr_username',
+		'attr_entry_id'
+	];
+	/** How groups are read is an owner's too while a group gives a system role */
+	const GROUP_FIELDS: readonly string[] = ['group_base_dn', 'group_filter', 'attr_group_name'];
+	const groupsLocked = (field: string) =>
+		!session.isOwner && GROUP_FIELDS.includes(field) && !!ldap?.group_map.some((r) => !r.department_id);
+	const ldapLocked = (field: string) =>
+		!canWriteIdentity || (!session.isOwner && OWNER_FIELDS.includes(field)) || groupsLocked(field);
 	const ldapVals = $derived(extractPrefixed<DirectoryValues>('ldap_', draft.values));
 	const ldapProblems = $derived(hasIdentity ? directoryProblems(ldapVals) : {});
 	const ldapProblem = (field: string) => (ldapProblems[field] ? t(ldapProblems[field]) : '');
@@ -489,6 +510,7 @@
 		keyName={`ldap.${field}`}
 		changed={draft.isChanged(draftKey)}
 		error={ldapProblem(field)}
+		needs={canWriteIdentity && groupsLocked(field) ? [{ text: t('api_errors.owner_only_setting') }] : []}
 	>
 		{#snippet control(f)}
 			<Input
@@ -500,7 +522,7 @@
 				width={opts.number ? 'short' : undefined}
 				autocomplete={opts.password ? 'new-password' : 'off'}
 				spellcheck={false}
-				disabled={!canWriteIdentity}
+				disabled={ldapLocked(field)}
 				value={String(draft.values[draftKey] ?? '')}
 				oninput={(e) => {
 					const raw = (e.currentTarget as HTMLInputElement).value;
@@ -743,6 +765,9 @@
 					<div id="directory-sync" class="ldap-section">
 						<SettingsGroup id="ldap-connection" title={t('settings.tab_directory')} level={3}>
 							{#snippet note()}
+								{#if canWriteIdentity && !session.isOwner}<Notice
+										message={t('api_errors.owner_only_setting')}
+									/>{/if}
 								{#if draft.values.ldap_security === 'none' || draft.values.ldap_skip_verify}
 									<Notice
 										tone="warning"
@@ -783,7 +808,7 @@
 										id={f.id}
 										describedby={f.describedby}
 										options={SECURITY_MODES}
-										disabled={!canWriteIdentity}
+										disabled={ldapLocked('security')}
 										value={draft.values.ldap_security}
 										onchange={(e) =>
 											setLdapSecurity(
@@ -820,7 +845,7 @@
 												id={f.id}
 												describedby={f.describedby}
 												checked={draft.values.ldap_skip_verify}
-												disabled={!canWriteIdentity}
+												disabled={ldapLocked('skip_verify')}
 												onchange={(on) => draft.set('ldap_skip_verify', on)}
 											/>
 										{/snippet}
@@ -839,7 +864,7 @@
 												class="mono"
 												rows={4}
 												spellcheck={false}
-												disabled={!canWriteIdentity}
+												disabled={ldapLocked('ca_certificate')}
 												value={draft.values.ldap_ca_certificate}
 												oninput={(e) =>
 													draft.set('ldap_ca_certificate', (e.currentTarget as HTMLTextAreaElement).value)}

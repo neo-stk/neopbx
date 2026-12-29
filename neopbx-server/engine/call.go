@@ -746,10 +746,10 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel, source string) {
 }
 
 // mayPlace reports whether the device may dial the number at all
-// (Device.Only): an emergency number always, and what cannot be looked up
+// (Device.Only, Extension.EmergencyOnly): an emergency number always, and what cannot be looked up
 // goes on, so the failsafe sees it.
 func (e *Engine) mayPlace(dev Device, from Extension, number string) bool {
-	if dev.Only == "" {
+	if dev.Only == "" && !from.EmergencyOnly {
 		return true
 	}
 	ctx, cancel := e.command()

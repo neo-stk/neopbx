@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -38,36 +39,48 @@ func init() {
 // nobody stands behind (a background job) may not. outsideOnly asks only for
 // doors that list it and let the number its calls go on to open them.
 func needsRight(ctx context.Context, q store.Querier, extension int64, outsideOnly bool) error {
+	return needsRightIn(ctx, q, rights(ctx), extension, outsideOnly)
+}
+
+// rights is where the request's account may change doors.
+func rights(ctx context.Context) access.Scope {
+	if who := authn.FromContext(ctx); who != nil {
+		return who.Grants.Scope("door.edit")
+	}
+	return access.Scope{}
+}
+
+// needsRightIn is needsRight for an account that may change the doors of may.
+func needsRightIn(ctx context.Context, q store.Querier, may access.Scope, extension int64, outsideOnly bool) error {
 	query, args := `SELECT DISTINCT x.department_id FROM doors d JOIN extensions x ON x.id = d.extension_id WHERE d.extension_id = ? OR
 		EXISTS (SELECT 1 FROM door_people p WHERE p.door_id = d.extension_id AND p.extension_id = ?)`, []any{extension, extension}
 	if outsideOnly {
 		query, args = `SELECT DISTINCT x.department_id FROM door_people p JOIN doors d ON d.extension_id = p.door_id JOIN extensions x ON x.id = p.door_id
 			WHERE p.extension_id = ? AND d.outside = 1`, []any{extension}
 	}
-	return mayChange(ctx, q, query, args...)
+	return mayChange(ctx, q, may, query, args...)
 }
 
 // mayMove refuses to take a door station to another department without the
 // right in the one it is in: the other's administrators set it up from then on.
 func mayMove(ctx context.Context, tx *store.Tx, extension int64) error {
-	return mayChange(ctx, tx, `SELECT x.department_id FROM doors d JOIN extensions x ON x.id = d.extension_id WHERE d.extension_id = ?`, extension)
+	return mayChange(ctx, tx, rights(ctx), `SELECT x.department_id FROM doors d JOIN extensions x ON x.id = d.extension_id WHERE d.extension_id = ?`, extension)
 }
 
-// mayChange answers ErrOpensDoor when the request's account does not hold
-// door.edit in every department the query answers.
-func mayChange(ctx context.Context, q store.Querier, query string, args ...any) error {
+// mayChange answers ErrOpensDoor when may lacks a department the query
+// answers.
+func mayChange(ctx context.Context, q store.Querier, may access.Scope, query string, args ...any) error {
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("the doors of an extension: %w", err)
 	}
 	defer rows.Close()
-	who := authn.FromContext(ctx)
 	for rows.Next() {
 		var department int64
 		if err := rows.Scan(&department); err != nil {
 			return err
 		}
-		if who == nil || !who.Grants.HasIn("door.edit", department) {
+		if !may.Contains(department) {
 			return ErrOpensDoor
 		}
 	}
@@ -109,8 +122,16 @@ func MayForward(ctx context.Context, q store.Querier, extension int64) error {
 
 func unlessOwn(ctx context.Context, q store.Querier, extension int64, outsideOnly bool) error {
 	mine, err := own(ctx, q, extension)
-	if err != nil || mine {
+	if err != nil {
 		return err
 	}
-	return needsRight(ctx, q, extension, outsideOnly)
+	if !mine {
+		return needsRight(ctx, q, extension, outsideOnly)
+	}
+	// An admin signed in as the person leaves nothing behind there that their
+	// own door right does not cover
+	if who := authn.FromContext(ctx); who.Impersonator != nil {
+		return needsRightIn(ctx, q, who.Grants.OwnScope("door.edit"), extension, outsideOnly)
+	}
+	return nil
 }

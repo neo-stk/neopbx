@@ -14,6 +14,7 @@
 	import { authTimeNote, providerCheckHref } from '#lib/identity/identity.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -83,7 +84,7 @@
 
 <SettingsGroup id="sso-directory" title={t('settings.tab_sso')} level={3}>
 	{#snippet actions()}
-		{#if canEdit}
+		{#if canEdit && session.isOwner}
 			<Button class="add-provider" size="sm" icon={ICONS.add} onclick={() => (editing = null)}
 				>{t('identity.add_provider')}</Button
 			>

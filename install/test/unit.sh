@@ -954,7 +954,8 @@ NO_BACKUP=false
 # Asterisk counts at each ask (space separated; "fail" for no answer),
 # wb_restores what each restore returns, wb_healthy whether the server
 # comes up after a failed restore.
-wb_calls="0" wb_restores="0" wb_healthy=true
+# wb_way is whether the update's server can note and end the sign-ins.
+wb_calls="0" wb_restores="0" wb_healthy=true wb_way=true
 wb_rollback() {
 	# shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 	(
@@ -975,6 +976,7 @@ wb_rollback() {
 		# A compose file with one keeper; two_keepers has its own tests
 		two_keepers() { return 1; }
 		image_of() { echo "ghcr.io/x/$1:dev"; }
+		way_back_run() { echo r1; }
 		docker() {
 			case "$1 $2" in
 			"inspect -f") echo sha256:ast-new ;;
@@ -988,6 +990,7 @@ wb_rollback() {
 		}
 		compose() {
 			echo "compose $*" >>"$work/wb.log"
+			case "$*" in *" way-back "*) [ "$wb_way" = true ]; return ;; esac
 			if [ "$1" = run ]; then
 				local rc
 				rc=$(cut -d' ' -f1 <"$work/wb.restores")
@@ -1020,6 +1023,9 @@ check "without a way back the rollback refuses" "1 yes" "$? $(grep -q 'There is 
 ASSUME_YES=true
 restore_old="docker tag sha256:srv-old ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is"
 start_old="compose up -d --no-deps --force-recreate server"
+way_back="compose run --rm --no-deps -T server neopbx-server way-back"
+stop="compose stop server|docker tag sha256:srv-new ghcr.io/x/server:dev|$way_back before --run r1 --kept-at 2026-12-17T10:00:00Z"
+end="docker tag sha256:srv-new ghcr.io/x/server:dev|$way_back after --run r1|docker tag sha256:srv-old ghcr.io/x/server:dev"
 ast_back="docker tag sha256:ast-old ghcr.io/x/asterisk:dev|compose up -d --no-deps --force-recreate asterisk"
 
 # The question says what goes and what is kept where, also with --yes
@@ -1034,11 +1040,11 @@ touch -d 2026-12-17T12:00:00Z "$media/recordings/2026/new.ogg"
 wb_calls="0" wb_restores="0"
 wb_way_back
 check "the rollback restores with the server from before, starts it, then puts Asterisk back" \
-	"compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+	"$stop|$restore_old|$end|$start_old|$ast_back" "$(wb_rollback)"
 check "the question counts what came since the update" yes \
 	"$(grep -q 'Since then: 3 call(s) in the journal, 1 voicemail(s), 0 fax(es), 2 recording(s), 5 chat message(s).' "$work/wb.out" && echo yes || echo no)"
-check "and says revoked tokens work again and where the files go" yes \
-	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
+check "and says that everyone signs in again and where the files go" yes \
+	"$(grep -q 'a password changed since then works again, and everyone signs in again. A token revoked' "$work/wb.out" && grep -q "are kept in $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
 aside=$work/wayback-data/after-update-2026-12-17T100000Z
 check "the files made since the update are kept beside the data" "recordings/2026/new.ogg voicemail/1/new.wav" \
 	"$(cd "$aside" && find . -type f | sed 's#^\./##' | sort | xargs)"
@@ -1056,11 +1062,18 @@ check "and when that fails it is said" "yes yes" \
 check "and the way back is used up, the backup kept" "||b3.tar yes" \
 	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
 
+# The server goes back also when the sign-ins cannot be ended, and that is said
+wb_way=false
+wb_way_back
+check "without the sign-ins ended the server goes back all the same" "$stop|$restore_old|$end|$start_old|$ast_back yes" \
+	"$(wb_rollback) $(grep -q 'Look through the accounts and API tokens' "$work/wb.out" && echo yes || echo no)"
+wb_way=true
+
 # Calls that start while the server goes back keep Asterisk as it is
 wb_calls="0" wb_restores="0"
 wb_way_back
 printf '2\n' >"$work/wb.calls"
-check "calls up at Asterisk's step: the server goes back, Asterisk stays" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "calls up at Asterisk's step: the server goes back, Asterisk stays" "$stop|$restore_old|$end|$start_old" "$(wb_rollback)"
 check "and says how to finish, keeping Asterisk's way back" "yes |sha256:ast-old" \
 	"$(grep -q 'keeps its image from after the update while 2 call(s) are up' "$work/wb.out" && echo yes || echo no) $(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)"
 printf '0\n' >"$work/wb.calls"
@@ -1068,7 +1081,7 @@ check "the next rollback, with no call up, puts Asterisk back alone" "$ast_back"
 check "and Asterisk's way back is used up" "" "$(rollback_get ROLLBACK_ASTERISK)"
 wb_way_back
 printf 'fail\n' >"$work/wb.calls"
-check "a count that fails counts as calls up" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "a count that fails counts as calls up" "$stop|$restore_old|$end|$start_old" "$(wb_rollback)"
 check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_ASTERISK)"
 
 # The restore with the server from before fails when the update's
@@ -1076,7 +1089,7 @@ check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_AS
 wb_calls="0" wb_restores="1 0"
 wb_way_back
 check "an old server without --database-as-is leaves the restore to the new one, then the old one starts" \
-	"compose stop server|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is|docker tag sha256:srv-old ghcr.io/x/server:dev|$start_old|$ast_back" \
+	"$stop|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is|docker tag sha256:srv-old ghcr.io/x/server:dev|$end|$start_old|$ast_back" \
 	"$(wb_rollback)"
 # Both fail: the new server starts again, and the message says how it is
 wb_restores="1 1" wb_healthy=true
@@ -1110,7 +1123,7 @@ check "a SQLite database has one, under any name in the data folder" "[some] [so
 	"$(size_of "") $(size_of sqlite:///var/lib/neopbx/own.db) $(size_of postgresql://neopbx@db/neopbx)"
 rm "$D/neopbx.db" "$D/own.db"
 wb_way_back
-check "the rollback of a PostgreSQL install goes through" "compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+check "the rollback of a PostgreSQL install goes through" "$stop|$restore_old|$end|$start_old|$ast_back" "$(wb_rollback)"
 size_of "" >/dev/null
 echo x >"$D/neopbx.db"
 wb_way_back

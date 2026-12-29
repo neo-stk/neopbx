@@ -31,6 +31,7 @@
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { link } from '#lib/nav.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -349,11 +350,13 @@
 				keyName="NEOPBX_PUBLIC_HOST"
 				changed={draft.isChanged('public_host')}
 				error={hostError ? t(hostError) : ''}
+				needs={session.isOwner ? [] : [{ text: t('api_errors.owner_only_setting') }]}
 			>
 				{#snippet control(f)}
 					<Input
 						id={f.id}
 						describedby={f.describedby}
+						disabled={!session.isOwner}
 						invalid={f.invalid}
 						width="host"
 						autocomplete="off"

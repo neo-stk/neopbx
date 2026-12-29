@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -74,6 +75,52 @@ func TestAFirstSystemRoleEndsTheWaysInOthersSetUp(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A token acts with the rights its account has at each use, so the account's
+// tokens end with its first system role. The browser extension's token holds no
+// rights and stays.
+func TestAFirstSystemRoleEndsTheAccountsAPITokens(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		gina := s.addUser(owner, "gina", dept, "group_admin")
+		c := s.login("gina", "gina-password", "192.0.2.161")
+		c.stepUp("gina-password")
+		script := s.client("192.0.2.162")
+		script.bearer = c.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		script.do("GET", "/api/tokens/current", nil).want(t, 200, "the token before the role")
+		browser, _, err := admintoken.NewStore(db, nil).Create(t.Context(), admintoken.New{Name: "browser", AccountID: mustID(t, gina),
+			Purpose: admintoken.PurposeClickToCall})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		owner.stepUp(ownerPassword)
+		role := func(role string) {
+			t.Helper()
+			owner.do("PUT", "/api/users/"+gina+"/system-role", map[string]any{"role": role}).want(t, 200, "role "+role)
+		}
+		role("system_admin")
+		if a := script.do("GET", "/api/tokens/current", nil); a.status != 401 || a.code() != "token_invalid" {
+			t.Errorf("the token from before the role: %d %s", a.status, a.raw)
+		}
+		ext := s.client("192.0.2.163")
+		ext.bearer = browser
+		ext.do("GET", "/api/tokens/current", nil).want(t, 200, "the browser extension's token")
+
+		// A token made with the role lasts until she becomes an owner
+		c = s.login("gina", "gina-password", "192.0.2.164")
+		c.stepUp("gina-password")
+		script.bearer = c.do("POST", "/api/tokens", map[string]any{"name": "new script", "full": true}).want(t, 201, "new token").data()["token"].(string)
+		script.do("GET", "/api/tokens/current", nil).want(t, 200, "the token made with the role")
+		role("owner")
+		if a := script.do("GET", "/api/tokens/current", nil); a.status != 401 || a.code() != "token_invalid" {
+			t.Errorf("the token from before she became an owner: %d %s", a.status, a.raw)
+		}
+		ext.do("GET", "/api/tokens/current", nil).want(t, 200, "the browser extension's token of an owner")
+	})
 }
 
 // Before an account gets its first system role, whoever gives it sees the

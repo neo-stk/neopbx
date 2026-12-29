@@ -1096,7 +1096,7 @@ func (s *Service) checkPIN(ctx context.Context, boxID int64, pin string) (pinRes
 	if err != nil {
 		return pinWrong, err
 	}
-	if free && st.hash != "" && s.pins.Match(st.hash, pin) {
+	if free && st.hash != "" && !st.off && s.pins.Match(st.hash, pin) {
 		return pinOK, pinPassed(ctx, s.o.DB, boxID)
 	}
 	locked, err := lockSpent(ctx, s.o.DB, boxID, set.PINMaxFailures, time.Duration(set.PINLockoutSeconds)*time.Second, now)

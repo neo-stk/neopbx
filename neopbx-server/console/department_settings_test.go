@@ -3,6 +3,7 @@ package console
 import (
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -18,7 +19,9 @@ func TestCompanySettingsNeedServerWideDepartmentEdit(t *testing.T) {
 		}
 		sales := server.department(owner, "Sales")
 		support := server.department(owner, "Support")
-		server.addUser(owner, "manager", sales, "manager")
+		receptionist, _ := auth.BuiltIn(auth.RoleReceptionist)
+		owner.do("POST", "/api/roles", map[string]any{"key": "reader", "name": "Reader", "base_role": "receptionist", "permissions": receptionist.Defaults}).want(t, 201, "reader")
+		server.addUser(owner, "manager", sales, "reader")
 		manager := server.login("manager", "manager-password", "192.0.2.34")
 		checkSettings(manager.do("GET", "/api/departments/"+sales, nil).want(t, 200, "view without edit"), false)
 		manager.do("GET", "/api/departments/"+support, nil).want(t, 404, "other department")

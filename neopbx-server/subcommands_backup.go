@@ -628,23 +628,14 @@ func startWithRestore(ctx context.Context, cfg *config.Config) (*backup.Lock, er
 	return lock, nil
 }
 
-// afterRestore finishes a restore the start swapped in, once the store is
-// migrated: every session ends (the accounts are the backup's; API tokens
-// stay as the backup has them), and the audit log says who restored what.
-func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup.Result {
-	res, err := backup.TakeResult(cfg.DataDir)
-	if err != nil {
-		log.Printf("WARN: read the last restore: %v", err)
-		return nil
-	}
-	if res == nil {
-		return nil
-	}
+// endSignIns ends every sign-in of a database that was put back, and every link
+// that gives one. It does what it can and answers what failed.
+func endSignIns(ctx context.Context, db *store.DB) error {
 	// The restore's own kind: every sign-in of the restored database ends
 	if err := signinproof.Require(signinproof.Server(signinproof.Restore)); err != nil {
-		log.Printf("ERROR: end the sessions after the restore: %v", err)
-		return res
+		return err
 	}
+	var failed error
 	now := store.TimeValue(time.Now())
 	for _, stmt := range []struct {
 		sql  string
@@ -657,13 +648,43 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 		// A restored invitation may have been used after the backup.
 		{sql: `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE state = 'open'`, args: []any{now}},
 		{sql: `UPDATE accounts SET app_auth_version = app_auth_version + 1`},
+		{sql: `DELETE FROM sign_in_challenges`},
+		// Used, taken back or replaced since, for all the backup knows
+		{sql: `DELETE FROM password_links WHERE used_at IS NULL`},
+		{sql: `DELETE FROM email_confirmations`},
+		{sql: `DELETE FROM click_to_call_pairings`},
 	} {
 		if _, err := db.Exec(ctx, stmt.sql, stmt.args...); err != nil {
-			log.Printf("ERROR: end the sessions after the restore: %v", err)
+			failed = errors.Join(failed, err)
 		}
 	}
+	return failed
+}
+
+// afterRestore finishes a restore the start swapped in, once the store is
+// migrated: every session and open link ends, what was revoked, disabled or
+// deleted on this server since the backup stays so (carryEnded), and the audit
+// log says who restored what.
+func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup.Result {
+	res, err := backup.TakeResult(cfg.DataDir)
+	if err != nil {
+		log.Printf("WARN: read the last restore: %v", err)
+	}
+	if res == nil {
+		return nil
+	}
+	if err := endSignIns(ctx, db); err != nil {
+		log.Printf("ERROR: end the sessions after the restore: %v", err)
+	}
 	actor := auditlog.Actor{ID: res.RequestedByID, Name: res.RequestedBy, Via: auditlog.ViaSystem}
+	kept, err := takeEnded(ctx, cfg, db, res)
+	if err != nil {
+		log.Printf("ERROR: keep what was revoked, disabled or deleted here as it was; look through the API tokens and accounts: %v", err)
+	}
 	details := map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}
+	if res.TakeOver == nil {
+		kept.audit(details)
+	}
 	if res.FromTarget != "" {
 		details["target"] = res.FromTarget
 	}

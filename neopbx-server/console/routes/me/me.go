@@ -581,6 +581,10 @@ type codes struct {
 	RecoveryCodes []string `json:"recovery_codes"`
 }
 
+// errSetupEnded: the setup of the authenticator app ended while its code was
+// checked, as a passkey was added or another setup began.
+var errSetupEnded = errors.New("me: the setup of the authenticator app has ended")
+
 // confirmTOTP turns TOTP on with a code of the pending secret and answers
 // the recovery codes, shown this once.
 func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
@@ -646,9 +650,13 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 		if err := authn.ProvedForOwnSignIn(ctx, tx, proof, a.ID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, totp_pending_secret = '', totp_last_step = ?,
-			recovery_codes = ? WHERE id = ?`, auth.MethodTOTP, a.TOTPPending, step, hashed, a.ID); err != nil {
+		res, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, totp_pending_secret = '', totp_last_step = ?,
+			recovery_codes = ? WHERE id = ? AND totp_pending_secret = ?`, auth.MethodTOTP, a.TOTPPending, step, hashed, a.ID, a.TOTPPending)
+		if err != nil {
 			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return errSetupEnded
 		}
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET must_enrol = 0 WHERE account_id = ?`, a.ID); err != nil {
 			return err
@@ -659,6 +667,10 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.second_factor_enabled", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"method": auth.MethodTOTP}})
 	})
+	if errors.Is(err, errSetupEnded) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.totp_not_started", "totp_not_started")
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "enable", err)
 		return
@@ -834,6 +846,17 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, out)
 }
 
+// mayUseAddress refuses another console address than the one in use unless an
+// owner asks: every link of a sign-in mail follows it.
+func (h *handlers) mayUseAddress(w http.ResponseWriter, r *http.Request, address string) bool {
+	set, err := h.a.Settings(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "settings", err)
+		return false
+	}
+	return address == set.PublicURL || signinsettings.OwnerOnly(w, r)
+}
+
 // saveSettings saves the settings that are sent. An allow list that does
 // not hold the request's own address is refused, so nobody locks
 // themselves out by accident.
@@ -867,6 +890,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		u, err := config.ParsePublicURL(*in.PublicURL)
 		if err != nil {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.public_url_invalid", "public_url_invalid")
+			return
+		}
+		if !h.mayUseAddress(w, r, u) {
 			return
 		}
 		values[authn.KeyPublicURL] = u

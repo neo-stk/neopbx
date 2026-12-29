@@ -19,9 +19,15 @@ import (
 // CodeFailures wrong codes within CodeLockout end the account's authenticator
 // codes until CodeLockout after the last of them. Its passkeys and recovery
 // codes still work. Only a right code starts the count again.
+//
+// CodeFailuresLong within CodeWindow do the same, so slow guesses add up too.
+// The person's own right codes in between don't start that count again; a new
+// password or a new authenticator app does.
 const (
-	CodeFailures = 20
-	CodeLockout  = time.Hour
+	CodeFailures     = 20
+	CodeLockout      = time.Hour
+	CodeFailuresLong = 60
+	CodeWindow       = 7 * 24 * time.Hour
 )
 
 // What a row of sign_in_attempts says besides a failed (0) and a successful
@@ -31,6 +37,8 @@ const (
 	attemptRightCode = 3
 	// attemptWrongSetup is a wrong code of an authenticator app being set up
 	attemptWrongSetup = 4
+	// attemptNewApp is a new authenticator app that was turned on
+	attemptNewApp = 5
 )
 
 // codeTimeout ends a check of a code that the database holds up: one runs at
@@ -73,14 +81,15 @@ func (s *Service) CheckCode(ctx context.Context, a Account, code, ip string) err
 // countCode checks a code under the count of the account's wrong ones. The
 // attempt is written as a wrong one before the check, so a code that cannot be
 // counted is not checked. until is set with the wrong code that locks the
-// authenticator codes: how long they are refused.
+// authenticator codes, unless it only makes such a lock longer: how long they
+// are refused.
 func (s *Service) countCode(ctx context.Context, a Account, code string) (until time.Time, err error) {
 	ctx, cancel := context.WithTimeout(ctx, codeTimeout)
 	defer cancel()
 	s.codes.Lock()
 	defer s.codes.Unlock()
 	none := time.Time{}
-	locked, err := s.codesLockedUntil(ctx, a.Username)
+	locked, _, err := s.codesLockedUntil(ctx, a.Username)
 	if err != nil {
 		return none, err
 	}
@@ -116,7 +125,10 @@ func (s *Service) countCode(ctx context.Context, a Account, code string) (until 
 		return none, nil
 	}
 	// The row is there: the next code finds a lock this look cannot read
-	until, _ = s.codesLockedUntil(ctx, a.Username)
+	until, tell, _ := s.codesLockedUntil(ctx, a.Username)
+	if !tell {
+		until = none
+	}
 	return until, ErrCode
 }
 
@@ -133,8 +145,37 @@ func (s *Service) attempt(ctx context.Context, username string, what int) (int64
 }
 
 // codesLockedUntil is how long the account's authenticator codes are
-// refused, zero when they are not.
-func (s *Service) codesLockedUntil(ctx context.Context, username string) (time.Time, error) {
+// refused, zero when they are not. tell is false for a lock that its long
+// count goes on with, hour by hour: the first one was told of.
+func (s *Service) codesLockedUntil(ctx context.Context, username string) (until time.Time, tell bool, err error) {
+	if until, err = s.codesLockedShort(ctx, username); err != nil || !until.IsZero() {
+		return until, true, err
+	}
+	now := s.now()
+	from := now.Add(-CodeWindow)
+	var password httpx.Time
+	if err := s.db.QueryRow(ctx, `SELECT password_changed_at FROM accounts WHERE username = ?`, username).Scan(&password); err != nil {
+		return time.Time{}, false, err
+	}
+	if password.After(from) {
+		from = password.Time
+	}
+	var n int
+	var newest httpx.Time
+	if err := s.db.QueryRow(ctx, `SELECT COUNT(*), MAX(at) FROM sign_in_attempts WHERE username = ? AND ip = '' AND success = ? AND at >= ? AND at <= ?
+		AND id > (SELECT COALESCE(MAX(id), 0) FROM sign_in_attempts WHERE username = ? AND ip = '' AND success = ?)`,
+		username, attemptWrongCode, store.TimeValue(from), store.TimeValue(now), username, attemptNewApp).Scan(&n, &newest); err != nil {
+		return time.Time{}, false, err
+	}
+	until = newest.Add(CodeLockout)
+	if n < CodeFailuresLong || !until.After(now) {
+		return time.Time{}, false, nil
+	}
+	return until, n == CodeFailuresLong, nil
+}
+
+// codesLockedShort is the lock of CodeFailures wrong codes within CodeLockout.
+func (s *Service) codesLockedShort(ctx context.Context, username string) (time.Time, error) {
 	now := s.now()
 	rows, err := s.db.Query(ctx, `SELECT at FROM sign_in_attempts WHERE username = ? AND success = ? AND at > ? AND at <= ?
 		AND id > (SELECT COALESCE(MAX(id), 0) FROM sign_in_attempts WHERE username = ? AND success = ?)
@@ -200,6 +241,16 @@ func (s *Service) ForgetSetupCodes(ctx context.Context, q store.Querier, usernam
 	if _, err := q.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = ?`, username, attemptWrongSetup); err != nil || !confirmed {
 		return err
 	}
-	_, err := q.Exec(ctx, `INSERT INTO sign_in_attempts (username, ip, success, at) VALUES (?, '', ?, ?)`, username, attemptRightCode, store.TimeValue(s.now()))
-	return err
+	for _, what := range []int{attemptRightCode, attemptNewApp} {
+		if _, err := q.Exec(ctx, `INSERT INTO sign_in_attempts (username, ip, success, at) VALUES (?, '', ?, ?)`, username, what, store.TimeValue(s.now())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// codesCounted is the condition on sign_in_attempts of the rows the count over
+// CodeWindow still needs. They name no address.
+func (s *Service) codesCounted(context.Context) (string, []any, error) {
+	return `success IN (?, ?) AND at > ?`, []any{attemptWrongCode, attemptNewApp, store.TimeValue(s.now().Add(-CodeWindow))}, nil
 }

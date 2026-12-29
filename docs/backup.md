@@ -85,8 +85,22 @@ The rules:
   PostgreSQL.
 - A server that has accounts gets a safety backup first. On PostgreSQL this requires `pg_dump`.
   The safety backup includes keys only if you supply a passphrase for the restore.
-- Every session ends. The accounts, passwords and second factors are the backup's; API tokens stay
-  as the backup has them.
+- Every session, app sign-in, open password link, app invitation and address change ends. The accounts,
+  roles, passwords and second factors are the backup's.
+- What ended on this server since the backup stays ended (`backup/ended.go`, `restore_ended.go`). A revoked API
+  token stays revoked. A disabled account stays disabled, a deleted one comes back disabled, and a removed
+  passkey stays removed; an administrator can enable the accounts again, and the directory's check enables those it had
+  disabled once their entry is back. Whoever asked for the restore and the
+  last owner who can sign in stay on. The server reads this from its own database right before the swap.
+  After a second restore before the server has started again it still goes by the database from before the first one.
+- The entry `backup.restored` in the audit log names these accounts and counts the API tokens
+  and passkeys (`stays_ended`). `earlier_state` in it says whether the backup was an earlier state of
+  that database: the newest audit entry of the backup is in its audit log. When it is false, as on a new or another
+  server, with a backup older than the audit log or with the safety backup of a restore, only tokens and accounts
+  disabled after the backup are carried over: look through the accounts. When the database could not be read, the
+  server's log says so too.
+- A disabled account's phones call emergency numbers only. When the desk of somebody who was deleted has a new
+  person since the backup, link their account to the extension again after the restore.
 - The ARI password is restored only into an install that has none: it binds the server to the
   Asterisk next to it.
 - The settings file is never swapped in, since it holds this machine's addresses and paths. It is

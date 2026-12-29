@@ -106,6 +106,12 @@ func (d directory) DeviceByResource(ctx context.Context, resource string) (engin
 			dev.ExtensionID = st.loggedIn
 		} else if ok && st.idleCalls == IdleEmergency {
 			dev.Only = KindCode
+		} else if ok {
+			// Its home extension's person has a disabled account: others log in
+			// at it all the same
+			if home, err := d.Directory.Extension(ctx, dev.ExtensionID); err == nil && home.EmergencyOnly {
+				dev.Only = KindCode
+			}
 		}
 	}
 	return dev, nil
@@ -247,7 +253,7 @@ func (a *loginApp) forExtension(c *engine.Call, number string) {
 	}
 	snap, _ := a.s.load(ctx)
 	u := snap.users[dest.Extension.ID]
-	if !u.allowed || u.pinHash == "" || (snap.multi && dest.Extension.DepartmentID != a.dept) {
+	if !u.allowed || u.pinHash == "" || dest.Extension.EmergencyOnly || (snap.multi && dest.Extension.DepartmentID != a.dept) {
 		a.end(c, OutcomeRefused, "phone.hotdesk_refused")
 		return
 	}

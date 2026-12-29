@@ -29,8 +29,8 @@ routes under `console/routes/{signin,shell,users,departments,roles,tokens,me}`.
 |---|---|---|---|
 | `owner` | system | 100 | Everything, fixed. Only the owner gives and takes system roles, after a step-up; an API token only while tokens may change sign-in settings ([identity.md](identity.md)). |
 | `system_admin` | system | 90 | Everything except recordings, reports and listening in. |
-| `manager` | department | 40 | Accounts, call handling, recordings, reports, listening in and provider search in the department. |
-| `group_admin` | department | 30 | Accounts, call handling configuration and provider search in the department. |
+| `manager` | department | 40 | Everything of a group admin, and recordings, reports, listening in and queue agents in the department. |
+| `group_admin` | department | 30 | Everything of a receptionist, and accounts, call handling configuration, numbers and routes, and the department's settings. |
 | `receptionist` | department | 20 | Presence, call control, status of others, office hours override and provider search. |
 | `user` | department | 10 | Presence, phonebook, chat, meetings. Their own calls, voicemail, fax boxes (reading and sending) and profile need no permission. |
 
@@ -44,8 +44,12 @@ role's rank, kind and ceiling, and exactly the permissions of its rows.
 
 Ranks decide who may manage whom:
 
-- An account may give a department role only below its own rank in that department (the owner
-  gives every role). Nobody changes their own membership.
+- An account may give a department role only below its own rank in that department, and only one that
+  holds nothing the account does not hold there itself (`access.Grants.CanAssign`); what `user` has by default
+  does not count. The default rights of
+  the department roles are nested, each with everything of the ones below it, so this shows with custom roles
+  and changed rights. The built-in system administrator gives every department role, a custom system role only what it holds, and the owner gives every role. Nobody
+  changes their own membership.
 - An account may change, disable, delete or sign in as another account only when it outranks that
   account in every department the account belongs to, or holds the permission from a system role
   and outranks the account's top rank (`access.Grants.CanManage`). Only the owner manages an owner.
@@ -339,7 +343,9 @@ authenticator app are refused for an hour from the last of them: 429 `second_fac
 recovery codes still work, open sessions stay, and nobody without the password can bring it about. The person,
 the owners and the system admins get a mail (`second_factor_locked`), and the audit log an
 `auth.sign_in_failed` with that reason. A right code, a recovery code too, starts the count again; a right
-password, a passkey or a password link does not. `neopbx-server reset-password` ends it at once. While an
+password, a passkey or a password link does not. 60 wrong codes within seven days do the same: the codes are
+refused for an hour after each further wrong one, and right codes in between do not start that count again, but a
+new password or a new authenticator app does. `neopbx-server reset-password` ends both at once. While an
 authenticator app is being set up, the 20th wrong code ends the setup (409 `totp_not_started`), and the next one
 has a new secret.
 
@@ -428,6 +434,10 @@ its account's. Such a link answers 404 `link_invalid` like any unknown, used or 
 the person asked for with "Forgot password" has no maker and is not affected.
 
 **Disable**: a disabled account cannot sign in, its sessions end at once and its tokens are refused.
+The phones of its extension stay registered and ring, but call emergency numbers only
+(`engine.Extension.EmergencyOnly`), and they hand no call on. It is logged out of shared phones, and its PINs
+for shared phones and voicemail open nothing. Its forwards go on; switch them or the extension off on the
+extension's page. All of it works again once the account is enabled.
 
 ## E-mail addresses
 

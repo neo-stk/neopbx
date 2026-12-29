@@ -37,8 +37,7 @@
   },
   {
    "roles": [
-    "user",
-    "group_admin"
+    "user"
    ],
    "status": 403,
    "headers": {
@@ -68,7 +67,8 @@
   },
   {
    "roles": [
-    "receptionist"
+    "receptionist",
+    "group_admin"
    ],
    "status": 404,
    "headers": {
