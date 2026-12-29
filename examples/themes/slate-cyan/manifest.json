@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "id": "org.neopbx.theme.slate-cyan",
+  "kind": "theme",
+  "name": "Slate Cyan",
+  "version": "1.0.0",
+  "description": "Dark slate navigation chrome paired with crisp cyan highlights and high-contrast light and dark workspaces.",
+  "author": "NeoPBX",
+  "license": "AGPL-3.0-or-later",
+  "products": ["any"],
+  "department_configurable": true,
+  "theme": {
+    "default_mode": "light",
+    "tokens": {
+      "light": {
+        "palette": {
+          "bgPrimary": "#ffffff",
+          "bgSecondary": "#f4f6f8",
+          "bgTertiary": "#e7ecf0",
+          "bgElevated": "#ffffff",
+          "textPrimary": "#171c20",
+          "textSecondary": "#4a555e",
+          "borderPrimary": "#6f7b85",
+          "borderSecondary": "#d8dfe5",
+          "accentBlue": "#006d9c",
+          "accentGreen": "#176b3a",
+          "accentRed": "#b42318",
+          "accentYellow": "#7c4d00",
+          "accentPurple": "#435664"
+        },
+        "radius": "5px",
+        "density": "default",
+        "series": ["#006d9c", "#b85c1b", "#147a74"],
+        "chrome": {
+          "rail_bg": "#232629",
+          "rail_text": "#e5eaee",
+          "rail_active_bg": "#0077a8",
+          "rail_active_text": "#ffffff",
+          "topbar_bg": "#232629",
+          "topbar_text": "#f0f4f7"
+        }
+      },
+      "dark": {
+        "palette": {
+          "bgPrimary": "#16191c",
+          "bgSecondary": "#1e2226",
+          "bgTertiary": "#282d32",
+          "bgElevated": "#22272b",
+          "textPrimary": "#e8edf1",
+          "textSecondary": "#9eabb5",
+          "borderPrimary": "#6c7882",
+          "borderSecondary": "#31373d",
+          "accentBlue": "#38bdf8",
+          "accentGreen": "#5cd18b",
+          "accentRed": "#ff8b7d",
+          "accentYellow": "#f0be59",
+          "accentPurple": "#a8bdc9"
+        },
+        "radius": "5px",
+        "density": "default",
+        "series": ["#38bdf8", "#e5894b", "#39bfb6"],
+        "chrome": {
+          "rail_bg": "#121518",
+          "rail_text": "#dce3e8",
+          "rail_active_bg": "#0077a8",
+          "rail_active_text": "#ffffff",
+          "topbar_bg": "#121518",
+          "topbar_text": "#e8edf1"
+        }
+      }
+    },
+    "caller": {
+      "light": {
+        "bg": "#ffffff",
+        "canvas": "#f4f6f8",
+        "raised": "#ffffff",
+        "fill": "#eef2f5",
+        "hover": "#e7ecf0",
+        "pressed": "#dbe2e8",
+        "ink": "#171c20",
+        "ink_2": "#4a555e",
+        "ink_3": "#5b6770",
+        "line": "#d8dfe5",
+        "line_strong": "#b7c2cb",
+        "tint": "#eaf4f9",
+        "lime": "#006d9c",
+        "lime_hover": "#005a82",
+        "on_lime": "#ffffff",
+        "lime_ink": "#006d9c",
+        "red": "#b42318",
+        "red_hover": "#961d14",
+        "on_red": "#ffffff",
+        "red_ink": "#b42318",
+        "amber": "#875300",
+        "focus": "#006d9c",
+        "radius_s": "5px",
+        "radius_m": "8px",
+        "radius_l": "12px"
+      },
+      "dark": {
+        "bg": "#16191c",
+        "canvas": "#111316",
+        "raised": "#1e2226",
+        "fill": "#22272b",
+        "hover": "#282d32",
+        "pressed": "#31373d",
+        "ink": "#e8edf1",
+        "ink_2": "#9eabb5",
+        "ink_3": "#8896a1",
+        "line": "#2d3339",
+        "line_strong": "#434c54",
+        "tint": "#122633",
+        "lime": "#38bdf8",
+        "lime_hover": "#62ccf9",
+        "on_lime": "#0b1921",
+        "lime_ink": "#38bdf8",
+        "red": "#c8372c",
+        "red_hover": "#b22f25",
+        "on_red": "#ffffff",
+        "red_ink": "#ff8b7d",
+        "amber": "#f0be59",
+        "focus": "#38bdf8",
+        "radius_s": "5px",
+        "radius_m": "8px",
+        "radius_l": "12px"
+      }
+    },
+    "assets": {
+      "logo": "assets/logo-light.svg",
+      "logo_dark": "assets/logo-dark.svg",
+      "favicon": "assets/favicon.svg"
+    },
+    "custom_css": "styles/theme.css"
+  }
+}
