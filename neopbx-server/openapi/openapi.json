@@ -9185,7 +9185,7 @@
           "me"
         ],
         "summary": "List what happened with somebody",
-        "description": "What happened between the signed-in account and somebody else, newest first: its own calls, the voicemail messages and faxes of the boxes it reads itself, and the chat messages of the conversations it may read. Name the other side by numbers, by a colleague's extension, or both. It shows nothing the account's own lists leave out: a caller who hid their number is not among the calls of that number, and recorded is only true for a recording the account may hear. total counts every event; a page reaches at most 1000 deep in each kind. Needs no permission.",
+        "description": "What happened between the signed-in account and somebody else, newest first: its own calls, the voicemail messages and faxes of the boxes it reads itself, and the chat messages of the conversations it may read. Name the other side by numbers, by a colleague's extension, or both. It shows nothing the account's own lists leave out: a caller who hid their number is not among the calls of that number, and recorded is only true for a recording the account may hear. An extension the account does not see in its directory finds nothing. The list ends after 1000 events, and so does total. Needs no permission.",
         "security": [
           {
             "session": []

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // Said is one message between an account and somebody else, as the page of
@@ -25,12 +24,14 @@ type Said struct {
 // MessagesWith lists the messages between the viewer and somebody, the
 // newest first: the direct conversation with an account (0 for none) and
 // the SMS conversations with the addresses. Only conversations the viewer
-// may read count, as in the list of conversations.
-func MessagesWith(ctx context.Context, q store.Querier, v Viewer, account int64, addresses []string, limit int) ([]Said, int, error) {
+// may read count, as in the list of conversations and the search: a chat a
+// queue rings is not there for an agent on a call.
+func (s *Service) MessagesWith(ctx context.Context, v Viewer, account int64, addresses []string, limit int) ([]Said, int, error) {
 	if account == 0 && len(addresses) == 0 {
 		return nil, 0, nil
 	}
-	cond, args := visibleSQL(v)
+	q := s.o.DB
+	cond, args := visibleSQL(s.withBusy(ctx, v))
 	who := "1=0"
 	if account != 0 {
 		who = "(c.kind = 'direct' AND c.direct_key = ?)"
@@ -58,18 +59,18 @@ func MessagesWith(ctx context.Context, q store.Querier, v Viewer, account int64,
 	defer rows.Close()
 	var out []Said
 	for rows.Next() {
-		var s Said
+		var m Said
 		var id, conversation int64
 		var kind, direction string
 		var author sql.NullInt64
 		var at httpx.Time
-		if err := rows.Scan(&id, &conversation, &kind, &author, &direction, &at, &s.Body); err != nil {
+		if err := rows.Scan(&id, &conversation, &kind, &author, &direction, &at, &m.Body); err != nil {
 			return nil, 0, err
 		}
-		s.ID, s.ConversationID, s.At = idText(id), idText(conversation), at.Time
+		m.ID, m.ConversationID, m.At = idText(id), idText(conversation), at.Time
 		// To a contact whoever of the team answers writes for the account's side
-		s.Mine = direction == "out" || (direction == "" && author.Valid && author.Int64 == v.AccountID)
-		out = append(out, s)
+		m.Mine = direction == "out" || (direction == "" && author.Valid && author.Int64 == v.AccountID)
+		out = append(out, m)
 	}
 	return out, total, rows.Err()
 }

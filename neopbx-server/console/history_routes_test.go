@@ -20,14 +20,16 @@ func TestTheHistoryWithSomebodyHoldsOnlyOnesOwn(t *testing.T) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
-		person := func(user, number string) (account, ext string, c *client) {
-			account = s.addUser(owner, user, main, "user")
+		sales := owner.do("POST", "/api/departments", map[string]any{"name": "Sales"}).want(t, 201, "department").data()["id"].(string)
+		person := func(user, number, dept string) (account, ext string, c *client) {
+			account = s.addUser(owner, user, dept, "user")
 			ext = owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": user, "account_id": account,
-				"department_id": main}).want(t, 201, "extension "+user).data()["id"].(string)
+				"department_id": dept}).want(t, 201, "extension "+user).data()["id"].(string)
 			return account, ext, s.login(user, user+"-password", "192.0.2.1")
 		}
-		_, anaExt, ana := person("ana", "201")
-		beaAccount, beaExt, bea := person("bea", "202")
+		_, anaExt, ana := person("ana", "201", main)
+		beaAccount, beaExt, bea := person("bea", "202", main)
+		_, caiExt, _ := person("cai", "203", sales)
 		const kohl = "+493023125418"
 		now := time.Now().UTC().Truncate(time.Second)
 		at := func(minutes int) any { return store.TimeValue(now.Add(-time.Duration(minutes) * time.Minute)) }
@@ -59,6 +61,7 @@ func TestTheHistoryWithSomebodyHoldsOnlyOnesOwn(t *testing.T) {
 		call("from-ana", "201", anaExt, kohl, "", false, true, 50)
 		call("hidden", kohl, "", "201", anaExt, true, true, 20)
 		call("to-bea", kohl, "", "202", beaExt, false, true, 30)
+		call("other-company", "203", caiExt, "201", anaExt, false, true, 45)
 		call("inside", "202", beaExt, "201", anaExt, false, true, 40)
 		box := func(account string) (id int64) {
 			t.Helper()
@@ -109,6 +112,8 @@ func TestTheHistoryWithSomebodyHoldsOnlyOnesOwn(t *testing.T) {
 		check("bea with the family", list(bea, "number=%2B493023125418"), "voicemail  in false", "call to-bea in false")
 		check("ana with bea", list(ana, "extension_id="+beaExt), "message  in false", "call inside in false")
 		check("bea with ana", list(bea, "extension_id="+anaExt), "message  out false", "call inside out false")
+		// A colleague ana does not see in the directory is nobody, for every kind
+		check("ana with cai", list(ana, "extension_id="+caiExt))
 		for _, bad := range []string{"", "number=", "extension_id=x", "number=1,2,3,4,5,6,7,8,9,10,11"} {
 			ana.do("GET", "/api/me/history?"+bad, nil).want(t, 400, "refused: "+bad)
 		}

@@ -311,6 +311,15 @@ func TestABusyAgentOpensARingAllChatByItsID(t *testing.T) {
 		if _, n := must2s(t, w.s, bv, "Hello"); n != 0 {
 			t.Errorf("ben on a call finds %d messages of it", n)
 		}
+		from := []string{"+493023125901"}
+		if _, n, err := w.s.MessagesWith(w.ctx, bv, 0, from, 10); err != nil || n != 0 {
+			t.Errorf("ben on a call sees %d messages with the caller: %v", n, err)
+		}
+		w.agents.set(w.benExt, queues.ChatAgentState{})
+		if _, n, err := w.s.MessagesWith(w.ctx, bv, 0, from, 10); err != nil || n != 1 {
+			t.Errorf("ben free again sees %d messages with the caller: %v", n, err)
+		}
+		w.agents.set(w.benExt, queues.ChatAgentState{OnCall: true})
 		got, err := w.s.Get(w.ctx, bv, id)
 		if err != nil {
 			t.Fatalf("ben on a call opens the chat by its id: %v", err)

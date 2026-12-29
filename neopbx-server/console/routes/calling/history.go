@@ -52,6 +52,9 @@ const (
 //   - faxes of the boxes they read themselves;
 //   - chat messages of the conversations they may read, with a colleague
 //     only when they may see that colleague's department.
+//
+// A colleague outside the person's directory is nobody here: their
+// extension finds nothing of any kind.
 func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	if routeutil.RefuseTokenNotForSelf(w, r) {
 		return
@@ -62,6 +65,10 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	}
 	with, colleague, ok := h.historyWith(w, r)
 	if !ok {
+		return
+	}
+	if with.None() {
+		kit.OK(w, r, page([]historyEvent{}, 0, limit, offset))
 		return
 	}
 	// Every kind is read as deep as the page reaches, then they are sorted into one list
@@ -82,11 +89,13 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 		return cmp.Or(b.At.Time.Compare(a.At.Time), cmp.Compare(a.Kind, b.Kind), cmp.Compare(b.ID, a.ID))
 	})
 	events = events[min(offset, len(events)):]
-	kit.OK(w, r, page(slices.Clip(append([]historyEvent{}, events[:min(limit, len(events))]...)), total, limit, offset))
+	// No page reaches past the depth, so the total ends there too
+	kit.OK(w, r, page(slices.Clip(append([]historyEvent{}, events[:min(limit, len(events))]...)), min(total, maxHistoryDepth), limit, offset))
 }
 
 // historyWith reads who the history is with. A colleague outside the
-// person's directory counts as nobody.
+// person's directory counts as nobody: with is empty then, when no number
+// is asked for.
 func (h *handlers) historyWith(w http.ResponseWriter, r *http.Request) (with calling.With, colleague calling.Extension, ok bool) {
 	ctx, q := r.Context(), r.URL.Query()
 	if s := q.Get("number"); s != "" {
@@ -124,17 +133,16 @@ func (h *handlers) historyWith(w http.ResponseWriter, r *http.Request) (with cal
 			routeutil.BadFilter(w, r, "extension_id")
 			return with, colleague, false
 		}
-		with.ExtensionID = id
 		x, found, err := h.visibleColleague(r, id)
 		if err != nil {
 			routeutil.Internal(w, r, "extension", err)
 			return with, colleague, false
 		}
 		if found {
-			colleague = x
+			with.ExtensionID, colleague = id, x
 		}
 	}
-	if with.None() {
+	if q.Get("number") == "" && q.Get("extension_id") == "" {
 		routeutil.BadFilter(w, r, "number")
 		return with, colleague, false
 	}
@@ -206,7 +214,7 @@ func (h *handlers) chatWith(r *http.Request, with calling.With, colleague callin
 	if account == v.AccountID {
 		account = 0
 	}
-	list, total, err := chat.MessagesWith(r.Context(), h.d.Store, v, account, with.Numbers, depth)
+	list, total, err := h.chats.MessagesWith(r.Context(), v, account, with.Numbers, depth)
 	out := make([]historyEvent, 0, len(list))
 	for _, m := range list {
 		direction := "in"
