@@ -77,7 +77,7 @@ The server mails its admins about events of the event log. Each topic is a set o
 | `backup_failed` | `backup.failed` | no: the backup part mails failures itself |
 | `attack` | `security.address_blocked` | no: the attack protection mails its own notice |
 | `updates` | `update.available`, `update.rolled_back`, `update.failed` | yes |
-| `failover` | `failover.sync_failed`, `failover.active_down`, `failover.took_over` | yes |
+| `failover` | `failover.sync_failed`, `failover.active_down`, `failover.took_over`, `failover.takeover_failed` | yes |
 | `accounts` | `accounts.directory_disabled`, `accounts.directory_check_held`, `accounts.directory_unchecked`, `accounts.linked_phones_kept` | yes |
 
 The settings (`GET` and `PUT /api/settings/alerts`, server_config `alerts.settings`): which

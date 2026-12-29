@@ -240,6 +240,7 @@ func TestAPITokenCreateRefusesWhatItMayNotMake(t *testing.T) {
 		{"no file", []string{"olivia", "--name", "x", "--permission", "trunk.view", "--expires-in", "1h"}, 2},
 		{"no name", []string{"olivia", "--permission", "trunk.view", "--expires-in", "1h", "--out", filepath.Join(dir, "c")}, 2},
 		{"too long", []string{"olivia", "--name", "x", "--permission", "trunk.view", "--expires-in", "400d", "--out", filepath.Join(dir, "d")}, 1},
+		{"so long that it wraps to minutes", []string{"olivia", "--name", "x", "--permission", "trunk.view", "--expires-in", "213504d", "--out", filepath.Join(dir, "f")}, 1},
 		{"no permission of that name", []string{"olivia", "--name", "x", "--permission", "everything", "--expires-in", "1h", "--out", filepath.Join(dir, "e")}, 1},
 		{"unknown account", []string{"nobody", "--name", "x", "--permission", "trunk.view", "--expires-in", "1h", "--out", filepath.Join(dir, "f")}, 1},
 		{"no folder", []string{"olivia", "--name", "x", "--permission", "trunk.view", "--expires-in", "1h", "--out", filepath.Join(dir, "missing", "g")}, 1},

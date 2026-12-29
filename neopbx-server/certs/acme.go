@@ -334,9 +334,17 @@ func retryBackoff(n int, _ *http.Request, res *http.Response) time.Duration {
 	return time.Duration(1<<(n-1)) * time.Second
 }
 
+// accountUnknown: the directory does not know the account, as after it was
+// set up again at the same address.
+func accountUnknown(err error) bool {
+	var ae *acme.Error
+	return errors.As(err, &ae) && strings.HasSuffix(strings.ToLower(ae.ProblemType), ":accountdoesnotexist")
+}
+
 // client is the ACME client with the account of this directory: the
-// stored one, or a new one it registers.
-func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) {
+// stored one, or a new one it registers. unknown is the account the
+// directory just said it does not know, "" for none.
+func (m *Manager) client(ctx context.Context, s Settings, unknown string) (*acme.Client, error) {
 	key, err := m.store.AccountKey()
 	if err != nil {
 		return nil, &OrderError{Code: ErrorStore, Detail: err.Error()}
@@ -351,16 +359,21 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 	if s.ACMEEmail != "" {
 		contact = []string{"mailto:" + s.ACMEEmail}
 	}
-	if acct.Directory == s.ACMEDirectory && acct.URL != "" {
+	if acct.Directory == s.ACMEDirectory && acct.URL != "" && acct.URL != unknown {
 		c.KID = acme.KeyID(acct.URL)
-		if acct.Email != s.ACMEEmail {
-			if _, err := c.UpdateReg(ctx, &acme.Account{Contact: contact}); err != nil {
-				return nil, err
-			}
+		if acct.Email == s.ACMEEmail {
+			return c, nil
+		}
+		_, err := c.UpdateReg(ctx, &acme.Account{Contact: contact})
+		if err == nil {
 			acct.Email = s.ACMEEmail
 			_ = m.store.saveJSON(SourceACME, accountFile, acct)
+			return c, nil
 		}
-		return c, nil
+		if !accountUnknown(err) {
+			return nil, err
+		}
+		c.KID = ""
 	}
 	a, err := c.Register(ctx, &acme.Account{Contact: contact}, acme.AcceptTOS)
 	if errors.Is(err, acme.ErrAccountAlreadyExists) {
@@ -380,11 +393,17 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 // authorization with HTTP-01 or TLS-ALPN-01, the finalization with a new
 // key, and the chain.
 func (m *Manager) obtain(ctx context.Context, s Settings, names []string) (*Bundle, error) {
-	c, err := m.client(ctx, s)
+	c, err := m.client(ctx, s, "")
 	if err != nil {
 		return nil, err
 	}
 	order, err := c.AuthorizeOrder(ctx, acme.DomainIDs(names...))
+	if accountUnknown(err) {
+		if c, err = m.client(ctx, s, string(c.KID)); err != nil {
+			return nil, err
+		}
+		order, err = c.AuthorizeOrder(ctx, acme.DomainIDs(names...))
+	}
 	if err != nil {
 		return nil, err
 	}

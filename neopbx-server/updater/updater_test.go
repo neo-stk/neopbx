@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -243,6 +244,9 @@ func TestInstallSwapsKeepsThePreviousBinaryAndAsksForARestart(t *testing.T) {
 	}
 	if st := s.Status(); st.State != updater.StateRestarting {
 		t.Errorf("state %s", st.State)
+	}
+	if _, err := os.Stat(filepath.Join(data, "updates", "1.2.0")); err == nil {
+		t.Error("the download stays in the data folder")
 	}
 }
 
@@ -661,5 +665,55 @@ func TestDockerServiceWithHostHelperWritesRequestsAndTracksProgress(t *testing.T
 	req, err = updater.ReadRequest(data)
 	if err != nil || req.Action != updater.ActionGoBack || req.Version != "0.9.0" || req.By != "ada" {
 		t.Fatalf("go_back request: %+v, %v", req, err)
+	}
+}
+
+// The time of the whole install ends while the new version starts: the old
+// binary goes back all the same.
+func TestAnInstallThatRunsOutOfTimePutsTheOldBinaryBack(t *testing.T) {
+	skipWithoutShell(t)
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	exe, data := installBinary(t, "1.0.0"), t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var ended []bool
+	res, err := updater.Apply{Source: src.Source(), DataDir: data, Binary: exe, Version: "1.0.0", Wait: time.Hour,
+		Restart: func(ctx context.Context) error {
+			cancel()
+			ended = append(ended, len(ended) > 0 && ctx.Err() != nil)
+			return nil
+		},
+		Running: func(context.Context) string { return "" },
+		GOOS:    runtime.GOOS, GOARCH: runtime.GOARCH}.Run(ctx, updater.ChannelStable, "")
+	body, _ := os.ReadFile(exe)
+	if err == nil || res.Outcome != updater.OutcomeRolledBack || !strings.Contains(string(body), "1.0.0") {
+		t.Fatalf("%+v, %v, binary %q", res, err, body)
+	}
+	if len(ended) != 2 || ended[1] {
+		t.Errorf("the restart of the old version: %v", ended)
+	}
+	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeRolledBack {
+		t.Errorf("the kept result is %+v", r)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// An answer that comes after the channel was changed is of the old one.
+func TestALateAnswerOfTheChannelBeforeIsDropped(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.2.0-rc.1", "", true, updatertest.Script("1.2.0-rc.1", "", 0))
+	source := src.Source()
+	var s *updater.Service
+	source.Client = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		s.SetChannel(updater.ChannelStable)
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	s = updater.New(updater.Options{Source: source, Kind: updater.KindBinary, DataDir: t.TempDir(), Version: "1.0.0", Channel: updater.ChannelPrerelease})
+	if st := s.Check(t.Context()); st.Available != nil {
+		t.Errorf("the stable channel offers %s", st.Available.Version)
 	}
 }

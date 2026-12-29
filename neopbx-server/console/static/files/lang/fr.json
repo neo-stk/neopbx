@@ -10887,6 +10887,7 @@
       "failover_active_back": "Le serveur actif à {url} répond de nouveau.",
       "failover_active_down": "Le serveur actif à {url} ne répond pas.",
       "failover_sync_failed": "Le serveur de secours n'a pas pu prendre la dernière sauvegarde ({error}).",
+      "failover_takeover_failed": "Le serveur de secours n'a pas pu prendre le relais du serveur actif ({error}).",
       "failover_took_over": "Ce serveur a pris le relais du serveur actif ({reason}).",
       "recording_message_lost": "Un message laissé par un appelant dans le flux {flow} n'a pas pu être conservé.",
       "recording_message_no_notice": "Un appelant n'a pas pu laisser de message dans le flux {flow}, car l'annonce d'enregistrement n'a pas été diffusée.",

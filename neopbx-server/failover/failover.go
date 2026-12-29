@@ -43,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 )
 
 // The roles of a server.
@@ -239,6 +240,8 @@ type Service struct {
 	// changed and changed back from one that stayed.
 	drops int
 	busy  bool
+	// takeOverError is what stopped the last automatic takeover, "" for none.
+	takeOverError string
 }
 
 // New makes the service and reads the state a run before kept.
@@ -652,7 +655,37 @@ func (s *Service) Probe(ctx context.Context) {
 		s.keep(ctx)
 	}
 	if now == ActiveDown && set.AutoTakeOver {
-		_ = s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem})
+		s.tookOver(ctx, s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem}))
+	} else if now == ActiveUp {
+		s.tookOver(ctx, nil)
+	}
+}
+
+// hookError is a hook script that failed, with what it printed.
+type hookError struct{ failed, output string }
+
+func (e *hookError) Error() string { return e.failed + ": " + e.output }
+
+// tookOver tells the admin that the automatic takeover did not work. Each
+// check tries it again, so the same error is told once. What a hook prints
+// does not count: it can hold a time or the id of a request.
+func (s *Service) tookOver(ctx context.Context, err error) {
+	if errors.Is(err, ErrBusy) || ctx.Err() != nil {
+		return
+	}
+	reason := ""
+	var hook *hookError
+	if errors.As(err, &hook) {
+		reason = hook.failed
+	} else if err != nil {
+		reason = err.Error()
+	}
+	s.mu.Lock()
+	told := s.takeOverError == reason
+	s.takeOverError = reason
+	s.mu.Unlock()
+	if reason != "" && !told {
+		s.event(ctx, eventlog.CodeFailoverTakeoverFailed, map[string]string{"error": cleantext.Cut(err.Error(), 500)})
 	}
 }
 
@@ -713,7 +746,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 		out, err := exec.CommandContext(hctx, set.Hook, "take-over", id).CombinedOutput()
 		cancel()
 		if err != nil {
-			return fmt.Errorf("the hook %s: %v: %s", set.Hook, err, strings.TrimSpace(string(out)))
+			return &hookError{failed: fmt.Sprintf("the hook %s: %v", set.Hook, err), output: strings.TrimSpace(string(out))}
 		}
 	}
 	pass, err := s.passphrase(ctx)

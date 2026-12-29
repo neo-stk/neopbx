@@ -3,6 +3,7 @@ package failover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -700,5 +701,42 @@ func TestATakeoverWithATargetThatDoesNotRead(t *testing.T) {
 	saved(time.Now().Add(-time.Hour))
 	if err := m.TakeOver(t.Context(), "manual", auditlog.Actor{}); err != nil || m.restarts.Load() != 1 {
 		t.Errorf("nothing was saved since: %v", err)
+	}
+}
+
+// An automatic takeover that fails says why, once for each reason: every
+// check tries it again, and the hook can print something else each time.
+func TestAnAutomaticTakeoverThatFailsSaysWhy(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	down := httptest.NewServer(http.NotFoundHandler())
+	defer down.Close()
+	hook := filepath.Join(t.TempDir(), "move-address.sh")
+	says := func(text string, status int) {
+		if err := os.WriteFile(hook, fmt.Appendf(nil, "#!/bin/sh\necho %s\nexit %d\n", text, status), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	says("the address did not move", 1)
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, down.URL, shared, &pass, &restarts, func(s *Settings) { s.Hook, s.FailuresToTakeOver = hook, 2 })
+	a.backupTo(shared, passphrase)
+	if err := svc.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 4 {
+		svc.Probe(ctx)
+		says(fmt.Sprintf("no answer after %d ms", 130000+i), 1)
+	}
+	says("the provider refused", 2)
+	svc.Probe(ctx)
+	if got := strings.Join(codes(t, b.db), ","); got != "failover.active_down,failover.takeover_failed,failover.takeover_failed" || restarts.Load() != 0 {
+		t.Fatalf("events %s, %d restarts", got, restarts.Load())
+	}
+	list, _, err := eventlog.List(ctx, b.db, eventlog.Filter{Source: eventlog.SourceFailover}, 1, 0)
+	if err != nil || !strings.Contains(list[0].Details["error"], "the provider refused") {
+		t.Errorf("the event says %v, %v", list, err)
 	}
 }

@@ -563,7 +563,9 @@ func restoreStatus(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: how the latest restore ended cannot be read: %v\n", err)
 		return exitFailed
 	}
-	if p != nil && a == nil {
+	// The attempt is of a restore before: a plan that was tried is not
+	// "prepared" any more
+	if p != nil && (a == nil || p.State == "prepared") {
 		fmt.Fprintf(stdout, "The backup %s is prepared and is swapped in at the server's next start.\n", p.Backup.ID)
 		return exitOK
 	}

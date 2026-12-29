@@ -17,7 +17,6 @@ package target
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/netip"
@@ -27,6 +26,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // The kinds of target.
@@ -132,7 +133,7 @@ var (
 // It does not connect. ownBackupDir is the server's backup folder, which a
 // folder target must not be.
 func (s *Settings) Check(ownBackupDir string) error {
-	if _, err := parseNetworks(s.AllowedNetworks); err != nil {
+	if _, err := ssrfguard.ParseNetworks(s.AllowedNetworks); err != nil {
 		return bad("allowed_networks", err.Error())
 	}
 	switch s.Kind {
@@ -140,7 +141,7 @@ func (s *Settings) Check(ownBackupDir string) error {
 		if !strings.HasPrefix(s.Path, "/") || strings.Contains(s.Path, "\x00") {
 			return bad("path", "an absolute path is needed")
 		}
-		if cleanPath(s.Path) == cleanPath(ownBackupDir) {
+		if path.Clean(s.Path) == path.Clean(ownBackupDir) {
 			return bad("path", "the server's own backup folder")
 		}
 	case KindSFTP:
@@ -201,28 +202,6 @@ func (s *Settings) Check(ownBackupDir string) error {
 		return bad("kind", "folder, sftp or s3")
 	}
 	return nil
-}
-
-func cleanPath(p string) string { return strings.TrimRight(p, "/") }
-
-func parseNetworks(list []string) ([]netip.Prefix, error) {
-	out := make([]netip.Prefix, 0, len(list))
-	for _, raw := range list {
-		s := strings.TrimSpace(raw)
-		if s == "" {
-			continue
-		}
-		if p, err := netip.ParsePrefix(s); err == nil {
-			out = append(out, p.Masked())
-			continue
-		}
-		a, err := netip.ParseAddr(s)
-		if err != nil {
-			return nil, fmt.Errorf("%q is no address or network", s)
-		}
-		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
-	}
-	return out, nil
 }
 
 // ErrHostKey is the error of an SFTP server whose host key is not the

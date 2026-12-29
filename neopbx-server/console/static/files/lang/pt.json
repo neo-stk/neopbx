@@ -10887,6 +10887,7 @@
       "failover_active_back": "O servidor ativo em {url} voltou a responder.",
       "failover_active_down": "O servidor ativo em {url} não responde.",
       "failover_sync_failed": "O servidor de reserva não conseguiu obter a cópia mais recente ({error}).",
+      "failover_takeover_failed": "O servidor de reserva não conseguiu assumir o lugar do servidor ativo ({error}).",
       "failover_took_over": "Este servidor assumiu o lugar do servidor ativo ({reason}).",
       "recording_message_lost": "Não foi possível guardar uma mensagem que um chamador deixou no fluxo {flow}.",
       "recording_message_no_notice": "Um chamador não conseguiu deixar mensagem no fluxo {flow} porque o aviso de gravação não foi reproduzido.",

@@ -415,9 +415,10 @@ NEOPBX_RTP_PORT_END=10999
 
 # Meetings with video in the browser (docs/meetings.md): on runs LiveKit,
 # which an update fetches and checks. Open its UDP media range and its TCP
-# port in the firewall. Dial-in by phone and recordings need the Docker
-# install for now.
+# port in the firewall. Dial-in by phone runs LiveKit SIP and Valkey too.
+# Recordings need the Docker install for now.
 # NEOPBX_MEETINGS=off
+# NEOPBX_MEETINGS_DIAL_IN=off
 # NEOPBX_MEETINGS_RTC_PORT_START=50000
 # NEOPBX_MEETINGS_RTC_PORT_END=50999
 # NEOPBX_MEETINGS_RTC_TCP_PORT=7881
@@ -1402,8 +1403,8 @@ renew_keeper() {
 # ---- Meetings: LiveKit (#506) ----
 # With NEOPBX_MEETINGS on, the native install runs LiveKit, the meetings'
 # SFU, from its release binary, pinned here by version and SHA-256. Dial-in
-# by phone (LiveKit SIP) and recordings (Egress) need the Docker install
-# for now (#2257). The unit runs as a user systemd makes for each start
+# by phone has units of its own (below); recordings (Egress) need the Docker
+# install for now (#2257). The unit runs as a user systemd makes for each start
 # (DynamicUser), which cannot read the server's data or settings. Before
 # each start a step of the unit that runs as root copies livekit.yaml,
 # which the server writes, into the unit's own runtime folder, which only
@@ -1473,8 +1474,8 @@ meetings_live() {
 	echo "$n"
 }
 
-# check_meetings, before anything changes: dial-in by phone and recordings
-# run in the Docker install only; the ICE TCP port is one LiveKit can bind
+# check_meetings, before anything changes: recordings run in the Docker
+# install only, and dial-in by phone needs its builds; the ICE TCP port is one LiveKit can bind
 # without a capability; and meetings turned off end live ones only with
 # --force, like a restart of LiveKit
 check_meetings() {
@@ -1504,7 +1505,9 @@ check_meetings() {
 		# Dial-in runs natively with LiveKit SIP's and Valkey's builds at hand
 		[ "$key" != NEOPBX_MEETINGS_DIAL_IN ] || ! bundled_ready || continue
 		if on_off "$key"; then
-			die "$key is on, and the native install runs meetings without dial-in by phone and recordings for now (#2257)." \
+			local what=recordings
+			[ "$key" != NEOPBX_MEETINGS_DIAL_IN ] || what="dial-in by phone on this machine"
+			die "$key is on, and the native install runs meetings without $what for now (#2257)." \
 				"Set it off in $ENV_FILE, or install NeoPBX with Docker for them: install.sh without --native (docs/meetings.md)."
 		fi
 	done
@@ -3161,6 +3164,7 @@ cmd_install() {
 	fi
 	say "  Settings: $ENV_FILE"
 	say "  Manage:   sudo bash $OPT/neopbx.sh status | update | logs | stop | start"
+	https_on && return
 	say ""
 	say "The console speaks plain HTTP. Put a reverse proxy with HTTPS in front of it before"
 	say "people sign in from other machines; the web caller needs HTTPS (docs/install.md)."
@@ -3900,6 +3904,21 @@ came_late() {
 	[ "$SNAPSHOT_MADE" = false ] && [ "$(copy_info at)" = "$COPY_BEFORE" ] && [ "$(running_version)" = "$NEW_SERVER_VERSION" ]
 }
 
+# drop_older SHA256: the new server runs, so the binary from before the one
+# before goes. When --force put the same binary in again, which SHA256 names, it
+# stays the way back; without one there is none.
+drop_older() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	if [ "$1" != "$(sha256 "$bin")" ]; then
+		rm -f "$bin.older"
+	elif [ -f "$bin.older" ]; then
+		mv -f "$bin.older" "$bin.prev"
+	else
+		rm -f "$bin.prev"
+	fi
+}
+
 # update_server: the new binary, and back to the old one when it does not
 # come up
 update_server() {
@@ -3964,12 +3983,16 @@ update_server() {
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
-		rm -f "$bin.older"
+		drop_older "$have"
+		if [ "$have" = "$(sha256 "$bin")" ]; then
+			ok "The server runs $NEW_SERVER_VERSION again, with the same binary"
+			return
+		fi
 		ok "The server runs $NEW_SERVER_VERSION; the binary before is $OPT/bin/neopbx-server.prev"
 		return
 	fi
 	if came_late; then
-		rm -f "$bin.older"
+		drop_older "$have"
 		warn "The server $NEW_SERVER_VERSION came up only now. It stays: it has changed the database, and there is no copy to go back to."
 		return
 	fi

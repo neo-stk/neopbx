@@ -24,6 +24,17 @@ if [[ $got != "$want" ]]; then
     exit 1
 fi
 
+# The server opens ports below 1024, those for phones too, only with the
+# capability for it
+low_ports() {
+    helm template neopbx "$chart" --show-only templates/statefulset.yaml --set console.https=false "$@" |
+        grep -c -- '- NET_BIND_SERVICE' || true
+}
+if [[ "$(low_ports) $(low_ports --set provisioning.httpPort=80) $(low_ports --set provisioning.port=443)" != "0 1 1" ]]; then
+    echo "The server does not get NET_BIND_SERVICE exactly when a port below 1024 is set." >&2
+    exit 1
+fi
+
 # The RTP range leaves out 10080, which browsers never send to (#1201): the
 # old default moves above it, any other range that holds it is refused at
 # an install

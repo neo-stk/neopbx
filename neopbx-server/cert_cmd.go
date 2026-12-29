@@ -95,7 +95,7 @@ func certStatus(args []string, stdout, stderr io.Writer) int {
 			if cfg.CertFile == "" {
 				continue
 			}
-			b, err = certs.Parse(readOrNil(cfg.CertFile), readOrNil(cfg.CertKeyFile))
+			b, err = certs.ReadFiles(cfg.CertFile, cfg.CertKeyFile)
 		} else {
 			b, err = st.Load(src)
 		}
@@ -120,11 +120,6 @@ func orNone(s string) string {
 		return "(none)"
 	}
 	return s
-}
-
-func readOrNil(path string) []byte {
-	b, _ := os.ReadFile(path)
-	return b
 }
 
 // certFiles is "cert check" (read and check the files, change nothing)

@@ -126,7 +126,8 @@
         "codes": [
          "failover.sync_failed",
          "failover.active_down",
-         "failover.took_over"
+         "failover.took_over",
+         "failover.takeover_failed"
         ],
         "key": "failover",
         "on": false

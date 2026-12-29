@@ -423,6 +423,7 @@ func runAPI(_ *Table, args []string, env *Env) int {
 	if err != nil {
 		return reportConnError(env, err)
 	}
+	req.save = o.output
 	res, err := c.do(context.Background(), req)
 	if err != nil {
 		return reportConnError(env, err)

@@ -10889,6 +10889,7 @@
       "failover_active_back": "Aktywny serwer pod {url} znów odpowiada.",
       "failover_active_down": "Aktywny serwer pod {url} nie odpowiada.",
       "failover_sync_failed": "Serwer zapasowy nie mógł pobrać najnowszej kopii ({error}).",
+      "failover_takeover_failed": "Serwer zapasowy nie mógł przejąć zadań aktywnego serwera ({error}).",
       "failover_took_over": "Ten serwer przejął zadania aktywnego serwera ({reason}).",
       "recording_message_lost": "Nie udało się zachować wiadomości, którą dzwoniący zostawił w przepływie {flow}.",
       "recording_message_no_notice": "Dzwoniący nie mógł zostawić wiadomości w przepływie {flow}, bo komunikat o nagrywaniu nie został odtworzony.",

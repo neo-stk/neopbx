@@ -10887,6 +10887,7 @@
       "failover_active_back": "El servidor activo en {url} vuelve a responder.",
       "failover_active_down": "El servidor activo en {url} no responde.",
       "failover_sync_failed": "El servidor de reserva no pudo tomar la copia más reciente ({error}).",
+      "failover_takeover_failed": "El servidor de reserva no pudo tomar el control del servidor activo ({error}).",
       "failover_took_over": "Este servidor tomó el control del servidor activo ({reason}).",
       "recording_message_lost": "No se pudo guardar un mensaje que un llamante dejó en el flujo {flow}.",
       "recording_message_no_notice": "Un llamante no pudo dejar un mensaje en el flujo {flow} porque no se reprodujo el aviso de grabación.",

@@ -10887,6 +10887,7 @@
       "failover_active_back": "{url}의 활성 서버가 다시 응답합니다.",
       "failover_active_down": "{url}의 활성 서버가 응답하지 않습니다.",
       "failover_sync_failed": "대기 서버가 최신 백업을 가져오지 못했습니다({error}).",
+      "failover_takeover_failed": "대기 서버가 활성 서버를 인계하지 못했습니다({error}).",
       "failover_took_over": "이 서버가 활성 서버를 인계했습니다({reason}).",
       "recording_message_lost": "발신자가 플로 {flow}에 남긴 메시지를 보관할 수 없었습니다.",
       "recording_message_no_notice": "녹음 안내가 재생되지 않아 발신자가 플로 {flow}에 메시지를 남기지 못했습니다.",

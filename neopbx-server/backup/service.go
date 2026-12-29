@@ -555,8 +555,10 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
 	op.BackupID, op.Unsigned = info.Manifest.ID, !signed
 	snapshot := *op
+	s.mu.Unlock()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()

@@ -405,7 +405,9 @@ func (m *Manager) reloadStored(src Source) {
 	dir := m.store.sourceDir(src)
 	st, ok := stampOf(filepath.Join(dir, CertFile), filepath.Join(dir, KeyFile))
 	m.mu.Lock()
-	same := m.stamps[src] == st
+	// One that did not read is tried again: who may read it is not in its
+	// times and sizes
+	same := m.stamps[src] == st && m.loadErr[src] == nil
 	m.mu.Unlock()
 	if same {
 		return
@@ -422,7 +424,7 @@ func (m *Manager) reloadStored(src Source) {
 }
 
 // reloadFiles reads the files of SourceFiles again when their names, times
-// or sizes changed.
+// or sizes changed, or they did not read.
 func (m *Manager) reloadFiles(s Settings) {
 	if s.CertFile == "" || s.KeyFile == "" {
 		m.mu.Lock()
@@ -433,19 +435,21 @@ func (m *Manager) reloadFiles(s Settings) {
 	}
 	st, _ := stampOf(s.CertFile, s.KeyFile)
 	m.mu.Lock()
-	same := m.stamps[SourceFiles] == st && (m.bundles[SourceFiles] != nil || m.loadErr[SourceFiles] != nil)
+	same := m.stamps[SourceFiles] == st && m.bundles[SourceFiles] != nil
 	m.mu.Unlock()
 	if same {
 		return
 	}
-	b, err := readFiles(s.CertFile, s.KeyFile)
+	b, err := ReadFiles(s.CertFile, s.KeyFile)
 	m.mu.Lock()
 	m.stamps[SourceFiles] = st
 	m.setBundle(SourceFiles, b, err)
 	m.mu.Unlock()
 }
 
-func readFiles(certFile, keyFile string) (*Bundle, error) {
+// ReadFiles reads a certificate and its key from two files. The error of one
+// that does not open names the file and the reason.
+func ReadFiles(certFile, keyFile string) (*Bundle, error) {
 	c, err := os.ReadFile(certFile)
 	if err != nil {
 		return nil, &Problem{Code: ProblemUnreadable, Detail: fmt.Sprintf("%s: %v", certFile, errors.Unwrap(err))}
@@ -775,7 +779,7 @@ func (m *Manager) CheckSource(src Source, s Settings) error {
 		if s.CertFile == "" || s.KeyFile == "" {
 			return &Problem{Code: ProblemNoCertificate, Detail: "no certificate file and key file are set"}
 		}
-		b, err := readFiles(s.CertFile, s.KeyFile)
+		b, err := ReadFiles(s.CertFile, s.KeyFile)
 		if err != nil {
 			return err
 		}

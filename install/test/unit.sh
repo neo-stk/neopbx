@@ -188,6 +188,43 @@ check "a rightly signed release of another version under the asked one's name is
 	"$? $(grep -q 'The files at v9.9.9 are those of another release. Nothing was changed.' <<<"$out" && echo yes || echo no)"
 out=$( (fetch_release 9.9.8 "$got") 2>&1)
 check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
+# update --release: the release's manager runs, its status is the update's, and
+# its folder goes, also when the release is refused. Its folder stays as long as
+# it runs, also when the script that started it is told to end.
+cat >"$rel/neopbx-docker.sh" <<EOF
+VERSION="9.9.9"
+kill -TERM "\$PPID"
+sleep 0.3
+[ -e "\$0" ] || echo "without its folder"
+echo "manager \$*"
+exit 7
+EOF
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign "$work/k.pem"
+mkdir -p "$work/tmp"
+release_to() { (export TMPDIR=$work/tmp; RELEASE=$1; ARGS=(update --release "$1" --yes); update_to_release) >"$work/ran" 2>/dev/null; }
+release_to 9.9.9
+check "an update to a release runs its manager and leaves no folder" "7 manager update --yes --pull --dir $DIR 0" \
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+release_to 9.9.8
+check "a refused release leaves no folder either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
+# install.sh --release the same
+installer_to() {
+	(
+		export TMPDIR=$work/tmp
+		key=$RELEASE_KEY
+		# shellcheck source=install/install.sh
+		. "$install/install.sh"
+		RELEASE_KEY=$key RELEASE=$1
+		install_release
+		run_manager "$SCRIPT_DIR/neopbx-docker.sh" update "${PASS[@]}"
+	) >"$work/ran" 2>/dev/null
+}
+installer_to 9.9.9
+check "install.sh --release runs the release's manager and leaves no folder" "7 manager update --pull 0" \
+	"$? $(sed -n '/^without/p; /^manager/p' "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+installer_to 9.9.8
+check "install.sh leaves no folder of a refused release either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
 unset -f curl
 RELEASE_KEY=$real_key
 for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 yes" \
@@ -526,6 +563,24 @@ half() {
 	) 2>&1
 }
 check "a failed install says how to start again" yes "$(grep -q 'uninstall --yes' <<<"$(half images)" && echo yes || echo no)"
+# Without compose.yml an uninstall names the containers itself: all of them
+out=$( (
+	need_root() { :; }
+	need_docker() { :; }
+	realnet_timer_off() { :; }
+	remove_docker_updater() { :; }
+	# shellcheck disable=SC2329 # cmd_uninstall runs it
+	docker() { [ "$1 $2" != "rm -f" ] || echo "$*" >>"$work/rm"; [ "$1" != inspect ] || echo sha256:1; }
+	# shellcheck disable=SC2030,SC2034 # neopbx-docker.sh's, for this one run
+	DIR=$work/gone ASSUME_YES=true PURGE=false
+	mkdir -p "$DIR"
+	cmd_uninstall
+) 2>&1)
+missed=""
+while read -r c; do
+	grep -qE -- " $c( |\$)" "$work/rm" || missed="$missed $c"
+done < <(sed -n 's/^    container_name: //p' "$install/compose.yml")
+check "an uninstall without compose.yml removes every container" "" "$missed"
 check "a refused port check leaves nothing to clean up" no "$(grep -q 'uninstall --yes' <<<"$(half ports)" && echo yes || echo no)"
 
 # --- The data folders, as root ---
@@ -581,6 +636,7 @@ check "a target goes with stop, start and logs only" "ERROR: \"server\" goes wit
 check "--images-from and --pull together are refused" "ERROR: Use --images-from or --pull, not both." "$(COMMAND="" IMAGES_FROM="" PULL=false args install --pull --images-from /x)"
 check "an owner name the server refuses is refused" "ERROR: --owner takes 1 to 64 lower-case letters, digits, dots, dashes, underscores and @, starting with a letter or digit." \
 	"$(COMMAND="" OWNER=owner args install --owner 'x","role":"y')"
+# shellcheck disable=SC2031 # DIR is this run's own
 check "a relative install folder becomes absolute" "$PWD/rel/opt" "$( (COMMAND="" && parse_args status --dir rel/opt/ && echo "$DIR") 2>&1)"
 check "an unknown option is refused" "ERROR: Unknown argument: --nope" "$(COMMAND="" args install --nope | head -n 1)"
 check "restore takes the file after it" "/tmp/b.tar|/tmp/p" "$( (COMMAND="" RESTORE_FILE="" PASSPHRASE_FILE="" && parse_args restore /tmp/b.tar --passphrase-file /tmp/p --yes && echo "$RESTORE_FILE|$PASSPHRASE_FILE") 2>&1)"
