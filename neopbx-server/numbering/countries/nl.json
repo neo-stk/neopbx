@@ -29,7 +29,7 @@
     {"number": "08000432", "note": "De Kindertelefoon, children and young people (Rijksoverheid)"},
     {"number": "08000188", "note": "Centrum Seksueel Geweld, sexual violence (its own page)"},
     {"number": "0880767000", "note": "De Luisterlijn, emotional support (its own page)"},
-    {"number": "09000101", "note": "Slachtofferhulp Nederland, victims of crime (its own page). A new server refuses 0900 numbers, this one too, until an admin allows it"}
+    {"number": "09000101", "note": "Slachtofferhulp Nederland, victims of crime (its own page)"}
   ],
   "short_numbers": [
     {"prefix": "144", "digits": 3, "note": "National number for animals in need (144)"},
@@ -46,7 +46,8 @@
     {"prefix": "+882", "note": "International networks"}
   ],
   "allowed_by_default": [
-    {"prefix": "+319008844", "note": "Police, no emergency (0900-8844)"}
+    {"prefix": "+319008844", "note": "Police, no emergency (0900-8844)"},
+    {"prefix": "+319000101", "note": "Slachtofferhulp Nederland, victims of crime (0900-0101)"}
   ],
   "classes": [
     {"prefix": "+31800", "class": "freephone", "note": "Freephone (0800)"},
