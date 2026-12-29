@@ -245,6 +245,9 @@ func TestInstallSwapsKeepsThePreviousBinaryAndAsksForARestart(t *testing.T) {
 	if st := s.Status(); st.State != updater.StateRestarting {
 		t.Errorf("state %s", st.State)
 	}
+	if _, err := os.Stat(filepath.Join(data, "updates", "1.2.0")); err == nil {
+		t.Error("the download stays in the data folder")
+	}
 }
 
 func TestInstallRefusesWithoutAKeyAndOnDocker(t *testing.T) {

@@ -396,7 +396,10 @@ func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release
 	if !p.Writable() {
 		return rel, ErrNotWritable
 	}
-	staged, err := s.o.Source.Download(ctx, rel, filepath.Join(UpdatesDir(s.o.DataDir), rel.Manifest.Version), s.o.GOOS, s.o.GOARCH)
+	stage := filepath.Join(UpdatesDir(s.o.DataDir), rel.Manifest.Version)
+	// Swap copies the binary
+	defer os.RemoveAll(stage)
+	staged, err := s.o.Source.Download(ctx, rel, stage, s.o.GOOS, s.o.GOARCH)
 	if err != nil {
 		return rel, err
 	}
