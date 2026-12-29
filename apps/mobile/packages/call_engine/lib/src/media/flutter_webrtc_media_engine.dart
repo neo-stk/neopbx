@@ -219,11 +219,14 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       return;
     }
     local._waiting.add(this);
-    await _setActive(await _findAudioSender(), false);
-    if (local.enabled) {
-      // Unmuted meanwhile
-      await _attachUnmuted(local);
+    final sender = await _findAudioSender();
+    if (_closed || !identical(_local, local)) {
+      return;
     }
+    await _setActive(sender, false);
+    // An unmute can empty the waiting set before a second mute. Wait again
+    // if the track is muted now.
+    await _attachUnmuted(local);
   }
 
   FlutterWebRtcLocalAudioTrack? _local;

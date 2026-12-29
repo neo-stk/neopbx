@@ -21,6 +21,7 @@ void main() {
   // Before the two sides agreed, WebRTC lists no encoding of the sender
   late bool agreed;
   late int refusedParameters;
+  Completer<void>? parametersGate;
   late String currentDirection;
   // The addresses found, and whether they come after the description is set
   late bool gathersLate;
@@ -96,6 +97,7 @@ void main() {
     senderActive = true;
     agreed = true;
     refusedParameters = 0;
+    parametersGate = null;
     currentDirection = 'sendrecv';
     gathersLate = false;
     candidates = <String>[];
@@ -178,6 +180,9 @@ void main() {
               }
               return null;
             case 'rtpSenderSetParameters':
+              if (parametersGate != null) {
+                await parametersGate!.future;
+              }
               if (refusedParameters > 0) {
                 refusedParameters--;
                 throw PlatformException(code: 'error', message: 'refused');
@@ -543,6 +548,25 @@ void main() {
       mic.enabled = true;
       await settle();
       expect(senderActive, isTrue, reason: 'unmuted, the other side hears it');
+    });
+
+    test('unmutes after a second mute while WebRTC switches the sender off', () async {
+      await pc.attachLocalTrack(mic);
+      mic.enabled = false;
+      parametersGate = Completer<void>();
+      final answer = pc.setRemoteAnswer(buildTestSdp());
+      await settle();
+      expect(calls.last.method, 'rtpSenderSetParameters');
+      mic.enabled = true;
+      await settle();
+      mic.enabled = false;
+      parametersGate!.complete();
+      await answer;
+      expect(senderActive, isFalse);
+
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
     });
 
     test('tries on when WebRTC refuses to switch it on', () async {
