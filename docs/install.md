@@ -770,7 +770,8 @@ also writes `messages.log` and `security.log` into `/var/log/asterisk`. logrotat
 weeks of them and tells Asterisk to reopen them; `maxsize 50M` rotates a file early, and
 `neopbx-asterisk-logrotate.timer` runs that rule every 15 minutes, with its own state file, so a
 flood is cut within a quarter of an hour and not only at the system's daily logrotate run. The run
-is skipped while there are no log files.
+is skipped while there are no log files. A minimal system has no logrotate: `install.sh --native`
+installs it after asking, and an update warns while the log files are on without it.
 
 ### The settings file
 

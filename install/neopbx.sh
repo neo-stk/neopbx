@@ -2529,6 +2529,9 @@ write_system_files() {
 	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
 		warn "The firewall helper needs nft: install nftables (apt-get install nftables). Until then Asterisk rejects blocked SIP addresses (docs/security.md)."
 	fi
+	if [ ! -x "$(at /usr/sbin/logrotate)" ] && on_off NEOPBX_ASTERISK_LOG_FILES; then
+		warn "NEOPBX_ASTERISK_LOG_FILES is on and logrotate is missing, so the files in $AST_LOG grow without end. Install it: apt-get install logrotate"
+	fi
 	# The server looks for the helper when it starts, so a running server
 	# starts again when the helper comes or goes
 	local had_helper=false changed=false

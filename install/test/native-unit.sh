@@ -1221,6 +1221,42 @@ out=$( (
 check "--native without a source refuses a release without a release key and names --download" yes \
 	"$(grep -q 'has no release key yet' <<<"$out" && grep -q -- '--native --download' <<<"$out" && echo yes || echo no)"
 
+# A minimal system has no logrotate, which keeps Asterisk's own log files small
+# shellcheck disable=SC2329,SC2034 # the stubs run inside check_logrotate
+logrotate_check() { # PRESENT ANSWER APT
+	(
+		# shellcheck source=install/install.sh
+		. "$install/install.sh"
+		LOGROTATE_BIN=$work/no-logrotate
+		[ "$1" = no ] || LOGROTATE_BIN=/bin/sh
+		answer=$2 apt=$3
+		ask() { echo asked; [ "$answer" = yes ]; }
+		apt-get() { echo "apt-get $*" >>"$work/apt.log"; [ "$apt" = works ]; }
+		check_logrotate 2>&1 | cut -c1-50 | paste -sd'|'
+		echo "${PIPESTATUS[0]}"
+	) | xargs
+	rm -f "$work/apt.log"
+}
+check "with logrotate there the installer asks nothing" "0" "$(logrotate_check yes yes works)"
+check "without it the installer asks and installs it" "asked|OK Installed logrotate 0" "$(logrotate_check no yes works)"
+check "a no, or an install that fails, goes on and says what to do" \
+	"asked|WARNING: Install logrotate before you turn NEOPBX_ 0 / asked|WARNING: logrotate could not be installed.|WARNING: Install logrotate before you turn NEOPBX_ 0" \
+	"$(logrotate_check no no works) / $(logrotate_check no yes fails)"
+# An update of an install that has none says it, while the files are written
+# shellcheck disable=SC2329 # the stubs run inside write_system_files
+rotation_note() { # SETTING
+	(
+		env_get() { [ "$1" = NEOPBX_ASTERISK_LOG_FILES ] && echo "$setting" || echo "${2:-}"; }
+		setting=$1
+		systemctl() { :; }
+		write_system_files
+	) 2>&1 | grep -c 'logrotate is missing, so the files in /var/log/asterisk grow'
+}
+check "an update without logrotate warns while the log files are on" "1 0" "$(rotation_note on) $(rotation_note off)"
+mkdir -p "$ROOT/usr/sbin" && : >"$ROOT/usr/sbin/logrotate" && chmod 0755 "$ROOT/usr/sbin/logrotate"
+check "and not with it" 0 "$(rotation_note on)"
+rm -r "${ROOT:?}/usr"
+
 # A refused port names the program that holds it (#1172)
 ss() {
 	case "$*" in
