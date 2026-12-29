@@ -201,7 +201,10 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 			{Label: t("server.mail.voicemail.fact_box", nil), Value: box},
 		},
 		LinkHint: t("server.mail.link_hint", nil),
-		Footer:   []string{t("server.mail.footer_sent", i18n.Vars{"url": base}), t("server.mail.footer_auto", nil)},
+		Footer:   []string{t("server.mail.footer_auto", nil)},
+	}
+	if base != "" {
+		c.Footer = append([]string{t("server.mail.footer_sent", i18n.Vars{"url": base})}, c.Footer...)
 	}
 	if r.name != "" {
 		c.Greeting = t("server.mail.greeting", i18n.Vars{"name": r.name})

@@ -116,3 +116,19 @@ func TestTheMailGoesWithoutARecordingThatCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// Without a public address the footer has no line that names it.
+func TestTheMailOfAServerWithoutAnAddressNamesNone(t *testing.T) {
+	h := newHarness(t)
+	h.realMailer()
+	ms := h.svc.mailer.(*MailSender)
+	for base, want := range map[string]bool{"": false, "https://pbx.example.com": true} {
+		m, err := ms.render(recipient{address: "bob@example.com"}, Box{Name: "Bob Example"}, Message{}, nil, base, false, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(m.Text, "Sent by NeoPBX at"); got != want {
+			t.Errorf("address %q, the footer names it: %v\n%s", base, got, m.Text)
+		}
+	}
+}
