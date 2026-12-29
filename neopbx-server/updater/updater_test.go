@@ -663,3 +663,33 @@ func TestDockerServiceWithHostHelperWritesRequestsAndTracksProgress(t *testing.T
 		t.Fatalf("go_back request: %+v, %v", req, err)
 	}
 }
+
+// The time of the whole install ends while the new version starts: the old
+// binary goes back all the same.
+func TestAnInstallThatRunsOutOfTimePutsTheOldBinaryBack(t *testing.T) {
+	skipWithoutShell(t)
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	exe, data := installBinary(t, "1.0.0"), t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var ended []bool
+	res, err := updater.Apply{Source: src.Source(), DataDir: data, Binary: exe, Version: "1.0.0", Wait: time.Hour,
+		Restart: func(ctx context.Context) error {
+			cancel()
+			ended = append(ended, len(ended) > 0 && ctx.Err() != nil)
+			return nil
+		},
+		Running: func(context.Context) string { return "" },
+		GOOS:    runtime.GOOS, GOARCH: runtime.GOARCH}.Run(ctx, updater.ChannelStable, "")
+	body, _ := os.ReadFile(exe)
+	if err == nil || res.Outcome != updater.OutcomeRolledBack || !strings.Contains(string(body), "1.0.0") {
+		t.Fatalf("%+v, %v, binary %q", res, err, body)
+	}
+	if len(ended) != 2 || ended[1] {
+		t.Errorf("the restart of the old version: %v", ended)
+	}
+	if r := updater.LastResult(data); r == nil || r.Outcome != updater.OutcomeRolledBack {
+		t.Errorf("the kept result is %+v", r)
+	}
+}
