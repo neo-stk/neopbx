@@ -75,7 +75,7 @@ type mailState struct {
 	mu  sync.Mutex
 	at  time.Time
 	err string
-	// fails counts the failures of mails by UIDVALIDITY and UID.
+	// fails counts failures by mailbox, UIDVALIDITY and UID.
 	fails map[string]int
 }
 
@@ -565,7 +565,7 @@ func (r *reading) finish(ctx context.Context, uid uint32, flags ...string) error
 		return ErrMailConnect
 	}
 	r.s.mail.mu.Lock()
-	delete(r.s.mail.fails, r.key(uid))
+	delete(r.s.mail.fails, r.mailbox+r.key(uid))
 	r.s.mail.mu.Unlock()
 	if _, ok := r.waits[uid]; ok {
 		delete(r.waits, uid)
@@ -588,7 +588,7 @@ func (r *reading) failed(ctx context.Context, uid uint32, cause error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	k := r.key(uid)
+	k := r.mailbox + r.key(uid)
 	r.s.mail.mu.Lock()
 	if r.s.mail.fails == nil {
 		r.s.mail.fails = map[string]int{}
@@ -600,7 +600,7 @@ func (r *reading) failed(ctx context.Context, uid uint32, cause error) error {
 	}
 	r.s.mail.mu.Unlock()
 	if n < mailTries {
-		logging.Logf("fax", "WARN: mail to fax: mail %s failed (try %d): %v", k, n, cause)
+		logging.Logf("fax", "WARN: mail to fax: mail %s failed (try %d): %v", r.key(uid), n, cause)
 		if r.err == nil {
 			r.err = cause
 		}

@@ -1182,6 +1182,44 @@ func TestRestartKeepsTheOriginalFaxDeadline(t *testing.T) {
 	})
 }
 
+func TestFaxFailuresAndWaitsBelongToTheirMailbox(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		a := m.srv
+		b := imaptest.Start(t, imaptest.Options{User: m.set.Username, Password: imapPassword})
+		use := func(srv *imaptest.Server) {
+			m.srv, m.s.o.MailRootCAs = srv, srv.Roots
+			m.set.Host, m.set.Port = srv.Host, srv.Port
+			m.save()
+		}
+		fail := func() {
+			t.Helper()
+			if err := m.s.PollMail(m.ctx); err == nil || errors.Is(err, ErrMailSkipped) {
+				t.Fatalf("mail set aside too soon: %v", err)
+			}
+		}
+		bad := msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}}
+		m.add(bad)
+		fail()
+		fail()
+		use(b)
+		m.add(bad)
+		fail()
+		free := m.busy()
+		defer free()
+		m.waits()
+		m.advance(mailWaits)
+		use(a)
+		m.waits()
+		use(b)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailBusy}) || len(a.Mails()) != 1 || len(b.Mails()) != 0 {
+			t.Fatalf("outcomes %v, mail left in A %d and B %d", got, len(a.Mails()), len(b.Mails()))
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
