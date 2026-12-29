@@ -5,7 +5,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import * as v from 'valibot';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import catalogueJSON from '../../fixtures/callflows/components.json';
 import detailJSON from '../../fixtures/callflows/detail.json';
@@ -22,6 +22,7 @@ import DetailsSheet from '../../../src/lib/callflows/DetailsSheet.svelte';
 import FlowSheet from '../../../src/routes/(console)/admin/incoming-calls/call-flows/FlowSheet.svelte';
 import { refusal } from '../../../src/lib/callflows/restricted.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { session } from '../../../src/lib/state/session.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
 
@@ -82,6 +83,10 @@ describe('SMS permission', () => {
 		updated_at: ''
 	}));
 	const sheetProps = { departments, onclose: vi.fn(), onsaved: vi.fn() };
+	// A new flow goes only where the person may edit flows
+	beforeEach(() => (session.grants = { everywhere: ['callflow.edit'], departments: [] }));
+	afterEach(() => (session.grants = { everywhere: [], departments: [] }));
+
 	test('a move waits for the saved and live text check in the target department', async () => {
 		const check = vi
 			.spyOn(flows, 'checkFlow')

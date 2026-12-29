@@ -65,6 +65,16 @@ describe('the box form', () => {
 		boxes.find((b) => !b.own)
 	);
 
+	test('shows a temporary greeting as off once its time is over', () => {
+		const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+		const on = (temporary_until: string | null) =>
+			boxValues({ ...own, temporary_greeting: true, temporary_until }).temporary_greeting;
+		expect([on(null), on(at(1)), on(at(-1))]).toEqual([true, true, false]);
+		expect(boxValues({ ...own, temporary_greeting: false, temporary_until: at(1) }).temporary_greeting).toBe(
+			false
+		);
+	});
+
 	test('sends only what changed, the mail address trimmed', () => {
 		const values = {
 			...boxValues(own),

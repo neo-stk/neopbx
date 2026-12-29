@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonuri (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Între timp, altcineva a modificat aceste date. Pagina arată starea actuală; modificările tale sunt încă aici. Salvează din nou.",
     "connection_message": "O parte din această pagină nu a ajuns, de exemplu pentru că s-a schimbat rețeaua. Serverul funcționează: încercați din nou.",
     "connection_title": "Conexiunea s-a întrerupt în timp ce pagina se încărca",
     "error_details": "Detaliile erorii",
@@ -10289,6 +10290,7 @@
     "send_done": "Pus în coadă pentru {count} destinatari.",
     "send_failed": "Raportul nu a putut fi trimis.",
     "send_now": "Trimite acum",
+    "send_save_first": "Salvează modificările înainte de trimitere.",
     "tab_reports": "Rapoarte",
     "tab_scheduled": "Rapoarte programate",
     "tabs_label": "Rapoarte",
@@ -13835,6 +13837,7 @@
     "set_temporary": "Redă salutul temporar",
     "set_temporary_help": "Apelanții îl aud în locul celorlalte saluturi.",
     "set_temporary_missing": "Înregistrează sau încarcă mai întâi un salut temporar.",
+    "set_temporary_until": "Apelanții îl aud până la {time}.",
     "srv_archive_after": "Arhivează după (zile)",
     "srv_archive_after_help": "0 copiază fiecare mesaj în decurs de o oră. Mesajele rămân pe server.",
     "srv_archive_copies_stay": "Copii ale mesajelor șterse care nu au putut fi eliminate: {count}. {error}",

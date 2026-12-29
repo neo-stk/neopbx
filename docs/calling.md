@@ -1138,6 +1138,11 @@ entry (`extension.created`, `device.password_revealed`, `trunk.updated`, `outbou
 has the groups `extensions`, `devices`, `numbers`, `trunks`, `dids`, `call-rules`, `emergency` and
 `calls`.
 
+A `PATCH` of a trunk, a DID, a queue or a schedule with `If-Match` set to the `updated_at` of the copy the change was made on is
+refused with 412 `changed_meanwhile` when somebody saved the record since. The console sends it, with
+only the fields that changed: it reads the record again and puts them on top, and asks first when the
+other person changed the same field.
+
 `POST /api/calls` is the seed of call control: it rings the extension's device (or all of them)
 and, once one answers, dials the number from there with every rule of a dialled call. A person may
 do it for their own extension; another's needs `call.control`. `POST /api/calls/{id}/hangup` ends

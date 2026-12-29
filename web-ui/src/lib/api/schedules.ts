@@ -165,8 +165,13 @@ export function createSchedule(body: ScheduleFields & { name: string }): Promise
 	return api(wrapped(Schedule), '/api/schedules', { method: 'POST', body });
 }
 
-export function updateSchedule(id: string, body: ScheduleFields): Promise<Schedule> {
-	return api(wrapped(Schedule), path(id), { method: 'PATCH', body });
+/** A change on an older copy than `version` (its updated_at) is refused with 412 changed_meanwhile */
+export function updateSchedule(id: string, body: ScheduleFields, version: string): Promise<Schedule> {
+	return api(wrapped(Schedule), path(id), {
+		method: 'PATCH',
+		body,
+		headers: { 'If-Match': `"${version}"` }
+	});
 }
 
 export function deleteSchedule(id: string): Promise<unknown> {

@@ -70,6 +70,8 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			// The last message of the last page is gone: the page before it loads
+			if (!rows.length && total && pageNo > 1) pageNo = Math.ceil(total / PAGE_SIZE);
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;

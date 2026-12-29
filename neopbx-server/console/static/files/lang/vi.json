@@ -4922,6 +4922,7 @@
     "tones_rtp": "Âm báo (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Trong lúc đó có người khác đã thay đổi mục này. Trang hiển thị trạng thái hiện tại; các thay đổi của bạn vẫn còn đây. Hãy lưu lại.",
     "connection_message": "Một phần của trang này không đến được, ví dụ vì mạng đã đổi. Máy chủ vẫn ổn: hãy thử lại.",
     "connection_title": "Kết nối bị ngắt khi trang đang tải",
     "error_details": "Chi tiết lỗi",
@@ -10289,6 +10290,7 @@
     "send_done": "Đã xếp hàng cho {count} người nhận.",
     "send_failed": "Không thể gửi báo cáo.",
     "send_now": "Gửi ngay",
+    "send_save_first": "Hãy lưu thay đổi trước khi gửi.",
     "tab_reports": "Báo cáo",
     "tab_scheduled": "Báo cáo theo lịch",
     "tabs_label": "Báo cáo",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Phát lời chào tạm thời",
     "set_temporary_help": "Người gọi nghe lời chào này thay cho các lời chào khác.",
     "set_temporary_missing": "Hãy ghi âm hoặc tải lên lời chào tạm thời trước.",
+    "set_temporary_until": "Người gọi nghe lời chào này đến {time}.",
     "srv_archive_after": "Lưu trữ sau (ngày)",
     "srv_archive_after_help": "0 sao chép mỗi tin nhắn trong vòng một giờ. Tin nhắn vẫn nằm trên máy chủ.",
     "srv_archive_copies_stay": "Bản sao của tin nhắn đã xóa không gỡ bỏ được: {count}. {error}",

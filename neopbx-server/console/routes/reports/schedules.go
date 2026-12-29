@@ -135,6 +135,17 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request, s *reports.Sche
 		}
 		s.DepartmentID = id
 	}
+	multi, err := access.MultiCompany(ctx, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "multi-company mode", err)
+		return false
+	}
+	// A report about one department belongs to it. In multi-company mode one
+	// that belongs to another company would find nothing there
+	if id, ok := routeutil.ParseID(s.Params["department_id"]); ok && body.DepartmentID == nil && (s.DepartmentID == 0 || multi) &&
+		g.HasIn("report.schedule", id) {
+		s.DepartmentID = id
+	}
 	if s.DepartmentID == 0 {
 		scope := g.Scope("report.schedule")
 		if len(scope.IDs) > 0 {
@@ -175,11 +186,6 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request, s *reports.Sche
 		return false
 	}
 	s.Params = p.Values(def)
-	multi, err := access.MultiCompany(ctx, h.d.Store)
-	if err != nil {
-		routeutil.Internal(w, r, "multi-company mode", err)
-		return false
-	}
 	for _, rc := range s.Recipients {
 		if !h.mayReceive(r, g, rc.AccountID, s.DepartmentID, multi) {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.report_schedule_recipients_invalid", "report_schedule_recipients_invalid")

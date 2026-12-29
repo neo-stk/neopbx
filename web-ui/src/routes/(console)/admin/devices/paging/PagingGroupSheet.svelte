@@ -16,6 +16,7 @@
 		type Senders
 	} from '#lib/api/ringgroups.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
 	import {
 		SENDERS_HINT_KEY,
@@ -51,13 +52,17 @@
 	const senderChoices = $derived(
 		SENDERS.map((s) => ({ value: s, title: t(SENDERS_KEY[s]), description: t(SENDERS_HINT_KEY[s]) }))
 	);
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	/** A new group goes where the person may add one */
+	const mine = $derived(startDepartments('ringgroup.edit', departments).list);
+	const departmentOptions = $derived(
+		(adding ? mine : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
 
 	const form = createForm({
 		initial: untrack(() => ({
 			name: group?.name ?? '',
 			number: group?.number ?? '',
-			department_id: group?.department_id ?? departments[0]?.id ?? '',
+			department_id: group?.department_id ?? '',
 			senders: (group?.senders ?? 'department') as Senders,
 			sender_list: fromGroupMembers(group?.sender_extensions ?? []),
 			include_busy: group?.include_busy ?? false,
@@ -81,7 +86,8 @@
 				max_seconds: seconds(v.max_seconds, 5, 3600, true) ?? 300,
 				member_ids: v.members.map((m) => m.id)
 			};
-			if (departments.length > 1 && v.department_id) body.department_id = v.department_id;
+			const department = v.department_id || mine[0]?.id;
+			if (department) body.department_id = department;
 			let saved: PagingGroup;
 			if (group) {
 				const changes: PagingGroupFields = {};
@@ -148,13 +154,15 @@
 					bind:value={form.values.number}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if departmentOptions.length > 1}
 			<Field label={t('ring_groups.field_department')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
 						class="pg-department"
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={
+							() => form.values.department_id || mine[0]?.id || '', (id) => (form.values.department_id = id)
+						}
 					/>{/snippet}
 			</Field>
 		{/if}

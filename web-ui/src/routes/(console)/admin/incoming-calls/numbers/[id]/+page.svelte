@@ -83,6 +83,7 @@
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { changedFields, keepEdits, saveOnTop } from '#lib/util/edits.ts';
 	import DIDSheet from '../../DIDSheet.svelte';
 
 	const allowed = can('number.view');
@@ -108,18 +109,35 @@
 		max_wait_seconds: number;
 		timeout_destination: Destination | null;
 	}
-	interface Values {
+	/** What the number itself holds of the path */
+	interface NumberPart {
 		schedule_id: string;
 		destination: Destination | null;
 		closed: Destination | null;
 		break: Destination | null;
 		holiday: Destination | null;
+	}
+	interface Values extends NumberPart {
 		menu: MenuPart | null;
 		group: GroupPart | null;
 		queue: QueuePart | null;
 	}
 
 	const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+	const numberPart = (d: DID): NumberPart => ({
+		schedule_id: d.schedule_id,
+		destination: d.destination,
+		closed: d.closed_destination,
+		break: d.break_destination,
+		holiday: d.holiday_destination
+	});
+	const numberFields = (v: NumberPart) => ({
+		destination: v.destination,
+		schedule_id: v.schedule_id,
+		closed_destination: v.schedule_id ? v.closed : null,
+		break_destination: v.schedule_id ? v.break : null,
+		holiday_destination: v.schedule_id ? v.holiday : null
+	});
 
 	let did = $state.raw<DID | null>(null);
 	let path = $state.raw<IncomingPath | null>(null);
@@ -149,30 +167,24 @@
 		submit: async (v) => {
 			if (!did || !saved) return;
 			const base = saved;
+			const { menu: _menu, group: _group, queue: _queue, ...mine } = v;
 			let numberSaved = false;
-			if (
-				canNumber &&
-				(!same(v.destination, base.destination) ||
-					v.schedule_id !== base.schedule_id ||
-					!same([v.closed, v.break, v.holiday], [base.closed, base.break, base.holiday]))
-			) {
-				did = await updateDID(did.id, {
-					destination: v.destination,
-					...{
-						schedule_id: v.schedule_id,
-						closed_destination: v.schedule_id ? v.closed : null,
-						break_destination: v.schedule_id ? v.break : null,
-						holiday_destination: v.schedule_id ? v.holiday : null
-					}
+			if (canNumber && !same(numberFields(mine), numberFields(base))) {
+				const result = await saveOnTop({
+					record: did,
+					mine,
+					valuesOf: numberPart,
+					send: (part, d) =>
+						updateDID(d.id, changedFields(numberFields(part), numberFields(numberPart(d))), d.updated_at),
+					read: () => getDID(id)
 				});
-				saved = {
-					...base,
-					schedule_id: did.schedule_id,
-					destination: did.destination,
-					closed: did.closed_destination,
-					break: did.break_destination,
-					holiday: did.holiday_destination
-				};
+				if ('fresh' in result) {
+					await load();
+					keepOnPage(v, base);
+					throw new FormError(t('errors.changed_meanwhile'));
+				}
+				did = result.saved;
+				saved = { ...base, ...numberPart(did) };
 				numberSaved = true;
 			}
 			const known = parts.get(key(v.destination));
@@ -227,10 +239,15 @@
 				const reason = err instanceof Error && err.message ? err.message : t('numbers.action_failed');
 				throw new FormError(t('incoming.saved_part_failed', { error: reason }));
 			}
+			toast.success(t('incoming.saved_done', { number: phoneText(did.number) }));
+			if (numberSaved && !same(numberFields(numberPart(did)), numberFields(mine))) {
+				// Somebody else changed another part of the path meanwhile: the page shows it
+				await load();
+				return saved ?? undefined;
+			}
 			saved = $state.snapshot(v) as Values;
 			preview = null;
 			path = await getIncomingPath(did.id);
-			toast.success(t('incoming.saved_done', { number: phoneText(did.number) }));
 		},
 		savedMessage: t('incoming.saved')
 	});
@@ -342,14 +359,7 @@
 			const [d, p] = await Promise.all([getDID(id), getIncomingPath(id)]);
 			parts.clear();
 			const part = await loadPart(d.destination, d.number);
-			const v: Values = {
-				schedule_id: d.schedule_id,
-				destination: d.destination,
-				closed: d.closed_destination,
-				break: d.break_destination,
-				holiday: d.holiday_destination,
-				...part.values
-			};
+			const v: Values = { ...numberPart(d), ...part.values };
 			did = d;
 			path = p;
 			fax = d.fax_detection;
@@ -366,6 +376,24 @@
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof ApiError && err.message ? err.message : t('incoming.load_failed');
 		}
+	}
+
+	/** Puts what was changed on the page, made on the copy `was`, on the one just loaded */
+	function keepOnPage(mine: Values, was: Values) {
+		if (!saved) return;
+		const next = keepEdits(saved, mine, was);
+		// The menu, group or queue of another destination is not this one's
+		if (!same(next.destination, mine.destination))
+			Object.assign(next, { menu: saved.menu, group: saved.group, queue: saved.queue });
+		form.values = next;
+	}
+
+	/** The settings sheet saved the number: what is changed on the page and not saved stays */
+	async function reload() {
+		const was = saved;
+		const mine = form.dirty ? ($state.snapshot(form.values) as Values) : null;
+		await load();
+		if (mine && was) keepOnPage(mine, was);
 	}
 
 	$effect(() => {
@@ -882,7 +910,7 @@
 	</div>
 
 	{#if editing}
-		<DIDSheet {did} {trunks} {departments} onclose={() => (editing = false)} onsaved={() => void load()} />
+		<DIDSheet {did} {trunks} {departments} onclose={() => (editing = false)} onsaved={() => void reload()} />
 	{/if}
 {/if}
 

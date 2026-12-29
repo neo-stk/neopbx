@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tones (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Someone else changed this meanwhile. The page shows what holds now; your changes are still here. Save again.",
     "connection_message": "Part of this page did not arrive, for example because the network changed. The server is fine: try again.",
     "connection_title": "The connection dropped while the page loaded",
     "error_details": "Error details",
@@ -10289,6 +10290,7 @@
     "send_done": "Queued for {count} recipients.",
     "send_failed": "The report could not be sent.",
     "send_now": "Send now",
+    "send_save_first": "Save the changes before you send the report.",
     "tab_reports": "Reports",
     "tab_scheduled": "Scheduled reports",
     "tabs_label": "Reports",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Play the temporary greeting",
     "set_temporary_help": "Callers hear it instead of the other greetings.",
     "set_temporary_missing": "Record or upload a temporary greeting first.",
+    "set_temporary_until": "Callers hear it until {time}.",
     "srv_archive_after": "Archive after (days)",
     "srv_archive_after_help": "0 copies each message within the hour. The messages stay on the server.",
     "srv_archive_copies_stay": "Copies of deleted messages that could not be removed: {count}. {error}",

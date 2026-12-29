@@ -18,7 +18,7 @@
 	import LinesThatCannotHide from '#lib/callrules/LinesThatCannotHide.svelte';
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { changedOnly, rangeProblem } from '#lib/people/people.ts';
+	import { rangeProblem } from '#lib/people/people.ts';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -30,6 +30,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { changedFields } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds one */
@@ -88,7 +89,8 @@
 			};
 			let saved: Department;
 			if (department) {
-				const changes = changedOnly(department, body);
+				// A company admin may not send the range or the published flag at all in multi-company mode (P22)
+				const changes = changedFields(body, department);
 				try {
 					saved = await updateDepartment(department.id, changes);
 				} catch (error) {

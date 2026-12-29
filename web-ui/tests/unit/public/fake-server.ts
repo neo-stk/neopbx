@@ -11,6 +11,8 @@ export interface Sent {
 	body: Record<string, unknown> | null;
 	file?: File;
 	csrf: string | undefined;
+	/** The If-Match header, when one was sent */
+	ifMatch?: string;
 }
 
 export interface Reply {
@@ -36,7 +38,8 @@ export function fakeServer() {
 						? (JSON.parse(String(init.body)) as Record<string, unknown>)
 						: null,
 				...(init?.body instanceof File ? { file: init.body } : {}),
-				csrf: headers['X-CSRF-Token']
+				csrf: headers['X-CSRF-Token'],
+				...(headers['If-Match'] ? { ifMatch: headers['If-Match'] } : {})
 			});
 			for (const w of waiting.splice(0)) {
 				if (w.method === method && url.pathname.startsWith(w.path)) w.done();

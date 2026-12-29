@@ -432,6 +432,27 @@ func TestAScheduledReportStaysInItsCompany(t *testing.T) {
 		if run := owner.do("POST", "/api/report-schedules/"+id+"/send", nil).want(t, 200, "send").data(); run["row_count"] != 1.0 {
 			t.Errorf("in multi-company mode the report has %v rows, want Sales only", run["row_count"])
 		}
+
+		// The company the report is filtered by is the schedule's: without it
+		// the report went to the default one, where Mira may not get it and
+		// Sales has no calls
+		filtered := map[string]any{"name": "Sales again", "report_id": "calls_by_department", "frequency": "daily", "time_zone": "UTC",
+			"params": map[string]any{"department_id": sales}, "recipient_ids": []string{miraID}}
+		made := owner.do("POST", "/api/report-schedules", filtered).want(t, 201, "a report about Sales").data()
+		if made["department_id"] != sales {
+			t.Errorf("the report about Sales belongs to %v, not %s", made["department_id"], sales)
+		}
+		if run := owner.do("POST", "/api/report-schedules/"+made["id"].(string)+"/send", nil).want(t, 200, "send").data(); run["row_count"] != 1.0 {
+			t.Errorf("the report about Sales has %v rows, want 1", run["row_count"])
+		}
+		// One saved in the wrong company before moves with its next change
+		if _, err := db.Exec(ctx, `UPDATE report_schedules SET department_id = ? WHERE id = ?`, main, made["id"]); err != nil {
+			t.Fatal(err)
+		}
+		moved := owner.do("PATCH", "/api/report-schedules/"+made["id"].(string), map[string]any{"hour": 8}).want(t, 200, "changed").data()
+		if moved["department_id"] != sales {
+			t.Errorf("after a change it belongs to %v, not %s", moved["department_id"], sales)
+		}
 	})
 }
 

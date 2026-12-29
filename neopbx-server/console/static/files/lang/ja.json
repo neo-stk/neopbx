@@ -4922,6 +4922,7 @@
     "tones_rtp": "トーン (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "その間に別の人がこれを変更しました。ページには現在の状態が表示されています。あなたの変更は残っています。もう一度保存してください。",
     "connection_message": "ネットワークの切り替えなどで、このページの一部が届きませんでした。サーバーは正常です。もう一度お試しください。",
     "connection_title": "ページの読み込み中に接続が切れました",
     "error_details": "エラーの詳細",
@@ -10289,6 +10290,7 @@
     "send_done": "{count} 人の受信者に送信待ちです。",
     "send_failed": "レポートを送信できませんでした。",
     "send_now": "今すぐ送信",
+    "send_save_first": "送信する前に変更を保存してください。",
     "tab_reports": "レポート",
     "tab_scheduled": "スケジュールレポート",
     "tabs_label": "レポート",
@@ -13832,6 +13834,7 @@
     "set_temporary": "一時的な挨拶を流す",
     "set_temporary_help": "発信者はほかの挨拶の代わりにこれを聞きます。",
     "set_temporary_missing": "先に一時的な挨拶を録音またはアップロードしてください。",
+    "set_temporary_until": "発信者は {time} までこれを聞きます。",
     "srv_archive_after": "アーカイブまでの日数",
     "srv_archive_after_help": "0 では各メッセージを 1 時間以内にコピーします。メッセージはサーバーに残ります。",
     "srv_archive_copies_stay": "削除したメッセージのうち、コピーを削除できなかった件数: {count}。{error}",

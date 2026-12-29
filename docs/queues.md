@@ -309,7 +309,7 @@ is waiting" instead of "Nobody is waiting".
 | Route | Permission | What it does |
 |---|---|---|
 | `GET /api/queues` | queue.view | the queues with their agents and live numbers (`live` is null while the call engine does not run) |
-| `POST /api/queues`, `PATCH /api/queues/{id}`, `DELETE /api/queues/{id}` | queue.edit | make, change and delete a queue; `agents` replaces the list |
+| `POST /api/queues`, `PATCH /api/queues/{id}`, `DELETE /api/queues/{id}` | queue.edit | make, change and delete a queue; `agents` replaces the list, and an agent without `logged_in` keeps the login they have |
 | `GET /api/queues/{id}/live` | queue.view | the callers in order and every agent's state; 409 `asterisk_off` while the engine does not run |
 | `POST /api/queues/{id}/counters/reset` | queue.edit | start the counters again |
 | `PATCH /api/queues/{id}/agents/{extension_id}` | queue.agents | log an agent in or out on their behalf |

@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 )
@@ -229,6 +230,39 @@ func TestARecordedGreetingPlaysInsteadOfTheDefault(t *testing.T) {
 	if !h.played(temporary + "/sound") {
 		t.Fatalf("the temporary greeting did not play: %v", h.ast.Actions())
 	}
+	a1.HangUp()
+	h.advance(time.Second)
+
+	// Its time is over: the usual greeting plays. Switched on or recorded
+	// again it plays, though its old end is still in the box
+	heard := func(what, folder string) {
+		t.Helper()
+		h.refresh()
+		before := len(h.ast.Actions())
+		a1.Dial("*4202")
+		h.advance(500 * time.Millisecond)
+		if got := strings.Join(h.ast.Actions()[before:], "\n"); !strings.Contains(got, folder+"/sound") {
+			t.Errorf("%s: not the greeting expected: %s", what, got)
+		}
+		a1.HangUp()
+		h.advance(time.Second)
+	}
+	over := func() {
+		t.Helper()
+		tx(t, h, func(tx txT) error {
+			_, err := tx.Exec(h.ctx, `UPDATE voicemail_boxes SET temporary_greeting = 1, temporary_until = ? WHERE id = ?`, store.TimeValue(start.Add(-time.Hour)), b.ID)
+			return err
+		})
+	}
+	over()
+	heard("after its end", unavailable)
+	on := true
+	tx(t, h, func(tx txT) error {
+		return UpdateBox(h.ctx, tx, h.box(bob), Patch{TemporaryGreeting: &on}, nil, start)
+	})
+	heard("switched on again", temporary)
+	over()
+	heard("recorded again", put(GreetingTemporary))
 }
 
 // TestTheOperatorKeyLeavesTheGreeting: * during the greeting sends the

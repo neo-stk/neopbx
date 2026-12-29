@@ -22673,7 +22673,8 @@
               "type": "string"
             },
             "description": "The device's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The `revision` of the list the change was made on. When the keys changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -22755,6 +22756,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -23718,7 +23722,8 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -23789,6 +23794,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -25023,7 +25029,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -25145,6 +25152,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -31681,7 +31691,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -31785,6 +31796,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -35613,7 +35627,8 @@
               "type": "string"
             },
             "description": "The record's id."
-          }
+          },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -35922,6 +35937,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -53321,7 +53339,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",
@@ -53530,7 +53548,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",
@@ -81920,6 +81938,7 @@
           "extension_name",
           "can_edit",
           "max_keys",
+          "revision",
           "keys"
         ],
         "description": "A device's keys, with what the console shows about the device.",
@@ -81950,6 +81969,10 @@
           },
           "max_keys": {
             "type": "integer"
+          },
+          "revision": {
+            "type": "string",
+            "description": "Names the keys of this answer. Sent as If-Match with a PUT, a save on an older list is refused with 412 `changed_meanwhile`."
           },
           "keys": {
             "type": "array",

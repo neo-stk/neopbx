@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tony (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "W międzyczasie ktoś inny to zmienił. Strona pokazuje aktualny stan; Twoje zmiany nadal tu są. Zapisz ponownie.",
     "connection_message": "Część tej strony nie dotarła, na przykład z powodu zmiany sieci. Serwer działa: spróbuj ponownie.",
     "connection_title": "Połączenie zostało przerwane podczas ładowania strony",
     "error_details": "Szczegóły błędu",
@@ -10289,6 +10290,7 @@
     "send_done": "Dodano do kolejki dla odbiorców: {count}.",
     "send_failed": "Nie udało się wysłać raportu.",
     "send_now": "Wyślij teraz",
+    "send_save_first": "Zapisz zmiany przed wysłaniem.",
     "tab_reports": "Raporty",
     "tab_scheduled": "Zaplanowane raporty",
     "tabs_label": "Raporty",
@@ -13838,6 +13840,7 @@
     "set_temporary": "Odtwarzaj powitanie tymczasowe",
     "set_temporary_help": "Dzwoniący słyszą je zamiast pozostałych powitań.",
     "set_temporary_missing": "Najpierw nagraj lub prześlij powitanie tymczasowe.",
+    "set_temporary_until": "Dzwoniący słyszą je do {time}.",
     "srv_archive_after": "Archiwizuj po (dniach)",
     "srv_archive_after_help": "0 kopiuje każdą wiadomość w ciągu godziny. Wiadomości zostają na serwerze.",
     "srv_archive_copies_stay": "Kopie usuniętych wiadomości, których nie udało się usunąć: {count}. {error}",

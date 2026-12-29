@@ -78,9 +78,10 @@
 	import Time from '#lib/ui/Time.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { saveOnTop } from '#lib/util/edits.ts';
 	import TrunkDepartmentsSheet from './TrunkDepartmentsSheet.svelte';
 
 	const allowed = can('trunk.view');
@@ -88,6 +89,8 @@
 	const id = $derived(page.params.id ?? '');
 
 	let trunk = $state.raw<Trunk | null>(null);
+	/** The copy the form was filled from */
+	let base: Trunk | null = null;
 	let status = $state.raw<TrunkStatus | null>(null);
 	let template = $state.raw<Provider | null>(null);
 	let departments = $state.raw<Department[]>([]);
@@ -229,98 +232,118 @@
 			};
 		},
 		submit: async (v) => {
-			const tr = trunk;
-			if (!tr) return;
-			const before = valuesOf(tr);
-			const body: TrunkFields = {};
-			if (v.name.trim() !== before.name) body.name = v.name.trim();
-			if (v.transport !== before.transport) body.transport = v.transport;
-			if (v.password) body.password = v.password;
-			const main = v.main_number.trim() ? (toE164(v.main_number) ?? '') : '';
-			if (main !== tr.main_number) body.main_number = main;
-			if (Number(v.call_limit || 0) !== tr.call_limit) body.call_limit = Number(v.call_limit || 0);
-			if (v.inbound !== before.inbound) body.inbound = v.inbound;
-			if (v.outbound !== before.outbound) body.outbound = v.outbound;
-			if (v.foreign_numbers !== before.foreign_numbers) body.foreign_numbers = v.foreign_numbers;
-			const location = v.emergency_location && v.transport !== 'udp';
-			if (location !== before.emergency_location) body.emergency_location = location;
-			const dest = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
-			if (dest(v.default_destination) !== dest(before.default_destination))
-				body.default_destination = v.default_destination;
-			if (generic) {
-				if (
-					v.g_host !== before.g_host ||
-					v.g_port !== before.g_port ||
-					v.g_username !== before.g_username ||
-					v.g_from_domain !== before.g_from_domain ||
-					v.g_proxy !== before.g_proxy ||
-					v.g_proxy_port !== before.g_proxy_port ||
-					v.called_from !== before.called_from ||
-					v.g_second_host !== before.g_second_host ||
-					v.g_second_port !== before.g_second_port ||
-					v.g_second_register !== before.g_second_register ||
-					v.g_bulk_registration !== before.g_bulk_registration ||
-					v.ip_version !== before.ip_version
-				) {
-					const was = tr.settings.second_server;
-					const second = v.g_second_host.trim()
-						? {
-								host: v.g_second_host.trim(),
-								port: Number(v.g_second_port) || 0,
-								outbound_proxy: was?.outbound_proxy ?? '',
-								outbound_proxy_port: was?.outbound_proxy_port ?? 0,
-								register: v.g_second_register
-							}
-						: null;
-					const place =
-						v.called_from === before.called_from
-							? { inbound_source: tr.settings.inbound_source, inbound_header: tr.settings.inbound_header }
-							: v.called_from === 'to'
-								? { inbound_source: 'to', inbound_header: '' }
-								: v.called_from === 'called_party'
-									? { inbound_source: 'header', inbound_header: 'P-Called-Party-ID' }
-									: { inbound_source: 'request_uri', inbound_header: '' };
-					body.settings = {
-						...tr.settings,
-						host: v.g_host.trim(),
-						port: Number(v.g_port) || 0,
-						username: v.g_username.trim(),
-						from_domain: v.g_from_domain.trim(),
-						outbound_proxy: v.g_proxy.trim(),
-						outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
-						second_server: second,
-						bulk_registration: v.g_bulk_registration,
-						ip_version: v.ip_version,
-						...place
-					};
-				}
-			} else {
-				const inputs = { ...tr.inputs };
-				let changed = false;
-				for (const k of ['login', 'auth_login', 'domain', 'host', 'proxy'] as const) {
-					if (v[k] !== before[k]) {
-						inputs[k] = v[k].trim();
-						changed = true;
-					}
-				}
-				if (v.bulk_registration !== before.bulk_registration) {
-					inputs.bulk_registration = v.bulk_registration;
-					changed = true;
-				}
-				if (v.ip_version !== before.ip_version) {
-					inputs.ip_version = v.ip_version;
-					changed = true;
-				}
-				if (changed) body.inputs = inputs;
+			if (!base) return;
+			const { id } = base;
+			const result = await saveOnTop({
+				record: base,
+				mine: v,
+				valuesOf,
+				send: (mine, tr) => {
+					const body = changesOn(tr, mine);
+					return Object.keys(body).length ? updateTrunk(tr.id, body, tr.updated_at) : Promise.resolve(tr);
+				},
+				read: () => getTrunk(id)
+			});
+			if ('fresh' in result) {
+				trunk = base = result.fresh;
+				form.reset(valuesOf(base));
+				form.values = result.values;
+				throw new FormError(t('errors.changed_meanwhile'));
 			}
-			const saved = Object.keys(body).length ? await updateTrunk(tr.id, body) : tr;
-			trunk = saved;
-			toast.success(t('trunks.saved_done', { name: saved.name }));
+			trunk = base = result.saved;
+			toast.success(t('trunks.saved_done', { name: base.name }));
 			void loadStatus();
-			return valuesOf(saved);
+			return valuesOf(base);
 		},
 		savedMessage: t('lines.saved')
 	});
+
+	/** What the form changed on a line; its settings and inputs go out whole, with what the line holds in the rest */
+	function changesOn(tr: Trunk, v: Values): TrunkFields {
+		const before = valuesOf(tr);
+		const body: TrunkFields = {};
+		if (v.name.trim() !== before.name) body.name = v.name.trim();
+		if (v.transport !== before.transport) body.transport = v.transport;
+		if (v.password) body.password = v.password;
+		const main = v.main_number.trim() ? (toE164(v.main_number) ?? '') : '';
+		if (main !== tr.main_number) body.main_number = main;
+		if (Number(v.call_limit || 0) !== tr.call_limit) body.call_limit = Number(v.call_limit || 0);
+		if (v.inbound !== before.inbound) body.inbound = v.inbound;
+		if (v.outbound !== before.outbound) body.outbound = v.outbound;
+		if (v.foreign_numbers !== before.foreign_numbers) body.foreign_numbers = v.foreign_numbers;
+		const location = v.emergency_location && v.transport !== 'udp';
+		if (location !== before.emergency_location) body.emergency_location = location;
+		const dest = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
+		if (dest(v.default_destination) !== dest(before.default_destination))
+			body.default_destination = v.default_destination;
+		if (generic) {
+			if (
+				v.g_host !== before.g_host ||
+				v.g_port !== before.g_port ||
+				v.g_username !== before.g_username ||
+				v.g_from_domain !== before.g_from_domain ||
+				v.g_proxy !== before.g_proxy ||
+				v.g_proxy_port !== before.g_proxy_port ||
+				v.called_from !== before.called_from ||
+				v.g_second_host !== before.g_second_host ||
+				v.g_second_port !== before.g_second_port ||
+				v.g_second_register !== before.g_second_register ||
+				v.g_bulk_registration !== before.g_bulk_registration ||
+				v.ip_version !== before.ip_version
+			) {
+				const was = tr.settings.second_server;
+				const second = v.g_second_host.trim()
+					? {
+							host: v.g_second_host.trim(),
+							port: Number(v.g_second_port) || 0,
+							outbound_proxy: was?.outbound_proxy ?? '',
+							outbound_proxy_port: was?.outbound_proxy_port ?? 0,
+							register: v.g_second_register
+						}
+					: null;
+				const place =
+					v.called_from === before.called_from
+						? { inbound_source: tr.settings.inbound_source, inbound_header: tr.settings.inbound_header }
+						: v.called_from === 'to'
+							? { inbound_source: 'to', inbound_header: '' }
+							: v.called_from === 'called_party'
+								? { inbound_source: 'header', inbound_header: 'P-Called-Party-ID' }
+								: { inbound_source: 'request_uri', inbound_header: '' };
+				body.settings = {
+					...tr.settings,
+					host: v.g_host.trim(),
+					port: Number(v.g_port) || 0,
+					username: v.g_username.trim(),
+					from_domain: v.g_from_domain.trim(),
+					outbound_proxy: v.g_proxy.trim(),
+					outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
+					second_server: second,
+					bulk_registration: v.g_bulk_registration,
+					ip_version: v.ip_version,
+					...place
+				};
+			}
+		} else {
+			const inputs = { ...tr.inputs };
+			let changed = false;
+			for (const k of ['login', 'auth_login', 'domain', 'host', 'proxy'] as const) {
+				if (v[k] !== before[k]) {
+					inputs[k] = v[k].trim();
+					changed = true;
+				}
+			}
+			if (v.bulk_registration !== before.bulk_registration) {
+				inputs.bulk_registration = v.bulk_registration;
+				changed = true;
+			}
+			if (v.ip_version !== before.ip_version) {
+				inputs.ip_version = v.ip_version;
+				changed = true;
+			}
+			if (changed) body.inputs = inputs;
+		}
+		return body;
+	}
 
 	let generation = 0;
 	async function load() {
@@ -328,7 +351,7 @@
 		try {
 			const tr = await getTrunk(id);
 			if (gen !== generation) return;
-			trunk = tr;
+			trunk = base = tr;
 			form.reset(valuesOf(tr));
 			loadError = null;
 			notFound = false;

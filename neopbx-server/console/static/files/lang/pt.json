@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tons (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Entretanto, outra pessoa alterou isto. A página mostra o estado atual; as suas alterações continuam aqui. Guarde novamente.",
     "connection_message": "Uma parte desta página não chegou, por exemplo porque a rede mudou. O servidor está bem: tente de novo.",
     "connection_title": "A ligação caiu enquanto a página carregava",
     "error_details": "Detalhes do erro",
@@ -10289,6 +10290,7 @@
     "send_done": "Na fila para {count} destinatários.",
     "send_failed": "Não foi possível enviar o relatório.",
     "send_now": "Enviar agora",
+    "send_save_first": "Guarde as alterações antes de enviar.",
     "tab_reports": "Relatórios",
     "tab_scheduled": "Relatórios agendados",
     "tabs_label": "Relatórios",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Tocar a saudação temporária",
     "set_temporary_help": "Quem liga a ouve no lugar das outras saudações.",
     "set_temporary_missing": "Primeiro grave ou envie uma saudação temporária.",
+    "set_temporary_until": "Quem liga a ouve até {time}.",
     "srv_archive_after": "Arquivar depois de (dias)",
     "srv_archive_after_help": "0 copia cada mensagem no prazo de uma hora. As mensagens ficam no servidor.",
     "srv_archive_copies_stay": "Cópias de mensagens eliminadas que não foi possível remover: {count}. {error}",

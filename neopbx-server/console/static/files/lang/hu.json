@@ -4922,6 +4922,7 @@
     "tones_rtp": "Hangok (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Időközben valaki más módosította ezt. Az oldal az aktuális állapotot mutatja; a módosításaid megmaradtak. Mentsd el újra.",
     "connection_message": "Az oldal egy része nem érkezett meg, például mert megváltozott a hálózat. A kiszolgáló rendben van: próbálja újra.",
     "connection_title": "Az oldal betöltése közben megszakadt a kapcsolat",
     "error_details": "Hiba részletei",
@@ -10289,6 +10290,7 @@
     "send_done": "Sorba állítva {count} címzettnek.",
     "send_failed": "A jelentést nem sikerült elküldeni.",
     "send_now": "Küldés most",
+    "send_save_first": "Küldés előtt mentsd a módosításokat.",
     "tab_reports": "Jelentések",
     "tab_scheduled": "Ütemezett jelentések",
     "tabs_label": "Jelentések",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Az ideiglenes köszöntés lejátszása",
     "set_temporary_help": "A hívók ezt hallják a többi köszöntés helyett.",
     "set_temporary_missing": "Előbb vegyél fel vagy tölts fel egy ideiglenes köszöntést.",
+    "set_temporary_until": "A hívók ezt hallják eddig: {time}.",
     "srv_archive_after": "Archiválás ennyi nap után",
     "srv_archive_after_help": "0 esetén minden üzenet egy órán belül átmásolódik. Az üzenetek a szerveren maradnak.",
     "srv_archive_copies_stay": "Törölt üzenetek másolatai, amelyeket nem sikerült eltávolítani: {count}. {error}",

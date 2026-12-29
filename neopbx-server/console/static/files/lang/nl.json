@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonen (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Iemand anders heeft dit intussen gewijzigd. De pagina toont de huidige stand; je wijzigingen staan er nog. Sla opnieuw op.",
     "connection_message": "Een deel van deze pagina kwam niet aan, bijvoorbeeld omdat het netwerk wisselde. De server is in orde: probeer het opnieuw.",
     "connection_title": "De verbinding viel weg terwijl de pagina laadde",
     "error_details": "Foutdetails",
@@ -10289,6 +10290,7 @@
     "send_done": "In de wachtrij gezet voor {count} ontvangers.",
     "send_failed": "Het rapport kon niet worden verstuurd.",
     "send_now": "Nu versturen",
+    "send_save_first": "Sla de wijzigingen op voordat je verstuurt.",
     "tab_reports": "Rapporten",
     "tab_scheduled": "Geplande rapporten",
     "tabs_label": "Rapporten",
@@ -13832,6 +13834,7 @@
     "set_temporary": "De tijdelijke begroeting afspelen",
     "set_temporary_help": "Bellers horen hem in plaats van de andere begroetingen.",
     "set_temporary_missing": "Neem eerst een tijdelijke begroeting op of upload er een.",
+    "set_temporary_until": "Bellers horen hem tot {time}.",
     "srv_archive_after": "Archiveren na (dagen)",
     "srv_archive_after_help": "0 kopieert elk bericht binnen een uur. De berichten blijven op de server.",
     "srv_archive_copies_stay": "Kopieën van verwijderde berichten die niet weg konden: {count}. {error}",

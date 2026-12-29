@@ -4922,6 +4922,7 @@
     "tones_rtp": "Nada (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Sementara itu orang lain mengubah ini. Halaman menampilkan yang berlaku sekarang; perubahan Anda masih ada di sini. Simpan lagi.",
     "connection_message": "Sebagian halaman ini tidak sampai, misalnya karena jaringan berganti. Server baik-baik saja: coba lagi.",
     "connection_title": "Koneksi terputus saat halaman dimuat",
     "error_details": "Detail kesalahan",
@@ -10289,6 +10290,7 @@
     "send_done": "Masuk antrean untuk {count} penerima.",
     "send_failed": "Laporan tidak dapat dikirim.",
     "send_now": "Kirim sekarang",
+    "send_save_first": "Simpan perubahan sebelum mengirim.",
     "tab_reports": "Laporan",
     "tab_scheduled": "Laporan terjadwal",
     "tabs_label": "Laporan",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Putar salam sementara",
     "set_temporary_help": "Penelepon mendengarnya sebagai ganti salam lain.",
     "set_temporary_missing": "Rekam atau unggah salam sementara terlebih dahulu.",
+    "set_temporary_until": "Penelepon mendengarnya sampai {time}.",
     "srv_archive_after": "Arsipkan setelah (hari)",
     "srv_archive_after_help": "0 menyalin setiap pesan dalam satu jam. Pesan tetap ada di server.",
     "srv_archive_copies_stay": "Salinan pesan terhapus yang tidak bisa dihapus: {count}. {error}",

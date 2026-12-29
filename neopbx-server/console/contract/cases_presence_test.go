@@ -8,6 +8,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
+// keysRevision is made of the keys with the ids of their extensions.
+var keysRevision = []string{"?data.revision"}
+
 // BLF and presence. The seed gives the reception's desk phone (202) its
 // keys and leaves every department published, so every role sees every
 // extension's presence; the stack runs without Asterisk, so every line is
@@ -57,10 +60,10 @@ func init() {
 			Name: "favourites-clear", Method: "PUT", Path: "/api/me/favourites", Roles: contract.Roles("user"),
 			Body: map[string]any{"items": []any{}},
 		},
-		contract.Case{Name: "keys", Path: "/api/devices/{dev202}/keys"},
+		contract.Case{Name: "keys", Path: "/api/devices/{dev202}/keys", Volatile: keysRevision},
 		contract.Case{Name: "key-targets", Path: "/api/devices/{dev202}/keys/targets", Query: url.Values{"limit": {"3"}}},
 		contract.Case{
-			Name: "keys-set", Method: "PUT", Path: "/api/devices/{dev202}/keys",
+			Name: "keys-set", Method: "PUT", Path: "/api/devices/{dev202}/keys", Volatile: keysRevision,
 			Body: map[string]any{"keys": keys()},
 		},
 		contract.Case{
@@ -80,6 +83,6 @@ func init() {
 			Name: "rules-bad", Method: "PATCH", Path: "/api/departments/{depext202}/presence", Roles: contract.Roles("owner"),
 			Body: map[string]any{"pickup": "anyone"},
 		},
-		contract.Case{Name: "keys-restore", Method: "PUT", Path: "/api/devices/{dev202}/keys", As: owner, Body: map[string]any{"keys": keys()}},
+		contract.Case{Name: "keys-restore", Method: "PUT", Path: "/api/devices/{dev202}/keys", As: owner, Volatile: keysRevision, Body: map[string]any{"keys": keys()}},
 	)
 }

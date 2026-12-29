@@ -4922,6 +4922,7 @@
     "tones_rtp": "Toner (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Någon annan har ändrat detta under tiden. Sidan visar vad som gäller nu; dina ändringar finns kvar. Spara igen.",
     "connection_message": "En del av sidan kom inte fram, till exempel för att nätverket bytte. Servern fungerar: försök igen.",
     "connection_title": "Anslutningen bröts medan sidan laddades",
     "error_details": "Felinformation",
@@ -10289,6 +10290,7 @@
     "send_done": "Köad för {count} mottagare.",
     "send_failed": "Rapporten kunde inte skickas.",
     "send_now": "Skicka nu",
+    "send_save_first": "Spara ändringarna innan du skickar.",
     "tab_reports": "Rapporter",
     "tab_scheduled": "Schemalagda rapporter",
     "tabs_label": "Rapporter",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Spela den tillfälliga hälsningen",
     "set_temporary_help": "Uppringare hör den i stället för de andra hälsningarna.",
     "set_temporary_missing": "Spela in eller ladda upp en tillfällig hälsning först.",
+    "set_temporary_until": "Uppringare hör den till {time}.",
     "srv_archive_after": "Arkivera efter (dagar)",
     "srv_archive_after_help": "0 kopierar varje meddelande inom en timme. Meddelandena ligger kvar på servern.",
     "srv_archive_copies_stay": "Kopior av raderade meddelanden som inte kunde tas bort: {count}. {error}",

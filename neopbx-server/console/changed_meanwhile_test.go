@@ -3,6 +3,8 @@ package console
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -73,6 +75,96 @@ func TestAChangeOnAnOldCopyIsRefused(t *testing.T) {
 		mira.headers = map[string]string{"If-Match": `"` + loaded + `"`}
 		mira.do("PATCH", "/api/extensions/"+ext+"/forwarding", map[string]any{"custom_1_name": "Lunch break"}).want(t, 200, "forwarding after a status change")
 		mira.headers = nil
+	})
+}
+
+// Two editors open the same number, office hours, queue or line. What the second one
+// saves on the copy from before is refused, and what the first one changed
+// stays, whatever the second one's form still says.
+func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		made := func(path string, body map[string]any) string {
+			t.Helper()
+			return path + "/" + owner.do("POST", path, body).want(t, 201, path).data()["id"].(string)
+		}
+		trunk := made("/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}})
+		menu := made("/api/ivr-menus", map[string]any{"number": "805", "name": "Reception"})
+		did := made("/api/dids", map[string]any{"number": "+493023125100", "trunk_id": strings.TrimPrefix(trunk, "/api/trunks/")})
+		hours := made("/api/schedules", map[string]any{"name": "Shop"})
+		agent := made("/api/extensions", map[string]any{"number": "301", "name": "Ben"})
+		queue := made("/api/queues", map[string]any{"number": "801", "name": "Support"})
+		for _, c := range []struct {
+			path          string
+			first, second map[string]any
+			member        string
+		}{
+			{did, map[string]any{"destination": map[string]any{"kind": "ivr_menu", "id": strings.TrimPrefix(menu, "/api/ivr-menus/")}},
+				map[string]any{"name": "Reception", "destination": nil}, "destination"},
+			{hours, map[string]any{"holidays": []any{map[string]any{"date": "2027-05-14", "name": "Closed", "yearly": false}}},
+				map[string]any{"hours": []any{map[string]any{"day": "monday", "start": "09:00", "end": "17:00"}}, "holidays": []any{}}, "holidays"},
+			{queue, map[string]any{"agents": []any{map[string]any{"extension_id": strings.TrimPrefix(agent, "/api/extensions/")}}},
+				map[string]any{"name": "Help desk", "agents": []any{}}, "agents"},
+			{trunk, map[string]any{"settings": map[string]any{"mode": "address", "host": "192.0.2.11"}},
+				map[string]any{"settings": map[string]any{"mode": "address", "host": "192.0.2.10", "second_server": map[string]any{"host": "192.0.2.12"}}}, "settings"},
+		} {
+			loaded := owner.do("GET", c.path, nil).want(t, 200, c.path).data()["updated_at"].(string)
+			s.clock.Add(1500e6) // a later updated_at, also on a store that keeps seconds
+			first := owner.do("PATCH", c.path, c.first).want(t, 200, "the first change of "+c.path).data()
+			owner.headers = map[string]string{"If-Match": `"` + loaded + `"`}
+			if a := owner.do("PATCH", c.path, c.second); a.status != 412 || a.code() != "changed_meanwhile" {
+				t.Errorf("%s on an old copy: %d %s", c.path, a.status, a.raw)
+			}
+			owner.headers = nil
+			got := owner.do("GET", c.path, nil).want(t, 200, c.path).data()
+			if !reflect.DeepEqual(got[c.member], first[c.member]) {
+				t.Errorf("%s: %s is %v after the refused save, want %v", c.path, c.member, got[c.member], first[c.member])
+			}
+			owner.headers = map[string]string{"If-Match": `"` + got["updated_at"].(string) + `"`}
+			owner.do("PATCH", c.path, c.second).want(t, 200, "on the copy that holds now")
+			owner.headers = nil
+		}
+	})
+}
+
+// Ben adds a speed dial to his phone while the owner has its keys open. The
+// owner's list, made before it, is refused, and the speed dial stays.
+func TestAKeyListMadeOnAnOlderOneIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		ben := s.addUser(owner, "ben", defaultDepartment(t, owner), "user")
+		own := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension").data()["id"].(string)
+		owner.stepUp(ownerPassword)
+		path := "/api/devices/" + owner.do("POST", "/api/devices", map[string]any{"extension_id": own, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "phone").data()["id"].(string) + "/keys"
+		save := func(c *client, revision string, want int, keys ...any) {
+			t.Helper()
+			c.headers = map[string]string{"If-Match": `"` + revision + `"`}
+			a := c.do("PUT", path, map[string]any{"keys": keys})
+			c.headers = nil
+			if a.status != want || want == 412 && a.code() != "changed_meanwhile" {
+				t.Fatalf("saving %v: %d %s", keys, a.status, a.raw)
+			}
+		}
+		read := func(c *client) (string, []any) {
+			t.Helper()
+			d := c.do("GET", path, nil).want(t, 200, "keys").data()
+			return d["revision"].(string), d["keys"].([]any)
+		}
+		line := map[string]any{"kind": "line"}
+		dial := map[string]any{"kind": "speed_dial", "value": "+493023125000", "label": "Main"}
+		stale, _ := read(owner)
+		b := s.login("ben", "ben-password", "192.0.2.171")
+		save(b, stale, 200, line, dial)
+		save(owner, stale, 412, map[string]any{"kind": "line", "label": "Mine"})
+		now, keys := read(owner)
+		if len(keys) != 2 || keys[1].(map[string]any)["label"] != "Main" || now == stale {
+			t.Errorf("after the refused save: %s %v", now, keys)
+		}
+		save(owner, now, 200, line)
+		owner.do("PUT", path, map[string]any{"keys": []any{line, dial}}).want(t, 200, "without If-Match")
 	})
 }
 

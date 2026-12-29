@@ -407,6 +407,9 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "trunks", t.ID); err != nil {
+			return err
+		}
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err
 		}
@@ -775,6 +778,9 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 	keeping := h.a.Keeping()
 	defer keeping.Done()
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "dids", d.ID); err != nil {
+			return err
+		}
 		rules, err := routeutil.BeforeMove(r.Context(), tx)
 		if err != nil {
 			return err

@@ -196,7 +196,7 @@ get the lamp unsolicited after they register and in a `message-summary` subscrip
 | `GET /api/presence`, `GET /api/presence/{extension_id}` | any signed-in account, for the extensions it may see |
 | `GET /api/me/favourites`, `PUT /api/me/favourites` | any signed-in account, for extensions it may see in presence; works without a web device and stays in sync with the person's web device BLF keys when one exists |
 | `GET /api/devices/{id}/keys`, `GET /api/devices/{id}/keys/targets` | the device's own person, or `device.view` in its department |
-| `PUT /api/devices/{id}/keys` | the device's own person, or `device.edit` in its department |
+| `PUT /api/devices/{id}/keys` | the device's own person, or `device.edit` in its department. It replaces the whole list, so the console sends the `revision` it loaded in `If-Match`; when the keys changed since, the server answers 412 `changed_meanwhile`, and the page puts the one change on the list that holds now |
 | `GET /api/departments/{id}/presence` | `department.view` |
 | `PATCH /api/departments/{id}/presence` | `department.edit` |
 

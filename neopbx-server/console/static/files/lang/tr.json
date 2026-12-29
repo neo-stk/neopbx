@@ -4922,6 +4922,7 @@
     "tones_rtp": "Tonlar (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Bu arada başka biri bunu değiştirdi. Sayfa şu anki durumu gösteriyor; değişiklikleriniz hâlâ burada. Yeniden kaydedin.",
     "connection_message": "Bu sayfanın bir kısmı ulaşmadı, örneğin ağ değiştiği için. Sunucu sorunsuz: yeniden deneyin.",
     "connection_title": "Sayfa yüklenirken bağlantı koptu",
     "error_details": "Hata ayrıntıları",
@@ -10289,6 +10290,7 @@
     "send_done": "{count} alıcı için kuyruğa alındı.",
     "send_failed": "Rapor gönderilemedi.",
     "send_now": "Şimdi gönder",
+    "send_save_first": "Göndermeden önce değişiklikleri kaydet.",
     "tab_reports": "Raporlar",
     "tab_scheduled": "Zamanlanmış raporlar",
     "tabs_label": "Raporlar",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Geçici karşılamayı çal",
     "set_temporary_help": "Arayanlar onu diğer karşılamaların yerine duyar.",
     "set_temporary_missing": "Önce geçici bir karşılama kaydet veya yükle.",
+    "set_temporary_until": "Arayanlar onu {time} saatine kadar duyar.",
     "srv_archive_after": "Şu kadar gün sonra arşivle",
     "srv_archive_after_help": "0 her iletiyi bir saat içinde kopyalar. İletiler sunucuda kalır.",
     "srv_archive_copies_stay": "Silinen mesajların kaldırılamayan kopyaları: {count}. {error}",

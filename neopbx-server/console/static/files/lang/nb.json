@@ -4922,6 +4922,7 @@
     "tones_rtp": "Toner (RFC 4733)"
   },
   "errors": {
+    "changed_meanwhile": "Noen andre har endret dette i mellomtiden. Siden viser det som gjelder nå; endringene dine er her fortsatt. Lagre på nytt.",
     "connection_message": "En del av siden kom ikke fram, for eksempel fordi nettverket byttet. Serveren er i orden: prøv igjen.",
     "connection_title": "Forbindelsen brøt mens siden lastet",
     "error_details": "Feildetaljer",
@@ -10289,6 +10290,7 @@
     "send_done": "Satt i kø for {count} mottakere.",
     "send_failed": "Rapporten kunne ikke sendes.",
     "send_now": "Send nå",
+    "send_save_first": "Lagre endringene før du sender.",
     "tab_reports": "Rapporter",
     "tab_scheduled": "Planlagte rapporter",
     "tabs_label": "Rapporter",
@@ -13832,6 +13834,7 @@
     "set_temporary": "Spill av den midlertidige hilsenen",
     "set_temporary_help": "Innringere hører den i stedet for de andre hilsenene.",
     "set_temporary_missing": "Spill inn eller last opp en midlertidig hilsen først.",
+    "set_temporary_until": "Innringere hører den til {time}.",
     "srv_archive_after": "Arkiver etter (dager)",
     "srv_archive_after_help": "0 kopierer hver melding innen en time. Meldingene blir på serveren.",
     "srv_archive_copies_stay": "Kopier av slettede meldinger som ikke kunne fjernes: {count}. {error}",

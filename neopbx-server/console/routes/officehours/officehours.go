@@ -336,6 +336,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "schedules", x.ID); err != nil {
+			return err
+		}
 		if err := h.s.Update(r.Context(), tx, x); err != nil {
 			return err
 		}

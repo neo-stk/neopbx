@@ -12,6 +12,9 @@
 package presence
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -156,15 +159,40 @@ func (h *handlers) owns(r *http.Request, dev calling.Device) bool {
 // console shows about the device, also to a person who may not read the
 // device itself.
 type deviceKeys struct {
-	DeviceID        int64          `json:"device_id,string"`
-	DeviceName      string         `json:"device_name"`
-	DeviceKind      string         `json:"device_kind"`
-	ExtensionID     int64          `json:"extension_id,string"`
-	ExtensionNumber string         `json:"extension_number"`
-	ExtensionName   string         `json:"extension_name"`
-	CanEdit         bool           `json:"can_edit"`
-	MaxKeys         int            `json:"max_keys"`
-	Keys            []presence.Key `json:"keys"`
+	DeviceID        int64  `json:"device_id,string"`
+	DeviceName      string `json:"device_name"`
+	DeviceKind      string `json:"device_kind"`
+	ExtensionID     int64  `json:"extension_id,string"`
+	ExtensionNumber string `json:"extension_number"`
+	ExtensionName   string `json:"extension_name"`
+	CanEdit         bool   `json:"can_edit"`
+	MaxKeys         int    `json:"max_keys"`
+	// Revision names the keys below. A save on an older list is refused.
+	Revision string         `json:"revision"`
+	Keys     []presence.Key `json:"keys"`
+}
+
+// keysRevision is the same for the same keys as the reader sees them,
+// whatever their targets are called.
+func keysRevision(keys []presence.Key) string {
+	sum := sha256.New()
+	for _, k := range keys {
+		target := int64(0)
+		if k.ExtensionID != nil {
+			target = *k.ExtensionID
+		}
+		fmt.Fprintf(sum, "%s %d %d %q %q\n", k.Kind, k.Line, target, k.Label, k.Value)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:16])
+}
+
+// cover blanks what the reader may not see of the keys' targets.
+func cover(keys []presence.Key, hidden func(int64) bool) {
+	for i, k := range keys {
+		if k.ExtensionID != nil && hidden(*k.ExtensionID) {
+			keys[i].Number, keys[i].Name, keys[i].Label = "", "", ""
+		}
+	}
 }
 
 func (h *handlers) keys(w http.ResponseWriter, r *http.Request) {
@@ -191,21 +219,17 @@ func (h *handlers) answerKeys(w http.ResponseWriter, r *http.Request, dev callin
 		return
 	}
 	reach := h.keyReach(r, world, dev)
-	for i, k := range keys {
-		if k.ExtensionID == nil {
-			continue
-		}
-		if x, ok := world.Extensions[*k.ExtensionID]; !ok || !reach(x.DepartmentID) {
-			keys[i].Number, keys[i].Name, keys[i].Label = "", "", ""
-		}
-	}
+	cover(keys, func(id int64) bool {
+		x, ok := world.Extensions[id]
+		return !ok || !reach(x.DepartmentID)
+	})
 	x, err := calling.GetExtension(r.Context(), h.d.Store, dev.ExtensionID)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
 	kit.OK(w, r, deviceKeys{DeviceID: dev.ID, DeviceName: dev.Name, DeviceKind: dev.Kind, ExtensionID: x.ID,
-		ExtensionNumber: x.Number, ExtensionName: x.Name, MaxKeys: presence.MaxKeys, Keys: keys,
+		ExtensionNumber: x.Number, ExtensionName: x.Name, MaxKeys: presence.MaxKeys, Revision: keysRevision(keys), Keys: keys,
 		CanEdit: h.owns(r, dev) || authn.Grants(r).HasIn("device.edit", dev.DepartmentID)})
 }
 
@@ -278,6 +302,18 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		// The save replaces all the keys, so one made on an older list would
+		// undo what somebody else changed since
+		if err := routeutil.LockRow(r.Context(), tx, "devices", dev.ID); err != nil {
+			return err
+		}
+		now, err := presence.Keys(r.Context(), tx, dev.ID)
+		if err != nil {
+			return err
+		}
+		if cover(now, hidden); !routeutil.MatchesVersion(r, keysRevision(now)) {
+			return routeutil.ErrChangedMeanwhile
+		}
 		if err := presence.SetKeys(r.Context(), tx, dev.ID, checked); err != nil {
 			return err
 		}

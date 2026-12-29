@@ -8,17 +8,25 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Department } from '#lib/api/departments.ts';
-	import { createSchedule, updateSchedule, type Schedule, type ScheduleRange } from '#lib/api/schedules.ts';
+	import {
+		createSchedule,
+		getSchedule,
+		updateSchedule,
+		type Schedule,
+		type ScheduleRange
+	} from '#lib/api/schedules.ts';
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { changedFields, saveOnTop } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds one */
@@ -32,9 +40,12 @@
 
 	const adding = untrack(() => schedule === null);
 
+	/** New office hours go where the person may add them */
+	const mine = $derived(startDepartments('officehours.edit', departments));
+	const start = $derived(adding ? mine.start : '');
 	const departmentOptions = $derived([
-		...(adding ? [{ value: '', label: t('officehours.department_default') }] : []),
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(adding && !start ? [{ value: '', label: t('officehours.department_default') }] : []),
+		...(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
 	]);
 	const zoneOptions = $derived(
 		timeZones({ none: t('officehours.zone_default'), current: schedule?.time_zone })
@@ -48,28 +59,50 @@
 		})
 	);
 
+	const valuesOf = (s: Schedule | null) => ({
+		name: s?.name ?? '',
+		department_id: s?.department_id ?? '',
+		time_zone: s?.time_zone ?? '',
+		department_hours: s?.department_hours ?? false,
+		code: s?.code ?? ''
+	});
+	type Values = ReturnType<typeof valuesOf>;
+	const fieldsOf = (v: Values) => ({
+		...v,
+		name: v.name.trim(),
+		department_id: v.department_id || start || undefined
+	});
+	/** The copy the form was filled from: a save sends what changed on it */
+	let record = untrack(() => schedule);
+
 	const form = createForm({
-		initial: untrack(() => ({
-			name: schedule?.name ?? '',
-			department_id: schedule?.department_id ?? '',
-			time_zone: schedule?.time_zone ?? '',
-			department_hours: schedule?.department_hours ?? false,
-			code: schedule?.code ?? ''
-		})),
+		initial: untrack(() => valuesOf(schedule)),
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('officehours.name_required'),
 			code: !v.code || /^[0-9]{1,4}$/.test(v.code) ? undefined : t('api_errors.schedule_code_invalid')
 		}),
 		submit: async (v) => {
-			const body = { ...v, name: v.name.trim(), department_id: v.department_id || undefined };
-			const saved = schedule
-				? await updateSchedule(schedule.id, body)
-				: await createSchedule({ ...body, hours: WEEK });
+			const saved = record ? await change(record, v) : await createSchedule({ ...fieldsOf(v), hours: WEEK });
 			toast.success(t(adding ? 'officehours.added_done' : 'officehours.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
 		}
 	});
+
+	async function change(on: Schedule, mine: Values): Promise<Schedule> {
+		const result = await saveOnTop({
+			record: on,
+			mine,
+			valuesOf,
+			send: (v, s) => updateSchedule(s.id, changedFields(fieldsOf(v), fieldsOf(valuesOf(s))), s.updated_at),
+			read: () => getSchedule(on.id)
+		});
+		if ('saved' in result) return result.saved;
+		record = result.fresh;
+		form.reset(valuesOf(record));
+		form.values = result.values;
+		throw new FormError(t('errors.changed_meanwhile'));
+	}
 </script>
 
 <Sheet
@@ -94,7 +127,7 @@
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => form.values.department_id || start, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

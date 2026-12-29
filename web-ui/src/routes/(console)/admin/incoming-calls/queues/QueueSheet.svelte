@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
 		ESCALATIONS,
 		RESETS,
@@ -39,8 +40,11 @@
 		formProblems,
 		moveAgent,
 		splitList,
-		usesSkills
+		usesSkills,
+		withLogins,
+		type QueueForm
 	} from '#lib/queues/queues.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import RecordingTranscriptsField from '#lib/speech/RecordingTranscriptsField.svelte';
 	import { can, session } from '#lib/state/session.svelte.ts';
@@ -55,9 +59,10 @@
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { saveOnTop } from '#lib/util/edits.ts';
 
 	interface Props {
 		/** null adds one */
@@ -74,6 +79,11 @@
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let others = $state.raw<{ id: string; number: string; name: string }[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
+	/** A new queue goes where the person may add one */
+	let departments = $state.raw<Department[]>([]);
+	const mine = $derived(startDepartments('queue.edit', departments).list);
+	let picked = $state('');
+	const department = $derived(picked || mine[0]?.id || '');
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let adding_ext = $state('');
@@ -100,9 +110,11 @@
 		submit: async (v) => {
 			let saved: Queue;
 			try {
-				saved = await withStepUp(() =>
-					queue ? updateQueue(queue.id, changesFrom(queue, v)) : createQueue(bodyFrom(v))
-				);
+				saved = queue
+					? await change(queue, v)
+					: await withStepUp(() =>
+							createQueue({ ...bodyFrom(v), ...(department ? { department_id: department } : {}) })
+						);
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
 				throw err;
@@ -113,17 +125,35 @@
 		}
 	});
 
+	async function change(on: Queue, mine: QueueForm): Promise<Queue> {
+		const result = await saveOnTop({
+			record: on,
+			mine,
+			valuesOf: formFrom,
+			settle: withLogins,
+			send: (f, q) => withStepUp(() => updateQueue(q.id, changesFrom(q, f), q.updated_at)),
+			read: () => getQueue(on.id)
+		});
+		if ('saved' in result) return result.saved;
+		queue = result.fresh;
+		form.reset(formFrom(queue));
+		form.values = result.values;
+		throw new FormError(t('errors.changed_meanwhile'));
+	}
+
 	async function load() {
 		loading = true;
 		try {
-			const [q, ext, qs, sc] = await Promise.all([
+			const [q, ext, qs, sc, depts] = await Promise.all([
 				id ? getQueue(id) : Promise.resolve(null),
 				allExtensions().catch(() => [] as ExtensionChoice[]),
 				allQueues(),
-				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : []
+				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : [],
+				adding && can('department.view') ? allDepartments().catch(() => [] as Department[]) : []
 			]);
 			queue = q;
 			schedules = sc;
+			departments = depts;
 			extensions = ext;
 			others = qs.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
 			form.reset(formFrom(q));
@@ -226,6 +256,16 @@
 					{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.values.number} />{/snippet}
 				</Field>
 			</div>
+			{#if mine.length > 1}
+				<Field label={t('ring_groups.field_department')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							class="queue-department"
+							options={mine.map((d) => ({ value: d.id, label: d.name }))}
+							bind:value={() => department, (id) => (picked = id)}
+						/>{/snippet}
+				</Field>
+			{/if}
 
 			<FormSection title={t('queues.section_strategy')}>
 				<Field label={t('queues.strategy')} width="medium">
