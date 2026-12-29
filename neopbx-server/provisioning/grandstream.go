@@ -234,6 +234,9 @@ func grandstreamDialectOf(m *Model) grandstreamDialect {
 	return d
 }
 
+// gsAndroid are the firmware lines of the phones that run Android.
+var gsAndroid = map[string]bool{"gac2570": true, "gxv33xx": true, "gxv34x0": true, "wp820": true, "wp856": true}
+
 func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(string, ...any)) error {
 	// GRP26xx 1.0.15.23, GRP260x 1.0.7.71 and GXP21xx 1.0.11.106
 	// alias templates, Account, Security, Network and Upgrade sections;
@@ -271,6 +274,20 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS && c.Trust.checksSIP(m)))
 		set("audio.srtpMode", srtp)
 		set("call.autoAnswer", gsYes(l.AutoAnswer))
+		if firmware := v.FirmwareLine(m.Firmware); firmware.Knows("account.N.featureCodes.dndOn") {
+			// The do not disturb button dials these only while the phone does
+			// not run its call features itself (Enable Local Call Features);
+			// the Android phones do not by default
+			set("featureCodes.dndOn", p.DNDOn)
+			set("featureCodes.dndOff", p.DNDOff)
+			if !gsAndroid[m.Firmware] {
+				local := gsYes(p.DNDOn == "")
+				if m.Firmware == "grp260x" {
+					local = map[string]string{"Yes": "Enabled", "No": "Disabled"}[local]
+				}
+				set("featureCodes.callFeatures", local)
+			}
+		}
 		if writesCallHistory(m) {
 			// Call Log: All, IncomingAndOutgoing, Disable
 			log := "All"

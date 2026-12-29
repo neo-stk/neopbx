@@ -233,25 +233,28 @@ type yealinkPaging struct {
 
 type yealinkData struct {
 	*Profile
-	ModelName, MACColons                       string
-	Accounts                                   []yealinkAccount
-	UnusedAccounts                             []int
-	Gone                                       string // the handsets a multi-cell manager drops
-	Templates                                  []yealinkTemplate
-	Handsets                                   []yealinkHandset
-	NoLangGUI, NoAutoAnswer, ClearUnused       bool
-	TimeZoneOffset, TimeZoneName               string
-	LanguageName, Tones, LangPrefix, Guide     string
-	SSLMethod                                  int
-	LineKeys, ModuleKeys                       []yealinkKey
-	SyslogTransport                            int
-	SyslogLevel                                int
-	Paging                                     []yealinkPaging
-	PhonebookRefresh                           int
-	PhonebookOnEntry                           bool
-	NTP1, NTP2                                 string
-	KeyTransfer                                int
-	WritesCallHistory                          bool
+	ModelName, MACColons                   string
+	Accounts                               []yealinkAccount
+	UnusedAccounts                         []int
+	Gone                                   string // the handsets a multi-cell manager drops
+	Templates                              []yealinkTemplate
+	Handsets                               []yealinkHandset
+	NoLangGUI, NoAutoAnswer, ClearUnused   bool
+	TimeZoneOffset, TimeZoneName           string
+	LanguageName, Tones, LangPrefix, Guide string
+	SSLMethod                              int
+	LineKeys, ModuleKeys                   []yealinkKey
+	SyslogTransport                        int
+	SyslogLevel                            int
+	Paging                                 []yealinkPaging
+	PhonebookRefresh                       int
+	PhonebookOnEntry                       bool
+	NTP1, NTP2                             string
+	KeyTransfer                            int
+	WritesCallHistory                      bool
+	// DNDPhone and DNDAccount: the firmware has the codes of its do not disturb
+	// button for the whole phone, or for each account of a DECT base.
+	DNDPhone, DNDAccount                       bool
 	FirmwareURL, PhoneURL, CommonFile, MACFile string
 	AuthorityURL                               string
 	AnswersByHeader                            bool
@@ -284,6 +287,8 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		return d, nil
 	}
 	p := in.Profile
+	firmware := v.FirmwareLine(m.Firmware)
+	d.DNDPhone, d.DNDAccount = firmware.Knows("features.dnd.on_code"), firmware.Knows("account.X.dnd.on_code")
 	d.Profile, d.AuthorityURL, d.AnswersByHeader = p, in.Trust.givenURL(), AnswersByHeader(m)
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)

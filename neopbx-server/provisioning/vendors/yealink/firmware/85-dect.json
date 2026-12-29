@@ -30,6 +30,8 @@
     "account.X.codec.pcmu.enable",
     "account.X.codec.pcmu.priority",
     "account.X.display_name",
+    "account.X.dnd.off_code",
+    "account.X.dnd.on_code",
     "account.X.dtmf.type",
     "account.X.enable",
     "account.X.label",

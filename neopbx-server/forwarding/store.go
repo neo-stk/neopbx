@@ -1395,6 +1395,30 @@ func StatusCodes(ctx context.Context, q store.Querier) (map[string]string, error
 	return out, nil
 }
 
+// DNDCodes are the dial codes that turn do not disturb on and off, both ""
+// unless both can be dialled. Off is the code of the available status.
+func DNDCodes(ctx context.Context, q store.Querier) (on, off string, err error) {
+	rows, err := ListFeatureCodes(ctx, q)
+	if err != nil {
+		return "", "", err
+	}
+	for _, c := range rows {
+		if !c.Enabled || c.EmergencyClash {
+			continue
+		}
+		switch c.Feature {
+		case FeatureDND:
+			on = c.Code
+		case FeatureAvailable:
+			off = c.Code
+		}
+	}
+	if on == "" || off == "" {
+		return "", "", nil
+	}
+	return on, off, nil
+}
+
 // GetFeatureCode reads one row.
 func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCodeRow, error) {
 	all, err := ListFeatureCodes(ctx, q)

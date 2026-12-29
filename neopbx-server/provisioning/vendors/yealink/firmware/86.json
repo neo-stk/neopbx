@@ -53,6 +53,8 @@
     "expansion_module.X.key.X.line",
     "expansion_module.X.key.X.type",
     "expansion_module.X.key.X.value",
+    "features.dnd.off_code",
+    "features.dnd.on_code",
     "features.intercom.allow",
     "features.remote_phonebook.enable",
     "features.remote_phonebook.enter_update_enable",

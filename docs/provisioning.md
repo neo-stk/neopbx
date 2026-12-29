@@ -59,7 +59,9 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    into an empty key. A queue login key becomes a BLF key on `*64<queue>*<own number>`
    on every model with BLF keys. A status key becomes a speed dial key on the
    [dial code](forwarding.md#dial-codes) of its status; the one for do not disturb dials
-   `status.dnd_toggle`, so a second press ends it. A status whose code is off gives an empty key. A phone's own BLF or intercom key names an extension the person
+   `status.dnd_toggle`, so a second press ends it. A status whose code is off gives an empty key. The phone's
+   own do not disturb button dials `status.dnd` when it is turned on and `status.available` when it is
+   turned off (#2624, [below](#the-do-not-disturb-button)). A phone's own BLF or intercom key names an extension the person
    who saves it sees, in the phone's company; any other number is refused with `key_target_hidden`,
    the same answer for a number that is no extension (#2557). A key answered without its number
    comes back empty and keeps it. The audit entry `phone.updated` names the changed key positions,
@@ -1632,6 +1634,39 @@ it fetched from before. A model without keys, such as a DECT base, is not told.
 provisioning settings for every phone and in a phone's own settings. Empty writes nothing and leaves
 it to the phone. NeoPBX writes it as `transfer.dsskey_deal_type` (Yealink), `quick_transfer` (Snom)
 and `call.transfer.modeViaVpk` or `P8390` (Grandstream).
+
+### The do not disturb button
+
+Turned on at the phone itself, do not disturb makes the phone turn calls away, and the phone dials
+the code of `status.dnd`, so the person's status says it everywhere. Turned off there, it dials the
+code of `status.available`. When one of the two codes is off, the files say that there is none.
+A changed code reaches a phone at its next fetch, as with status keys.
+
+| Phones | Settings | Source |
+|---|---|---|
+| Yealink desk phones | `features.dnd.on_code`, `features.dnd.off_code` | Administrator's Guides V83.10, V86.60 and V86.11, and V80.14 for the T56A and T58V |
+| Yealink DECT bases | `account.X.dnd.on_code`, `account.X.dnd.off_code`, by handset | Administrator's Guide for DECT IP Phones V85.30, and that of the W80 |
+| Grandstream GRP, GXP21xx, GXV, WP816, WP820, WP826, WP836, WP856, GAC2570 | `account.N.featureCodes.dndOn`, `dndOff` | config-template-12022026.zip, and the administration guides of the GRP261x and GXP21xx |
+| Snom desk phones | `dnd_on_code`, `dnd_off_code` | Snom Service Hub, the page of each setting |
+| Snom C520 and C620 | `sip_account.x.access_code_dnd_on`, `access_code_dnd_off` | the Administrator and Provisioning Manual of each |
+| ALE M3, M5, M7 | `TelephonyDndOnCode`, `TelephonyDndOffCode` | Deployment Guide with Open SIP PBXs, 2020 July V1, which names them without describing them |
+
+A Grandstream phone uses these codes only with **Enable Local Call Features** off
+(`featureCodes.callFeatures`), so the files switch it off while there are codes. The phone's own star
+codes, such as `*72`, then go to NeoPBX as dialled.
+
+Not built, after the makers' own guides:
+
+- Panasonic, Mitel and AudioCodes tell the server by a SIP subscription (`as-feature-event`, or
+  BroadSoft's feature key synchronization), which NeoPBX does not answer. Mitel's `dnd key mode` only
+  says which accounts the key is for.
+- Cisco's `DND_Act_Code` is a code that the ATA itself takes from an analog phone. It has no button.
+- Fanvil's manuals name the codes on the web page (**Use Feature Code**), but no guide gives their
+  names in the configuration file.
+- Auerswald's guide describes the button as the phone's own, with no code.
+
+None of this was tried on a real phone. When the status changes elsewhere, the phone's own do not
+disturb stays as it is: turned on at the phone, it is turned off there.
 
 ## Adding a vendor
 

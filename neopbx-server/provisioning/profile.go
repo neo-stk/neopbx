@@ -71,6 +71,9 @@ type Profile struct {
 	// DoorCode is the code a door station opens on during a call, "" to
 	// leave what is set on the station.
 	DoorCode string
+	// DNDOn and DNDOff are what the phone's own do not disturb button dials, so
+	// that it sets the person's status, both "" for nothing.
+	DNDOn, DNDOff string
 	// GoneIPUIs are handsets a multi-cell manager took in by an earlier file
 	// and is to drop.
 	GoneIPUIs []string
