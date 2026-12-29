@@ -43,6 +43,9 @@ local_time.ntp_server1 = {{v .NTP1}}
 {{- end}}
 {{- if .NTP2}}
 local_time.ntp_server2 = {{v .NTP2}}
+{{- else if .NTP1}}
+## No second server: the first one again, as the phone would keep an old one and go to pool.ntp.org without any.
+local_time.ntp_server2 = {{v .NTP1}}
 {{- end}}
 {{- if .NTPIntervalSeconds}}
 local_time.interval = {{.NTPIntervalSeconds}}
@@ -88,6 +91,10 @@ account.{{.N}}.dtmf.type = 1
 voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
 account.{{.N}}.subscribe_mwi = 1
 account.{{.N}}.subscribe_mwi_to_vm = 1
+{{- else}}
+voice_mail.number.{{.N}} = {{vc ""}}
+account.{{.N}}.subscribe_mwi = 0
+account.{{.N}}.subscribe_mwi_to_vm = 0
 {{- end}}
 {{- $n := .N}}
 {{- range .Codecs}}
@@ -101,11 +108,11 @@ account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
 ## The other accounts are off and empty, so a removed handset's login does not stay here.
 {{- range .UnusedAccounts}}
 account.{{.}}.enable = 0
-account.{{.}}.label = {{v ""}}
-account.{{.}}.display_name = {{v ""}}
-account.{{.}}.auth_name = {{v ""}}
-account.{{.}}.user_name = {{v ""}}
-account.{{.}}.password = {{v ""}}
+account.{{.}}.label = {{vc ""}}
+account.{{.}}.display_name = {{vc ""}}
+account.{{.}}.auth_name = {{vc ""}}
+account.{{.}}.user_name = {{vc ""}}
+account.{{.}}.password = {{vc ""}}
 {{- end}}
 
 ## Calls the handsets list ("Call Log Configuration"): none on a phone people share.
@@ -120,8 +127,8 @@ features.remote_phonebook.flash_time = {{$.PhonebookRefresh}}
 {{- else}}
 
 ## No remote phone book.
-remote_phonebook.data.1.url =
-remote_phonebook.data.1.name =
+remote_phonebook.data.1.url = {{vc ""}}
+remote_phonebook.data.1.name = {{vc ""}}
 features.remote_phonebook.enable = 0
 {{- end}}
 {{- if .FirmwareURL}}

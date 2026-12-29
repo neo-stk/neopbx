@@ -397,7 +397,7 @@ func TestAW70BHandsetRingsOnItsOwnAccountOnly(t *testing.T) {
 	}
 	// A base keeps what a file leaves out: account 2's old login is emptied
 	for _, key := range []string{"account.2.user_name", "account.2.auth_name", "account.2.password", "account.2.label"} {
-		if got := one(t, lines, key); got != "" {
+		if got := one(t, lines, key); got != "%NULL%" {
 			t.Errorf("%s = %q on a handset without an extension", key, got)
 		}
 	}
@@ -447,6 +447,94 @@ func TestCodecsTheModelLacksAreLeftOutWithAWarning(t *testing.T) {
 		got := codecsFor(&Profile{Codecs: c.endpoint}, m, func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) })
 		if !slices.Equal(got, c.want) || len(said) != c.warns || !strings.Contains(strings.Join(said, "\n"), c.says) {
 			t.Errorf("endpoint %v: got %v, warnings %q", c.endpoint, got, said)
+		}
+	}
+}
+
+// yealinkFiles are the settings of all files of a model for a profile.
+func yealinkFiles(t *testing.T, model string, change func(*Profile)) map[string][]string {
+	t.Helper()
+	c, drivers := testDrivers(t)
+	m := c.Model(model)
+	p := sampleProfile(model, "001565aabb01", 1)
+	if m.DECTHandsets > 0 {
+		p.Keys, p.Lines[0].Handset = nil, 1
+	}
+	change(&p)
+	out := map[string][]string{}
+	for _, spec := range drivers["yealink"].Files(m, p.MAC) {
+		r, err := drivers["yealink"].Render(spec, RenderInput{Profile: &p, Model: m, MAC: p.MAC})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range yealinkLines(t, r.Body) {
+			out[k] = append(out[k], v...)
+		}
+	}
+	return out
+}
+
+// A Yealink phone keeps what a file leaves out or blank. A paging group taken
+// off the list is cleared by name, up to the last one a phone can have.
+func TestAYealinkForgetsRemovedPagingGroups(t *testing.T) {
+	groups := []PagingGroup{{Address: "239.1.1.1:5000", Label: "All"}, {Address: "239.1.1.2:5000"}}
+	for n := range len(groups) + 1 {
+		got := yealinkFiles(t, "yealink-t54w", func(p *Profile) { p.Paging = groups[:n] })
+		for i := 1; i <= 31; i++ {
+			address, label := "%NULL%", "%NULL%"
+			if i <= n {
+				address = groups[i-1].Address
+				if groups[i-1].Label != "" {
+					label = groups[i-1].Label
+				}
+			}
+			key := fmt.Sprintf("multicast.listen_address.%d.", i)
+			if a, l := one(t, got, key+"ip_address"), one(t, got, key+"label"); a != address || l != label {
+				t.Errorf("%d groups, place %d: %q %q, want %q %q", n, i, a, l, address, label)
+			}
+		}
+	}
+}
+
+// Without a voicemail number the phone forgets the one it had and stops
+// watching the mailbox, on a desk phone and on every handset of a base.
+func TestAYealinkForgetsItsMailbox(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w70b", "yealink-w80dm"} {
+		for number, want := range map[string][3]string{"*97": {"*97", "1", "1"}, "": {"%NULL%", "0", "0"}} {
+			got := yealinkFiles(t, model, func(p *Profile) { p.Lines[0].VoicemailNumber = number })
+			if have := [3]string{one(t, got, "voice_mail.number.1"), one(t, got, "account.1.subscribe_mwi"), one(t, got, "account.1.subscribe_mwi_to_vm")}; have != want {
+				t.Errorf("%s with the number %q: %q, want %q", model, number, have, want)
+			}
+		}
+	}
+}
+
+// With one time server the phone keeps no second one: neither an old one nor
+// its own pool.ntp.org, which it would ask when the first does not answer.
+func TestAYealinkForgetsItsSecondTimeServer(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w80dm"} {
+		for _, servers := range [][]string{{"ntp1.example.com", "ntp2.example.com"}, {"ntp1.example.com"}} {
+			got := yealinkFiles(t, model, func(p *Profile) { p.NTPServers = servers })
+			if first, second := one(t, got, "local_time.ntp_server1"), one(t, got, "local_time.ntp_server2"); first != servers[0] || second != servers[len(servers)-1] {
+				t.Errorf("%s with %q: %q and %q", model, servers, first, second)
+			}
+		}
+	}
+}
+
+// A removed phone book and the login of an account nobody has are cleared by
+// name, and no line of a file clears by being blank, which a phone ignores.
+func TestAYealinkForgetsPhoneBooksAndLogins(t *testing.T) {
+	for _, model := range []string{"yealink-t54w", "yealink-w70b", "yealink-w80dm"} {
+		got := yealinkFiles(t, model, func(p *Profile) { p.Phonebook = nil })
+		keys := []string{"remote_phonebook.data.1.url", "remote_phonebook.data.1.name"}
+		if model != "yealink-t54w" {
+			keys = append(keys, "account.2.label", "account.2.display_name", "account.2.auth_name", "account.2.user_name", "account.2.password")
+		}
+		for _, k := range keys {
+			if v := one(t, got, k); v != "%NULL%" {
+				t.Errorf("%s: %s = %q", model, k, v)
+			}
 		}
 	}
 }

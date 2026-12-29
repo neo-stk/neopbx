@@ -4,8 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The manager of a Yealink multi-cell system gets one file: a server template
@@ -121,8 +126,10 @@ func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
 	fetch := func() {
 		t.Helper()
 		ph := e.reload(id)
-		if o := e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonConfig, nil, "", "", nil, nil); o.status != 200 {
+		if o := e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonConfig, nil, "", nil, nil, nil); o.status != 200 {
 			t.Fatalf("status %d", o.status)
+		} else {
+			o.got()
 		}
 	}
 	set("02A1B2C3D4", Handset{Slot: 2, DeviceID: "41", IPUI: "02A1B2C3D5"}, Handset{Slot: 3, DeviceID: "42", IPUI: "02A1B2C3D6"})
@@ -137,7 +144,7 @@ func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
 	}
 	// Another file in between changes nothing
 	ph := e.reload(id)
-	e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonBootstrap, nil, "", "", nil, nil)
+	e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonBootstrap, nil, "", nil, nil, nil).got()
 	if got := line(); got != "02A1B2C3D4,02A1B2C3D5" {
 		t.Errorf("after another file drops %q", got)
 	}
@@ -154,5 +161,61 @@ func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
 	gone, known := crowd.goneHandsets()
 	if n := len(strings.Join(gone, ",")); n > 512 || len(gone) != 46 || len(known) != 14 {
 		t.Errorf("one file names %d handsets in %d characters and leaves %d", len(gone), n, len(known))
+	}
+}
+
+// brokenWriter is a connection that breaks in the middle of a file.
+type brokenWriter struct{ *httptest.ResponseRecorder }
+
+func (w brokenWriter) Write(b []byte) (int, error) {
+	n, _ := w.ResponseRecorder.Write(b[:len(b)/2])
+	return n, errors.New("the connection broke")
+}
+
+// Only a phone that got its file whole has it: a HEAD, which sends none, and a
+// connection that breaks leave what the next file says as it was.
+func TestAFileThatDidNotArriveIsNoFetch(t *testing.T) {
+	e := newTestEnv(t)
+	for _, id := range []string{"40", "41"} {
+		e.store.AddDevice(Device{ID: id, DepartmentID: 1, Username: "dev-" + id, Password: "sip-pass", Name: "Person " + id, Extension: "2" + id, Enabled: true, Transport: TransportTLS, SRTP: SRTPRequired})
+	}
+	ph := e.phone("001565aabb80", "yealink-w80dm", "40")
+	ph.IPUI, ph.Handsets = "02A1B2C3D4", []Handset{{Slot: 2, DeviceID: "41", IPUI: "02A1B2C3D5"}}
+	if err := e.store.UpdatePhone(t.Context(), ph); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(method string, w http.ResponseWriter) {
+		req := e.own(e.reload(ph.ID), "001565aabb80.cfg", "Yealink W80DM 103.83.0.80 00:15:65:aa:bb:80")
+		req.Address = "192.0.2.80"
+		e.svc.ServePhone(w, httptest.NewRequest(method, "/provisioning/x", nil), req)
+	}
+	first := httptest.NewRecorder()
+	if ask(http.MethodGet, first); first.Code != http.StatusOK {
+		t.Fatalf("the first file: %d %+v", first.Code, e.lastFetch())
+	}
+	ph = e.reload(ph.ID)
+	ph.Handsets = nil
+	if err := e.store.UpdatePhone(t.Context(), ph); err != nil {
+		t.Fatal(err)
+	}
+	before := *e.reload(ph.ID).LastFetch
+	e.clock.Add(time.Minute)
+	head := httptest.NewRecorder()
+	if ask(http.MethodHead, head); head.Code != http.StatusOK || head.Body.Len() != 0 {
+		t.Fatalf("a HEAD: %d with %d bytes", head.Code, head.Body.Len())
+	}
+	ask(http.MethodGet, brokenWriter{httptest.NewRecorder()})
+	if after := *e.reload(ph.ID).LastFetch; !reflect.DeepEqual(after, before) {
+		t.Errorf("the last fetch became %+v, was %+v", after, before)
+	}
+	for i, want := range []bool{true, false} {
+		w := httptest.NewRecorder()
+		ask(http.MethodGet, w)
+		if got := strings.Contains(w.Body.String(), "operation.handset.unregister_list = 02A1B2C3D5\n"); got != want {
+			t.Errorf("file %d drops the handset: %v", i+1, got)
+		}
+		if w.Header().Get("Content-Length") != strconv.Itoa(w.Body.Len()) {
+			t.Errorf("file %d has %d bytes, Content-Length %s", i+1, w.Body.Len(), w.Header().Get("Content-Length"))
+		}
 	}
 }

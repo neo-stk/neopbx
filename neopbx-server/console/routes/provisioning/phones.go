@@ -690,7 +690,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	// Another device puts its SIP password into the phone's files (#579)
 	added := ""
 	if in.DeviceID != nil && *in.DeviceID != "" && *in.DeviceID != ph.DeviceID {
-		if !h.steppedUp(w, r) || !h.countLine(w, r, ph) {
+		if !h.steppedUp(w, r) {
 			return
 		}
 		added = *in.DeviceID
@@ -706,13 +706,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	// A redirected phone's new MAC address goes to the service
 	// (syncRedirect), with the checks of POST .../redirect
-	if ph.MAC != before.MAC && ph.Redirect != "" {
-		if !h.steppedUp(w, r) {
-			return
-		}
-		if _, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow); !ok {
-			return
-		}
+	redirected := ph.MAC != before.MAC && ph.Redirect != ""
+	if redirected && !h.steppedUp(w, r) {
+		return
 	}
 	// A DECT base's handsets share its department: the base cannot move
 	// to a device of another department, or to none, while it has any. A
@@ -734,6 +730,14 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "phone keys", err)
 			return
 		}
+	}
+	// One count for the whole change, once nothing else refuses it
+	if redirected {
+		if _, ok := h.countChange(w, r, ph, siplogins.PhoneWindow, added); !ok {
+			return
+		}
+	} else if added != "" && !h.countLine(w, r, ph) {
+		return
 	}
 	ph.UpdatedAt = h.now().UTC()
 	// A phone that moves to another device gets a new URL: the old one
@@ -1548,8 +1552,14 @@ func (h *handlers) countLine(w http.ResponseWriter, r *http.Request, ph prov.Pho
 // whose devices the account got this hour or that has none. Past the limit
 // it answers 429, writes the refusal to the audit log and returns false.
 func (h *handlers) countLogins(w http.ResponseWriter, r *http.Request, ph prov.Phone, a siplogins.Action) (int, bool) {
+	return h.countChange(w, r, ph, a, "")
+}
+
+// countChange is countLogins for a change that also puts the device added on
+// the phone, which counts once as in countLine.
+func (h *handlers) countChange(w http.ResponseWriter, r *http.Request, ph prov.Phone, a siplogins.Action, added string) (int, bool) {
 	devices := ph.Devices()
-	ok, counted := h.logins.Phone(w, r, a, devices)
+	ok, counted := h.logins.Change(w, r, a, added, devices)
 	if !ok {
 		h.audit(r, "phone.secrets_refused", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "what": string(a), "lines": len(devices),
 			"per_hour": siplogins.LoginsPerHour})

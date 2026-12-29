@@ -24,6 +24,10 @@ account.{{.N}}.auto_answer = {{if .AutoAnswer}}1{{else}}0{{end}}
 voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
 account.{{.N}}.subscribe_mwi = 1
 account.{{.N}}.subscribe_mwi_to_vm = 1
+{{- else}}
+voice_mail.number.{{.N}} = {{vc ""}}
+account.{{.N}}.subscribe_mwi = 0
+account.{{.N}}.subscribe_mwi_to_vm = 0
 {{- end}}
 ## Codecs ("Audio Codecs"): priority 1 is the first choice.
 {{- $n := .N}}
@@ -40,11 +44,11 @@ account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
 {{- range .UnusedAccounts}}
 account.{{.}}.enable = 0
 {{- if $.ClearUnused}}
-account.{{.}}.label = {{v ""}}
-account.{{.}}.display_name = {{v ""}}
-account.{{.}}.auth_name = {{v ""}}
-account.{{.}}.user_name = {{v ""}}
-account.{{.}}.password = {{v ""}}
+account.{{.}}.label = {{vc ""}}
+account.{{.}}.display_name = {{vc ""}}
+account.{{.}}.auth_name = {{vc ""}}
+account.{{.}}.user_name = {{vc ""}}
+account.{{.}}.password = {{vc ""}}
 {{- end}}
 {{- end}}
 {{- end}}

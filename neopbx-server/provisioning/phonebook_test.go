@@ -193,7 +193,7 @@ func TestAPhonebookGoesWithItsPerson(t *testing.T) {
 		{"with another person", "001565aabb01", "yealink-t54w", "7-4-1", nil, []string{"/phonebook-7-4-1.xml\n"}, nil},
 		{"shared", "001565aabb01", "yealink-t54w", "8-5-1", &Shared{Person: true}, []string{"/phonebook-8-5-1.xml\n", "flash_time = 3600\n"}, nil},
 		{"with nobody", "001565aabb01", "yealink-t54w", "", &Shared{},
-			[]string{"remote_phonebook.data.1.url =\n", "features.remote_phonebook.enable = 0\n"}, []string{"phonebook-"}},
+			[]string{"remote_phonebook.data.1.url = %NULL%\n", "features.remote_phonebook.enable = 0\n"}, []string{"phonebook-"}},
 		{"a Grandstream phone with nobody", "000b82aabb01", "grandstream-grp2614", "", &Shared{},
 			[]string{`"phonebook.download.mode">EnabledUseHTTPS<`, `"phonebook.download.interval">5<`}, []string{"phonebook.xml"}},
 		{"a GXV3370, which takes two hours at least", "000b82aabb01", "grandstream-gxv3370", "8-5-1", &Shared{Person: true},

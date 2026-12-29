@@ -53,6 +53,9 @@ local_time.ntp_server1 = {{v .NTP1}}
 {{- end}}
 {{- if .NTP2}}
 local_time.ntp_server2 = {{v .NTP2}}
+{{- else if .NTP1}}
+## No second server: the first one again, as the phone would keep an old one and go to pool.ntp.org without any.
+local_time.ntp_server2 = {{v .NTP1}}
 {{- end}}
 {{- if .NTPIntervalSeconds}}
 local_time.interval = {{.NTPIntervalSeconds}}
@@ -128,8 +131,8 @@ features.remote_phonebook.enter_update_enable = 1
 {{- else}}
 
 ## No remote phone book.
-remote_phonebook.data.1.url =
-remote_phonebook.data.1.name =
+remote_phonebook.data.1.url = {{vc ""}}
+remote_phonebook.data.1.name = {{vc ""}}
 features.remote_phonebook.enable = 0
 {{- end}}
 {{- if .FirmwareURL}}
@@ -161,11 +164,9 @@ static.network.vlan.internet_port_priority = {{.Network.VLANPriority}}
 static.network.vlan.internet_port_enable = 0
 {{- end}}
 static.network.lldp.enable = {{if .Network.LLDP}}1{{else}}0{{end}}
-{{- if .Paging}}
 
-## Multicast paging ("Multicast Paging"): the groups the phone plays.
+## Multicast paging ("Multicast Paging"): the groups the phone plays. %NULL% clears a place without one.
 {{- range .Paging}}
-multicast.listen_address.{{.N}}.ip_address = {{v .Address}}
-multicast.listen_address.{{.N}}.label = {{v .Label}}
-{{- end}}
+multicast.listen_address.{{.N}}.ip_address = {{vc .Address}}
+multicast.listen_address.{{.N}}.label = {{vc .Label}}
 {{- end}}

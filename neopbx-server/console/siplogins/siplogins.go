@@ -180,24 +180,36 @@ func (l *Limits) Logins(w http.ResponseWriter, r *http.Request, a Action, n int)
 // current window does not count again. counted is how many it counted.
 // Past the limit it answers 429 and returns false.
 func (l *Limits) Phone(w http.ResponseWriter, r *http.Request, a Action, devices []string) (ok bool, counted int) {
+	return l.Change(w, r, a, "", devices)
+}
+
+// Change is Phone for a change that also puts the device added on the phone
+// ("" for none): that one counts once, whatever the account got before, and
+// all of it counts or none. The caller notes it with Added once the change
+// stands.
+func (l *Limits) Change(w http.ResponseWriter, r *http.Request, a Action, added string, devices []string) (ok bool, counted int) {
 	l.mu.Lock()
 	now := l.now()
 	l.prune(now)
 	key := Actor(r)
 	var fresh []string
 	for _, d := range devices {
-		if l.devices[key].includes(d, now) {
+		if d == added || l.devices[key].includes(d, now) {
 			continue
 		}
 		if until, ok := l.seen[key+"|"+d]; (!ok || !now.Before(until)) && !slices.Contains(fresh, d) {
 			fresh = append(fresh, d)
 		}
 	}
-	if len(fresh) == 0 {
+	counted = len(fresh)
+	if added != "" {
+		counted++
+	}
+	if counted == 0 {
 		l.mu.Unlock()
 		return true, 0
 	}
-	ok, wait, warn := take(l.logins, key, len(fresh), LoginsPerHour, now)
+	ok, wait, warn := take(l.logins, key, counted, LoginsPerHour, now)
 	if ok {
 		until := l.logins[key].start.Add(Window)
 		for _, d := range fresh {
@@ -206,10 +218,10 @@ func (l *Limits) Phone(w http.ResponseWriter, r *http.Request, a Action, devices
 	}
 	l.mu.Unlock()
 	if !ok {
-		refuse(w, r, a, CodeLogins, LoginsPerHour, len(fresh), wait, warn, key)
+		refuse(w, r, a, CodeLogins, LoginsPerHour, counted, wait, warn, key)
 		return false, 0
 	}
-	return true, len(fresh)
+	return true, counted
 }
 
 func (l *Limits) Device(w http.ResponseWriter, r *http.Request) (record func(string), ok bool) {

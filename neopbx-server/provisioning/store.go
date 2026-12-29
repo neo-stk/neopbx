@@ -29,7 +29,7 @@ type Store interface {
 	// have a device.
 	CreatePhone(ctx context.Context, p Phone) (Phone, error)
 	// UpdatePhone replaces a phone, with the same errors as CreatePhone
-	// and ErrNotFound.
+	// and ErrNotFound. One with another MAC address has no last fetch.
 	UpdatePhone(ctx context.Context, p Phone) error
 	// DeletePhone removes a phone, ErrNotFound for none.
 	DeletePhone(ctx context.Context, id string) error
@@ -124,6 +124,10 @@ type Phone struct {
 	Redirect string
 	// LastFetch is the last file the phone got, nil before the first.
 	LastFetch *LastFetch
+	// Replaced says that the phone took the place of one that had fetched
+	// (UpdatePhone with another MAC address) and has not fetched yet itself:
+	// what is known of the other says nothing about it.
+	Replaced bool
 	// WaitingSince is since when a DECT base's configuration is another one
 	// than the one it fetched last, zero while it is not (Waiting).
 	WaitingSince time.Time
@@ -537,6 +541,11 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	if !p.UpdatedAt.After(cur.UpdatedAt) {
 		p.UpdatedAt = cur.UpdatedAt.Add(time.Millisecond)
 	}
+	if p.MAC != cur.MAC {
+		// Another phone, which has fetched nothing yet
+		p.Replaced = cur.Replaced || cur.LastFetch != nil
+		p.LastFetch, p.WaitingSince = nil, time.Time{}
+	}
 	s.phones[p.ID] = clonePhone(p)
 	return nil
 }
@@ -584,7 +593,7 @@ func (s *MemoryStore) RecordPhoneFetch(_ context.Context, id string, last LastFe
 	default:
 		last.Config = ""
 	}
-	p.LastFetch = &last
+	p.LastFetch, p.Replaced = &last, false
 	if last.Certified {
 		p.CertifiedMAC = p.MAC
 	}

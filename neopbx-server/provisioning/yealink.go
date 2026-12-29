@@ -21,12 +21,32 @@ func init() { driverMakers["yealink"] = newYealinkDriver }
 type yealinkDriver struct{ *templateDriver }
 
 func newYealinkDriver(v *Vendor) (Driver, error) {
-	td, err := newTemplateDriver(v, template.FuncMap{"v": noLineBreak}, yealinkView)
+	td, err := newTemplateDriver(v, template.FuncMap{"v": noLineBreak, "vc": yealinkValue}, yealinkView)
 	if err != nil {
 		return nil, err
 	}
 	return &yealinkDriver{td}, nil
 }
+
+// yealinkClear takes a value off a phone ("If you want to reset the
+// configuration of a parameter, set the value of the parameter to !NULL! or
+// %NULL%", Auto Provisioning Guide V73.40, appendix; V86.60 writes
+// sip.reserve_characters so). Leaving the value blank or the parameter out keeps
+// what the phone has: only a boot file changes that, and NeoPBX serves none
+// ("overwrite_mode", V86.60; Auto Provisioning Guide V81.73).
+const yealinkClear = "%NULL%"
+
+// yealinkValue is the template function "vc": a value, or what clears it.
+func yealinkValue(s string) (string, error) {
+	if s == "" {
+		return yealinkClear, nil
+	}
+	return noLineBreak(s)
+}
+
+// yealinkPagingGroups is how many groups a phone listens to
+// (multicast.listen_address.X, X 1 to 31).
+const yealinkPagingGroups = 31
 
 // yealinkMultiCell is the DECT manager of a multi-cell system (W75DM,
 // W80DM, W90DM): accounts name a SIP server template and belong to the
@@ -402,11 +422,15 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		// static.syslog.level lists 0 (emergency) to 6 (informational)
 		d.SyslogLevel = min(sl.Level, 6)
 	}
-	if len(p.Paging) > 31 {
-		return nil, invalid("paging", "Yealink phones listen to 31 groups at most")
+	if len(p.Paging) > yealinkPagingGroups {
+		return nil, invalid("paging", "Yealink phones listen to %d groups at most", yealinkPagingGroups)
 	}
-	for i, g := range p.Paging {
-		d.Paging = append(d.Paging, yealinkPaging{N: i + 1, PagingGroup: g})
+	for i := range yealinkPagingGroups {
+		g := yealinkPaging{N: i + 1}
+		if i < len(p.Paging) {
+			g.PagingGroup = p.Paging[i]
+		}
+		d.Paging = append(d.Paging, g)
 	}
 	if pb := p.Phonebook; pb != nil {
 		d.PhonebookRefresh = pb.RefreshSeconds

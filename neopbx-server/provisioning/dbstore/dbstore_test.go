@@ -313,6 +313,55 @@ func TestRecordPhoneFetchKeepsTheMarkOfTheFetchThatTookIt(t *testing.T) {
 	})
 }
 
+// Another MAC address is another phone: nothing of what the one before
+// fetched stays, while any other change keeps it.
+func TestAnotherMACAddressHasFetchedNothing(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		dev, _ := f.device("201", f.main, "")
+		id := f.phone("000413000001", dev).ID
+		phone := func() prov.Phone {
+			t.Helper()
+			p, err := f.s.Phone(f.ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		if err := f.s.RecordPhoneFetch(f.ctx, id, prov.LastFetch{At: time.Now(), Address: "192.0.2.1", UserAgent: "ua", Firmware: "10.1", IPUIs: []string{"02A1B2C3D4"},
+			Authorities: []string{"ab"}, Hosts: []string{"pbx.example.com"}, Config: "own-folder", Settles: true}, "192.0.2.1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.s.SetWaiting(f.ctx, id, "own-folder", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		p := phone()
+		p.TokenGeneration++
+		if err := f.s.UpdatePhone(f.ctx, p); err != nil {
+			t.Fatal(err)
+		}
+		if p = phone(); p.LastFetch == nil || p.LastFetch.Firmware != "10.1" || p.WaitingSince.IsZero() {
+			t.Fatalf("a new URL lost the last fetch: %+v", p.LastFetch)
+		}
+		p.MAC = "000413000002"
+		if err := f.s.UpdatePhone(f.ctx, p); err != nil {
+			t.Fatal(err)
+		}
+		if p = phone(); p.LastFetch != nil || !p.Replaced || !p.WaitingSince.IsZero() || !slices.Equal(p.KnownAddresses, []string{"192.0.2.1"}) {
+			t.Fatalf("the new phone has %+v, waits since %s, known %v", p.LastFetch, p.WaitingSince, p.KnownAddresses)
+		}
+		if err := f.s.RecordPhoneFetch(f.ctx, id, prov.LastFetch{At: time.Now()}, ""); err != nil {
+			t.Fatal(err)
+		}
+		if p = phone(); p.Replaced {
+			t.Error("it still counts as not having fetched")
+		}
+		if lf := p.LastFetch; lf == nil || lf.Config != "" || len(lf.IPUIs)+len(lf.Authorities)+len(lf.Hosts) != 0 {
+			t.Fatalf("its first fetch brought back %+v", lf)
+		}
+	})
+}
+
 func TestRecordPhoneFetchesAtOnceLoseNoAddress(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
