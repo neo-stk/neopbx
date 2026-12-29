@@ -338,19 +338,69 @@ func TestWhatComesWhileADialIsOut(t *testing.T) {
 			over(t, h)
 		})
 	})
+	t.Run("something has the call go on", func(t *testing.T) {
+		h, port, release := out(t, "112", true, func(c *Call, o *OutboundDial) { o.tryNext(c) })
+		time.Sleep(20 * time.Millisecond)
+		if n := len(port.got()); n != 1 {
+			t.Errorf("Asterisk was asked for %q while the first dial was out", port.got())
+		}
+		release()
+		h.settle()
+		h.advance(3 * time.Second)
+		if !h.a1.TalksTo(h.carrierA) || h.carrierB.Calls() != 0 {
+			t.Errorf("line 1 has %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		over(t, h)
+	})
 	t.Run("another line is back", func(t *testing.T) {
-		// The line that is dialled has its ring time then, and not the last one's
+		// The last line is dialled: it has a ring time from then on, and does not ring for good
 		h, _, release := out(t, "112", true, func(c *Call, o *OutboundDial) {
-			back := o.d.Trunks[o.next]
-			o.next, o.second = len(o.d.Trunks), nil
+			back := o.choice
+			back.TrunkID, back.last = "2", false
 			o.resting = append(o.resting, back)
 			o.isBack(c, back)
-		}, func(h *routingHarness) { h.carrierA.SetNumber("112", rings) })
+		}, func(h *routingHarness) {
+			onlyLines(h, "1")
+			h.carrierA.SetNumber("112", rings)
+		})
 		release()
 		h.settle()
 		h.advance(DefaultEmergencyRing + 3*time.Second)
 		if !h.a1.TalksTo(h.carrierB) {
 			t.Errorf("the call is not on the line that is back: %q", h.ast.Leftovers())
+		}
+		over(t, h)
+	})
+	t.Run("another of its lines is found", func(t *testing.T) {
+		// Both ring then, and the one that answers has the call
+		h, _, release := out(t, "112", true, func(c *Call, o *OutboundDial) {
+			found, err := c.DialTrunk(o.d.Trunks[o.next], false)
+			if err != nil {
+				t.Error(err)
+			}
+			o.leg = found
+		}, func(h *routingHarness) { h.carrierA.SetNumber("112", rings) })
+		release()
+		h.settle()
+		h.advance(3 * time.Second)
+		if !h.a1.TalksTo(h.carrierB) || h.carrierA.Calls() != 0 {
+			t.Errorf("line 1 has %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		over(t, h)
+	})
+	t.Run("the time of the line before is over", func(t *testing.T) {
+		// A silent line has its four seconds all the same
+		h, port, release := out(t, "03023125099", true, func(c *Call, o *OutboundDial) { o.Timer(c, hearTimer) },
+			func(h *routingHarness) { h.carrierA.SetNumber("+493023125099", saysNothing) })
+		release()
+		h.settle()
+		h.advance(serverSilence - time.Second)
+		if n := len(port.got()); n != 1 {
+			t.Errorf("the line was left at once: %q", port.got())
+		}
+		h.advance(4 * time.Second)
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Error("the next line does not have the call")
 		}
 		over(t, h)
 	})
