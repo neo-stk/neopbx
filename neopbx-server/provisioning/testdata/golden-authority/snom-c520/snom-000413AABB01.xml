@@ -56,6 +56,8 @@ sip_account.1.codec_priority.1 = g722
 sip_account.1.codec_priority.2 = g711a
 sip_account.1.codec_priority.3 = g711u
 sip_account.1.mwi_enable = 1
+sip_account.1.access_code_dnd_on = *32
+sip_account.1.access_code_dnd_off = *30
 sip_account.1.access_code_retrieve_voicemail = *97
 
 # Account 2: not used

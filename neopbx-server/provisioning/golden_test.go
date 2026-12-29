@@ -65,6 +65,8 @@ func sampleProfile(model, mac string, lines int) Profile {
 		Paging:          []PagingGroup{{Address: "239.1.1.1:5000", Label: "All"}},
 		ProvisioningURL: "https://pbx.example.com/provisioning/7/TOKEN/",
 		ResyncMinutes:   1440,
+		DNDOn:           "*32",
+		DNDOff:          "*30",
 	}
 	if lines > 1 {
 		p.Lines = append(p.Lines, Line{Label: "Door", DisplayName: "Door 1", User: "dev-18", Password: "sip-pass-18", Extension: "290", AutoAnswer: true})

@@ -27,6 +27,8 @@
     "provisioning.resync_time",
     "provisioning.schedule_mode",
     "provisioning.server_address",
+    "sip_account.x.access_code_dnd_off",
+    "sip_account.x.access_code_dnd_on",
     "sip_account.x.access_code_retrieve_voicemail",
     "sip_account.x.authentication_access_password",
     "sip_account.x.authentication_name",

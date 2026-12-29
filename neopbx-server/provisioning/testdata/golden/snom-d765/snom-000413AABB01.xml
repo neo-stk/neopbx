@@ -29,6 +29,9 @@
          registrar are ignored (answer_after_policy, filter_registrar) -->
     <answer_after_policy perm="R">not_busy</answer_after_policy>
     <filter_registrar perm="R">on</filter_registrar>
+    <!-- What the phone's do not disturb button dials (dnd_on_code, dnd_off_code) -->
+    <dnd_on_code perm="R">*32</dnd_on_code>
+    <dnd_off_code perm="R">*30</dnd_off_code>
     <!-- Identity 1: user_outbound carries the transport, codecs in order of preference -->
     <user_active idx="1" perm="R">on</user_active>
     <user_realname idx="1" perm="R">Anna Fischer</user_realname>

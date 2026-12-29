@@ -32,6 +32,8 @@
   <setting id="PhoneProgKey{{.Position}}Number" value="{{x .Number}}" override="true"/>
   <setting id="PhoneProgKey{{.Position}}Extension" value="" override="true"/>
 {{- end}}
+  <setting id="TelephonyDndOnCode" value="{{x .DNDOn}}" override="true"/>
+  <setting id="TelephonyDndOffCode" value="{{x .DNDOff}}" override="true"/>
 {{- if .AdminPassword}}
   <setting id="DmAdminPasswd" value="{{x .AdminPassword}}" override="true"/>
 {{- end}}
