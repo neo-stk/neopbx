@@ -61,10 +61,13 @@ const (
 
 // The refusals of the call list and the settings.
 var (
-	ErrCallListInvalid   = problem(400, "conference_call_list_invalid")
-	ErrCallListNumber    = problem(400, "conference_number_not_callable")
-	ErrCallListStart     = problem(400, "conference_call_list_start")
-	ErrCallOutExtension  = problem(409, "conference_call_extension")
+	ErrCallListInvalid  = problem(400, "conference_call_list_invalid")
+	ErrCallListNumber   = problem(400, "conference_number_not_callable")
+	ErrCallListStart    = problem(400, "conference_call_list_start")
+	ErrCallOutExtension = problem(409, "conference_call_extension")
+	// ErrPlanAsAnother: an admin who is signed in as somebody plans no calls
+	// that go out for that person.
+	ErrPlanAsAnother     = problem(403, "not_while_impersonating")
 	ErrSettingsInvalid   = problem(400, "conference_settings_invalid")
 	ErrSizeLimited       = problem(400, "conference_size_limited")
 	ErrNumberNotCallable = ErrCallListNumber
@@ -245,6 +248,8 @@ func nullable(id string) any {
 type Planner struct {
 	AccountID   int64
 	ExtensionID string
+	// SignedInAs is an admin who is signed in as the person.
+	SignedInAs bool
 }
 
 // Plan makes by responsible for the room's calls when a change touches who
@@ -257,6 +262,9 @@ func Plan(before, x *Room, by Planner) error {
 	}
 	if before != nil && sameList(before.CallList, x.CallList) && sameTime(before.OpensAt, x.OpensAt) {
 		return nil
+	}
+	if by.SignedInAs {
+		return ErrPlanAsAnother
 	}
 	for _, e := range x.CallList {
 		if e.Number != "" && by.ExtensionID == "" {

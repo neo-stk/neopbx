@@ -402,7 +402,8 @@ type callStarted struct {
 // makeCall starts a call for an extension: it rings the extension's device
 // (or all of them) and dials the number from there once it answers. A
 // person may do this for their own extension; for others it takes
-// call.control in the extension's department.
+// call.control in the extension's department. An admin who is signed in as
+// somebody reaches emergency numbers only.
 func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ExtensionID string `json:"extension_id"`
@@ -459,6 +460,9 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Number == "" || !numberFits(in.Number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
+		return
+	}
+	if routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(x.ID), idText(x.DepartmentID), in.Number) {
 		return
 	}
 	if in.CallerID != "" {

@@ -257,6 +257,14 @@ func (l *Limiter) Forgive(r *http.Request) {
 	}
 }
 
+// Over reports whether the key is over its maximum in the active window,
+// without counting a hit or answering. Use it with Count for a check whose
+// failures alone are counted.
+func (l *Limiter) Over(r *http.Request) bool {
+	hits, _, ok := l.peek(l.cfg.Key(r), l.nowMs())
+	return ok && hits > l.cfg.Max
+}
+
 // Refused reports whether the key is already over its maximum in the active
 // window without counting another hit. When true, it sets the RateLimit and
 // Retry-After headers and writes the 429 answer.

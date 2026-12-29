@@ -357,6 +357,18 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
 		return
 	}
+	own, hasOwn, err := h.own(r)
+	if err != nil {
+		routeutil.Internal(w, r, "extension", err)
+		return
+	}
+	var dir *calling.Directory
+	if h.d.Calling != nil {
+		dir = h.d.Calling.Directory()
+	}
+	if routeutil.RefuseCallAs(w, r, dir, idText(own.ID), idText(own.DepartmentID), in.Number) {
+		return
+	}
 	if h.d.PBX == nil {
 		callNotFound(w, r)
 		return
@@ -364,11 +376,6 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	calls, err := h.d.PBX.Calls(r.Context())
 	if err != nil && !errors.Is(err, engine.ErrStopped) {
 		routeutil.Internal(w, r, "live", err)
-		return
-	}
-	own, hasOwn, err := h.own(r)
-	if err != nil {
-		routeutil.Internal(w, r, "extension", err)
 		return
 	}
 	ownID := ""

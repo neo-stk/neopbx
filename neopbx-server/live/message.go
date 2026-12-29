@@ -74,12 +74,13 @@ const (
 	TypeCallFax = "call.fax"
 )
 
-// OfMessages reports whether the type tells of somebody's voicemail messages or
-// chats, which an admin who is signed in as them does not get.
+// OfMessages reports whether the type tells of somebody's voicemail messages,
+// also only how many there are, or chats, which an admin who is signed in as them does not get.
 func OfMessages(typ string) bool {
 	switch typ {
 	case TypeChatMessage, TypeChatConversation, TypeChatRead, TypeChatTyping,
-		TypeVoicemailMessageCreated, TypeVoicemailMessageUpdated, TypeVoicemailMessageDeleted:
+		TypeVoicemailMessageCreated, TypeVoicemailMessageUpdated, TypeVoicemailMessageDeleted,
+		TypeVoicemailBoxUpdated:
 		return true
 	}
 	return false

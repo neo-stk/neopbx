@@ -411,9 +411,15 @@ Voicemail messages and chats are closed while it lasts: every route that lists, 
 deletes them, their transcripts and the visitors of a live chat answer 403 `not_while_impersonating`
 (`authn.NotSignedInAs`), the search in transcripts finds recordings only, the history with somebody has calls
 and faxes, and the live events leave them out (`live.OfMessages`). The console and the web caller don't offer
-them then. Whether and where the mailbox mails its messages (`delivery`, `mail_address`) cannot be changed
-then either. Everything else of the person can be seen and changed as before: status, forwarding, the mailbox
+them then. How many messages a mailbox has reads as 0, a mailbox is not deleted, and whether and where it mails
+its messages (`delivery`, `mail_address`) cannot be changed then either. Everything else of the person can be seen and changed as before: status, forwarding, the mailbox
 with its greetings, PIN and other settings, and the settings of chat and live chat.
+
+No call is placed for the person meanwhile. The routes that place one answer 403 `not_while_impersonating`:
+calls from a device, click to call, transferring, diverting and adding somebody to a call, picking up, taking
+a parked call, listening in, calling somebody into a conference room or a meeting, joining a meeting by phone,
+Call my phone of a call flow and recording a greeting by phone (`routeutil.NoCallsAs`, `routeutil.RefuseCallAs`).
+A conference room gets no call list then. Emergency numbers stay possible.
 
 What would go on with the person's rights once the admin has stopped is refused with 403
 `not_while_impersonating`: report schedules (making, changing and sending one), webhooks, API tokens,

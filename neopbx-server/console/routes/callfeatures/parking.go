@@ -25,7 +25,7 @@ func (h *handlers) registerParking() {
 	d.Router.Get("/api/park-slots/{id}", h.getSlot, d.RequirePermission("parking.view"))
 	d.Router.Patch("/api/park-slots/{id}", h.updateSlot, d.RequirePermission("parking.edit"))
 	d.Router.Delete("/api/park-slots/{id}", h.deleteSlot, d.RequirePermission("parking.edit"))
-	d.Router.Post("/api/park-slots/{id}/retrieve", h.retrieve, d.RequireAuth)
+	d.Router.Post("/api/park-slots/{id}/retrieve", h.retrieve, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Get("/api/parking/settings", h.getParkingSettings, d.RequirePermission("parking.view"))
 	d.Router.Patch("/api/parking/settings", h.setParkingSettings, d.RequirePermission("server.config"), h.a.StepUpForSessions)
 	d.Router.Post("/api/calls/{id}/park", h.park, d.RequireAuth)

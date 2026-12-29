@@ -31,7 +31,7 @@ func (h *handlers) registerConferences() {
 	// A room's moderators (its moderator extensions) control it without the
 	// permission, so these routes check it themselves.
 	d.Router.Get("/api/conference-rooms/{id}/participants", h.participants, d.RequireAuth)
-	d.Router.Post("/api/conference-rooms/{id}/participants", h.invite, d.RequireAuth)
+	d.Router.Post("/api/conference-rooms/{id}/participants", h.invite, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Patch("/api/conference-rooms/{id}/participants/{call_id}", h.muteOne, d.RequireAuth)
 	d.Router.Delete("/api/conference-rooms/{id}/participants/{call_id}", h.kick, d.RequireAuth)
 	d.Router.Post("/api/conference-rooms/{id}/lock", h.lockRoom, d.RequireAuth)
@@ -519,7 +519,7 @@ func (h *handlers) inviteNumber(w http.ResponseWriter, r *http.Request, x confer
 func (h *handlers) planner(r *http.Request) conferences.Planner {
 	p := conferences.Planner{}
 	if who := authn.From(r); who != nil {
-		p.AccountID = who.Account.ID
+		p.AccountID, p.SignedInAs = who.Account.ID, who.Impersonator != nil
 	}
 	if own, ok := h.ownExtension(r); ok {
 		p.ExtensionID = idText(own.ID)

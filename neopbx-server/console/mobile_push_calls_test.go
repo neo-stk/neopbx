@@ -183,8 +183,8 @@ type wokenPhone struct {
 	caller, desk *fake.Phone
 	asleep       *fake.Phone
 	// phone is Nora's session, which registered the app under its id with cred
-	phone     *client
-	app, cred string
+	phone, owner *client
+	app, cred    string
 }
 
 func newWokenPhone(t *testing.T, db *store.DB) *wokenPhone {
@@ -243,7 +243,7 @@ func newWokenPhone(t *testing.T, db *store.DB) *wokenPhone {
 	deskPhone := ast.AddPhone("dev-"+desk, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{})
 	asleep := ast.AddPhone("dev-"+app, asterisk.Party{Name: "Nora", Number: "204"}, fake.Behaviour{})
 	asleep.SetOnline(false)
-	return &wokenPhone{server: s, relay: relay, caller: caller, desk: deskPhone, asleep: asleep, phone: phone, app: app, cred: cred}
+	return &wokenPhone{server: s, owner: owner, relay: relay, caller: caller, desk: deskPhone, asleep: asleep, phone: phone, app: app, cred: cred}
 }
 
 // A phone a wake rang declines the call (#860): it stops being offered,
@@ -450,13 +450,22 @@ func TestAWokenAppTakesCallsWhereFailedSignInsBlockedTheAddress(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		w := newWokenPhone(t, db)
 		const here = "192.0.2.50" // where Nora signed in
-		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
-			_, err := security.CreateEntry(t.Context(), tx, w.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: here, Source: security.SourceWebSignIn})
-			return err
-		}); err != nil {
-			t.Fatal(err)
+		// Vera has no extension: her app is registered for the account
+		w.addUser(w.owner, "vera", defaultDepartment(t, w.owner), "user")
+		account := newCredential()
+		w.login("vera", "vera-password", here).do("PUT", "/api/me/push", pushRegistration(protocol.Android, strings.Repeat("v", 64), account)).
+			want(t, 200, "register Vera's account")
+		block := func(address string) {
+			t.Helper()
+			if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+				_, err := security.CreateEntry(t.Context(), tx, w.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: address, Source: security.SourceWebSignIn})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			w.srv.security.Changed(t.Context())
 		}
-		w.srv.security.Changed(t.Context())
+		block(here)
 		// The app sends its device credential and no cookies
 		with := func(credential, method, path string, body any) answer {
 			c := w.client(here)
@@ -509,8 +518,39 @@ func TestAWokenAppTakesCallsWhereFailedSignInsBlockedTheAddress(t *testing.T) {
 		waitMobile(t, "the caller to talk", func() bool { return w.asleep.TalksTo(w.caller) })
 		w.caller.HangUp()
 
+		with(account, "GET", "/api/me/push/pending", nil).want(t, 200, "the items of the account's app")
+		refused("a device's items with the account's credential", with(account, "GET", pending, nil))
+
+		// The registration is there, but not whose it is
+		status := func(s string) {
+			t.Helper()
+			if _, err := db.Exec(t.Context(), `UPDATE accounts SET status = ? WHERE username IN ('nora', 'vera')`, s); err != nil {
+				t.Fatal(err)
+			}
+		}
+		status("disabled")
+		refused("the app of a disabled account", with(w.cred, "GET", pending, nil))
+		refused("the account's app once it is disabled", with(account, "GET", "/api/me/push/pending", nil))
+		status("active")
+		with(w.cred, "GET", pending, nil).want(t, 200, "the app of the active account")
+
+		// Many wrong credentials: the address waits, a right one too, and another address does not
+		const elsewhere = "192.0.2.51"
+		block(elsewhere)
+		for range 121 {
+			refused("a wrong credential", with(newCredential(), "GET", pending, nil))
+		}
+		refused("the app after many wrong ones", with(w.cred, "GET", pending, nil))
+		there := w.client(elsewhere)
+		there.headers["Authorization"] = "Device " + w.cred
+		there.send("GET", pending, nil, "").want(t, 200, "the app at another address")
+
 		w.phone.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
-		refused("the app once it is signed out", with(w.cred, "GET", pending, nil))
+		refused("the app once it is signed out", func() answer {
+			c := w.client(elsewhere)
+			c.headers["Authorization"] = "Device " + w.cred
+			return c.send("GET", pending, nil, "")
+		}())
 	})
 }
 

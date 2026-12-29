@@ -29,7 +29,7 @@ func (h *handlers) registerControl() {
 	d.Router.Post("/api/calls/{id}/resume", h.resume, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/transfer", h.transfer, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/merge", h.merge, d.RequireAuth)
-	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth, routeutil.NoCallsAs)
 	d.Router.Post("/api/calls/{id}/add/cancel", h.cancelAdd, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/fax", h.takeAsFax, d.RequireAuth)
 	d.Router.Get("/api/calling/call-handling", h.getCallHandling, d.RequirePermission("server.config"))
@@ -277,6 +277,9 @@ func (h *handlers) transfer(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
 		return
 	case in.Number != "":
+		if own, _ := h.ownExtension(r); routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(own.ID), idText(own.DepartmentID), in.Number) {
+			return
+		}
 		h.control(w, r, in, "call.transferred", func(id, ext string, o ...engine.ControlOption) error {
 			return h.d.PBX.Transfer(r.Context(), id, ext, in.Number, o...)
 		}, calling.AuditNumber(r.Context(), h.d.Store, nil, in.Number))

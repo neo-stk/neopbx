@@ -91,7 +91,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/voicemail/boxes", h.createBox, d.RequirePermission(PermEdit))
 	d.Router.Get("/api/voicemail/boxes/{id}", h.getBox, auth)
 	d.Router.Patch("/api/voicemail/boxes/{id}", h.updateBox, auth)
-	d.Router.Delete("/api/voicemail/boxes/{id}", h.deleteBox, d.RequirePermission(PermEdit))
+	d.Router.Delete("/api/voicemail/boxes/{id}", h.deleteBox, d.RequirePermission(PermEdit), theirs)
 	d.Router.Put("/api/voicemail/boxes/{id}/pin", h.setPIN, auth)
 	d.Router.Post("/api/voicemail/boxes/{id}/unlock", h.unlock, auth)
 	d.Router.Get("/api/voicemail/boxes/{id}/messages", h.listMessages, auth, theirs)
@@ -99,7 +99,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Put("/api/voicemail/boxes/{id}/greetings/{kind}", h.uploadGreeting, auth, kit.Upload(media.MaxUploadBytes+1<<20))
 	d.Router.Delete("/api/voicemail/boxes/{id}/greetings/{kind}", h.deleteGreeting, auth)
 	d.Router.Get("/api/voicemail/boxes/{id}/greetings/{kind}/audio", h.greetingAudio, auth)
-	d.Router.Post("/api/voicemail/boxes/{id}/greetings/{kind}/record", h.recordGreeting, auth)
+	d.Router.Post("/api/voicemail/boxes/{id}/greetings/{kind}/record", h.recordGreeting, auth, routeutil.NoCallsAs)
 	d.Router.Get("/api/voicemail/messages/{id}", h.getMessage, auth, theirs)
 	d.Router.Patch("/api/voicemail/messages/{id}", h.updateMessage, auth, theirs)
 	d.Router.Delete("/api/voicemail/messages/{id}", h.deleteMessage, auth, theirs)
@@ -291,6 +291,7 @@ func (h *handlers) myBoxes(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]myBox, 0, len(list))
 	for _, b := range list {
+		hideCounts(r, &b)
 		out = append(out, myBox{Box: b, Own: b.AccountID == account})
 	}
 	kit.OK(w, r, kit.Page[myBox]{Items: out, Total: total, Limit: limit, Offset: offset})
@@ -415,6 +416,9 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list the boxes", err)
 		return
 	}
+	for i := range list {
+		hideCounts(r, &list[i])
+	}
 	kit.OK(w, r, kit.Page[vm.Box]{Items: list, Total: total, Limit: limit, Offset: offset})
 }
 
@@ -502,11 +506,20 @@ func (h *handlers) answerBox(w http.ResponseWriter, r *http.Request, id int64, c
 		fail(w, r, "read the box", err)
 		return
 	}
+	hideCounts(r, &b)
 	if created {
 		kit.Created(w, r, b)
 		return
 	}
 	kit.OK(w, r, b)
+}
+
+// hideCounts leaves out how many messages a box has while an admin is signed in
+// as somebody: the messages are closed to them, and so is that there are any.
+func hideCounts(r *http.Request, b *vm.Box) {
+	if p := authn.From(r); p != nil && p.Impersonator != nil {
+		b.NewMessages, b.TotalMessages, b.SizeBytes, b.MessagesRevision = 0, 0, 0, ""
+	}
 }
 
 func (h *handlers) getBox(w http.ResponseWriter, r *http.Request) {
@@ -521,6 +534,7 @@ func (h *handlers) getBox(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	hideCounts(r, &b)
 	kit.OK(w, r, b)
 }
 

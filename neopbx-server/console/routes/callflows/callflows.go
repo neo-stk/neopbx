@@ -86,7 +86,7 @@ func Register(d *kit.Deps, a *authn.Service, flows *callflows.Store, discord *di
 	d.Router.Get("/api/call-flows", h.list, view)
 	d.Router.Post("/api/call-flows", h.create, edit)
 	d.Router.Post("/api/call-flows/from-menu", h.fromMenu, edit)
-	d.Router.Post("/api/call-flows/{id}/call-me", h.callMe, edit)
+	d.Router.Post("/api/call-flows/{id}/call-me", h.callMe, edit, routeutil.NoCallsAs)
 	d.Router.Get("/api/call-flows/{id}/figures", h.figures, view)
 	d.Router.Get("/api/call-flows/components", h.components, view)
 	d.Router.Get("/api/call-flows/schema", h.schema, view)
