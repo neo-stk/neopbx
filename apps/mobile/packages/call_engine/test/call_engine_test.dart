@@ -4856,6 +4856,37 @@ void main() {
       });
     });
 
+    test('a reconnected headset stays muted and can be unmuted before it captures', () {
+      fakeAsync((async) {
+        final watch = FakeMicrophoneWatch(<String>['headset']);
+        final (:h, :id, :pc) = call(async, watch: watch);
+        unawaited(h.engine.setMuted(muted: true));
+        async.flushMicrotasks();
+
+        for (var i = 0; i < 2; i++) {
+          watch.set(<String>[]);
+          async.flushMicrotasks();
+          expect(h.engine.state.callById(id)!.microphoneMissing, isTrue);
+          watch.set(<String>['headset']);
+          async.flushMicrotasks();
+          expect(h.engine.state.callById(id)!.microphoneMissing, isFalse);
+          expect(h.engine.state.muted, isTrue);
+          expect(pc.attachedTrack!.enabled, isFalse);
+        }
+
+        unawaited(h.engine.setMuted(muted: false));
+        async.flushMicrotasks();
+        expect(pc.attachedTrack!.enabled, isTrue);
+        expect(h.engine.state.callById(id)!.microphoneMissing, isTrue);
+        pc.nextStats = <RtcStatEntry>[capture(pc.attachedTrack!, 0.4)];
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.callById(id)!.microphoneMissing, isFalse);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('muted, a silent microphone is not a lost one', () {
       fakeAsync((async) {
         final (:h, :id, :pc) = call(async, watch: FakeMicrophoneWatch());
