@@ -676,7 +676,8 @@ test.describe('the sender', () => {
 
 	test('opens from a contact with a fax number', async ({ page }) => {
 		await open(page, '/phone/contacts', 'People');
-		await page.getByRole('button', { name: 'Company', exact: true }).click();
+		await page.getByRole('button', { name: 'More actions', exact: true }).click();
+		await page.getByRole('menuitemradio', { name: 'Company' }).click();
 		await page.locator('.np-row', { hasText: 'Fernhill Supplies' }).first().click();
 		await page.getByRole('article').getByRole('button', { name: 'Fax', exact: true }).click();
 		await expect(page).toHaveURL(/\/phone\/fax$/);

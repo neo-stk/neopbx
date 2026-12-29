@@ -762,7 +762,7 @@ Settings has the topic Fax for everybody who receives or sends faxes: their own 
 What the call screen offers follows the server (`features` of `GET /api/webcaller/me`); a control the
 server cannot carry out is not shown:
 
-- Transfer: Send now is a blind transfer (REFER). Ask first places a call to the target while the
+- Transfer: Transfer now is a blind transfer (REFER). Ask first places a call to the target while the
   first waits on hold; Transfer between the two calls connects them. With the call engine
   (`features.transfer`) the app completes it through `POST /api/calls/{id}/transfer` with the
   other call's `call_id`, finding the engine's ids in `GET /api/calls/live` (`callmatch.ts`); without
@@ -971,7 +971,7 @@ sandbox network (internal: no route out)
 call from the dial pad with Mute, Hold and Hang up; an incoming call answered with Enter on the
 focused Answer button and keys from the left column; a call to a number nobody has, which ends at
 once and says why; Decline; a second call during the first, taken with Hold and answer and
-swapped; Send now; Ask first and Transfer (in this harness, which runs without the engine's link,
+swapped; Transfer now; Ask first and Transfer (in this harness, which runs without the engine's link,
 through a REFER with Replaces). Builds with the component kit expose the app's
 softphone as `window.neopbxWebCaller`, so the specs use the same audio checks.
 

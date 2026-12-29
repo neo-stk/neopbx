@@ -507,7 +507,7 @@ test.describe('on a phone', () => {
 		const sheet = dialog(page, 'Transfer Nordlicht Bäckerei');
 		await sheet.getByRole('searchbox', { name: 'Find a colleague or type a number' }).fill('lea');
 		await sheet.getByRole('radio', { name: /Lea Brandt/ }).click();
-		await sheet.getByRole('button', { name: 'Send now' }).click();
+		await sheet.getByRole('button', { name: 'Transfer now' }).click();
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('202');
 		await expect(page.getByText('Sending Nordlicht Bäckerei to Lea Brandt')).toBeVisible();
 	});
@@ -646,14 +646,15 @@ test.describe('on a phone', () => {
 		await sheet.getByRole('searchbox').fill('lea');
 		await sheet.getByRole('radio', { name: /Lea Brandt/ }).click();
 		await expect(sheet.getByRole('button', { name: 'Ask first' })).toBeDisabled();
-		await sheet.getByRole('button', { name: 'Send now' }).click();
+		await sheet.getByRole('button', { name: 'Transfer now' }).click();
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('202');
 	});
 
 	test('Escape hangs up only when pressed twice', async ({ page }) => {
 		await openDemo(page, 'active');
 		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
-		await page.locator('.np-call .name').click();
+		// Outside every field and button
+		await page.locator('.np-call .time').click();
 		await page.keyboard.press('Escape');
 		// The second press counts within two seconds: nothing else waits in between
 		await expect(page.getByText('Press Escape again to hang up')).toBeVisible();
@@ -695,6 +696,12 @@ test.describe('on a desktop', () => {
 		await field.press('Enter');
 		await expect(page.getByRole('heading', { level: 2, name: 'Paula Fernhill' })).toBeVisible();
 		await expect(field).toHaveValue('');
+		// Enter means the same with the focus elsewhere: a name opens, it does not call
+		await field.fill('jonas');
+		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
+		await expect(field).not.toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('heading', { level: 2, name: 'Jonas Weber' })).toBeVisible();
 	});
 
 	test('the dial pad opens beside the field with redial and paste; Escape closes it', async ({ page }) => {
@@ -967,11 +974,19 @@ test.describe('on a desktop', () => {
 			.click();
 		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
 		const person = page.getByRole('article');
-		await expect(person.getByRole('button', { name: 'Transfer to Jonas Weber' })).toBeVisible();
-		await expect(person.getByRole('button', { name: 'Ask first' })).toBeVisible();
+		// Transfer beside Call, and it asks how
+		await expect(person.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+		await person.getByRole('button', { name: 'Transfer Jonas Weber' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Ask first' })).toBeVisible();
 		await expectNoAxeViolations(page);
+		await page.keyboard.press('Escape');
 
-		await bar.getByRole('button', { name: 'Show the call large' }).last().click();
+		// The name leads to the caller's page, the arrow to the large call
+		await bar.getByRole('button', { name: /^Nordlicht Bäckerei/ }).click();
+		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Bäckerei' })).toBeVisible();
+		await expect(person.getByRole('button', { name: /^Transfer/ })).toHaveCount(0);
+		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		await bar.getByRole('button', { name: 'Show the call large' }).click();
 		const large = page.locator('.np-call');
 		await large.getByRole('button', { name: 'Audio' }).click();
 		const audio = dialog(page, 'Audio');
@@ -992,11 +1007,9 @@ test.describe('on a desktop', () => {
 		await large.getByRole('button', { name: 'Make the call small' }).click();
 		await expect(person.getByRole('heading', { level: 2, name: 'Jonas Weber' })).toBeVisible();
 		await page.locator('.np-row-place', { hasText: 'Lea Brandt' }).hover();
-		await page.getByRole('button', { name: 'Transfer to Lea Brandt' }).click();
-		// The first one of a call asks: Call stood in its place a moment before
-		await dialog(page, 'Transfer to Lea Brandt')
-			.getByRole('button', { name: 'Transfer', exact: true })
-			.click();
+		await page.getByRole('button', { name: 'Transfer Lea Brandt' }).click();
+		expect((await demoSessions(page))?.[0]?.referred).toBeFalsy();
+		await page.getByRole('menuitem', { name: 'Transfer now' }).click();
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('202');
 	});
 

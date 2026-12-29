@@ -278,7 +278,7 @@ test('Transfer now from the call screen hands the phone to another one', async (
 	const dialog = page.getByRole('dialog', { name: /^Transfer / });
 	await dialog.getByRole('searchbox', { name: 'Find a colleague or type a number' }).fill('203');
 	await dialog.getByRole('radio').filter({ hasText: '203' }).first().click();
-	await dialog.getByRole('button', { name: 'Send now' }).click();
+	await dialog.getByRole('button', { name: 'Transfer now' }).click();
 	const toCleo = await cleo.waitCall();
 	await toCleo.do('answer');
 	await expectCallState(page, id, 'ended');
@@ -390,6 +390,35 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	await expect(page.getByRole('button', { name: 'Turn on microphone' })).toHaveCount(0);
 	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');
+});
+
+// A call without the microphone goes nowhere: what to do lies over the page,
+// and what was typed there is still there after it.
+test('a call that fails for want of the microphone leaves a contact that is being filled in alone', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { micAllowed: boolean };
+		w.micAllowed = false;
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		md.getUserMedia = (c) =>
+			w.micAllowed ? open(c) : Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+	});
+	await openApp(page);
+	await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'People' }).click();
+	await page.getByRole('link', { name: 'Contacts' }).click();
+	await page.getByRole('button', { name: 'New contact' }).click();
+	const first = page.getByRole('textbox', { name: 'First name' });
+	await first.fill('Ella');
+	await page.getByRole('combobox', { name: 'Name or number' }).fill('202');
+	await page.locator('.np-call-button').click();
+	const again = page.getByRole('button', { name: 'Ask again' });
+	await expect(again).toBeVisible();
+	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
+	await again.click();
+	await expect(again).toHaveCount(0);
+	await expect(first).toHaveValue('Ella');
 });
 
 // #2598: the person signs out during an emergency call. The session ends at
