@@ -100,25 +100,25 @@
         "author": "NeoPBX",
         "created_at": "<time>",
         "dark_swatches": [
-         "#181d21",
-         "#14181c",
-         "#38bdf8",
-         "#e8edf1"
+         "#1b1c1e",
+         "#151618",
+         "#38b6ec",
+         "#f1f3f5"
         ],
         "department_configurable": true,
-        "description": "Charcoal navigation rail with a cyan active edge, unified topbar, crisp 4px corners, framed sign-in, and high-contrast light and dark operator workspaces.",
+        "description": "Matte charcoal header and icon rail with solid cerulean active states, neutral light and dark workspaces, crisp 5px corners, and operator web caller layout.",
         "has_custom_css": true,
         "id": "<id>",
         "license": "AGPL-3.0-or-later",
         "light_swatches": [
          "#ffffff",
-         "#f4f6f8",
-         "#006a9c",
-         "#171c20"
+         "#f5f6f7",
+         "#0070a0",
+         "#111111"
         ],
         "name": "Slate Cyan",
         "package_id": "<id>",
-        "revision": "8302bdd01de7",
+        "revision": "b672770f746d",
         "signed": false,
         "signer_key_id": "",
         "source_kind": "builtin",

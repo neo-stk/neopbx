@@ -172,14 +172,23 @@ const STANDARD = {
 async function pinMode(page: Page, scheme: 'light' | 'dark'): Promise<void> {
 	await page.addInitScript((s) => {
 		const pin = () => {
-			document.documentElement.setAttribute('data-theme', s);
-			document.documentElement.style.colorScheme = s;
+			const el = document.documentElement;
+			if (!el) return;
+			if (el.getAttribute('data-theme') !== s) el.setAttribute('data-theme', s);
+			if (el.style.colorScheme !== s) el.style.colorScheme = s;
 		};
-		new MutationObserver(pin).observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
-		pin();
+		const attach = () => {
+			if (!document.documentElement) {
+				document.addEventListener('DOMContentLoaded', attach, { once: true });
+				return;
+			}
+			new MutationObserver(pin).observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ['data-theme']
+			});
+			pin();
+		};
+		attach();
 	}, scheme);
 }
 
@@ -348,21 +357,41 @@ test.describe('no-theme parity', () => {
 			browser,
 			baseURL
 		}) => {
+			test.setTimeout(60_000);
 			const ctx = await browser.newContext({
 				baseURL,
 				colorScheme: scheme,
-				viewport: { width: 1280, height: 800 }
+				viewport: { width: 1280, height: 800 },
+				storageState: { cookies: [], origins: [] },
+				serviceWorkers: 'block'
 			});
 			const guardRequests: string[] = [];
+			const failedAssets: string[] = [];
 			try {
 				const page = await ctx.newPage();
 				page.on('request', (req) => {
 					if (req.url().includes('/css/theme-guard.css')) guardRequests.push(req.url());
 				});
+				page.on('requestfailed', (req) => {
+					const err = req.failure()?.errorText ?? '';
+					if (/ERR_ABORTED|aborted/i.test(err)) return;
+					const u = req.url();
+					if (u.includes('/_ui/') || u.includes('/css/')) {
+						failedAssets.push(`failed ${u}: ${err || 'unknown'}`);
+					}
+				});
+				page.on('response', (res) => {
+					const u = res.url();
+					if (res.status() >= 400 && (u.includes('/_ui/') || u.includes('/css/'))) {
+						failedAssets.push(`http ${res.status()} ${u}`);
+					}
+				});
 				await pinMode(page, scheme);
 
 				// 1. Sign-in page.
-				await page.goto(`${UI}/login`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/login`, { waitUntil: 'load' });
+				await expect(page.locator('form, input').first()).toBeVisible();
+				expect(failedAssets, 'static asset errors').toEqual([]);
 				expect(await page.locator('link[href*="/css/theme-guard.css"]').count()).toBe(0);
 				const loginColors = await page.evaluate(() => {
 					const cs = getComputedStyle(document.body);
@@ -400,7 +429,9 @@ test.describe('no-theme parity', () => {
 				).toBe(true);
 
 				// 2. Console with viewing-as banner and accessibility sheet.
-				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'load' });
+				await expect(page.locator('.viewing-banner')).toBeVisible();
+				expect(failedAssets, 'static asset errors').toEqual([]);
 				expect(await page.locator('link[href*="/css/theme-guard.css"]').count()).toBe(0);
 				const banner = await page.evaluate(() => {
 					const el = document.querySelector('.viewing-banner') as HTMLElement | null;
@@ -418,7 +449,8 @@ test.describe('no-theme parity', () => {
 					headers: { 'X-CSRF-Token': stopState.csrf_token }
 				});
 
-				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'load' });
+				await expect(page.locator('nav[aria-label="Areas"]').first()).toBeVisible();
 				await page.locator('nav[aria-label="Areas"] button[aria-haspopup="menu"]').first().click();
 				await page.getByRole('menuitem', { name: 'Accessibility' }).click();
 				await expect(page.locator('.sheet-layer')).toBeVisible();
@@ -429,7 +461,11 @@ test.describe('no-theme parity', () => {
 				await page.keyboard.press('Escape');
 
 				// 3. Web caller.
-				await page.goto(`${UI}/phone`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'load' });
+				const startBtn = page.getByRole('button', { name: 'Start', exact: true });
+				if (await startBtn.count()) await startBtn.first().click();
+				expect(failedAssets, 'static asset errors').toEqual([]);
+				await expect(page.locator('.np-app')).toBeVisible();
 				expect(await page.locator('link[href*="/css/theme-guard.css"]').count()).toBe(0);
 				const callerColors = await page.evaluate(() => {
 					const el = document.querySelector('.np-app') as HTMLElement | null;
@@ -441,6 +477,7 @@ test.describe('no-theme parity', () => {
 				expect(callerColors!.bg).toBe(STANDARD[scheme].callerBg);
 				expect(callerColors!.color).toBe(STANDARD[scheme].callerInk);
 
+				expect(failedAssets, 'static asset errors').toEqual([]);
 				expect(guardRequests).toEqual([]);
 			} finally {
 				await ctx.close();
@@ -504,13 +541,31 @@ test.describe('active package theme guard', () => {
 			browser,
 			baseURL
 		}) => {
+			test.setTimeout(60_000);
 			const ctx = await browser.newContext({
 				baseURL,
 				colorScheme: scheme,
-				viewport: { width: 1280, height: 600 }
+				viewport: { width: 1280, height: 600 },
+				storageState: { cookies: [], origins: [] },
+				serviceWorkers: 'block'
 			});
 			try {
 				const page = await ctx.newPage();
+				const failedAssets: string[] = [];
+				page.on('requestfailed', (req) => {
+					const err = req.failure()?.errorText ?? '';
+					if (/ERR_ABORTED|aborted/i.test(err)) return;
+					const u = req.url();
+					if (u.includes('/_ui/') || u.includes('/css/')) {
+						failedAssets.push(`failed ${u}: ${err || 'unknown'}`);
+					}
+				});
+				page.on('response', (res) => {
+					const u = res.url();
+					if (res.status() >= 400 && (u.includes('/_ui/') || u.includes('/css/'))) {
+						failedAssets.push(`http ${res.status()} ${u}`);
+					}
+				});
 				await pinMode(page, scheme);
 
 				// Sign in fresh (without step-up) so clicking reset opens the real step-up dialog.
@@ -523,7 +578,12 @@ test.describe('active package theme guard', () => {
 				const csrf = (await (await ctx.request.get('/api/auth/state')).json()).data.csrf_token as string;
 
 				// 1. Guard stylesheet is loaded after branding.css while a package theme is active.
-				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'load' });
+				await expect(page.locator('.topbar')).toBeVisible();
+				expect(failedAssets, 'static asset errors').toEqual([]);
+				await expect
+					.poll(() => page.locator('.topbar').evaluate((el) => Number(getComputedStyle(el).zIndex)))
+					.toBe(50);
 				const sheetOrder = await page.evaluate(() => {
 					const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map(
 						(l) => l.getAttribute('href') ?? ''
@@ -587,7 +647,7 @@ test.describe('active package theme guard', () => {
 				});
 				expect(startImp.ok()).toBe(true);
 
-				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'load' });
 				await expect(page.locator('.viewing-banner')).toBeVisible();
 				const scrolledY = await page.evaluate(() => {
 					const main = document.querySelector('main') as HTMLElement | null;
@@ -638,9 +698,10 @@ test.describe('active package theme guard', () => {
 				});
 
 				// 6. Real EmergencyOnly screen via /phone?demo=idle + 112 + BroadcastChannel.
-				await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'networkidle' });
+				await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'load' });
 				const startBtn = page.getByRole('button', { name: 'Start', exact: true });
 				if (await startBtn.count()) await startBtn.first().click();
+				await expect(page.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 				await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 				await page.locator('.np-call-button').click();
 				await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
@@ -667,4 +728,93 @@ test.describe('active package theme guard', () => {
 			}
 		});
 	}
+});
+
+test.describe('operator caller layout', () => {
+	test.beforeAll(async ({ baseURL }) => {
+		await ownerSteppedUp(baseURL!);
+		const s = await owner(baseURL!);
+		try {
+			const list = (await (await s.ctx.get('/api/themes')).json()).data.items as Array<{
+				id: string;
+				package_id: string;
+			}>;
+			const slate = list.find((t) => t.package_id === 'org.neopbx.theme.slate-cyan');
+			if (!slate) throw new Error('Slate Cyan demo theme not found');
+			const res = await s.ctx.post(`/api/themes/${encodeURIComponent(slate.id)}/activate`, {
+				headers: { 'X-CSRF-Token': s.csrf }
+			});
+			expect(res.ok()).toBe(true);
+		} finally {
+			await s.ctx.dispose();
+		}
+	});
+
+	test('desktop applies operator rail, supports keyboard navigation, and clears under safe_theme=1', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'load' });
+		const startBtn = page.getByRole('button', { name: 'Start', exact: true });
+		if (await startBtn.count()) await startBtn.first().click();
+
+		await expect(page.locator('.np-menu')).toBeVisible();
+		const layout = await page.evaluate(() => document.documentElement.dataset.callerLayout ?? '');
+		expect(layout).toBe('operator');
+
+		const railBg = await page.locator('.np-menu').evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(railBg).toBe('rgb(39, 41, 43)');
+		const railWidth = await page.locator('.np-menu').evaluate((el) => el.getBoundingClientRect().width);
+		expect(railWidth).toBeLessThanOrEqual(88);
+		const topbarBg = await page.locator('.np-top').evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(topbarBg).toBe('rgb(39, 41, 43)');
+		const activeLink = page.locator('.np-menu nav a[aria-current="page"]').first();
+		const activeColors = await activeLink.evaluate((el) => {
+			const cs = getComputedStyle(el);
+			return { bg: cs.backgroundColor, color: cs.color };
+		});
+		expect(activeColors.bg).toBe('rgb(0, 125, 176)');
+		expect(activeColors.color).toBe('rgb(255, 255, 255)');
+		const logoColor = await page.locator('.np-menu .logo').evaluate((el) => getComputedStyle(el).color);
+		expect(logoColor).toBe('rgb(212, 216, 220)');
+
+		// Keyboard tab reaches the search combobox and navigation links.
+		const search = page.getByRole('combobox', { name: /Name or number/i });
+		await search.focus();
+		await expect(search).toBeFocused();
+		const navLink = page.locator('.np-menu nav a').first();
+		await navLink.focus();
+		await expect(navLink).toBeFocused();
+
+		// safe_theme=1 removes the operator layout attribute.
+		await page.goto(`${UI}/phone?demo=idle&safe_theme=1`, { waitUntil: 'load' });
+		const safeLayout = await page.evaluate(() => document.documentElement.dataset.callerLayout ?? '');
+		expect(safeLayout).toBe('');
+
+		// Reset button stays visible and accessible under Settings > Appearance > More.
+		await page.goto(`${UI}/admin/settings/server`, { waitUntil: 'load' });
+		await openMore(page, 'More appearance settings');
+		await expect(page.locator('[data-theme-reset]')).toBeVisible();
+	});
+
+	test('phone width uses bottom navigation without horizontal overflow', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`${UI}/phone?demo=idle`, { waitUntil: 'load' });
+		const startBtn = page.getByRole('button', { name: 'Start', exact: true });
+		if (await startBtn.count()) await startBtn.first().click();
+
+		await expect(page.locator('.np-menu')).toHaveCount(0);
+		await expect(page.locator('.bar nav')).toBeVisible();
+		await expect(page.locator('.np-dial')).toBeVisible();
+
+		const dialOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(dialOverflow).toBeLessThanOrEqual(0);
+
+		await page.goto(`${UI}/phone/recent?demo=idle`, { waitUntil: 'load' });
+		await expect(page.getByRole('combobox', { name: /Name or number/i })).toBeVisible();
+
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflow).toBeLessThanOrEqual(0);
+	});
 });

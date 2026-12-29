@@ -15,11 +15,15 @@
 	import { link } from '#lib/nav.ts';
 	import { theme } from '#lib/state/theme.svelte.ts';
 
-	let { name = 'NeoPBX', mark = false }: { name?: string; mark?: boolean } = $props();
+	let {
+		name = 'NeoPBX',
+		mark = false,
+		onBackground
+	}: { name?: string; mark?: boolean; onBackground?: 'light' | 'dark' } = $props();
 
 	const trimmed = $derived(name.trim());
 	const full = $derived(!mark && (!trimmed || trimmed.toLowerCase() === 'neopbx'));
-	const background = $derived(theme.shown === 'dark' ? 'dark' : 'light');
+	const background = $derived(onBackground ?? (theme.shown === 'dark' ? 'dark' : 'light'));
 	const src = $derived(link(`/img/brand/${full ? 'logo' : 'mark'}-on-${background}.svg`));
 
 	/** The file did not load; attempt counts the tries, each a new image. */

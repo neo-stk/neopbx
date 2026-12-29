@@ -172,4 +172,18 @@
 			background: var(--np-hover);
 		}
 	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) .select,
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) .set,
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select {
+		color: #d8dde2;
+	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select option {
+		background: var(--np-raised);
+		color: var(--np-ink);
+	}
+	@media (hover: hover) {
+		:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select:hover {
+			background: var(--search-bg, #363a3e);
+		}
+	}
 </style>

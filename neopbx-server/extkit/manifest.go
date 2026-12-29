@@ -154,8 +154,9 @@ type LoginTokens struct {
 
 // CallerTokensPair holds light and dark overrides for the web caller UI.
 type CallerTokensPair struct {
-	Light CallerTokens `json:"light"`
-	Dark  CallerTokens `json:"dark"`
+	Layout string       `json:"layout,omitempty"`
+	Light  CallerTokens `json:"light"`
+	Dark   CallerTokens `json:"dark"`
 }
 
 // CallerTokens maps cleanly to the web caller's custom properties.
@@ -398,6 +399,11 @@ func (t ThemeSpec) Validate(hasFile func(relPath string) bool) error {
 		return fmt.Errorf("theme contrast check failed: %s", problems[0].String())
 	}
 	if t.Caller != nil {
+		switch t.Caller.Layout {
+		case "", "quiet", "operator":
+		default:
+			return fmt.Errorf("caller.layout %q must be quiet or operator", t.Caller.Layout)
+		}
 		if err := t.Caller.Light.validate("light", "caller.light"); err != nil {
 			return err
 		}

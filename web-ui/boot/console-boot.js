@@ -61,6 +61,11 @@
         }
         return true;
     }
+    if (safeTheme) {
+        root.removeAttribute('data-caller-layout');
+    } else if (boot.caller_layout === 'operator') {
+        root.setAttribute('data-caller-layout', 'operator');
+    }
     if (!syncThemeLinks() && (safeTheme || boot.theme_package_active) && window.MutationObserver && document.head) {
         var obs = new MutationObserver(function () {
             if (syncThemeLinks()) obs.disconnect();

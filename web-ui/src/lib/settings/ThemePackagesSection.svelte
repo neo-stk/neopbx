@@ -9,6 +9,7 @@
 		activateThemePackage,
 		addDirectory,
 		addTrustedKey,
+		applyCallerLayout,
 		applyStylesheetRevision,
 		deleteDirectory,
 		deleteThemePackage,
@@ -98,6 +99,7 @@
 		try {
 			const active = await withStepUp(() => activateThemePackage(pkg.id));
 			applyStylesheetRevision(active.css_url, active.source === 'package', active.revision);
+			applyCallerLayout(active.caller?.layout);
 			tone = 'ok';
 			message = t('settings.appearance.packages_activated', { name: pkg.name });
 			await loadAll();
@@ -114,6 +116,7 @@
 		try {
 			const active = await withStepUp(() => resetThemePackage());
 			applyStylesheetRevision(active.css_url, active.source === 'package', active.revision);
+			applyCallerLayout(active.caller?.layout);
 			tone = 'ok';
 			message = t('settings.appearance.packages_reset_done');
 			await loadAll();
@@ -142,7 +145,10 @@
 			tone = 'ok';
 			message = t('settings.appearance.theme_deleted', { name: pkg.name });
 			await loadAll();
-			if (pkg.active) applyStylesheetRevision('/css/branding.css?v=' + Date.now(), false);
+			if (pkg.active) {
+				applyStylesheetRevision('/css/branding.css?v=' + Date.now(), false);
+				applyCallerLayout();
+			}
 		} catch (err) {
 			const text = failureText(err, t('settings.appearance.theme_failed'));
 			if (text !== null) {

@@ -93,4 +93,13 @@
 			animation: none;
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-avatar {
+		border: 0;
+		background: #8e969e;
+		color: #ffffff;
+	}
+	:global(:root[data-theme='dark'][data-caller-layout='operator']) .np-avatar {
+		background: #495057;
+		color: #f1f3f5;
+	}
 </style>

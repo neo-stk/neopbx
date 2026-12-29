@@ -82,4 +82,20 @@
 			background: var(--np-lime-hover);
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline {
+		height: 38px;
+		padding: 0 16px;
+		border-radius: 5px;
+		background: var(--rail-current-bg, #007db0);
+		color: #ffffff;
+	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline:disabled {
+		background: var(--search-bg, #363a3e);
+		color: #9ea6ae;
+	}
+	@media (hover: hover) {
+		:global(:root[data-caller-layout='operator']) .np-call-button.inline:not(:disabled):hover {
+			background: color-mix(in srgb, var(--rail-current-bg, #007db0) 86%, #000000);
+		}
+	}
 </style>

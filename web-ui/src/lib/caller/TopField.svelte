@@ -363,4 +363,60 @@
 			color: var(--np-ink);
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) {
+		min-height: 60px;
+		height: 60px;
+		padding: 0 20px;
+		background: var(--topbar-bg, #27292b);
+		border-bottom: 1px solid color-mix(in srgb, var(--topbar-bg, #27292b) 82%, #ffffff);
+		color: var(--theme-topbar-text, #ffffff);
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .field {
+		height: 38px;
+		border-radius: var(--np-radius-s, 5px);
+		background: var(--search-bg, #363a3e);
+		border-color: var(--search-line, #838b93);
+		color: var(--search-ink, #e8ecef);
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) input {
+		color: #ffffff;
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) input::placeholder {
+		color: #c4cbd1;
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .clear {
+		color: #d4d8dc;
+	}
+	:global(:root[data-caller-layout='operator']) .np-top.phone .field {
+		min-height: 44px;
+		border-radius: var(--np-radius-s, 5px);
+		background: var(--search-bg, var(--np-fill));
+		border-color: var(--search-line, var(--np-line-strong));
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .pad-button {
+		width: 38px;
+		height: 38px;
+		border-radius: var(--np-radius-s, 5px);
+		background: var(--search-bg, #363a3e);
+		color: #e8ecef;
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .pad-button[aria-expanded='true'] {
+		background: var(--rail-current-bg, #007db0);
+		color: #ffffff;
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .line {
+		color: #f1f3f5;
+	}
+	@media (hover: hover) {
+		:global(:root[data-caller-layout='operator'])
+			.np-top:not(.phone)
+			.pad-button:hover:not([aria-expanded='true']) {
+			background: color-mix(in srgb, var(--search-bg, #363a3e) 82%, #ffffff);
+			color: #ffffff;
+		}
+		:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .clear:hover {
+			background: color-mix(in srgb, var(--search-bg, #363a3e) 82%, #ffffff);
+			color: #ffffff;
+		}
+	}
 </style>
