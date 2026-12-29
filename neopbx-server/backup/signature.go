@@ -40,7 +40,7 @@ func signature(secret string, m *Manifest) string {
 		fmt.Fprintf(mac, "%q\n", m.ServerID)
 	}
 	if !m.OverdueAt.IsZero() {
-		fmt.Fprintf(mac, "%q\n", m.OverdueAt.UTC().Format(time.RFC3339Nano))
+		fmt.Fprintf(mac, "overdue_at %q\n", m.OverdueAt.UTC().Format(time.RFC3339Nano))
 	}
 	return hex.EncodeToString(mac.Sum(nil))
 }

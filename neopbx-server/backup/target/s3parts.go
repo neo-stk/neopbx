@@ -34,6 +34,9 @@ const (
 	// counts as left behind by a server that stopped: a part that stands still
 	// ends after maxSilence, and its tries within minutes.
 	s3Left = 24 * time.Hour
+	// s3Stopping is how long the parts of an upload take to go at most once the
+	// server stops. An update waits for its end.
+	s3Stopping = 5 * time.Second
 )
 
 // s3Tries are the waits before a request of an upload in parts is sent again.
@@ -124,6 +127,7 @@ type s3Sent struct {
 // there go: the storage keeps them, and bills them, without showing them.
 func (t *s3Target) putParts(ctx context.Context, name string, f *os.File, size int64) error {
 	key := t.key(name)
+	before, berr := t.object(ctx, key)
 	var begun struct {
 		UploadID string `xml:"UploadId"`
 	}
@@ -143,13 +147,19 @@ func (t *s3Target) putParts(ctx context.Context, name string, f *os.File, size i
 		}
 		return t.objectURL(key, q)
 	}
-	err = t.sendParts(ctx, key, f, size, upload)
+	err = t.sendParts(ctx, f, size, upload, func() bool {
+		// By what the storage says of the object, as its clock may differ
+		now, err := t.object(ctx, key)
+		return berr == nil && err == nil && now.Key == key && now.Size == size && now != before
+	})
 	if err == nil {
 		return nil
 	}
-	// Also when the server stops: the next start knows nothing of the upload
+	// Also when the server stops, whose end waits for this: a storage that does
+	// not answer gets little time then, and the next upload in parts tries again
 	gone, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(t.stopping, cancel) })()
 	var e *S3Error
 	aerr := t.ask(gone, http.MethodDelete, upload(nil), nil, nil)
 	if aerr != nil && !(errors.As(aerr, &e) && e.Code == "NoSuchUpload") {
@@ -158,7 +168,9 @@ func (t *s3Target) putParts(ctx context.Context, name string, f *os.File, size i
 	return err
 }
 
-func (t *s3Target) sendParts(ctx context.Context, key string, f *os.File, size int64, upload func(url.Values) *url.URL) error {
+// sendParts sends the parts and has the storage put them together. there says
+// whether the object of this upload is there.
+func (t *s3Target) sendParts(ctx context.Context, f *os.File, size int64, upload func(url.Values) *url.URL, there func() bool) error {
 	part := partSize(size, t.part)
 	count := int((size + part - 1) / part)
 	done := struct {
@@ -198,8 +210,8 @@ func (t *s3Target) sendParts(ctx context.Context, key string, f *os.File, size i
 		err := t.ask(ctx, http.MethodPost, upload(nil), body, nil)
 		var e *S3Error
 		if tries > 1 && errors.As(err, &e) && e.Code == "NoSuchUpload" {
-			// The try before put it together, and its answer got lost
-			if have, there, herr := t.has(ctx, key); herr == nil && there && have == size {
+			// The try before may have put it together, and its answer got lost
+			if there() {
 				return nil
 			}
 		}

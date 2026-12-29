@@ -56,7 +56,7 @@ func TestAFailedBackupIsMailedToTheAdmins(t *testing.T) {
 	addAccount(t, db, "ben", "ben@fernhill-it.example", "", "", "active")
 
 	op := backup.Operation{Trigger: "schedule", State: "failed", ErrorCode: "backup_postgres_tools", FinishedAt: time.Now(),
-		Uploads: []backup.UploadResult{{TargetName: "Fernhill NAS", OK: false}}}
+		Uploads: []backup.UploadResult{{TargetName: "Fernhill NAS", OK: false, Error: `S3 answered 403 <img src="https://storage.example/x">`}}}
 	if n, err := mailFailure(ctx, d, op); err != nil || n != 0 {
 		t.Fatalf("without mail settings: %d %v", n, err)
 	}
@@ -102,5 +102,9 @@ func TestAFailedBackupIsMailedToTheAdmins(t *testing.T) {
 		if !strings.Contains(m.Text, part) {
 			t.Errorf("the mail does not say %q:\n%s", part, m.Text)
 		}
+	}
+	// The reason is the storage's text
+	if strings.Contains(m.HTML, `<img src="https://storage`) || !strings.Contains(m.HTML, "S3 answered 403 &lt;img") {
+		t.Error("the mail has the storage's answer as HTML")
 	}
 }

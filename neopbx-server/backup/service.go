@@ -389,6 +389,16 @@ func (s *Service) StartBackup(ctx context.Context, req BackupRequest, actor audi
 			return nil, err
 		}
 	}
+	// Where the schedule sends its backups too, a standby goes on waiting for
+	// the next one of it. Elsewhere, and without a schedule, nothing is due
+	var overdue time.Duration
+	sch, err := s.Schedule(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if sch.Enabled && !s.env.Config.BackupScheduleOff && !slices.ContainsFunc(req.TargetIDs, func(id int64) bool { return !slices.Contains(sch.TargetIDs, id) }) {
+		overdue = sch.OverdueAfter()
+	}
 	op, err := s.begin("backup", "manual", actor)
 	if err != nil {
 		return nil, err
@@ -398,7 +408,7 @@ func (s *Service) StartBackup(ctx context.Context, req BackupRequest, actor audi
 	go func() {
 		defer s.wg.Done()
 		err := s.runBackup(s.ctx, op, CreateOptions{Kind: KindManual, Name: req.Name, Passphrase: req.Passphrase,
-			LeaveOut: req.LeaveOut, EnvFile: req.EnvFile}, req.TargetIDs, 0, 0)
+			LeaveOut: req.LeaveOut, EnvFile: req.EnvFile, OverdueAfter: overdue}, req.TargetIDs, 0, 0)
 		s.finish(context.Background(), op, err)
 	}()
 	return &snapshot, nil

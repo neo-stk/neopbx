@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -192,15 +193,35 @@ func TestAStandbySaysThatTheNextBackupIsMissing(t *testing.T) {
 	sync("the first one", time.Minute, first, false)
 	sync("while the next one is on its way", 26*time.Hour+30*time.Minute, first, false)
 	sync("once it is missing", 28*time.Hour, first, true)
-	// One made by hand says nothing about the schedule
+	// One made by hand after the schedule was turned off ends it
 	byHand := a.at(begun.Add(28*time.Hour), shared, passphrase)
-	sync("with one made by hand", 29*time.Hour, byHand, true)
+	sync("with one made by hand", 29*time.Hour, byHand, false)
+	sync("without a schedule", 100*time.Hour, byHand, false)
 	if got := codes(t, b.db); len(got) != 1 || got[0] != "failover.sync_failed" {
 		t.Errorf("events %v", got)
 	}
-	next := scheduled(begun.Add(30*time.Hour), 26*time.Hour)
-	sync("the next one", 31*time.Hour, next, false)
+	next := scheduled(begun.Add(100*time.Hour), 26*time.Hour)
+	sync("the next one", 101*time.Hour, next, false)
+	if got, want := svc.State().DueBy, dueBy(next.Manifest.OverdueAt, next.SizeBytes); !got.Equal(want) {
+		t.Errorf("due by %v, want %v", got, want)
+	}
 	// It is still there after a restart
 	svc = New(ctx, svc.o)
-	sync("days later", 80*time.Hour, next, true)
+	sync("days later", 150*time.Hour, next, true)
+	if msg := svc.State().SyncError; !strings.Contains(msg, "changed or turned off") {
+		t.Errorf("the error does not name a changed schedule: %q", msg)
+	}
+}
+
+// A large backup has the time a slow line needs for it.
+func TestALargeBackupHasLongerToArrive(t *testing.T) {
+	at := time.Date(2026, 12, 30, 4, 0, 0, 0, time.UTC)
+	for size, want := range map[int64]time.Duration{0: time.Hour, 36 << 30: time.Hour + 36864*time.Second} {
+		if got := dueBy(at, size).Sub(at); got != want {
+			t.Errorf("%d bytes: %v, want %v", size, got, want)
+		}
+	}
+	if got := dueBy(time.Time{}, 36<<30); !got.IsZero() {
+		t.Errorf("without a schedule: %v", got)
+	}
 }

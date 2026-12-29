@@ -352,7 +352,8 @@ there.
 - A part that breaks off or that the storage is too busy for is sent again on its own, up to five times over about four
   minutes. A part may take as long as it needs while it goes on: only five minutes without a byte end it.
 - When an upload doesn't work, the server removes the parts it sent. The key needs `s3:AbortMultipartUpload` for that;
-  without it the error says that parts stay, and a lifecycle rule of the bucket can remove them.
+  without it the error says that parts stay, and a lifecycle rule of the bucket can remove them. A server that is stopping
+  gives this five seconds and leaves the rest to the next upload in parts.
 - A server that was killed in the middle leaves its parts. The next upload in parts removes those of backups that got no part for
   a day, for which the key needs `s3:ListBucketMultipartUploads` and `s3:ListMultipartUploadParts`. Without them the log says so, and
   the upload goes on. MinIO lists such parts only for a single file, so there nothing is found: it removes them itself, by default

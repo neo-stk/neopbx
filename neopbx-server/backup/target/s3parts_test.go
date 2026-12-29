@@ -108,7 +108,7 @@ func (p *fakeParts) serve(f *fakeS3, w http.ResponseWriter, r *http.Request, key
 			}
 			all = append(all, b...)
 		}
-		f.objects[key] = all
+		f.put(key, all)
 		delete(p.uploads, id)
 		fmt.Fprint(w, "<CompleteMultipartUploadResult/>")
 	default:
@@ -202,22 +202,75 @@ func TestALargeFileGoesInParts(t *testing.T) {
 	}
 }
 
-// The end may have worked although its answer got lost.
+// The end may have worked although its answer got lost: then the storage has a
+// new object of the file's size. One that was there before does not count.
 func TestAnUploadWhoseLastAnswerGotLostIsThere(t *testing.T) {
-	s, fake, path, data := partsTarget(t)
-	lost := false
-	fake.parts.stop = func(_ http.ResponseWriter, _ *http.Request, what string) bool {
-		if what != "end" || lost {
-			return false
+	for _, c := range []struct {
+		what          string
+		before, after int
+		there         bool
+	}{
+		{"new", 0, 1900, true},
+		{"over a cut one", 700, 1900, true},
+		{"over the same", 1900, 1900, true},
+		{"of another size", 0, 1500, false},
+		{"none", 0, 0, false},
+		{"only the one from before", 1900, 0, false},
+	} {
+		s, fake, path, data := partsTarget(t)
+		if c.before > 0 {
+			fake.put("fernhill/"+nameA, data[:c.before])
 		}
-		lost = true
-		fake.objects["fernhill/"+nameA] = data
-		clear(fake.parts.uploads)
-		panic(http.ErrAbortHandler)
+		lost := false
+		fake.parts.stop = func(_ http.ResponseWriter, _ *http.Request, what string) bool {
+			if what != "end" || lost {
+				return false
+			}
+			lost = true
+			if c.after > 0 {
+				fake.put("fernhill/"+nameA, data[:c.after])
+			}
+			clear(fake.parts.uploads)
+			panic(http.ErrAbortHandler)
+		}
+		if err := s.Put(t.Context(), nameA, path); (err == nil) != c.there {
+			t.Errorf("%s: %v", c.what, err)
+		}
 	}
-	if err := s.Put(t.Context(), nameA, path); err != nil {
-		t.Error(err)
+}
+
+// The end of the server waits for the uploads, so a storage that says nothing
+// more must not hold it up.
+func TestASilentStorageDoesNotHoldTheStopUp(t *testing.T) {
+	s, fake, path, _ := partsTarget(t)
+	s.stopping = 50 * time.Millisecond
+	ctx, stop := context.WithCancel(t.Context())
+	over := make(chan struct{})
+	fake.parts.stop = func(w http.ResponseWriter, r *http.Request, what string) bool {
+		switch what {
+		case "part 3":
+			fake.fail(w, http.StatusForbidden, "AccessDenied")
+			return true
+		case "drop":
+			stop()
+			select {
+			case <-r.Context().Done():
+			case <-over:
+			}
+		}
+		return what == "drop"
 	}
+	ended := make(chan error, 1)
+	go func() { ended <- s.Put(ctx, nameA, path) }()
+	select {
+	case err := <-ended:
+		if err == nil || !strings.Contains(err.Error(), "stay on the storage") {
+			t.Errorf("the upload ended with %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the upload still waits for the storage")
+	}
+	close(over)
 }
 
 // An upload that does not work leaves no parts, and its error says which part
