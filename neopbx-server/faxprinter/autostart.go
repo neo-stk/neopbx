@@ -102,9 +102,10 @@ func (a *Autostart) plistFile() string {
 
 // desktopQuote quotes an argument of a desktop entry's Exec key: the
 // string's own escapes apply first, then the quoting, so a backslash is
-// four and ", ` and $ take two (Desktop Entry Specification, Exec key).
+// four and ", ` and $ take two, and a % is doubled, or it would start a field
+// code (Desktop Entry Specification, Exec key).
 func desktopQuote(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`).Replace(s) + `"`
+	return `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(s) + `"`
 }
 
 // DesktopEntry is the XDG autostart entry.
