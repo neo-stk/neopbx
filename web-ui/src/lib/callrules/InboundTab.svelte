@@ -23,7 +23,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import InboundRuleSheet from './InboundRuleSheet.svelte';
-	import { destinationParts } from './callrules.ts';
+	import { KIND_KEY, destinationParts } from './callrules.ts';
 
 	const canEdit = canWrite('route.edit');
 
@@ -125,7 +125,10 @@
 			kind: p.kindKey ? t(p.kindKey) : p.kind,
 			number: p.number,
 			name: p.name || p.number
-		})}{:else}{t('callrules.dest_hidden', { kind: r.destination.kind, id: r.destination.id })}{/if}{/snippet}
+		})}{:else}{@const kindKey = KIND_KEY[r.destination.kind]}{t('callrules.dest_hidden', {
+			kind: kindKey ? t(kindKey) : r.destination.kind,
+			id: r.destination.id
+		})}{/if}{/snippet}
 {#snippet positionCell(r: InboundRule)}{formatNumber(r.position)}{/snippet}
 {#snippet actionsCell(r: InboundRule)}
 	<MenuButton kebab label={t('callrules.inbound_actions_for', { pattern: r.caller_pattern })}>

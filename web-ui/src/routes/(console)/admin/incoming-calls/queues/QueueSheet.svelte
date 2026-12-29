@@ -15,11 +15,10 @@
 		allQueues,
 		createQueue,
 		getQueue,
-		searchExtensions,
 		updateQueue,
-		type ExtensionChoice,
 		type Queue
 	} from '#lib/api/queues.ts';
+	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { showNameOptions } from '#lib/callrules/show-name.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -119,13 +118,13 @@
 		try {
 			const [q, ext, qs, sc] = await Promise.all([
 				id ? getQueue(id) : Promise.resolve(null),
-				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
+				allExtensions().catch(() => [] as ExtensionChoice[]),
 				allQueues(),
 				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : []
 			]);
 			queue = q;
 			schedules = sc;
-			extensions = ext.items;
+			extensions = ext;
 			others = qs.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
 			form.reset(formFrom(q));
 			loadError = null;

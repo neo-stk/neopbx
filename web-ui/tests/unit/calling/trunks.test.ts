@@ -164,6 +164,13 @@ describe('numbers as people type them', () => {
 	test('become E.164 with spaces, dashes and 00 handled', () => {
 		expect(toE164('+49 30 23125-000')).toBe('+493023125000');
 		expect(toE164('0049 (30) 23125000')).toBe('+493023125000');
+		expect(toE164('+49 (0)30 23125000')).toBe('+493023125000');
+		expect(toE164('0049-(0)30-23125000')).toBe('+493023125000');
+		expect(toE164('(+49) (0)30 23125000')).toBe('+493023125000');
+		expect(toE164('+49 (030) 23125000')).toBe('+493023125000');
+		expect(toE164('+(49) (0)30 23125000')).toBe('+493023125000');
+		expect(toE164('+39 (0)6 1234567')).toBe('+39061234567');
+		expect(toE164('+(39) (06) 1234567')).toBe('+39061234567');
 		expect(toE164('030 23125000')).toBeNull();
 		expect(toE164('+0 30')).toBeNull();
 	});

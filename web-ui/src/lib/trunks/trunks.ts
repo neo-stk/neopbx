@@ -145,9 +145,17 @@ export function templateName(trunk: Pick<Trunk, 'template_id'>, list: readonly P
 	return p ? `${p.provider} ${p.product}` : '';
 }
 
-/** A number as people type it (+49 30 23125-000, 0049 30 ...) in E.164, or null when it is none */
+/**
+ * A number as people type it (+49 30 23125-000, 0049 (0)30 ...) in E.164, or
+ * null when it is none. The 0 of a "(0)" or "(030)" after the country code is
+ * not dialled, except in Italy, San Marino, Ivory Coast, Benin and Congo,
+ * where it belongs to the number.
+ */
 export function toE164(text: string): string | null {
-	let s = text.trim().replace(/[\s\-()./]/g, '');
+	let s = text
+		.replace(/[\s\-./]/g, '')
+		.replace(/^(\(?(?:\+|00)\(?(?!39|378|225|229|242)\d{1,3}\)?\()0(?=\d*\))/, '$1')
+		.replace(/[()]/g, '');
 	if (s.startsWith('00')) s = '+' + s.slice(2);
 	return /^\+[1-9]\d{6,14}$/.test(s) ? s : null;
 }

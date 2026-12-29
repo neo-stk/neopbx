@@ -139,6 +139,8 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (!call.ask || !['menu', 'input'].includes(call.ask.kind) || e.ctrlKey || e.metaKey || e.altKey) return;
+		// What is typed into a field under Setup stays there
+		if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
 		if ((PAD as readonly string[]).includes(e.key)) {
 			e.preventDefault();
 			press(e.key);

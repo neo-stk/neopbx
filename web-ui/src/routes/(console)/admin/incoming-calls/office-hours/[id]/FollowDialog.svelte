@@ -21,7 +21,7 @@
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
 	import { destOf, destValue, targets } from '#lib/ivr/menu.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
-	import { canWrite } from '#lib/state/session.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -37,6 +37,8 @@
 	let extensions = $state.raw<Extension[]>([]);
 	let menus = $state.raw<IVRMenu[]>([]);
 	let boxes = $state.raw<DestinationOption[]>([]);
+	/** Numbers also name the inbound rules; only who may change them can pick one */
+	const pickNumbers = canWrite('number.edit');
 	let loading = $state(true);
 	let record = $state('');
 	let closed = $state('');
@@ -50,7 +52,7 @@
 	$effect(() => {
 		const ctrl = new AbortController();
 		Promise.all([
-			canWrite('number.edit') ? allDIDs(ctrl.signal).then((list) => (dids = list)) : null,
+			can('number.view') ? allDIDs(ctrl.signal).then((list) => (dids = list)) : null,
 			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((list) => (rules = list)) : null,
 			allExtensions(ctrl.signal).then((x) => (extensions = x)),
 			allMenus(ctrl.signal)
@@ -75,7 +77,7 @@
 			label: loading ? t('officehours.follow_loading') : t('officehours.follow_choose'),
 			disabled: true
 		},
-		...dids.map((d) => {
+		...(pickNumbers ? dids : []).map((d) => {
 			const formatted = phoneText(d.number);
 			return {
 				value: `did:${d.id}`,

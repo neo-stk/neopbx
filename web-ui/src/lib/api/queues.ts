@@ -223,11 +223,6 @@ export const MyAgent = v.object({
 });
 export type MyAgent = v.InferOutput<typeof MyAgent>;
 
-/** An extension as the pickers need it (GET /api/extensions) */
-export const ExtensionChoice = v.looseObject({ id: v.string(), number: v.string(), name: v.string() });
-export type ExtensionChoice = v.InferOutput<typeof ExtensionChoice>;
-export const ExtensionChoicePage = pageOf(ExtensionChoice);
-
 /** What a create or a change sends; every member is optional on a change */
 export type QueueBody = Partial<
 	Omit<Queue, 'id' | 'agents' | 'created_at' | 'updated_at' | 'department_id'> & {
@@ -303,16 +298,6 @@ export function getMyAgent(signal?: AbortSignal): Promise<MyAgent> {
 
 export function setMyAgent(body: { on_break?: boolean; logged_in?: boolean }): Promise<MyAgent> {
 	return api(wrapped(MyAgent), '/api/me/agent', { method: 'PATCH', body });
-}
-
-export function searchExtensions(
-	q: string,
-	signal?: AbortSignal
-): Promise<v.InferOutput<typeof ExtensionChoicePage>> {
-	return api(wrapped(ExtensionChoicePage), '/api/extensions', {
-		query: { q: q || undefined, limit: 500, offset: 0 },
-		signal
-	});
 }
 
 /** An abandoned queue call on the follow-up list (GET /api/me/queue-missed) */
