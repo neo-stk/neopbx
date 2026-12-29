@@ -354,6 +354,22 @@ describe('ProvisioningSettingsForm', () => {
 		expect(await screen.findByText(en.phones.settings_saved)).toBeInTheDocument();
 	});
 
+	test('a window the field can only round stays as it is when something else is saved', async () => {
+		session.isOwner = true;
+		const saved: unknown[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init?: RequestInit) => {
+				if (init?.method === 'PATCH') saved.push(JSON.parse(String(init.body)));
+				return json({ success: true, data: { ...settings.data, window_seconds: 300 } });
+			})
+		);
+		render(ProvisioningSettingsForm, {});
+		await fireEvent.click(await screen.findByRole('button', { name: en.phones.settings_save }));
+		await waitFor(() => expect(saved).toHaveLength(1));
+		expect(saved[0]).toMatchObject({ window_seconds: 300 });
+	});
+
 	test('a window outside its range is refused before it is sent', async () => {
 		session.isOwner = true;
 		const saved: unknown[] = [];
