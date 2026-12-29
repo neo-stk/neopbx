@@ -489,6 +489,49 @@ func TestARingingCallThatEndsStaysOutOfTheRoom(t *testing.T) {
 	}
 }
 
+// Who can answer is asked again when the call begins to ring: a role deleted
+// while the caller is let in, or types the PIN, leaves nobody.
+func TestACallDoesNotRingOnceNobodyCanAnswer(t *testing.T) {
+	w, h, went := ringingWorld(t, DiscordUnavailable)
+	w.src.admitting = func() {
+		ch := w.src.channels["dc1"]
+		ch.Answerable = false
+		w.src.channels["dc1"] = ch
+	}
+	w.a1.Dial("859")
+	w.until("the call to end", w.ended("c1"))
+	if len(went) != 1 || h.words() != "" {
+		t.Fatalf("went %d ways, the message says %q", len(went), h.words())
+	}
+	if got := <-went; got != "unavailable:no_message" {
+		t.Fatalf("the call went %s", got)
+	}
+	w.assertClean()
+}
+
+// A caller in the channel who hears that an admin ended the call hears that to
+// its end, also when the connection breaks meanwhile, and does not go on.
+func TestAnEndedCallStaysEndedWhenTheConnectionBreaks(t *testing.T) {
+	w, _, went := ringingWorld(t, DiscordUnavailable)
+	w.ring = 0
+	w.a1.Dial("859")
+	w.connected()
+	w.advance(5 * time.Second)
+	if err := w.eng.DiscordEnd(context.Background(), "dc1"); err != nil {
+		t.Fatal(err)
+	}
+	if w.ended("c1")() || len(w.channels()) != 1 {
+		t.Fatal("the caller left the channel before the announcement was over")
+	}
+	w.peer.link(0).remove("discord.lost")
+	waitTrue(t, "the room to close", func() bool { return len(w.channels()) == 0 })
+	w.until("the call to end", w.ended("c1"))
+	if said := w.said(); len(went) != 0 || !strings.HasSuffix(said, "discord.ended") {
+		t.Fatalf("went %d ways, heard %s", len(went), said)
+	}
+	w.assertClean()
+}
+
 // The bot gives way while only ringing calls want it in the channel, and
 // after the last caller left.
 func TestTheBotGivesWayWhenItIsThereForASound(t *testing.T) {

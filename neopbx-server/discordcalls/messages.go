@@ -150,13 +150,18 @@ func (s *Service) onGone(g discord.Gone) {
 	for _, m := range open {
 		go func() {
 			<-m.written // one being written may still make it before it is gone
+			ctx, cancel := context.WithTimeout(context.Background(), messageTry)
+			defer cancel()
+			// The role as the channel has it now, as for a press
+			role := m.ch.ControlRole
+			if ch, err := s.channel(ctx, m.ch.ID); err == nil {
+				role = ch.ControlRole
+			}
 			if g.BotID != m.bot || g.GuildID != "" && g.GuildID != m.ch.GuildID || g.ChannelID != "" && g.ChannelID != m.ch.ChannelID ||
-				g.RoleID != "" && g.RoleID != m.ch.ControlRole {
+				g.RoleID != "" && g.RoleID != role {
 				return
 			}
 			if d, _ := m.now(); d.State == engine.DiscordRingingState {
-				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
-				defer cancel()
 				_ = calls.DiscordUnwritten(ctx, d.CallID, d.Visit)
 			}
 		}()
