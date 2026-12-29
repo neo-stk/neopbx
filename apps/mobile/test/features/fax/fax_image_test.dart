@@ -64,6 +64,12 @@ void main() {
     expect(dark, lessThan(8), reason: 'desk left in the straightened page');
   });
 
+  test('two corners dragged onto one another keep the photo', () {
+    final photo = _photo(40, 48, const [(4, 4), (36, 4), (36, 44), (4, 44)]);
+    final page = straighten(photo, const [(x: 0.1, y: 0.1), (x: 1, y: 1), (x: 1, y: 1), (x: 0.1, y: 0.9)]);
+    expect((page.width, page.height), (40, 48));
+  });
+
   test('a mark near the bottom right of the sheet lands at the bottom right of the page', () {
     const sheet = [(120.0, 40.0), (280.0, 40.0), (360.0, 440.0), (40.0, 440.0)];
     final photo = _photo(400, 480, sheet, desk: 0, paper: 255);
