@@ -7,6 +7,15 @@ import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 
 void main() {
+  test('the search finds a number of any country in its national form, as in the web caller', () {
+    final salzburg = FaxItem.fromJson(const {'id': '1', 'remote_number': '+436620123456'});
+    for (final q in ['0662 0123456', '0043 662 0123', '+43 662', '662 0123']) {
+      expect(faxMatches(salzburg, q), isTrue, reason: q);
+    }
+    expect(faxMatches(salzburg, '0772 0123'), isFalse);
+    expect(faxMatches(salzburg, '66'), isFalse);
+  });
+
   test('a next page that comes after another box was chosen is not added to its faxes', () async {
     final repo = _PagedRepository();
     final c = ProviderContainer(

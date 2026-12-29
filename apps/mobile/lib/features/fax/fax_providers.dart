@@ -177,14 +177,25 @@ String faxNumberKey(String n) {
   return d.replaceAll('+', '');
 }
 
+/// Whether [query], three or more digits, is in [number], also in the national form.
+bool faxNumberMatches(String number, String query) {
+  final digits = query.replaceAll(RegExp(r'[^\d]'), '');
+  if (digits.length < 3) return false;
+  if (faxNumberKey(number).contains(faxNumberKey(query))) return true;
+  // Other countries: 0662 0123456 and 0043 662 0123456 are +436620123456 too
+  final remote = number.replaceAll(RegExp(r'[^\d+]'), '');
+  if (digits.startsWith('00')) return remote.startsWith('+${digits.substring(2)}');
+  return digits.startsWith('0') &&
+      !remote.startsWith('+49') &&
+      RegExp('^\\+\\d{1,3}${digits.substring(1)}').hasMatch(remote);
+}
+
 bool faxMatches(FaxItem f, String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return true;
   if (f.remoteName.toLowerCase().contains(q)) return true;
   if (f.subject.toLowerCase().contains(q) || f.boxName.toLowerCase().contains(q)) return true;
-  final digits = q.replaceAll(RegExp(r'[^\d]'), '');
-  if (digits.length < 3 || RegExp('[a-z]').hasMatch(q)) return false;
-  return faxNumberKey(f.remoteNumber).contains(faxNumberKey(q));
+  return !RegExp('[a-z]').hasMatch(q) && faxNumberMatches(f.remoteNumber, q);
 }
 
 final faxControllerProvider = AsyncNotifierProvider<FaxController, FaxState>(FaxController.new);

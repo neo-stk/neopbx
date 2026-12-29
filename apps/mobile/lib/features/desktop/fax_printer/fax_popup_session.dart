@@ -477,7 +477,8 @@ class FaxPopupSession {
     for (final fax in recent) {
       if (fax.incoming || fax.remoteNumber.isEmpty) continue;
       final key = faxNumberKey(fax.remoteNumber);
-      if (fax.remoteName.toLowerCase().contains(query.toLowerCase()) || (digits.isNotEmpty && key.contains(digits))) {
+      if (fax.remoteName.toLowerCase().contains(query.toLowerCase()) ||
+          (digits.isNotEmpty && (key.contains(digits) || faxNumberMatches(fax.remoteNumber, query)))) {
         matches.putIfAbsent(key, () => [fax.remoteName, fax.remoteNumber]);
       }
     }
