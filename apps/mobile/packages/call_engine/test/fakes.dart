@@ -850,6 +850,9 @@ class FakeSipServer {
           );
         }
       case 'ACK':
+        if (_answeredReInvites[req.callId] == req.cseq?.sequence) {
+          _answeredReInvites.remove(req.callId);
+        }
         return;
       case 'BYE':
         byeCount++;
@@ -903,6 +906,21 @@ class FakeSipServer {
     );
   }
 
+  /// Answers a re-INVITE, late or once more, on the socket the device has now.
+  void answerReInvite(SipRequest req) => _sendResponse(
+        activeSocket!,
+        req,
+        200,
+        'OK',
+        includeContact: true,
+        contentType: 'application/sdp',
+        body: buildTestSdp(),
+      );
+
+  /// The CSeq of a call's re-INVITE whose answer has no ACK yet: like
+  /// Asterisk, the server takes no other one until then.
+  final Map<String?, int> _answeredReInvites = <String?, int>{};
+
   void _handleClientInvite(
     FakeSipSocket socket,
     SipRequest req, {
@@ -932,11 +950,16 @@ class FakeSipServer {
           return;
         }
       }
+      if (_answeredReInvites.containsKey(callId)) {
+        _sendResponse(socket, req, 500, 'Another INVITE transaction');
+        return;
+      }
       if (nextReInviteErrorStatuses.isNotEmpty) {
         final code = nextReInviteErrorStatuses.removeAt(0);
         _sendResponse(socket, req, code, 'Re-INVITE Error');
         return;
       }
+      _answeredReInvites[callId] = req.cseq!.sequence;
       final answerDir = switch (dir) {
         SdpDirection.sendonly => SdpDirection.recvonly,
         SdpDirection.recvonly => SdpDirection.sendonly,
