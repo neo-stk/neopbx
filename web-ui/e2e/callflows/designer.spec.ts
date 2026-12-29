@@ -203,7 +203,7 @@ test.describe('call flows as the owner', () => {
 		await key('Escape');
 		await expect(step(page, 'Say “Our office')).toBeFocused();
 		await key('Control+c');
-		await expect(page.getByText('1 step copied.')).toBeVisible();
+		await expect(page.getByText('1 step copied.').first()).toBeVisible();
 		await key('Control+d');
 		await expect(step(page, 'Say “Our office')).toHaveCount(2);
 		await key('Control+z');
@@ -645,7 +645,7 @@ test.describe('call flows as the owner', () => {
 		const ring = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/call-me$/);
 		await confirm(page, 'Call my phone with the draft', 'Call my phone with the draft');
 		await ring;
-		await expect(page.getByText('Your phone rings. Answer it to hear the draft.')).toBeVisible();
+		await expect(page.getByText('Your phone rings. Answer it to hear the draft.').first()).toBeVisible();
 	});
 
 	test('a failed destination list is not an empty list', async ({ page, problems }) => {
