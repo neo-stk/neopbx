@@ -317,12 +317,14 @@ func TestACallGoesIntoTheTunnelThatReplacesTheOld(t *testing.T) {
 func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
 	d := &desk{t: t, away: true}
 	var gaveUp []bool
+	tries := map[string]*lineTry{}
 	begin := func(callID string) {
 		m := sipMessage(t, "INVITE sip:112@pbx.test SIP/2.0", callID, "1 INVITE", 0)
 		d.w.note(m, newCall{flow: deskFlow, emergency: true, number: "112", raw: m.Bytes(), invite: m.Bytes(), cancel: sbc.Cancel(m),
 			away: sbc.Response(m, 503, "Service Unavailable"), answer: d.hear})
 		for key := range d.w.divert() {
-			d.w.tries(key, func(server bool) { gaveUp = append(gaveUp, server) })
+			tries[callID] = &lineTry{giveUp: func(server bool) { gaveUp = append(gaveUp, server) }, moves: func(string, []byte) {}}
+			d.w.tries(key, tries[callID])
 		}
 	}
 	begin("a")
@@ -332,8 +334,7 @@ func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
 	if !d.answers(503, "INVITE", "a", "1") || len(gaveUp) != 0 {
 		t.Error("a refusal of the server ends the line's try")
 	}
-	key := deskFlow + "|a|1"
-	d.w.untried(key, false)
+	d.w.untried(tries["a"], false)
 	d.want("the server again, as the line failed", d.tunnel(9), "INVITE a")
 	if d.answers(503, "INVITE", "a", "1") {
 		t.Error("the phone does not hear the last refusal")
@@ -350,7 +351,38 @@ func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
 	}
 	begin("c")
 	own := 0
-	if d.w.taken(deskFlow+"|c|1", func() { own++ }) == nil || own != 1 || !d.w.ofLine(deskFlow, sipMessage(t, "CANCEL sip:112@pbx.test SIP/2.0", "c", "1 CANCEL", 0)) {
+	if d.w.taken(tries["c"], func() { own++ }) == nil || own != 1 || !d.w.ofLine(deskFlow, sipMessage(t, "CANCEL sip:112@pbx.test SIP/2.0", "c", "1 CANCEL", 0)) {
 		t.Error("the line does not have the call it took")
+	}
+}
+
+// Two tries of a phone at the same call, each waiting for its next INVITE: the newer one
+// replaces the older one, which does not wait on.
+func TestATryThatIsReplacedDoesNotWait(t *testing.T) {
+	var w waiting
+	gaveUp := make(chan string, 2)
+	try := func(name string) *lineTry {
+		return &lineTry{giveUp: func(bool) { gaveUp <- name }, moves: func(string, []byte) {}}
+	}
+	first, second := try("first"), try("second")
+	challenged := func(l *lineTry) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.challenged("192.168.1.20|sos", l, "112", 1)
+	}
+	challenged(first)
+	over := make(chan *waitingCall)
+	go func() { over <- w.taken(first, func() {}) }()
+	challenged(second)
+	select {
+	case c := <-over:
+		if c != nil {
+			t.Error("the try that was replaced has the call")
+		}
+	case <-time.After(phoneCallsAgain / 2):
+		t.Fatal("the try that was replaced waits on")
+	}
+	if name := <-gaveUp; name != "first" {
+		t.Errorf("the %s try ends", name)
 	}
 }

@@ -75,6 +75,7 @@ type Service struct {
 	quicPort int
 	stopped  bool
 	tests    map[int64]*LineTest // the last test call of each site
+	reports  map[int64]*reportShare
 	ports    *ports
 
 	amu      sync.Mutex
@@ -177,6 +178,10 @@ type siteConn struct {
 	last      *RefusalRecord
 	graceStop *time.Timer
 	line      lineConn
+	// reports are the calls over the site's line that wait to be written down, waits
+	// the same by ID. They stay over a new tunnel.
+	reports chan sbc.LineCall
+	waits   map[string]bool
 
 	checking atomic.Bool
 }
@@ -769,7 +774,7 @@ func (sc *siteConn) frameLoop(l sbc.Link) {
 			}
 			sc.fromGateway(l, id, msg)
 		case sbc.FrameLine:
-			sc.fromLine(l, f.Body)
+			sc.fromLine(f.Body)
 		case sbc.FramePing:
 			_ = l.WriteFrame(sbc.Frame{Type: sbc.FramePong, Body: f.Body})
 		case sbc.FramePong:

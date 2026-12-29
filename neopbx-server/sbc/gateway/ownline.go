@@ -91,6 +91,17 @@ func (o *ownLine) apply(ctx context.Context, line *sbc.EmergencyLine) {
 	o.line, o.read = line, nil
 	if line != nil {
 		o.read = numbering.EmergencyReadingFrom(line.Forms, line.Codes, line.Outside)
+		var strange []string
+		for _, n := range line.Forms {
+			if !numbering.EmergencyAnywhere(n) && !slices.Contains(strange, n) {
+				strange = append(strange, n)
+			}
+		}
+		if len(strange) > 0 {
+			slices.Sort(strange)
+			o.g.log().Errorf("the server names emergency numbers this gateway does not know: %s; they wait for the server. Update the gateway",
+				clipText(strings.Join(strange, ", ")))
+		}
 	}
 	if same {
 		if o.dev != nil {
@@ -217,7 +228,9 @@ func (o *ownLine) sendState() {
 }
 
 // reads is the emergency number a dialled string stands for at this site, ""
-// without a line or for any other number.
+// without a line or for any other number. The server says how the site dials it, and
+// the gateway itself whether it is an emergency number: nothing else goes over the
+// line but a test call.
 func (o *ownLine) reads(dialled string) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -225,6 +238,9 @@ func (o *ownLine) reads(dialled string) string {
 		return ""
 	}
 	n, _ := o.read(dialled)
+	if !numbering.EmergencyAnywhere(n) {
+		return ""
+	}
 	return n
 }
 
@@ -434,6 +450,21 @@ func (c *ownCall) giveUp(server bool) {
 		c.served = server
 		close(c.stop)
 	})
+}
+
+// moves has the call go on for the phone's new INVITE, which it sent for a challenge
+// of the server. The line does not have the call yet.
+func (c *ownCall) moves(flow string, raw []byte) {
+	invite, err := sbc.ParseMessage(raw)
+	if err != nil {
+		return
+	}
+	c.o.mu.Lock()
+	c.invite = invite
+	c.o.mu.Unlock()
+	c.mu.Lock()
+	c.flow = flow
+	c.mu.Unlock()
 }
 
 // own makes the call the line's: from now on it gets the phone's messages.

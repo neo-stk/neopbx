@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -39,6 +40,7 @@ type adapter struct {
 	seen     []string // what it got, "INVITE 112", "ACK", ...
 	froms    []string
 	hangUp   func()
+	ring     func()       // has a call it only tries ring, and takes it
 	heard    atomic.Int64 // packets of sound
 }
 
@@ -142,10 +144,16 @@ func (a *adapter) run() {
 			send(sbc.Response(m, refuses, "No"))
 		default:
 			send(sbc.Response(m, 100, "Trying"))
+			invite := m
 			if tries {
+				a.set(func() {
+					a.ring = func() {
+						send(sbc.ResponseWith(invite, 180, "Ringing", []string{contact}, nil))
+						send(sbc.ResponseWith(invite, 200, "OK", []string{contact}, sdp))
+					}
+				})
 				continue
 			}
-			invite := m
 			a.set(func() {
 				a.hangUp = func() {
 					ok, _ := sbc.ParseMessage(sbc.Response(invite, 200, "OK"))
@@ -755,9 +763,214 @@ func TestALineThatOnlyTriesLeavesTheCallToAServerThatIsBack(t *testing.T) {
 	}
 }
 
+// The server is back while the line still tries, and asks the phone for its password, as
+// Asterisk does with every call. The line goes on until the server takes the phone's
+// second INVITE, and the emergency services hear of the call once.
+func TestTheLineGoesOnWhileThePhoneAnswersAChallenge(t *testing.T) {
+	for name, then := range map[string]func(t *testing.T, st *stack, a *adapter, ph *phone, again func()){
+		"the server takes the call": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			again()
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CSeqNumber() != 2 {
+				t.Fatalf("Asterisk gets %s %d", m.Method, m.CSeqNumber())
+			}
+			a.got("before the server took it")
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 180, "", "")), from)
+			if got := ph.hears("sos"); got.Status != 180 || got.CSeqNumber() != 2 {
+				t.Fatalf("the phone hears %d", got.Status)
+			}
+			a.got("once the server has it", "CANCEL")
+		},
+		"the server refuses it": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			again()
+			m, from := st.asteriskRead(t)
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 503, "", "")), from)
+			time.Sleep(200 * time.Millisecond)
+			a.set(func() { a.ring() })
+			talksOverTheLine(t, a, ph)
+		},
+		"the line rings before the phone calls again": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			a.set(func() { a.ring() })
+			time.Sleep(200 * time.Millisecond)
+			again()
+			talksOverTheLine(t, a, ph)
+			ph.dial("next")
+			st.gets(t, "INVITE next") // and nothing of the call before
+		},
+		"the phone's first INVITE comes once more": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			ph.send(invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 1, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port)))
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CSeqNumber() != 1 {
+				t.Fatalf("Asterisk gets %s %d", m.Method, m.CSeqNumber())
+			}
+			a.set(func() { a.ring() })
+			time.Sleep(200 * time.Millisecond)
+			again()
+			talksOverTheLine(t, a, ph)
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 401, "WWW-Authenticate: Digest realm=\"neopbx\", nonce=\"n1\"\r\n", "")), from)
+			ph.dial("next")
+			st.gets(t, "INVITE next") // and nothing of the second one with the password
+		},
+		"the phone does not call again": func(t *testing.T, _ *stack, a *adapter, _ *phone, _ func()) {
+			a.got("once the phone had its time", "CANCEL")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAdapter(t)
+			a.set(func() { a.tries = true })
+			st, o, w := lineOffice(t, a, "", 1)
+			st.away(t, o, w, "goodbye")
+			ph := newPhone(t, o, o.mine)
+			ph.dial("sos")
+			a.got("while the server is away", "INVITE 112")
+			st.again(t, w)
+			st.back(t, o, 15*time.Second)
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CallID() != "sos" {
+				t.Fatalf("Asterisk gets %s %s", m.Method, m.CallID())
+			}
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 401, "WWW-Authenticate: Digest realm=\"neopbx\", nonce=\"n1\"\r\n", "")), from)
+			if got := ph.hears("sos"); got.Status != 401 {
+				t.Fatalf("the phone hears %d", got.Status)
+			}
+			then(t, st, a, ph, func() {
+				ph.send(invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 2, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port)))
+			})
+		})
+	}
+}
+
+// talksOverTheLine checks that the phone hears the line's answer to its second INVITE
+// and has sound both ways.
+func talksOverTheLine(t *testing.T, a *adapter, ph *phone) {
+	t.Helper()
+	for _, want := range []int{180, 200} {
+		m := ph.hears("sos")
+		if m.Status != want || m.CSeqNumber() != 2 {
+			t.Fatalf("the phone hears %d to its INVITE %d, want %d", m.Status, m.CSeqNumber(), want)
+		}
+		if want == 200 {
+			ph.talks(m)
+			a.got("the call", "ACK")
+			ph.inCall("BYE", m)
+		}
+	}
+}
+
 // hangUpWait is longer than the gateway asks a device to end a call it does not
 // answer about.
 const hangUpWait = 9 * time.Second
+
+// A gateway may tell of far more calls at once than it can keep, and each is written
+// down once. Whatever comes on top waits for its turn, and none is dropped.
+func TestAGatewaysReportsHaveALimit(t *testing.T) {
+	var mu sync.Mutex
+	written := map[string]int{}
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(written) }
+	s := &Service{o: Options{LineCalled: func(_ context.Context, _ int64, c sbc.LineCall) error {
+		mu.Lock()
+		defer mu.Unlock()
+		written[c.ID]++
+		return nil
+	}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sc := &siteConn{s: s, id: 1, name: "Hamburg office", ctx: ctx}
+	tell := func(id string) {
+		b, err := json.Marshal(sbc.LineMessage{Call: &sbc.LineCall{ID: id, Number: "112"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc.fromLine(b)
+	}
+	const more = 3
+	for i := range reportsAtOnce + more {
+		tell(fmt.Sprintf("%04x", i))
+	}
+	waitFor(t, "the first ones are written down", func() bool { return count() == reportsAtOnce })
+	tell(fmt.Sprintf("%04x", reportsAtOnce+more-1)) // over a new tunnel, while it waits
+	time.Sleep(100 * time.Millisecond)
+	if n := count(); n != reportsAtOnce {
+		t.Fatalf("%d calls are written down at once, want %d", n, reportsAtOnce)
+	}
+	sc.mu.Lock()
+	waits := len(sc.waits)
+	sc.mu.Unlock()
+	if waits != more {
+		t.Errorf("%d calls wait for their turn, want %d", waits, more)
+	}
+	// Another site has its own share, and time gives the first one more
+	now := time.Now()
+	if s.reportWait(2, now) != 0 {
+		t.Error("another site waits too")
+	}
+	if w := s.reportWait(1, now); w <= 0 || w > reportEvery {
+		t.Errorf("the next one waits %s", w)
+	}
+	for i := range more {
+		if w := s.reportWait(1, now.Add(more*reportEvery)); w != 0 {
+			t.Errorf("number %d still waits %s after %s", i+1, w, more*reportEvery)
+		}
+	}
+	for id, n := range written {
+		if n != 1 {
+			t.Errorf("call %s is written down %d times", id, n)
+		}
+	}
+}
+
+// A site has one queue for them, also when its tunnel comes back while calls wait: each
+// is written down once, one after the other, in the order they came.
+func TestAGatewaysReportsStayInOneQueue(t *testing.T) {
+	var mu sync.Mutex
+	var written []string
+	var writing, most int
+	next := make(chan struct{})
+	s := &Service{o: Options{Now: time.Now, LineCalled: func(_ context.Context, _ int64, c sbc.LineCall) error {
+		mu.Lock()
+		writing++
+		most = max(most, writing)
+		mu.Unlock()
+		<-next
+		mu.Lock()
+		defer mu.Unlock()
+		writing--
+		written = append(written, c.ID)
+		return nil
+	}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sc := &siteConn{s: s, id: 1, name: "Hamburg office", ctx: ctx}
+	s.live = map[int64]*siteConn{1: sc}
+	var want []string
+	for tunnel := range 4 {
+		if s.attach(Site{ID: 1}, &deafLink{}, "203.0.113.7:4000", lineConn{}) != sc {
+			t.Fatal("the tunnel does not come back")
+		}
+		for i := range 3 {
+			want = append(want, fmt.Sprintf("%d-%d", tunnel, i))
+		}
+		for _, id := range want { // what is not noted yet comes again
+			sc.report(sbc.LineCall{ID: id, Number: "112"})
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	close(next)
+	waitFor(t, "they are written down", func() bool { mu.Lock(); defer mu.Unlock(); return len(written) >= len(want) })
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if most != 1 || !slices.Equal(written, want) {
+		t.Errorf("%d are written at once, in the order %v", most, written)
+	}
+}
+
+// deafLink is a tunnel nobody listens at.
+type deafLink struct{ sbc.Link }
+
+func (*deafLink) WriteFrame(sbc.Frame) error { return nil }
+func (*deafLink) Close(string) error         { return nil }
 
 // A gateway says about a call what such a call can have, whatever it sends.
 func TestAGatewaysReportIsCut(t *testing.T) {

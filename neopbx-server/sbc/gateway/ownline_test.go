@@ -380,6 +380,21 @@ func TestTheGatewayTestsNoEmergencyNumber(t *testing.T) {
 	}
 }
 
+// The server says how the site dials its emergency numbers. A number that is none in
+// any country does not go over the line, whatever the server calls it.
+func TestOnlyEmergencyNumbersGoOverTheLine(t *testing.T) {
+	d := newLineDevice(t)
+	o := d.line(t)
+	line := *o.line
+	line.Forms = map[string]string{"112": "112", "0112": "112", "911": "911", "110": "03023125010", "115": "+4930231250"}
+	o.apply(t.Context(), &line)
+	for dialled, want := range map[string]string{"112": "112", "0112": "112", "911": "911", "110": "", "115": "", "03023125010": ""} {
+		if got := o.reads(dialled); got != want {
+			t.Errorf("%s goes out as %q, want %q", dialled, got, want)
+		}
+	}
+}
+
 // A phone from outside the gateway's networks gets neither the line nor an answer to
 // its REGISTER, though it dials an emergency number while the server is away.
 func TestAPhoneFromOutsideGetsNothingOfTheLine(t *testing.T) {
@@ -387,11 +402,11 @@ func TestAPhoneFromOutsideGetsNothingOfTheLine(t *testing.T) {
 	d := newLineDevice(t)
 	o := d.line(t)
 	o.s.media = &sbc.Media{Phones: true, Bind: o.g.Bind, Advertise: o.g.LAN, PortLo: 44000, PortHi: 44099}
-	for flow, want := range map[string]string{"198.51.100.7:5060": "503 503", "127.0.0.1:9": "100 200"} {
+	for flow, want := range map[string]string{"198.51.100.7:5060": "503 503", "127.0.0.1:9": "200 100"} {
 		var heard []string
 		hear := func(b []byte) { heard = append(heard, strings.Fields(string(b))[1]) }
-		o.s.fromPhone(flow, o.invites(t, 1, 9), hear)
 		o.s.fromPhone(flow, o.message(t, "REGISTER", 7, "", ""), hear)
+		o.s.fromPhone(flow, o.invites(t, 1, 9), hear)
 		if got := strings.Join(heard, " "); got != want {
 			t.Errorf("a phone at %s hears %s, want %s", flow, got, want)
 		}
