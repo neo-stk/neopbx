@@ -295,6 +295,7 @@ func (c *Call) dialAddTrunk(a *adding) bool {
 			continue
 		}
 		a.legs = append(a.legs, leg)
+		c.LeaveSilent(leg, a.d.Trunks[a.next:])
 		return true
 	}
 	return false

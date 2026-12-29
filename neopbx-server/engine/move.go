@@ -416,6 +416,7 @@ func (c *Call) dialMoveTrunk(m *moving) string {
 		leg.Role = RoleMove
 		c.syncLeg(leg)
 		m.leg = leg
+		c.LeaveSilent(leg, m.trunks[m.next:])
 		return ""
 	}
 	return why

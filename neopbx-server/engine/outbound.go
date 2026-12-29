@@ -516,29 +516,8 @@ func (o *OutboundDial) hearLine(c *Call) {
 	}
 	o.asked = leg
 	said := false
-	ask := func(ctx context.Context, p asterisk.Port) error {
-		heard, err := p.Variable(ctx, leg.Channel, "HANGUPCAUSE_KEYS()")
-		if said = heard != ""; err != nil || said {
-			return err
-		}
-		ch, err := p.Channel(ctx, leg.Channel)
-		said = ch.State == asterisk.StateUp
-		return err
-	}
-	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
-		if err := ask(ctx, p); err != nil || said {
-			return err
-		}
-		select {
-		case <-time.After(readsOn):
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		began := time.Now()
-		err := ask(ctx, p)
-		if err == nil && !said && time.Since(began) > readsOn {
-			err = context.DeadlineExceeded // it stood still again
-		}
+	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		said, err = lineSaid(ctx, p, leg.Channel)
 		return err
 	}, func(err error) {
 		// An answer whose event is here connects, whatever was told

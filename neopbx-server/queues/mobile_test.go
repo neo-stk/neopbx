@@ -318,3 +318,35 @@ func TestTheMobileOfAQueueShowsTheCaller(t *testing.T) {
 		}
 	}
 }
+
+// The provider's server of the first line sends nothing back: the agent's mobile rings over
+// the next line after seconds, within the same offer (#3390).
+func TestTheMobileOfAQueueGoesOnFromAServerThatSaysNothing(t *testing.T) {
+	for name, refused := range map[string]bool{"at once": false, "once it refused the caller's number": true} {
+		t.Run(name, func(t *testing.T) { mobileGoesOn(t, refused) })
+	}
+}
+
+func mobileGoesOn(t *testing.T, refused bool) {
+	h, carrier, _ := mobileHarness(t, func(r *engine.Routing, _ *engine.Config) {
+		first := r.Trunks["1"]
+		first.ForeignNumbers = refused
+		r.Trunks["1"], r.ForwardedCaller = first, refused
+		r.DIDs = map[string]engine.DID{"+493023125000": {Number: "+493023125000", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "q1"}}}
+		second := r.Trunks["1"]
+		second.ID, second.Name = "2", "Second"
+		r.Trunks["2"] = second
+		r.Outbound[0].TrunkIDs = []string{"1", "2"}
+	})
+	second := h.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{})
+	carrier.SetNumber(mobileA1, fake.Behaviour{Unreachable: true})
+	h.m.opts.Announcer = &heard{}
+	h.agents(1, fake.Behaviour{})
+	h.load(h.queue("q1", "801", Hunt, 1, func(q *Queue) { q.RingMobiles, q.Ring = true, 20*time.Second }))
+	h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{FailCause: asterisk.CauseRejected, FailSIP: 403})
+	carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(5 * time.Second)
+	if own, b := len(carrier.Dials()), len(second.Dials()); own != 1 || b != 1 || !second.Ringing() {
+		t.Errorf("line 1 was dialled %d times with its own number, line 2 %d times and rings: %v", own, b, second.Ringing())
+	}
+}
