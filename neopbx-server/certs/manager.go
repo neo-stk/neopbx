@@ -405,7 +405,9 @@ func (m *Manager) reloadStored(src Source) {
 	dir := m.store.sourceDir(src)
 	st, ok := stampOf(filepath.Join(dir, CertFile), filepath.Join(dir, KeyFile))
 	m.mu.Lock()
-	same := m.stamps[src] == st
+	// One that did not read is tried again: who may read it is not in its
+	// times and sizes
+	same := m.stamps[src] == st && m.loadErr[src] == nil
 	m.mu.Unlock()
 	if same {
 		return
@@ -422,7 +424,7 @@ func (m *Manager) reloadStored(src Source) {
 }
 
 // reloadFiles reads the files of SourceFiles again when their names, times
-// or sizes changed.
+// or sizes changed, or they did not read.
 func (m *Manager) reloadFiles(s Settings) {
 	if s.CertFile == "" || s.KeyFile == "" {
 		m.mu.Lock()
@@ -433,7 +435,7 @@ func (m *Manager) reloadFiles(s Settings) {
 	}
 	st, _ := stampOf(s.CertFile, s.KeyFile)
 	m.mu.Lock()
-	same := m.stamps[SourceFiles] == st && (m.bundles[SourceFiles] != nil || m.loadErr[SourceFiles] != nil)
+	same := m.stamps[SourceFiles] == st && m.bundles[SourceFiles] != nil
 	m.mu.Unlock()
 	if same {
 		return
