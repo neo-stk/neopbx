@@ -383,6 +383,11 @@ What happens when the socket closes and the client may come back:
 - A request Asterisk sends while the socket is down (the far end hangs up) fails; Asterisk ends
   its side, and the browser's re-INVITE later gets 481 and the call ends as `network`.
 - The audio does not use the socket and keeps running where its path still works.
+- After the ICE restart Asterisk sends to the address ICE chose. The server follows the call's
+  sound to the browser's new address once a packet from there passed its signature check
+  (DTLS-SRTP), also after minutes of a muted microphone, and a packet counts once
+  (`docker/asterisk/signed-source.patch`, #3314). On a phone or line without DTLS-SRTP a new
+  address counts at the start of the call and after a re-INVITE.
 
 A client that is gone can no longer send its BYE, so the server ends its calls
 ([#1834](https://github.com/neo-stk/neopbx/issues/1834)): the call engine hangs up what the device

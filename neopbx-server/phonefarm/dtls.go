@@ -42,9 +42,11 @@ type dtlsMedia struct {
 	in    *packetio.Buffer // DTLS packets for the handshake
 
 	mid       string
-	role      string       // this side's a=setup once agreed: active or passive
-	peer      *net.UDPAddr // the address ICE nominated
-	nominated chan struct{}
+	role      string        // this side's a=setup once agreed: active or passive
+	peer      *net.UDPAddr  // the address ICE nominated
+	nominated chan struct{} // closed when an address is nominated
+	settled   bool          // nominated is closed
+	restart   bool          // this side offered a new ICE login
 
 	// controlling is set for the side that placed the call; it sends
 	// checks to the far side's candidates and remembers what for.
@@ -101,6 +103,12 @@ func (m *mediaSession) startDTLSLocked(remote *sdpAudio) error {
 	default:
 	}
 	if m.dtlsStarted {
+		if d.restart {
+			// The keys stay, only the address is found anew.
+			d.restart, d.settled, d.nominated = false, false, make(chan struct{})
+			d.remote, d.candidates, d.valid, d.checks = remote.ice, remote.candidates, nil, map[[12]byte]bool{}
+			m.startNominatingLocked()
+		}
 		return nil
 	}
 	if d.role == "" { // this side offered
@@ -109,19 +117,25 @@ func (m *mediaSession) startDTLSLocked(remote *sdpAudio) error {
 	d.remote, d.candidates = remote.ice, remote.candidates
 	m.dtlsStarted = true
 	client, fingerprint := d.role == "active", remote.fingerprint
-	if d.controlling {
-		m.wg.Add(1)
-		go func() {
-			defer m.wg.Done()
-			m.nominate()
-		}()
-	}
+	m.startNominatingLocked()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		m.shakeHands(client, fingerprint)
 	}()
 	return nil
+}
+
+func (m *mediaSession) startNominatingLocked() {
+	if !m.dtls.controlling {
+		return
+	}
+	done := m.dtls.nominated
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.nominate(done)
+	}()
 }
 
 // answerSetup is the DTLS role that goes with the far side's a=setup: this
@@ -133,8 +147,9 @@ func answerSetup(remote string) string {
 	return "active"
 }
 
-// nominate checks the far side's candidates until one is nominated.
-func (m *mediaSession) nominate() {
+// nominate checks the far side's candidates until one is nominated,
+// which closes done.
+func (m *mediaSession) nominate(done <-chan struct{}) {
 	d := m.dtls
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
@@ -147,13 +162,13 @@ func (m *mediaSession) nominate() {
 		var id [12]byte
 		_, _ = rand.Read(id[:])
 		d.checks[id] = nominating
-		pkt := d.remote.check(d.login, id, nominating)
+		pkt, conn := d.remote.check(d.login, id, nominating), m.conn
 		m.mu.Unlock()
 		for _, a := range to {
-			_, _ = m.conn.WriteToUDP(pkt, a)
+			_, _ = conn.WriteToUDP(pkt, a)
 		}
 		select {
-		case <-d.nominated:
+		case <-done:
 			return
 		case <-m.stop:
 			return
@@ -231,7 +246,7 @@ func (m *mediaSession) dtlsPeer() *net.UDPAddr {
 
 // receiveMuxed takes the packets that share the socket with SRTP, told
 // apart by their first byte (RFC 7983), and reports whether pkt was one.
-func (m *mediaSession) receiveMuxed(pkt []byte, from *net.UDPAddr) bool {
+func (m *mediaSession) receiveMuxed(conn *net.UDPConn, pkt []byte, from *net.UDPAddr) bool {
 	d := m.dtls
 	switch b := pkt[0]; {
 	case b < 4:
@@ -247,7 +262,7 @@ func (m *mediaSession) receiveMuxed(pkt []byte, from *net.UDPAddr) bool {
 			m.checkAnswered(pkt, from)
 			return true
 		}
-		_, _ = m.conn.WriteToUDP(answer, from)
+		_, _ = conn.WriteToUDP(answer, from)
 		if !nominated {
 			return true
 		}
@@ -271,9 +286,9 @@ func (m *mediaSession) nominateLocked(addr *net.UDPAddr) {
 	if d.peer == nil || d.peer.String() != addr.String() {
 		m.logf("media: ICE nominated %s", addr)
 	}
-	first := d.peer == nil
 	d.peer, m.remote = addr, addr
-	if first {
+	if !d.settled {
+		d.settled = true
 		close(d.nominated)
 	}
 }
@@ -288,7 +303,8 @@ func (c dtlsConn) ReadFrom(b []byte) (int, net.Addr, error) {
 }
 
 func (c dtlsConn) WriteTo(b []byte, _ net.Addr) (int, error) {
-	n, err := c.m.conn.WriteToUDP(b, c.m.dtlsPeer())
+	conn, _ := c.m.socket()
+	n, err := conn.WriteToUDP(b, c.m.dtlsPeer())
 	if err != nil {
 		return n, fmt.Errorf("phonefarm: send DTLS: %w", err)
 	}
@@ -296,7 +312,7 @@ func (c dtlsConn) WriteTo(b []byte, _ net.Addr) (int, error) {
 }
 
 func (c dtlsConn) Close() error                      { return c.m.dtls.in.Close() }
-func (c dtlsConn) LocalAddr() net.Addr               { return c.m.laddr }
+func (c dtlsConn) LocalAddr() net.Addr               { _, a := c.m.socket(); return a }
 func (c dtlsConn) SetDeadline(t time.Time) error     { return c.m.dtls.in.SetReadDeadline(t) }
 func (c dtlsConn) SetReadDeadline(t time.Time) error { return c.m.dtls.in.SetReadDeadline(t) }
 func (c dtlsConn) SetWriteDeadline(time.Time) error  { return nil }

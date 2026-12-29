@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"runtime"
 	"strings"
 	"sync"
@@ -770,7 +771,8 @@ func (c *Call) answerSDP(media *mediaSession, offer *sdpAudio) (*sdpAudio, error
 		}
 		media.useCryptoTag(cr.tag)
 	}
-	s := &sdpAudio{sessionID: c.sdpID, version: c.sdpVersion, addr: media.laddr.IP, port: media.laddr.Port, direction: dir, ptime: 20}
+	_, at := media.socket()
+	s := &sdpAudio{sessionID: c.sdpID, version: c.sdpVersion, addr: at.IP, port: at.Port, direction: dir, ptime: 20}
 	if media.dtls != nil {
 		media.answerDTLS(offer)
 	}
@@ -1497,6 +1499,43 @@ func (c *Call) Mute(on bool) {
 func (c *Call) PauseRTP(on bool) {
 	if m := c.currentMedia(); m != nil {
 		m.setPaused(on)
+	}
+}
+
+// MoveMedia sends and receives the call's media at another address from now
+// on, without telling the far side, as behind a NAT that gives out a new
+// port.
+func (c *Call) MoveMedia() error {
+	m := c.currentMedia()
+	if m == nil {
+		return errors.New("phonefarm: the call has no media")
+	}
+	return m.move(false)
+}
+
+// ChangeNetwork moves the call's media to another address and agrees it with
+// a re-INVITE that restarts ICE, as a web phone does that goes from Wi-Fi to
+// mobile data. The SRTP keys stay.
+func (c *Call) ChangeNetwork(ctx context.Context) error {
+	m := c.currentMedia()
+	if m == nil || m.dtls == nil {
+		return errors.New("phonefarm: only a call with ICE can restart it")
+	}
+	if err := m.move(true); err != nil {
+		return err
+	}
+	return c.reinvite(ctx, SendRecv)
+}
+
+// SendMediaWith has f send every media packet instead of this phone: the
+// packet as it goes over the network, the phone's socket and the address it
+// goes to. Tests use it to send packets from another address as well, or in
+// another order. nil ends it.
+func (c *Call) SendMediaWith(f func(pkt []byte, from *net.UDPConn, to *net.UDPAddr)) {
+	if m := c.currentMedia(); m != nil {
+		m.mu.Lock()
+		m.sendWith = f
+		m.mu.Unlock()
 	}
 }
 
