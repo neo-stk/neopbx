@@ -101,6 +101,11 @@ type OutboundDial struct {
 	addressed, asking map[string]bool
 	restSince         time.Time // when the last of them began to rest
 	looked            bool      // for the last time, before the call ends
+	// sooner is the hop whose provider answers a check while the ringing line says
+	// nothing: that line is hung up, and this one dialled at once. soon counts how often
+	// each hop had that.
+	sooner *TrunkChoice
+	soon   map[string]int
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -597,6 +602,9 @@ type wholeRounds struct {
 	// over says that the route is through, and late how much later than in min.
 	over bool
 	late time.Duration
+	// until is when the call would have been through the hops that went before others, had
+	// each had its turn after the line that rang (isSooner).
+	until time.Time
 }
 
 // takesTurn notes the turn of a hop in the short first round.
@@ -637,8 +645,13 @@ func (w *wholeRounds) reaches(now time.Time, turn int) {
 }
 
 // ends is until when the route would have taken: a hop that is not back before is not
-// given up.
-func (w *wholeRounds) ends() time.Time { return w.began.Add(w.max) }
+// given up. What a hop that went before others saves is not lost for them.
+func (w *wholeRounds) ends() time.Time {
+	if ends := w.began.Add(w.max); ends.After(w.until) {
+		return ends
+	}
+	return w.until
+}
 
 // refusedTurn notes that Asterisk refused a hop at its turn after the short first round.
 // When it may do so only since the call is later than without that round, the call would
@@ -811,9 +824,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 	// The ring time was that of a line that is gone
 	c.Cancel("outbound")
 	o.leaving, o.silence = nil, false
-	for o.plain != nil || o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.refused) > 0 || len(o.left) > 0 ||
+	for o.plain != nil || o.sooner != nil || o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.refused) > 0 || len(o.left) > 0 ||
 		o.lastResort() >= 0 && !o.silentFirst(c) {
-		if o.emergency && o.plain == nil && o.second == nil {
+		if o.emergency && o.plain == nil && o.second == nil && o.sooner == nil {
 			o.waitsForRoute(c)
 		}
 		var choice TrunkChoice
@@ -834,6 +847,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 				o.comesBack(choice)
 				continue
 			}
+		} else if o.sooner != nil {
+			checked = o.takeSooner(c)
+			choice = checked.TrunkChoice
 		} else if o.second != nil {
 			// The line's second server, after its first could not take
 			// the call
@@ -989,7 +1005,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.After("outbound", rest)
 		} else {
 			o.ends, o.limited = c.e.now().Add(c.e.cfg.OutboundRingTimeout), false
-			if o.emergency && ring <= 0 && c.timers[restTimer] == nil {
+			if o.emergency && !o.noSign && choice.Location == "" {
+				c.After(restTimer, c.e.firstWord(choice.TrunkID))
+			} else if o.emergency && ring <= 0 && c.timers[restTimer] == nil {
 				c.After(restTimer, restAgain)
 			}
 			if ring > 0 {
@@ -1221,7 +1239,11 @@ func (o *OutboundDial) check(c *Call, h *refusedHop) {
 			o.checkUntil = time.Time{}
 		default:
 			o.refused = slices.DeleteFunc(o.refused, func(r *refusedHop) bool { return r == h })
-			o.rest(c, h.TrunkChoice)
+			if h.left {
+				o.comesBack(h.TrunkChoice) // Asterisk did not refuse it: it has its turns
+			} else {
+				o.rest(c, h.TrunkChoice)
+			}
 			c.dirty = true
 		}
 		o.hopChecked(c)
@@ -1256,19 +1278,48 @@ func (o *OutboundDial) lastResort() int {
 	return slices.IndexFunc(o.resting, func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] })
 }
 
+// quiet reports whether the ringing line of an emergency call said nothing so far.
+func (o *OutboundDial) quiet() bool {
+	l := o.leg
+	return l != nil && !l.Gone && l.State == LegNew && !l.progress && len(o.lineLegs()) == 1 && o.choice.Location == "" &&
+		!o.choice.atLast && o.second == nil && o.dropped == nil && o.leaving == nil
+}
+
 // checkResting asks beside the loop whether the providers of the hops that rest answer
 // now, and those of the silent ones the call left, while a line rings as the last one. One
-// that does has its turn when the line that rings had its ring time.
+// that does has its turn when the line that rings had its ring time. While that line says
+// nothing, all other silent and refused hops are asked about, and one that answers has its
+// turn at once (isSooner).
 func (o *OutboundDial) checkResting(c *Call) {
-	answers := c.e.cfg.LineAnswers
+	answers, quiet := c.e.cfg.LineAnswers, o.quiet()
 	hops := slices.Clone(o.resting)
-	if !o.limited {
-		hops = append(hops, slices.DeleteFunc(slices.Clone(o.left), func(ch TrunkChoice) bool { return ch.rang })...)
+	silent := func(chs []TrunkChoice) {
+		hops = append(hops, slices.DeleteFunc(slices.Clone(chs), func(ch TrunkChoice) bool { return ch.rang || ch.Skipped != "" })...)
+	}
+	if !o.limited || quiet {
+		silent(o.left)
+	}
+	if quiet {
+		silent(o.again)
+		silent(o.d.Trunks[min(o.next, len(o.d.Trunks)):])
+		for _, h := range o.refused {
+			if !h.out && h.answered.IsZero() {
+				hops = append(hops, h.TrunkChoice)
+			}
+		}
+		if len(hops) > 0 {
+			// Its own provider too: Asterisk repeats the call after up to 16 seconds only
+			hops = append(hops, o.choice)
+		}
 	}
 	if answers == nil || len(hops) == 0 {
 		return
 	}
-	c.After(restTimer, restAgain)
+	again := restAgain
+	if quiet {
+		again = quietAgain
+	}
+	c.After(restTimer, again)
 	if len(o.lineLegs()) == 0 || c.e.replaced {
 		return
 	}
@@ -1289,11 +1340,100 @@ func (o *OutboundDial) checkResting(c *Call) {
 			if c.ended || c.app != Application(o) || c.e.runCtx.Err() != nil {
 				return
 			}
-			if delete(o.asking, name); up {
+			if delete(o.asking, name); !up {
+				return
+			}
+			if o.quiet() && o.soon[name] < soonerMost {
+				o.isSooner(c, ch)
+			} else {
 				o.isBack(c, ch)
 			}
 		})
 	}
+}
+
+const (
+	// quietAgain is how often the hops are checked while the ringing line says nothing.
+	quietAgain = 5 * time.Second
+	// soonerMost is how often a hop goes before others for its answer in one call: a
+	// provider may answer checks and no calls, and the others need their time.
+	soonerMost = 2
+)
+
+// isSooner leaves the line that says nothing for a hop whose provider answers, when Asterisk
+// says that nothing came back from that line. Its provider may answer itself: then it is
+// dialled anew. The line that is left has the next turn, with its whole ring time.
+func (o *OutboundDial) isSooner(c *Call, ch TrunkChoice) {
+	leg, said := o.leg, false
+	if o.asked == leg || !o.queues(ch) {
+		return
+	}
+	o.asked = leg
+	c.e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		said, err = lineSaid(ctx, p, leg.Channel)
+		return err
+	}, func(err error) {
+		// An answer whose event is here connects, whatever was told
+		c.e.handleWaiting()
+		if o.asked == leg {
+			o.asked = nil
+		}
+		if c.ended || c.app != Application(o) || o.leg != leg || !o.quiet() || err != nil || said || !o.queues(ch) {
+			return
+		}
+		o.sooner = &ch
+		if w := &o.whole; w.until.Before(o.ends) {
+			w.until = o.ends
+		}
+		o.whole.until = o.whole.until.Add(o.emergencyRing(c))
+		o.dropSilent(c, leg)
+		if !c.ended && c.dirty {
+			c.save()
+		}
+	})
+}
+
+// queues reports whether a hop is still to come, or rings.
+func (o *OutboundDial) queues(ch TrunkChoice) bool {
+	at := func(h TrunkChoice) bool { return h.at(ch.TrunkID, ch.Second) }
+	return at(o.choice) || slices.ContainsFunc(o.d.Trunks[min(o.next, len(o.d.Trunks)):], at) || slices.ContainsFunc(o.again, at) || slices.ContainsFunc(o.left, at) ||
+		slices.ContainsFunc(o.resting, at) || slices.ContainsFunc(o.refused, func(h *refusedHop) bool { return at(h.TrunkChoice) })
+}
+
+// takeSooner takes the hop that goes before the others from where it waited.
+func (o *OutboundDial) takeSooner(c *Call) *refusedHop {
+	ch := *o.sooner
+	o.sooner = nil
+	at := func(h TrunkChoice) bool { return h.at(ch.TrunkID, ch.Second) }
+	o.d.Trunks = append(slices.Clone(o.d.Trunks[:o.next]), slices.DeleteFunc(slices.Clone(o.d.Trunks[o.next:]), at)...)
+	o.again, o.left, o.resting = slices.DeleteFunc(o.again, at), slices.DeleteFunc(o.left, at), slices.DeleteFunc(o.resting, at)
+	o.refused = slices.DeleteFunc(o.refused, func(h *refusedHop) bool { return at(h.TrunkChoice) })
+	if o.soon == nil {
+		o.soon = map[string]int{}
+	}
+	o.soon[hopEndpoint(ch)]++
+	if ch.waited {
+		o.whole.turn, o.whole.turnAt = ch.turn, c.e.now() // it had its turn with this
+	}
+	ch.Location, ch.noLocation, ch.waited, ch.silent, ch.byAddress, ch.last = "", true, false, false, false, false
+	h := &refusedHop{TrunkChoice: ch, place: o.places, answered: c.e.now()}
+	o.places++
+	return h
+}
+
+// waitsAgain gives the ringing hop, which is hung up for another one, the next turn after
+// that, with its whole ring time.
+func (o *OutboundDial) waitsAgain() {
+	ch := o.choice
+	ch.silent, ch.noLocation, ch.Location, ch.byAddress, ch.last = true, true, "", false, false
+	o.whole.ring = 0 // it counts then
+	if o.next < len(o.d.Trunks) || ch.waited {
+		ch.waited = true
+		o.d.Trunks = slices.Insert(slices.Clone(o.d.Trunks), o.next, ch)
+		return
+	}
+	ch.waited = false
+	o.again = slices.Insert(slices.Clone(o.again), 0, ch)
 }
 
 // isBack gives a hop whose provider answers again its turn, after the ring time of the
@@ -1849,11 +1989,14 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			leg.Result, leg.Cause, leg.DialStatus = LegUnavailable, asterisk.CauseNoUserResponse, ""
 			c.syncLeg(leg)
 			if o.emergency && !o.choice.atLast {
-				silent := o.choice
-				silent.silent = true
-				o.whole.turn = 0 // its turn is still to come
-				o.owe(silent)
-				owed = true
+				if owed = true; o.sooner != nil {
+					o.waitsAgain()
+				} else {
+					silent := o.choice
+					silent.silent = true
+					o.whole.turn = 0 // its turn is still to come
+					o.owe(silent)
+				}
 			} else if o.emergency {
 				o.rest(c, o.choice)
 			}

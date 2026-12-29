@@ -45,8 +45,9 @@ func (l *checkedLines) backAt(endpoint string, d time.Duration) {
 func TestAnEmergencyCallLeavesASilentServerAfterSeconds(t *testing.T) {
 	for name, wait := range map[string]time.Duration{"UDP": serverSilence, "TCP": connectSilence} {
 		t.Run(name, func(t *testing.T) {
-			h, _, _ := checkedHarness(t)
+			h, _, l := checkedHarness(t)
 			onlyLines(h, "1", "2")
+			l.away["trk-1"], l.away["trk-2"] = true, true
 			if name == "TCP" {
 				connects("1")(h.r)
 				connects("2")(h.r)
@@ -216,7 +217,8 @@ func TestALineThatRingsIsNotLeftForOneThatIsGone(t *testing.T) {
 // A line Asterisk refused in the short first round has its turn among the silent ones, in
 // the route's order: not only once the last of them had its whole ring time.
 func TestALineThatWasRefusedHasItsTurnAmongTheSilentOnes(t *testing.T) {
-	h, third, _ := checkedHarness(t, "trk-2")
+	h, third, l := checkedHarness(t, "trk-2")
+	l.away["trk-1"], l.away["trk-2"], l.away["trk-3"] = true, true, true
 	h.carrierA.SetNumber("112", backAfter(h, never, answers))
 	h.carrierB.SetNumber("112", answers)
 	third.SetNumber("112", backAfter(h, never, answers))
@@ -237,6 +239,7 @@ func TestALineThatWasRefusedHasItsTurnAmongTheSilentOnes(t *testing.T) {
 func TestALineRefusedForComingLaterIsCheckedForItsWholeTime(t *testing.T) {
 	h, _, l := checkedHarness(t)
 	onlyLines(h, "1", "2")
+	l.away["trk-1"] = true
 	l.backAt("trk-2", 40*time.Second)
 	h.carrierA.SetNumber("112", backAfter(h, 14*time.Second, refuses))
 	h.carrierB.SetNumber("112", backAfter(h, 40*time.Second, answers))
