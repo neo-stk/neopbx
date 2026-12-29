@@ -136,14 +136,18 @@ func TestAnOutsideCallGoesToTheLinesSecondServerWhenTheFirstDoesNotAnswer(t *tes
 	}
 	must(t, calls.CheckTrunkHosts(p.Config, []string{carrier, silent}))
 
-	// The first server's INVITE ends after Asterisk's transaction timeout
-	// (32 s) without an answer
+	// The first server says nothing at all, so the call leaves it after four
+	// seconds, long before Asterisk's transaction timeout (32 s)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	tone := phonefarm.Tones[4]
+	began := time.Now()
 	out, err := p.Phone("a1").Dial(ctx, carriersim.National(carriersim.ToneNumber(tone)))
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
+	if took := time.Since(began); took < 4*time.Second || took > 20*time.Second {
+		t.Errorf("answered after %s, want about 4 s", took)
+	}
 	must(t, out.HearsOnly(ctx, tone))
 	sim, err := p.Carrier.WaitRecord(p.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)

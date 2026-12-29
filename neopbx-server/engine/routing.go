@@ -33,6 +33,9 @@ type Trunk struct {
 	Enabled  bool
 	Inbound  bool
 	Outbound bool
+	// Connects: calls go to the provider over TCP or TLS, which open a connection
+	// first, so its first word may take longer.
+	Connects bool
 	// CallLimit is how many calls the trunk carries at once, inbound and
 	// outbound together; 0 for no limit.
 	CallLimit int

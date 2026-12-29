@@ -84,10 +84,13 @@ type OutboundDial struct {
 	// takeover could look, and unseenEnds the end of its ring time (wentUnseen).
 	unseen     *TrunkChoice
 	unseenEnds time.Time
-	// asked is the leg with the location whose provider is asked for a sign of
-	// life (hearLine), and dropped the one whose hang-up is out because none came
-	// (dropSilent).
+	// asked is the leg whose provider is asked for a sign of life (hearLine), one
+	// with the location or of an ordinary call, and dropped the one whose hang-up is
+	// out because none came (dropSilent).
 	asked, dropped *Leg
+	// noSign says that the ringing hop of an ordinary call is left once its server
+	// sent nothing back at all (serverSilence).
+	noSign bool
 	// silent are the hops whose dial Asterisk did not answer. Once no other hop
 	// is left they are dialled once more when it answers, until silentUntil (#3015).
 	silent      []TrunkChoice
@@ -479,7 +482,17 @@ func refusesLocation(l *Leg) bool {
 // location. A provider that said anything has the line's whole time.
 const locationSilence = 4 * time.Second
 
-const locationTimer = "location"
+// serverSilence is how long an ordinary call waits for the first word of a
+// provider's server, and connectSilence that over TCP or TLS, when another server or
+// line is left to try (#3222). A server that takes the call says 100 Trying at once,
+// however long it then rings.
+const (
+	serverSilence  = 4 * time.Second
+	connectSilence = 8 * time.Second
+)
+
+// hearTimer has the dial ask whether anything came back from the line (hearLine).
+const hearTimer = "hear"
 
 // readsOn is how long Asterisk gets to read what the provider sent while it stood
 // still, before it counts that nothing came. A standstill can end just as the
@@ -488,16 +501,17 @@ const locationTimer = "location"
 const readsOn = 250 * time.Millisecond
 
 // hearLine asks Asterisk beside the loop whether the provider answered
-// anything at all to the ringing leg with the location, and has the call go
-// out without it if not. While Asterisk cannot say, or not whether the line is
-// up, it asks again: a line that may have answered is not hung up.
+// anything at all to the ringing leg, one with the location or of an ordinary call
+// that has another hop to try. If not, the call goes out without the location, or
+// to that hop. While Asterisk cannot say, or not whether the line is up, it asks
+// again: a line that may have answered is not hung up.
 func (o *OutboundDial) hearLine(c *Call) {
 	leg := o.leg
 	silent := func() bool {
 		return !c.ended && c.app == Application(o) && o.leg == leg && leg != nil && !leg.Gone && o.dropped != leg &&
 			leg.State != LegUp && leg.State != LegRinging
 	}
-	if !silent() || o.choice.Location == "" || o.asked == leg {
+	if !silent() || o.choice.Location == "" && (!o.noSign || !o.elsewhere(c, leg)) || o.asked == leg {
 		return
 	}
 	o.asked = leg
@@ -535,7 +549,7 @@ func (o *OutboundDial) hearLine(c *Call) {
 		switch {
 		case !silent():
 		case err != nil:
-			c.After(locationTimer, time.Second)
+			c.After(hearTimer, time.Second)
 		case !said:
 			o.dropSilent(c, leg)
 		}
@@ -545,12 +559,39 @@ func (o *OutboundDial) hearLine(c *Call) {
 	})
 }
 
-// dropSilent hangs up a line that said nothing to the call with the location,
-// beside the loop, and has the call go out without it once the line is gone.
+// elsewhere reports whether an ordinary call has another server or line it can use
+// now, once leg, which holds a place on its line, is gone.
+func (o *OutboundDial) elsewhere(c *Call, leg *Leg) bool {
+	if o.emergency {
+		return false
+	}
+	on := leg.onTrunk
+	leg.onTrunk = false
+	defer func() { leg.onTrunk = on }()
+	usable := func(ch TrunkChoice) bool {
+		return ch.Skipped == "" && c.e.trunkUnusableAt(c, ch.TrunkID, false, nil, ch.Second) == ""
+	}
+	if o.second != nil && usable(*o.second) {
+		return true
+	}
+	return slices.ContainsFunc(o.d.Trunks[min(o.next, len(o.d.Trunks)):], func(ch TrunkChoice) bool {
+		second := ch
+		second.Second = true
+		return usable(ch) || c.e.hasSecond(ch.TrunkID) && usable(second)
+	})
+}
+
+// dropSilent hangs up a line that said nothing, beside the loop, and has the call go
+// on once the line is gone: out over it again without the location, or an ordinary
+// call to the next server or line.
 // What the line does meanwhile counts after Asterisk's answer: one that could
 // not be hung up is connected when it answered, else it is asked about again.
 func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
-	c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
+	if o.emergency {
+		c.Logger().Warn("an emergency call goes out again without its location: nothing came back from the line", "trunk", leg.Trunk)
+	} else {
+		c.Logger().Info("an outside call goes on: nothing came back from the provider's server", "trunk", leg.Trunk, "second_server", o.choice.Second)
+	}
 	o.dropped, leg.hangupAt = leg, c.e.now()
 	c.dirty = true // the next server has to know of the hang-up
 	c.e.beside(func(ctx context.Context, p asterisk.Port) error {
@@ -564,7 +605,7 @@ func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
 			if !leg.Gone {
 				o.dropped = nil
 				if leg.State != LegUp {
-					c.After(locationTimer, time.Second)
+					c.After(hearTimer, time.Second)
 				}
 			}
 			o.Event(c, leg, nil)
@@ -748,8 +789,11 @@ func (o *OutboundDial) tryNext(c *Call) {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
 		o.leg = leg
+		c.Cancel(hearTimer)
 		if choice.Location != "" {
-			c.After(locationTimer, locationSilence)
+			c.After(hearTimer, locationSilence)
+		} else if o.noSign = !o.emergency && o.hopUntried(); o.noSign {
+			c.After(hearTimer, c.e.firstWord(choice.TrunkID))
 		}
 		if rest > 0 {
 			// Both attempts share the line's time (o.ends)
@@ -1455,8 +1499,15 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		if !leg.Gone {
 			return
 		}
-		plain := o.choice
-		o.plain, o.dropped = &plain, nil
+		o.dropped = nil
+		if o.emergency {
+			plain := o.choice
+			o.plain = &plain
+		} else {
+			// As when Asterisk gives a silent server up (408)
+			leg.Result, leg.Cause, leg.DialStatus = LegUnavailable, asterisk.CauseNoUserResponse, ""
+			c.syncLeg(leg)
+		}
 	}
 	if leg != o.leg {
 		// Another live line leg a takeover found (#2358): its answer
@@ -1524,6 +1575,9 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if !o.emergency {
 		if again, ok := c.DialOwnNumber(leg); ok {
 			o.leg, o.ends = again, leg.StartedAt.Add(c.e.cfg.OutboundRingTimeout)
+			if o.noSign {
+				c.After(hearTimer, c.e.firstWord(again.Trunk))
+			}
 			c.rec.CallerIDPresented = again.presentedOn()
 			return
 		}
@@ -1623,7 +1677,7 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 	case recheckTimer:
 		o.recheck(c)
-	case locationTimer:
+	case hearTimer:
 		o.hearLine(c)
 	case checkedTimer:
 		o.hopChecked(c)
@@ -1914,6 +1968,17 @@ func (e *Engine) trunkUnusableAt(c *Call, trunkID string, emergency bool, except
 		return "not_registered"
 	}
 	return ""
+}
+
+// firstWord is how long a server of a line may stay silent on an ordinary call.
+func (e *Engine) firstWord(trunkID string) time.Duration {
+	ctx, cancel := e.command()
+	routing, err := e.routing(ctx)
+	cancel()
+	if err == nil && routing != nil && routing.Trunks[trunkID].Connects {
+		return connectSilence
+	}
+	return serverSilence
 }
 
 // hasSecond reports whether a call that cannot use a line's first server
