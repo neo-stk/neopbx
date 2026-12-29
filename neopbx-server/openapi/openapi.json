@@ -53335,7 +53335,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",
@@ -53544,7 +53544,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department the schedule belongs to; it decides who sees it."
+                    "description": "The department the schedule belongs to; it decides who sees it. Left out, it is the department the report is filtered by."
                   },
                   "recipient_ids": {
                     "type": "array",

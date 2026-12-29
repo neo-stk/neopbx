@@ -232,7 +232,8 @@ A schedule mails a report with its parameters to accounts as a CSV or PDF file:
   owner's account is gone, disabled or lost `report.view` or `report.schedule`, the run sends
   nothing and says why;
 - recipients are active accounts `report.schedule` reaches; in multi-company mode members of the
-  schedule's department (or holders of a system role), so no report leaves its company. An
+  schedule's department (or holders of a system role), so no report leaves its company. A report
+  filtered by a department belongs to that department, unless the request names another. An
   account without a mail address gets nothing;
 - a schedule belongs to a department, which decides who sees and changes it (`report.schedule`).
 
