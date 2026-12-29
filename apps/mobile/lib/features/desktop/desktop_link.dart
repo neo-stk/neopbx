@@ -59,7 +59,10 @@ final class PhoneLink extends DesktopLink {
   String toString() => 'PhoneLink($scheme, $number)';
 }
 
-final _phoneScheme = RegExp(r'^(tel|callto|sips?):(?://)?([^?;#]*)', caseSensitive: false);
+final _phoneScheme = RegExp(r'^(tel|callto|sips?):(?://)?([^?;]*)', caseSensitive: false);
+
+/// A # with text after it: a fragment, no key of the number.
+final _textAfterHash = RegExp(r'#[^#]*[^0-9+*#()\s./-].*$');
 
 /// What [raw] asks for, or null for anything else (a file name, another
 /// program's switch, a link of another kind).
@@ -92,7 +95,9 @@ DesktopLink? classifyDesktopLink(String raw) {
   } on FormatException {
     return null;
   }
-  final number = extractPastedPhoneNumber(decoded);
+  // tel:#31#112: the # belongs to the number, also where a page does not write
+  // it as %23
+  final number = extractPastedPhoneNumber(decoded.replaceFirst(_textAfterHash, ''));
   if (number == null || number.isEmpty) return null;
   return PhoneLink(number: number, scheme: scheme);
 }
