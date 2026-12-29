@@ -322,13 +322,17 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   }
 
   @override
-  Future<String> createOffer({bool iceRestart = false}) {
-    return _createOfferWithDirection(iceRestart: iceRestart);
+  Future<String> createOffer({
+    bool iceRestart = false,
+    Future<void>? until,
+  }) {
+    return _createOfferWithDirection(iceRestart: iceRestart, until: until);
   }
 
   Future<String> _createOfferWithDirection({
     SdpDirection? direction,
     bool iceRestart = false,
+    Future<void>? until,
   }) async {
     if (iceRestart) {
       await _pc.restartIce();
@@ -346,6 +350,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     return _setLocalAndGatherIce(
       rtc.RTCSessionDescription(preferred, offer.type),
       anew: iceRestart,
+      until: until,
     );
   }
 
@@ -614,6 +619,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   Future<String> _setLocalAndGatherIce(
     rtc.RTCSessionDescription description, {
     bool anew = false,
+    Future<void>? until,
   }) async {
     var begun = !anew;
     final completer = Completer<void>();
@@ -621,13 +627,15 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     Timer? settleTimer;
 
     void finish() {
+      if (completer.isCompleted) {
+        // The handlers belong to a later search by now
+        return;
+      }
       hardTimer?.cancel();
       settleTimer?.cancel();
       _pc.onIceCandidate = null;
       _pc.onIceGatheringState = null;
-      if (!completer.isCompleted) {
-        completer.complete();
-      }
+      completer.complete();
     }
 
     _pc.onIceGatheringState = (rtc.RTCIceGatheringState state) {
@@ -652,6 +660,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     };
 
     hardTimer = Timer(_iceGatheringTimeout, finish);
+    unawaited(until?.then((_) => finish()));
 
     await _pc.setLocalDescription(description);
     await _keepSilent();

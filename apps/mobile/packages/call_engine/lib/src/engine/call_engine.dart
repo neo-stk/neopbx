@@ -431,6 +431,9 @@ class CallEngine {
     required bool microphoneOptional,
     required bool waitForSocket,
   }) async {
+    // An emergency call has one time for every search for an address, the one
+    // before the first INVITE included
+    final limit = microphoneOptional ? _Limit(_addressWait) : null;
     if (!microphoneOptional) {
       await _holdOthers(exceptId: null, turnedTo: turn);
     }
@@ -443,7 +446,7 @@ class CallEngine {
 
     final String offer;
     try {
-      offer = await pc.createOffer();
+      offer = await pc.createOffer(until: limit?.over);
     } catch (e) {
       await pc.close();
       rethrow;
@@ -475,7 +478,10 @@ class CallEngine {
         initialState: CallState.dialing,
         peerConnection: pc,
         fallbackNumber: target,
-      )..microphoneOptional = microphoneOptional;
+      )
+        ..microphoneOptional = microphoneOptional
+        ..addressLimit = limit
+        ..offer = offer;
       call = created;
       if (microphoneOptional || identical(_turnedTo, turn)) {
         _turnedTo = created;
@@ -1913,18 +1919,35 @@ class CallEngine {
   /// A new offer for a dial, once there is an address in it: when the network
   /// is back, WebRTC finds it only seconds later. Without one after 5 seconds
   /// the dial fails before it rings anywhere. An emergency call leaves then
-  /// without sound: whoever takes it sees the number and can call back.
+  /// without sound: whoever takes it sees the number and can call back. Its 5
+  /// seconds began when it was dialled.
   Future<String> _offerWithAddress(_ManagedCall call) async {
-    var offer = '';
-    for (var tries = 0; tries < 10 && !call.isEnded; tries++) {
-      offer = await call.peerConnection!.createOffer(iceRestart: true);
-      if (hasAddress(offer)) {
-        return offer;
+    final limit = call.addressLimit ?? _Limit(_addressWait);
+    try {
+      while (!limit.isOver && !call.isEnded) {
+        try {
+          call.offer = await call.peerConnection!.createOffer(
+            iceRestart: true,
+            until: limit.over,
+          );
+          if (hasAddress(call.offer)) {
+            return call.offer;
+          }
+        } on Object {
+          // WebRTC refused: the offer before it is still there.
+        }
+        if (!limit.isOver) {
+          await Future.any(<Future<void>>[
+            Future<void>.delayed(const Duration(milliseconds: 500)),
+            limit.over,
+          ]);
+        }
       }
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+    } finally {
+      limit.cancel();
     }
     if (call.microphoneOptional && !call.isEnded) {
-      return offer;
+      return call.offer;
     }
     throw const SipTransactionException('No network', connectionLost: true);
   }
@@ -2120,6 +2143,7 @@ class CallEngine {
     call.sipStatusCode = sipStatusCode;
     call.sipReasonPhrase = sipReasonPhrase;
     call.endedAt = _config.clock();
+    call.addressLimit?.cancel();
     _muteIdleMicrophone();
     await call.closePeerConnection();
     if (identical(_turnedTo, call)) {
@@ -2836,6 +2860,26 @@ class CallEngine {
   }
 }
 
+/// How long a dial waits for an address.
+const Duration _addressWait = Duration(seconds: 5);
+
+/// A time that runs out. A timer, not the clock: the clock can jump just when
+/// the network is back.
+class _Limit {
+  _Limit(Duration time) {
+    _timer = Timer(time, _over.complete);
+  }
+
+  late final Timer _timer;
+  final Completer<void> _over = Completer<void>();
+
+  Future<void> get over => _over.future;
+
+  bool get isOver => _over.isCompleted;
+
+  void cancel() => _timer.cancel();
+}
+
 class _ManagedCall {
   _ManagedCall({
     required this.id,
@@ -2865,6 +2909,12 @@ class _ManagedCall {
 
   /// Placed with the microphone optional: it goes on when capture fails.
   bool microphoneOptional = false;
+
+  /// How long an emergency call may look for an address, from its dial on.
+  _Limit? addressLimit;
+
+  /// The last offer made for a dial.
+  String offer = '';
   bool microphoneMissing = false;
 
   /// The microphone went away during the call; it is back when it

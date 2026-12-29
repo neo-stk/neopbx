@@ -99,7 +99,8 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   Future<void> attachLocalTrack(ce.LocalAudioTrack? track) async => microphone = track;
 
   @override
-  Future<String> createOffer({bool iceRestart = false}) async => 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
+  Future<String> createOffer({bool iceRestart = false, Future<void>? until}) async =>
+      'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
 
   @override
   Future<String> createReInviteOffer({required ce.SdpDirection direction, bool iceRestart = false}) async =>

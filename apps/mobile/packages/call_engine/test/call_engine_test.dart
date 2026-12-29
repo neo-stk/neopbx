@@ -2231,6 +2231,39 @@ void main() {
       });
     }
 
+    // 3 seconds of them are over before the server hears of the call at all
+    for (final refuses in [false, true]) {
+      test(
+          'an emergency number leaves 5 seconds after its dial, '
+          '${refuses ? 'also when WebRTC makes no new offer' : 'however long each search for an address takes'}',
+          () {
+        fakeAsync((async) {
+          final h = started(async);
+          h.media
+            ..offline = true
+            ..slowGathering = true;
+          h.server
+            ..challengeInviteWith407 = true
+            ..autoAnswerOutgoing = false;
+          unawaited(h.engine.dial('112', microphoneOptional: true));
+          async.flushMicrotasks();
+          h.media.createdPeers.last.refusesOffers = refuses;
+          List<SipRequest> invites() => h.server.receivedMessages
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE')
+              .toList();
+          async.elapse(const Duration(milliseconds: 4900));
+          expect(invites(), hasLength(1));
+          async.elapse(const Duration(milliseconds: 200));
+          expect(invites(), hasLength(2));
+          expect(invites().last.body, contains('m=audio'));
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     for (final emergency in [true, false]) {
       test(
           '${emergency ? 'an emergency number leaves' : 'another number ends'} '

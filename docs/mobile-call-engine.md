@@ -132,8 +132,8 @@ what happens at the other end stay the same:
 - **No offer without an address.** Once Asterisk has had an offer without one, no later offer brings
   the call any sound. A dial made without a network gets a new offer when the server's challenge
   shows that the network carries. It waits up to 5 seconds for an address and fails without one,
-  before it rings anywhere. An emergency call leaves then all the same, without sound: whoever takes
-  it sees the number and can call back. A reconnect waits with its offer in the same way, for 30
+  before it rings anywhere. An emergency call leaves all the same, without sound, 5
+  seconds after it was dialled: whoever takes it sees the number and can call back. A reconnect waits with its offer in the same way, for 30
   seconds.
 - **A reconnect needs a connection that answers.** After an outage the old one can stall on for many
   seconds. When a `REGISTER` gets no answer within 2 seconds, a new one takes over before the offer
