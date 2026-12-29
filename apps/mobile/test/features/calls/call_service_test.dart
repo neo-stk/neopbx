@@ -169,6 +169,9 @@ class _FakeMediaEngine implements ce.MediaEngine {
   /// the engine's).
   bool failPeerConnection = false;
 
+  /// The next peer connection waits for it.
+  Completer<void>? holdNextPeerConnection;
+
   /// Runs while a peer connection is made (the socket can drop meanwhile).
   void Function()? whileMakingPeerConnection;
 
@@ -193,6 +196,9 @@ class _FakeMediaEngine implements ce.MediaEngine {
   }) async {
     if (failPeerConnection) throw StateError('WebRTC could not make a peer connection');
     whileMakingPeerConnection?.call();
+    final hold = holdNextPeerConnection;
+    holdNextPeerConnection = null;
+    await hold?.future;
     final pc = _FakePeerConnection();
     peerConnections.add(pc);
     return pc;
@@ -596,6 +602,9 @@ class _FakeApiCaller implements ApiCaller {
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
+  /// What the phonebook's answers wait for.
+  Completer<void>? phonebookHold;
+
   /// What POST /api/emergency/check says, by dialled string; null fails it.
   Map<String, String?>? emergencyCheck = <String, String?>{};
 
@@ -757,6 +766,7 @@ class _FakeApiCaller implements ApiCaller {
       return <String, Object?>{'items': liveCalls, 'total': liveCalls.length, 'limit': 50, 'offset': 0};
     }
     if (method == 'GET' && path == '/api/phonebook/lookup') {
+      await phonebookHold?.future;
       final num = query?['number'] ?? '';
       return <String, Object?>{
         'number': num,
@@ -2230,6 +2240,160 @@ void main() {
       });
     }
 
+    for (final fails in [false, true]) {
+      test('a call placed on another phone system holds the conversation'
+          '${fails ? ' only when it goes out' : ''}', () async {
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+        await sync([
+          _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+          _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+        ], activeId: 'branch');
+        // On a computer nothing but the app holds a call
+        telecom.holdsOthers = false;
+        final first = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+        await _pumpMicrotasks();
+        service.answer();
+        await _pumpMicrotasks();
+        final pc = media.peerConnections.single;
+
+        uas['branch']!.throwOnInvite = fails;
+        await service.call('305');
+        await _pumpMicrotasks();
+        if (fails) {
+          expect(service.current?.party.number, '201');
+          expect(service.current?.phase, CallPhase.active);
+          expect((pc.microphone != null, pc.remoteAudioEnabled), (true, true));
+          return;
+        }
+        expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
+        final second = uas['branch']!.sessions.last;
+        await second.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, '305');
+        expect(service.current?.onHoldCall?.number, '201');
+        expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect((first.hungUp, second.hungUp), (false, true));
+      });
+    }
+
+    group('two phone systems on a computer', () {
+      setUp(() async {
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
+        telecom.holdsOthers = false;
+      });
+      Future<void> active(String id) => sync([
+        _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+        _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+      ], activeId: id);
+
+      test('a call answered while one on the other is being set up keeps the microphone', () async {
+        await active('branch');
+        final setUp = media.holdNextPeerConnection = Completer<void>();
+        final placed = service.call('305');
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+        await _pumpMicrotasks();
+        service.answer();
+        await _pumpMicrotasks();
+        final pc = media.peerConnections.single;
+        setUp.complete();
+        await placed;
+        await _pumpMicrotasks();
+        expect(uas['branch']!.dialedTargets, ['305']);
+        await uas['branch']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+        expect(service.current?.party.number, '201');
+        expect(service.current?.onHoldCall?.number, '305');
+        expect((pc.microphone != null, pc.remoteAudioEnabled), (true, true));
+        expect(media.peerConnections.last.microphone, isNull);
+      });
+
+      test('a call that reconnects goes aside for one placed on the other', () async {
+        await active('branch');
+        uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+        await _pumpMicrotasks();
+        service.answer();
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketDrop();
+        await _pumpMicrotasks();
+        await service.call('305');
+        await _pumpMicrotasks();
+        final pc = media.peerConnections.first;
+        expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
+      });
+
+      for (final busy in [false, true]) {
+        test(
+          'a dial that rings ${busy ? 'goes on when the one placed after it on the other is busy' : 'goes aside for '
+                    'one placed on the other'}',
+          () async {
+            await active('fernhill');
+            await service.call('201');
+            await _pumpMicrotasks();
+            await active('branch');
+            await service.call('305');
+            await _pumpMicrotasks();
+            final (first, second) = (uas['fernhill']!.sessions.last, uas['branch']!.sessions.last);
+            if (busy) {
+              second.simulateRemoteEnd(statusCode: 486);
+            } else {
+              await second.simulateRemoteAnswer();
+            }
+            await _pumpMicrotasks();
+            await first.simulateRemoteAnswer();
+            await _pumpMicrotasks();
+            expect(service.current?.party.number, busy ? '201' : '305');
+            expect(service.current?.phase, CallPhase.active);
+            expect(media.peerConnections.map((pc) => pc.microphone != null), [busy, !busy]);
+            expect(media.peerConnections.first.remoteAudioEnabled, busy);
+          },
+        );
+      }
+    });
+
+    test('the same extension has its own name on each phone system', () async {
+      callers['fernhill'] = _FakeApiCaller()..phonebookNames = {'201': 'Lea Brandt'};
+      callers['branch'] = _FakeApiCaller()..phonebookNames = {'201': 'Jonas Weber'};
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example'),
+        _system('branch', host: 'pbx2.fernhill.example'),
+      ], activeId: 'fernhill');
+      final first = uas['fernhill']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Lea Brandt');
+      first.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      uas['branch']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Jonas Weber');
+      expect(telecom.activeCalls.single.displayName, 'Jonas Weber');
+    });
+
+    test('a late phonebook answer names nobody else after a transfer, and a number typed with spaces', () async {
+      final hold = Completer<void>();
+      callers['fernhill'] = _FakeApiCaller()
+        ..phonebookNames = {'201': 'Lea Brandt', '030 23125 417': 'Nordlicht'}
+        ..phonebookHold = hold;
+      await sync([_system('fernhill')]);
+      final call = uas['fernhill']!.simulateIncoming(number: '201');
+      await _pumpMicrotasks();
+      call.onRemoteIdentityUpdate!(const ce.CallParty(number: '202', displayName: 'Jonas Weber'));
+      await _pumpMicrotasks();
+      hold.complete();
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Jonas Weber');
+      expect(telecom.activeCalls.single.displayName, 'Jonas Weber');
+      call.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await service.call('030 23125 417');
+      await _pumpMicrotasks();
+      expect(service.current?.party.name, 'Nordlicht');
+    });
+
     test('a call answered on another phone system comes before a dial that rings', () async {
       callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
       callers['branch'] = _FakeApiCaller()..deviceId = 'dev-2';
@@ -2245,6 +2409,11 @@ void main() {
       service.holdAndAnswer();
       await _pumpMicrotasks(12);
       expect(service.current?.party.number, '305');
+      await dial.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.party.number, '305');
+      expect(service.current?.onHoldCall?.number, '201');
+      expect(media.peerConnections.map((pc) => pc.microphone != null), [false, true]);
       service.hangUp();
       await _pumpMicrotasks();
       expect(other.hungUp, isTrue);
@@ -4265,15 +4434,45 @@ void main() {
       expect(api.ownCallReads, reads + 4);
     });
 
+    Map<String, Object?> called(String number, String name) => {
+      'extension_id': '',
+      'extension': number,
+      'name': name,
+      'device_id': '',
+      'number': number,
+      'trunk_id': '',
+    };
+
+    test('a waiting call says the line of its own phone system, and calls of two cannot be joined', () async {
+      callers['fernhill'] = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-1', number: '201'), 'called': called('700', 'Sales')},
+        ];
+      callers['branch'] = _FakeApiCaller()
+        ..deviceId = 'dev-app-2'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-2', number: '305'), 'state': 'ringing', 'called': called('800', 'Support')},
+        ];
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example'),
+        _system('branch', host: 'pbx2.fernhill.example'),
+      ], activeId: 'fernhill');
+      uas['fernhill']!.simulateIncoming(number: '201', serverCallId: 'srv-1');
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      uas['branch']!.simulateIncoming(number: '305', serverCallId: 'srv-2');
+      await _pumpMicrotasks();
+      expect(service.current?.line, 'Sales');
+      expect(service.current?.waitingLine, 'Support');
+      service.holdAndAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.onHoldCall?.number, '201');
+      expect(service.current?.joinAllowed, isFalse);
+    });
+
     test('a ringing call says which queue or which former extension it came in on (#2881)', () async {
-      Map<String, Object?> called(String number, String name) => {
-        'extension_id': '',
-        'extension': number,
-        'name': name,
-        'device_id': '',
-        'number': number,
-        'trunk_id': '',
-      };
       callers['fernhill'] = _FakeApiCaller()
         ..deviceId = 'dev-app-1'
         ..ownCalls = [

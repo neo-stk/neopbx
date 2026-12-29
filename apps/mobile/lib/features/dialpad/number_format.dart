@@ -122,6 +122,32 @@ final Set<String> proseEmergencyNumbers = {
   for (final c in EmergencyNumbers.serverCountries) ...EmergencyNumbers.byCountry[c]!,
 };
 
+final _spacedSlash = RegExp(r'\s/|/\s');
+
+/// What only goes before a number: a code that hides or shows the caller's
+/// number, the 9 for an outside line, a country or area code.
+final _dialPrefix = RegExp(r'^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$');
+
+/// Whether [text] holds an emergency number or help line beside another
+/// number: "030 23125 417 / 112" is not one number to dial. What only goes
+/// before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
+/// and so does "030 23125 - 112": that is how an extension is written.
+bool holdsSeparateHelpNumber(String text) {
+  final t = _sanitizePasteText(text);
+  final parts = [
+    for (final p in t.split('/'))
+      if (_hasDigit.hasMatch(p)) p.trim(),
+  ];
+  bool help(String part) => proseEmergencyNumbers.contains(part.replaceAll(' ', ''));
+  if (parts.length < 2 || !parts.any(help)) return false;
+  final before = parts.take(parts.length - 1).join().replaceAll(RegExp(r'[\s()]'), '');
+  if (!help(parts.first) && help(parts.last) && _dialPrefix.hasMatch(before)) return false;
+  if (parts.length == 2) return true;
+  // Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
+  // "0800 / 100 / 2030"
+  return _spacedSlash.hasMatch(t) && [parts.first, parts.last].any((p) => help(p) && p.length > 2);
+}
+
 String _sanitizePasteText(String raw) =>
     raw.replaceAll(_bidiControls, '').replaceAll(_unicodeDashes, '-').replaceAll(_unicodeSpaces, ' ').trim();
 
@@ -178,9 +204,15 @@ String normalizePastedNumber(String value) {
   if (pauseMatch != null) {
     text = text.substring(0, pauseMatch.start).trim();
   }
-  // The national trunk prefix in brackets after a country code is not dialled.
   return _cleanDialChunk(text);
 }
+
+/// Removes the national prefix in brackets after a country code, which is not
+/// dialled: "+49 (0)30 ...", not "+39 (0)6 ...".
+String _withoutTrunkZero(String text) => text.replaceFirstMapped(
+  _trunkPrefix,
+  (m) => EmergencyNumbers.keepsZero(m[1]!.substring(1), text.substring(m.end)) ? m[0]! : m[1]!,
+);
 
 /// Cleans a phone-number-like chunk: strips leading service code temporarily,
 /// converts international `00` to `+` (without altering `000`), removes `(0)`
@@ -205,7 +237,7 @@ String _cleanDialChunk(String text) {
   if (_internationalDoubleZero.hasMatch(body)) {
     body = '+${body.substring(2)}';
   }
-  body = body.replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
+  body = _withoutTrunkZero(body);
   return dialDigits('$servicePrefix$body');
 }
 
@@ -242,7 +274,7 @@ String? _unwrapPhoneUri(String uriText) {
 
 bool _looksLikeNonPhoneToken(String token) {
   final t = token.trim();
-  if (t.isEmpty) return true;
+  if (t.isEmpty || holdsSeparateHelpNumber(t)) return true;
   if (_isoDatePattern.stringMatch(t) == t) return true;
   if (_dottedOrSlashedDate.stringMatch(t) == t) return true;
   if (_dashedDate.hasMatch(t)) return true;
@@ -398,7 +430,7 @@ String formatNumber(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return raw;
   if (_nonPhoneDisplayChars.hasMatch(trimmed) || !_hasDigit.hasMatch(trimmed)) return raw;
-  final withoutTrunk = trimmed.replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
+  final withoutTrunk = _withoutTrunkZero(trimmed);
   final digits = withoutTrunk.replaceAll(_nonNumberChars, '');
   if (!_plainNumber.hasMatch(digits)) return raw;
   if (!digits.startsWith('+') && digits.length <= 4) return digits;
@@ -453,17 +485,16 @@ const _homeNumbers = {
   'US': ('+1', ''),
 };
 
-/// A comparable form of a number, as a phone system in [country] reads it
-/// (null while the app does not know it: Germany). In Germany
-/// "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all become
-/// "03023125417"; in Austria the last one is another number.
+/// A comparable form of a number, as a phone system in [country] reads it. In
+/// Germany "+49 (0)30 23125-417", "0049 30 23125 417" and "030 23125 417" all
+/// become "03023125417"; in Austria the last one is another number. While the
+/// app does not know the country (null), a national number is only itself.
 String canonicalNumber(String value, {String? country}) {
-  final withoutTrunk = value.trim().replaceFirstMapped(_trunkPrefix, (m) => m[1]!);
-  var digits = dialDigits(withoutTrunk);
+  var digits = dialDigits(_withoutTrunkZero(value.trim()));
   if (digits.startsWith('00') && digits.length > 2) {
     digits = '+${digits.substring(2)}';
   }
-  final home = _homeNumbers[country ?? 'DE'];
+  final home = _homeNumbers[country];
   if (home case (final code, final prefix) when digits.startsWith(code) && digits.length > code.length) {
     return '$prefix${digits.substring(code.length)}';
   }

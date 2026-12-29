@@ -192,6 +192,9 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
   Timer? _deleteTimer;
   Timer? _transcriptPollTimer;
   int _loadGeneration = 0;
+
+  /// The lists a refresh put in place of another.
+  int _refreshed = 0;
   String? _loadingAudioKey;
 
   VoicemailRepository get _repo => ref.read(voicemailRepositoryProvider);
@@ -262,10 +265,13 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       return;
     }
     final gen = ++_loadGeneration;
+    // A message deleted or taken back meanwhile: what was read counts it wrong
+    bool deletionChanged() => !identical(state.value?.pendingDelete, current.pendingDelete);
     try {
       final boxes = await _repo.listMyBoxes();
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
+      if (deletionChanged()) return await refresh();
       final selected =
           boxes.where((b) => b.id == current.selectedBoxId).firstOrNull ??
           boxes.where((b) => b.own).firstOrNull ??
@@ -276,6 +282,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
             boxes: boxes,
             messages: const [],
             totalMessages: 0,
+            loadingMore: false,
             clearExpanded: true,
             clearMessagesError: true,
           ),
@@ -285,25 +292,36 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       final page = await _repo.listMessages(selected.id, filter: current.filter, limit: _pageSize, offset: 0);
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
-      final pendingId = current.pendingDelete?.message.id;
+      if (deletionChanged()) return await refresh();
+      final pending = current.pendingDelete?.message;
+      final pendingId = pending?.id;
       final visible = pendingId == null ? page.items : page.items.where((m) => m.id != pendingId).toList();
-      final keepExpanded = current.expandedMessageId != null && visible.any((m) => m.id == current.expandedMessageId);
+      // A next page asked for meanwhile goes on after the list this replaces
+      _refreshed++;
+      final latest = state.value ?? current;
+      final keepExpanded = latest.expandedMessageId != null && visible.any((m) => m.id == latest.expandedMessageId);
       state = AsyncData(
-        current.copyWith(
-          boxes: boxes,
+        latest.copyWith(
+          // The server still counts the message that waits for Undo
+          boxes: pending == null
+              ? boxes
+              : _adjustBoxCount(boxes, pending.boxId, newDelta: pending.heard ? 0 : -1, totalDelta: -1),
           selectedBoxId: selected.id,
           messages: visible,
           totalMessages: pendingId == null ? page.total : (page.total - (page.items.length - visible.length)),
           loadingMessages: false,
+          loadingMore: false,
           clearMessagesError: true,
-          expandedMessageId: keepExpanded ? current.expandedMessageId : null,
+          expandedMessageId: keepExpanded ? latest.expandedMessageId : null,
           clearExpanded: !keepExpanded,
         ),
       );
     } on Object catch (e) {
       if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
-      state = AsyncData(current.copyWith(loadingMessages: false, messagesError: e));
+      if (deletionChanged()) return await refresh();
+      final latest = state.value ?? current;
+      state = AsyncData(latest.copyWith(loadingMessages: false, loadingMore: false, messagesError: e));
     }
   }
 
@@ -325,6 +343,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         messages: const [],
         totalMessages: 0,
         loadingMessages: true,
+        loadingMore: false,
         clearExpanded: true,
         clearPendingDelete: true,
         clearMessagesError: true,
@@ -364,7 +383,13 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     final previousFilter = current.filter;
     final gen = ++_loadGeneration;
     state = AsyncData(
-      current.copyWith(filter: filter, loadingMessages: true, clearMessagesError: true, clearNotice: true),
+      current.copyWith(
+        filter: filter,
+        loadingMessages: true,
+        loadingMore: false,
+        clearMessagesError: true,
+        clearNotice: true,
+      ),
     );
     try {
       final page = await _repo.listMessages(box.id, filter: filter, limit: _pageSize, offset: 0);
@@ -402,7 +427,10 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
   Future<void> loadMore() async {
     final current = state.value;
     final box = current?.selectedBox;
-    if (current == null || box == null || current.loadingMore || !current.hasMoreMessages) return;
+    if (current == null || box == null || !current.hasMoreMessages) return;
+    if (current.loadingMessages || current.loadingMore) return;
+    final (gen, refreshed) = (_loadGeneration, _refreshed);
+    bool stale() => !ref.mounted || gen != _loadGeneration || refreshed != _refreshed;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
       final page = await _repo.listMessages(
@@ -411,7 +439,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         limit: _pageSize,
         offset: current.messages.length,
       );
-      if (!ref.mounted) return;
+      if (stale()) return;
       final latest = state.value ?? current;
       final existingIds = {for (final m in latest.messages) m.id};
       final added = page.items.where((m) => existingIds.add(m.id)).toList();
@@ -419,6 +447,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         latest.copyWith(messages: [...latest.messages, ...added], totalMessages: page.total, loadingMore: false),
       );
     } on Object {
+      if (stale()) return;
       final latest = state.value ?? current;
       state = AsyncData(latest.copyWith(loadingMore: false));
     }

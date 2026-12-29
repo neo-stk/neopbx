@@ -455,6 +455,8 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          // The fake server does not say its country
+          systemCountryProvider.overrideWith((ref) async => null),
           appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
           preferencesProvider.overrideWithValue(prefs),
           secretStoreProvider.overrideWithValue(secrets),

@@ -38,6 +38,7 @@ import {
 describe('numbers people type and paste', () => {
 	test('a pasted number loses its formatting and the German (0)', () => {
 		expect(cleanNumber('+49 (0)30 231 25-000')).toBe('+493023125000');
+		expect(cleanNumber('+39 (0)6 1234 5678')).toBe('+390612345678');
 		expect(cleanNumber('tel:+49-30-23125000')).toBe('+493023125000');
 		expect(cleanNumber(' 030 / 231 25 000 ')).toBe('03023125000');
 		expect(cleanNumber('*20*201')).toBe('*20*201');

@@ -213,6 +213,16 @@ class EmergencyNumbers {
     '972': [],
   };
 
+  /// Whether a "(0)" between the calling code [code] and [rest] belongs to the
+  /// number: only landlines in Italy begin with one ("+39 (0)6 ..."), neither
+  /// mobiles there ("+39 (0)333 123 4567") nor emergency numbers.
+  static bool keepsZero(String code, String rest) {
+    final digits = rest.replaceAll(RegExp(r'\D'), '');
+    return code == '39' && !_italianMobile.hasMatch(digits) && !byCountry.values.any((n) => n.contains(digits));
+  }
+
+  static final RegExp _italianMobile = RegExp(r'^3[2-9]\d{8}$');
+
   static final RegExp _bidiControls = RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]');
   static final RegExp _uriScheme = RegExp(r'^(tel|callto|sip|sips):(?://)?', caseSensitive: false);
   static final RegExp _trunkZeroInParens = RegExp(r'^(\+|00)(\d{1,3})\s*\(0\)');
@@ -251,7 +261,10 @@ class EmergencyNumbers {
     }
 
     s = s.replaceFirst(_leadingServicePrefixes, '').trim();
-    s = s.replaceFirstMapped(_trunkZeroInParens, (m) => '${m[1]}${m[2]}');
+    s = s.replaceFirstMapped(
+      _trunkZeroInParens,
+      (m) => keepsZero(m[2]!, s.substring(m.end)) ? m[0]! : '${m[1]}${m[2]}',
+    );
 
     final buf = StringBuffer();
     var allowPlus = true;

@@ -77,14 +77,16 @@ FlValue* Screens(GtkWindow* window) {
 }
 
 
-GdkRectangle MonitorGeometry(GtkWindow* window, int* scale) {
+GdkMonitor* WindowMonitor(GtkWindow* window) {
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
-  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
-  GdkMonitor* monitor =
-      gdk_window != nullptr
-          ? gdk_display_get_monitor_at_window(display, gdk_window)
-          : gdk_display_get_primary_monitor(display);
-  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  GdkWindow* native = gtk_widget_get_window(GTK_WIDGET(window));
+  GdkMonitor* monitor = native ? gdk_display_get_monitor_at_window(display, native) : nullptr;
+  if (monitor == nullptr) monitor = gdk_display_get_primary_monitor(display);
+  return monitor ? monitor : gdk_display_get_monitor(display, 0);
+}
+
+GdkRectangle MonitorGeometry(GtkWindow* window, int* scale) {
+  GdkMonitor* monitor = WindowMonitor(window);
   GdkRectangle geometry = {0, 0, 1280, 800};
   *scale = 1;
   if (monitor != nullptr) {
@@ -148,9 +150,7 @@ void SetDockType(GtkWindow* window, gboolean dock) {
 
 // The monitor's area without panels: where the incoming-call window goes.
 GdkRectangle WorkArea(GtkWindow* window) {
-  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
-  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
-  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  GdkMonitor* monitor = WindowMonitor(window);
   GdkRectangle area = {0, 0, 1280, 800};
   if (monitor != nullptr) gdk_monitor_get_workarea(monitor, &area);
   return area;
@@ -191,7 +191,8 @@ void Dock(bool right, int width, int reserve, bool focus) {
     gtk_window_resize(window, width, geo.height);
     gtk_window_move(window, right ? geo.x + geo.width - width : geo.x, geo.y);
     SetStrut(window, right, reserve, geo, scale);
-    if (focus) gtk_window_present(window);
+    // In the tray it stays there: present would show it
+    if (focus && gtk_widget_get_visible(GTK_WIDGET(window))) gtk_window_present(window);
   }
 #endif
 }

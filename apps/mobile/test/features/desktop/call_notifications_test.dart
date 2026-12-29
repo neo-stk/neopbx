@@ -62,6 +62,19 @@ class _Notifier implements CallNotifier {
   Stream<CallNotificationAction> get actions => _actions.stream;
 }
 
+/// A system that says only when [asked] completes whether the window is there,
+/// and which screens it has when [screensAsked] does.
+class _Window extends FixedDesktopWindow {
+  Completer<bool>? asked;
+  Completer<List<ScreenInfo>>? screensAsked;
+
+  @override
+  Future<List<ScreenInfo>> screens() => screensAsked?.future ?? super.screens();
+
+  @override
+  Future<bool> visible() => asked?.future ?? super.visible();
+}
+
 class _Calls implements CallStateSource {
   final _changes = StreamController<CallViewState?>.broadcast();
   final done = <String>[];
@@ -185,14 +198,14 @@ void main() {
     late bool inFront;
     late StreamController<bool> frontChanges;
     late ProviderContainer container;
-    late FixedDesktopWindow window;
+    late _Window window;
 
     setUp(() async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       calls = _Calls();
       notifier = _Notifier();
       inFront = false;
-      window = FixedDesktopWindow();
+      window = _Window();
       frontChanges = StreamController<bool>.broadcast();
       container = ProviderContainer(
         overrides: [
@@ -215,6 +228,53 @@ void main() {
       container.dispose();
       unawaited(frontChanges.close());
       debugDefaultTargetPlatformOverride = null;
+    });
+
+    for (final visible in [false, true]) {
+      test('a call over before the system says whether the window is there brings up nothing '
+          '(${visible ? 'behind others' : 'in the tray'})', () async {
+        container.listen(incomingPopupProvider, (_, _) {});
+        final asked = window.asked = Completer<bool>();
+        calls.set(CallSamples.incoming);
+        await pumpEventQueue();
+        calls.set(null);
+        await pumpEventQueue();
+        asked.complete(visible);
+        await pumpEventQueue();
+        expect(notifier.shown, isEmpty);
+        expect(container.read(stripProvider).popup, isFalse);
+        expect(window.events, isEmpty);
+      });
+    }
+
+    test('a call that rings again at once is shown once', () async {
+      final asked = window.asked = Completer<bool>();
+      calls.set(CallSamples.incoming);
+      await pumpEventQueue();
+      calls.set(null);
+      await pumpEventQueue();
+      calls.set(CallSamples.incoming);
+      await pumpEventQueue();
+      asked.complete(true);
+      await pumpEventQueue();
+      expect(notifier.shown, hasLength(1));
+    });
+
+    test('the window in the tray stays up for a call that rings as the one before ends', () async {
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      calls.set(CallSamples.incoming);
+      await pumpEventQueue();
+      expect(container.read(stripProvider).popup, isTrue);
+      final asked = window.screensAsked = Completer<List<ScreenInfo>>();
+      calls.set(null);
+      await pumpEventQueue();
+      calls.set(CallSamples.incoming);
+      await pumpEventQueue();
+      asked.complete(const []);
+      await pumpEventQueue();
+      expect(container.read(stripProvider).popup, isTrue);
+      expect(window.events, ['popup 360x104']);
     });
 
     test('a call ringing while the app is not in front is shown, and closed once answered', () async {

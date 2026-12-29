@@ -42,7 +42,7 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
   }
 
   String _fingerprint(String number) {
-    final canonical = canonicalNumber(number);
+    final canonical = canonicalNumber(number, country: ref.read(systemCountryProvider).value);
     return sha256.convert(<int>[..._salt, ...utf8.encode(canonical)]).toString();
   }
 

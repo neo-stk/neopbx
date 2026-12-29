@@ -238,14 +238,13 @@ class FaxController extends AsyncNotifier<FaxState> {
       return;
     }
     final gen = ++_gen;
+    if (current.loadingMore) state = AsyncData(current.copyWith(loadingMore: false));
     try {
       final boxes = await _repo.myBoxes();
       final boxId = boxes.any((b) => b.id == current.boxId) ? current.boxId : null;
       final page = await _repo.list(boxId: boxId, limit: pageSize);
       if (gen != _gen || !ref.mounted) return;
-      state = AsyncData(
-        (state.value ?? current).copyWith(boxes: boxes, boxId: () => boxId, items: page.items, total: page.total),
-      );
+      _firstPage((state.value ?? current).copyWith(boxes: boxes, boxId: () => boxId), page);
     } on Object {
       // The list stays; pull to refresh tries again.
     }
@@ -254,11 +253,18 @@ class FaxController extends AsyncNotifier<FaxState> {
   Future<void> selectBox(String? boxId) async {
     final current = state.value;
     if (current == null) return;
-    state = AsyncData(current.copyWith(boxId: () => boxId));
+    state = AsyncData(current.copyWith(boxId: () => boxId, loadingMore: false));
     final gen = ++_gen;
     final page = await _repo.list(boxId: boxId, limit: pageSize);
     if (gen != _gen || !ref.mounted) return;
-    state = AsyncData(state.value!.copyWith(items: page.items, total: page.total));
+    _firstPage(state.value!, page);
+  }
+
+  /// Shows [page] as the whole list; a next page still on its way goes on
+  /// after the list before and is dropped ([loadMore]).
+  void _firstPage(FaxState current, FaxListPage page) {
+    _gen++;
+    state = AsyncData(current.copyWith(items: page.items, total: page.total, loadingMore: false));
   }
 
   void setQuery(String q) {
@@ -269,9 +275,11 @@ class FaxController extends AsyncNotifier<FaxState> {
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || current.loadingMore || !current.hasMore) return;
+    final gen = _gen;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
       final page = await _repo.list(boxId: current.boxId, limit: pageSize, offset: current.items.length);
+      if (gen != _gen || !ref.mounted) return;
       final have = {for (final f in current.items) f.id};
       state = AsyncData(
         state.value!.copyWith(
@@ -285,6 +293,7 @@ class FaxController extends AsyncNotifier<FaxState> {
         ),
       );
     } on Object {
+      if (gen != _gen || !ref.mounted) return;
       state = AsyncData(state.value!.copyWith(loadingMore: false));
     }
   }

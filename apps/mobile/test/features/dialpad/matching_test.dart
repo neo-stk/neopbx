@@ -4,7 +4,8 @@ import 'package:neopbx/features/dialpad/matching.dart';
 
 void main() {
   const people = FakeDialContacts.people;
-  List<String> names(String q) => rankMatches(q, people).map((c) => c.name).toList();
+  List<String> names(String q, {String? country = 'DE'}) =>
+      rankMatches(q, people, country: country).map((c) => c.name).toList();
 
   test('an extension typed in full is the best match', () {
     expect(names('202').first, 'Lea Brandt');
@@ -18,6 +19,11 @@ void main() {
 
   test('a whole outside number written another way matches', () {
     expect(names('03023125417').first, 'Nordlicht Bäckerei');
+  });
+
+  test('a national number names no contact abroad, and none while the country is not known', () {
+    expect(names('03023125417', country: 'AT'), isEmpty);
+    expect(names('03023125417', country: null), isEmpty);
   });
 
   test('names typed on the keys match (T9)', () {

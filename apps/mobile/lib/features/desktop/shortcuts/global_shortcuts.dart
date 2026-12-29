@@ -199,7 +199,8 @@ Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) asy
       ref.read(stripProvider.notifier).dial();
     case ShortcutAction.callSelection:
       var text = await shortcuts.selection() ?? '';
-      if (extractPastedPhoneNumber(text) == null) {
+      // Two numbers were selected: neither they nor an older copy is dialled
+      if (extractPastedPhoneNumber(text) == null && !holdsSeparateHelpNumber(text)) {
         text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
       }
       final number = extractPastedPhoneNumber(text);

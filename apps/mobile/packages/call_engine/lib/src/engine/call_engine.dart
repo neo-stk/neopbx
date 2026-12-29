@@ -860,10 +860,14 @@ class CallEngine {
   /// and the call that was left for it goes on if the server still has it.
   /// When the person turns to another call before this one is back, it stays
   /// on hold: the last one they turned to has the microphone.
+  /// A dial put aside that still rings gets it when it is answered.
   Future<void> resume(String callId) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
     if (!call.localHold) {
+      if (call.putAside && call.ringsOut) {
+        await _backToDials();
+      }
       return;
     }
     final pc = call.peerConnection;
@@ -2761,6 +2765,9 @@ class CallEngine {
     _micTrack = next;
     _captureTrack = null;
     _captureStalls = 0;
+    if (_muted) {
+      _emit();
+    }
     await previous?.dispose();
     return true;
   }
@@ -2825,7 +2832,14 @@ class CallEngine {
       final watch = _config.mediaEngine.microphoneWatch;
       if (watch != null) {
         final inputs = await watch.microphones();
-        if (inputs.isEmpty || generation != _micGeneration) {
+        if (generation != _micGeneration) {
+          return;
+        }
+        if (inputs.isEmpty) {
+          // Unplugged again before it was heard
+          if (afterChange && current != null && identical(current, _micTrack)) {
+            await _loseMicrophone();
+          }
           return;
         }
         if (afterChange &&
@@ -2985,7 +2999,8 @@ class CallEngine {
   CallEngineState _buildState() {
     final snapshots = <CallSnapshot>[
       for (final id in _callOrder)
-        if (_calls[id] != null) _calls[id]!.toSnapshot(),
+        if (_calls[id] != null)
+          _calls[id]!.toSnapshot(mutedInputReady: _muted && _micTrack != null),
     ];
     return CallEngineState(
       registration: _registration,
@@ -3170,7 +3185,9 @@ class _ManagedCall {
     }
   }
 
-  CallSnapshot toSnapshot() {
+  /// [mutedInputReady]: a microphone is open and muted. One that came back
+  /// shows no capture then: it counts as there, so that the person can unmute it.
+  CallSnapshot toSnapshot({bool mutedInputReady = false}) {
     return CallSnapshot(
       id: id,
       direction: direction,
@@ -3189,7 +3206,7 @@ class _ManagedCall {
       takeCallId: session.takeCallId,
       serverCallId: session.serverCallId,
       statistics: statistics,
-      microphoneMissing: microphoneMissing,
+      microphoneMissing: microphoneMissing && !(microphoneLost && mutedInputReady),
       microphoneChangedTo: microphoneChangedTo,
     );
   }
