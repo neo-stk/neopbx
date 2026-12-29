@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
-import { FaxSend } from '../../../src/lib/fax/send.svelte.ts';
+import { FaxSend, faxContacts } from '../../../src/lib/fax/send.svelte.ts';
 import { FaxStore } from '../../../src/lib/fax/store.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
@@ -115,4 +115,18 @@ describe('a page of a fax being written, opened large', () => {
 		expect(previews.filter((w) => w > 640)).toEqual([1200, 1200]);
 		send.stop();
 	});
+});
+
+test('To finds every number of a contact, the fax numbers first', () => {
+	const entry = (display_name: string, ...numbers: [string, string][]) =>
+		({ display_name, numbers: numbers.map(([kind, number]) => ({ kind, number })) }) as never;
+	const found = faxContacts([
+		entry('Family Kohl', ['home', '+493023125418']),
+		entry('Famous Prints', ['work', '+493023125420'], ['fax', '+493023125421'])
+	]);
+	expect(found.map((c) => `${c.name} ${c.kind}`)).toEqual([
+		'Famous Prints fax',
+		'Family Kohl home',
+		'Famous Prints work'
+	]);
 });
