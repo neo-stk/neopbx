@@ -163,6 +163,8 @@ number are not offered a callback.
   to then; if the call comes back to them, they have another wrap-up after it.
 - An agent who becomes free, also because a call they handed on goes on without them, gets the next
   waiting caller at once.
+- A queue call the agent moves to another device or to their mobile stays theirs: they are `busy` on it
+  until it ends.
 
 ### Office hours
 

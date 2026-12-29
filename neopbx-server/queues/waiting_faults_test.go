@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -426,5 +427,74 @@ func TestOnlyANumberThatCanBeDialledIsCalledBack(t *testing.T) {
 		if got := (&caller{number: number}).callable(); got != want {
 			t.Errorf("%q: %v, want %v", number, got, want)
 		}
+	}
+}
+
+// An agent who moves a queue call to another phone of theirs or to their
+// mobile is on it all the time: no wrap-up starts and nobody else rings them
+// until the call ends, and then their whole talk counts.
+func TestAQueueCallMovedToTheMobileStaysTheAgents(t *testing.T) {
+	for _, mobile := range []bool{false, true} {
+		t.Run(fmt.Sprint("mobile ", mobile), func(t *testing.T) {
+			h, carrier, _ := mobileHarness(t)
+			h.m.opts.Announcer = &heard{}
+			ag := h.agents(1, fake.Behaviour{})
+			h.dir.AddDevice(engine.Device{ID: "da1b", ExtensionID: "a1"})
+			other := h.ast.AddPhone(engine.EndpointPrefix+"da1b", asterisk.Party{Name: "Ext 201", Number: "201"}, fake.Behaviour{})
+			k := h.callers(2)
+			h.load(h.queue("q1", "801", Hunt, 1, func(q *Queue) { q.WrapUp = 10 * time.Second }))
+			k[0].Dial("801")
+			h.settle()
+			ag[0].Answer()
+			h.advance(5 * time.Second)
+			k[1].Dial("801")
+			h.settle()
+			h.mu.Lock()
+			h.published = nil
+			h.mu.Unlock()
+			req := engine.MoveRequest{CallID: "c1", ExtensionID: "a1", DeviceID: "da1b"}
+			to := other
+			if mobile {
+				req.DeviceID, req.Number = "", mobileA1
+				to = carrier
+			}
+			if _, err := h.eng.MoveCall(context.Background(), req); err != nil {
+				t.Fatal(err)
+			}
+			h.settle()
+			to.Answer()
+			h.advance(5 * time.Second)
+			if !k[0].TalksTo(to) || ag[0].Calls() != 0 {
+				t.Fatal("the call did not move")
+			}
+			if s := h.live("q1").Members[0].State; s != AgentBusy {
+				t.Errorf("the agent is %s after the move, want busy", s)
+			}
+			h.mu.Lock()
+			for _, p := range h.published {
+				if s := p.Members["a1"]; s != AgentBusy {
+					t.Errorf("the agent was %s on the way", s)
+				}
+			}
+			h.mu.Unlock()
+			if ag[0].Ringing() {
+				t.Error("the next caller rings the agent who still talks")
+			}
+			k[0].HangUp()
+			h.settle()
+			if s := h.live("q1").Members[0].State; s != AgentWrapUp {
+				t.Errorf("the agent is %s after the call, want the wrap-up", s)
+			}
+			if c := h.counters("q1"); c.Talked != 1 || c.TalkMS != 10000 {
+				t.Errorf("counters %+v, want one talk of 10 s", c)
+			}
+			h.advance(10 * time.Second)
+			if !ag[0].Ringing() {
+				t.Error("the next caller does not ring after the wrap-up")
+			}
+			k[1].HangUp()
+			h.settle()
+			h.assertClean()
+		})
 	}
 }
