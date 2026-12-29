@@ -109,6 +109,8 @@ type OutboundDial struct {
 	// alive is the ringing leg whose own provider answers checks since aliveAt.
 	alive   *Leg
 	aliveAt time.Time
+	// until is when an emergency call dials nobody any more but as a last resort (overdue).
+	until time.Time
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -824,6 +826,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.End(OutcomeAnswered, EndedByCallee, asterisk.CauseNormal)
 		return
 	}
+	o.overdue(c)
 	// The ring time was that of a line that is gone
 	c.Cancel("outbound")
 	o.leaving, o.silence = nil, false
@@ -1294,6 +1297,9 @@ func (o *OutboundDial) quiet() bool {
 // nothing, all other silent and refused hops are asked about, and one that answers has its
 // turn at once (isSooner).
 func (o *OutboundDial) checkResting(c *Call) {
+	if o.overdue(c) {
+		return
+	}
 	answers, quiet := c.e.cfg.LineAnswers, o.quiet()
 	hops := slices.Clone(o.resting)
 	silent := func(chs []TrunkChoice) {
@@ -1344,7 +1350,7 @@ func (o *OutboundDial) checkResting(c *Call) {
 			if c.ended || c.app != Application(o) || c.e.runCtx.Err() != nil {
 				return
 			}
-			if delete(o.asking, name); !up {
+			if delete(o.asking, name); !up || o.overdue(c) {
 				return
 			}
 			if o.quiet() && !o.soon[name] {
@@ -1586,7 +1592,7 @@ func (o *OutboundDial) hopUntried() bool {
 // hasNextHop's: the dial goes back to the hops it left at the ring time,
 // and the last of those rings as long as the last line did before #2264.
 func (o *OutboundDial) lineRing(c *Call) time.Duration {
-	if !o.emergency || !o.hasNextHop() {
+	if !o.emergency || !o.hasNextHop() && (!o.choice.atLast || !o.overdue(c)) {
 		return 0
 	}
 	return o.emergencyRing(c)
@@ -1780,11 +1786,12 @@ const silentFor = 30 * time.Second
 // Asterisk refused, the line rings on while they are checked, and as the last one
 // when no provider of theirs answers: a line that lives is not left for a dead one.
 func (o *OutboundDial) endRing(c *Call) {
+	over := o.overdue(c)
 	if legs := o.lineLegs(); o.limited && len(legs) > 0 {
 		if !o.hopUntried() && !o.silentFirst(c) && len(o.refused) > 0 && o.checkedHop(c) == nil {
 			return // hopChecked asks again
 		}
-		if !o.hasNextHop() && !o.swallowed() {
+		if !over && !o.hasNextHop() && !o.swallowed() {
 			o.ringOn(c, legs)
 			return
 		}
@@ -1804,8 +1811,71 @@ func (o *OutboundDial) endRing(c *Call) {
 		c.After("outbound", o.ends.Sub(c.e.now()))
 		return
 	}
+	byAddress := func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" }
+	if len(o.lineLegs()) > 0 && slices.ContainsFunc(o.resting, byAddress) {
+		// Before the call ends, the lines that rest have their try by address
+		o.until = c.e.now()
+		o.leaveRinging(c)
+		return
+	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 }
+
+// overdue reports whether an emergency call has had its time. Providers that answer checks and
+// take no call would else be dialled in turn for as long as the caller waits, who hears the
+// ringing tone and not that they need another phone. The time is what the rounds over the
+// route can take when every hop is left in each of them: a round is one hop shorter than the
+// one before, and the last hop rings for the outbound ring time. The short first round comes
+// on top. With many hops it is mostRings. After it the line that rings keeps its ring time, and
+// the hops that rest have their one try by address, for a ring time each.
+func (o *OutboundDial) overdue(c *Call) bool {
+	if !o.emergency {
+		return false
+	}
+	now := c.e.now()
+	if o.until.IsZero() {
+		o.until = now.Add(o.mostTime(c))
+	}
+	if now.Before(o.until) {
+		return false
+	}
+	if left := len(o.d.Trunks) - o.next + len(o.again) + len(o.left) + len(o.refused); left > 0 {
+		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", left)
+	}
+	o.d.Trunks = o.d.Trunks[:min(o.next, len(o.d.Trunks))]
+	o.again, o.left, o.refused, o.sooner, o.looked, o.choice.waited = nil, nil, nil, nil, true, false
+	return true
+}
+
+// mostTime is how long the dial of an emergency call goes on from now on at most (overdue).
+func (o *OutboundDial) mostTime(c *Call) time.Duration {
+	hops := len(o.again) + len(o.left) + len(o.refused) + len(o.resting) + len(o.silent)
+	if o.leg != nil || o.unseen != nil {
+		hops++
+	}
+	if o.second != nil {
+		hops++
+	}
+	for _, ch := range o.d.Trunks[min(o.next, len(o.d.Trunks)):] {
+		if ch.Skipped != "" {
+			continue
+		}
+		if hops++; !ch.waited && c.e.hasSecond(ch.TrunkID) {
+			hops++
+		}
+	}
+	ring := o.emergencyRing(c)
+	most := time.Duration(hops)*(ring+connectSilence) + c.e.cfg.OutboundRingTimeout
+	for left := 1; left < hops; left++ {
+		most += time.Duration(left)*ring + inviteLasts
+	}
+	// Each hop has its whole turn, however long the route is
+	return max(min(most, mostRings*ring), time.Duration(hops)*(ring+connectSilence))
+}
+
+// mostRings is how many ring times an emergency call goes from line to line at most, seven
+// minutes by default.
+const mostRings = 14
 
 // ringOn has the ringing line ring as long as the last hop does.
 func (o *OutboundDial) ringOn(c *Call, legs []*Leg) {
