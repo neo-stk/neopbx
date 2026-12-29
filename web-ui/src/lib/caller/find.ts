@@ -187,7 +187,7 @@ export function findHits(query: string, s: FindSources, limit = 8): Hit[] {
 	const known = new Set(best.map((h) => matchDigits(h.number)).filter(Boolean));
 	// One without a number or a page to open is nothing to choose
 	const others = (s.contacts ?? []).filter((c) => c.numbers.length || c.open_url);
-	for (const c of others.slice(0, 4)) {
+	for (const c of others.slice(0, 12)) {
 		const number = c.numbers[0] ?? '';
 		if (number && known.has(matchDigits(number))) continue;
 		const name = c.name || c.company;
@@ -196,7 +196,7 @@ export function findHits(query: string, s: FindSources, limit = 8): Hit[] {
 			name,
 			number,
 			colleague: null,
-			party: number ? numberParty(number, name) : null,
+			party: number ? { ...numberParty(number, name), key: `l${c.provider_id} ${c.id}`, contact: c } : null,
 			contact: c,
 			score: 0
 		});

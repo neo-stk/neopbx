@@ -194,20 +194,22 @@ test.describe('in the web caller', () => {
 	test('a receptionist finds the contacts of the provider and calls them', async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
 		await page.goto(`${UI}/phone/contacts`);
-		await page.getByRole('searchbox', { name: 'Search contacts' }).fill('krause');
-		const found = page.getByRole('list', { name: NAME });
-		await expect(found.getByText('Pia Krause')).toBeVisible();
-		await expect(found.getByText(/Krause Bau, \+49 30 23125/)).toBeVisible();
-		await expect(found.getByRole('button', { name: 'Call Pia Krause' })).toBeVisible();
-		await expect(found.getByRole('link', { name: `Open in ${NAME}` })).toHaveAttribute(
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('krause');
+		const found = page.getByRole('grid', { name: 'Search results' });
+		const pia = found.getByRole('row', { name: /Pia Krause/ });
+		await expect(pia).toContainText(NAME);
+		await expect(pia).toContainText('+49 30 23125');
+		await expect(found.getByRole('gridcell', { name: 'Call Pia Krause' })).toBeVisible();
+		await expectNoAxeViolations(page);
+		// Their page has the number and the way to the provider
+		await pia.getByText('Pia Krause').click();
+		const person = page.getByRole('article');
+		await expect(person.getByRole('heading', { level: 2, name: 'Pia Krause' })).toBeVisible();
+		await expect(person.getByRole('link', { name: `Open in ${NAME}` })).toHaveAttribute(
 			'href',
 			`${address}/api/contacts/k7`
 		);
 		await expectNoAxeViolations(page);
-		// The search in the top bar has them too
-		const box = page.getByRole('combobox', { name: 'Search people, numbers and calls' });
-		await box.fill('krause');
-		await expect(page.getByRole('option', { name: /Pia Krause/ })).toContainText(NAME);
 	});
 });
 

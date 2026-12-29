@@ -78,7 +78,7 @@ test('an idle caller does not ask the server again and again', async ({ page }) 
 	});
 	await page.setViewportSize(DESKTOP);
 	await openCaller(page, '/phone');
-	await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Calls' })).toBeAttached();
 	await page.waitForTimeout(4000);
 	const counts = [...asked.values()];
 	expect(counts.length).toBeGreaterThan(0);
@@ -196,15 +196,19 @@ test.describe('the recorded calls (#417)', () => {
 		await expect(berlin).toBeVisible();
 		const recorded = await rows.count();
 		expect(recorded).toBeLessThan(all);
-		// Every row under Recorded has a recording: its own detail shows the Recording part
+		// Every row under Recorded has a recording: the page of its person opens one
 		for (let i = 0; i < recorded; i++) {
 			const title = (await rows.nth(i).locator('strong').textContent())?.trim() ?? '';
 			await rows.nth(i).click();
-			await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
-			await expect(page.getByRole('heading', { name: 'Recording' })).toBeVisible();
+			await expect(
+				page.getByRole('heading', { level: 2, name: title.replace(/ \(\d+\)$/, '') })
+			).toBeVisible();
+			// What happened with them has at least one call that opens with its recording
+			await expect(page.locator('.np-person button[aria-expanded]').first()).toBeVisible();
 		}
 		await berlin.click();
 		await expect(page.getByRole('heading', { level: 2, name: 'Caller from Berlin' })).toBeVisible();
+		await page.locator('.np-person button[aria-expanded]').first().click();
 		await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
 		await expectNoAxeViolations(page);
 	});
@@ -217,9 +221,9 @@ test.describe('on a phone', () => {
 		page
 	}) => {
 		await openCaller(page, '/phone');
-		await expect(page.getByRole('heading', { level: 1, name: 'Dial pad' })).toBeAttached();
+		await expect(page.getByRole('heading', { level: 1, name: 'Keypad' })).toBeAttached();
 		const tabs = page.getByRole('navigation', { name: 'Sections' });
-		await expect(tabs.getByRole('link', { name: 'Dial pad' })).toHaveAttribute('aria-current', 'page');
+		await expect(tabs.getByRole('link', { name: 'Keypad' })).toHaveAttribute('aria-current', 'page');
 		await expect(page.getByText('Type a name or number')).toBeVisible();
 		// The redial row: the newest outgoing call of the seeded journal
 		await expect(page.locator('.match.redial')).toBeVisible();
@@ -237,7 +241,9 @@ test.describe('on a phone', () => {
 		await expectNoAxeViolations(page);
 	});
 
-	test('the Call button is on the screen without scrolling, above both tab bars', async ({ page }) => {
+	test('the Call button is on the screen without scrolling, above the one bar at the bottom', async ({
+		page
+	}) => {
 		await openCaller(page, '/phone');
 		const keys = page.getByRole('group', { name: 'Keys' });
 		await expect(keys).toBeVisible();
@@ -247,7 +253,7 @@ test.describe('on a phone', () => {
 		expect(call && tabs).toBeTruthy();
 		expect(call!.y + call!.height).toBeLessThanOrEqual(tabs!.y);
 		// Nothing to scroll: a few pixels too many move the keys only now and then
-		expect(await page.locator('.screen').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+		expect(await page.locator('main.page').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 	});
 
 	test('a number on the clipboard is offered on the dial pad once the browser lets the page read it', async ({
@@ -297,61 +303,85 @@ test.describe('on a phone', () => {
 		await expect(page.getByRole('status', { name: '+49 30 23125 000' })).toBeVisible();
 	});
 
-	test('recent calls with a filter; a call opens in place and Back returns', async ({ page }) => {
+	test('the calls with their filter; one opens the page of its person in place and Back returns', async ({
+		page
+	}) => {
 		await openCaller(page, '/phone/recent');
-		await expect(page.getByRole('heading', { level: 1, name: 'Recent' })).toBeAttached();
+		await expect(page.getByRole('heading', { level: 1, name: 'Calls' })).toBeAttached();
 		const rows = page.locator('.np-row');
 		await expect(rows.first()).toBeVisible();
 		await page.getByRole('group', { name: 'Show calls' }).getByRole('button', { name: 'Missed' }).click();
-		await expect(page.locator('.np-row').first()).toContainText('Missed, ');
-		await page.locator('.np-row').first().click();
-		await expect(page.getByRole('heading', { level: 2 })).toBeVisible();
-		await expect(page.getByText('When', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Back to recent calls' }).click();
+		await expect(page.locator('.np-row.missed').first()).toBeVisible();
+		await expect(page.locator('.np-row:not(.missed)')).toHaveCount(0);
+		await rows.first().click();
+		const person = page.getByRole('article');
+		await expect(person.getByRole('heading', { level: 2 })).toBeVisible();
+		await expect(person.getByText(/^(Missed|You called|Called you)/).first()).toBeVisible();
+		// The list keeps its place behind the page, and there is no second bar
+		await expect(rows.first()).toBeHidden();
+		await expect(page.getByRole('navigation')).toHaveCount(1);
+		await expectNoAxeViolations(page);
+		await person.getByRole('button', { name: 'Back to the list' }).click();
 		await expect(page.getByRole('group', { name: 'Show calls' })).toBeVisible();
 		await expectNoAxeViolations(page);
 	});
 
-	test('the team: search, favourites only, a person with the favourite switch', async ({ page }) => {
+	test('people: the field finds somebody, their page has the favourite switch', async ({ page }) => {
 		await openCaller(page, '/phone/team');
 		await expect(page.getByRole('heading', { level: 3, name: 'Favourites' })).toBeVisible();
-		await page.getByRole('searchbox', { name: 'Search the team' }).fill('schulz');
-		await expect(page.locator('.np-row')).toHaveCount(1);
-		await page.locator('.np-row', { hasText: 'Ben Schulz' }).click();
+		const field = page.getByRole('combobox', { name: 'Name or number' });
+		await field.fill('schulz');
+		await expect(page.getByRole('grid', { name: 'Search results' }).getByRole('row')).toHaveCount(1);
+		// On a name Enter opens the person, it calls nobody
+		await field.press('Enter');
 		await expect(page.getByRole('heading', { level: 2, name: 'Ben Schulz' })).toBeVisible();
-		const fav = page.getByRole('switch', { name: 'Favourite' });
-		const before = await fav.getAttribute('aria-checked');
+		const fav = page.getByRole('article').getByRole('button', { name: / favourites$/ });
+		const before = await fav.getAttribute('aria-pressed');
 		const saved = nextRequest(page, 'PUT', /^\/api\/me\/favourites$/);
 		await fav.click();
 		expect(bodyOf(await saved).items).toBeDefined();
-		await expect(fav).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
+		await expect(fav).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
 		await fav.click();
-		await expect(fav).toHaveAttribute('aria-checked', before ?? 'false');
+		await expect(fav).toHaveAttribute('aria-pressed', before ?? 'false');
 		await expectNoAxeViolations(page);
 	});
 
-	test('voicemail: a message opens in place with its play bar and transcript', async ({ page }) => {
+	test('voicemail: a message opens with its play bar, its transcript and who left it', async ({ page }) => {
 		await openCaller(page, '/phone/voicemail');
 		const lena = page.locator('.np-row', { hasText: 'Lena Brandt' });
 		await expect(lena).toBeVisible();
 		await lena.click();
-		await expect(lena).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.getByRole('heading', { level: 2, name: 'Lena Brandt' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
 		await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible();
 		await expect(page.getByText(/The invoice for October has the old address/)).toBeVisible();
+		await expectNoAxeViolations(page);
+		await page.getByRole('button', { name: 'Back to the list' }).click();
 		await page.getByRole('group', { name: 'Show messages' }).getByRole('button', { name: 'Heard' }).click();
 		await expect(page.locator('.np-row', { hasText: 'Malte Ostermann' })).toBeVisible();
 		await expectNoAxeViolations(page);
 	});
 
-	test('settings: audio, ring tone, status and push; the app installs and opens on the dial pad', async ({
+	test('settings one topic at a time: sound, notifications and push; the app installs and opens on the keypad', async ({
 		page,
 		baseURL
 	}) => {
 		await openCaller(page, '/phone/settings');
-		await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-		await expect(page.getByRole('combobox', { name: 'Sound' })).toBeVisible();
+		const topics = page.getByRole('navigation', { name: 'Settings' });
+		await expect(topics.getByRole('link')).toHaveText([
+			/^Sound$/,
+			/^Notifications$/,
+			/^Status and forwarding$/,
+			/^Devices$/,
+			/^Appearance$/
+		]);
+		await topics.getByRole('link', { name: 'Sound' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Sound' })).toBeVisible();
+		await expect(page.getByRole('combobox', { name: 'Ring tone' })).toBeVisible();
 		await expect(page.getByRole('meter', { name: 'Input level' })).toBeVisible();
+		await expectNoAxeViolations(page);
+		await page.getByRole('button', { name: 'Back to the list' }).click();
+		await topics.getByRole('link', { name: 'Notifications' }).click();
 		await expect(page.getByRole('switch', { name: /Get calls on this browser/ })).toBeVisible();
 		await expect(page.getByRole('switch', { name: /Show the caller in push notifications/ })).toHaveAttribute(
 			'aria-checked',
@@ -365,11 +395,18 @@ test.describe('on a phone', () => {
 		await expectNoAxeViolations(page);
 	});
 
-	test('the status sheet rises from the bottom and changes the status', async ({ page }) => {
+	test('More has the rest of the menu; the own sheet rises from the bottom and changes the status', async ({
+		page
+	}) => {
 		await openCaller(page, '/phone');
-		await page.getByRole('button', { name: /^Your status: / }).click();
-		const sheet = dialog(page, 'Your status');
-		await expect(sheet).toHaveClass(/bottom/);
+		await page.getByRole('button', { name: /^More/ }).click();
+		const more = dialog(page, 'More');
+		await expect(more).toHaveClass(/bottom/);
+		for (const name of [/^Voicemail/, /^Supervisor/, /^Admin/, /^Settings/])
+			await expect(more.getByRole('button', { name })).toBeVisible();
+		await expectNoAxeViolations(page);
+		await more.getByRole('button', { name: /^Clara Fernhill/ }).click();
+		const sheet = dialog(page, 'Clara Fernhill');
 		const changed = nextRequest(page, 'PUT', /^\/api\/extensions\/\d+\/status$/);
 		await sheet.getByRole('radio', { name: 'Away' }).click();
 		expect(bodyOf(await changed)).toMatchObject({ status: 'away' });
@@ -387,7 +424,7 @@ test.describe('on a phone', () => {
 			second.getByText('The phone is open in another tab of this browser. Calls ring there.')
 		).toBeVisible();
 		await expect(second.getByRole('button', { name: 'Use the phone here' })).toBeVisible();
-		// With the strip above it the Call button still ends above both tab bars (#972)
+		// With the strip above it the Call button still ends above the bar (#972)
 		const call = await second.locator('.np-call-button').boundingBox();
 		const tabs = await second.getByRole('navigation', { name: 'Sections' }).boundingBox();
 		expect(call && tabs).toBeTruthy();
@@ -403,7 +440,8 @@ test.describe('on a phone', () => {
 		const controls = page.getByRole('group', { name: 'Call controls' });
 		await expect(controls).toBeVisible();
 		await expect(page.locator('.np-call .meta')).toHaveText('+49 30 23125 417');
-		await expect(page.getByRole('navigation', { name: 'Sections' }).locator('[aria-current]')).toHaveCount(0);
+		// The call covers the screen, the bar at the bottom too
+		await expect(page.getByRole('navigation')).toHaveCount(0);
 		const mute = controls.getByRole('button', { name: 'Mute' });
 		await mute.click();
 		await expect(mute).toHaveAttribute('aria-pressed', 'true');
@@ -426,25 +464,28 @@ test.describe('on a phone', () => {
 		expect((await demoSessions(page))?.[0]?.did).toContain('hangup');
 	});
 
-	test('during a call another tab shows the strip back to the call', async ({ page }) => {
+	test('a call shrinks to a strip, the pages work under it, and the strip brings it back', async ({
+		page
+	}) => {
 		await openDemo(page, 'active');
-		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
-		await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Team' }).click();
-		const back = page.getByRole('button', { name: /Back to the call/ });
-		await expect(back).toContainText('Nordlicht Bäckerei');
-		await back.click();
-		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Add person' })).toBeVisible();
+		await page.getByRole('button', { name: 'Make the call small' }).click();
+		const strip = page.getByRole('region', { name: 'Call with Nordlicht Bäckerei' });
+		await expect(strip.getByRole('button', { name: 'Hang up' })).toBeVisible();
+		await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+		await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'People' }).click();
+		await expect(page.locator('.np-row').first()).toBeVisible();
+		await expectNoAxeViolations(page);
+		await strip.getByRole('button', { name: /Show the call large/ }).click();
+		await expect(page.getByRole('button', { name: 'Add person' })).toBeVisible();
 	});
 
 	test('a second call rings: Hold and answer, then two calls with Swap', async ({ page }) => {
 		await openDemo(page, 'waiting');
 		const card = page.getByRole('group', { name: 'Second call' });
 		await expect(card).toContainText('Praxis Dr. Albrecht');
-		// With the waiting call on top, Hang up still sits above both tab bars
-		const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
-		const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
-		expect(end && tabs).toBeTruthy();
-		expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
+		// With the waiting call on top, Hang up is still on the screen
+		await expect(page.getByRole('button', { name: 'Hang up' })).toBeInViewport({ ratio: 1 });
 		await card.getByRole('button', { name: 'Hold and answer' }).click();
 		const parked = page.getByRole('group', { name: 'Call with Nordlicht Bäckerei' });
 		await expect(parked).toContainText(/On hold 00:\d\d/);
@@ -611,7 +652,7 @@ test.describe('on a phone', () => {
 	test('Escape hangs up only when pressed twice', async ({ page }) => {
 		await openDemo(page, 'active');
 		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
-		await page.locator('body').click({ position: { x: 5, y: 300 } });
+		await page.locator('.np-call .name').click();
 		await page.keyboard.press('Escape');
 		// The second press counts within two seconds: nothing else waits in between
 		await expect(page.getByText('Press Escape again to hang up')).toBeVisible();
@@ -623,26 +664,55 @@ test.describe('on a phone', () => {
 test.describe('on a desktop', () => {
 	test.use({ viewport: DESKTOP });
 
-	test('three columns: the dial pad, the recent calls, the favourites; letters search the matches', async ({
+	test('one menu, one field and a list: what is typed anywhere lands in the field and finds people', async ({
 		page
 	}) => {
 		await openCaller(page, '/phone');
-		await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
-		const tabs = page.getByRole('navigation', { name: 'Sections' });
-		await expect(tabs.getByRole('link', { name: 'Recent' })).toHaveAttribute('aria-current', 'page');
-		await expect(page.getByRole('heading', { level: 2, name: 'Favourites' })).toBeVisible();
-		await page.locator('body').click({ position: { x: 150, y: 700 } });
+		const menu = page.getByRole('navigation', { name: 'Sections' });
+		await expect(menu.getByRole('link', { name: /^Calls/ })).toHaveAttribute('aria-current', 'page');
+		await expect(menu.getByRole('link')).toHaveText([
+			/^Calls/,
+			/^People/,
+			/^Chat/,
+			/^Voicemail/,
+			/^Fax/,
+			'Supervisor',
+			'Admin',
+			'Settings'
+		]);
+		// Nothing picked: the side stays empty
+		await expect(page.getByRole('article')).toHaveCount(0);
+		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
 		await page.keyboard.type('paula');
-		await expect(page.getByRole('status', { name: 'paula' })).toBeVisible();
-		await expect(page.locator('.match.best')).toContainText('Paula Fernhill');
-		await page.keyboard.press('Backspace');
-		await expect(page.getByRole('status', { name: 'paul' })).toBeVisible();
+		const field = page.getByRole('combobox', { name: 'Name or number' });
+		await expect(field).toBeFocused();
+		await expect(field).toHaveValue('paula');
+		const hits = page.getByRole('grid', { name: 'Search results' });
+		await expect(hits.getByRole('row').first()).toContainText('Paula Fernhill');
 		await expectNoAxeViolations(page);
+		await field.press('Enter');
+		await expect(page.getByRole('heading', { level: 2, name: 'Paula Fernhill' })).toBeVisible();
+		await expect(field).toHaveValue('');
+	});
+
+	test('the dial pad opens beside the field with redial and paste; Escape closes it', async ({ page }) => {
+		await openCaller(page, '/phone');
+		const button = page.getByRole('button', { name: 'Dial pad' });
+		await button.click();
+		const pad = page.locator('.np-top .pad');
+		await expect(pad.locator('.match.redial')).toBeVisible();
+		for (const k of ['2', '0', '2']) await pad.getByRole('button', { name: k, exact: true }).click();
+		await expect(page.getByRole('combobox', { name: 'Name or number' })).toHaveValue('202');
+		await expect(page.locator('.np-call-button')).toHaveAccessibleName('Call Lea Brandt');
+		await expectNoAxeViolations(page);
+		await page.keyboard.press('Escape');
+		await expect(pad).toHaveCount(0);
+		await expect(button).toBeFocused();
 	});
 
 	// The stack's lines are off, so no call would leave: the answer is given
 	// here, and what the server answers is TestTheDialPadLearnsWhichNumberACallWillShow's
-	test('the dial pad shows the number an outbound rule sets, in place of the choice (#402)', async ({
+	test('beside Call stands the number an outbound rule sets, in place of the choice (#402)', async ({
 		page
 	}) => {
 		await page.route('**/api/me/caller-ids', (r) =>
@@ -672,64 +742,69 @@ test.describe('on a desktop', () => {
 		await openCaller(page, '/phone');
 		const choice = page.getByRole('combobox', { name: 'Number shown' });
 		await expect(choice).toBeVisible();
-		await page.locator('body').click({ position: { x: 150, y: 700 } });
-		await page.keyboard.type('04066969123');
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('04066969123');
 		await expect(page.locator('.np-call-from').getByRole('status')).toContainText('Shown: +49 30 23125 002');
 		await expect(choice).toHaveCount(0);
 		await expectNoAxeViolations(page);
 	});
 
-	test('the phonebook: add a contact, find it, delete it', async ({ page }) => {
+	test('contacts: a new one is filled in in place, found, edited and deleted', async ({ page }) => {
 		const tail = String(900 + Math.floor(Math.random() * 100));
-		const row = () => page.getByRole('listitem').filter({ hasText: '+49 30 23125 ' + tail });
 		await openCaller(page, '/phone/contacts?tab=personal');
-		await expect(page.getByText('Paula Fernhill')).toBeVisible();
-		await page.getByRole('button', { name: 'Add contact' }).click();
-		const sheet = dialog(page, 'Add contact');
-		await sheet.getByRole('textbox', { name: 'First name' }).fill('Ella');
-		await sheet.getByRole('textbox', { name: 'Last name' }).fill('Ziegler');
-		await sheet.getByRole('textbox', { name: 'Mobile' }).fill('030 23125' + tail);
-		await sheet.getByRole('button', { name: 'Add contact' }).click();
+		await expect(page.locator('.np-row', { hasText: 'Paula Fernhill' })).toBeVisible();
+		await page.getByRole('button', { name: 'New contact' }).click();
+		const form = page.getByRole('form', { name: 'Add contact' });
+		await form.getByRole('textbox', { name: 'First name' }).fill('Ella');
+		await form.getByRole('textbox', { name: 'Last name' }).fill('Ziegler');
+		await form.getByRole('textbox', { name: 'Mobile' }).fill('030 23125' + tail);
+		await expectNoAxeViolations(page);
+		await form.getByRole('button', { name: 'Add contact' }).click();
 		await expect(page.getByText('Ella Ziegler was added.')).toBeVisible();
-		await page.getByRole('searchbox', { name: 'Search contacts' }).fill('23125' + tail);
-		await expect(row()).toBeVisible();
-		await expect(page.getByText('Paula Fernhill')).toHaveCount(0);
-		await row().getByRole('button', { name: 'Actions for Ella Ziegler' }).click();
-		await page.getByRole('menuitem', { name: 'Delete…' }).click();
+		const person = page.getByRole('article');
+		await expect(person.getByRole('heading', { level: 2, name: 'Ella Ziegler' })).toBeVisible();
+		await expect(person.getByText('+49 30 23125 ' + tail).first()).toBeVisible();
+		await expect(page.locator('.np-row', { hasText: 'Ella Ziegler' })).toBeVisible();
+
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('23125' + tail);
+		await page.getByRole('grid', { name: 'Search results' }).getByText('Ella Ziegler').click();
+		await person.getByRole('button', { name: 'Edit' }).click();
+		const edit = page.getByRole('form', { name: 'Edit contact' });
+		await edit.getByRole('textbox', { name: 'Company' }).fill('Ziegler Bau');
+		await edit.getByRole('button', { name: 'Save' }).click();
+		await expect(person.getByText(/Ziegler Bau/)).toBeVisible();
+		await person.getByRole('button', { name: 'Edit' }).click();
+		await edit.getByRole('button', { name: 'Delete…' }).click();
 		await confirm(page, 'Delete Ella Ziegler?', 'Delete');
-		await expect(row()).toHaveCount(0);
+		await expect(page.locator('.np-row', { hasText: 'Ella Ziegler' })).toHaveCount(0);
+		await expect(person).toHaveCount(0);
 	});
 
-	test('a recent call opens in the side column; Close goes back to the favourites', async ({ page }) => {
+	test('a row offers Call while it has the focus and opens the person beside the list', async ({ page }) => {
 		await openCaller(page, '/phone/recent');
-		await page.locator('.np-row').first().click();
-		await expect(page.locator('.np-row').first()).toHaveAttribute('aria-current', 'true');
-		await expect(page.getByText('When', { exact: true })).toBeVisible();
-		await page.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(page.getByRole('heading', { level: 2, name: 'Favourites' })).toBeVisible();
+		const row = page.locator('.np-row').first();
+		await row.focus();
+		await expect(
+			page
+				.locator('.np-row-place')
+				.first()
+				.getByRole('button', { name: /^Call / })
+		).toBeVisible();
+		await row.click();
+		await expect(row).toHaveAttribute('aria-current', 'true');
+		await expect(row).toBeVisible();
+		await expect(page.getByRole('article').getByRole('heading', { level: 3, name: /^With / })).toBeVisible();
 	});
 
-	test('team does not repeat favourites when the favourites column is up, and keeps one order', async ({
-		page
-	}) => {
+	test('the team has the favourites on top and lists nobody twice', async ({ page }) => {
 		await openCaller(page, '/phone/team');
-		const side = page.locator('.np-live-col');
-		const list = page.locator('.col-list');
-		await expect(side.getByRole('heading', { level: 2, name: 'Favourites' })).toBeVisible();
-		const sideNames = (await side.locator('.fav strong').allTextContents()).map((s) => s.trim());
-		expect(sideNames.length).toBeGreaterThan(1);
-		await expect(list.getByRole('heading', { level: 3, name: 'Favourites' })).toHaveCount(0);
-		// Selecting someone replaces the favourites column, so Favourites shows in the list in the same order
-		await side.locator('.fav .who').first().click();
-		await expect(list.getByRole('heading', { level: 3, name: 'Favourites' })).toBeVisible();
-		const listFavNames = (
-			await list.locator('h3:has-text("Favourites") + .np-rows strong').allTextContents()
-		).map((s) => s.trim());
-		expect(listFavNames).toEqual(sideNames);
+		await expect(page.getByRole('heading', { level: 3, name: 'Favourites' })).toBeVisible();
+		const names = (await page.locator('.np-row strong').allTextContents()).map((x) => x.trim());
+		expect(names.length).toBeGreaterThan(4);
+		expect(new Set(names).size).toBe(names.length);
 		await expectNoAxeViolations(page);
 	});
 
-	test('an unnamed recent caller does not repeat its number in the second line', async ({ page }) => {
+	test('an unnamed caller does not repeat its number in the second line', async ({ page }) => {
 		await openCaller(page, '/phone/recent');
 		const rows = page.locator('.np-row');
 		await expect(rows.first()).toBeVisible();
@@ -742,28 +817,55 @@ test.describe('on a desktop', () => {
 		expect(sub).toMatch(/^(Incoming|Missed|Outgoing)/);
 	});
 
-	test('Ctrl+K opens the search; Enter on a person calls, arrows move', async ({ page }) => {
+	test('Ctrl+K goes to the field; the arrows reach a hit and its Call, Escape closes', async ({ page }) => {
 		await openCaller(page, '/phone');
 		await page.keyboard.press('Control+k');
-		const box = page.getByRole('combobox', { name: 'Search people, numbers and calls' });
+		const box = page.getByRole('combobox', { name: 'Name or number' });
 		await expect(box).toBeFocused();
 		await box.fill('lea');
-		const list = page.getByRole('listbox', { name: 'Search results' });
-		await expect(list.getByRole('option', { name: /Lea Brandt/ })).toHaveAttribute('aria-selected', 'true');
+		const hits = page.getByRole('grid', { name: 'Search results' });
+		const lea = hits.getByRole('gridcell', { name: /Lea Brandt/ }).first();
+		await expect(lea).toHaveAttribute('aria-selected', 'true');
+		await box.press('ArrowDown');
+		await box.press('ArrowRight');
+		await expect(hits.getByRole('gridcell', { name: 'Call Lea Brandt' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 		await box.press('Escape');
-		await expect(list).toHaveCount(0);
+		await expect(hits).toHaveCount(0);
 		await expectNoAxeViolations(page);
 	});
 
-	test('the status picker is a popover next to its button', async ({ page }) => {
+	test('Enter calls a typed number, and on a name only the Call that was chosen', async ({ page }) => {
+		await openDemo(page, 'idle');
+		const box = page.getByRole('combobox', { name: 'Name or number' });
+		await box.fill('lea');
+		await expect(page.getByRole('grid', { name: 'Search results' })).toContainText('Lea Brandt');
+		await box.press('Enter');
+		await expect(page.getByRole('heading', { level: 2, name: 'Lea Brandt' })).toBeVisible();
+		expect(await demoSessions(page)).toHaveLength(0);
+		await box.fill('lea');
+		await expect(page.getByRole('grid', { name: 'Search results' })).toContainText('Lea Brandt');
+		await box.press('ArrowDown');
+		await box.press('ArrowRight');
+		await box.press('Enter');
+		await expect.poll(async () => (await demoSessions(page))?.length).toBe(1);
+		await page.getByRole('button', { name: 'Hang up' }).click();
+		await box.fill('030 23125 999');
+		await box.press('Enter');
+		await expect.poll(async () => (await demoSessions(page))?.length).toBe(2);
+	});
+
+	test('the own sheet has status, account, help and Sign out beside its button', async ({ page }) => {
 		await openCaller(page, '/phone');
-		await page
-			.getByRole('banner')
-			.getByRole('button', { name: /^Your status: / })
-			.click();
-		const sheet = dialog(page, 'Your status');
+		await page.getByRole('button', { name: /^Clara Fernhill, / }).click();
+		const sheet = dialog(page, 'Clara Fernhill');
 		await expect(sheet).toHaveClass(/popover/);
 		await expect(sheet.getByRole('radio', { checked: true })).toBeFocused();
+		for (const name of ['Your account', 'Help', 'Sign out'])
+			await expect(sheet.getByRole('button', { name })).toBeVisible();
+		await expectNoAxeViolations(page);
 		await page.keyboard.press('Escape');
 		await expect(sheet).toHaveCount(0);
 	});
@@ -778,11 +880,12 @@ test.describe('on a desktop', () => {
 			'no Document Picture-in-Picture'
 		);
 		const opened = context.waitForEvent('page');
+		await page.getByRole('button', { name: 'Show the call large' }).last().click();
 		await page.getByRole('button', { name: 'Mini window' }).click();
 		const mini = await opened;
 		await expect(mini.getByText('Nordlicht Bäckerei')).toBeVisible();
 		await mini.getByRole('button', { name: 'Mute' }).click();
-		await expect(page.locator('.np-live-col').getByRole('button', { name: 'Mute' })).toHaveAttribute(
+		await expect(page.locator('.np-call').getByRole('button', { name: 'Mute' })).toHaveAttribute(
 			'aria-pressed',
 			'true'
 		);
@@ -801,14 +904,16 @@ test.describe('on a desktop', () => {
 		expect((await demoSessions(page))?.[0]?.did).toContain('hangup');
 	});
 
-	test('the pop-out phone opens from More, dials through the main window and shows the call (#402)', async ({
+	test('the pop-out phone opens from the own sheet, dials through the main window and shows the call (#402)', async ({
 		page,
 		context
 	}) => {
 		await openDemo(page, 'idle');
 		const opened = context.waitForEvent('page');
-		await page.getByRole('button', { name: 'More' }).click();
-		await page.getByRole('menuitem', { name: 'Pop out the phone' }).click();
+		const me = page.getByRole('button', { name: /^Clara Fernhill/ });
+		const popOut = page.getByRole('button', { name: 'Pop out the phone' });
+		await me.click();
+		await popOut.click();
 		// Picture-in-Picture in Chromium, a pop-up window in Firefox
 		const pop = await opened;
 		const keys = pop.getByRole('group', { name: 'Keys' });
@@ -817,7 +922,6 @@ test.describe('on a desktop', () => {
 		// One softphone: the call is the main window's, and the pop-out shows it
 		await expect.poll(async () => (await demoSessions(page))?.length ?? 0).toBe(1);
 		await expect(pop.getByRole('button', { name: 'Hang up' })).toBeVisible();
-		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toHaveCount(0);
 		await pop.getByRole('button', { name: 'Hang up' }).click();
 		// The pop-out stays open with its dial pad after the call
 		await expect(pop.getByRole('group', { name: 'Keys' })).toBeVisible();
@@ -828,35 +932,48 @@ test.describe('on a desktop', () => {
 		const closed = pop.waitForEvent('close');
 		await pop.evaluate(() => void setTimeout(() => window.close(), 50));
 		await closed;
-		await page.getByRole('button', { name: 'More' }).click();
-		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toBeVisible();
+		await me.click();
+		await expect(popOut).toBeVisible();
 	});
 
-	test('a call in the side column: flat, the dial pad sends tones, key caps in the tooltips', async ({
+	test('a call is a bar: the page stays usable, keys send tones, large it has every action', async ({
 		page
 	}) => {
 		await openDemo(page, 'incoming');
-		await expect(page.locator('.np-incoming.panel')).toBeVisible();
+		await expect(page.locator('.np-incoming')).toBeVisible();
 		await page.getByRole('button', { name: 'Answer' }).click();
-		const column = page.locator('.np-live-col');
-		await expect(column).toHaveClass(/live/);
-		// No tinted column with a lime bar on its edge: the call is on the page itself
-		await expect(column).toHaveCSS('box-shadow', 'none');
-		await expect(column).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		// The dial pad is on the screen, so there is no Keypad control
-		await expect(column.getByRole('button', { name: 'Keypad' })).toHaveCount(0);
-		await expect(page.getByText('Keys send tones to Nordlicht Bäckerei')).toBeVisible();
-		await page.locator('.np-dial-col').click({ position: { x: 20, y: 300 } });
+		const bar = page.getByRole('region', { name: 'Call with Nordlicht Bäckerei' });
+		await expect(bar).toBeVisible();
+		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
 		await page.keyboard.type('42');
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.dtmf).toBe('42');
-		const mute = column.getByRole('button', { name: 'Mute' });
+		await bar.getByRole('button', { name: 'Keypad' }).click();
+		const pad = dialog(page, 'Keypad');
+		await expect(pad).toHaveClass(/popover/);
+		await pad.getByRole('button', { name: 'Hash' }).click();
+		await expect.poll(async () => (await demoSessions(page))?.[0]?.dtmf).toBe('42#');
+		await pad.getByRole('button', { name: 'Done' }).click();
+		const mute = bar.getByRole('button', { name: 'Mute' });
 		await expect(mute).toHaveAttribute('aria-keyshortcuts', 'M');
 		await page.keyboard.press('m');
 		await expect(mute).toHaveAttribute('aria-pressed', 'true');
-		await column.getByRole('button', { name: 'Audio' }).click();
+
+		// The page under the bar works on: the team offers Transfer now
+		await page
+			.getByRole('navigation', { name: 'Sections' })
+			.getByRole('link', { name: /^People/ })
+			.click();
+		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		const person = page.getByRole('article');
+		await expect(person.getByRole('button', { name: 'Transfer to Jonas Weber' })).toBeVisible();
+		await expect(person.getByRole('button', { name: 'Ask first' })).toBeVisible();
+		await expectNoAxeViolations(page);
+
+		await bar.getByRole('button', { name: 'Show the call large' }).last().click();
+		const large = page.locator('.np-call');
+		await large.getByRole('button', { name: 'Audio' }).click();
 		const audio = dialog(page, 'Audio');
 		await expect(audio).toHaveClass(/popover/);
-		await expect(audio).toHaveAttribute('data-side', 'beside');
 		await audio.getByRole('radio', { name: 'Headset microphone' }).click();
 		await expect(audio.getByRole('radio', { name: 'Headset microphone' })).toHaveAttribute(
 			'aria-checked',
@@ -869,78 +986,94 @@ test.describe('on a desktop', () => {
 		await expect(noise).toHaveAttribute('aria-checked', 'false');
 		await audio.getByRole('button', { name: 'Done' }).click();
 		await expectNoAxeViolations(page);
+		// Small again, the page is where it was
+		await large.getByRole('button', { name: 'Make the call small' }).click();
+		await expect(person.getByRole('heading', { level: 2, name: 'Jonas Weber' })).toBeVisible();
+		await page.locator('.np-row-place', { hasText: 'Lea Brandt' }).hover();
+		await page.getByRole('button', { name: 'Transfer to Lea Brandt' }).click();
+		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('202');
 	});
 
-	test('on a very wide screen the recent list is capped, and the Answer focus ring fits at 1440 px', async ({
+	test('a call that rings while somebody types is a row and leaves what they type alone', async ({
+		page
+	}) => {
+		await openDemo(page, 'idle');
+		await page
+			.getByRole('navigation', { name: 'Sections' })
+			.getByRole('link', { name: /^People/ })
+			.click();
+		await page.getByRole('link', { name: 'Contacts' }).click();
+		await page.getByRole('button', { name: 'New contact' }).click();
+		const first = page.getByRole('textbox', { name: 'First name' });
+		await first.fill('El');
+		await page.evaluate(() => {
+			const w = window as unknown as {
+				neopbxDemo: { play(s: string, p: unknown): Promise<void> };
+				neopbxWebCaller: { phone: unknown };
+			};
+			return w.neopbxDemo.play('incoming', w.neopbxWebCaller.phone);
+		});
+		const row = page.getByRole('group', { name: 'Incoming call from Nordlicht Bäckerei' });
+		await expect(row).toBeVisible();
+		await expect(first).toBeFocused();
+		await page.keyboard.type('la');
+		await expect(first).toHaveValue('Ella');
+		await row.getByRole('button', { name: 'Answer' }).click();
+		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();
+		await expect(first).toHaveValue('Ella');
+	});
+
+	test('a wide window is used in full, with a list of fixed width and text of a readable one', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 2560, height: 1440 });
 		await openCaller(page, '/phone/recent');
 		const row = page.locator('.np-row').first();
 		await expect(row).toBeVisible();
-		const rowBox = await row.boundingBox();
-		const mainBox = await page.locator('.np-main').boundingBox();
-		expect(mainBox && mainBox.width <= 1600).toBe(true);
-		expect(rowBox && rowBox.width <= 900).toBe(true);
-
-		await page.setViewportSize({ width: 1440, height: 900 });
-		await openDemo(page, 'incoming');
-		const answer = page.getByRole('button', { name: 'Answer' });
-		await expect(answer).toBeFocused();
-		const clearance = await page.evaluate(() => {
-			const col = document.querySelector('.np-live-col .col-scroll');
-			const btn = document.querySelector('.np-incoming .np-pill.lime');
-			if (!col || !btn) return null;
-			const cr = col.getBoundingClientRect();
-			const br = btn.getBoundingClientRect();
-			return {
-				rightGap: Math.min(window.innerWidth, cr.right) - br.right,
-				overflowX: col.scrollWidth > col.clientWidth
-			};
-		});
-		expect(clearance).not.toBeNull();
-		expect(clearance!.overflowX).toBe(false);
-		// 2 px focus outline + 2 px outline-offset need at least 4 px clearance (plus column padding)
-		// (rounded: Firefox lays the column out to a fraction of a pixel)
-		expect(Math.round(clearance!.rightGap)).toBeGreaterThanOrEqual(24);
+		await row.click();
+		const main = await page.locator('main.page').boundingBox();
+		expect(Math.round(main!.x + main!.width)).toBe(2560);
+		expect((await row.boundingBox())!.width).toBeLessThanOrEqual(520);
+		await expect(page.getByRole('article')).toBeVisible();
+		expect((await page.getByRole('article').boundingBox())!.width).toBeLessThanOrEqual(900);
+		for (const width of [1366, 1000, 800]) {
+			await page.setViewportSize({ width, height: 800 });
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+			).toBeLessThanOrEqual(0);
+			await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+		}
 	});
 
-	test('recent call detail opens Chat for a colleague and Add to contacts prefilled for an unknown number', async ({
+	test('the page of a colleague opens Chat; an unknown number can be saved with it filled in', async ({
 		page
 	}) => {
 		await openCaller(page, '/phone/recent');
-		const side = page.locator('.np-live-col');
-
-		// Colleague call: shows Chat and opens the direct conversation
+		const person = page.getByRole('article');
 		await page.locator('.np-row', { hasText: 'Jonas Weber' }).first().click();
-		const chatBtn = side.getByRole('button', { name: 'Chat', exact: true });
+		const chatBtn = person.getByRole('button', { name: 'Chat', exact: true });
 		await expect(chatBtn).toBeVisible();
-		await expect(side.getByRole('button', { name: 'Add to contacts' })).toHaveCount(0);
 		await chatBtn.click();
 		await expect(page).toHaveURL(/\/phone\/chat\?c=/);
 		await expectNoAxeViolations(page);
 
-		// Unknown external caller: shows Add to contacts and prefills Work number in the sheet
 		await openCaller(page, '/phone/recent');
 		const external = page.locator('.np-row', { hasText: '+49 30 23125 ' }).first();
 		await expect(external).toBeVisible();
-		const extNumber = (await external.locator('strong').textContent())?.trim() ?? '';
+		const extNumber = (await external.locator('strong').textContent())?.trim().replace(/ \(\d+\)$/, '') ?? '';
 		await external.click();
-		const addBtn = side.getByRole('button', { name: 'Add to contacts' });
-		await expect(addBtn).toBeVisible();
-		await addBtn.click();
-		const sheet = dialog(page, 'Add contact');
-		const workInput = sheet.getByRole('textbox', { name: 'Work' });
-		await expect(workInput).toHaveValue(extNumber);
-		await expect(sheet.getByText(/Write numbers as you dial them/)).toHaveCount(0);
-		await sheet.getByRole('textbox', { name: 'Company' }).fill('Nordlicht Backhaus');
+		await person.getByRole('button', { name: 'Save contact' }).click();
+		const form = page.getByRole('form', { name: 'Add contact' });
+		await expect(form.getByRole('textbox', { name: 'Work' })).toHaveValue(extNumber);
+		await form.getByRole('textbox', { name: 'Company' }).fill('Nordlicht Backhaus');
 		const created = page.waitForResponse(
 			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/phonebook'
 		);
-		await sheet.getByRole('button', { name: 'Add contact' }).click();
+		await form.getByRole('button', { name: 'Add contact' }).click();
 		const entry = (await (await created).json()) as { data?: { id?: string } };
-		await expect(side.getByRole('heading', { level: 2, name: 'Nordlicht Backhaus' })).toBeVisible();
-		await expect(addBtn).toHaveCount(0);
+		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Backhaus' })).toBeVisible();
+		await expect(person.getByRole('button', { name: 'Save contact' })).toHaveCount(0);
+		await expect(person.getByRole('button', { name: 'Edit' })).toBeVisible();
 		await expectNoAxeViolations(page);
 
 		// Clean up the created personal phonebook entry so repeated runs start unknown
@@ -955,7 +1088,7 @@ test.describe('on a desktop', () => {
 	test('incoming call offers Send to voicemail and Reply with a message', async ({ page }) => {
 		// Reply with a message: preset + custom reply + Send and decline
 		await openDemo(page, 'incoming');
-		const incoming = page.locator('.np-incoming.panel');
+		const incoming = page.locator('.np-incoming');
 		await expect(incoming.getByRole('button', { name: 'Send to voicemail' })).toBeVisible();
 		await expect(incoming.getByRole('button', { name: 'Reply with a message' })).toBeVisible();
 		await incoming.getByRole('button', { name: 'Reply with a message' }).click();
@@ -972,16 +1105,16 @@ test.describe('on a desktop', () => {
 
 		// Send to voicemail: diverts and ends the ringing panel
 		await openDemo(page, 'incoming');
-		await page.locator('.np-incoming.panel').getByRole('button', { name: 'Send to voicemail' }).click();
+		await page.locator('.np-incoming').getByRole('button', { name: 'Send to voicemail' }).click();
 		await expect(page.getByText('Sent to voicemail.')).toBeVisible();
-		await expect(page.locator('.np-incoming.panel')).toHaveCount(0);
+		await expect(page.locator('.np-incoming')).toHaveCount(0);
 		expect((await demoSessions(page))?.[0]?.did).toContain('voicemail');
 	});
 
-	test('chat and phonebook run in the Quiet design with live thread in the side column', async ({ page }) => {
-		// Quiet chat: tabs stay visible, list in middle column, open conversation in side column
+	test('chat: the conversations, the open one beside them, and the page of whoever is on the other side', async ({
+		page
+	}) => {
 		await openCaller(page, '/phone/chat');
-		await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
 		const list = page.getByRole('list', { name: 'Conversations' });
 		await expect(list).toBeVisible();
 		// External customer numbers are formatted and never repeated at the start of the preview line
@@ -992,38 +1125,38 @@ test.describe('on a desktop', () => {
 			.getByRole('button', { name: /^(\d+ )?Ben Schulz\b/ })
 			.first()
 			.click();
-		const side = page.locator('.np-live-col');
-		await expect(side.getByRole('heading', { level: 2, name: 'Ben Schulz', exact: true })).toBeVisible();
-		await expect(side.getByRole('button', { name: 'Call Ben Schulz' })).toBeVisible();
-		await expect(side.getByRole('list', { name: 'Messages with Ben Schulz' })).toBeVisible();
-		await expect(side.getByRole('textbox', { name: 'Message to Ben Schulz' })).toBeVisible();
+		const thread = page.getByRole('region', { name: 'Ben Schulz', exact: true });
+		await expect(thread.getByRole('heading', { level: 2, name: 'Ben Schulz', exact: true })).toBeVisible();
+		await expect(thread.getByRole('button', { name: 'Call Ben Schulz' })).toBeVisible();
+		await expect(thread.getByRole('list', { name: 'Messages with Ben Schulz' })).toBeVisible();
+		const field = thread.getByRole('textbox', { name: 'Message to Ben Schulz' });
+		await field.fill('Half a sentence');
 		await expectNoAxeViolations(page);
 		// A long thread scrolls, and the scrolling part must be reachable by
 		// keyboard (#810): make it short so it overflows every time
-		const thread = side.getByRole('region', { name: 'Messages with Ben Schulz' });
-		await page.addStyleTag({ content: '.np-live-col .np-chat-thread .scroll { max-height: 96px; }' });
-		await expect.poll(() => thread.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-		await thread.focus();
-		await expect(thread).toBeFocused();
+		const messages = thread.getByRole('region', { name: 'Messages with Ben Schulz' });
+		await page.addStyleTag({ content: '.np-chat-thread .scroll { max-height: 96px; }' });
+		await expect.poll(() => messages.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+		await messages.focus();
+		await expect(messages).toBeFocused();
 		await expectNoAxeViolations(page);
 
-		// New conversation sheet opens in Quiet design
+		// The name opens the person over the chat, which keeps what was typed
+		await thread.getByRole('button', { name: 'Ben Schulz', exact: true }).click();
+		await expect(
+			page.getByRole('article').getByRole('heading', { level: 2, name: 'Ben Schulz' })
+		).toBeVisible();
+		await list
+			.getByRole('button', { name: /^(\d+ )?Ben Schulz\b/ })
+			.first()
+			.click();
+		await expect(field).toHaveValue('Half a sentence');
+
 		await page.getByRole('button', { name: 'New conversation' }).click();
 		const newSheet = dialog(page, 'New conversation');
 		await expect(newSheet).toBeVisible();
 		await expectNoAxeViolations(page);
 		await newSheet.getByRole('button', { name: 'Cancel' }).click();
-
-		// Back/Close returns side column to Favourites
-		await side.getByRole('button', { name: 'Back to the conversations' }).click();
-		await expect(side.getByRole('heading', { level: 2, name: 'Favourites' })).toBeVisible();
-
-		// Quiet phonebook formats numbers and passes axe in light and dark
-		await openCaller(page, '/phone/contacts?tab=personal');
-		await expect(page.getByText('Paula Fernhill')).toBeVisible();
-		await expect(page.getByText(/\+49 30 23125 \d{3}/).first()).toBeVisible();
-		await expect(page.getByText(/\+493023125/)).toHaveCount(0);
-		await expectNoAxeViolations(page);
 	});
 
 	test('desktop bridge wires multi-system switcher, extended state reports and call actions', async ({
@@ -1095,7 +1228,7 @@ test.describe('on a desktop', () => {
 		});
 
 		await openDemo(page, 'active');
-		// Top bar shows active desktop system name + opens multi-system sheet
+		// The menu shows the active system's name, which opens the list of them
 		const sysBtn = page.getByRole('button', { name: 'Phone system: Fernhill IT' });
 		await expect(sysBtn).toBeVisible();
 		await sysBtn.click();
@@ -1159,6 +1292,7 @@ test.describe('on a desktop', () => {
 
 		// Settings page lists all desktop phone systems + Manage phone systems
 		await page.getByRole('link', { name: 'Settings' }).click();
+		await page.getByRole('link', { name: 'Devices' }).click();
 		await expect(page.getByRole('radio', { name: /Nordlicht/ })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Manage phone systems' })).toBeVisible();
 		await expectNoAxeViolations(page);
@@ -1168,10 +1302,11 @@ test.describe('on a desktop', () => {
 test.describe('in dark, in German and in Arabic', () => {
 	test.use({ viewport: DESKTOP });
 
-	test('the dial pad and a call pass axe in dark', async ({ page }) => {
+	test('the calls, a person and a call pass axe in dark', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await openCaller(page, '/phone');
-		await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+		await page.locator('.np-row').first().click();
+		await expect(page.getByRole('article')).toBeVisible();
 		await expectNoAxeViolations(page);
 		await openDemo(page, 'two');
 		await expect(page.getByRole('button', { name: 'Swap', exact: true })).toBeVisible();
@@ -1181,9 +1316,9 @@ test.describe('in dark, in German and in Arabic', () => {
 	test('German says du and the numbers are written one way', async ({ page, context, baseURL }) => {
 		await context.addCookies([{ name: 'neopbx_lang', value: 'de', url: baseURL! }]);
 		await openCaller(page, '/phone');
-		await expect(page.getByText('Name oder Nummer eingeben')).toBeVisible();
+		await expect(page.getByRole('combobox', { name: 'Name oder Nummer' })).toBeVisible();
 		await expect(
-			page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Zuletzt' })
+			page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: /^Anrufe/ })
 		).toBeVisible();
 		await expectNoAxeViolations(page);
 	});

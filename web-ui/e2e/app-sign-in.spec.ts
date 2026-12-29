@@ -46,7 +46,7 @@ test('sets up the phone app by QR code, supports hide and replace, and clears on
 	test.skip(process.env.NEOPBX_FIXTURES === '1', 'Needs the real app sign-in routes');
 	test.skip(browserName !== 'chromium', 'The test creates the only active enrolment for the kept account');
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
-	await page.goto('/phone/settings');
+	await page.goto('/phone/settings/devices');
 	const base = new URL(page.url()).origin;
 	const enrolPath = '/api/app/sign-in/enrolment';
 	const app = await request.newContext({ baseURL: base, storageState: { cookies: [], origins: [] } });

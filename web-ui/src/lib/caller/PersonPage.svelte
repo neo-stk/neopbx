@@ -86,7 +86,7 @@
 		if (party.number && !colleague && recentRows().some((r) => r.callback === party.number))
 			void caller.lookup(party.number);
 	});
-	const contact = $derived(contactOf(caller.names[party.number]));
+	const contact = $derived(party.contact ?? contactOf(caller.names[party.number]));
 
 	const name = $derived(
 		colleague?.name || entry?.display_name || entry?.company || party.name || caller.nameOf(party.number)

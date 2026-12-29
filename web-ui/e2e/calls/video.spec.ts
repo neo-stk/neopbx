@@ -42,7 +42,7 @@ async function open(page: Page, who: Colleague): Promise<void> {
 	await serveColleague(page, who);
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
 	await page.goto('/phone');
-	await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Name or number' })).toBeVisible();
 	await expect
 		.poll(
 			() =>
@@ -67,8 +67,7 @@ async function colleague(browser: Browser, who: Colleague): Promise<Page> {
 
 /** Ada dials a number on the pad and presses Call. */
 async function dial(page: Page, number: string): Promise<string> {
-	const pad = page.getByRole('group', { name: 'Keys' });
-	for (const key of number) await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.getByRole('combobox', { name: 'Name or number' }).fill(number);
 	await page.locator('.np-call-button').click();
 	return newestCallId(page);
 }
@@ -135,13 +134,10 @@ test('two colleagues see each other, each camera only by its own click', async (
 	await camera(dana).click();
 	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 20_000 }).toBe(true);
 	await videoShots(page, 'video-call');
-	// On a phone the pictures leave Hang up above both tab bars
+	// On a phone the pictures leave Hang up on the screen
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 10_000 }).toBe(true);
-	const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
-	const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
-	expect(end && tabs).toBeTruthy();
-	expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
+	await expect(page.getByRole('button', { name: 'Hang up' })).toBeInViewport({ ratio: 1 });
 	await page.setViewportSize({ width: 1280, height: 900 });
 	// The pictures keep coming, also after the screen changed its layout
 	await page.waitForTimeout(5000);

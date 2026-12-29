@@ -5,6 +5,7 @@
  * as one.
  */
 
+import type { LookupContact } from '#lib/api/lookup.ts';
 import type { PhonebookEntry } from '#lib/api/phonebook.ts';
 import type { PresenceEntry } from '#lib/api/presence.ts';
 import { matchDigits } from '#lib/webcaller/dial.ts';
@@ -22,6 +23,8 @@ export interface Party {
 	/** The colleague's extension, '' for anybody else */
 	extensionId: string;
 	entry?: PhonebookEntry;
+	/** A lookup provider's contact they were found as */
+	contact?: LookupContact;
 	/** The calls they were picked by: all there is to show about a hidden number */
 	calls?: readonly HistoryRow[];
 }
