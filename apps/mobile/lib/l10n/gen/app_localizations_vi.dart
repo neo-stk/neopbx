@@ -3074,6 +3074,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Đổi trạng thái theo giờ làm việc';
+
+  @override
+  String get forwardingFollowHoursHint => 'Trạng thái đặt thủ công có hiệu lực đến lần đổi giờ làm việc tiếp theo.';
+
+  @override
   String get forwardingFrom => 'Từ';
 
   @override
@@ -3143,6 +3149,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tài khoản của bạn không có máy nhánh nên không có trạng thái hay chuyển tiếp. Hãy xin quản trị viên một máy nhánh.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Giờ làm việc';
+
+  @override
+  String get forwardingPickPlace => 'Chọn một đích';
+
+  @override
   String get forwardingPush => 'Báo cho ứng dụng về cuộc gọi đến';
 
   @override
@@ -3160,6 +3172,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Đăng xuất khỏi hàng đợi của tôi';
+
+  @override
+  String get forwardingRebound => 'Đổ chuông lại ở đây khi không ai trả lời ở đó';
 
   @override
   String get forwardingRingDevices => 'Đổ chuông thiết bị của tôi';
@@ -3206,6 +3221,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get forwardingSendTo => 'Gửi cuộc gọi đến';
 
   @override
+  String get forwardingSkipHolidays => 'Không áp dụng vào ngày lễ';
+
+  @override
   String get forwardingStatusCustom1 => 'Nghỉ trưa';
 
   @override
@@ -3215,15 +3233,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get forwardingTargetBusy => 'Tín hiệu bận';
 
   @override
+  String get forwardingTargetCallFlow => 'Luồng cuộc gọi';
+
+  @override
   String get forwardingTargetExtension => 'Máy nhánh khác';
 
   @override
   String get forwardingTargetExternal => 'Số bên ngoài';
 
   @override
+  String get forwardingTargetFax => 'Hộp fax';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Một quy tắc của $status thiếu máy nhánh hoặc số.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Chọn máy nhánh hoặc nhập số.';
@@ -3233,6 +3260,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Không chuyển, kết thúc cuộc gọi';
+
+  @override
+  String get forwardingTargetQueue => 'Hàng đợi';
+
+  @override
+  String get forwardingTargetRingGroup => 'Nhóm đổ chuông';
+
+  @override
+  String get forwardingTargetUnknown => 'Đích mà bạn không thấy được';
 
   @override
   String get forwardingTargetVoicemail => 'Hộp thư thoại';
@@ -3246,10 +3282,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'Trong giờ nghỉ';
+
+  @override
   String get forwardingWhenBusy => 'Khi bận';
 
   @override
   String get forwardingWhenBusyHint => 'Khi bạn không nhận thêm cuộc gọi hoặc từ chối một cuộc gọi.';
+
+  @override
+  String get forwardingWhenClosed => 'Ngoài giờ làm việc';
+
+  @override
+  String get forwardingWhenHoliday => 'Vào ngày lễ';
 
   @override
   String get forwardingWhenNoAnswer => 'Khi không ai trả lời';
@@ -3257,6 +3302,12 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get forwardingWhenNoAnswerHint =>
       'Sau thời gian đổ chuông, hoặc ngay lập tức nếu không thiết bị nào đổ chuông.';
+
+  @override
+  String get forwardingWhenOpen => 'Trong giờ làm việc';
+
+  @override
+  String get forwardingWhenTimes => 'Vào ngày và giờ nhất định';
 
   @override
   String get forwardingWhenUnregistered => 'Khi không có thiết bị nào trực tuyến';

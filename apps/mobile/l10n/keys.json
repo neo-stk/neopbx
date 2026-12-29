@@ -1492,5 +1492,22 @@
   "updateAllow": "mobile.update.allow",
   "updateAllowButton": "mobile.update.allow_button",
   "stayOpenAgain": "mobile.stay.open_again",
-  "stayMissed": "mobile.stay.missed"
+  "stayMissed": "mobile.stay.missed",
+  "forwardingFollowHours": "forwarding.follow_hours",
+  "forwardingFollowHoursHint": "forwarding.follow_hours_hint",
+  "forwardingOfficeHoursTitle": "ivr.hours_title",
+  "forwardingPickPlace": "callrules.dest_pick",
+  "forwardingRebound": "forwarding.rebound",
+  "forwardingSkipHolidays": "forwarding.skip_holidays",
+  "forwardingTargetCallFlow": "callrules.kind_call_flow",
+  "forwardingTargetFax": "callrules.kind_fax",
+  "forwardingTargetMenu": "callrules.kind_ivr_menu",
+  "forwardingTargetQueue": "callrules.kind_queue",
+  "forwardingTargetRingGroup": "callrules.kind_ring_group",
+  "forwardingTargetUnknown": "ivr.target_unknown",
+  "forwardingWhenBreak": "forwarding.when_break",
+  "forwardingWhenClosed": "incoming.step4_closed",
+  "forwardingWhenHoliday": "incoming.on_holidays",
+  "forwardingWhenOpen": "incoming.step2_open",
+  "forwardingWhenTimes": "forwarding.when_times"
 }

@@ -3072,6 +3072,12 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => 'Měnit stav podle pracovní doby';
+
+  @override
+  String get forwardingFollowHoursHint => 'Ručně nastavený stav platí do příští změny pracovní doby.';
+
+  @override
   String get forwardingFrom => 'Od';
 
   @override
@@ -3140,6 +3146,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get forwardingNoExtension => 'Váš účet nemá linku, a tedy ani stav a přesměrování. Požádejte o ni správce.';
 
   @override
+  String get forwardingOfficeHoursTitle => 'Pracovní doba';
+
+  @override
+  String get forwardingPickPlace => 'Vyberte cíl';
+
+  @override
   String get forwardingPush => 'Upozorňovat aplikace na příchozí hovory';
 
   @override
@@ -3157,6 +3169,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => 'Odhlásit z mých front';
+
+  @override
+  String get forwardingRebound => 'Zvonit znovu tady, když to tam nikdo nezvedne';
 
   @override
   String get forwardingRingDevices => 'Vyzvánět na mých zařízeních';
@@ -3203,6 +3218,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get forwardingSendTo => 'Posílat hovory na';
 
   @override
+  String get forwardingSkipHolidays => 'Ne o svátcích';
+
+  @override
   String get forwardingStatusCustom1 => 'Oběd';
 
   @override
@@ -3212,15 +3230,24 @@ class AppLocalizationsCs extends AppLocalizations {
   String get forwardingTargetBusy => 'Obsazovací tón';
 
   @override
+  String get forwardingTargetCallFlow => 'Tok hovorů';
+
+  @override
   String get forwardingTargetExtension => 'Jiná linka';
 
   @override
   String get forwardingTargetExternal => 'Externí číslo';
 
   @override
+  String get forwardingTargetFax => 'Faxová schránka';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return 'Pravidlu stavu $status chybí linka nebo číslo.';
   }
+
+  @override
+  String get forwardingTargetMenu => 'Menu';
 
   @override
   String get forwardingTargetMissing => 'Vyberte linku nebo zadejte číslo.';
@@ -3230,6 +3257,15 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => 'Nikam, ukončit hovor';
+
+  @override
+  String get forwardingTargetQueue => 'Fronta';
+
+  @override
+  String get forwardingTargetRingGroup => 'Vyzváněcí skupina';
+
+  @override
+  String get forwardingTargetUnknown => 'Cíl, který nemůžete zobrazit';
 
   @override
   String get forwardingTargetVoicemail => 'Hlasová schránka';
@@ -3243,16 +3279,31 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => 'O přestávkách';
+
+  @override
   String get forwardingWhenBusy => 'Při obsazení';
 
   @override
   String get forwardingWhenBusyHint => 'Když už nepřijímáte další hovory nebo jeden odmítnete.';
 
   @override
+  String get forwardingWhenClosed => 'Mimo otevírací dobu';
+
+  @override
+  String get forwardingWhenHoliday => 'O svátcích';
+
+  @override
   String get forwardingWhenNoAnswer => 'Když nikdo nepřijme';
 
   @override
   String get forwardingWhenNoAnswerHint => 'Po době vyzvánění, nebo hned, když nevyzvání žádné zařízení.';
+
+  @override
+  String get forwardingWhenOpen => 'V otevírací době';
+
+  @override
+  String get forwardingWhenTimes => 'Ve dnech a časech';
 
   @override
   String get forwardingWhenUnregistered => 'Když žádné zařízení není online';

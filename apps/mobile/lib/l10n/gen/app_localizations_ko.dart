@@ -3029,6 +3029,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get forwardingFollowHours => '근무 시간에 따라 상태 변경';
+
+  @override
+  String get forwardingFollowHoursHint => '직접 설정한 상태는 근무 시간이 다음에 바뀔 때까지 유지됩니다.';
+
+  @override
   String get forwardingFrom => '시작';
 
   @override
@@ -3094,6 +3100,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get forwardingNoExtension => '계정에 내선이 없어서 상태와 착신 전환도 없습니다. 관리자에게 내선을 요청하세요.';
 
   @override
+  String get forwardingOfficeHoursTitle => '근무 시간';
+
+  @override
+  String get forwardingPickPlace => '대상 선택';
+
+  @override
   String get forwardingPush => '걸려 오는 전화를 앱에 알리기';
 
   @override
@@ -3110,6 +3122,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get forwardingQueuesLogOut => '내 대기열에서 로그아웃';
+
+  @override
+  String get forwardingRebound => '그쪽에서 아무도 받지 않으면 여기로 다시 울리기';
 
   @override
   String get forwardingRingDevices => '내 기기 울리기';
@@ -3154,6 +3169,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get forwardingSendTo => '전화를 보낼 곳';
 
   @override
+  String get forwardingSkipHolidays => '공휴일 제외';
+
+  @override
   String get forwardingStatusCustom1 => '점심시간';
 
   @override
@@ -3163,15 +3181,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get forwardingTargetBusy => '통화 중 신호음';
 
   @override
+  String get forwardingTargetCallFlow => '콜 플로';
+
+  @override
   String get forwardingTargetExtension => '다른 내선';
 
   @override
   String get forwardingTargetExternal => '외부 번호';
 
   @override
+  String get forwardingTargetFax => '팩스함';
+
+  @override
   String forwardingTargetIncomplete(String status) {
     return '$status 규칙 하나에 내선이나 번호가 없습니다.';
   }
+
+  @override
+  String get forwardingTargetMenu => '메뉴';
 
   @override
   String get forwardingTargetMissing => '내선을 고르거나 번호를 입력하세요.';
@@ -3181,6 +3208,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get forwardingTargetNone => '보내지 않고 통화 종료';
+
+  @override
+  String get forwardingTargetQueue => '대기열';
+
+  @override
+  String get forwardingTargetRingGroup => '링 그룹';
+
+  @override
+  String get forwardingTargetUnknown => '볼 수 없는 대상';
 
   @override
   String get forwardingTargetVoicemail => '음성 사서함';
@@ -3194,16 +3230,31 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get forwardingWhenBreak => '휴식 시간 동안';
+
+  @override
   String get forwardingWhenBusy => '통화 중일 때';
 
   @override
   String get forwardingWhenBusyHint => '더 이상 전화를 받지 않거나 전화를 거절했을 때.';
 
   @override
+  String get forwardingWhenClosed => '영업시간 외';
+
+  @override
+  String get forwardingWhenHoliday => '공휴일에';
+
+  @override
   String get forwardingWhenNoAnswer => '아무도 받지 않을 때';
 
   @override
   String get forwardingWhenNoAnswerHint => '벨 시간이 지난 뒤, 또는 울리는 기기가 없으면 바로.';
+
+  @override
+  String get forwardingWhenOpen => '영업시간 중';
+
+  @override
+  String get forwardingWhenTimes => '요일과 시간 지정';
 
   @override
   String get forwardingWhenUnregistered => '온라인인 기기가 없을 때';
