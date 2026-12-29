@@ -3,6 +3,7 @@ package pbx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -30,8 +31,9 @@ func SignOutLines(ctx context.Context, dir string, c Controller) {
 		if err == nil {
 			var out string
 			out, err = c.Command(ctx, registrations)
-			if err == nil && !reloaded(out) && !strings.Contains(strings.ToLower(out), "no such module") {
-				err = errors.New("Asterisk did not reload its sign-ins")
+			// Another reload under way may have read the file before
+			if err == nil && !strings.Contains(out, "reloaded successfully") && !strings.Contains(out, "No such module") {
+				err = fmt.Errorf("Asterisk said %q", strings.TrimSpace(out))
 			}
 			if err == nil {
 				logging.Logf("pbx", "The lines are signed out at their providers until this standby server takes over")

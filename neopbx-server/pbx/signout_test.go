@@ -11,9 +11,10 @@ import (
 )
 
 type answersInTurn struct {
-	t       *testing.T
-	file    string
-	answers []error
+	t    *testing.T
+	file string
+	// answers are errors, or what Asterisk prints
+	answers []any
 	asked   int
 }
 
@@ -27,10 +28,10 @@ func (c *answersInTurn) Command(_ context.Context, command string) (string, erro
 		c.t.Errorf("the command %q", command)
 	}
 	c.asked++
-	if err := c.answers[c.asked-1]; err != nil {
+	if err, failed := c.answers[c.asked-1].(error); failed {
 		return "", err
 	}
-	return "Module 'res_pjsip_outbound_registration.so' reloaded successfully.\n", nil
+	return c.answers[c.asked-1].(string), nil
 }
 
 // A standby server signs its lines out as soon as Asterisk takes the command.
@@ -39,7 +40,8 @@ func TestAStandbySignsItsLinesOut(t *testing.T) {
 	signOutAgain = 10 * time.Millisecond
 	t.Cleanup(func() { signOutAgain = was })
 	dir := t.TempDir()
-	c := &answersInTurn{t: t, file: filepath.Join(dir, astconf.FilePJSIPTrunks), answers: []error{ErrNotRunning, errUnanswered, nil}}
+	c := &answersInTurn{t: t, file: filepath.Join(dir, astconf.FilePJSIPTrunks), answers: []any{ErrNotRunning, errUnanswered,
+		"A module reload request is already in progress; please be patient\n", "Module 'res_pjsip_outbound_registration.so' reloaded successfully.\n"}}
 	SignOutLines(t.Context(), dir, c)
 	if c.asked != 0 {
 		t.Error("a server without lines asks Asterisk")
@@ -48,7 +50,20 @@ func TestAStandbySignsItsLinesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	SignOutLines(t.Context(), dir, c)
-	if c.asked != 3 {
-		t.Errorf("Asterisk was asked %d times, want 3", c.asked)
+	if c.asked != 4 {
+		t.Errorf("Asterisk was asked %d times, want 4", c.asked)
+	}
+}
+
+// A reload that finds another one under way did not happen.
+func TestAReloadBesideAnotherOneDidNotHappen(t *testing.T) {
+	for out, want := range map[string]bool{
+		"A module reload request is already in progress; please be patient\n": false,
+		"Module 'res_pjsip.so' reloaded successfully.\n":                      true,
+		"": true,
+	} {
+		if got := reloaded(out); got != want {
+			t.Errorf("%q: %v, want %v", out, got, want)
+		}
 	}
 }
