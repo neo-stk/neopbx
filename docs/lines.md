@@ -309,8 +309,8 @@ a second registrar.
   second server's calls use the endpoint `trk-<id>-2` with the line's login, and count on the
   line's call limits. A busy or refused number goes to no other server.
 - A server that sends nothing back at all, not even `100 Trying`, loses the call after 4 seconds, 8 on a line
-  over TCP or TLS, when another server or line can take it now (`serverSilence`). One that answered anything
-  keeps the call for its ring time. With nothing left to try the call stays, until Asterisk gives the server up
+  over TCP or TLS, when another server or line can take it now (`serverSilence`). One that answered anything,
+  a question for the password (401, 407) too, keeps the call for its ring time. With nothing left to try the call stays, until Asterisk gives the server up
   after 32 seconds. When the server that was left answers after all, that call ends at once and the caller does
   not hear it. This holds for a call somebody dials and one that is transferred or forwarded to an outside
   number, not for mobiles that ring beside an extension's phones, people a conference room calls, or a fax.
