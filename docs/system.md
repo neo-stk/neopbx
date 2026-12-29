@@ -62,8 +62,9 @@ checked at once. `NEOPBX_TIMESYNC=off` ends the check. The result is
   answered) or `off`, the offset and the time server;
 - `clock` in `GET /api/health`, without changing its `status`;
 - `clock.wrong` and `clock.ok` in the event log, the first of them mailed;
-- the metrics `neopbx_clock_offset_milliseconds` (positive when this server is behind) and
-  `neopbx_clock_ok`, both NaN while no time server answered.
+- the metrics `neopbx_clock_offset_milliseconds` (positive when this server is behind), NaN while no
+  time server answered, and `neopbx_clock_ok`, NaN while the operating system does not say that its
+  clock is right either.
 
 ## System notifications
 

@@ -70,6 +70,10 @@ func (s Status) State() string {
 	return StateUnknown
 }
 
+// OffsetKnown is false when no time server answered: the operating system
+// says only that it keeps the clock right, not how far it is off.
+func (s Status) OffsetKnown() bool { return s.Stratum > 0 }
+
 // OffsetSeconds is how far the clock is off, in seconds with one decimal and
 // without a sign, for texts.
 func (s Status) OffsetSeconds() string {

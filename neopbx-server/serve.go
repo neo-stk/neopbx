@@ -325,7 +325,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 			Servers: c.NTPServers,
 			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond,
 			OnStatus: func(st timesync.Status) {
-				mc.Clock().Checked(st.State(), st.OffsetMS)
+				mc.Clock().Checked(st)
 				bus.Publish(events.Event{Type: eventlog.ClockChecked, Payload: st})
 			},
 		}
