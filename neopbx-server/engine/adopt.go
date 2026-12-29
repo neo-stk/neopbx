@@ -206,6 +206,8 @@ type adoptSnapshot struct {
 	paired bool
 	// cut: its line went after they had talked (afterLineCut).
 	cut bool
+	// untold: paired, for Asterisk did not tell the call's state.
+	untold bool
 }
 
 // adoptDial is where a ringing emergency call's dial is in its route: the
@@ -485,7 +487,9 @@ func (c *Call) keepForAdoption() {
 	dial, _ := c.app.(*OutboundDial)
 	if dial != nil && dial.emergency && state == adoptRinging {
 		s.Dial = dial.place(c)
-	} else if u := c.unsure; u != nil && state == adoptTalking {
+	} else if u := c.unsure; u != nil && !u.untold && state == adoptTalking {
+		// Of an untold one nobody knows that a hang-up is out: only this server,
+		// which sees the line go, goes on without it
 		s.Dial = u.where(c)
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
@@ -817,6 +821,7 @@ func (e *Engine) adopt(about ...*doubt) bool {
 		known, has := snapOf[call]
 		untold := !has && slices.ContainsFunc(ids, func(id asterisk.ChannelID) bool { return slices.Contains(unread, id) })
 		if ok && (!untold || e.waited(call) || slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return l.State == LegUp })) {
+			s.untold = untold
 			switch why := e.adoptCall(s, app); why {
 			case "":
 			case whyNoAnswer:
@@ -1910,15 +1915,14 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			}
 			return ""
 		}
-		ring := &adoptedRing{}
+		ring := &adoptedRing{untold: s.untold}
 		c.app = ring
 		if s.Dest != nil {
 			ring.extension = s.Dest.Extension.ID
 		}
 		c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "emergency", c.rec.Emergency)
 		if l := c.answeredLeg(legs[1:]); l != nil {
-			ring.winner = l
-			c.Connect(l)
+			ring.connect(c, l)
 		}
 		if !c.ended && c.app == ring && slices.ContainsFunc(legs[1:], func(l *Leg) bool { return l.unread }) {
 			c.After(recheckTimer, recheckEvery)
@@ -2384,6 +2388,21 @@ type adoptedRing struct {
 	extension string
 	winner    *Leg
 	noAnswer  bool
+	// untold is an emergency call whose state Asterisk did not tell: its lines, and
+	// whether a hang-up of the one it is on is out (#3334).
+	untold bool
+}
+
+// connect connects the caller to the line that answered. When nobody could tell
+// whether a hang-up of it is out, it counts as out from now on.
+func (a *adoptedRing) connect(c *Call, leg *Leg) {
+	a.winner = leg
+	if !a.untold {
+		c.Connect(leg)
+		return
+	}
+	leg.hangupLost, leg.hangupAt = true, c.e.now()
+	c.connectUnsure(&unsureLine{leg: leg, place: &adoptDial{EmergencyDial: true}, untold: true})
 }
 
 func (*adoptedRing) Name() string { return "adopted_ring" }
@@ -2401,8 +2420,7 @@ func (a *adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		return
 	}
 	if leg.State == LegUp && !leg.Gone && a.winner == nil {
-		a.winner = leg
-		c.Connect(leg)
+		a.connect(c, leg)
 		return
 	}
 	if !leg.Gone {
@@ -2419,6 +2437,14 @@ func (a *adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if !c.rec.Emergency {
 		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 		return
+	}
+	if a.untold {
+		// Its route is built anew: the caller may have lines left
+		if o := c.e.dialAgainAt(c, &adoptDial{EmergencyDial: true}, leg); o.leg != nil || len(o.d.Trunks) > 0 {
+			o.cut = leg
+			c.Enter(o)
+			return
+		}
 	}
 	cause := leg.Cause
 	if cause == 0 {

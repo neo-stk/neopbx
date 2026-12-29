@@ -1301,6 +1301,8 @@ calls:
 			ch, err := e.port.Channel(ctx, leg.Channel)
 			cancel()
 			switch {
+			case errors.Is(err, asterisk.ErrNotFound) && c.unsure != nil && c.unsure.leg == leg:
+				c.unsure.gone(c)
 			case errors.Is(err, asterisk.ErrNotFound):
 				cause := leg.Cause
 				if cause == 0 {
