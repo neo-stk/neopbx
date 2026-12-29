@@ -247,6 +247,45 @@ void main() {
     expect(find.text('Audio'), findsOneWidget);
   });
 
+  testWidgets('an emergency call that waits for the connection says so, how long, and only offers Hang up (#3219)', (
+    tester,
+  ) async {
+    const wait = EmergencyWait(number: '112', left: Duration(seconds: 14));
+    Future<void> show(CallViewState state) => pumpLook(
+      tester,
+      CallView(state: state, actions: _SpyActions()),
+      look: Look.light,
+      height: 780,
+    );
+    await show(
+      const CallViewState(
+        party: CallParty(name: '112', number: '112'),
+        phase: CallPhase.outgoing,
+        outgoing: true,
+        emergencyWait: wait,
+      ),
+    );
+    const advice = 'The emergency call has not gone out yet. Use another phone if you can.';
+    expect(find.text('112'), findsOneWidget);
+    expect(find.text('Waiting for the connection, 14\u00a0s\u00a0left'), findsOneWidget);
+    expect(tester.getSemantics(find.text(advice)), isSemantics(isLiveRegion: true));
+    expect(find.bySemanticsLabel('Hang up'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mute'), findsNothing);
+
+    // Beside a call that is up it is a line on that one's screen
+    await show(
+      const CallViewState(
+        id: 'fernhill|1',
+        party: CallParty(name: 'Greta Hansen', number: '203'),
+        phase: CallPhase.active,
+        emergencyWait: wait,
+      ),
+    );
+    expect(find.text('112: Waiting for the connection, 14\u00a0s\u00a0left'), findsOneWidget);
+    expect(find.text(advice), findsOneWidget);
+    expect(find.bySemanticsLabel('Mute'), findsOneWidget);
+  });
+
   testWidgets('an emergency call without the microphone says so and offers the one action that turns it on (P84)', (
     tester,
   ) async {

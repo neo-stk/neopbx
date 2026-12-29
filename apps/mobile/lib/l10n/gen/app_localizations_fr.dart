@@ -165,6 +165,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callEmergencyTitle => 'Appel d\'urgence';
 
   @override
+  String get callEmergencyUsePhone =>
+      'L\'appel d\'urgence n\'est pas encore parti. Utilisez un autre téléphone si vous le pouvez.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'En attente de la connexion, encore $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Répondu sur un autre appareil.';
 
   @override

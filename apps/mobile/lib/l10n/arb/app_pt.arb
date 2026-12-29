@@ -43,6 +43,8 @@
   "callEmergencyText": "Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.",
   "callEmergencyThroughPbx": "Este dispositivo não tem marcador telefónico, por isso a chamada de emergência passa pelo NeoPBX.",
   "callEmergencyTitle": "Chamada de emergência",
+  "callEmergencyUsePhone": "A chamada de emergência ainda não saiu. Usa outro telefone se puderes.",
+  "callEmergencyWaiting": "À espera da ligação à rede, faltam {seconds} s",
   "callEndAnsweredElsewhere": "Atendida noutro dispositivo.",
   "callEndBusy": "A linha estava ocupada.",
   "callEndDeclined": "A chamada foi recusada.",

@@ -163,6 +163,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callEmergencyTitle => 'Hätäpuhelu';
 
   @override
+  String get callEmergencyUsePhone => 'Hätäpuhelu ei ole vielä lähtenyt. Käytä toista puhelinta, jos voit.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Odotetaan yhteyttä, $seconds s jäljellä';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Vastattu toisella laitteella.';
 
   @override

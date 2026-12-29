@@ -987,6 +987,11 @@ void main() {
       ),
       'call': (const Size(416, 720), CallSamples.active, (c) => c.read(stripProvider.notifier).show(StripSection.call)),
       'call-folded': (const Size(76, 720), CallSamples.active, (c) => c.read(stripProvider.notifier).toggle()),
+      'emergency-waits-folded': (
+        const Size(76, 720),
+        CallSamples.emergencyWaits,
+        (c) => c.read(stripProvider.notifier).toggle(),
+      ),
       'two-calls': (
         const Size(416, 720),
         CallSamples.twoCalls,

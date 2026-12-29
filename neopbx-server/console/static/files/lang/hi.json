@@ -7686,6 +7686,8 @@
       "emergency_text": "आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।",
       "emergency_through_pbx": "इस डिवाइस में फ़ोन डायलर नहीं है, इसलिए आपातकालीन कॉल NeoPBX से जाती है।",
       "emergency_title": "आपातकालीन कॉल",
+      "emergency_use_phone": "आपातकालीन कॉल अभी नहीं गई है। हो सके तो दूसरा फ़ोन इस्तेमाल करें।",
+      "emergency_waiting": "कनेक्शन का इंतज़ार, {seconds} सेकंड बाकी",
       "find_colleague": "सहकर्मी खोजें",
       "hand_over": "सौंपें",
       "hand_over_to": "{name} को {target} को सौंपें",

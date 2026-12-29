@@ -90,6 +90,10 @@ enum SipStep {
 
   /// The server restarts and the SIP keeper holds the connection (4012).
   serverRestart,
+
+  /// The first answer to an INVITE of this client came: the server has the
+  /// call. The ms are those since the step before.
+  inviteAnswered,
 }
 
 /// Dialog identifiers needed for an RFC 3891 `Replaces` header.

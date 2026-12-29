@@ -7686,6 +7686,8 @@
       "emergency_text": "Nödnummer rings alltid via telefonens egen uppringare, aldrig via NeoPBX.",
       "emergency_through_pbx": "Den här enheten har ingen telefonapp, så nödsamtalet går via NeoPBX.",
       "emergency_title": "Nödsamtal",
+      "emergency_use_phone": "Nödsamtalet har inte gått ut än. Använd en annan telefon om du kan.",
+      "emergency_waiting": "Väntar på anslutningen, {seconds} s kvar",
       "find_colleague": "Hitta en kollega",
       "hand_over": "Lämna över",
       "hand_over_to": "Lämna över {name} till {target}",

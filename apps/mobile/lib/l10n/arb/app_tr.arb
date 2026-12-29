@@ -43,6 +43,8 @@
   "callEmergencyText": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",
   "callEmergencyThroughPbx": "Bu cihazda telefon uygulaması yok, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
   "callEmergencyTitle": "Acil arama",
+  "callEmergencyUsePhone": "Acil arama henüz gitmedi. Yapabiliyorsan başka bir telefon kullan.",
+  "callEmergencyWaiting": "Bağlantı bekleniyor, {seconds} sn kaldı",
   "callEndAnsweredElsewhere": "Başka bir cihazda yanıtlandı.",
   "callEndBusy": "Hat meşguldü.",
   "callEndDeclined": "Arama reddedildi.",

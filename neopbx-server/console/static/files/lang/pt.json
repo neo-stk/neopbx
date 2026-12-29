@@ -7686,6 +7686,8 @@
       "emergency_text": "Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.",
       "emergency_through_pbx": "Este dispositivo não tem marcador telefónico, por isso a chamada de emergência passa pelo NeoPBX.",
       "emergency_title": "Chamada de emergência",
+      "emergency_use_phone": "A chamada de emergência ainda não saiu. Usa outro telefone se puderes.",
+      "emergency_waiting": "À espera da ligação à rede, faltam {seconds} s",
       "find_colleague": "Procurar um colega",
       "hand_over": "Passar",
       "hand_over_to": "Passar {name} para {target}",

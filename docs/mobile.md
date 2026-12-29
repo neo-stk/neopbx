@@ -766,7 +766,13 @@ PushKit and Android self-managed `ConnectionService`).
   INVITE (`sip_call_id`). The call goes out before and never waits for it; without that answer it is an
   ordinary call, which Android ends when nobody answers for two minutes (#3167). An emergency call goes out on any signed-in phone system that is
   registered, the one on screen first, and waits up to 20 seconds for one to register; when none can, the
-  note says "The emergency call did not go out. Use another phone."
+  note says "The emergency call did not go out. Use another phone." During that wait the call screen shows
+  the number, "Waiting for the connection" with the seconds left, and that the call has not gone out yet
+  (#3219). Hang up there, in the car or on the watch ends the wait, and nothing goes out afterwards. During
+  another call the wait is a line on that call's screen, and Hang up is that call's. A call that went out
+  and that the server has not answered at all (`100 Trying`) after 5 seconds, as on a computer that has not
+  noticed that its network is gone, gets the note "The emergency call may not have gone out", until the
+  server answers.
   Once the dialer was offered the number the app places nothing more, also when the dialer says no:
   on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
   person moves the phone system's own call, so its target always goes to the phone system, an

@@ -43,6 +43,8 @@
   "callEmergencyText": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",
   "callEmergencyThroughPbx": "Perangkat ini tidak memiliki aplikasi telepon, jadi panggilan darurat melalui NeoPBX.",
   "callEmergencyTitle": "Panggilan darurat",
+  "callEmergencyUsePhone": "Panggilan darurat belum keluar. Gunakan telepon lain jika bisa.",
+  "callEmergencyWaiting": "Menunggu koneksi, sisa {seconds} dtk",
   "callEndAnsweredElsewhere": "Dijawab di perangkat lain.",
   "callEndBusy": "Saluran sedang sibuk.",
   "callEndDeclined": "Panggilan ditolak.",

@@ -43,6 +43,8 @@
   "callEmergencyText": "Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.",
   "callEmergencyThroughPbx": "На цьому пристрої немає застосунку для дзвінків, тому екстрений виклик іде через NeoPBX.",
   "callEmergencyTitle": "Екстрений виклик",
+  "callEmergencyUsePhone": "Екстрений виклик ще не пішов. Якщо можеш, скористайся іншим телефоном.",
+  "callEmergencyWaiting": "Очікування з'єднання, ще {seconds} с",
   "callEndAnsweredElsewhere": "Прийнято на іншому пристрої.",
   "callEndBusy": "Лінія була зайнята.",
   "callEndDeclined": "Дзвінок відхилено.",

@@ -132,6 +132,13 @@ abstract final class CallSamples {
     audioRoutes: _routes,
   );
 
+  static const emergencyWaits = CallViewState(
+    party: CallParty(name: '112', number: '112'),
+    phase: CallPhase.outgoing,
+    outgoing: true,
+    emergencyWait: EmergencyWait(number: '112', left: Duration(seconds: 14)),
+  );
+
   static const moved = CallViewState(
     party: _nordlicht,
     phase: CallPhase.moved,
@@ -154,6 +161,7 @@ abstract final class CallSamples {
     'joined': joined,
     'weak-connection': weak,
     'reconnecting': reconnecting,
+    'emergency-waits': emergencyWaits,
     'call-moved': moved,
   };
 }

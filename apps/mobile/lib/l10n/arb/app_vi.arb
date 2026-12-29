@@ -43,6 +43,8 @@
   "callEmergencyText": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",
   "callEmergencyThroughPbx": "Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
   "callEmergencyTitle": "Cuộc gọi khẩn cấp",
+  "callEmergencyUsePhone": "Cuộc gọi khẩn cấp chưa đi. Hãy dùng điện thoại khác nếu có thể.",
+  "callEmergencyWaiting": "Đang chờ kết nối, còn {seconds} giây",
   "callEndAnsweredElsewhere": "Đã nghe trên thiết bị khác.",
   "callEndBusy": "Đường dây bận.",
   "callEndDeclined": "Cuộc gọi bị từ chối.",

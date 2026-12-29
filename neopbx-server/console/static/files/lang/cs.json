@@ -7686,6 +7686,8 @@
       "emergency_text": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",
       "emergency_through_pbx": "Toto zařízení nemá vlastní vytáčení, proto tísňové volání jde přes NeoPBX.",
       "emergency_title": "Tísňové volání",
+      "emergency_use_phone": "Tísňové volání ještě neodešlo. Pokud můžeš, použij jiný telefon.",
+      "emergency_waiting": "Čeká se na připojení, zbývá {seconds} s",
       "find_colleague": "Najít kolegu",
       "hand_over": "Předat",
       "hand_over_to": "Předat {name} k {target}",

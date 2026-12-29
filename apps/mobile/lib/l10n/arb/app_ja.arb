@@ -43,6 +43,8 @@
   "callEmergencyText": "緊急通報番号は NeoPBX ではなく、端末の標準の電話アプリから発信します。",
   "callEmergencyThroughPbx": "この端末には電話アプリがないため、緊急通報は NeoPBX を通して発信されます。",
   "callEmergencyTitle": "緊急通報",
+  "callEmergencyUsePhone": "緊急通報はまだ発信されていません。できれば別の電話を使ってください。",
+  "callEmergencyWaiting": "接続を待っています、残り {seconds} 秒",
   "callEndAnsweredElsewhere": "別のデバイスで応答されました。",
   "callEndBusy": "話し中でした。",
   "callEndDeclined": "通話が拒否されました。",

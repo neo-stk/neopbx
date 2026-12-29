@@ -43,6 +43,8 @@
   "callEmergencyText": "Notrufe gehen immer über die Telefon-App deines Geräts, nie über NeoPBX.",
   "callEmergencyThroughPbx": "Dieses Gerät hat keine eigene Telefon-App, daher geht der Notruf über NeoPBX.",
   "callEmergencyTitle": "Notruf",
+  "callEmergencyUsePhone": "Der Notruf ist noch nicht abgesetzt. Nutze ein anderes Telefon, wenn du kannst.",
+  "callEmergencyWaiting": "Warten auf die Verbindung, noch {seconds} s",
   "callEndAnsweredElsewhere": "Auf einem anderen Gerät angenommen.",
   "callEndBusy": "Die Leitung war besetzt.",
   "callEndDeclined": "Der Anruf wurde abgelehnt.",

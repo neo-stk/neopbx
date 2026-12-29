@@ -160,6 +160,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEmergencyTitle => 'مكالمة طوارئ';
 
   @override
+  String get callEmergencyUsePhone => 'لم تخرج مكالمة الطوارئ بعد. استخدم هاتفًا آخر إن أمكنك.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'في انتظار الاتصال، بقي $seconds ث';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'تم الرد على جهاز آخر.';
 
   @override

@@ -7686,6 +7686,8 @@
       "emergency_text": "Nødnumre ringes alltid gjennom telefonens egen telefonapp, aldri gjennom NeoPBX.",
       "emergency_through_pbx": "Denne enheten har ingen ringeapp, så nødanropet går gjennom NeoPBX.",
       "emergency_title": "Nødanrop",
+      "emergency_use_phone": "Nødanropet har ikke gått ut ennå. Bruk en annen telefon hvis du kan.",
+      "emergency_waiting": "Venter på forbindelsen, {seconds} s igjen",
       "find_colleague": "Finn en kollega",
       "hand_over": "Overlever",
       "hand_over_to": "Overlever {name} til {target}",

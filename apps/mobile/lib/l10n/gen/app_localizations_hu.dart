@@ -164,6 +164,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callEmergencyTitle => 'Segélyhívás';
 
   @override
+  String get callEmergencyUsePhone => 'A segélyhívás még nem ment ki. Ha tudsz, használj másik telefont.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Várakozás a kapcsolatra, még $seconds mp';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Egy másik eszközön fogadták.';
 
   @override

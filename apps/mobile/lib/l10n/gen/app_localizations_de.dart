@@ -163,6 +163,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callEmergencyTitle => 'Notruf';
 
   @override
+  String get callEmergencyUsePhone => 'Der Notruf ist noch nicht abgesetzt. Nutze ein anderes Telefon, wenn du kannst.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Warten auf die Verbindung, noch $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Auf einem anderen Gerät angenommen.';
 
   @override

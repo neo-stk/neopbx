@@ -163,6 +163,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEmergencyTitle => 'Połączenie alarmowe';
 
   @override
+  String get callEmergencyUsePhone => 'Połączenie alarmowe jeszcze nie wyszło. Jeśli możesz, użyj innego telefonu.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Oczekiwanie na połączenie z siecią, jeszcze $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Odebrano na innym urządzeniu.';
 
   @override

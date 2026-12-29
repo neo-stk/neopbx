@@ -7686,6 +7686,8 @@
       "emergency_text": "Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.",
       "emergency_through_pbx": "Tässä laitteessa ei ole soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.",
       "emergency_title": "Hätäpuhelu",
+      "emergency_use_phone": "Hätäpuhelu ei ole vielä lähtenyt. Käytä toista puhelinta, jos voit.",
+      "emergency_waiting": "Odotetaan yhteyttä, {seconds} s jäljellä",
       "find_colleague": "Etsi kollega",
       "hand_over": "Yhdistä",
       "hand_over_to": "Yhdistä {name} ja {target}",

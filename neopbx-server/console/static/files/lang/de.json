@@ -7686,6 +7686,8 @@
       "emergency_text": "Notrufe gehen immer über die Telefon-App deines Geräts, nie über NeoPBX.",
       "emergency_through_pbx": "Dieses Gerät hat keine eigene Telefon-App, daher geht der Notruf über NeoPBX.",
       "emergency_title": "Notruf",
+      "emergency_use_phone": "Der Notruf ist noch nicht abgesetzt. Nutze ein anderes Telefon, wenn du kannst.",
+      "emergency_waiting": "Warten auf die Verbindung, noch {seconds} s",
       "find_colleague": "Kollegen suchen",
       "hand_over": "Übergeben",
       "hand_over_to": "{name} an {target} übergeben",

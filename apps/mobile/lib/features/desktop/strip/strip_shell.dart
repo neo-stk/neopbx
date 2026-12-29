@@ -730,6 +730,7 @@ class _LiveCall extends StatelessWidget {
     final c = context.neo;
     final ringing = call.phase == CallPhase.incoming;
     final word = switch (call.phase) {
+      _ when call.waitsForConnection => l10n.callEmergencyWaiting('${call.emergencyWait!.left.inSeconds}'),
       CallPhase.incoming => l10n.callStateRingingOut,
       CallPhase.outgoing => l10n.callStateDialing,
       CallPhase.held => l10n.callSystemOnHold,
@@ -756,6 +757,7 @@ class _LiveCall extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     word,
+                    textAlign: TextAlign.center,
                     style: NeoText.caption.copyWith(color: c.ink, fontWeight: FontWeight.w600),
                   ),
                   // The session ended during the call: the whole sentence is

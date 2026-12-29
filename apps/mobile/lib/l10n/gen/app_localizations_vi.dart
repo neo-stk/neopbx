@@ -161,6 +161,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callEmergencyTitle => 'Cuộc gọi khẩn cấp';
 
   @override
+  String get callEmergencyUsePhone => 'Cuộc gọi khẩn cấp chưa đi. Hãy dùng điện thoại khác nếu có thể.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Đang chờ kết nối, còn $seconds giây';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Đã nghe trên thiết bị khác.';
 
   @override

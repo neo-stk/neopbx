@@ -397,6 +397,18 @@ abstract class AppLocalizations {
   /// **'Emergency call'**
   String get callEmergencyTitle;
 
+  /// Product key mobile.call.emergency_use_phone
+  ///
+  /// In en, this message translates to:
+  /// **'The emergency call has not gone out yet. Use another phone if you can.'**
+  String get callEmergencyUsePhone;
+
+  /// Product key mobile.call.emergency_waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the connection, {seconds} s left'**
+  String callEmergencyWaiting(String seconds);
+
   /// Product key softphone.end.answered_elsewhere
   ///
   /// In en, this message translates to:

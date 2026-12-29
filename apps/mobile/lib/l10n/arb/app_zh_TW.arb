@@ -43,6 +43,8 @@
   "callEmergencyText": "緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。",
   "callEmergencyThroughPbx": "這部裝置沒有撥號程式，因此緊急電話會透過 NeoPBX 撥出。",
   "callEmergencyTitle": "緊急通話",
+  "callEmergencyUsePhone": "緊急通話尚未撥出。如有可能，請使用另一支電話。",
+  "callEmergencyWaiting": "正在等待連線，剩餘 {seconds} 秒",
   "callEndAnsweredElsewhere": "已在其他裝置上接聽。",
   "callEndBusy": "線路忙碌。",
   "callEndDeclined": "通話遭到拒絕。",

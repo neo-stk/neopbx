@@ -162,6 +162,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callEmergencyTitle => 'Acil arama';
 
   @override
+  String get callEmergencyUsePhone => 'Acil arama henüz gitmedi. Yapabiliyorsan başka bir telefon kullan.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Bağlantı bekleniyor, $seconds sn kaldı';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Başka bir cihazda yanıtlandı.';
 
   @override

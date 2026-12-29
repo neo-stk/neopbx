@@ -7686,6 +7686,8 @@
       "emergency_text": "Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.",
       "emergency_through_pbx": "Acest dispozitiv nu are aplicație de apelare, așa că apelul de urgență trece prin NeoPBX.",
       "emergency_title": "Apel de urgență",
+      "emergency_use_phone": "Apelul de urgență nu a plecat încă. Folosește alt telefon dacă poți.",
+      "emergency_waiting": "Se așteaptă conexiunea, încă {seconds} s",
       "find_colleague": "Caută un coleg",
       "hand_over": "Predă",
       "hand_over_to": "Predă pe {name} către {target}",

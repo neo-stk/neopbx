@@ -43,6 +43,8 @@
   "callEmergencyText": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",
   "callEmergencyThroughPbx": "Toto zařízení nemá vlastní vytáčení, proto tísňové volání jde přes NeoPBX.",
   "callEmergencyTitle": "Tísňové volání",
+  "callEmergencyUsePhone": "Tísňové volání ještě neodešlo. Pokud můžeš, použij jiný telefon.",
+  "callEmergencyWaiting": "Čeká se na připojení, zbývá {seconds} s",
   "callEndAnsweredElsewhere": "Přijato na jiném zařízení.",
   "callEndBusy": "Linka byla obsazená.",
   "callEndDeclined": "Hovor byl odmítnut.",

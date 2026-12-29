@@ -43,6 +43,8 @@
   "callEmergencyText": "Nødnumre ringes alltid gjennom telefonens egen telefonapp, aldri gjennom NeoPBX.",
   "callEmergencyThroughPbx": "Denne enheten har ingen ringeapp, så nødanropet går gjennom NeoPBX.",
   "callEmergencyTitle": "Nødanrop",
+  "callEmergencyUsePhone": "Nødanropet har ikke gått ut ennå. Bruk en annen telefon hvis du kan.",
+  "callEmergencyWaiting": "Venter på forbindelsen, {seconds} s igjen",
   "callEndAnsweredElsewhere": "Besvart på en annen enhet.",
   "callEndBusy": "Linjen var opptatt.",
   "callEndDeclined": "Samtalen ble avvist.",

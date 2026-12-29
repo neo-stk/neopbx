@@ -163,6 +163,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callEmergencyTitle => 'Noodoproep';
 
   @override
+  String get callEmergencyUsePhone => 'De noodoproep is nog niet uitgegaan. Gebruik een andere telefoon als dat kan.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Wachten op de verbinding, nog $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Op een ander apparaat aangenomen.';
 
   @override
