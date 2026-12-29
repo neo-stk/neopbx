@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 )
 
 // favicon is the NeoPBX favicon, the file of web-ui/static/img/brand
@@ -20,10 +22,38 @@ var favicon []byte
 const pictureCSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
 // brandingCSS answers /css/branding.css: the palettes in effect as the
-// variables tokens.css reads. Its ETag is the appearance's revision, so a
-// browser asks again on every page and gets 304 until an admin changes
-// the appearance.
+// variables tokens.css reads (plus active theme package tokens, fonts, and
+// sanitized custom CSS). Unauthenticated requests always receive the
+// server-wide theme; signed-in accounts may receive a department override.
+// ?safe=1 returns the built-in NeoPBX palette without custom theme CSS.
 func (h *handlers) brandingCSS(w http.ResponseWriter, r *http.Request) {
+	if h.themes != nil {
+		h.themes.RefreshIfChanged(r.Context())
+		safe := r.URL.Query().Get("safe") == "1"
+		deptID := int64(0)
+		if !safe {
+			if p := authn.From(r); p != nil {
+				deptID = h.themes.PrimaryDepartmentID(r.Context(), p.Account.ID)
+			}
+		}
+		res := h.themes.ResolveFor(deptID, safe)
+		etag := `"` + res.Active.Revision + `"`
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		if h.themes.HasDepartmentOverrides() || deptID > 0 {
+			w.Header().Set("Cache-Control", "private, no-cache")
+			httpx.AddVary(w.Header(), "Cookie")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		w.Header().Set("ETag", etag)
+		w.Header().Set("X-Branding-Revision", res.Active.Revision)
+		if match(r, etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		_, _ = w.Write([]byte(res.CSS))
+		return
+	}
 	st := h.brand.State()
 	etag := `"` + st.Revision + `"`
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")

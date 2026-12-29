@@ -56,6 +56,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/supervision"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/sysadmin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/system"
+	themeroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/themes"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/tokens"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/users"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/voicemail"
@@ -67,6 +68,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neodeskapp/neopbx/neopbx-server/themes"
 	"github.com/neodeskapp/neopbx/neopbx-server/webpush"
 )
 
@@ -82,6 +84,13 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 		return nil
 	}
 	brand := newBranding(d)
+	themeSvc := themes.New(d.Store, brand)
+	if err := themeSvc.SeedBuiltins(context.Background(), a.Now()); err != nil {
+		logging.Logf("themes", "WARN: seed built-in themes: %v", err)
+	}
+	if err := themeSvc.Load(context.Background()); err != nil {
+		logging.Logf("themes", "ERROR: read theme packages: %v", err)
+	}
 	if d.Pictures == nil && d.Store != nil {
 		d.Pictures = pictures.New(d.Store, a.Now)
 	}
@@ -90,8 +99,9 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	}
 	signin.Register(d, a)
 	certificates.Register(d, a)
-	shell.Register(d, a, brand)
+	shell.RegisterWithThemes(d, a, brand, themeSvc)
 	settings.Register(d, a, brand)
+	themeroutes.Register(d, a, brand, themeSvc)
 	users.Register(d, a)
 	people.Register(d)
 	departments.Register(d, a)

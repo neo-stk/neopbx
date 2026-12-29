@@ -22,7 +22,10 @@ var publicRoutes = map[string]bool{
 	"GET /branding/favicon.svg":                  true,
 	"GET /branding/logo":                         true,
 	"GET /branding/logo-dark":                    true,
-	"GET /api/console/strings/{lang}":            true,
+	// Active theme payload and validated theme assets (sign-in gets server-wide only)
+	"GET /api/theme/active":               true,
+	"GET /themes/{id}/assets/{path...}":   true,
+	"GET /api/console/strings/{lang}":     true,
 	"PUT /api/console/language":                  true,
 	"GET /api/auth/state":                        true,
 	"POST /api/setup":                            true,

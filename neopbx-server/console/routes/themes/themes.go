@@ -1,0 +1,1088 @@
+// Package themes holds the HTTP routes for theme packages, department theme
+// overrides, signed directory feeds, trusted publisher Ed25519 keys, and the
+// package signature policy.
+package themes
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	themestore "github.com/neodeskapp/neopbx/neopbx-server/themes"
+)
+
+const (
+	// PermissionManage allows installing, activating, exporting, and removing
+	// server-wide theme packages, directories, trusted keys, and policy.
+	PermissionManage = "theme.manage"
+	// PermissionDepartment allows choosing a department's post-sign-in theme.
+	PermissionDepartment = "theme.department"
+
+	assetCSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+)
+
+type handlers struct {
+	d     *kit.Deps
+	a     *authn.Service
+	brand *branding.Service
+	svc   *themestore.Service
+}
+
+// Register adds all theme package, department theme, and extension trust routes.
+func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *themestore.Service) {
+	h := &handlers{d: d, a: a, brand: brand, svc: svc}
+	manage := d.RequirePermission(PermissionManage)
+	deptPerm := d.RequirePermission(PermissionDepartment)
+	step := a.StepUpForSessions
+
+	// Public or optional-auth active theme contract and validated theme assets.
+	d.Router.Get("/api/theme/active", h.activeTheme)
+	d.Router.Get("/themes/{id}/assets/{path...}", h.asset)
+
+	// Installed theme packages.
+	d.Router.Get("/api/themes", h.listThemes, d.RequireAuth)
+	d.Router.Get("/api/themes/{id}", h.getTheme, d.RequireAuth)
+	d.Router.Post("/api/themes/upload", h.uploadTheme, manage, step, kit.Upload(extkit.MaxArchiveBytes+64<<10))
+	d.Router.Post("/api/themes/install-url", h.installURL, manage, step)
+	d.Router.Post("/api/themes/install-directory", h.installDirectory, manage, step)
+	d.Router.Post("/api/themes/{id}/activate", h.activateTheme, manage, step)
+	d.Router.Post("/api/themes/reset", h.resetTheme, manage, step)
+	d.Router.Get("/api/themes/{id}/export", h.exportTheme, manage)
+	d.Router.Delete("/api/themes/{id}", h.deleteTheme, manage, step)
+
+	// Per-department theme overrides (applied strictly after sign-in).
+	d.Router.Get("/api/departments/{id}/theme", h.getDepartmentTheme, deptPerm)
+	d.Router.Put("/api/departments/{id}/theme", h.setDepartmentTheme, deptPerm, step)
+	d.Router.Delete("/api/departments/{id}/theme", h.clearDepartmentTheme, deptPerm, step)
+
+	// Shared package trust policy, directory feeds, and Ed25519 publisher keys.
+	d.Router.Get("/api/extensions/policy", h.getPolicy, manage)
+	d.Router.Patch("/api/extensions/policy", h.savePolicy, manage, step)
+	d.Router.Get("/api/extensions/directories", h.listDirectories, manage)
+	d.Router.Post("/api/extensions/directories", h.addDirectory, manage, step)
+	d.Router.Delete("/api/extensions/directories/{id}", h.deleteDirectory, manage, step)
+	d.Router.Get("/api/extensions/directories/{id}/catalog", h.directoryCatalog, manage)
+	d.Router.Get("/api/extensions/keys", h.listKeys, manage)
+	d.Router.Post("/api/extensions/keys", h.addKey, manage, step)
+	d.Router.Delete("/api/extensions/keys/{id}", h.deleteKey, manage, step)
+}
+
+func (h *handlers) now() time.Time {
+	if h.a != nil {
+		return h.a.Now()
+	}
+	return time.Now()
+}
+
+func (h *handlers) reload(ctx context.Context) {
+	if err := h.svc.Load(ctx); err != nil {
+		logging.Logf("themes", "ERROR: reload themes: %v", err)
+	}
+	if h.brand != nil {
+		if err := h.brand.Load(ctx); err != nil {
+			logging.Logf("branding", "ERROR: reload branding: %v", err)
+		}
+	}
+}
+
+func actorAccountID(r *http.Request) *int64 {
+	if p := authn.From(r); p != nil {
+		id := p.Account.ID
+		return &id
+	}
+	return nil
+}
+
+func canListThemes(g *access.Grants) bool {
+	if g == nil {
+		return false
+	}
+	if g.HasSystem(PermissionManage) || g.Has(PermissionDepartment) {
+		return true
+	}
+	for d := range g.Memberships() {
+		if g.HasIn(PermissionDepartment, d) {
+			return true
+		}
+	}
+	return false
+}
+
+// themeSummary is the API view of an installed theme package.
+type themeSummary struct {
+	ID                     string          `json:"id"`
+	PackageID              string          `json:"package_id"`
+	Name                   string          `json:"name"`
+	Version                string          `json:"version"`
+	Description            string          `json:"description"`
+	Author                 string          `json:"author"`
+	License                string          `json:"license"`
+	Signed                 bool            `json:"signed"`
+	Verified               bool            `json:"verified"`
+	SignerKeyID            string          `json:"signer_key_id"`
+	SourceKind             string          `json:"source_kind"`
+	Active                 bool            `json:"active"`
+	DepartmentConfigurable bool            `json:"department_configurable"`
+	HasCustomCSS           bool            `json:"has_custom_css"`
+	Revision               string          `json:"revision"`
+	LightSwatches          []string        `json:"light_swatches"`
+	DarkSwatches           []string        `json:"dark_swatches"`
+	Manifest               *extkit.Manifest `json:"manifest,omitempty"`
+	CreatedAt              httpx.Time      `json:"created_at"`
+	UpdatedAt              httpx.Time      `json:"updated_at"`
+}
+
+func (h *handlers) summaryOf(rec themestore.Record, includeManifest bool) themeSummary {
+	verified := false
+	if rec.Signed && rec.SignerKeyID != "" {
+		for _, k := range h.svc.TrustedKeys() {
+			if k.KeyID == rec.SignerKeyID {
+				verified = true
+				break
+			}
+		}
+	}
+	var lightSwatches, darkSwatches []string
+	if rec.Manifest.Theme != nil {
+		lp := rec.Manifest.Theme.Tokens.Light.Palette
+		dp := rec.Manifest.Theme.Tokens.Dark.Palette
+		lightSwatches = []string{lp["bgPrimary"], lp["bgSecondary"], lp["accentBlue"], lp["textPrimary"]}
+		darkSwatches = []string{dp["bgPrimary"], dp["bgSecondary"], dp["accentBlue"], dp["textPrimary"]}
+	}
+	s := themeSummary{
+		ID:                     routeutil.IDText(rec.ID),
+		PackageID:              rec.PackageID,
+		Name:                   rec.Name,
+		Version:                rec.Version,
+		Description:            rec.Description,
+		Author:                 rec.Author,
+		License:                rec.License,
+		Signed:                 rec.Signed,
+		Verified:               verified,
+		SignerKeyID:            rec.SignerKeyID,
+		SourceKind:             rec.SourceKind,
+		Active:                 h.svc.ActivePackageID() == rec.ID,
+		DepartmentConfigurable: rec.Manifest.DepartmentConfigurable,
+		HasCustomCSS:           rec.CustomCSS != "",
+		Revision:               rec.Revision,
+		LightSwatches:          lightSwatches,
+		DarkSwatches:           darkSwatches,
+		CreatedAt:              rec.CreatedAt,
+		UpdatedAt:              rec.UpdatedAt,
+	}
+	if includeManifest {
+		m := rec.Manifest
+		s.Manifest = &m
+	}
+	return s
+}
+
+func (h *handlers) activeTheme(w http.ResponseWriter, r *http.Request) {
+	h.svc.RefreshIfChanged(r.Context())
+	safe := r.URL.Query().Get("safe") == "1"
+	deptID := int64(0)
+	if !safe {
+		if p := authn.From(r); p != nil {
+			deptID = h.svc.PrimaryDepartmentID(r.Context(), p.Account.ID)
+		}
+	}
+	res := h.svc.ResolveFor(deptID, safe)
+	if h.svc.HasDepartmentOverrides() || deptID > 0 {
+		w.Header().Set("Cache-Control", "private, no-cache")
+		httpx.AddVary(w.Header(), "Cookie")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	kit.OK(w, r, res.Active)
+}
+
+func (h *handlers) asset(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ParseID(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	rel, err := extkit.CleanRelativePath(r.PathValue("path"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	a, found, err := themestore.GetAsset(r.Context(), h.d.Store, id, rel)
+	if err != nil || !found {
+		http.NotFound(w, r)
+		return
+	}
+	etag := `"` + a.SHA256[:16] + `"`
+	w.Header().Set("Content-Type", a.ContentType)
+	w.Header().Set("ETag", etag)
+	if a.Kind != "font" {
+		w.Header().Set("Content-Security-Policy", assetCSP)
+	}
+	if v := r.URL.Query().Get("v"); v != "" && strings.HasPrefix(a.SHA256, v) && len(v) >= 12 {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	if matchETag(r, etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	_, _ = w.Write(a.Data)
+}
+
+func matchETag(r *http.Request, etag string) bool {
+	for _, v := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+		if v = strings.TrimSpace(v); v == etag || v == "W/"+etag || v == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *handlers) listThemes(w http.ResponseWriter, r *http.Request) {
+	if !canListThemes(authn.Grants(r)) {
+		routeutil.Forbidden(w, r, PermissionDepartment)
+		return
+	}
+	list, err := themestore.List(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "list themes", err)
+		return
+	}
+	out := make([]themeSummary, 0, len(list))
+	for _, rec := range list {
+		out = append(out, h.summaryOf(rec, false))
+	}
+	kit.OK(w, r, map[string]any{"items": out, "total": len(out)})
+}
+
+func (h *handlers) getTheme(w http.ResponseWriter, r *http.Request) {
+	if !canListThemes(authn.Grants(r)) {
+		routeutil.Forbidden(w, r, PermissionDepartment)
+		return
+	}
+	id, ok := routeutil.ID(w, r, "id", "api_errors.theme_not_found", "theme_not_found")
+	if !ok {
+		return
+	}
+	rec, found, err := themestore.Get(r.Context(), h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "get theme", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	kit.OK(w, r, h.summaryOf(rec, true))
+}
+
+func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, requireVerified bool, extraKeys []extkit.TrustedKey) {
+	keys := append(h.svc.TrustedKeys(), extraKeys...)
+	vr, err := extkit.VerifyBundleRaw(raw, keys)
+	if err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_package_invalid")
+		return
+	}
+	policy := h.svc.Policy()
+	if requireVerified {
+		if !vr.Verified {
+			reason := vr.Reason
+			if reason == "" {
+				reason = "unsigned"
+			}
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, fmt.Sprintf("Package signature verification failed (%s).", reason), "theme_signature_invalid")
+			return
+		}
+	} else if !vr.Verified {
+		if policy.RequireSignedPackages {
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, "Signed packages are required by server policy.", "theme_signature_required")
+			return
+		}
+		if vr.Signed {
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, fmt.Sprintf("Package signature could not be verified (%s).", vr.Reason), "theme_signature_invalid")
+			return
+		}
+		if !allowUnsigned {
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, "This package is unsigned. Confirm installation to continue.", "theme_unsigned_confirm_required")
+			return
+		}
+	}
+	b, err := extkit.OpenZip(raw)
+	if err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_package_invalid")
+		return
+	}
+	if b.Manifest.Kind != extkit.KindTheme {
+		kit.FailCode(w, r, http.StatusBadRequest, "Package is not a theme package.", "theme_package_wrong_kind")
+		return
+	}
+	if !b.Manifest.SupportsProduct(extkit.ProductNeoPBX) {
+		kit.FailCode(w, r, http.StatusBadRequest, "Package does not target NeoPBX.", "theme_package_incompatible")
+		return
+	}
+	ctx := r.Context()
+	var saved themestore.Record
+	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		saved, err = themestore.SaveBundle(ctx, tx, b, sourceKind, sourceURL, vr, actorAccountID(r), h.now())
+		if err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "theme.installed",
+			TargetType: "theme",
+			TargetID:   routeutil.IDText(saved.ID),
+			Details: map[string]any{
+				"package_id":    saved.PackageID,
+				"version":       saved.Version,
+				"source_kind":   sourceKind,
+				"signed":        vr.Signed,
+				"verified":      vr.Verified,
+				"signer_key_id": vr.KeyID,
+			},
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "install theme", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, h.summaryOf(saved, true))
+}
+
+func (h *handlers) uploadTheme(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(extkit.MaxArchiveBytes + 32<<10); err != nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.upload_invalid", "upload_invalid")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.upload_missing_file", "upload_missing_file")
+		return
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, extkit.MaxArchiveBytes+1))
+	if err != nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.upload_invalid", "upload_invalid")
+		return
+	}
+	if len(raw) > extkit.MaxArchiveBytes {
+		routeutil.Fail(w, r, http.StatusRequestEntityTooLarge, "api_errors.upload_too_large", "body_too_large")
+		return
+	}
+	allowUnsigned := r.FormValue("allow_unsigned") == "true" || r.FormValue("allow_unsigned") == "1"
+	h.installArchive(w, r, raw, themestore.SourceUpload, "", allowUnsigned, false, nil)
+}
+
+func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		URL           string `json:"url"`
+		AllowUnsigned bool   `json:"allow_unsigned"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	raw, err := extkit.FetchPackage(r.Context(), in.URL, extkit.FetchOptions{})
+	if err != nil {
+		if errors.Is(err, ssrfguard.ErrBlocked) || errors.Is(err, ssrfguard.ErrURL) {
+			kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_url_blocked")
+			return
+		}
+		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "theme_fetch_failed")
+		return
+	}
+	h.installArchive(w, r, raw, themestore.SourceURL, strings.TrimSpace(in.URL), in.AllowUnsigned, false, nil)
+}
+
+func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		DirectoryID string `json:"directory_id"`
+		PackageID   string `json:"package_id"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	dirID, ok := routeutil.ParseID(in.DirectoryID)
+	if !ok {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.directory_not_found", "directory_not_found")
+		return
+	}
+	dir, found, err := themestore.GetDirectory(r.Context(), h.d.Store, dirID)
+	if err != nil {
+		routeutil.Internal(w, r, "get directory", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.directory_not_found", "directory_not_found")
+		return
+	}
+	if !dir.Enabled {
+		kit.FailCode(w, r, http.StatusConflict, "This directory feed is disabled.", "directory_disabled")
+		return
+	}
+	pub, err := extkit.ParsePublicKey(dir.PublicKey)
+	if err != nil {
+		routeutil.Internal(w, r, "directory key", err)
+		return
+	}
+	dirKeys := []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}
+	idx, _, err := extkit.FetchDirectory(r.Context(), dir.URL, dirKeys, extkit.FetchOptions{})
+	if err != nil {
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, err.Error(), h.now())
+		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "directory_fetch_failed")
+		return
+	}
+	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", h.now())
+	var entry *extkit.DirectoryEntry
+	for i := range idx.Packages {
+		if idx.Packages[i].ID == in.PackageID && idx.Packages[i].Kind == extkit.KindTheme {
+			entry = &idx.Packages[i]
+			break
+		}
+	}
+	if entry == nil {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	raw, err := extkit.FetchPackage(r.Context(), entry.DownloadURL, extkit.FetchOptions{})
+	if err != nil {
+		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "theme_fetch_failed")
+		return
+	}
+	if err := extkit.CheckArchiveSHA256(raw, entry.SHA256); err != nil {
+		kit.FailCode(w, r, http.StatusUnprocessableEntity, err.Error(), "theme_digest_mismatch")
+		return
+	}
+	h.installArchive(w, r, raw, themestore.SourceDirectory, entry.DownloadURL, false, true, dirKeys)
+}
+
+func (h *handlers) activateTheme(w http.ResponseWriter, r *http.Request) {
+	rawID := r.PathValue("id")
+	ctx := r.Context()
+	if rawID == "default" {
+		h.resetTheme(w, r)
+		return
+	}
+	id, ok := routeutil.ID(w, r, "id", "api_errors.theme_not_found", "theme_not_found")
+	if !ok {
+		return
+	}
+	rec, found, err := themestore.Get(ctx, h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "activate theme", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.WriteActivePackageID(ctx, tx, rec.ID, h.now()); err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "theme.activated",
+			TargetType: "theme",
+			TargetID:   routeutil.IDText(rec.ID),
+			Details:    map[string]any{"package_id": rec.PackageID, "version": rec.Version},
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "activate theme", err)
+		return
+	}
+	h.reload(ctx)
+	res := h.svc.ResolveFor(0, false)
+	kit.OK(w, r, res.Active)
+}
+
+func (h *handlers) resetTheme(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.ResetAll(ctx, tx, false, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "theme.reset",
+			TargetType: "settings",
+			TargetID:   "appearance",
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "reset theme", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, h.svc.ResolveFor(0, false).Active)
+}
+
+func (h *handlers) exportTheme(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.theme_not_found", "theme_not_found")
+	if !ok {
+		return
+	}
+	rec, raw, err := themestore.ExportZip(r.Context(), h.d.Store, id)
+	if errors.Is(err, themestore.ErrNotFound) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "export theme", err)
+		return
+	}
+	filename := rec.PackageID + "-" + rec.Version + ".neopkg"
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw)
+}
+
+func (h *handlers) deleteTheme(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.theme_not_found", "theme_not_found")
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	rec, found, err := themestore.Get(ctx, h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "delete theme", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		activeID, err := themestore.ReadActivePackageID(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if activeID == rec.ID {
+			if err := themestore.WriteActivePackageID(ctx, tx, 0, h.now()); err != nil {
+				return err
+			}
+		}
+		if err := themestore.Delete(ctx, tx, rec.ID); err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "theme.deleted",
+			TargetType: "theme",
+			TargetID:   routeutil.IDText(rec.ID),
+			Details:    map[string]any{"package_id": rec.PackageID, "version": rec.Version},
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "delete theme", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, nil)
+}
+
+type departmentThemeView struct {
+	DepartmentID   string  `json:"department_id"`
+	ThemePackageID *string `json:"theme_package_id"`
+	ThemeMode      string  `json:"theme_mode"`
+	AccentLight    string  `json:"accent_light"`
+	AccentDark     string  `json:"accent_dark"`
+}
+
+func (h *handlers) departmentCheck(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.department_not_found", "department_not_found")
+	if !ok {
+		return 0, false
+	}
+	g := authn.Grants(r)
+	if !g.HasIn(PermissionDepartment, id) {
+		routeutil.Forbidden(w, r, PermissionDepartment)
+		return 0, false
+	}
+	if _, found, err := access.GetDepartment(r.Context(), h.d.Store, id); err != nil {
+		routeutil.Internal(w, r, "department", err)
+		return 0, false
+	} else if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.department_not_found", "department_not_found")
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *handlers) getDepartmentTheme(w http.ResponseWriter, r *http.Request) {
+	deptID, ok := h.departmentCheck(w, r)
+	if !ok {
+		return
+	}
+	ov, found, err := themestore.GetDepartmentOverride(r.Context(), h.d.Store, deptID)
+	if err != nil {
+		routeutil.Internal(w, r, "get department theme", err)
+		return
+	}
+	out := departmentThemeView{DepartmentID: routeutil.IDText(deptID)}
+	if found {
+		if ov.ThemePackageID > 0 {
+			tid := routeutil.IDText(ov.ThemePackageID)
+			out.ThemePackageID = &tid
+		}
+		out.ThemeMode = ov.ThemeMode
+		out.AccentLight = ov.AccentLight
+		out.AccentDark = ov.AccentDark
+	}
+	kit.OK(w, r, out)
+}
+
+func (h *handlers) setDepartmentTheme(w http.ResponseWriter, r *http.Request) {
+	deptID, ok := h.departmentCheck(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		ThemePackageID *string `json:"theme_package_id"`
+		ThemeMode      string  `json:"theme_mode"`
+		AccentLight    string  `json:"accent_light"`
+		AccentDark     string  `json:"accent_dark"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	var pkgID int64
+	if in.ThemePackageID != nil && *in.ThemePackageID != "" {
+		parsed, ok := routeutil.ParseID(*in.ThemePackageID)
+		if !ok {
+			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+			return
+		}
+		rec, found, err := themestore.Get(r.Context(), h.d.Store, parsed)
+		if err != nil {
+			routeutil.Internal(w, r, "department theme", err)
+			return
+		}
+		if !found {
+			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+			return
+		}
+		if !rec.Manifest.DepartmentConfigurable {
+			kit.FailCode(w, r, http.StatusForbidden, "This theme cannot be assigned per department.", "theme_not_department_configurable")
+			return
+		}
+		pkgID = rec.ID
+	}
+	mode := strings.TrimSpace(in.ThemeMode)
+	if mode != "" && !branding.ValidThemeMode(mode) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.theme_mode_invalid", "theme_mode_invalid")
+		return
+	}
+	al := strings.ToLower(strings.TrimSpace(in.AccentLight))
+	ad := strings.ToLower(strings.TrimSpace(in.AccentDark))
+	if (al != "" && !branding.IsHexColor(al)) || (ad != "" && !branding.IsHexColor(ad)) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.color_invalid", "color_invalid")
+		return
+	}
+	if al != "" || ad != "" {
+		base := h.brand.Base()
+		if pkgID > 0 {
+			if rec, found, err := themestore.Get(r.Context(), h.d.Store, pkgID); err == nil && found && rec.Manifest.Theme != nil {
+				base = rec.Manifest.Theme.Palettes()
+			}
+		} else if activeID := h.svc.ActivePackageID(); activeID > 0 {
+			if rec, found, err := themestore.Get(r.Context(), h.d.Store, activeID); err == nil && found && rec.Manifest.Theme != nil {
+				base = rec.Manifest.Theme.Palettes()
+			}
+		}
+		cand := branding.Palettes{Light: base.Light.WithAccent(al, false), Dark: base.Dark.WithAccent(ad, true)}
+		if probs := branding.CheckBoth(cand); len(probs) > 0 {
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, probs[0].String(), "contrast_too_low")
+			return
+		}
+	}
+	ov := themestore.DepartmentOverride{
+		DepartmentID:   deptID,
+		ThemePackageID: pkgID,
+		ThemeMode:      mode,
+		AccentLight:    al,
+		AccentDark:     ad,
+		UpdatedBy:      actorAccountID(r),
+	}
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.SaveDepartmentOverride(ctx, tx, ov, h.now()); err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:       "department.theme_changed",
+			TargetType:   "department",
+			TargetID:     routeutil.IDText(deptID),
+			DepartmentID: deptID,
+			Details:      map[string]any{"theme_package_id": pkgID, "theme_mode": mode, "accent_light": al, "accent_dark": ad},
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "save department theme", err)
+		return
+	}
+	h.reload(ctx)
+	h.getDepartmentTheme(w, r)
+}
+
+func (h *handlers) clearDepartmentTheme(w http.ResponseWriter, r *http.Request) {
+	deptID, ok := h.departmentCheck(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.DeleteDepartmentOverride(ctx, tx, deptID); err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:       "department.theme_cleared",
+			TargetType:   "department",
+			TargetID:     routeutil.IDText(deptID),
+			DepartmentID: deptID,
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "clear department theme", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, nil)
+}
+
+func (h *handlers) getPolicy(w http.ResponseWriter, r *http.Request) {
+	p, err := themestore.ReadPolicy(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "read policy", err)
+		return
+	}
+	kit.OK(w, r, p)
+}
+
+func (h *handlers) savePolicy(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		RequireSignedPackages *bool `json:"require_signed_packages"`
+	}
+	if !kit.Bind(w, r, &in) || in.RequireSignedPackages == nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
+		return
+	}
+	p := themestore.Policy{RequireSignedPackages: *in.RequireSignedPackages}
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.WritePolicy(ctx, tx, p, h.now()); err != nil {
+			return err
+		}
+		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "extensions.policy_changed",
+			TargetType: "settings",
+			TargetID:   "extensions",
+			Details:    map[string]any{"require_signed_packages": p.RequireSignedPackages},
+		})
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "save policy", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, p)
+}
+
+type directoryView struct {
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	URL          string      `json:"url"`
+	KeyID        string      `json:"key_id"`
+	PublicKey    string      `json:"public_key"`
+	Enabled      bool        `json:"enabled"`
+	LastSyncedAt *httpx.Time `json:"last_synced_at"`
+	LastError    string      `json:"last_error"`
+	CreatedAt    httpx.Time  `json:"created_at"`
+	UpdatedAt    httpx.Time  `json:"updated_at"`
+}
+
+func directoryViewOf(d themestore.DirectoryRecord) directoryView {
+	return directoryView{
+		ID: routeutil.IDText(d.ID), Name: d.Name, URL: d.URL, KeyID: d.KeyID, PublicKey: d.PublicKey,
+		Enabled: d.Enabled, LastSyncedAt: d.LastSyncedAt, LastError: d.LastError, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+	}
+}
+
+func (h *handlers) listDirectories(w http.ResponseWriter, r *http.Request) {
+	list, err := themestore.ListDirectories(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "list directories", err)
+		return
+	}
+	out := make([]directoryView, 0, len(list))
+	for _, d := range list {
+		out = append(out, directoryViewOf(d))
+	}
+	kit.OK(w, r, map[string]any{"items": out, "total": len(out)})
+}
+
+func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name      string `json:"name"`
+		URL       string `json:"url"`
+		KeyID     string `json:"key_id"`
+		PublicKey string `json:"public_key"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	rawURL := strings.TrimSpace(in.URL)
+	keyID := strings.TrimSpace(in.KeyID)
+	pubKey := strings.TrimSpace(in.PublicKey)
+	if !plainText(name, 1, 80) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
+		return
+	}
+	if !extkit.ValidKeyID(keyID) {
+		kit.FailCode(w, r, http.StatusBadRequest, "Invalid key ID format.", "key_id_invalid")
+		return
+	}
+	if _, err := ssrfguard.CheckURL(rawURL, false); err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "directory_url_invalid")
+		return
+	}
+	if _, err := extkit.ParsePublicKey(pubKey); err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "key_invalid")
+		return
+	}
+	ctx := r.Context()
+	errConflict := errors.New("directory_exists")
+	var rec themestore.DirectoryRecord
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		var existingID int64
+		qerr := tx.QueryRow(ctx, `SELECT id FROM extension_directories WHERE lower(url) = lower(?)`, rawURL).Scan(&existingID)
+		if qerr == nil {
+			return errConflict
+		}
+		var err error
+		rec, err = themestore.AddDirectory(ctx, tx, name, rawURL, keyID, pubKey, h.now())
+		if err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "extensions.directory_added",
+			TargetType: "extension_directory",
+			TargetID:   routeutil.IDText(rec.ID),
+			Details:    map[string]any{"name": name, "url": rawURL, "key_id": keyID},
+		})
+	})
+	if errors.Is(err, errConflict) {
+		kit.FailCode(w, r, http.StatusConflict, "A directory feed with this URL already exists.", "directory_exists")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "add directory", err)
+		return
+	}
+	kit.Created(w, r, directoryViewOf(rec))
+}
+
+func (h *handlers) deleteDirectory(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.directory_not_found", "directory_not_found")
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.DeleteDirectory(ctx, tx, id); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "extensions.directory_deleted",
+			TargetType: "extension_directory",
+			TargetID:   routeutil.IDText(id),
+		})
+	})
+	if errors.Is(err, themestore.ErrDirectoryNotFound) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.directory_not_found", "directory_not_found")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "delete directory", err)
+		return
+	}
+	kit.OK(w, r, nil)
+}
+
+func (h *handlers) directoryCatalog(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.directory_not_found", "directory_not_found")
+	if !ok {
+		return
+	}
+	dir, found, err := themestore.GetDirectory(r.Context(), h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "get directory", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.directory_not_found", "directory_not_found")
+		return
+	}
+	if !dir.Enabled {
+		kit.FailCode(w, r, http.StatusConflict, "This directory feed is disabled.", "directory_disabled")
+		return
+	}
+	pub, err := extkit.ParsePublicKey(dir.PublicKey)
+	if err != nil {
+		routeutil.Internal(w, r, "directory key", err)
+		return
+	}
+	idx, vr, err := extkit.FetchDirectory(r.Context(), dir.URL, []extkit.TrustedKey{{KeyID: dir.KeyID, Name: dir.Name, PublicKey: pub}}, extkit.FetchOptions{})
+	if err != nil {
+		_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, err.Error(), h.now())
+		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "directory_fetch_failed")
+		return
+	}
+	_ = themestore.UpdateDirectorySync(r.Context(), h.d.Store, dir.ID, "", h.now())
+	kit.OK(w, r, map[string]any{"index": idx, "signature": vr})
+}
+
+type keyView struct {
+	ID        string     `json:"id"`
+	KeyID     string     `json:"key_id"`
+	Name      string     `json:"name"`
+	PublicKey string     `json:"public_key"`
+	CreatedAt httpx.Time `json:"created_at"`
+}
+
+func (h *handlers) listKeys(w http.ResponseWriter, r *http.Request) {
+	list, err := themestore.ListTrustedKeys(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "list keys", err)
+		return
+	}
+	out := make([]keyView, 0, len(list))
+	for _, k := range list {
+		out = append(out, keyView{ID: routeutil.IDText(k.ID), KeyID: k.KeyID, Name: k.Name, PublicKey: k.PublicKey, CreatedAt: k.CreatedAt})
+	}
+	kit.OK(w, r, map[string]any{"items": out, "total": len(out)})
+}
+
+func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		KeyID     string `json:"key_id"`
+		Name      string `json:"name"`
+		PublicKey string `json:"public_key"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	keyID := strings.TrimSpace(in.KeyID)
+	name := strings.TrimSpace(in.Name)
+	pubKey := strings.TrimSpace(in.PublicKey)
+	if !plainText(name, 1, 80) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
+		return
+	}
+	if !extkit.ValidKeyID(keyID) {
+		kit.FailCode(w, r, http.StatusBadRequest, "Invalid key ID format.", "key_id_invalid")
+		return
+	}
+	if _, err := extkit.ParsePublicKey(pubKey); err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "key_invalid")
+		return
+	}
+	ctx := r.Context()
+	errConflict := errors.New("key_exists")
+	var rec themestore.TrustedKeyRecord
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		var existingID int64
+		if qerr := tx.QueryRow(ctx, `SELECT id FROM extension_trusted_keys WHERE key_id = ?`, keyID).Scan(&existingID); qerr == nil {
+			return errConflict
+		}
+		var err error
+		rec, err = themestore.AddTrustedKey(ctx, tx, keyID, name, pubKey, actorAccountID(r), h.now())
+		if err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "extensions.key_added",
+			TargetType: "extension_key",
+			TargetID:   routeutil.IDText(rec.ID),
+			Details:    map[string]any{"key_id": keyID, "name": name},
+		})
+	})
+	if errors.Is(err, errConflict) {
+		kit.FailCode(w, r, http.StatusConflict, "A trusted key with this key ID already exists.", "key_exists")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "add key", err)
+		return
+	}
+	h.reload(ctx)
+	kit.Created(w, r, keyView{ID: routeutil.IDText(rec.ID), KeyID: rec.KeyID, Name: rec.Name, PublicKey: rec.PublicKey, CreatedAt: rec.CreatedAt})
+}
+
+func (h *handlers) deleteKey(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.key_not_found", "key_not_found")
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := themestore.DeleteTrustedKey(ctx, tx, id); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "extensions.key_deleted",
+			TargetType: "extension_key",
+			TargetID:   routeutil.IDText(id),
+		})
+	})
+	if errors.Is(err, themestore.ErrKeyNotFound) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.key_not_found", "key_not_found")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "delete key", err)
+		return
+	}
+	h.reload(ctx)
+	kit.OK(w, r, nil)
+}
+
+func plainText(s string, minLen, maxLen int) bool {
+	n := len([]rune(s))
+	return n >= minLen && n <= maxLen && !strings.ContainsFunc(s, unicode.IsControl)
+}

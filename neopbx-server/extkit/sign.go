@@ -25,6 +25,9 @@ const SignatureAlgorithm = "ed25519"
 
 var reKeyID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 
+// ValidKeyID reports whether id is a valid publisher or directory key ID.
+func ValidKeyID(id string) bool { return reKeyID.MatchString(id) }
+
 // Signature is a detached Ed25519 signature over a package's canonical hashes.
 type Signature struct {
 	Algorithm      string `json:"algorithm"`

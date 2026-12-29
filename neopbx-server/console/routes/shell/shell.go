@@ -28,6 +28,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/themes"
 )
 
 // bootHead is web-ui/boot/console-boot.js; a test keeps the two the same.
@@ -61,15 +62,21 @@ func publicPaths(base string) []string {
 }
 
 type handlers struct {
-	d     *kit.Deps
-	a     *authn.Service
-	brand *branding.Service
+	d      *kit.Deps
+	a      *authn.Service
+	brand  *branding.Service
+	themes *themes.Service
 }
 
 // Register adds the group's routes and the console's events socket. brand
 // is the console's appearance.
 func Register(d *kit.Deps, a *authn.Service, brand *branding.Service) {
-	h := &handlers{d: d, a: a, brand: brand}
+	RegisterWithThemes(d, a, brand, nil)
+}
+
+// RegisterWithThemes adds the group's routes with theme package resolution.
+func RegisterWithThemes(d *kit.Deps, a *authn.Service, brand *branding.Service, themeSvc *themes.Service) {
+	h := &handlers{d: d, a: a, brand: brand, themes: themeSvc}
 	d.Router.Get("/console-boot.js", h.boot)
 	d.Router.Get("/css/branding.css", h.brandingCSS)
 	d.Router.Get("/branding/favicon.svg", h.favicon)
@@ -141,15 +148,43 @@ type bootObject struct {
 func (h *handlers) boot(w http.ResponseWriter, r *http.Request) {
 	lang := kit.Lang(r)
 	st := h.brand.State()
+	pal := st.Palettes
+	rev := st.Revision
+	appName := st.Settings.ShownAppName()
+	logoURL := st.FileURL(branding.KindLogo)
+	logoDarkURL := st.FileURL(branding.KindLogoDark)
+	themeMode := h.themeMode(r, st.Settings)
+	if h.themes != nil {
+		h.themes.RefreshIfChanged(r.Context())
+		safe := r.URL.Query().Get("safe_theme") == "1"
+		deptID := int64(0)
+		if !safe {
+			if p := authn.From(r); p != nil {
+				deptID = h.themes.PrimaryDepartmentID(r.Context(), p.Account.ID)
+			}
+		}
+		res := h.themes.ResolveFor(deptID, safe)
+		pal = res.Active.Palettes
+		rev = res.Active.Revision
+		appName = res.Active.AppName
+		logoURL = res.Active.Assets.LogoURL
+		logoDarkURL = res.Active.Assets.LogoDarkURL
+		if p := authn.From(r); p == nil || !branding.ValidThemeMode(p.Account.Theme) {
+			themeMode = res.Active.ThemeMode
+		}
+		if h.themes.HasDepartmentOverrides() || deptID > 0 {
+			httpx.AddVary(w.Header(), "Cookie")
+		}
+	}
 	gen, err := serversettings.Read(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "boot object", err)
 		return
 	}
 	obj := bootObject{
-		Lang: lang, Dir: dir(lang), ThemeMode: h.themeMode(r, st.Settings), Palettes: st.Palettes, BrandingRevision: st.Revision,
-		AppName: st.Settings.ShownAppName(), ServerName: gen.ServerName, LogoURL: st.FileURL(branding.KindLogo),
-		LogoDarkURL: st.FileURL(branding.KindLogoDark), SignedIn: authn.CookieSession(r), StringsURL: h.stringsURL(lang),
+		Lang: lang, Dir: dir(lang), ThemeMode: themeMode, Palettes: pal, BrandingRevision: rev,
+		AppName: appName, ServerName: gen.ServerName, LogoURL: logoURL,
+		LogoDarkURL: logoDarkURL, SignedIn: authn.CookieSession(r), StringsURL: h.stringsURL(lang),
 		PublicPaths: publicPaths(h.uiBase()),
 	}
 	body, err := json.Marshal(obj)
@@ -334,16 +369,31 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	st := h.brand.State()
+	brandInfo := brandingInfo{
+		AppName: st.Settings.ShownAppName(), AppDescription: st.Settings.AppDescription, ThemeMode: st.Settings.ShownThemeMode(),
+		LogoURL: st.FileURL(branding.KindLogo), LogoDarkURL: st.FileURL(branding.KindLogoDark), FooterText: st.Settings.FooterText,
+		Revision: st.Revision,
+	}
+	pal := st.Palettes
+	if h.themes != nil {
+		h.themes.RefreshIfChanged(ctx)
+		deptID := h.themes.PrimaryDepartmentID(ctx, p.Account.ID)
+		res := h.themes.ResolveFor(deptID, false)
+		pal = res.Active.Palettes
+		brandInfo.AppName = res.Active.AppName
+		brandInfo.AppDescription = res.Active.AppDescription
+		brandInfo.ThemeMode = res.Active.ThemeMode
+		brandInfo.LogoURL = res.Active.Assets.LogoURL
+		brandInfo.LogoDarkURL = res.Active.Assets.LogoDarkURL
+		brandInfo.FooterText = res.Active.FooterText
+		brandInfo.Revision = res.Active.Revision
+	}
 	out := bootstrap{
 		User: user, Permissions: p.Grants.Permissions(), IsOwner: !p.Grants.Restricted && p.Grants.Owner,
 		Nav: h.builtPages(nav), Access: policy,
-		Lang: langInfo{Code: lang, Dir: dir(lang), StringsURL: h.stringsURL(lang), Available: available},
-		Branding: brandingInfo{
-			AppName: st.Settings.ShownAppName(), AppDescription: st.Settings.AppDescription, ThemeMode: st.Settings.ShownThemeMode(),
-			LogoURL: st.FileURL(branding.KindLogo), LogoDarkURL: st.FileURL(branding.KindLogoDark), FooterText: st.Settings.FooterText,
-			Revision: st.Revision,
-		},
-		Palettes:      st.Palettes,
+		Lang:          langInfo{Code: lang, Dir: dir(lang), StringsURL: h.stringsURL(lang), Available: available},
+		Branding:      brandInfo,
+		Palettes:      pal,
 		SessionPolicy: sessionPolicy{IdleTimeoutMS: idle, WarnBeforeMS: 60_000, MaxAgeMS: maxAge},
 		CSRFToken:     kit.CSRFToken(r), AppVersion: h.d.Version, ServerTimeZone: serverzone.Name(),
 		ServerName: gen.ServerName, DefaultFormats: gen.DefaultFormats, DefaultClock: gen.DefaultClock, FormatsLocales: FormatsLocales,

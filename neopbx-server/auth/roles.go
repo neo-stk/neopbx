@@ -41,7 +41,7 @@ type Role struct {
 var adminOnly = []string{
 	"account.create", "account.edit", "account.delete", "account.sessions",
 	"role.assign", "department.edit", "department.members",
-	"call.listen", "recording.delete", "audit.view", "fax.edit", "door.edit",
+	"call.listen", "recording.delete", "audit.view", "fax.edit", "door.edit", "theme.department",
 }
 
 var all = func() []string {
@@ -65,7 +65,7 @@ var Roles = []Role{
 		Ceiling:  all},
 	{Key: RoleManager, Rank: 40, Ceiling: departmentPermissions(), Defaults: []string{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",
-		"department.view", "department.edit", "department.members", "role.view", "role.assign",
+		"department.view", "department.edit", "department.members", "theme.department", "role.view", "role.assign",
 		"extension.view", "extension.edit", "extension.delete", "device.view", "device.edit",
 		"presence.view", "status.edit", "forwarding.edit", "officehours.view", "officehours.edit", "officehours.override",
 		"ringgroup.view", "ringgroup.edit", "queue.view", "queue.edit", "queue.agents",
@@ -79,7 +79,7 @@ var Roles = []Role{
 	}},
 	{Key: RoleGroupAdmin, Rank: 30, Ceiling: departmentPermissions(), Defaults: []string{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",
-		"department.view", "department.edit", "department.members", "role.view", "role.assign",
+		"department.view", "department.edit", "department.members", "theme.department", "role.view", "role.assign",
 		"extension.view", "extension.edit", "extension.delete", "device.view", "device.edit",
 		"presence.view", "status.edit", "officehours.view", "officehours.edit", "officehours.override",
 		"ringgroup.view", "ringgroup.edit", "queue.view", "queue.edit",
