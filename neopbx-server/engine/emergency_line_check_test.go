@@ -1005,7 +1005,11 @@ func TestALineRefusedAfterTheChecksHasTheirTimeOnly(t *testing.T) {
 				return
 			}
 			waitAnswered(t, h, "trk-2")
-			h.clk.Advance(lineCheckFor)
+			// In the loop, which would else act in the middle of the jump now and then: a
+			// quarter of a second after the checks began the line has another one
+			if err := h.eng.Exec(t.Context(), func() { h.clk.Advance(lineCheckFor) }); err != nil {
+				t.Fatal(err)
+			}
 			h.handled()
 			wantDials(t, h, "1 2 3 2")
 			tell <- false

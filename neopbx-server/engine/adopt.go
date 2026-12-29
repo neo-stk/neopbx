@@ -253,6 +253,13 @@ type adoptDial struct {
 	Pass  int        `json:"pass,omitempty"`
 	// Location says that the ringing hop carries the caller's location (#2696).
 	Location bool `json:"location,omitempty"`
+	// TimeLeft is for how many seconds more the call goes from line to line
+	// (OutboundDial.overdue), in steps of timeLeftEvery, and not until when: the next server
+	// may have another clock. An older server ignores it, and a snapshot from before has
+	// none: that time is new then.
+	TimeLeft *int `json:"time_left,omitempty"`
+	// Addressed are the hops that had their try by address.
+	Addressed []adoptHop `json:"addressed,omitempty"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second

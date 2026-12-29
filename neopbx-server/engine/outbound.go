@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -109,8 +110,10 @@ type OutboundDial struct {
 	// alive is the ringing leg whose own provider answers checks since aliveAt.
 	alive   *Leg
 	aliveAt time.Time
-	// until is when an emergency call dials nobody any more but as a last resort (overdue).
+	// until is when an emergency call dials nobody any more but as a last resort (overdue),
+	// and over says that it does so by now.
 	until time.Time
+	over  bool
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -384,6 +387,7 @@ func (c *Call) lineCut(leg *Leg, ev asterisk.Event) bool {
 // had hung it up at once.
 func (o *OutboundDial) beginAgain(c *Call, leg *Leg) {
 	c.RingCaller()
+	o.until, o.over, o.addressed = time.Time{}, false, nil // somebody had answered: the time is new
 	o.winner = nil
 	o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l.Gone })
 	switch {
@@ -876,10 +880,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 			// Nothing else is left
 			i := o.lastResort()
 			choice = o.resting[i]
-			if o.addressed == nil {
-				o.addressed = map[string]bool{}
-			}
-			if o.addressed[hopEndpoint(choice)] = true; c.e.addressOf(choice) == "" {
+			if o.wasAddressed(choice); c.e.addressOf(choice) == "" {
 				continue
 			}
 			o.resting = slices.Delete(o.resting, i, i+1)
@@ -1099,7 +1100,10 @@ func (o *OutboundDial) staysForNext(c *Call) bool {
 	c.Logger().Warn("no line took an emergency call while the server stops; it tries them again, and so does the next server", "number", c.e.loggable(o.d.Number))
 	again := newEmergencyDial(o.d, Extension{ID: o.forExtension}, Device{ID: o.forDevice})
 	again.d.Trunks = route
-	again.asks, again.doubtful, again.holdUntil, again.stays = o.asks, o.doubtful, o.holdUntil, o.stays+1
+	again.asks, again.doubtful, again.holdUntil, again.stays, again.until = o.asks, o.doubtful, o.holdUntil, o.stays+1, o.until
+	if o.over {
+		again.addressed = o.addressed
+	}
 	c.After(checkedTimer, leavingAgain[min(o.stays, len(leavingAgain)-1)])
 	*o = *again
 	c.dirty = true
@@ -1827,7 +1831,9 @@ func (o *OutboundDial) endRing(c *Call) {
 // route can take when every hop is left in each of them: a round is one hop shorter than the
 // one before, and the last hop rings for the outbound ring time. The short first round comes
 // on top. With many hops it is mostRings. After it the line that rings keeps its ring time, and
-// the hops that rest have their one try by address, for a ring time each.
+// each hop that said nothing and was not dialled by its address yet has that one try, for a
+// ring time. The snapshot has how much of the time is left (timeLeft), so a server that takes the
+// call over goes on with it.
 func (o *OutboundDial) overdue(c *Call) bool {
 	if !o.emergency {
 		return false
@@ -1835,16 +1841,54 @@ func (o *OutboundDial) overdue(c *Call) bool {
 	now := c.e.now()
 	if o.until.IsZero() {
 		o.until = now.Add(o.mostTime(c))
+		c.After(timeLeftTimer, timeLeftEvery)
 	}
 	if now.Before(o.until) {
 		return false
 	}
-	if left := len(o.d.Trunks) - o.next + len(o.again) + len(o.left) + len(o.refused); left > 0 {
-		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", left)
+	if !o.over {
+		o.over = true
+		left := slices.Concat(o.d.Trunks[min(o.next, len(o.d.Trunks)):], o.again, o.left)
+		for _, h := range o.refused {
+			left = append(left, h.TrunkChoice)
+		}
+		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", len(left))
+		for _, ch := range left {
+			// One that said nothing has its try by address, also when it answered a check
+			// just now. One that rang had the call already
+			if ch.Skipped == "" && !ch.rang {
+				o.rest(c, ch)
+			}
+		}
 	}
 	o.d.Trunks = o.d.Trunks[:min(o.next, len(o.d.Trunks))]
 	o.again, o.left, o.refused, o.sooner, o.looked, o.choice.waited = nil, nil, nil, nil, true, false
 	return true
+}
+
+// timeLeftEvery is how often the snapshot says anew how much time the call has, also while a
+// line rings and nothing else changes: servers that stop soon after their start do not give
+// the call the same time again and again.
+const timeLeftEvery = 10 * time.Second
+
+const timeLeftTimer = "time left"
+
+// timeLeft is that time in seconds for the snapshot, nil when it has not begun.
+func (o *OutboundDial) timeLeft(c *Call) *int {
+	if !o.emergency || o.until.IsZero() {
+		return nil
+	}
+	steps := (max(0, o.until.Sub(c.e.now())) + timeLeftEvery - 1) / timeLeftEvery
+	left := int(steps * timeLeftEvery / time.Second)
+	return &left
+}
+
+// wasAddressed notes that a hop had its try by address.
+func (o *OutboundDial) wasAddressed(ch TrunkChoice) {
+	if o.addressed == nil {
+		o.addressed = map[string]bool{}
+	}
+	o.addressed[hopEndpoint(ch)] = true
 }
 
 // mostTime is how long the dial of an emergency call goes on from now on at most (overdue).
@@ -2000,8 +2044,11 @@ func (o *OutboundDial) hopLeft(c *Call, a *leaving) {
 // emergency dial writes one, and says so; a help line's number stays out
 // of Asterisk, as everywhere (the caller's channel gives it back).
 func (o *OutboundDial) place(c *Call) *adoptDial {
-	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
+	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends, TimeLeft: o.timeLeft(c),
 		Location: o.leg != nil && o.choice.Location != "", Extension: o.forExtension, Device: o.forDevice}
+	for _, name := range slices.Sorted(maps.Keys(o.addressed)) {
+		p.Addressed = append(p.Addressed, adoptHop{Line: trunkOfEndpoint(name), Second: endpointOnSecond(name)})
+	}
 	if !c.helpLine {
 		p.Number = o.d.Number
 	}
@@ -2271,6 +2318,11 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 		o.recheck(c)
 	case restTimer:
 		o.checkResting(c)
+	case timeLeftTimer:
+		c.keepForAdoption()
+		if c.e.now().Before(o.until) {
+			c.After(timeLeftTimer, timeLeftEvery)
+		}
 	case hearTimer:
 		o.hearLine(c)
 	case checkedTimer:
