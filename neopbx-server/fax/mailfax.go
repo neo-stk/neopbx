@@ -1377,16 +1377,24 @@ func (s *Service) insertTaken(ctx context.Context, q store.Querier, t taken, rep
 }
 
 // refuse records a refused mail and, for a proven sender, answers once an
-// hour at most, and always for a mail that waited. Refusals of unproven or
-// automatic mails go only into the server's log: they are what anyone can
-// send, and answering them would mail strangers.
+// hour at most, and always for a mail that waited: when no answer can go to
+// that one, it records nothing and says errNoMailReply. Other refusals of
+// unproven or automatic mails go only into the server's log: they are what
+// anyone can send, and answering them would mail strangers.
 func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 	if t.why != "" {
 		logging.Logf("fax", "mail to fax: mail from %q refused: %s (%s)", t.sender, t.outcome, t.why)
 	} else if !t.answer {
 		logging.Logf("fax", "mail to fax: mail from %q refused: %s", t.sender, t.outcome)
 	}
+	// Without a row in fax_mail_messages the mail is tried again once an
+	// admin marks it unread
+	unanswered := fmt.Errorf("%w (%s)", errNoMailReply, t.outcome)
 	if !t.answer {
+		if t.waited {
+			// Its sender was proven when it came
+			return unanswered
+		}
 		return s.o.DB.InTx(ctx, func(tx *store.Tx) error { return s.insertTaken(ctx, tx, t, false) })
 	}
 	var recent int
@@ -1395,9 +1403,6 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 		return err
 	}
 	reply := (recent == 0 || t.waited) && s.ready(ctx)
-	// Without a row in fax_mail_messages the mail is tried again once an
-	// admin marks it unread
-	unanswered := fmt.Errorf("%w (%s)", errNoMailReply, t.outcome)
 	if t.waited && !reply {
 		return unanswered
 	}

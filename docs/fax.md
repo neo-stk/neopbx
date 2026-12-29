@@ -1366,7 +1366,9 @@ one reading waits for a converter once, new mails come before those that wait, a
 only when a converter may be free for it. Waiting mails count towards `max_per_hour`, one that
 arrived twice once: its copies wait with it and end as it does. Since when a mail waits is kept in
 `fax_mail_waits`, so its hour goes on over a restart. When no answer can go out, because the server
-can't send mail, a mail that waited and is refused, for whatever reason, is set aside as below.
+can't send mail or the sender is no longer proven, a mail that waited and is refused, for whatever
+reason, is set aside as below. Mark it unread once that is put right: it is then taken like a new
+mail, and one that is refused again without having waited is deleted, with or without an answer.
 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is
