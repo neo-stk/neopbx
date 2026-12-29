@@ -978,7 +978,7 @@ func (r *roomRecorder) letInUnrecorded(l *engine.LiveRoom, x *roomEntrant) {
 func (r *roomRecorder) Moving(l *engine.LiveRoom, _ *engine.Call, done func(ok bool)) {
 	var again *roomPending
 	if sp := r.span; sp != nil {
-		again = &roomPending{reason: sp.reason, by: sp.by}
+		again = &roomPending{reason: sp.reason, by: sp.by, account: sp.account}
 	} else if p := r.pending; p != nil {
 		again = &roomPending{reason: p.reason, by: p.by, account: p.account}
 	}

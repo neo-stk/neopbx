@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"strings"
@@ -114,7 +115,7 @@ func (w *roomWorld) control(action string) error {
 	w.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return w.svc.ControlRoom(ctx, w.eng, "1", action, "1", 0)
+	return w.svc.ControlRoom(ctx, w.eng, "1", action, "1", 7)
 }
 
 // said counts how often a prompt played into the room or to a person.
@@ -763,6 +764,10 @@ func TestAMoveToAPhoneNumberStopsTheRoomsRecordingFirst(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			w := newRoomWorldWith(t, withLine(t), roomRule(mode, AnnounceNotice))
 			line := w.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			if _, err := w.db.Exec(t.Context(), `INSERT INTO accounts (id, username, email, created_at, updated_at) VALUES (7, 'mod', 'mod@example.com', ?, ?)`,
+				store.TimeValue(start), store.TimeValue(start)); err != nil {
+				t.Fatal(err)
+			}
 			w.a.Dial("800")
 			w.b.Dial("800")
 			w.advance(time.Second)
@@ -807,6 +812,12 @@ func TestAMoveToAPhoneNumberStopsTheRoomsRecordingFirst(t *testing.T) {
 			w.wantRecorded(true, "after the notice")
 			if n := w.said("recording.notice"); n != before+1 {
 				t.Errorf("the notice played %d times more, want once", n-before)
+			}
+			if mode == ModeOnDemand {
+				var account sql.NullInt64
+				if err := w.db.QueryRow(t.Context(), `SELECT started_by_account_id FROM recordings ORDER BY started_at DESC, id DESC LIMIT 1`).Scan(&account); err != nil || account.Int64 != 7 {
+					t.Errorf("after the move it was started by %v, %v", account, err)
+				}
 			}
 		})
 	}
