@@ -37,9 +37,10 @@ p() { if [ $win = 1 ]; then cygpath -m "$1"; else echo "$1"; fi; }
 
 fetch() { # name repo tag commit
 	local dir=$src/$1
-	if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" != "$4" ]; then
+	if [ -z "${SIPCORE_SRC:-}" ] && [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" != "$4" ]; then
 		# versions.env names another commit than the last build here had:
-		# nothing built from the old one stays
+		# nothing built from the old one stays. Clones in a SIPCORE_SRC of
+		# the caller's are never deleted.
 		rm -rf "$dir" "$out/build" "$prefix"
 		mkdir -p "$prefix"
 	fi
