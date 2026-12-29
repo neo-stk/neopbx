@@ -55,7 +55,9 @@ spec:
                 - FSETID
                 - SETUID
                 - SETGID
-                {{- if or .Values.console.https (lt (int .Values.console.port) 1024) }}
+                {{- $phones := int .Values.provisioning.port }}
+                {{- $phonesHTTP := int .Values.provisioning.httpPort }}
+                {{- if or .Values.console.https (lt (int .Values.console.port) 1024) (and (gt $phones 0) (lt $phones 1024)) (and (gt $phonesHTTP 0) (lt $phonesHTTP 1024)) }}
                 - NET_BIND_SERVICE
                 {{- end }}
           env:
