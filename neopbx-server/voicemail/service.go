@@ -18,6 +18,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -139,13 +140,15 @@ type Service struct {
 	recordings   Recordings
 	lamps        Lamps
 	linkChanged  func()
-	dests        *engine.Destinations
-	mailer       Mailer
-	transcriber  Transcriber
-	push         func(box, message int64, at time.Time)
-	audit        func(ctx context.Context, q store.Querier, action string, box Box, details map[string]any) error
-	pushed       map[int64][2]int
-	takes        map[int64]*take // by account
+	// directory makes calling's directory read the tables again (Follow).
+	directory   func()
+	dests       *engine.Destinations
+	mailer      Mailer
+	transcriber Transcriber
+	push        func(box, message int64, at time.Time)
+	audit       func(ctx context.Context, q store.Querier, action string, box Box, details map[string]any) error
+	pushed      map[int64][2]int
+	takes       map[int64]*take // by account
 	// recordingNow are the names of what people record by phone on this
 	// server until it is fetched; sweepAt is when Asterisk's folder is
 	// looked through for others, connected that a connection just came.
@@ -245,6 +248,17 @@ func (s *Service) Attach(rec Recordings, lamps Lamps, changed func()) {
 	s.pushed = map[int64][2]int{}
 	s.mu.Unlock()
 	s.Changed()
+}
+
+// Follow reads the boxes again after a change of calling, and has calling's
+// directory read its tables again after a box came, went or changed its
+// number or company. In multi-company mode a call reaches only the boxes the
+// directory knows, and those of new extensions are made after its reading.
+func (s *Service) Follow(c *calling.Store) {
+	s.mu.Lock()
+	s.directory = c.Directory().Invalidate
+	s.mu.Unlock()
+	c.OnChange(s.Changed)
 }
 
 // SetCalls gives the service the call control it rings a phone with to
@@ -387,8 +401,11 @@ func (s *Service) Refresh(ctx context.Context) error {
 	s.mu.Lock()
 	old := s.snap
 	s.snap = snap
-	changed := s.linkChanged
+	changed, directory := s.linkChanged, s.directory
 	s.mu.Unlock()
+	if (old == nil || old.boxSig != snap.boxSig) && directory != nil {
+		directory()
+	}
 	if (made || old == nil || old.mailboxSig != snap.mailboxSig) && changed != nil {
 		changed()
 	}

@@ -34,6 +34,9 @@ type snapshot struct {
 	multiCompany bool
 	// mailboxSig changes when the set of extensions with a lamp changes.
 	mailboxSig string
+	// boxSig changes when a box comes or goes or changes its number or
+	// company: what calling's directory keeps of it.
+	boxSig string
 }
 
 func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot, error) {
@@ -43,8 +46,10 @@ func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot
 	}
 	snap := &snapshot{settings: set, boxes: map[int64]Box{}, byExtension: map[int64]int64{}, byExtNumber: map[string]int64{},
 		byNumber: map[string]int64{}, memberOf: map[int64][]int64{}, deptLang: map[int64]string{}, deptZone: map[int64]*time.Location{}}
+	var sig []string
 	for _, b := range boxes {
 		snap.boxes[b.ID] = b
+		sig = append(sig, fmt.Sprint(b.ID, "/", b.DepartmentID, "/", b.Number))
 		switch {
 		case b.ExtensionID != nil:
 			snap.byExtension[*b.ExtensionID] = b.ID
@@ -62,6 +67,8 @@ func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot
 			}
 		}
 	}
+	sort.Strings(sig)
+	snap.boxSig = strings.Join(sig, ",")
 	snap.names = map[int64]string{}
 	named, err := q.Query(ctx, `SELECT b.extension_id, g.folder FROM voicemail_greetings g JOIN voicemail_boxes b ON b.id = g.box_id
 		WHERE g.kind = ? AND b.extension_id IS NOT NULL`, GreetingName)
