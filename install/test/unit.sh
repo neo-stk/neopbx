@@ -914,6 +914,8 @@ wb_rollback() {
 				return "$rc"
 			fi
 		}
+		# As the script runs
+		set -Eeuo pipefail
 		cmd_rollback
 	) >"$work/wb.out" 2>&1
 	local rc=$?
@@ -997,8 +999,26 @@ check "a server that does not come up after them is said as it is" "1 yes no" \
 	"$? $(grep -q 'does not come up either' "$work/wb.out" && echo yes || echo no) $(grep -q 'runs the new version again' "$work/wb.out" && echo yes || echo no)"
 wb_healthy=true
 
-# The safety backup needs room
+# The safety backup needs room. A PostgreSQL install has no database file, and
+# a SQLite one can have a name of its own
 wb_restores="0"
+D=$work/wayback-data/neopbx
+size_of() { # URL: what it says for this setting, with the script's own set -e
+	sed -i '/^NEOPBX_DATABASE_URL=/d' "$DIR/.env"
+	[ -z "$1" ] || echo "NEOPBX_DATABASE_URL=$1" >>"$DIR/.env"
+	(set -Eeuo pipefail; need=$(database_kb); echo "[${need:+some}]") 2>&1
+}
+check "without a database file there is no size, and no error" "[] [] []" \
+	"$(size_of "") $(size_of postgres://neopbx@db/neopbx) $(size_of sqlite:///srv/elsewhere.db)"
+echo x >"$D/neopbx.db"
+echo x >"$D/own.db"
+check "a SQLite database has one, under any name in the data folder" "[some] [some] []" \
+	"$(size_of "") $(size_of sqlite:///var/lib/neopbx/own.db) $(size_of postgresql://neopbx@db/neopbx)"
+rm "$D/neopbx.db" "$D/own.db"
+wb_way_back
+check "the rollback of a PostgreSQL install goes through" "compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+size_of "" >/dev/null
+echo x >"$D/neopbx.db"
 wb_way_back
 # shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 du() { printf '1048576\ttotal\n'; }
@@ -1008,6 +1028,7 @@ out=$(wb_rollback)
 check "without room for the safety backup nothing changes" "1 yes" \
 	"$? $([ -z "$out" ] && grep -q 'keeps needs about 1024 MB' "$work/wb.out" && echo yes || echo no)"
 unset -f du df
+rm "$D/neopbx.db"
 ASSUME_YES=false
 unset -f docker running
 

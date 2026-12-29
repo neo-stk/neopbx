@@ -846,6 +846,32 @@ data_root() {
 	esac
 }
 
+# host_path PATH: where a file of the server's container is on this machine;
+# empty when it is not in the data folder
+host_path() {
+	case "$1" in
+	/var/lib/neopbx/*) printf '%s\n' "$(data_root)/neopbx/${1#/var/lib/neopbx/}" ;;
+	esac
+}
+
+# database_kb: the size of the SQLite database with its log in KB; empty for
+# PostgreSQL and for one outside the data folder
+database_kb() {
+	local db f files=()
+	db=$(env_get NEOPBX_DATABASE_URL)
+	case "$db" in
+	'') db=/var/lib/neopbx/neopbx.db ;;
+	postgres://* | postgresql://*) return 0 ;;
+	sqlite://*) db=${db#sqlite://} ;;
+	sqlite:*) db=${db#sqlite:} ;;
+	esac
+	db=$(host_path "$db")
+	for f in "$db" "$db-wal" "$db-shm"; do
+		[ -z "$db" ] || [ ! -f "$f" ] || files+=("$f")
+	done
+	[ ${#files[@]} -eq 0 ] || du -ck "${files[@]}" | tail -n 1 | cut -f1
+}
+
 # make_folders gives the data folders the owner and mode both containers
 # need. The server's entrypoint checks the same at every start.
 make_folders() {
@@ -2204,7 +2230,7 @@ cmd_rollback() {
 	docker image inspect "$server" >/dev/null 2>&1 || die "The server's image from before the update ($server) is no longer on this machine."
 	# The restore keeps the database as it lies in the backup folder
 	local need free
-	need=$(du -ck "$root/neopbx"/neopbx.db* 2>/dev/null | tail -n 1 | cut -f1)
+	need=$(database_kb)
 	free=$(df -Pk "$root/neopbx/backups" 2>/dev/null | awk 'NR == 2 {print $4}')
 	if [ -n "$need" ] && [ -n "$free" ] && [ "$free" -lt $((need + need / 10)) ]; then
 		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
