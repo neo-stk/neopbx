@@ -175,7 +175,9 @@ what happens at the other end stay the same:
   (`NoiseSuppressionController`) are explicit ports for native mobile integration.
 - **Network handoff**: consumes a `ConnectivityMonitor` stream for Wi-Fi, mobile data and offline
   changes, reconnecting the socket immediately and sending an ICE-restart re-INVITE with a 30
-  second recovery cap and 3 retry attempts.
+  second recovery cap and 3 retry attempts. Another change during that starts it over, with the
+  addresses of the new network. A hold or resume that comes meanwhile goes out with it or right
+  after its answer.
 - **Audio gating**: does not start OS call audio or open the microphone during `ringingIn` or
   `dialing`. Audio activates on `180`/`183` or `answer()`, and the microphone opens only when a
   call is answered.

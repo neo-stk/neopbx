@@ -1706,6 +1706,13 @@ class CallEngine {
       if (hasCalls) {
         for (final call in _liveCalls()) {
           if (call.isEstablished || call.state == CallState.connecting) {
+            call.networkChanged.complete();
+            call.networkChanged = Completer<void>();
+            if (call.recovering) {
+              // Begun on the network before: it starts over with this one
+              call.iceRestartAttempts = 0;
+              _limitRecovery(call);
+            }
             _markCallReconnecting(call);
           }
         }
@@ -1808,11 +1815,18 @@ class CallEngine {
           return;
         }
         try {
+          final networkChanged = call.networkChanged;
           final dir = _desiredOfferDirection(call);
           final offer = await pc.createReInviteOffer(
             direction: dir,
             iceRestart: restartIce,
           );
+          if (networkChanged.isCompleted) {
+            // These addresses are of the network before
+            alive = false;
+            restartIce = true;
+            continue;
+          }
           if (!hasAddress(offer)) {
             // Still no network: the recovery's own limit ends the wait
             await Future<void>.delayed(_config.reconnectMin);
@@ -1833,7 +1847,16 @@ class CallEngine {
           if (restartIce) {
             call.iceRestartAttempts++;
           }
-          final answer = await call.session.sendReInvite(offer);
+          // An answer to the old socket never comes
+          final answer = await Future.any(<Future<String?>>[
+            call.session.sendReInvite(offer),
+            networkChanged.future.then((_) => null),
+          ]);
+          if (answer == null) {
+            alive = false;
+            restartIce = true;
+            continue;
+          }
           call.holdTaken = _isHold(dir);
           if (call.isEnded) {
             return;
@@ -3047,6 +3070,10 @@ class _ManagedCall {
 
   /// On hold here, or on its way there before it is up.
   bool get isAside => (localHold || putAside) && !holdAsked;
+
+  /// Completes when the phone goes to another network. The next change has its
+  /// own.
+  Completer<void> networkChanged = Completer<void>();
 
   /// The last hold sent; it completes with the server's answer, also a refusal.
   Future<void>? holdUnderWay;

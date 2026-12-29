@@ -3773,6 +3773,49 @@ void main() {
       });
     });
 
+    for (final answering in [false, true]) {
+      test(
+          'another switch while the first one ${answering ? 'waits for its answer' : 'looks for addresses'} '
+          'starts over with the addresses of the new network', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.flushMicrotasks();
+          final media = h.media.createdPeers.single;
+          final gate = Completer<void>();
+          if (answering) {
+            h.server.reInviteDelay = const Duration(milliseconds: 200);
+          } else {
+            media.reInviteGate = gate;
+          }
+          void switchTo(NetworkType type) {
+            h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
+            async.flushMicrotasks();
+          }
+
+          switchTo(NetworkType.mobile);
+          expect(media.reInviteOffers, hasLength(1));
+          switchTo(NetworkType.wifi);
+          gate.complete();
+          async.elapse(const Duration(seconds: 3));
+          expect(h.server.clientReInvites, hasLength(answering ? 2 : 1));
+          // The last offer made, and not the first
+          expect(media.reInviteOffers.length, greaterThan(1));
+          expect(h.server.clientReInvites.last.iceUfrag,
+              'ufrag${media.reInviteOffers.length + 1}');
+          expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     test('brief offline recovers when network returns; prolonged offline ends as lostNetwork',
         () {
       fakeAsync((async) {
