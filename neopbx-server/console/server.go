@@ -349,7 +349,7 @@ func New(o Options) (*Server, error) {
 				DefaultLanguage: func() string { return cfg.DefaultLanguage }}); err != nil {
 				return nil, err
 			}
-			o.Calling.OnChange(o.Voicemail.Changed)
+			o.Voicemail.Follow(o.Calling)
 		}
 		house = housekeeping.New(o.Store)
 		if auth != nil {

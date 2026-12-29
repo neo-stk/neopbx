@@ -1060,6 +1060,166 @@ func TestAMailWaitsWhileTheConvertersAreBusy(t *testing.T) {
 	})
 }
 
+func TestACopyCannotCancelAWaitingFax(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 1
+		m.save()
+		suffix, err := m.s.MailSecret(m.ctx, db, m.jana, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, withID := range []bool{true, false} {
+			raw := m.raw(msg{id: "copy@example.com", to: "fax+03023125417+" + suffix + "@fax.example.com", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+			if !withID {
+				raw = bytes.Replace(raw, []byte("Message-ID: <copy@example.com>\r\n"), nil, 1)
+			}
+			free := m.busy()
+			m.srv.Add(raw)
+			m.waits()
+			m.srv.Add(raw)
+			m.waits()
+			if len(m.srv.Mails()) != 2 || len(m.outcomes()) != i {
+				t.Fatalf("with id %v: copy acknowledged while waiting: %v", withID, m.outcomes())
+			}
+			free()
+			m.poll()
+			if len(m.faxesOut()) != i+1 || len(m.srv.Mails()) != 0 {
+				t.Fatalf("with id %v: %d faxes, outcomes %v", withID, len(m.faxesOut()), m.outcomes())
+			}
+			m.advance(2 * time.Hour)
+		}
+	})
+}
+
+func TestAnExpiredCorruptFaxStaysInTheMailboxWithoutAReply(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.s.SetMail(nil)
+		broken := msg{id: "broken@example.com", auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\nbroken")}}}
+		m.add(broken)
+		free := m.busy()
+		m.waits()
+		m.add(broken) // delivered again
+		free()
+		m.advance(mailWaits)
+		err := m.s.PollMail(m.ctx)
+		left := m.srv.Mails()
+		if !errors.Is(err, ErrMailSkipped) || len(left) != 2 || !left[0].Seen || left[0].Deleted || !left[1].Seen || left[1].Deleted || len(m.outcomes()) != 0 {
+			t.Fatalf("poll: %v, left %d, outcomes %v", err, len(left), m.outcomes())
+		}
+	})
+}
+
+func TestAnAutomaticReplyTakesNoPlaceWhileFaxesWait(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = 10 * time.Millisecond
+		m.set.MaxPerHour = 2
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		m.add(msg{auth: []string{dkimPass}, headers: []string{"Auto-Submitted: auto-replied"}})
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailAutomatic, MailQueued, MailQueued}) || len(refusals(m.sinkMails())) != 0 {
+			t.Fatalf("outcomes %v", got)
+		}
+	})
+}
+
+func TestExpiredFaxesWaitOnlyOncePerPoll(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		for range 6 {
+			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		free := m.busy()
+		defer free()
+		m.waits()
+		m.advance(mailWaits)
+		// Six full waits take 9 s, one and five short ones 2 s.
+		m.s.o.ConvertWait = 1500 * time.Millisecond
+		start := time.Now()
+		m.poll()
+		if took := time.Since(start); took > 6*time.Second || len(refusals(m.sinkMails())) != 6 || len(m.srv.Mails()) != 0 {
+			t.Fatalf("final attempts took %s, outcomes %v", took, m.outcomes())
+		}
+	})
+}
+
+func TestRestartKeepsTheOriginalFaxDeadline(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		m.set.MaxPerHour = 1
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.advance(mailWaits - time.Minute)
+		m.s = New(m.s.o)
+		if err := m.s.Reload(m.ctx); err != nil {
+			t.Fatal(err)
+		}
+		free = m.busy()
+		defer free()
+		m.add(send)
+		m.waits()
+		m.advance(time.Minute)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailTooMany, MailBusy}) || len(refusals(m.sinkMails())) != 2 {
+			t.Fatalf("after restart: outcomes %v", got)
+		}
+	})
+}
+
+func TestFaxFailuresAndWaitsBelongToTheirMailbox(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		a := m.srv
+		b := imaptest.Start(t, imaptest.Options{User: m.set.Username, Password: imapPassword})
+		use := func(srv *imaptest.Server) {
+			m.srv, m.s.o.MailRootCAs = srv, srv.Roots
+			m.set.Host, m.set.Port = srv.Host, srv.Port
+			m.save()
+		}
+		fail := func() {
+			t.Helper()
+			if err := m.s.PollMail(m.ctx); err == nil || errors.Is(err, ErrMailSkipped) {
+				t.Fatalf("mail set aside too soon: %v", err)
+			}
+		}
+		bad := msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}}
+		m.add(bad)
+		fail()
+		fail()
+		use(b)
+		m.add(bad)
+		fail()
+		free := m.busy()
+		defer free()
+		m.waits()
+		m.advance(mailWaits)
+		use(a)
+		m.waits()
+		use(b)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailBusy}) || len(a.Mails()) != 1 || len(b.Mails()) != 0 {
+			t.Fatalf("outcomes %v, mail left in A %d and B %d", got, len(a.Mails()), len(b.Mails()))
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
