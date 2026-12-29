@@ -129,6 +129,45 @@ func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
 	})
 }
 
+// Ben adds a speed dial to his phone while the owner has its keys open. The
+// owner's list, made before it, is refused, and the speed dial stays.
+func TestAKeyListMadeOnAnOlderOneIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		ben := s.addUser(owner, "ben", defaultDepartment(t, owner), "user")
+		own := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension").data()["id"].(string)
+		owner.stepUp(ownerPassword)
+		path := "/api/devices/" + owner.do("POST", "/api/devices", map[string]any{"extension_id": own, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "phone").data()["id"].(string) + "/keys"
+		save := func(c *client, revision string, want int, keys ...any) {
+			t.Helper()
+			c.headers = map[string]string{"If-Match": `"` + revision + `"`}
+			a := c.do("PUT", path, map[string]any{"keys": keys})
+			c.headers = nil
+			if a.status != want || want == 412 && a.code() != "changed_meanwhile" {
+				t.Fatalf("saving %v: %d %s", keys, a.status, a.raw)
+			}
+		}
+		read := func(c *client) (string, []any) {
+			t.Helper()
+			d := c.do("GET", path, nil).want(t, 200, "keys").data()
+			return d["revision"].(string), d["keys"].([]any)
+		}
+		line := map[string]any{"kind": "line"}
+		dial := map[string]any{"kind": "speed_dial", "value": "+493023125000", "label": "Main"}
+		stale, _ := read(owner)
+		b := s.login("ben", "ben-password", "192.0.2.171")
+		save(b, stale, 200, line, dial)
+		save(owner, stale, 412, map[string]any{"kind": "line", "label": "Mine"})
+		now, keys := read(owner)
+		if len(keys) != 2 || keys[1].(map[string]any)["label"] != "Main" || now == stale {
+			t.Errorf("after the refused save: %s %v", now, keys)
+		}
+		save(owner, now, 200, line)
+		owner.do("PUT", path, map[string]any{"keys": []any{line, dial}}).want(t, 200, "without If-Match")
+	})
+}
+
 // What the person changes for themselves (their language and accessibility
 // settings, their voicemail PIN) is no change to what the person page
 // edits, so an admin's save on the copy loaded before still goes through

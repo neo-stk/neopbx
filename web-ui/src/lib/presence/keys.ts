@@ -101,6 +101,15 @@ export function without<T>(list: readonly T[], index: number): T[] {
 }
 
 /**
+ * Where a key is in a list that changed since: at its old place, else where
+ * the same key is now, or -1 when it was changed or removed.
+ */
+export function find(list: readonly KeyInput[], key: KeyInput, index: number): number {
+	const same = (k: KeyInput | undefined) => JSON.stringify(k) === JSON.stringify(key);
+	return same(list[index]) ? index : list.findIndex(same);
+}
+
+/**
  * What the list shows as a key's target: the extension's number and name
  * for blf and intercom keys (deleted when it is gone), the value for the
  * others, the line for line keys.

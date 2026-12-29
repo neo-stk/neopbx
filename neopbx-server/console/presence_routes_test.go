@@ -142,9 +142,13 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 		// does its label, which Gina never reads (#1052).
 		owner.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{map[string]any{"kind": "blf", "extension_id": salesExt,
 			"label": "Sales desk"}}}).want(t, 200, "owner's key")
+		// She sends the revision of the list as she read it, without the label
+		revision := g.do("GET", "/api/devices/"+ownDev+"/keys", nil).want(t, 200, "gina reads the keys").data()["revision"].(string)
+		g.headers = map[string]string{"If-Match": `"` + revision + `"`}
 		g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{
 			map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt, "label": ""},
 		}}).want(t, 200, "gina keeps the owner's key")
+		g.headers = nil
 		// The phone's files hold the key's number and label for the owner
 		// only (#1052).
 		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example/"}).want(t, 200, "settings")
