@@ -2332,6 +2332,35 @@ void main() {
         expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
       });
 
+      for (final (what, back) in [('is busy', true), ('is given up', true), ('was answered', false)]) {
+        test(
+          'the conversation ${back ? 'goes on' : 'stays on hold'} when the call placed on the other $what',
+          () async {
+            await active('branch');
+            uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+            await _pumpMicrotasks();
+            service.answer();
+            await _pumpMicrotasks();
+            final pc = media.peerConnections.single;
+            await service.call('305');
+            await _pumpMicrotasks();
+            expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
+            final second = uas['branch']!.sessions.last;
+            if (what == 'is busy') {
+              second.simulateRemoteEnd(statusCode: 486);
+            } else {
+              if (what == 'was answered') await second.simulateRemoteAnswer();
+              await _pumpMicrotasks();
+              service.hangUp();
+            }
+            await _pumpMicrotasks(12);
+            expect(service.current?.party.number, '201');
+            expect((pc.microphone != null, pc.remoteAudioEnabled), (back, back));
+            expect(service.current?.phase, back ? CallPhase.active : CallPhase.held);
+          },
+        );
+      }
+
       for (final busy in [false, true]) {
         test(
           'a dial that rings ${busy ? 'goes on when the one placed after it on the other is busy' : 'goes aside for '

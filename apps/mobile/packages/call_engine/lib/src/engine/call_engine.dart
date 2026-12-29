@@ -403,12 +403,14 @@ class CallEngine {
 
     final before = _turnedTo;
     final turn = Completer<void>();
+    final left = <_ManagedCall>[];
     _turnedTo = turn;
     try {
       return await _place(
         ua,
         target,
         turn: turn,
+        left: left,
         microphoneOptional: microphoneOptional,
         waitForSocket: waitForSocket,
       );
@@ -417,6 +419,7 @@ class CallEngine {
       if (identical(_turnedTo, turn)) {
         _turnedTo = before;
         await _backToDials();
+        unawaited(_backToConversation(left));
       }
       rethrow;
     } finally {
@@ -428,6 +431,7 @@ class CallEngine {
     SipUserAgent ua,
     String target, {
     required Completer<void> turn,
+    required List<_ManagedCall> left,
     required bool microphoneOptional,
     required bool waitForSocket,
   }) async {
@@ -435,7 +439,7 @@ class CallEngine {
     // before the first INVITE included
     final limit = microphoneOptional ? _Limit(_addressWait) : null;
     if (!microphoneOptional) {
-      await _holdOthers(exceptId: null, turnedTo: turn);
+      left.addAll(await _holdOthers(exceptId: null, turnedTo: turn));
     }
 
     final pc = await _config.mediaEngine.createPeerConnection(
@@ -480,6 +484,7 @@ class CallEngine {
         fallbackNumber: target,
       )
         ..microphoneOptional = microphoneOptional
+        ..leftForIt = left
         ..addressLimit = limit
         ..offer = offer;
       call = created;
@@ -2308,6 +2313,9 @@ class CallEngine {
     await call.closePeerConnection();
     if (identical(_turnedTo, call)) {
       await _backToDials();
+      if (call.answeredAt == null) {
+        unawaited(_backToConversation(call.leftForIt));
+      }
     }
 
     if (_activeCallId == call.id) {
@@ -2405,6 +2413,22 @@ class CallEngine {
         call.putAside = false;
         await call.peerConnection?.setRemoteAudioEnabled(enabled: true);
       }
+    }
+  }
+
+  /// Nobody took the call the person placed: the conversation they left for it
+  /// ([left]) goes on. One they turned to meanwhile, or ended, stays as it is.
+  Future<void> _backToConversation(List<_ManagedCall> left) async {
+    for (final call in left) {
+      if (call.isEnded || !call.localHold || !call.putAside) {
+        continue;
+      }
+      try {
+        await resume(call.id);
+      } on Object {
+        // It stays on hold, and the person resumes it.
+      }
+      return;
     }
   }
 
@@ -3109,6 +3133,9 @@ class _ManagedCall {
   int iceRestartAttempts = 0;
   Timer? recoveryTimer;
   Timer? retentionTimer;
+
+  /// The conversations put aside to place this call.
+  List<_ManagedCall> leftForIt = const [];
 
   /// The person went on with another call: it stays on hold here until it is
   /// resumed, whatever the server answers ([CallEngine.hold]).
