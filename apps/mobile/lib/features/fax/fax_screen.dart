@@ -46,6 +46,12 @@ class _FaxScreenState extends ConsumerState<FaxScreen> {
     }
   }
 
+  Future<void> _selectBox(String? id) async {
+    final loaded = await ref.read(faxControllerProvider.notifier).selectBox(id);
+    if (loaded || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.faxLoadFailed)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -97,7 +103,7 @@ class _FaxScreenState extends ConsumerState<FaxScreen> {
           selectedId: open?.id,
           onOpen: (f) => _open(f, wide: wide),
           onSearch: controller.setQuery,
-          onBox: (id) => unawaited(controller.selectBox(id)),
+          onBox: (id) => unawaited(_selectBox(id)),
           onRefresh: controller.refresh,
           onMore: controller.loadMore,
           clock: ref.watch(faxClockProvider),

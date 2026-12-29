@@ -206,6 +206,9 @@ class FaxController extends AsyncNotifier<FaxState> {
   static const pageSize = 100;
   int _gen = 0;
 
+  /// The box whose faxes the list has: while another one's load, still the one before.
+  String? _listed;
+
   FaxRepository get _repo {
     final repo = ref.read(faxRepositoryProvider);
     if (repo == null) throw const ApiException(ApiFailure.refused, status: 404, code: 'not_found');
@@ -230,6 +233,7 @@ class FaxController extends AsyncNotifier<FaxState> {
     final boxes = await repo.myBoxes();
     final page = await repo.list(limit: pageSize);
     if (gen != _gen) return state.value ?? const FaxState();
+    _listed = null;
     return FaxState(system: system, boxes: boxes, items: page.items, total: page.total);
   }
 
@@ -257,24 +261,37 @@ class FaxController extends AsyncNotifier<FaxState> {
       if (gen != _gen || !ref.mounted) return;
       _firstPage((state.value ?? current).copyWith(boxes: boxes, boxId: () => boxId), page);
     } on Object {
-      // The list stays; pull to refresh tries again.
+      // The list stays, under its own box; pull to refresh tries again.
+      if (gen != _gen || !ref.mounted) return;
+      state = AsyncData((state.value ?? current).copyWith(boxId: () => _listed));
     }
   }
 
-  Future<void> selectBox(String? boxId) async {
+  /// Shows the faxes of [boxId]; false when they could not be loaded: the box
+  /// shown before is chosen again, as the list still has its faxes.
+  Future<bool> selectBox(String? boxId) async {
     final current = state.value;
-    if (current == null) return;
+    if (current == null) return true;
     state = AsyncData(current.copyWith(boxId: () => boxId, loadingMore: false));
     final gen = ++_gen;
-    final page = await _repo.list(boxId: boxId, limit: pageSize);
-    if (gen != _gen || !ref.mounted) return;
+    final FaxListPage page;
+    try {
+      page = await _repo.list(boxId: boxId, limit: pageSize);
+    } on Object {
+      if (gen != _gen || !ref.mounted) return true;
+      state = AsyncData(state.value!.copyWith(boxId: () => _listed));
+      return false;
+    }
+    if (gen != _gen || !ref.mounted) return true;
     _firstPage(state.value!, page);
+    return true;
   }
 
   /// Shows [page] as the whole list; a next page still on its way goes on
   /// after the list before and is dropped ([loadMore]).
   void _firstPage(FaxState current, FaxListPage page) {
     _gen++;
+    _listed = current.boxId;
     state = AsyncData(current.copyWith(items: page.items, total: page.total, loadingMore: false));
   }
 

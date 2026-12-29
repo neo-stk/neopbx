@@ -198,7 +198,7 @@ void main() {
       repo.faxes.add(
         sampleFax('50', name: 'Kanzlei Weber', boxId: '2', boxName: 'Office', ago: const Duration(minutes: 1)),
       );
-      await pump(tester, repo: repo);
+      final (container, _) = await pump(tester, repo: repo);
       await openFax(tester);
       expect(find.byKey(const ValueKey('fax-box-filter')), findsOneWidget);
       expect(rowOrder(tester).first, '50');
@@ -208,6 +208,15 @@ void main() {
       await tester.tap(find.text('Personal'));
       await tester.pumpAndSettle();
       expect(rowOrder(tester), isNot(contains('50')));
+
+      // Without an answer the box shown stays chosen, and the person is told
+      final shown = rowOrder(tester);
+      repo.failWith = const ApiException(ApiFailure.network);
+      await tester.tap(find.text('Office'));
+      await tester.pumpAndSettle();
+      expect(rowOrder(tester), shown);
+      expect(container.read(faxControllerProvider).requireValue.boxId, '1');
+      expect(find.text('The faxes could not be loaded.'), findsOneWidget);
     });
 
     testWidgets('a new fax shows at once and a running one moves page by page', (tester) async {
