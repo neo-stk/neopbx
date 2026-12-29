@@ -917,6 +917,9 @@ class FakeSipServer {
         body: buildTestSdp(),
       );
 
+  /// Every re-INVITE has to come again with the password.
+  bool challengeReInvites = false;
+
   /// The CSeq of a call's re-INVITE whose answer has no ACK yet: like
   /// Asterisk, the server takes no other one until then.
   final Map<String?, int> _answeredReInvites = <String?, int>{};
@@ -930,6 +933,11 @@ class FakeSipServer {
     final isReInvite = req.to?.tag != null && req.to!.tag!.isNotEmpty;
 
     if (isReInvite) {
+      if (challengeReInvites && req.header('Authorization') == null) {
+        _sendAuthChallenge(
+            socket, req, 401, 'Unauthorized', 'WWW-Authenticate');
+        return;
+      }
       final dir = readAudioDirection(req.body);
       final ufragMatch = RegExp(r'^a=ice-ufrag:(\S+)', multiLine: true)
           .firstMatch(req.body);

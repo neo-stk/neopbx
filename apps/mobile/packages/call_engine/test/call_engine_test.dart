@@ -3981,35 +3981,73 @@ void main() {
       });
     }
 
-    test('an offer whose answer got lost with its socket does not keep the '
-        'server from the next one', () {
-      fakeAsync((async) {
-        final h = _TestHarness(
-          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
-        );
-        unawaited(h.engine.start());
-        async.flushMicrotasks();
-        late String callId;
-        unawaited(h.engine.dial('201').then((id) => callId = id));
-        async.flushMicrotasks();
-        // The server answers in a moment, on sockets that are gone by then
-        h.server.reInviteDelay = const Duration(milliseconds: 100);
-        for (final type in [
-          NetworkType.mobile,
-          NetworkType.wifi,
-          NetworkType.mobile,
-        ]) {
-          h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
-          async.elapse(const Duration(milliseconds: 50));
-        }
-        async.elapse(const Duration(seconds: 20));
-        expect(h.engine.state.callById(callId)?.state, CallState.answered);
-        expect(h.server.byeCount, 0);
+    for (final challenged in [false, true]) {
+      test(
+          'an offer ${challenged ? 'sent again after a challenge ' : ''}whose '
+          'answer got lost with its socket does not keep the server from the '
+          'next one', () {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          late String callId;
+          unawaited(h.engine.dial('201').then((id) => callId = id));
+          async.flushMicrotasks();
+          final before = h.server.receivedMessages.length;
+          h.server
+            ..challengeReInvites = challenged
+            // The server answers in a moment, on a socket that is gone by then
+            ..reInviteDelay = const Duration(milliseconds: 100);
+          void switchTo(NetworkType type) {
+            h.connectivity.setStatus(NetworkStatus(connected: true, type: type));
+            async.flushMicrotasks();
+          }
 
-        unawaited(h.dispose());
-        async.flushMicrotasks();
+          switchTo(NetworkType.mobile);
+          async.elapse(const Duration(milliseconds: 50));
+          // The next socket comes once the server has answered
+          h.server.stallNextConnects = 1;
+          switchTo(NetworkType.wifi);
+          async.elapse(const Duration(seconds: 20));
+
+          final sent = h.server.receivedMessages
+              .skip(before)
+              .whereType<SipRequest>()
+              .where((r) => r.method == 'INVITE' || r.method == 'ACK')
+              .map((r) => '${r.method} ${r.cseq!.sequence}')
+              .toList();
+          final first = int.parse(sent.first.split(' ').last);
+          expect(
+            sent,
+            challenged
+                ? [
+                    'INVITE $first',
+                    'ACK $first',
+                    'INVITE ${first + 1}',
+                    // The one the server took
+                    'ACK ${first + 1}',
+                    'INVITE ${first + 2}',
+                    'ACK ${first + 2}',
+                    'INVITE ${first + 3}',
+                    'ACK ${first + 3}',
+                  ]
+                : [
+                    'INVITE $first',
+                    'ACK $first',
+                    'INVITE ${first + 1}',
+                    'ACK ${first + 1}',
+                  ],
+          );
+          expect(h.engine.state.callById(callId)?.state, CallState.answered);
+          expect(h.server.byeCount, 0);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
       });
-    });
+    }
 
     test('brief offline recovers when network returns; prolonged offline ends as lostNetwork',
         () {

@@ -1056,6 +1056,7 @@ class SipClient implements SipUserAgent {
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
     Future<void> Function()? beforeRetry,
+    void Function(SipRequest request)? onSent,
   }) async {
     var attempts = 0;
     String? authHeaderName;
@@ -1069,6 +1070,7 @@ class SipClient implements SipUserAgent {
         request: request,
         onProvisional: onProvisional,
         stillWanted: stillWanted,
+        onSent: onSent,
       );
       onResponse?.call(response);
 
@@ -1118,6 +1120,7 @@ class SipClient implements SipUserAgent {
     required SipRequest request,
     void Function(SipResponse response)? onProvisional,
     bool Function()? stillWanted,
+    void Function(SipRequest request)? onSent,
   }) {
     if (_socket == null || !_socket!.isOpen) {
       if (!_restarting || _stopped) {
@@ -1135,6 +1138,7 @@ class SipClient implements SipUserAgent {
           request: request,
           onProvisional: onProvisional,
           stillWanted: stillWanted,
+          onSent: onSent,
         );
       });
     }
@@ -1166,6 +1170,7 @@ class SipClient implements SipUserAgent {
         );
       }
     });
+    onSent?.call(request);
     _sendRaw(request.serialize());
     return completer.future;
   }
@@ -2159,18 +2164,24 @@ class _SipClientSession implements SipCallSession {
         _sendAck(lost.cseq);
       }
     }
-    final sent = _sendInDialogRequest(
+    ({int cseq, SipSocket? socket})? offered;
+    final response = await _sendInDialogRequest(
       method: 'INVITE',
       contentType: 'application/sdp',
       body: localSdpOffer,
       sendAckOnFailure: true,
+      onSent: (request) {
+        // Challenged, it goes out again with another number: the last counts
+        _unansweredReInvites.remove(offered);
+        final now = (cseq: request.cseq!.sequence, socket: _client._socket);
+        _unansweredReInvites.add(now);
+        offered = now;
+      },
     );
-    final offered = (cseq: _cseq, socket: _client._socket);
-    _unansweredReInvites.add(offered);
-    final response = await sent;
+    final answered = offered!.cseq;
     if (response.isSuccess) {
       // It took this one, so none before it is open any more
-      _unansweredReInvites.removeWhere((r) => r.cseq <= offered.cseq);
+      _unansweredReInvites.removeWhere((r) => r.cseq <= answered);
     } else {
       _unansweredReInvites.remove(offered);
     }
@@ -2184,7 +2195,7 @@ class _SipClientSession implements SipCallSession {
     _updateDialogFromResponse(response);
     // The answer to an offer given up can come after that to a newer one
     _last2xxCSeq =
-        max(_last2xxCSeq ?? 0, response.cseq?.sequence ?? offered.cseq);
+        max(_last2xxCSeq ?? 0, response.cseq?.sequence ?? answered);
     _send2xxAck(response);
     return response.body;
   }
@@ -2254,8 +2265,10 @@ class _SipClientSession implements SipCallSession {
     String body = '',
     bool sendAckOnFailure = false,
     bool Function()? stillWanted,
+    void Function(SipRequest request)? onSent,
   }) {
     return _client._sendRequestWithAuth(
+      onSent: onSent,
       method: method,
       requestUri: _remoteTarget,
       sendAckOnFailure: sendAckOnFailure,
