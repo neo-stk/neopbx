@@ -315,7 +315,7 @@ def merge_node(b, o, t, path):
         return _render(o, [(p, txt, n) for _, p, txt, n in merged], "{", "}")
     if o.kind == "array" and t.kind == "array" and (b is None or b.kind == "array"):
         field = _named(o) or _named(t)
-        if field and _named(o) in (field, None) and _named(t) in (field, None) and (b is None or not b.items or _named(b) == field):
+        if field and all(n is None or not n.items or _named(n) == field for n in (b, o, t)):
             bm, om, tm = _by(b, field), _by(o, field), _by(t, field)
             sort = _is_sorted([k for k, _ in om]) and _is_sorted([k for k, _ in tm]) and len(om) > 1
             merged = _merge_entries(bm, om, tm, sort, path)
