@@ -3872,6 +3872,14 @@ note_update() {
 	echo "$1" >>"$APPLIANCE_UPDATE_NOTES"
 }
 
+# new_server_alone: Asterisk's build stays in this update, so going back leaves
+# it alone too. When it is the same update once more, the server and Asterisk
+# still belong together as they did.
+new_server_alone() {
+	[ "$SERVER_CHANGED" != true ] && [ "$(state_get asterisk_changed_by)" = "$NEW_SERVER_VERSION" ] ||
+		state_set asterisk_changed_by ""
+}
+
 # update_asterisk: the new tarball when it changed and no call is up
 update_asterisk() {
 	local want have is_running=false calls=0 shown plan
@@ -3888,12 +3896,12 @@ update_asterisk() {
 	case "$plan" in
 	keep)
 		ok "Asterisk's tarball is unchanged; it keeps running"
-		state_set asterisk_changed_by ""
+		new_server_alone
 		return
 		;;
 	start)
 		step "Starting Asterisk"
-		state_set asterisk_changed_by ""
+		new_server_alone
 		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1 || true
 		wait_asterisk || die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 		return
@@ -3906,7 +3914,7 @@ update_asterisk() {
 		fi
 		say "  Update again once the calls are over, or end them now: neopbx.sh update --force"
 		note_update asterisk_waits
-		state_set asterisk_changed_by ""
+		new_server_alone
 		return
 		;;
 	esac

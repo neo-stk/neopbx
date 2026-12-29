@@ -627,6 +627,33 @@ out=$( (
 check "without the notes file the update says it alone" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
 rm -f "$notes" "$work/new.tar.gz"
 
+# An update that is run once more, with the server and the Asterisk that are
+# there already, leaves the way back as it is. One with another server alone
+# takes Asterisk out of it.
+echo "the build" >"$work/same.tar.gz"
+# shellcheck disable=SC2329 # the stubs run inside update_asterisk
+marker_after() { # RUNNING CALLS TARBALL SERVER_CHANGED [VERSION]
+	(
+		up=$1 count=$2
+		active() { [ "$up" = yes ]; }
+		active_calls() { echo "$count"; }
+		systemctl() { up=yes; }
+		wait_asterisk() { :; }
+		# shellcheck disable=SC2034 # neopbx.sh's
+		SERVER_CHANGED=$4 NEW_TARBALL=$work/$3 NEW_SERVER_VERSION=${5:-0.0.9}
+		state_set asterisk_changed_by 0.0.9 asterisk_sha256 "$(sha256 "$work/same.tar.gz")"
+		update_asterisk
+	) >/dev/null 2>&1
+	echo "[$(state_get asterisk_changed_by)]"
+}
+echo "another build" >"$work/other.tar.gz"
+check "the same update again keeps Asterisk's way back: running, stopped, with calls up" "[0.0.9] [0.0.9] [0.0.9]" \
+	"$(marker_after yes 0 same.tar.gz false) $(marker_after no 0 same.tar.gz false) $(marker_after yes 2 other.tar.gz false)"
+check "another server with the same Asterisk has none" "[] [] []" \
+	"$(marker_after yes 0 same.tar.gz true) $(marker_after no 0 same.tar.gz true) $(marker_after yes 2 other.tar.gz true)"
+check "nor has one that was cut before Asterisk's turn, from the update before" "[]" "$(marker_after yes 0 same.tar.gz false 0.0.10)"
+rm -f "$work/same.tar.gz" "$work/other.tar.gz" "$ROOT/opt/neopbx/state"
+
 # --- The calls Asterisk has up ---
 
 calls() { (ast() { printf '%b' "$answer"; return "$code"; } && active_calls) 2>&1 || echo failed; }
