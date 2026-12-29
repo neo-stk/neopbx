@@ -38,11 +38,14 @@ func show(env *Env, cmd *Command, o *options, res *response) int {
 		return exitFor(res.status)
 	}
 	if o.output != "" {
-		if err := os.WriteFile(o.output, res.body, 0o600); err != nil {
-			fmt.Fprintln(env.Stderr, "neopbx:", err)
-			return ExitFailed
+		if !res.saved {
+			if err := os.WriteFile(o.output, res.body, 0o600); err != nil {
+				fmt.Fprintln(env.Stderr, "neopbx:", err)
+				return ExitFailed
+			}
+			res.size = int64(len(res.body))
 		}
-		fmt.Fprintf(env.Stderr, "Saved %s to %s\n", printerOf(env).r.Bytes(int64(len(res.body))), o.output)
+		fmt.Fprintf(env.Stderr, "Saved %s to %s\n", printerOf(env).r.Bytes(res.size), o.output)
 		return ExitOK
 	}
 	if !res.isJSON() {

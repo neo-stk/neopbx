@@ -174,6 +174,9 @@ type request struct {
 	query        url.Values
 	body         any
 	upload       *upload
+	// save is the file of --output. A successful answer that is no JSON goes
+	// there as it comes, however large it is.
+	save string
 }
 
 type upload struct {
@@ -190,6 +193,9 @@ type response struct {
 	contentType string
 	body        []byte
 	header      http.Header
+	// saved: the answer is in request.save, size bytes, and body is empty.
+	saved bool
+	size  int64
 }
 
 // isJSON reports whether the answer is JSON.
@@ -197,10 +203,11 @@ func (r *response) isJSON() bool {
 	return strings.Contains(r.contentType, "json")
 }
 
-// maxAnswerBytes is the largest answer the command line reads.
-const maxAnswerBytes = 512 << 20
+// maxAnswerBytes is the largest answer the command line reads into memory;
+// tests make it smaller.
+var maxAnswerBytes int64 = 512 << 20
 
-// do sends a request and reads the whole answer.
+// do sends a request and reads the whole answer, or saves it (request.save).
 func (c *conn) do(ctx context.Context, req request) (*response, error) {
 	target := c.url + req.path
 	if len(req.query) > 0 {
@@ -267,16 +274,76 @@ func (c *conn) do(ctx context.Context, req request) (*response, error) {
 		return nil, &connError{ExitNetwork, fmt.Sprintf("cannot reach %s: %v", c.url, cleanNetError(err))}
 	}
 	defer res.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswerBytes))
-	if err != nil {
-		return nil, &connError{ExitNetwork, fmt.Sprintf("reading the answer: %v", err)}
+	out := &response{status: res.StatusCode, contentType: res.Header.Get("Content-Type"), header: res.Header}
+	if req.save != "" && res.StatusCode >= 200 && res.StatusCode < 300 && !out.isJSON() {
+		out.saved = true
+		if out.size, err = saveAnswer(req.save, res.Body); err != nil {
+			return nil, err
+		}
+	} else {
+		out.body, err = io.ReadAll(io.LimitReader(res.Body, maxAnswerBytes+1))
+		if err != nil {
+			return nil, &connError{ExitNetwork, fmt.Sprintf("reading the answer: %v", err)}
+		}
+		if out.size = int64(len(out.body)); out.size > maxAnswerBytes {
+			return nil, &connError{ExitFailed, fmt.Sprintf("the answer has more than %s; save it with --output FILE", humanize.System(time.UTC).Bytes(maxAnswerBytes))}
+		}
 	}
 	if c.verbose != nil {
 		system := humanize.System(time.UTC)
-		fmt.Fprintf(c.verbose, "> %s %s\n< %d %s (%s, %s ms)\n", req.method, redactQuery(target), res.StatusCode, res.Header.Get("Content-Type"),
-			system.Bytes(int64(len(data))), system.Int(time.Since(start).Milliseconds()))
+		fmt.Fprintf(c.verbose, "> %s %s\n< %d %s (%s, %s ms)\n", req.method, redactQuery(target), res.StatusCode, out.contentType,
+			system.Bytes(out.size), system.Int(time.Since(start).Milliseconds()))
 	}
-	return &response{status: res.StatusCode, contentType: res.Header.Get("Content-Type"), body: data, header: res.Header}, nil
+	return out, nil
+}
+
+// saveAnswer writes an answer to path and says how long it is. A file gets
+// its name when it is whole, so an answer that breaks off leaves what was
+// there. Anything else, such as a pipe or a link, is written as it comes.
+func saveAnswer(path string, body io.Reader) (int64, error) {
+	failed := func(err error) error { return &connError{ExitFailed, err.Error()} }
+	mode := os.FileMode(0o600)
+	st, err := os.Lstat(path)
+	whole := err != nil || st.Mode().IsRegular()
+	if err == nil {
+		mode = st.Mode().Perm()
+	}
+	var f *os.File
+	if whole {
+		f, err = os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".partial-*")
+	}
+	if !whole || err != nil && st != nil {
+		// Also a file in a folder that takes no new one
+		whole = false
+		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	}
+	if err != nil {
+		return 0, failed(err)
+	}
+	n, err := io.Copy(f, body)
+	if err != nil {
+		var disk *os.PathError
+		if !errors.As(err, &disk) {
+			err = &connError{ExitNetwork, fmt.Sprintf("reading the answer: %v", err)}
+		} else {
+			err = failed(err)
+		}
+	}
+	if cErr := f.Close(); err == nil && cErr != nil {
+		err = failed(cErr)
+	}
+	if !whole {
+		return n, err
+	}
+	if err == nil {
+		if err = errors.Join(os.Chmod(f.Name(), mode), os.Rename(f.Name(), path)); err != nil {
+			err = failed(err)
+		}
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return n, err
 }
 
 // cleanNetError keeps the cause of a network error without the request

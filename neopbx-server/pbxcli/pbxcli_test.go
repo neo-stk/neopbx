@@ -1293,3 +1293,45 @@ func TestDataNullIsAnEmptyBody(t *testing.T) {
 		t.Errorf("sent %q", f.body)
 	}
 }
+
+// A download goes to its file whole or not at all, however large it is, and
+// an answer too large for the memory is an error instead of its first part.
+func TestADownloadIsNeverCutOff(t *testing.T) {
+	defer func(n int64) { maxAnswerBytes = n }(maxAnswerBytes)
+	maxAnswerBytes = 1000
+	body := bytes.Repeat([]byte("0123456789"), 500)
+	cut := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-tar")
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		if cut {
+			_, _ = w.Write(body[:2000])
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	cli := cliRun{env: map[string]string{EnvURL: srv.URL, EnvToken: testToken}}
+	id, dir := "neopbx-20261205-023000-scheduled-1a2b3c", t.TempDir()
+	out := filepath.Join(dir, "backup.tar")
+	if code, _, stderr := cli.run(t, "backups", "download", id, "-o", out); code != ExitOK {
+		t.Fatalf("a download over the limit: %d %s", code, stderr)
+	}
+	if got, _ := os.ReadFile(out); !bytes.Equal(got, body) {
+		t.Fatalf("saved %d of %d bytes", len(got), len(body))
+	}
+	cut = true
+	if code, _, _ := cli.run(t, "backups", "download", id, "-o", out); code != ExitNetwork {
+		t.Errorf("a download that breaks off: %d", code)
+	}
+	if got, _ := os.ReadFile(out); !bytes.Equal(got, body) {
+		t.Errorf("the file from before has %d bytes now", len(got))
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("%d files are left", len(left))
+	}
+	cut = false
+	if code, _, stderr := cli.run(t, "backups", "download", id); code != ExitFailed || !strings.Contains(stderr, "--output") {
+		t.Errorf("without a file: %d %s", code, stderr)
+	}
+}
