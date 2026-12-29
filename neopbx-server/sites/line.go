@@ -180,9 +180,6 @@ type lineConn struct {
 	// forgets and forgot wait for the gateway to have dropped its line (takeLine).
 	forgets []byte
 	forgot  chan struct{}
-	// reports are the calls that wait to be written down, waits the same by ID.
-	reports chan sbc.LineCall
-	waits   map[string]bool
 }
 
 // TestsPerDay is how many test calls a site makes within 24 hours: they cost
@@ -473,17 +470,16 @@ type reportShare struct {
 func (sc *siteConn) report(call sbc.LineCall) {
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
-	n := &sc.line
-	if n.reports == nil {
-		n.reports, n.waits = make(chan sbc.LineCall, reportsWait), map[string]bool{}
-		go sc.writeReports(n.reports)
+	if sc.reports == nil {
+		sc.reports, sc.waits = make(chan sbc.LineCall, reportsWait), map[string]bool{}
+		go sc.writeReports(sc.reports)
 	}
-	if n.waits[call.ID] {
+	if sc.waits[call.ID] {
 		return
 	}
 	select {
-	case n.reports <- call:
-		n.waits[call.ID] = true
+	case sc.reports <- call:
+		sc.waits[call.ID] = true
 	default:
 	}
 }
@@ -511,7 +507,7 @@ func (sc *siteConn) writeReports(in <-chan sbc.LineCall) {
 		}
 		err := sc.s.o.LineCalled(sc.ctx, sc.id, call)
 		sc.mu.Lock()
-		delete(sc.line.waits, call.ID)
+		delete(sc.waits, call.ID)
 		l := sc.link
 		sc.mu.Unlock()
 		switch {

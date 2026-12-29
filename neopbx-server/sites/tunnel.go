@@ -178,6 +178,10 @@ type siteConn struct {
 	last      *RefusalRecord
 	graceStop *time.Timer
 	line      lineConn
+	// reports are the calls over the site's line that wait to be written down, waits
+	// the same by ID. They stay over a new tunnel.
+	reports chan sbc.LineCall
+	waits   map[string]bool
 
 	checking atomic.Bool
 }

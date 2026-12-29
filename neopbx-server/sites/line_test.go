@@ -797,6 +797,20 @@ func TestTheLineGoesOnWhileThePhoneAnswersAChallenge(t *testing.T) {
 			ph.dial("next")
 			st.gets(t, "INVITE next") // and nothing of the call before
 		},
+		"the phone's first INVITE comes once more": func(t *testing.T, st *stack, a *adapter, ph *phone, again func()) {
+			ph.send(invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 1, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port)))
+			m, from := st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CSeqNumber() != 1 {
+				t.Fatalf("Asterisk gets %s %d", m.Method, m.CSeqNumber())
+			}
+			a.set(func() { a.ring() })
+			time.Sleep(200 * time.Millisecond)
+			again()
+			talksOverTheLine(t, a, ph)
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 401, "WWW-Authenticate: Digest realm=\"neopbx\", nonce=\"n1\"\r\n", "")), from)
+			ph.dial("next")
+			st.gets(t, "INVITE next") // and nothing of the second one with the password
+		},
 		"the phone does not call again": func(t *testing.T, _ *stack, a *adapter, _ *phone, _ func()) {
 			a.got("once the phone had its time", "CANCEL")
 		},
@@ -881,7 +895,7 @@ func TestAGatewaysReportsHaveALimit(t *testing.T) {
 		t.Fatalf("%d calls are written down at once, want %d", n, reportsAtOnce)
 	}
 	sc.mu.Lock()
-	waits := len(sc.line.waits)
+	waits := len(sc.waits)
 	sc.mu.Unlock()
 	if waits != more {
 		t.Errorf("%d calls wait for their turn, want %d", waits, more)
@@ -905,6 +919,58 @@ func TestAGatewaysReportsHaveALimit(t *testing.T) {
 		}
 	}
 }
+
+// A site has one queue for them, also when its tunnel comes back while calls wait: each
+// is written down once, one after the other, in the order they came.
+func TestAGatewaysReportsStayInOneQueue(t *testing.T) {
+	var mu sync.Mutex
+	var written []string
+	var writing, most int
+	next := make(chan struct{})
+	s := &Service{o: Options{Now: time.Now, LineCalled: func(_ context.Context, _ int64, c sbc.LineCall) error {
+		mu.Lock()
+		writing++
+		most = max(most, writing)
+		mu.Unlock()
+		<-next
+		mu.Lock()
+		defer mu.Unlock()
+		writing--
+		written = append(written, c.ID)
+		return nil
+	}}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sc := &siteConn{s: s, id: 1, name: "Hamburg office", ctx: ctx}
+	s.live = map[int64]*siteConn{1: sc}
+	var want []string
+	for tunnel := range 4 {
+		if s.attach(Site{ID: 1}, &deafLink{}, "203.0.113.7:4000", lineConn{}) != sc {
+			t.Fatal("the tunnel does not come back")
+		}
+		for i := range 3 {
+			want = append(want, fmt.Sprintf("%d-%d", tunnel, i))
+		}
+		for _, id := range want { // what is not noted yet comes again
+			sc.report(sbc.LineCall{ID: id, Number: "112"})
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	close(next)
+	waitFor(t, "they are written down", func() bool { mu.Lock(); defer mu.Unlock(); return len(written) >= len(want) })
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if most != 1 || !slices.Equal(written, want) {
+		t.Errorf("%d are written at once, in the order %v", most, written)
+	}
+}
+
+// deafLink is a tunnel nobody listens at.
+type deafLink struct{ sbc.Link }
+
+func (*deafLink) WriteFrame(sbc.Frame) error { return nil }
+func (*deafLink) Close(string) error         { return nil }
 
 // A gateway says about a call what such a call can have, whatever it sends.
 func TestAGatewaysReportIsCut(t *testing.T) {
