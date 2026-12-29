@@ -373,6 +373,7 @@ test.describe('on a phone', () => {
 			/^Notifications$/,
 			/^Status and forwarding$/,
 			/^Devices$/,
+			'Fax',
 			/^Appearance$/
 		]);
 		await topics.getByRole('link', { name: 'Sound' }).click();
@@ -860,7 +861,7 @@ test.describe('on a desktop', () => {
 
 	test('the own sheet has status, account, help and Sign out beside its button', async ({ page }) => {
 		await openCaller(page, '/phone');
-		await page.getByRole('button', { name: /^Clara Fernhill, / }).click();
+		await page.getByRole('button', { name: /^Clara Fernhill/ }).click();
 		const sheet = dialog(page, 'Clara Fernhill');
 		await expect(sheet).toHaveClass(/popover/);
 		await expect(sheet.getByRole('radio', { checked: true })).toBeFocused();

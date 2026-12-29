@@ -157,10 +157,10 @@ async function runCallerShellFlow(
 	await expect(page.locator('nav.phone-bottom-rail')).toHaveCount(0);
 	const more = page.locator('[data-sheet="more"]');
 	const others = ['Supervisor', 'Admin'] as const;
-	if (opts.mobile) await page.getByRole('button', { name: /^More/ }).click();
+	if (opts.mobile) await page.locator('.np-tabbar').getByRole('button', { name: /^More/ }).click();
 	for (const area of others) {
 		const entry = opts.mobile
-			? more.getByRole('button', { name: area })
+			? more.getByRole('button', { name: area, exact: true })
 			: menu.getByRole('link', { name: area });
 		await expect(entry).toHaveCount(opts.areas.includes(area) ? 1 : 0);
 	}
@@ -234,8 +234,8 @@ async function runCallerShellFlow(
 	] as const) {
 		if (!opts.areas.includes(area)) continue;
 		if (opts.mobile) {
-			await page.getByRole('button', { name: /^More/ }).click();
-			await more.getByRole('button', { name: area }).click();
+			await page.locator('.np-tabbar').getByRole('button', { name: /^More/ }).click();
+			await more.getByRole('button', { name: area, exact: true }).click();
 		} else await menu.getByRole('link', { name: area }).click();
 		await expect(page).toHaveURL(url, NAV_TIMEOUT);
 		await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(NAV_TIMEOUT);

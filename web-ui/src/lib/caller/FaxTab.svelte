@@ -171,6 +171,7 @@
 		justify-content: flex-end;
 		gap: var(--np-space-2);
 		min-height: 40px;
+		padding-inline: var(--np-space-3) 0;
 		color: var(--np-ink-2);
 	}
 	.pick-line > span {

@@ -53,6 +53,12 @@ const CALLER_ALLOW: FlatAllow[] = [
 		selector: '.np-key',
 		kinds: ['outlined'],
 		reason: "the dial pad's keys are a phone's keys: round outlined keys are how people find and hit them"
+	},
+	{
+		selector: '.np-callbar, .np-call-row',
+		kinds: ['box'],
+		reason:
+			'the running call and the calls beside it are one band under the field, on every page (docs/caller-design.md)'
 	}
 ];
 
