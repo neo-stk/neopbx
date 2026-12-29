@@ -1758,21 +1758,24 @@ func (s adoptSnapshot) unsureLeg() int {
 }
 
 // lineCut reports whether the hang-up may have ended the line while no server ran,
-// and the caller is there: when this server began within hangupReadFor of it. Nobody
-// saw the line go before that, however long Asterisk then takes to tell the state.
-// Another client may have written the state since; then now counts. Else its end is one
-// as always, also with a time that is further ahead than a clock steps back.
+// and the caller is there (mayHaveCut). Else its end is one as always.
 func (e *Engine) lineCut(s adoptSnapshot, app asterisk.Application) bool {
 	i := s.unsureLeg()
-	if i < 0 || len(s.Legs) != 2 || slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[i].Channel)) ||
-		!slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[1-i].Channel)) {
-		return false
-	}
-	at, seen := s.Legs[i].HangupAt, e.began
+	return i >= 0 && len(s.Legs) == 2 && !slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[i].Channel)) &&
+		slices.Contains(app.Channels, asterisk.ChannelID(s.Legs[1-i].Channel)) && e.mayHaveCut(s.Legs[i].HangupAt)
+}
+
+// mayHaveCut reports whether Asterisk may have carried out a hang-up from this time while
+// no server ran: when this server began within hangupReadFor of it. Nobody saw the line go
+// before that, however long Asterisk then takes to tell the state. Another client may have
+// written the state since; then now counts. A time that is further ahead than a clock
+// steps back is of no use, and neither is none.
+func (e *Engine) mayHaveCut(at time.Time) bool {
+	seen := e.began
 	if at.After(seen) {
 		seen = e.now()
 	}
-	return seen.Sub(at).Abs() < hangupReadFor
+	return !at.IsZero() && seen.Sub(at).Abs() < hangupReadFor
 }
 
 // afterLineCut is the snapshot of a call whose line went that way: one that rings,

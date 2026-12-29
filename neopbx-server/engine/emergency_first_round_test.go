@@ -212,3 +212,84 @@ func TestALineThatRingsIsNotLeftForOneThatIsGone(t *testing.T) {
 	}
 	h.overAndClean()
 }
+
+// A line Asterisk refused in the short first round has its turn among the silent ones, in
+// the route's order: not only once the last of them had its whole ring time.
+func TestALineThatWasRefusedHasItsTurnAmongTheSilentOnes(t *testing.T) {
+	h, third, _ := checkedHarness(t, "trk-2")
+	h.carrierA.SetNumber("112", backAfter(h, never, answers))
+	h.carrierB.SetNumber("112", answers)
+	third.SetNumber("112", backAfter(h, never, answers))
+	h.a1.Dial("112")
+	h.advance(2*serverSilence + time.Second)
+	wantDials(t, h, "1 2 3 1")
+	h.ast.Phone("trk-2").SetOnline(true) // Asterisk's own check found it
+	h.advance(DefaultEmergencyRing)
+	wantDials(t, h, "1 2 3 1 2")
+	h.advance(2 * time.Second)
+	wantTalk(t, h, h.carrierB, "at its turn")
+	h.overAndClean()
+}
+
+// Asterisk refuses a silent line at its turn after the short first round, since its own check
+// found it gone meanwhile. Without that round the call would have been out there by then, so
+// the line is checked for as long as it would have rung, and has the call once it is back.
+func TestALineRefusedForComingLaterIsCheckedForItsWholeTime(t *testing.T) {
+	h, _, l := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	l.backAt("trk-2", 40*time.Second)
+	h.carrierA.SetNumber("112", backAfter(h, 14*time.Second, refuses))
+	h.carrierB.SetNumber("112", backAfter(h, 40*time.Second, answers))
+	h.a1.Dial("112")
+	h.settle()
+	h.advance(12 * time.Second)
+	wantDials(t, h, "1 2 1")
+	lineGoes(h, "trk-2")
+	h.advance(8 * time.Second)
+	wantDials(t, h, "1 2 1 2")
+	h.advance(23 * time.Second)
+	wantDials(t, h, "1 2 1 2 2")
+	wantTalk(t, h, h.carrierB, "once line 2 is back")
+	h.overAndClean()
+}
+
+// lineGoes is Asterisk's own check of a line that gets no answer: it refuses the line then.
+func lineGoes(h *routingHarness, endpoint string) {
+	h.ast.Phone(endpoint).SetOnline(false)
+	h.ast.Tell(asterisk.ContactStatusChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: endpoint},
+		Contact: asterisk.Contact{URI: "sip:" + endpoint + "@203.0.113.10:5060", AOR: endpoint, Status: asterisk.ContactUnreachable}})
+}
+
+// Both lines are gone, their checks fail, and the call goes to their addresses. One is back
+// by the time the other had its try: before the call ends each is checked once more.
+func TestALineThatCameBackIsFoundBeforeTheCallEnds(t *testing.T) {
+	for name, back := range map[string]time.Duration{"it is back": lineCheckFor + connectSilence + 4*time.Second, "it is not": never} {
+		t.Run(name, func(t *testing.T) {
+			h, _, l := checkedHarness(t, "trk-1", "trk-2")
+			onlyLines(h, "1", "2")
+			for id, address := range map[string]string{"1": "sip:203.0.113.10:5060", "2": "sip:203.0.113.11:5060"} {
+				line := h.r.Trunks[id]
+				line.Address = address
+				h.r.Trunks[id] = line
+			}
+			l.away["trk-2"] = true
+			l.backAt("trk-1", back)
+			h.carrierA.SetNumber("112", backAfter(h, back, answers))
+			h.carrierB.SetNumber("112", backAfter(h, never, answers))
+			h.a1.Dial("112")
+			h.settle()
+			h.advance(lineCheckFor + 2*connectSilence + 2*time.Second)
+			if back == never {
+				h.advance(lineCheckFor + 15*time.Second)
+				if h.a1.Calls() != 0 {
+					t.Errorf("the call goes on, dialled %q", lineDials(h))
+				}
+				h.assertClean()
+				return
+			}
+			h.advance(lineCheckFor)
+			wantTalk(t, h, h.carrierA, "before the call ends")
+			h.overAndClean()
+		})
+	}
+}

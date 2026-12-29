@@ -249,3 +249,72 @@ func TestACallThatEndsBeforeItsLineSaidAnything(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// Asterisk hangs the silent leg up. Its end comes before the answer to the hang-up or after
+// it: the call shows why the leg was left, not the hang-up.
+func TestTheEndOfALegThatWasLeft(t *testing.T) {
+	for name, late := range map[string]bool{"before the answer": false, "after the answer": true} {
+		t.Run(name, func(t *testing.T) {
+			h := addsOutside(t, saysNothing, "", nil)
+			h.carrierB.SetNumber("03023125099", fake.Behaviour{AnswerAfter: time.Hour})
+			leg := lineChannel(h, "1")
+			if late {
+				h.ast.HoldEvents(leg)
+			}
+			h.advance(serverSilence + 100*time.Millisecond)
+			h.ast.ReleaseEvents(leg)
+			h.advance(time.Second)
+			if left := h.call("c1").Legs[2]; left.Result != LegUnavailable || left.Cause != asterisk.CauseNoUserResponse {
+				t.Errorf("the leg that was left ended as %s, cause %d", left.Result, left.Cause)
+			}
+			h.a1.HangUp()
+			h.b1.HangUp()
+			h.advance(time.Minute)
+			h.assertClean()
+		})
+	}
+}
+
+// Asterisk gives no answer to the hang-up, and the server says nothing still: it is asked
+// again, and the leg goes on to the next line once it is hung up.
+func TestALegIsLeftOnceAsteriskTakesTheHangup(t *testing.T) {
+	h := addsOutside(t, saysNothing, "", func(_ *routingHarness, p *lineHooks) {
+		tries := 0
+		p.set(&p.hangup, func(context.Context) error {
+			if tries++; tries > 2 {
+				return nil
+			}
+			return errNoAnswer
+		})
+	})
+	h.advance(serverSilence + 1500*time.Millisecond)
+	if a, b := h.carrierA.Calls(), len(h.carrierB.Dials()); a != 1 || b != 0 {
+		t.Fatalf("line 1 has %d calls, line 2 was dialled %d times while line 1 is not hung up", a, b)
+	}
+	h.advance(3 * time.Second)
+	if !h.a1.TalksTo(h.carrierB) || h.carrierA.Calls() != 0 {
+		t.Errorf("line 2 was dialled %d times, line 1 has %d calls", len(h.carrierB.Dials()), h.carrierA.Calls())
+	}
+	h.a1.HangUp()
+	h.b1.HangUp()
+	h.advance(time.Minute)
+	h.assertClean()
+}
+
+// An emergency call is never left this way, whoever asks for it.
+func TestALegOfAnEmergencyCallIsNotLeftLikeOthers(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	onlyLines(h, "1")
+	h.carrierA.SetNumber("112", saysNothing)
+	h.a1.Dial("112")
+	h.settle()
+	leg := h.eng.legs[lineChannel(h, "1")]
+	if err := h.eng.Exec(t.Context(), func() { leg.call.LeaveSilent(leg, []TrunkChoice{{TrunkID: "1"}}) }); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(connectSilence + time.Second)
+	if h.carrierA.Calls() != 1 {
+		t.Error("the only line of the emergency call was left")
+	}
+	h.overAndClean()
+}

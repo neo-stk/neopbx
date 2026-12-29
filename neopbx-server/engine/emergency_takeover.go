@@ -238,7 +238,10 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	} else if hop == nil && inRoute && s.Dial != nil && snapHop != nil {
 		o.wentUnseen(c, choice, s.Dial.Ends)
 	}
-	o.talked = !s.cut && e.wasConnected(c.caller, s.Legs[0].State)
+	// A talk nobody saved ended with its line, unless an old hang-up may have ended each
+	// line the snapshot has: then the call goes on, as after a saved talk (lineCut)
+	cut := s.cut || snapHop != nil && !slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return !e.mayHaveCut(l.HangupAt) })
+	o.talked = !cut && e.wasConnected(c.caller, s.Legs[0].State)
 	c.app = o
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
 		"lines_left", len(o.d.Trunks), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),

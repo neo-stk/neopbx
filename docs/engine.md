@@ -678,9 +678,10 @@ engine ran was connected, whatever the saved state says: the call ends as answer
 nothing is saved, and is up now. One who was up before a line answered, as after a menu or a transfer, has a mark on
 their channel (`NPBX_EMERGENCY_CALLER`): `waits` as long as the call rings, `connected` from the moment a line has
 them. The engine writes it beside the loop. Two cases are different on purpose: a line that goes for a hang-up from
-before its answer (above), and a call whose state Asterisk did not tell while the two talked, for half a minute. There
-the end of the line does not say that the service hung up. Without the mark, as from an older server, a caller who is
-up counts as connected when nothing is saved, and as one who waits when the saved state had them up already.
+before its answer (above), whether the talk was saved or not (`Engine.mayHaveCut`), and a call whose state Asterisk
+did not tell while the two talked, for half a minute. There the end of the line does not say that the service hung up.
+Without the mark, as from an older server, a caller who is up counts as connected when nothing is saved, and as one
+who waits when the saved state had them up already.
 
 The caller's phone stays unanswered with its own ringing tone throughout; no audio reaches it
 before an answer (measured in the farm test
