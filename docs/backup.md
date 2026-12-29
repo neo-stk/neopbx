@@ -10,7 +10,7 @@ server itself. A restore puts the whole install back, on the same server or on a
 | Group | What | When |
 |---|---|---|
 | `database` | SQLite: a copy made with `VACUUM INTO`, consistent while the server writes. PostgreSQL: `pg_dump` of the server's schema, plain SQL without owners and grants. | Always |
-| `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
+| `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on, and on a standby server |
 | `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets, and `NEOPBX_MEDIA_DIR/menu-greetings/`, the uploaded greetings of IVR menus (#2948); the sound packs come back from the packs at the next start | Always |
 | `music` | `NEOPBX_MEDIA_DIR/moh/`, the uploaded music on hold (#2916); the link to the default music pack is made at the next start | Always |
 | `meeting_recordings` | `NEOPBX_MEETINGS_RECORDINGS_DIR` and `DATA_DIR/meeting-recordings-waiting` (#2916). A file something wrote to in the last minute is a recording that still runs and is left out | Unless left out |

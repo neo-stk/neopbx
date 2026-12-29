@@ -27,11 +27,12 @@ backup target, and it never runs two servers against one database.
 | The settings file `NEOPBX_ENV_FILE` | In backups with a passphrase |
 | Prompts and music on hold uploads | In every backup |
 | Recordings, voicemail, faxes | In backups that do not leave them out |
+| Asterisk's `custom/` folder | In every backup |
 
 The active server's backup schedule copies each backup to a target (folder, SFTP or S3,
 [backup.md](backup.md)). The standby has the same target as one of its own backup targets and
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
-one it has and was not made by itself (the manifest's secret fingerprint tells), stages it to
+one it has and was not made by itself (the manifest names the server that made it, `server_id`), stages it to
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
 in its backup folder and deletes the one before. A file whose manifest is another backup's than its
 name says is refused. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
@@ -52,12 +53,16 @@ whose signature checks with a secret this server keeps from an earlier restore
 on the standby: without one a new standby cannot use the backups anyway, as they hold no keys. A
 file that does not pass is left out, and the next older one is tried. The sync's error names the
 file and the reason, also when an older backup was taken. The start of a file is checked before it
-is fetched, and one sync tries the passphrase on at most ten files and fetches at most three.
+is fetched. One sync reads the start of at most 100 files, tries the passphrase on at most ten and
+fetches at most three. `POST /api/system/standby/sync` answers the state when the standby has a checked
+backup, with the file that was left out in `sync_error`, and an error when it has none.
 
 At each sync the standby also checks the backup it has. If nothing vouches for it, it no longer
 counts: a takeover answers that there is no checked backup, and the sync takes the next one that
 passes. The same holds when its file is no longer in the backup folder, and the sync fetches it
-again while the target has it. While there is none, `failover.sync_failed` says so in the event log and the system
+again while the target has it. The console and the API do not delete the backup the standby takes over
+with (409 `backup_used_by_standby`), and the standby's own backup schedule neither removes nor counts it.
+While there is none, `failover.sync_failed` says so in the event log and the system
 notifications, at once and then once a day, and Admin home shows the reason. A file nothing vouches for stays in the
 backup folder. An admin who knows where it comes from restores it from the list of backups,
 confirmed by its name. That restore runs no hook, so the address has to be moved by hand.
@@ -99,8 +104,9 @@ management interface) before the standby goes on.
    through the hosting provider's or the DNS provider's API. It runs inside the server's
    sandbox (on a native install the systemd unit allows no privileges), so a step that needs
    root goes through something the admin set up for it, such as a unit the server's user may
-   start. If the hook fails, the takeover stops and nothing changes. An automatic one runs it again
-   with the next check.
+   start. Before it runs, the standby checks that the backup is the active server's and that the
+   passphrase opens it. If the hook fails, the takeover stops and nothing changes. An automatic one
+   runs it again with the next check.
 2. **The restore.** The newest checked backup is staged and prepared like a restore in the
    console, and the server restarts (exit status 3). At the start the swap runs before the store
    opens; the server then starts as the active server, with Asterisk.
@@ -114,9 +120,12 @@ management interface) before the standby goes on.
    ([backup.md](backup.md#two-servers-with-the-same-id)). Admin home says so.
 
 The settings of the standby itself are gone after the takeover, because the database is the
-active server's. To have a standby again, set up the old active server as the new standby, with a
-fresh data folder: with the old one it has the same secret as the new active server and takes that
-one's backups for its own.
+active server's. To have a standby again, set up the old active server as the new standby. It can keep
+its data folder. Turn its backup schedule off first, so it doesn't go on copying to the same target.
+Both servers have the same secret then, and tell their backups apart by the random id in
+`DATA_DIR/server-id`, which no backup holds and no restore replaces. A backup made before NeoPBX had
+these ids names no server, and one with the same secret counts as the standby's own. A copy of a whole machine has the
+id too: delete the file on the copy before you make that one the standby.
 
 ## What a standby server does while it waits
 

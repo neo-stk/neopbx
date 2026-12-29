@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/alerts"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
@@ -142,4 +143,83 @@ func TestAStandbyWithoutABackupMailsItEveryDay(t *testing.T) {
 			t.Errorf("mail %d: %s", i+1, got)
 		}
 	}
+}
+
+// Sync now on a standby that has a checked backup answers the state, whose
+// error names the file it left out. That backup cannot be deleted while the
+// server is a standby.
+func TestSyncNowAnswersTheStateWithABackup(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	owner.stepUp(ownerPassword)
+	shared := t.TempDir()
+	active := backup.Env{Config: testServerConfig(t, map[string]string{"NEOPBX_DATA_DIR": t.TempDir(), "NEOPBX_SECRET": "another-secret-of-length"}),
+		Store: db, Version: s.srv.Deps().Version}
+	made := func(age time.Duration, pass string) string {
+		t.Helper()
+		active.Now = func() time.Time { return time.Now().Add(-age) }
+		info, err := backup.Create(t.Context(), active, backup.CreateOptions{Kind: backup.KindScheduled, Dir: shared, Passphrase: pass})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Manifest.ID
+	}
+	good, bad := made(time.Hour, "standby passphrase"), made(0, "another passphrase")
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": shared}).want(t, 201, "target").data()
+	owner.do("PUT", "/api/system/standby", map[string]any{"role": "standby", "active_url": "https://pbx.fernhill-it.example", "target_id": tgt["id"],
+		"passphrase": "standby passphrase"}).want(t, 200, "save")
+	st := owner.do("POST", "/api/system/standby/sync", nil).want(t, 200, "sync").data()["state"].(map[string]any)
+	if why, _ := st["sync_error"].(string); st["backup_id"] != good || !strings.HasPrefix(why, backup.FileName(bad)) {
+		t.Errorf("the state %v, want the backup %s and an error of %s", st, good, bad)
+	}
+	if a := owner.do("DELETE", "/api/backups/"+good, nil); a.status != 409 || a.code() != "backup_used_by_standby" {
+		t.Errorf("deleting the backup: %d %s", a.status, a.raw)
+	}
+	owner.do("PUT", "/api/system/standby", map[string]any{"role": "active"}).want(t, 200, "active again")
+	owner.do("DELETE", "/api/backups/"+good, nil).want(t, 200, "deleting it on an active server")
+}
+
+// While the malware check of chat files fails, Admin home says so to whoever
+// sees Chat settings, with the reason for those who change server settings.
+func TestAdminHomeSaysThatTheMalwareCheckFails(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		s.addUser(owner, "mia", defaultDepartment(t, owner), "manager")
+		s.addUser(owner, "ben", defaultDepartment(t, owner), "user")
+		mia, ben := s.login("mia", "mia-password", "192.0.2.41"), s.login("ben", "ben-password", "192.0.2.42")
+		item := func(c *client) map[string]any {
+			t.Helper()
+			a := c.do("GET", "/api/console/home", nil)
+			if a.status != 200 {
+				return nil
+			}
+			return homeAttentionMap(t, a.data())["malware_check_failing"]
+		}
+		check := func(address string) {
+			t.Helper()
+			if err := db.SetConfig(t.Context(), "chat.clamd_address", address); err != nil {
+				t.Fatal(err)
+			}
+			if err := chat.New(chat.Options{DB: db}).CheckScanner(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check("127.0.0.1:1")
+		got := item(owner)
+		if got == nil || got["severity"] != "warning" || got["details"].(map[string]any)["since"] == nil || got["details"].(map[string]any)["error"] == nil {
+			t.Errorf("the owner's Admin home: %v", got)
+		}
+		if got := item(mia); got == nil || got["details"].(map[string]any)["error"] != nil {
+			t.Errorf("a manager's Admin home: %v", got)
+		}
+		if got := item(ben); got != nil {
+			t.Errorf("ben's Admin home: %v", got)
+		}
+		check("")
+		if got := item(owner); got != nil {
+			t.Errorf("without a malware check: %v", got)
+		}
+	})
 }

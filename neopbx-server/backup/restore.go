@@ -467,10 +467,11 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		for _, c := range companions {
 			_ = os.RemoveAll(c + oldSuffix)
 		}
+		// Before the copy: fail removes what a copy that stops leaves
+		p.Parts = append(p.Parts, part{Name: name, Target: target, Companions: companions})
 		if err := copyTree(src, dst); err != nil {
 			return fmt.Errorf("put %s in place: %w", name, err)
 		}
-		p.Parts = append(p.Parts, part{Name: name, Target: target, Companions: companions})
 		return nil
 	}
 
@@ -485,12 +486,16 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 	} else {
 		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), Schema: s.schema}
 	}
-	if s.secret != "" {
-		// The secret this restore replaces opens this server's backups
-		// without keys, the safety backup among them: it is kept
+	own := Fingerprint(installSecret(env)) == m.SecretFingerprint
+	if !own {
+		// The secret this restore replaces, by the backup's or by the one
+		// given, opens this server's backups without keys, the safety backup
+		// among them: it is kept
 		if err := keepSecret(cfg.DataDir, installSecret(env)); err != nil {
 			return fail(err)
 		}
+	}
+	if s.secret != "" {
 		src := filepath.Join(s.Dir, "secret.given")
 		if err := os.WriteFile(src, []byte(s.secret+"\n"), 0o600); err != nil {
 			return fail(err)
@@ -499,7 +504,6 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 			return fail(err)
 		}
 	}
-	own := Fingerprint(installSecret(env)) == m.SecretFingerprint
 	for _, it := range Items() {
 		if !m.Has(it.Group) {
 			continue

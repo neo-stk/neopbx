@@ -268,6 +268,15 @@ func (s *Service) checkFilePassphrase(path, passphrase string) error {
 	return s.checkPassphrase(tr, passphrase)
 }
 
+// CheckPassphrase refuses a passphrase that does not open the backup on this
+// server. One without a passphrase needs none.
+func CheckPassphrase(info *Info, passphrase string) error {
+	if !info.Manifest.Encrypted {
+		return nil
+	}
+	return (&Service{}).checkFilePassphrase(info.Path, passphrase)
+}
+
 // decrypt opens a payload made with Encrypt.
 func decrypt(r io.Reader, passphrase string) (io.Reader, error) {
 	if passphrase == "" {

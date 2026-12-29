@@ -348,6 +348,21 @@ describe('One Save bar for the whole section', () => {
 		).toBeGreaterThan(0);
 		expect(server.posted('PUT /api/system/standby')).toEqual([]);
 	});
+
+	test('names the file that Sync now left out although the standby has a backup', async () => {
+		const data = { ...standby.data, role: 'standby', running: true };
+		const left = 'neopbx-20261229-020000-scheduled-0a1b2c.tar: the passphrase does not open the backup';
+		server.reply('GET /api/system/standby', ok(data));
+		serve();
+		server.reply(
+			'POST /api/system/standby/sync',
+			ok({ ...data, state: { ...data.state, sync_error: left } })
+		);
+		render(BackupPage);
+		await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+		expect(await screen.findAllByText(left)).toHaveLength(2);
+		expect(screen.queryByText(en.system.standby.synced)).toBeNull();
+	});
 });
 
 describe('Help only where the reader needs it', () => {

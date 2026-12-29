@@ -194,7 +194,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch code {
 	case "backup_not_found", "backup_target_not_found":
 		status = http.StatusNotFound
-	case "backup_busy", "restore_pending", "backup_exists":
+	case "backup_busy", "restore_pending", "backup_exists", "backup_used_by_standby":
 		status = http.StatusConflict
 	case "backup_too_large":
 		status = http.StatusRequestEntityTooLarge
@@ -590,7 +590,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, backup.ErrBusy)
 		return
 	}
-	if err := backup.Delete(h.d.Config.BackupDir, id); err != nil {
+	if err := h.svc.DeleteBackup(r.Context(), id); err != nil {
 		fail(w, r, err)
 		return
 	}

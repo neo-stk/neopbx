@@ -389,20 +389,15 @@ var (
 	ErrNoneFound  = errors.New("failover: the target has no backup of the active server")
 )
 
-func (s *Service) secretFingerprint() string {
-	secret, err := s.o.Config.LoadSecret()
-	if err != nil {
-		return ""
-	}
-	return backup.Fingerprint(secret)
-}
-
 // Sync takes the newest backup of the active server from the target when
 // it is newer than the one the standby has, and checks it the way a
 // restore would (manifest, signature, version, checksums, passphrase,
 // database). A file that does not pass is left out and the next older one
 // tried; the sync's error names it. A backup this server made itself is never
 // taken.
+//
+// The error is a *LeftOutError when the standby has a checked backup all the
+// same.
 func (s *Service) Sync(ctx context.Context) error {
 	for {
 		if err := s.syncOnce(ctx); !errors.Is(err, errOtherSource) {
@@ -410,6 +405,13 @@ func (s *Service) Sync(ctx context.Context) error {
 		}
 	}
 }
+
+// LeftOutError names a file a sync left out while the standby has a checked
+// backup, the one it had or an older one it took: the sync did what it can.
+type LeftOutError struct{ err error }
+
+func (e *LeftOutError) Error() string { return e.err.Error() }
+func (e *LeftOutError) Unwrap() error { return e.err }
 
 // errOtherSource ends a sync whose source was changed while it ran.
 var errOtherSource = errors.New("failover: the standby's source was changed")
@@ -532,6 +534,12 @@ func (s *Service) fetch(ctx context.Context, set Settings, cur State) (*backup.I
 		if strings.TrimSuffix(obj.Name, ".tar") <= cur.BackupID || n.opened == maxOpened || n.fetched == maxFetched {
 			break
 		}
+		if n.read == maxRead {
+			if refused == nil && cur.BackupID == "" {
+				return nil, fmt.Errorf("%w among its %d newest files", ErrNoneFound, maxRead)
+			}
+			break
+		}
 		info, err := s.take(ctx, tg, obj, pass, &n)
 		if err != nil {
 			err = fmt.Errorf("%s: %w", obj.Name, err)
@@ -546,20 +554,33 @@ func (s *Service) fetch(ctx context.Context, set Settings, cur State) (*backup.I
 		if info == nil {
 			continue
 		}
-		return info, refused
+		return info, leftOut(refused)
 	}
-	if refused == nil && cur.BackupID == "" {
-		return nil, ErrNoneFound
+	switch {
+	case cur.BackupID != "":
+		return nil, leftOut(refused)
+	case refused != nil:
+		return nil, refused
 	}
-	return nil, refused
+	return nil, ErrNoneFound
+}
+
+// leftOut is err for a standby that has a checked backup, nil for nil.
+func leftOut(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &LeftOutError{err}
 }
 
 // tries counts what one sync does with files it may then refuse, and does
-// again at the next one: trying the passphrase takes a second and 256 MB of
-// memory, and damage shows only once a file is fetched whole.
-type tries struct{ opened, fetched int }
+// again at the next one: the start of a file is a request to the target,
+// trying the passphrase takes a second and 256 MB of memory, and damage shows
+// only once a file is fetched whole.
+type tries struct{ read, opened, fetched int }
 
 const (
+	maxRead    = 100
 	maxOpened  = 10
 	maxFetched = 3
 )
@@ -608,13 +629,14 @@ func (s *Service) take(ctx context.Context, tg target.Target, obj target.Object,
 		// Not fetched at every sync only to end at the limit
 		return nil, fmt.Errorf("fetch: %w", overLimit(limit))
 	}
-	env, own := s.env(), s.secretFingerprint()
+	env := s.env()
 	// Its start first, so a file that is refused is not fetched
+	n.read++
 	m, err := backup.CheckRemote(ctx, env, tg, obj.Name, nil)
 	if err != nil {
 		return nil, unvouched(err)
 	}
-	if own != "" && m.SecretFingerprint == own {
+	if backup.MadeHere(env, m) {
 		return nil, nil
 	}
 	if err := backup.Vouched(env, m); err != nil {
@@ -884,6 +906,13 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 	if err := backup.Vouched(env, info.Manifest); err != nil {
 		return fmt.Errorf("%w: %v", ErrNoBackup, unvouched(err))
 	}
+	pass, err := s.passphrase(ctx)
+	if err != nil {
+		return err
+	}
+	if err := backup.CheckPassphrase(info, pass); err != nil {
+		return err
+	}
 	if set.Hook != "" {
 		hctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		out, err := exec.CommandContext(hctx, set.Hook, "take-over", id).CombinedOutput()
@@ -891,10 +920,6 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 		if err != nil {
 			return &hookError{failed: fmt.Sprintf("the hook %s: %v", set.Hook, err), output: strings.TrimSpace(string(out))}
 		}
-	}
-	pass, err := s.passphrase(ctx)
-	if err != nil {
-		return err
 	}
 	staged, err := backup.Stage(ctx, env, info.Path, backup.StageOptions{Passphrase: pass})
 	if err != nil {

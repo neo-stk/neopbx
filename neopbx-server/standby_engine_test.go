@@ -13,8 +13,8 @@ import (
 func TestAStandbyStartsNoCallEngine(t *testing.T) {
 	standby := map[string]string{failover.SettingsKey: `{"role":"standby","active_url":"https://a.example","target_id":"1","sync_minutes":15,"probe_seconds":30,"failures_to_take_over":6}`}
 	cfg := &config.Config{Asterisk: true}
-	if !standbyLeavesAsteriskOff(standby, cfg) || cfg.Asterisk {
-		t.Fatalf("a standby keeps the link to Asterisk: %+v", cfg.Asterisk)
+	if !standbyLeavesAsteriskOff(standby, cfg) || cfg.Asterisk || !cfg.AsteriskWaits {
+		t.Fatalf("a standby keeps the link to Asterisk, or a restore would leave Asterisk's files out: %v, %v", cfg.Asterisk, cfg.AsteriskWaits)
 	}
 	svc, err := startPBX(context.Background(), cfg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)

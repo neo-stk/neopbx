@@ -423,7 +423,11 @@
 		standbyActionLine = { message: '', tone: 'neutral' };
 		try {
 			standby = await syncStandby();
-			standbyActionLine = { message: t('system.standby.synced'), tone: 'ok' };
+			// A file was left out, and the standby has a checked backup all the same
+			const left = standby.state.sync_error;
+			standbyActionLine = left
+				? { message: left, tone: 'error' }
+				: { message: t('system.standby.synced'), tone: 'ok' };
 		} catch (err) {
 			standbyActionLine = {
 				message: failureText(err, t('system.standby.sync_failed')) ?? '',
