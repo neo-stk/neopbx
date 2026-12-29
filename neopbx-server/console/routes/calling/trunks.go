@@ -316,7 +316,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		if id, err = h.s.CreateTrunk(r.Context(), tx, t, password); err != nil {
 			return err
 		}
-		if err := h.s.LookUpHosts(r.Context(), tx, id); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, nil, id); err != nil {
 			return err
 		}
 		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
@@ -413,7 +413,7 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err
 		}
-		if err := h.s.LookUpHosts(r.Context(), tx, t.ID); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, &before, t.ID); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.updated", TargetType: "trunk", TargetID: idText(t.ID),

@@ -41,6 +41,10 @@ const (
 	// keyHostsWaiting and a line's id are the key that marks a saved line
 	// whose names were not looked up yet. Each save writes another value.
 	keyHostsWaiting = "calling.same_hosts_waiting."
+	// newNames begins the value of a mark whose line has names it did not
+	// have before, until those had an answer: nothing says yet whether the
+	// line is at another one's provider (#2810).
+	newNames = "new:"
 )
 
 const (
@@ -157,9 +161,27 @@ func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agr
 
 // LookUpHosts marks a line saved in tx: its names are looked up after the
 // commit, once HostsSaved was called or the server started again. While the
-// phone engine is off, that is the next start with it.
-func (s *Store) LookUpHosts(ctx context.Context, tx *store.Tx, id int64) error {
-	return store.PutConfig(ctx, tx, keyHostsWaiting+idText(id), rand.Text(), s.now())
+// phone engine is off, that is the next start with it. before is the line as
+// it was, nil for a new one.
+func (s *Store) LookUpHosts(ctx context.Context, tx *store.Tx, before *Trunk, id int64) error {
+	key, value := keyHostsWaiting+idText(id), rand.Text()
+	had, err := config(ctx, tx, key)
+	if err != nil {
+		return err
+	}
+	fresh := before == nil || strings.HasPrefix(had, newNames)
+	if !fresh {
+		now, err := GetTrunk(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		had := trunkHosts(*before)
+		fresh = slices.ContainsFunc(trunkHosts(now), func(h string) bool { return !slices.Contains(had, h) })
+	}
+	if fresh {
+		value = newNames + value
+	}
+	return store.PutConfig(ctx, tx, key, value, s.now())
 }
 
 // HostsSaved has the names of the lines marked with LookUpHosts looked up in
@@ -209,12 +231,13 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 	asked := map[string]bool{}
 	seen := map[hostPair]bool{}
 	comparedBy := map[string]map[string]bool{} // the names, by the mark's key
+	ownBy := map[string][]string{}             // the line's own, in the same way
 	for i, l := range lines {
 		key := keyHostsWaiting + idText(l.ID)
 		if _, ok := waiting[key]; !ok {
 			continue
 		}
-		comparedBy[key] = map[string]bool{}
+		comparedBy[key], ownBy[key] = map[string]bool{}, names[i]
 		for _, own := range names[i] {
 			asked[own] = true
 			for j := range lines {
@@ -231,9 +254,9 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err() // the marks stay for the next start
 	}
-	changed, news := false, false
+	changed, news, decided := false, false, false
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		changed = false
+		changed, decided = false, false
 		pairs, err := changeSameHosts(ctx, tx, s.now(), func(had []hostPair) []hostPair {
 			// One that agreed after a former save stays while a name of it
 			// does not resolve: a line saved without DNS is not taken for
@@ -265,12 +288,22 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 		news = !slices.Equal(now, had)
 		changed = pairs || news
 		for key, value := range waiting {
-			if slices.ContainsFunc(unanswered, func(h string) bool { return comparedBy[key][h] }) {
+			silent := func(h string) bool { return slices.Contains(unanswered, h) }
+			again := slices.ContainsFunc(unanswered, func(h string) bool { return comparedBy[key][h] })
+			if again && (!strings.HasPrefix(value, newNames) || slices.ContainsFunc(ownBy[key], silent)) {
 				continue // the next round asks again
 			}
 			// A line saved again meanwhile has another value and stays
-			if _, err := store.DropConfigIf(ctx, tx, key, value); err != nil {
+			dropped, err := store.DropConfigIf(ctx, tx, key, value)
+			if err != nil {
 				return err
+			}
+			decided = decided || dropped && strings.HasPrefix(value, newNames)
+			if dropped && again {
+				// The line's own names are known, another one's is asked again
+				if err := store.PutConfig(ctx, tx, key, strings.TrimPrefix(value, newNames), s.now()); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -278,7 +311,7 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 	if err == nil && news && len(unanswered) > 0 {
 		logging.Logf("calling", "WARN: no answer for the server names %s of saved lines: under other names than another line's they count as another provider's until the lookup, once a minute, gets one", strings.Join(unanswered, ", "))
 	}
-	if err == nil && changed {
+	if err == nil && (changed || decided) {
 		d.Invalidate()
 	}
 	return err
@@ -369,7 +402,8 @@ func sameHosts(ctx context.Context, q store.Querier) ([]hostPair, error) {
 }
 
 // joinSameHosts tells the lines of a reading which others are at the same
-// provider under another name, and which were and cannot be told now.
+// provider under another name, and which were and cannot be told now. For a
+// line whose new names had no answer yet that is every other one.
 func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 	if !snap.routing.MultiCompany {
 		snap.sameHosts = nil
@@ -402,7 +436,7 @@ func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 			}
 			if agrees {
 				t.SameAs = append(t.SameAs, other)
-			} else if known {
+			} else if known || snap.undecided[id] {
 				t.MayBeSame = append(t.MayBeSame, other)
 			}
 		}
@@ -468,7 +502,7 @@ func (d *Directory) ProviderMates(ctx context.Context, trunk string) ([]Provider
 		case id == trunk || o.Bridge != nil:
 		case t.SameProvider(o):
 			out = append(out, ProviderMate{TrunkID: id, Agrees: true})
-		case slices.Contains(t.MayBeSame, id):
+		case slices.Contains(t.MayBeSame, id) && !snap.undecided[trunk]:
 			m := ProviderMate{TrunkID: id}
 			for _, own := range hostNames(t.Servers) {
 				for _, theirs := range hostNames(o.Servers) {
