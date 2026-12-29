@@ -156,7 +156,12 @@ func (h *handlers) saveStandby(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Role == failover.RoleStandby {
-		if _, err := h.standbyTargets(ctx, s.TargetID); err != nil {
+		_, err := h.standbyTargets(ctx, s.TargetID)
+		if err != nil && !errors.Is(err, backup.ErrTargetNotFound) {
+			routeutil.Internal(w, r, "standby target", err)
+			return
+		}
+		if err != nil {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.standby_target_id_invalid", "standby_target_id_invalid")
 			return
 		}
