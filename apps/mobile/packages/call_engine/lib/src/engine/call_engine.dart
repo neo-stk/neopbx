@@ -662,7 +662,7 @@ class CallEngine {
   /// When the server refuses it, the call goes on as before and this throws.
   /// With [forAnotherCall] the person talks in another call now: this one
   /// stays on hold here, without microphone and sound, whatever the server
-  /// answers. A refused hold is sent once more a second later. One that is
+  /// answers. A refused hold is asked for again until it is taken. One that is
   /// not up yet goes on hold when it is. An emergency call goes on with
   /// microphone and sound until the server has taken its hold.
   Future<void> hold(String callId, {bool forAnotherCall = false}) async {
@@ -802,29 +802,49 @@ class CallEngine {
     }
   }
 
-  /// Sends the hold of a call put aside in a second, unless the server has
-  /// taken one, or the call was resumed or ended by then: once more after a
-  /// refusal. A call that reconnects sends its hold with that.
-  void _sendHoldAgain(_ManagedCall call, CallPeerConnection pc) {
-    if (_disposed || call.isEnded || !call.localHold) {
+  /// Asks for the hold the server refused again after [wait], and on with
+  /// longer pauses up to [_holdAgainAtMost], until it is taken or the call is
+  /// resumed or ended: until then the other side hears silence instead of music
+  /// (#3329). A call that reconnects asks with that.
+  void _sendHoldAgain(
+    _ManagedCall call,
+    CallPeerConnection pc, [
+    Duration wait = const Duration(seconds: 1),
+  ]) {
+    bool over() =>
+        _disposed || call.isEnded || !call.localHold || call.holdTaken;
+    if (over()) {
       return;
     }
     call.holdTimer?.cancel();
-    call.holdTimer = Timer(const Duration(seconds: 1), () async {
+    call.holdTimer = Timer(wait, () async {
       call.holdTimer = null;
-      if (call.isEnded ||
-          !call.localHold ||
-          call.holdTaken ||
-          call.recovering) {
+      if (over()) {
         return;
       }
-      try {
-        await _sendHold(call, pc);
-      } on Object {
-        // It stays on hold here.
+      if (!call.recovering) {
+        try {
+          await _sendHold(call, pc);
+          return;
+        } on SipTransactionException catch (e) {
+          if (e.statusCode == 481) {
+            // The server has no such call any more
+            return;
+          }
+        } on Object {
+          // It stays on hold here.
+        }
       }
+      final longer = wait * 2;
+      _sendHoldAgain(
+        call,
+        pc,
+        longer < _holdAgainAtMost ? longer : _holdAgainAtMost,
+      );
     });
   }
+
+  static const Duration _holdAgainAtMost = Duration(seconds: 30);
 
   /// Resumes a locally held call via re-INVITE (`sendrecv`/`recvonly`), holding other calls.
   ///
@@ -1774,6 +1794,7 @@ class CallEngine {
     }
     if (!call.isEnded) {
       _endRecovery(call, pc);
+      _sendHoldAgain(call, pc);
     }
   }
 

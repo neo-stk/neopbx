@@ -2791,22 +2791,30 @@ void main() {
       async.flushMicrotasks();
     }
 
-    test('stays on hold when the server refuses it, asks once more and resumes',
-        () {
+    test(
+        'stays on hold when the server refuses it, asks again with longer '
+        'pauses until it is taken, and resumes (#3329)', () {
       fakeAsync((async) {
         final (:h, :first, :second, :media) =
-            talkingAndRinging(async, [491, 491]);
+            talkingAndRinging(async, [491, 491, 500, 491]);
+        final asked = <int>[];
+        final begun = async.elapsed;
         answer(h, second, async);
         expectAside(h, first, media);
         expect(h.engine.state.callById(second)?.state, CallState.answered);
         expect(h.media.createdPeers.last.attachedTrack, isNotNull);
-        expect(h.server.clientReInvites, hasLength(1));
 
-        async.elapse(const Duration(seconds: 1));
-        expect(h.server.clientReInvites, hasLength(2));
-        expect(h.server.clientReInvites.last.direction, SdpDirection.sendonly);
-        async.elapse(const Duration(seconds: 10));
-        expect(h.server.clientReInvites, hasLength(2));
+        for (var s = 0; s <= 120; s++) {
+          while (asked.length < h.server.clientReInvites.length) {
+            asked.add((async.elapsed - begun).inSeconds);
+          }
+          async.elapse(const Duration(seconds: 1));
+        }
+        expect(asked, [0, 1, 3, 7, 15]);
+        expect(
+          h.server.clientReInvites.map((r) => r.direction).toSet(),
+          {SdpDirection.sendonly},
+        );
         expectAside(h, first, media);
 
         unawaited(h.engine.resume(first));
@@ -2815,6 +2823,36 @@ void main() {
         expect(media.attachedTrack, isNotNull);
         expect(media.remoteAudioEnabled, isTrue);
         expectAside(h, second, h.media.createdPeers.last);
+        done(h, async);
+      });
+    });
+
+    test(
+        'a hold the server never takes is asked for every 30 seconds in the '
+        'end, and no more once the call is over', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, List.filled(100, 488));
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 61));
+        final asked = h.server.clientReInvites.length;
+        async.elapse(const Duration(seconds: 300));
+        expect(h.server.clientReInvites, hasLength(asked + 10));
+        expectAside(h, first, media);
+        unawaited(h.engine.hangup(first));
+        async.elapse(const Duration(seconds: 100));
+        expect(h.server.clientReInvites, hasLength(asked + 10));
+        done(h, async);
+      });
+    });
+
+    test('a hold is not asked for again when the server has no such call', () {
+      fakeAsync((async) {
+        final (:h, first: _, :second, media: _) =
+            talkingAndRinging(async, [491, 481, 491]);
+        answer(h, second, async);
+        async.elapse(const Duration(seconds: 100));
+        expect(h.server.clientReInvites, hasLength(2));
         done(h, async);
       });
     });
@@ -3453,7 +3491,10 @@ void main() {
               h.server.nextReInviteErrorStatuses.addAll([488, 488, 488, 488]);
             }
             async.elapse(const Duration(seconds: 40));
-            expect(sent(), [before, for (var i = 0; i < (refused ? 3 : 1); i++) after]);
+            // A hold is asked for until the server takes it (#3329): here the
+            // fifth time. A resume it refuses waits for the person
+            final times = !refused ? 1 : (back ? 3 : 5);
+            expect(sent(), [before, for (var i = 0; i < times; i++) after]);
             expect(h.server.byeCount, 0);
             if (back && !refused) {
               expectTalking(h, first, media);
