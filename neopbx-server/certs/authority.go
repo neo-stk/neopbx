@@ -34,14 +34,26 @@ const (
 	// look at
 	brokenSuffix = ".unreadable"
 
-	// authorityYears is how long an authority is valid. It ends before
-	// 2038, where the clock of an old phone ends.
+	// authorityYears is how long an authority is valid (authorityEnd).
 	authorityYears = 10
 	// The next authority is there two years before the end and signs from
 	// one year before it, so phones hold both for a year.
 	nextAuthorityWithin   = 2 * 365 * 24 * time.Hour
 	switchAuthorityWithin = (SelfSignedDays + 1) * 24 * time.Hour
 )
+
+// oldClocksEnd is before 19 January 2038, where the clock of an old phone ends.
+var oldClocksEnd = time.Date(2037, 12, 31, 0, 0, 0, 0, time.UTC)
+
+// authorityEnd is when an authority made now ends: before the clocks of old
+// phones do, unless that is so near that the next one would be due already.
+func authorityEnd(now time.Time) time.Time {
+	end := now.AddDate(authorityYears, 0, 0)
+	if end.After(oldClocksEnd) && oldClocksEnd.Sub(now) > nextAuthorityWithin {
+		return oldClocksEnd
+	}
+	return end
+}
 
 // authority is an authority of this server with its key.
 type authority struct {
@@ -66,7 +78,7 @@ func newAuthority(now time.Time) (*authority, []byte, error) {
 		// name
 		Subject:               pkix.Name{CommonName: "NeoPBX server authority " + serial.Text(16)[:8], Organization: []string{"NeoPBX"}},
 		NotBefore:             now.Add(-time.Hour),
-		NotAfter:              now.AddDate(authorityYears, 0, 0),
+		NotAfter:              authorityEnd(now),
 		KeyUsage:              x509.KeyUsageCertSign,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
