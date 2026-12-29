@@ -529,14 +529,17 @@ type observation struct {
 }
 
 // takeCall counts a call against the daily cap and checks the number
-// once more just before it is dialled.
-func (r *run) takeCall() error {
+// once more just before it is dialled. With enough set the run has what it
+// came for, and a cap that is reached only ends it.
+func (r *run) takeCall(enough bool) error {
 	if err := r.guard.Check(r.dial); err != nil {
 		return err
 	}
 	used, err := r.counter.Take()
 	if err != nil {
-		if errors.Is(err, ErrCapReached) {
+		if errors.Is(err, ErrCapReached) && enough {
+			r.res.add("daily cap", Skipped, "all %d test calls of today are used; the other modes were not tried", r.s.DailyCap)
+		} else if errors.Is(err, ErrCapReached) {
 			r.res.add("daily cap", Failed, "all %d test calls of today are used; nothing was dialled", r.s.DailyCap)
 		} else {
 			r.res.add("daily cap", Failed, "%v", err)
@@ -667,7 +670,7 @@ func (r *run) journal(ctx context.Context, inbound bool) (out, in *callRecord) {
 
 // smoke places the one test call and checks it.
 func (r *run) smoke(ctx context.Context) bool {
-	if err := r.takeCall(); err != nil {
+	if err := r.takeCall(false); err != nil {
 		return true
 	}
 	ob := r.call(ctx)
@@ -743,7 +746,7 @@ func (r *run) probe(ctx context.Context) bool {
 			r.res.add("probe", Failed, "set caller_id_mode=%s number_format=%s: %v", m.header, m.format, err)
 			break
 		}
-		if err := r.takeCall(); err != nil {
+		if err := r.takeCall(found != nil); err != nil {
 			refused = found == nil
 			break
 		}

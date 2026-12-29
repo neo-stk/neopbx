@@ -163,3 +163,22 @@ func TestTheCounterHoldsAcrossRunsAtOnce(t *testing.T) {
 		t.Errorf("%d calls taken with a cap of 5", taken)
 	}
 }
+
+func TestTheCapEndsAProbeThatFoundItsMode(t *testing.T) {
+	s := &Settings{DailyCap: 1}
+	guard, err := NewGuard(germany(t), []string{"+493023125000"}, []string{"+493023125000"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &run{s: s, res: &Result{}, guard: guard, dial: "+493023125000",
+		counter: &Counter{Path: filepath.Join(t.TempDir(), CounterFile), Cap: 1, Now: time.Now}}
+	if err := r.takeCall(false); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.takeCall(true); !errors.Is(err, ErrCapReached) || r.res.failed() {
+		t.Errorf("after a mode that worked: %v, %+v", err, r.res.Checks)
+	}
+	if err := r.takeCall(false); !errors.Is(err, ErrCapReached) || !r.res.failed() {
+		t.Errorf("before one worked: %v, %+v", err, r.res.Checks)
+	}
+}
