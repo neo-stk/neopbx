@@ -124,6 +124,9 @@ func (o *OutboundDial) answer(c *Call, leg *Leg) {
 	others := o.lineLegs()
 	o.connect(c, leg)
 	c.whenConnected(func() {
+		if o.winner != leg || !c.isParty(leg) {
+			return // the line went as it was connected, and another has the caller (lineCut)
+		}
 		for _, l := range others {
 			if l != leg && !l.Gone {
 				c.hangupBeside(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
