@@ -21,7 +21,7 @@ through a provider or the directory. If system administrators should go on chang
 Each department role now has everything the ones below it have, in their departments. New are:
 
 - Managers: **Change department settings**, **Assign and change numbers** and **Change call rules**. The last one covers
-  outbound and inbound rules, the block list and the department's emergency line.
+  outbound and inbound rules, the block list, the department's emergency line and its route points.
 - Group admins: **Pick up, transfer, park and end calls of others**, **Set the status of others** and **Switch office hours
   by hand**.
 
