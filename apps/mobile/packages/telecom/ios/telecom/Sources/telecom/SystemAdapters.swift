@@ -316,6 +316,23 @@ final class SystemAudioSession: AudioSessionProtocol {
     try? session.overrideOutputAudioPort(.speaker)
   }
 
+  func useRoute(id: String?) {
+    guard id == nil || id != chosenRouteId else { return }
+    resetVoiceChatOverrides()
+    if id == Self.speakerRouteId {
+      // A headset or car the person took meanwhile stays
+      chosenRouteId = id
+      reapplyChosenRoute()
+    } else if let id {
+      do {
+        try selectRoute(id: id)
+      } catch {
+        // A headset that is gone
+        chosenRouteId = nil
+      }
+    }
+  }
+
   func availableRoutes() -> [WireAudioRoute] {
     let activeOutput = session.currentRoute.outputs.first
     let activeOutputType = activeOutput.map { Self.mapPortType($0.portType) }

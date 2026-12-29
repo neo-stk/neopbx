@@ -806,7 +806,9 @@ PushKit and Android self-managed `ConnectionService`).
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges
   `didActivate`/`didDeactivate` to WebRTC's `RTCAudioSession`; ringback tones play without
-  activating `AVAudioSession` on their own. On Android, Telecom owns the audio mode, audio focus
+  activating `AVAudioSession` on their own. A route the person chooses on iOS is the one of the call
+  they hear: a new call starts on the earpiece or the headset, also beside a held call on the
+  speaker, and the held one gets its route back when they return to it. On Android, Telecom owns the audio mode, audio focus
   and the route of every call it carries (`FlutterWebRTC`'s internal `AudioSwitch` is disabled):
   the routes come from the connection's endpoint callbacks, a change is asked of Telecom, and the
   call screen shows a route only once Telecom reports it (`TelecomAudioRouteBridge`,
