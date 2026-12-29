@@ -321,7 +321,8 @@ export function ruleProblem(v: RuleValues): string {
 	if ((v.applies_to === 'department' || v.applies_to === 'queue') && !v.department_id)
 		return 'recording_rules.department_required';
 	if (days(v.retention_days) === null) return 'recording_rules.retention_invalid';
-	if (takesKey(v.announcement) && !/^[0-9*#]$/.test(v.objection_key)) return 'recording_rules.key_invalid';
+	if (v.mode !== 'never' && takesKey(v.announcement) && !/^[0-9*#]$/.test(v.objection_key))
+		return 'recording_rules.key_invalid';
 	return '';
 }
 
