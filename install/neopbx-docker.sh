@@ -1681,6 +1681,7 @@ cmd_install() {
 	fi
 	say "  Settings: $DIR/.env"
 	say "  Manage:   sudo bash $DIR/neopbx-docker.sh status | update | logs | stop | start"
+	https_on && return
 	say ""
 	say "The console speaks plain HTTP. Put a reverse proxy with HTTPS in front of it before"
 	say "people sign in from other machines; the web caller needs HTTPS (docs/install.md)."
