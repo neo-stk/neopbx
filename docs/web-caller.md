@@ -166,6 +166,9 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     and the app rings. When many apps come back at once, ten are checked every tenth of a second.
   - An app that does not come back while the keeper holds its connection, or does not answer Asterisk
     within 5 seconds of its first check, counts as not registered: the call takes that rule.
+  - When Asterisk does not list its contacts after the server connected, the server goes on with what
+    Asterisk's events tell. An app they told nothing of may be unreachable, so a call to it waits the
+    same way, and the server has it checked once it is back.
   - The app counts as registered meanwhile, in the presence too.
 
   Desk phones connect to Asterisk directly, so a restart of the server does not touch them.
