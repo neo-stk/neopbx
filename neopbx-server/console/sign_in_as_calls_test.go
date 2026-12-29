@@ -29,6 +29,8 @@ func TestSignedInAsSomebodyNoCallIsPlaced(t *testing.T) {
 		// Every route about calls and rooms that is asked to do something is
 		// closed, unless it stands here with what it does instead
 		open := map[string]string{
+			"POST /api/calls/{id}/transfer":                      "closed once the call is found: TestCallControlRoutes",
+			"POST /api/calls/{id}/divert":                        "closed once the call is found: TestCallControlRoutes",
 			"POST /api/calls/{id}/hangup":                        "ends a call",
 			"POST /api/calls/{id}/hold":                          "of a call that is up",
 			"POST /api/calls/{id}/resume":                        "of a call that is up",
@@ -46,7 +48,7 @@ func TestSignedInAsSomebodyNoCallIsPlaced(t *testing.T) {
 			"POST /api/conference-rooms/{id}/end":                "of the room",
 			"POST /api/conference-rooms/{id}/recording":          "of the room",
 		}
-		about := regexp.MustCompile(`^/api/(calls|me/calls|clicktocall/call|conference-rooms/\{id\}|park-slots/\{id\}|route-points/\{id\}/calls)(/|$)|/(dial-out|join-by-phone|call-me|record)$`)
+		about := regexp.MustCompile(`^/api/(calls|me/calls|clicktocall/call|conference-rooms/\{id\}|park-slots/\{id\}|route-points/\{id\}/calls)(/|$)|/(dial-out|join-by-phone|call-me|record|phone-recording)$`)
 		var closed []string
 		for _, rt := range s.srv.Deps().Router.Routes() {
 			name := rt.Method + " " + rt.Path
@@ -59,8 +61,8 @@ func TestSignedInAsSomebodyNoCallIsPlaced(t *testing.T) {
 				t.Errorf("%s answers %d %s", name, a.status, a.raw)
 			}
 		}
-		for _, name := range []string{"POST /api/calls", "POST /api/calls/pickup", "POST /api/calls/{id}/transfer", "POST /api/calls/{id}/add",
-			"POST /api/calls/{id}/divert", "POST /api/calls/{id}/monitor", "POST /api/clicktocall/call", "POST /api/park-slots/{id}/retrieve",
+		for _, name := range []string{"POST /api/calls", "POST /api/calls/pickup", "POST /api/calls/{id}/add",
+			"POST /api/prompts/phone-recording", "POST /api/calls/{id}/monitor", "POST /api/clicktocall/call", "POST /api/park-slots/{id}/retrieve",
 			"POST /api/conference-rooms/{id}/participants", "POST /api/meetings/{id}/dial-out", "POST /api/meetings/{id}/join-by-phone",
 			"POST /api/meet/{link}/dial-out", "POST /api/call-flows/{id}/call-me", "POST /api/voicemail/boxes/{id}/greetings/{kind}/record"} {
 			if !slices.Contains(closed, name) {
@@ -95,11 +97,6 @@ func TestSignedInAsSomebodyNoCallIsPlaced(t *testing.T) {
 		} {
 			if a := x.c.do("POST", x.path, x.body); a.code() != "asterisk_off" {
 				t.Errorf("%s: %d %s", x.what, a.status, a.raw)
-			}
-		}
-		for _, path := range []string{"/api/calls/c1/transfer", "/api/calls/c1/divert"} {
-			if a := owner.do("POST", path, map[string]any{"number": "112"}); a.code() == "not_while_impersonating" {
-				t.Errorf("112 at %s: %d %s", path, a.status, a.raw)
 			}
 		}
 	})

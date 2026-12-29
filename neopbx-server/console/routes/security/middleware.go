@@ -7,12 +7,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
@@ -28,14 +26,12 @@ import (
 // emergency service woke reads that call (readsCallBack). Loopback addresses
 // always pass, so a command on the server still reaches the API.
 func Middleware(s *security.Service, woken CallBacks) kit.Middleware {
-	failed := limits.New(limits.Config{Name: "woken_apps", WindowMs: time.Minute.Milliseconds(), Max: wokenAppFailures, KeyKind: "address",
-		Key: func(r *http.Request) string { return limits.AddressKey(kit.ClientIP(r)) }})
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if s != nil {
 				ip := kit.ClientIP(r)
 				v := s.CheckConsole(ip)
-				if v.Blocked() && v.Reach == security.ReachSignIn && wokenApp(r, woken, failed) {
+				if v.Blocked() && v.Reach == security.ReachSignIn && wokenApp(r, woken) {
 					next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), wokenAppKey{}, true)))
 					return
 				}
@@ -128,20 +124,14 @@ func callsEmergency(r *http.Request) bool {
 	return false
 }
 
-// wokenAppFailures is how many requests of woken apps with a credential that
-// does not hold an address may send in a minute: many phones share an office's.
-const wokenAppFailures = 120
-
 // wokenAppKey is the context key of a request Middleware let on for wokenApp.
 type wokenAppKey struct{}
 
 // wokenApp reports whether a phone app that is signed in reads what a push woke
 // it for, or declines that call. It has no session at hand then and sends the
 // device credential of its push registration, which ends with the sign-in. It is
-// checked here, so that nobody else at the address gets past the block. Past
-// wokenAppFailures wrong credentials in a minute the address waits for the next
-// one, and the store is not asked.
-func wokenApp(r *http.Request, woken CallBacks, failed *limits.Limiter) bool {
+// checked here, so that nobody else at the address gets past the block.
+func wokenApp(r *http.Request, woken CallBacks) bool {
 	credential, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Device ")
 	if !ok {
 		return false
@@ -158,14 +148,7 @@ func wokenApp(r *http.Request, woken CallBacks, failed *limits.Limiter) bool {
 			return false
 		}
 	}
-	if failed.Over(r) {
-		return false
-	}
-	if woken.SignedInApp(r.Context(), device, credential) {
-		return true
-	}
-	failed.Count(r)
-	return false
+	return woken.SignedInApp(r.Context(), device, credential)
 }
 
 // CallBacks knows the phone apps with a push registration, and which were woken

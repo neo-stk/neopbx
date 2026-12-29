@@ -480,7 +480,11 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if h.d.Calling != nil && routeutil.RefuseCallAs(w, r, h.d.Calling.Directory(), routeutil.IDText(x.ID), routeutil.IDText(x.DepartmentID), number) {
+	var dir *calling.Directory
+	if h.d.Calling != nil {
+		dir = h.d.Calling.Directory()
+	}
+	if routeutil.RefuseCallAs(w, r, dir, routeutil.IDText(x.ID), routeutil.IDText(x.DepartmentID), number) {
 		return
 	}
 	if DialCode(number) && !h.emergencyNumber(ctx, x, number) {

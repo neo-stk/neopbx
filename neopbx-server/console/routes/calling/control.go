@@ -212,6 +212,9 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 			}
 		}
 	}
+	if in.Number != "" && routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(x.ID), idText(x.DepartmentID), in.Number) {
+		return
+	}
 	if err := step(call.ID, idText(x.ID), opts...); err != nil {
 		controlFailed(w, r, err)
 		return
@@ -277,9 +280,6 @@ func (h *handlers) transfer(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
 		return
 	case in.Number != "":
-		if own, _ := h.ownExtension(r); routeutil.RefuseCallAs(w, r, h.s.Directory(), idText(own.ID), idText(own.DepartmentID), in.Number) {
-			return
-		}
 		h.control(w, r, in, "call.transferred", func(id, ext string, o ...engine.ControlOption) error {
 			return h.d.PBX.Transfer(r.Context(), id, ext, in.Number, o...)
 		}, calling.AuditNumber(r.Context(), h.d.Store, nil, in.Number))

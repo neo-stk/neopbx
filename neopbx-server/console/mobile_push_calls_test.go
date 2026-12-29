@@ -455,17 +455,13 @@ func TestAWokenAppTakesCallsWhereFailedSignInsBlockedTheAddress(t *testing.T) {
 		account := newCredential()
 		w.login("vera", "vera-password", here).do("PUT", "/api/me/push", pushRegistration(protocol.Android, strings.Repeat("v", 64), account)).
 			want(t, 200, "register Vera's account")
-		block := func(address string) {
-			t.Helper()
-			if err := db.InTx(t.Context(), func(tx *store.Tx) error {
-				_, err := security.CreateEntry(t.Context(), tx, w.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: address, Source: security.SourceWebSignIn})
-				return err
-			}); err != nil {
-				t.Fatal(err)
-			}
-			w.srv.security.Changed(t.Context())
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			_, err := security.CreateEntry(t.Context(), tx, w.clock.Now(), security.NewEntry{Action: security.ActionBlock, Address: here, Source: security.SourceWebSignIn})
+			return err
+		}); err != nil {
+			t.Fatal(err)
 		}
-		block(here)
+		w.srv.security.Changed(t.Context())
 		// The app sends its device credential and no cookies
 		with := func(credential, method, path string, body any) answer {
 			c := w.client(here)
@@ -534,23 +530,8 @@ func TestAWokenAppTakesCallsWhereFailedSignInsBlockedTheAddress(t *testing.T) {
 		status("active")
 		with(w.cred, "GET", pending, nil).want(t, 200, "the app of the active account")
 
-		// Many wrong credentials: the address waits, a right one too, and another address does not
-		const elsewhere = "192.0.2.51"
-		block(elsewhere)
-		for range 121 {
-			refused("a wrong credential", with(newCredential(), "GET", pending, nil))
-		}
-		refused("the app after many wrong ones", with(w.cred, "GET", pending, nil))
-		there := w.client(elsewhere)
-		there.headers["Authorization"] = "Device " + w.cred
-		there.send("GET", pending, nil, "").want(t, 200, "the app at another address")
-
 		w.phone.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
-		refused("the app once it is signed out", func() answer {
-			c := w.client(elsewhere)
-			c.headers["Authorization"] = "Device " + w.cred
-			return c.send("GET", pending, nil, "")
-		}())
+		refused("the app once it is signed out", with(w.cred, "GET", pending, nil))
 	})
 }
 

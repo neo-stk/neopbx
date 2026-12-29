@@ -67,7 +67,7 @@ func Register(d *kit.Deps, m *media.Service) {
 	d.Router.Delete("/api/prompts/sets/{id}/sounds/{sound}", h.revert, edit)
 	d.Router.Get("/api/prompts/sets/{id}/sounds/{sound}/original", h.original, view)
 	h.registerAnnouncements()
-	d.Router.Post("/api/prompts/phone-recording", h.recordByPhone, edit)
+	d.Router.Post("/api/prompts/phone-recording", h.recordByPhone, edit, routeutil.NoCallsAs)
 	d.Router.Get("/api/prompts/phone-recording", h.phoneRecording, edit)
 	d.Router.Delete("/api/prompts/phone-recording", h.cancelPhoneRecording, edit)
 	d.Router.Get("/api/prompts/phone-recording/audio", h.phoneRecordingAudio, edit)
