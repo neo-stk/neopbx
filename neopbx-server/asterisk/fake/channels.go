@@ -119,7 +119,7 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 		c.behaviour.Unreachable = true
 		f.repeatInviteLocked(c, 500*time.Millisecond, 0)
 	} else {
-		f.respondLocked(c, b)
+		f.reachedLocked(c, b)
 	}
 	// Asterisk ends a dial that timed out with a soft hangup, like an ARI
 	// hangup; ChannelDestroyed carries cause 19.
@@ -147,7 +147,21 @@ func (f *Fake) repeatInviteLocked(c *channel, wait, out time.Duration) {
 			return
 		}
 		c.behaviour.Unreachable = false
-		f.respondLocked(c, *c.behaviour)
+		f.reachedLocked(c, *c.behaviour)
+	})
+}
+
+// reachedLocked is a call that has reached the far end, which may take its time to say
+// anything (Behaviour.FirstWordAfter).
+func (f *Fake) reachedLocked(c *channel, b Behaviour) {
+	if b.FirstWordAfter <= 0 {
+		f.respondLocked(c, b)
+		return
+	}
+	c.behaviour.Unreachable = true
+	f.afterLocked(c, b.FirstWordAfter, func() {
+		c.behaviour.Unreachable = b.Unreachable
+		f.respondLocked(c, b)
 	})
 }
 

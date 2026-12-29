@@ -32,6 +32,9 @@ type Behaviour struct {
 	// with the first INVITE, or one of those SIP repeats after 0.5, 1.5, 3.5, 7.5,
 	// 15.5 and 31.5 seconds. Without one the dial fails as with Unreachable.
 	Hears func(at time.Time) bool
+	// FirstWordAfter is how long the far end sends nothing back at all once a call has
+	// reached it, not even 100 Trying. RespondAfter counts from then.
+	FirstWordAfter time.Duration
 	// Progress makes the phone send a session progress (SIP 183) and never
 	// say that it rings.
 	Progress bool
