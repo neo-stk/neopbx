@@ -429,11 +429,15 @@ type postgresRestore struct {
 
 // RestoredBackup describes the backup a restore brought back.
 type RestoredBackup struct {
-	ID                        string         `json:"id"`
-	Name                      string         `json:"name"`
-	CreatedAt                 time.Time      `json:"created_at"`
-	ProductVersion            string         `json:"product_version"`
-	SchemaVersion             int            `json:"schema_version"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	CreatedAt      time.Time `json:"created_at"`
+	ProductVersion string    `json:"product_version"`
+	SchemaVersion  int       `json:"schema_version"`
+	// ServerID is the server that made it. Elsewhere says that its data is no
+	// earlier state of this server's (earlier).
+	ServerID                  string         `json:"server_id,omitempty"`
+	Elsewhere                 bool           `json:"elsewhere,omitempty"`
 	Contents                  []string       `json:"contents"`
 	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines,omitempty"`
 	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences,omitempty"`
@@ -449,7 +453,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 	p := &Plan{
 		AttemptID: rand.Text(), State: "prepared", Revision: planRevision, Request: by, SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
-			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...)},
+			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...), ServerID: m.ServerID, Elsewhere: !earlier(env, m)},
 	}
 	fail := func(err error) (*Plan, error) {
 		for _, pt := range p.Parts {
@@ -467,10 +471,11 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		for _, c := range companions {
 			_ = os.RemoveAll(c + oldSuffix)
 		}
+		// Before the copy: fail removes what a copy that stops leaves
+		p.Parts = append(p.Parts, part{Name: name, Target: target, Companions: companions})
 		if err := copyTree(src, dst); err != nil {
 			return fmt.Errorf("put %s in place: %w", name, err)
 		}
-		p.Parts = append(p.Parts, part{Name: name, Target: target, Companions: companions})
 		return nil
 	}
 
@@ -485,12 +490,10 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 	} else {
 		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), Schema: s.schema}
 	}
+	if err := keepReplaced(env, m); err != nil {
+		return fail(err)
+	}
 	if s.secret != "" {
-		// The secret this restore replaces opens this server's backups
-		// without keys, the safety backup among them: it is kept
-		if err := keepSecret(cfg.DataDir, installSecret(env)); err != nil {
-			return fail(err)
-		}
 		src := filepath.Join(s.Dir, "secret.given")
 		if err := os.WriteFile(src, []byte(s.secret+"\n"), 0o600); err != nil {
 			return fail(err)
@@ -499,33 +502,12 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 			return fail(err)
 		}
 	}
-	own := Fingerprint(installSecret(env)) == m.SecretFingerprint
-	for _, it := range Items() {
-		if !m.Has(it.Group) {
-			continue
-		}
-		src := filepath.Join(s.Dir, filepath.FromSlash(it.payloadPath()))
-		info, err := os.Stat(src)
-		if errors.Is(err, fs.ErrNotExist) {
-			// The group is in the backup, this item of it was not on
-			// the old server: the install's own stays.
-			continue
-		}
-		if err != nil {
-			return fail(err)
-		}
-		if info.IsDir() != it.Dir {
-			return fail(fmt.Errorf("%w: %s has the wrong type", ErrCorrupt, it.Name))
-		}
-		target := it.Path(env.Config)
-		if target == "" {
-			continue
-		}
-		if it.RestoreOnlyIfMissing {
-			if _, err := os.Stat(target); err == nil {
-				continue
-			}
-		}
+	list, err := places(env, s)
+	if err != nil {
+		return fail(err)
+	}
+	for _, pl := range list {
+		it, src, target := pl.item, pl.src, pl.target
 		if left := target + oldSuffix; it.KeepNewer && present(left) {
 			// The last restore could not move all of it (keepNewer)
 			if err := os.Rename(left, target+keptSuffix+p.PreparedAt.Format("20060102-150405")); err != nil {
@@ -544,8 +526,9 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		if err := stagePart(it.Name, src, target); err != nil {
 			return fail(err)
 		}
-		// Another server's files belong to other people
-		p.Parts[len(p.Parts)-1].KeepNewer = it.KeepNewer && own
+		// In another server's data nobody knows them: they belong to other
+		// people, or were deleted there after a takeover
+		p.Parts[len(p.Parts)-1].KeepNewer = it.KeepNewer && !p.Backup.Elsewhere
 	}
 	// The settings file beside the data belongs to the restore prepared
 	// last: this one's, else none. A Stage, a failed restore or a
@@ -561,6 +544,137 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		return fail(err)
 	}
 	return p, nil
+}
+
+// keepReplaced keeps the secret a restore of m replaces, by the backup's or by
+// one given for it: it opens this server's backups without keys, the safety
+// backup among them.
+func keepReplaced(env Env, m *Manifest) error {
+	have := installSecret(env)
+	if Fingerprint(have) == m.SecretFingerprint {
+		return nil
+	}
+	return keepSecret(env.Config.DataDir, have)
+}
+
+// place is an item of a staged backup and where it goes on this server.
+type place struct {
+	item        Item
+	src, target string
+}
+
+// places lists the items of the backup that a restore puts in place here.
+func places(env Env, s *Staged) ([]place, error) {
+	var out []place
+	for _, it := range Items() {
+		if !s.Manifest.Has(it.Group) {
+			continue
+		}
+		src := filepath.Join(s.Dir, filepath.FromSlash(it.payloadPath()))
+		info, err := os.Stat(src)
+		if errors.Is(err, fs.ErrNotExist) {
+			// The group is in the backup, this item of it was not on
+			// the old server: the install's own stays.
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if info.IsDir() != it.Dir {
+			return nil, fmt.Errorf("%w: %s has the wrong type", ErrCorrupt, it.Name)
+		}
+		target := it.Path(env.Config)
+		if target == "" {
+			continue
+		}
+		if it.RestoreOnlyIfMissing {
+			if _, err := os.Stat(target); err == nil {
+				continue
+			}
+		}
+		out = append(out, place{it, src, target})
+	}
+	return out, nil
+}
+
+// CheckPrepare finds what would stop Prepare, and the swap at the start, for a
+// caller who has something to do in between that is not taken back: a folder
+// that takes no files or is a mounted drive the swap cannot rename, and a disk
+// without room for the copies. It leaves nothing behind but the secret Prepare
+// keeps too.
+func CheckPrepare(env Env, s *Staged) error {
+	cfg := env.Config
+	if err := keepReplaced(env, s.Manifest); err != nil {
+		return fmt.Errorf("keep this server's secret: %w", err)
+	}
+	// The plan and the settings file of the backup go into the data folder
+	need := map[string]int64{cfg.DataDir: 0}
+	if s.Manifest.Database.Dialect == "sqlite" {
+		target := cfg.DatabasePath
+		if cfg.Database.DSN != "" {
+			target = cfg.Database.DSN
+		}
+		size, err := treeSize(filepath.Join(s.Dir, filepath.FromSlash(s.Manifest.Database.File)))
+		if err != nil {
+			return err
+		}
+		need[filepath.Dir(target)] += size
+	}
+	list, err := places(env, s)
+	if err != nil {
+		return err
+	}
+	for _, pl := range list {
+		dir := filepath.Dir(pl.target)
+		if pl.item.Dir && mountPoint(pl.target) {
+			if !pl.item.KeepNewer {
+				return fmt.Errorf("put %s in place: a drive is mounted at %s, so the folder cannot be replaced", pl.item.Name, pl.target)
+			}
+			dir = pl.target
+		}
+		size, err := treeSize(pl.src)
+		if err != nil {
+			return err
+		}
+		need[dir] += size
+	}
+	disks := map[uint64]int64{}
+	for dir, size := range need {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return err
+		}
+		try, err := os.MkdirTemp(dir, ".neopbx-check-")
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(try); err != nil {
+			return err
+		}
+		d := diskOf(dir)
+		if d == nil {
+			continue
+		}
+		if disks[d.dev] += size; disks[d.dev] > d.free {
+			return fmt.Errorf("%w: the disk of %s", ErrNoSpace, dir)
+		}
+	}
+	return nil
+}
+
+// treeSize is the size of a file, or of the files in a folder.
+func treeSize(path string) (int64, error) {
+	var n int64
+	err := filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		info, err := d.Info()
+		if err == nil {
+			n += info.Size()
+		}
+		return err
+	})
+	return n, err
 }
 
 // Cancel drops a prepared restore that has not started its swap.
@@ -883,6 +997,7 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 	if err := writePlan(cfg.DataDir, p); err != nil {
 		return nil, err
 	}
+	noteCarried(env, p.Backup)
 	res := &Result{Backup: p.Backup, SafetyBackup: p.SafetyBackup, RestoredAt: env.now().UTC(),
 		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, FromTarget: p.FromTarget, Unsigned: p.Unsigned, TakeOver: p.TakeOver}
 	if raw, err := json.Marshal(res); err == nil {

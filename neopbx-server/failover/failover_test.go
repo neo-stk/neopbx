@@ -1033,8 +1033,8 @@ func TestATakeoverWithATargetThatDoesNotRead(t *testing.T) {
 	}
 }
 
-// An automatic takeover that fails says why, once for each reason: every
-// check tries it again, and the hook can print something else each time.
+// An automatic takeover that fails says why, once for each reason: it
+// is tried again, and the hook can print something else each time.
 func TestAnAutomaticTakeoverThatFailsSaysWhy(t *testing.T) {
 	ctx := t.Context()
 	shared := t.TempDir()
@@ -1055,11 +1055,15 @@ func TestAnAutomaticTakeoverThatFailsSaysWhy(t *testing.T) {
 	if err := svc.Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
+	now := time.Now()
+	svc.o.Now = func() time.Time { return now }
 	for i := range 4 {
+		now = now.Add(10 * time.Minute)
 		svc.Probe(ctx)
 		says(fmt.Sprintf("no answer after %d ms", 130000+i), 1)
 	}
 	says("the provider refused", 2)
+	now = now.Add(10 * time.Minute)
 	svc.Probe(ctx)
 	if got := strings.Join(codes(t, b.db), ","); got != "failover.active_down,failover.takeover_failed,failover.takeover_failed" || restarts.Load() != 0 {
 		t.Fatalf("events %s, %d restarts", got, restarts.Load())

@@ -433,6 +433,7 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 		infected, sig, err := sc.Scan(ctx, data)
 		if err != nil {
 			logging.Logf("chat", "ERROR: the malware check of an upload: %v", err)
+			s.CheckScannerSoon()
 			return File{}, ErrScanFailed
 		}
 		if infected {

@@ -166,3 +166,27 @@ func TestASupervisorHoldsAConversationWithChatEditAlone(t *testing.T) {
 		}
 	})
 }
+
+// A change of who may do what lets the conversations go at once, not with the
+// next look of the upkeep a minute later.
+func TestAConversationWaitsAgainAsSoonAsItsAgentMayNotHoldIt(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newSMSWorld(t, db)
+		w.inbound("+493023125841", "Is my order ready?")
+		id := mustID(w.only(w.viewer(w.ben), "waiting")[0].ID)
+		must(w.s.Take(w.ctx, w.viewer(w.ben), act, id))
+		ctx, stop := context.WithCancel(w.ctx)
+		done := make(chan struct{})
+		go func() { defer close(done); w.s.RunUpkeep(ctx, nil) }()
+		defer func() { stop(); <-done }()
+		eventually(t, "the upkeep listens", func() bool { return w.bus.Count() > 0 })
+		w.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(w.ctx, `UPDATE memberships SET department_id = ? WHERE account_id = ?`, w.support, w.ben)
+			return err
+		})
+		w.bus.AccessChanged()
+		eventually(t, "the conversation waits again", func() bool {
+			return must(w.s.Get(w.ctx, w.viewer(w.mia), id)).State == StateWaiting
+		})
+	})
+}

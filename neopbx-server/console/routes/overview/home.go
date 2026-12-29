@@ -388,6 +388,10 @@ const (
 	// check the active server's backup at its last sync (#2815). Details
 	// error, and backup_created_at of the newest backup it checked.
 	AttentionStandbySyncFailed = "standby_sync_failed"
+	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
+	// check, so every file is refused (chat.ReadScanFailure). Details since,
+	// and error with server.config.
+	AttentionMalwareCheckFailing = "malware_check_failing"
 	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
 	// several times without the right PIN in between, so somebody keeps
 	// trying PINs.
@@ -1226,6 +1230,21 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		// and the malware check of its files
+		failure, err := chat.ReadScanFailure(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home malware check", err)
+			return
+		}
+		if failure != nil {
+			item := AttentionItem{Kind: AttentionMalwareCheckFailing, Severity: SeverityWarning, Count: 1, Href: "/admin/messaging",
+				Details: map[string]string{"since": httpx.ISOTime(failure.Since)}}
+			// It can name the server clamd runs on
+			if g.HasSystem("server.config") {
+				item.Details["error"] = failure.Error
+			}
+			attention = append(attention, item)
+		}
 	}
 	// Recordings that could not be deleted (recording.delete)
 	if scope := g.Scope("recording.delete"); !scope.None() {
@@ -1563,7 +1582,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords, AttentionMalwareCheckFailing:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionCertificateWaits, AttentionMakerAuthority, AttentionPhoneRefused, AttentionPhoneCertificateEnded:
 		return 5

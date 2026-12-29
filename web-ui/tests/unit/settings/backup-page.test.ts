@@ -348,6 +348,34 @@ describe('One Save bar for the whole section', () => {
 		).toBeGreaterThan(0);
 		expect(server.posted('PUT /api/system/standby')).toEqual([]);
 	});
+
+	test('names the file that Sync now left out although the standby has a backup', async () => {
+		const data = { ...standby.data, role: 'standby', running: true };
+		const left = 'neopbx-20261229-020000-scheduled-0a1b2c.tar: the passphrase does not open the backup';
+		server.reply('GET /api/system/standby', ok(data));
+		serve();
+		server.reply(
+			'POST /api/system/standby/sync',
+			ok({ ...data, state: { ...data.state, sync_error: left } })
+		);
+		render(BackupPage);
+		await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+		expect(await screen.findAllByText(left)).toHaveLength(2);
+		expect(screen.queryByText(en.system.standby.synced)).toBeNull();
+	});
+
+	test('reads the state again after a sync that failed, which says why in full', async () => {
+		const data = { ...standby.data, role: 'standby', running: true };
+		const why = "the target has no backup of the active server; it left out 3 with this server's own id";
+		server.reply('GET /api/system/standby', ok(data));
+		server.reply('GET /api/system/standby', ok({ ...data, state: { ...data.state, sync_error: why } }));
+		serve();
+		server.reply('POST /api/system/standby/sync', fail(409, 'standby_none_found'));
+		render(BackupPage);
+		await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
+		expect(await screen.findByText(why)).toBeInTheDocument();
+		expect(screen.getByText(/server says standby_none_found/)).toBeInTheDocument();
+	});
 });
 
 describe('Help only where the reader needs it', () => {

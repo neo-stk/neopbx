@@ -795,6 +795,6 @@ func standbyLeavesAsteriskOff(saved map[string]string, cfg *config.Config) bool 
 	if !failover.IsStandby(saved) || !cfg.Asterisk {
 		return false
 	}
-	cfg.Asterisk = false
+	cfg.Asterisk, cfg.AsteriskWaits = false, true
 	return true
 }

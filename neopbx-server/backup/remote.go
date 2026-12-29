@@ -572,8 +572,8 @@ type disk struct {
 }
 
 // diskOf is the file system of a folder, or of its closest parent that
-// exists; nil when it cannot be read.
-func diskOf(dir string) *disk {
+// exists; nil when it cannot be read. A variable for the tests.
+var diskOf = func(dir string) *disk {
 	for {
 		var st syscall.Stat_t
 		var fs syscall.Statfs_t

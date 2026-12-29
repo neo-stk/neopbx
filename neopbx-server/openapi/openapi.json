@@ -17955,7 +17955,7 @@
         "operationId": "deleteBackup",
         "tags": ["backups"],
         "summary": "Delete a backup",
-        "description": "Removes the file from the server's backup folder; copies on targets stay. Needs `backup.run`.",
+        "description": "Removes the file from the server's backup folder; copies on targets stay. The backup a standby server takes over with is refused with 409 `backup_used_by_standby`. Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -71680,7 +71680,7 @@
           "system"
         ],
         "summary": "Take the newest backup now",
-        "description": "Looks at the target now and takes and checks a newer backup of the active server.",
+        "description": "Looks at the target now and takes and checks a newer backup of the active server. When it leaves a file out and the standby has a checked backup, the answer is 200 and `state.sync_error` names the file.",
         "x-permission": "server.config",
         "security": [
           {
@@ -88977,6 +88977,7 @@
               "backup_targets_same_place",
               "backup_target_other_server",
               "standby_sync_failed",
+              "malware_check_failing",
               "voicemail_wrong_pins",
               "phone_identity_changed",
               "phone_certificate_ended",

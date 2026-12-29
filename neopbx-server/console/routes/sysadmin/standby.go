@@ -237,7 +237,10 @@ func (h *handlers) standbyFail(w http.ResponseWriter, r *http.Request, err error
 func (h *handlers) syncStandby(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 	defer cancel()
-	if err := h.standby.Sync(ctx); err != nil {
+	err := h.standby.Sync(ctx)
+	// With a checked backup the answer is the state, whose sync_error names the
+	// file that was left out
+	if left := (*failover.LeftOutError)(nil); err != nil && !errors.As(err, &left) {
 		h.standbyFail(w, r, err)
 		return
 	}

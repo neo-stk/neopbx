@@ -35,6 +35,10 @@ func signature(secret string, m *Manifest) string {
 		m.Format, m.FormatVersion, m.ID, m.Name, m.Kind, m.CreatedAt.UTC().Format(time.RFC3339Nano), m.ProductVersion,
 		m.SchemaVersion, m.Database.Dialect, m.Database.File, m.Database.Tool, m.Encrypted, m.SecretFingerprint,
 		m.Contents, m.LeftOut, m.FilesCount, m.FilesBytes, m.Payload.File, m.Payload.SizeBytes, m.Payload.SHA256)
+	if m.ServerID != "" {
+		// One without it is signed as before
+		fmt.Fprintf(mac, "%q\n", m.ServerID)
+	}
 	return hex.EncodeToString(mac.Sum(nil))
 }
 

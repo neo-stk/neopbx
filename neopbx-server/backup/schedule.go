@@ -129,8 +129,9 @@ func (s Schedule) Next(t time.Time, loc *time.Location) time.Time {
 // expiredOn names the scheduled backups on the target that the retention rules
 // remove. Several servers may copy to one target, so only this server's own
 // count and go (#2915): their manifest names its secret and is signed with it.
-// One from before backups were signed goes once enough signed ones are newer,
-// but pushes none out. What is another server's or does not read stays.
+// One from before backups were signed, and one the other server of a takeover
+// made with the same secret, goes once enough of this server's are newer, but
+// pushes none out. What is another server's or does not read stays.
 func (s *Service) expiredOn(ctx context.Context, tg target.Target, keepCount int, keepAge time.Duration) ([]string, error) {
 	objs, err := tg.List(ctx)
 	if err != nil {
@@ -155,7 +156,9 @@ func (s *Service) expiredOn(ctx context.Context, tg target.Target, keepCount int
 			continue
 		}
 		names = append(names, scheduled[i].Name)
-		unsigned[scheduled[i].Name] = !b.checked
+		// The other server of a takeover has the same secret: its backups
+		// push none of this one's out
+		unsigned[scheduled[i].Name] = !b.checked || !MadeHere(s.env, b.Manifest)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -176,7 +179,7 @@ func scheduledAt(name string) (time.Time, bool) {
 
 // expiredNames picks the scheduled backups among file names that the
 // retention rules remove; the time in each name orders them. Those unsigned
-// names do not count as kept.
+// names, or that another server made, do not count as kept.
 func expiredNames(names []string, unsigned map[string]bool, keepCount int, keepAge time.Duration, now time.Time) []string {
 	type entry struct {
 		name string
