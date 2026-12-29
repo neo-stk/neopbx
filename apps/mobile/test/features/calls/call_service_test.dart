@@ -4323,12 +4323,16 @@ void main() {
       expect(service.current?.consulting, isTrue);
       expect(service.current?.onHoldCall?.number, '201');
       expect(service.current?.party.number, '203');
+      final second = service.current?.id;
 
       // Swap switches active and held calls (and does not feedback-loop through Telecom).
       service.swap();
       await _pumpMicrotasks();
       expect(service.current?.party.number, '201');
       expect(service.current?.onHoldCall?.number, '203');
+      // Each call has an id of its own, by which its sheets know it (#3345)
+      expect(service.current?.id, isNotEmpty);
+      expect(service.current?.id, isNot(second));
 
       // System-originated swap (from CallKit / Android Telecom) also swaps cleanly back.
       final tid201 = telecom.activeCalls.firstWhere((c) => c.handle == '201').callId;
@@ -4337,6 +4341,7 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.party.number, '203');
       expect(service.current?.onHoldCall?.number, '201');
+      expect(service.current?.id, second);
 
       // Swap back to 201 active before joining.
       service.swap();

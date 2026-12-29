@@ -277,6 +277,7 @@ class CallViewState {
   const CallViewState({
     required this.party,
     required this.phase,
+    this.id = '',
     this.line,
     this.elapsed = Duration.zero,
     this.heldFor = Duration.zero,
@@ -320,6 +321,10 @@ class CallViewState {
 
   final CallParty party;
   final CallPhase phase;
+
+  /// Which call this is, the same as long as it lasts; empty in the gallery's
+  /// samples and once it has moved to another device.
+  final String id;
 
   /// The line it came in on, such as "the Support line"; null for a call to
   /// the person's own extension.

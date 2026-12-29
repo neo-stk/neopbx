@@ -444,7 +444,8 @@ class IncomingCallScreen extends StatelessWidget {
             Builder(
               builder: (anchor) => NeoTextButton(
                 label: l10n.callReply,
-                onPressed: () => showReplySheet(context, name: party.name, actions: actions, anchor: anchor),
+                onPressed: () =>
+                    showReplySheet(context, id: state.id, name: party.name, actions: actions, anchor: anchor),
               ),
             ),
           ],
@@ -660,7 +661,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         label: l10n.keypad,
         enabled: talking,
         whyOff: whyTalking,
-        onPressed: (anchor) => showKeypadSheet(context, actions: actions, anchor: anchor),
+        onPressed: (anchor) => showKeypadSheet(context, id: state.id, actions: actions, anchor: anchor),
       ),
       if (audioKey)
         _Key(
@@ -694,6 +695,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             ? actions.completeTransfer()
             : showTransferSheet(
                 context,
+                id: state.id,
                 name: state.party.name,
                 actions: actions,
                 callBack: state.mayBeCallBack,
@@ -706,7 +708,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         enabled: answered && !two,
         whyOff: two ? l10n.callKeyOffTwoCalls : why(),
         onPressed: (anchor) =>
-            showAddPersonSheet(context, actions: actions, callBack: state.mayBeCallBack, anchor: anchor),
+            showAddPersonSheet(context, id: state.id, actions: actions, callBack: state.mayBeCallBack, anchor: anchor),
       ),
       if (state.recordAllowed)
         _Key(
