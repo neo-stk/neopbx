@@ -6,8 +6,9 @@
 #   push-main.sh        in the checkout, with the commit made
 #
 # With MAIN_PUSH_KEY, the deploy key of the environment main-push, it pushes
-# over SSH with that key, which main's rules let through. Without it, it
-# pushes with the workflow token the checkout holds.
+# over SSH with that key, which main's rules let through. A key that GitHub
+# refuses fails the run: the workflow token does not step in, since that would
+# hide it. Without the key, it pushes with the token the checkout holds.
 #
 # A push with the workflow token starts no workflow, one with a key does. So
 # the commit's message has to hold [skip ci], which GitHub reads on a push:

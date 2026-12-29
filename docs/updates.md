@@ -329,7 +329,8 @@ All four push with `.github/push-main.sh`. The next step, such as Docker publish
 
 - **The key.** A rule set for main cannot let the workflow token through, but it can let a deploy key
   through. The key with write access is the secret `MAIN_PUSH_KEY` of the environment `main-push`. Only the
-  step that pushes reads it. Without the secret the push uses the workflow token.
+  step that pushes reads it. Without the secret the push uses the workflow token. With a key that
+  GitHub refuses the run fails, so the secret goes in only once the deploy key is in the repository.
 - **The environment.** In the repository's Settings, Environments, `main-push` (a run makes it, without rules,
   the first time a job names it): Deployment branches and tags, Selected branches and tags, and add the
   branch `main` alone. Do that before the secret goes in, or a workflow of any branch could read it.

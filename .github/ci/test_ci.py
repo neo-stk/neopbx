@@ -1136,7 +1136,7 @@ class MainPush(unittest.TestCase):
                 self.assertNotEqual(text, workflows[name], "the mutation changed nothing")
                 self.assertIn(reason, self.rules(dict(workflows, **{name: text})))
 
-    def push(self, message="chore: pin the native install to 1.0.0\n\n[skip ci]", key="", moved=None):
+    def push(self, message="chore: pin the native install to 1.0.0\n\n[skip ci]", key="", moved=None, refused=False):
         """Runs the script in a checkout of a main of its own, whose GitHub is a stand-in for ssh. Returns the
         run, main's subjects from the newest, what ssh was called with, and what is left of the key."""
         import tempfile
@@ -1155,9 +1155,9 @@ class MainPush(unittest.TestCase):
 [ "$1" != -G ] || exit 1
 printf '%%s\\n' "$*" >>'%(d)s/ssh.log'
 while [ "$1" != git@github.com ]; do [ "$1" != -i ] || key=$2; shift; done
-stat -c %%a "$key" >>'%(d)s/ssh.log'; cat "$key" >'%(d)s/key.seen'
+%(refused)sstat -c %%a "$key" >>'%(d)s/ssh.log'; cat "$key" >'%(d)s/key.seen'
 [ "$2" = "git-receive-pack 'neo-stk/neopbx.git'" ] && exec git-receive-pack '%(d)s/main.git'
-""" % {"d": d})
+""" % {"d": d, "refused": "echo 'git@github.com: Permission denied (publickey).' >&2; exit 255\n" if refused else ""})
             os.chmod(ssh, 0o755)
 
             def git(*args, cwd=d):
@@ -1206,6 +1206,12 @@ stat -c %%a "$key" >>'%(d)s/ssh.log'; cat "$key" >'%(d)s/key.seen'
         for option in ("StrictHostKeyChecking=yes", "IdentitiesOnly=yes", "BatchMode=yes"):
             self.assertIn(option, ssh)
         self.assertNotIn("abc", r.stdout + r.stderr + ssh)
+
+    def test_a_key_that_github_refuses_fails_the_run_and_does_not_fall_back_to_the_token(self):
+        r, main, ssh, _, left = self.push(key="k", refused=True)
+        self.assertEqual((r.returncode, main, left), (1, ["first"], []))
+        self.assertEqual(ssh.count("git-receive-pack"), 5)
+        self.assertIn("Permission denied (publickey)", r.stderr)
 
     def test_a_main_that_moved_is_kept_and_a_conflict_ends_it(self):
         for key in ("", "k"):
