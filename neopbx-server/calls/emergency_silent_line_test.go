@@ -171,3 +171,61 @@ func TestAnEmergencyCallAndALineThatSaysNothing(t *testing.T) {
 		})
 	}
 }
+
+// Both servers of the only line say nothing, and the second one is back after 20 seconds, as
+// the first has its turn with a ring time of a minute: Asterisk's check finds it, and it has
+// the call within seconds, not after that minute.
+func TestAServerThatIsBackHasTheCallWhileAnotherSaysNothing(t *testing.T) {
+	t.Parallel()
+	const back = 20 * time.Second
+	var routing *engine.Routing
+	pbx := calls.Start(t, checksLines(calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			routing = calls.SimRouting(p, nil)
+			routing.EmergencyRing = time.Minute
+			delete(routing.Trunks, calls.TrunkRegistration)
+			line := routing.Trunks[calls.TrunkAddress]
+			line.Second = true
+			routing.Trunks[calls.TrunkAddress] = line
+			return routing
+		},
+	}))
+	rctx := pbx.WaitRegistered()
+	first, second := newWordlessProvider(t, pbx.Sandbox.IP, 0), newWordlessProvider(t, pbx.Sandbox.IP, 0)
+	first.comesBack(0) // for their first check
+	second.comesBack(0)
+	_, err := pbx.Reconfigure(rctx, func(cfg *astconf.Config) {
+		for i := range cfg.Trunks {
+			if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+				tr.Host, tr.Port, tr.QualifySeconds = pbx.Sandbox.IP, first.port(), 600
+				tr.Second = &astconf.TrunkServer{Host: pbx.Sandbox.IP, Port: second.port()}
+			}
+		}
+	})
+	must(t, err)
+	must(t, calls.CheckTrunkHosts(pbx.Config, []string{pbx.Sandbox.IP, pbx.Carrier.IP()}))
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+	defer cancel()
+	waitContact(ctx, t, pbx, calls.TrunkAddress, "Avail")
+	waitContact(ctx, t, pbx, calls.TrunkAddress+engine.SecondServerSuffix, "Avail")
+	first.comesBack(time.Hour)
+	second.comesBack(back)
+	began := time.Now()
+	out, err := pbx.Phone("b1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	took := time.Since(began)
+	t.Logf("answered after %s; the first server saw %q, the second %q", took, first.requests(), second.requests())
+	if took < back-time.Second || took > back+15*time.Second {
+		t.Errorf("answered after %s, want it within 15 seconds after the server was back at %s", took, back)
+	}
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("the record says %s", rec.Outcome)
+	}
+	pbx.AssertIdle(pbx.Context())
+}

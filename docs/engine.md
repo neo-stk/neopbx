@@ -617,6 +617,17 @@ last one, the resting hops are checked every 10 seconds (`checkResting`), and so
 whose provider answers has its turn after the ringing line's ring time. In the end each is dialled once by its address
 (`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends.
 
+**While the ringing line says nothing** at its turn after the short round, all other silent and refused hops are checked
+after 4 seconds, 8 over TCP and TLS, and every 5 seconds from then on (`checkResting`, `quietAgain`), and so is its own
+provider: Asterisk repeats a call only after up to 16 seconds. One whose provider answers is dialled at once
+(`isSooner`), after Asterisk said that nothing came back from the ringing line and has hung it up. That line has the next
+turn, with its whole ring time (`waitsAgain`).
+
+- A line that answered anything, also with `100 Trying`, keeps its ring time.
+- A hop goes before others twice in a call at most (`soonerMost`): a provider may answer checks and no calls.
+- What this saves is not lost for the lines behind it: refused hops are checked until each line would have had its time
+  one after the other (`wholeRounds.until`).
+
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
 that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call
 over does not leave its ringing hop early.
