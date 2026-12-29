@@ -27,6 +27,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -722,6 +723,20 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 	} {
 		if got := SamePlace(c.a, c.b); got != c.same {
 			t.Errorf("%s and %s: same %v, want %v", c.a.Place(), c.b.Place(), got, c.same)
+		}
+	}
+}
+
+// The sandbox of a native install refuses a folder nobody gave the server. The
+// error says how to do that, and stays the error it was.
+func TestAFolderTheSandboxRefuses(t *testing.T) {
+	refused := &os.PathError{Op: "open", Path: "/mnt/backup/x", Err: syscall.EROFS}
+	if err := notAllowed(refused); !errors.Is(err, syscall.EROFS) || !strings.Contains(err.Error(), "ReadWritePaths=") {
+		t.Errorf("got %v", err)
+	}
+	for _, err := range []error{nil, &os.PathError{Op: "open", Path: "/mnt/backup/x", Err: syscall.EACCES}} {
+		if got := notAllowed(err); got != err {
+			t.Errorf("%v became %v", err, got)
 		}
 	}
 }

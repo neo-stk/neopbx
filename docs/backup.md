@@ -315,7 +315,7 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 
 | Kind | Settings | Notes |
 |---|---|---|
-| `folder` | `path` | An absolute path the server may write to. Not the backup folder itself. |
+| `folder` | `path` | An absolute path the server may write to ([on a native install](#a-folder-on-a-native-install)). Not the backup folder itself. |
 | `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
 | `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
 
@@ -341,6 +341,20 @@ in `recordings/` ([recording.md](recording.md)), and the daily chat
 archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.
+
+### A folder on a native install
+
+systemd lets the server write only to its own folders. Give it the target's folder, such as a mounted drive, once. Run
+`sudo systemctl edit neopbx-server`, add these lines and save:
+
+```ini
+[Service]
+ReadWritePaths=/mnt/backup
+```
+
+Then run `sudo systemctl restart neopbx-server`. The folder has to be there when the server starts, and the account `neopbx` has to be
+allowed to write to it. Updates keep the setting. **Test** only lists the folder, so make a backup with a copy to the target to see
+that the server may write there.
 
 ### Two servers with the same id
 
