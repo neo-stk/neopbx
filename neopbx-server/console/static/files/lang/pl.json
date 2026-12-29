@@ -4688,6 +4688,7 @@
     "on": "Włączony",
     "overlaps": "Nakłada się na {feature}, zmień jeden z nich",
     "save": "Zapisz",
+    "starts_alike": "Zaczyna się jak {code}. Telefon, który sam wybiera numer, może wysłać krótszy kod za wcześnie.",
     "w_barge": "Z numerem wewnętrznym dołącza do jego najnowszego odebranego połączenia, słyszany przez obie strony.",
     "w_dnd_toggle": "Włącza nie przeszkadzać albo wraca do dostępny.",
     "w_forward": "Z numerem przekierowuje tam połączenia, sam na ostatnio użyty numer. Z własnym numerem wyłącza przekierowanie, także na telefonach, w których klawisz # wybiera numer.",

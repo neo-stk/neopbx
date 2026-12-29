@@ -4688,6 +4688,7 @@
     "on": "Activ",
     "overlaps": "Se suprapune cu {feature}, schimbă unul dintre ele",
     "save": "Salvează",
+    "starts_alike": "Începe ca {code}. Un telefon care apelează singur poate trimite prea devreme codul mai scurt.",
     "w_barge": "Urmat de un interior, intră în cel mai nou apel preluat al lui, auzit de ambele părți.",
     "w_dnd_toggle": "Pornește nu deranjați sau revine la disponibil.",
     "w_forward": "Urmat de un număr, redirecționează apelurile acolo; singur, la ultimul număr folosit. Urmat de propriul număr, oprește redirecționarea, și pe telefoanele a căror tastă # apelează.",

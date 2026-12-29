@@ -4688,6 +4688,7 @@
     "on": "Be",
     "overlaps": "Átfed ezzel: {feature}, változtasd meg az egyiket",
     "save": "Mentés",
+    "starts_alike": "Úgy kezdődik, mint a(z) {code}. A magától tárcsázó telefon túl korán küldheti el a rövidebb kódot.",
     "w_barge": "Mellékkel bekapcsolódik annak legújabb fogadott hívásába, mindkét fél hallja.",
     "w_dnd_toggle": "Bekapcsolja a ne zavarjanak módot, vagy visszaáll elérhetőre.",
     "w_forward": "Utána egy számmal oda irányítja a hívásokat, önmagában a legutóbb használt számra. A saját számmal kikapcsolja az átirányítást, olyan telefonon is, amelynek # gombja tárcsáz.",

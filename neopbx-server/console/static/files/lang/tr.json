@@ -4688,6 +4688,7 @@
     "on": "Açık",
     "overlaps": "{feature} ile çakışıyor, ikisinden birini değiştir",
     "save": "Kaydet",
+    "starts_alike": "{code} gibi başlıyor. Kendiliğinden arayan bir telefon kısa kodu çok erken gönderebilir.",
     "w_barge": "Ardından bir dahili gelirse onun en yeni yanıtlanmış aramasına katılır, iki taraf da duyar.",
     "w_dnd_toggle": "Rahatsız etmeyini açar ya da müsaite döner.",
     "w_forward": "Ardından numara tuşlanırsa çağrıları oraya, tek başına son kullanılan numaraya yönlendirir. Ardından kendi numaranız tuşlanırsa yönlendirmeyi kapatır, # tuşu arama yapan telefonlarda da.",

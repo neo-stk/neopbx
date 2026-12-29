@@ -1308,7 +1308,7 @@ type FeatureCodeRow struct {
 	// another country. It never runs as itself; emergency wins.
 	EmergencyClash bool `json:"emergency_clash"`
 	// Overlaps names the feature of another code that this one starts or
-	// that starts this one, "" for none: saved before the one check
+	// that starts this one (startsWrongly), "" for none: saved before the one check
 	// covered intercom and office hours (#395). The engine keeps telling
 	// them apart as before; a change to either code must end it.
 	Overlaps string `json:"overlaps"`
@@ -1318,12 +1318,20 @@ type FeatureCodeRow struct {
 func overlaps(rows []FeatureCodeRow) {
 	for i := range rows {
 		for j := range rows {
-			if i != j && (strings.HasPrefix(rows[j].Code, rows[i].Code) || strings.HasPrefix(rows[i].Code, rows[j].Code)) {
+			if i != j && (startsWrongly(rows[i], rows[j]) || startsWrongly(rows[j], rows[i])) {
 				rows[i].Overlaps = rows[j].Feature
 				break
 			}
 		}
 	}
+}
+
+// startsWrongly reports whether the code of a starts the one of b and the engine
+// could not tell them apart by what was dialled. It takes a code that is dialled
+// whole first (engine.DialCodes.Lookup), so *21 may stand beside *21* as long as
+// *21 takes no digits after it.
+func startsWrongly(a, b FeatureCodeRow) bool {
+	return strings.HasPrefix(b.Code, a.Code) && (a.Code == b.Code || calling.FeatureTakesDigits(a.Feature))
 }
 
 var reCode = regexp.MustCompile(`^[*#][0-9*#]{1,7}$`)
@@ -1403,7 +1411,7 @@ func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCode
 
 // UpdateFeatureCode changes a code or switches it on or off. A code
 // starts with * or # and has 2 to 8 characters; no two features share one,
-// a new code starts no other and no other starts it (*3 would hide *30),
+// a code that takes digits after it starts no other (*3 would hide *30),
 // and none is an emergency number of the server's country or starts with
 // its prefix that hides the caller's number. A code that stays as it was
 // may still overlap another (FeatureCodeRow.Overlaps): switching it on or
@@ -1467,7 +1475,7 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		if o.Code == c.Code {
 			return ErrFeatureCodeTaken
 		}
-		if changed && (strings.HasPrefix(o.Code, c.Code) || strings.HasPrefix(c.Code, o.Code)) {
+		if changed && (startsWrongly(o, c) || startsWrongly(c, o)) {
 			return ErrFeatureCodeInvalid
 		}
 	}

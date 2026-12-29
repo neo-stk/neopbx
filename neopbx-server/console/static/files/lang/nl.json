@@ -4688,6 +4688,7 @@
     "on": "Aan",
     "overlaps": "Overlapt met {feature}, wijzig een van de twee",
     "save": "Opslaan",
+    "starts_alike": "Begint als {code}. Een telefoon die zelf kiest, kan de kortere code te vroeg versturen.",
     "w_barge": "Gevolgd door een toestel gaat hij het nieuwste beantwoorde gesprek ervan in, gehoord door beide kanten.",
     "w_dnd_toggle": "Zet niet storen aan, of terug naar beschikbaar.",
     "w_forward": "Met een nummer erachter gaan de gesprekken daarheen, alleen naar het laatst gebruikte nummer. Met je eigen nummer erachter gaat de doorschakeling uit, ook op telefoons waarvan de toets # belt.",

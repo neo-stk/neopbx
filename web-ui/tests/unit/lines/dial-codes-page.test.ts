@@ -171,4 +171,22 @@ describe('Dial codes page', () => {
 		expect(await screen.findByText('*31')).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: '*31' })).toBeNull();
 	});
+
+	test('the sheet says when a code starts like another one', async () => {
+		serve([
+			code('1', 'forward.all', '*21*'),
+			code('2', 'forward.all_off', '#21'),
+			code('3', 'pickup', '*20')
+		]);
+		render(DialCodesPage);
+		await userEvent.click(await screen.findByRole('button', { name: '#21' }));
+		const input = await screen.findByRole('textbox');
+		const says = en.dialcodes.starts_alike.replace('{code}', '*21*');
+		expect(screen.queryByText(says)).toBeNull();
+		await userEvent.clear(input);
+		await userEvent.type(input, '*21');
+		expect(await screen.findByText(says)).toBeVisible();
+		await userEvent.type(input, '*');
+		expect(screen.queryByText(says)).toBeNull();
+	});
 });

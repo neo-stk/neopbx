@@ -4688,6 +4688,7 @@
     "on": "Zapnuto",
     "overlaps": "Překrývá se s {feature}, změň jeden z nich",
     "save": "Uložit",
+    "starts_alike": "Začíná jako {code}. Telefon, který vytáčí sám, může kratší kód odeslat příliš brzy.",
     "w_barge": "S linkou se připojí k jejímu nejnovějšímu přijatému hovoru a slyší ho obě strany.",
     "w_dnd_toggle": "Zapne nerušit, nebo vrátí stav na dostupný.",
     "w_forward": "S číslem přesměruje hovory tam, samotný na naposledy použité číslo. S vaším vlastním číslem přesměrování vypne, i na telefonech, kde klávesa # vytáčí.",

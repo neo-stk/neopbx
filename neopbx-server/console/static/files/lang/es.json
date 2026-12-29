@@ -4688,6 +4688,7 @@
     "on": "Activado",
     "overlaps": "Se solapa con {feature}, cambia uno de los dos",
     "save": "Guardar",
+    "starts_alike": "Empieza como {code}. Un teléfono que marca por sí solo puede enviar el código más corto demasiado pronto.",
     "w_barge": "Seguido de una extensión, entra en su llamada contestada más reciente, oído por ambos lados.",
     "w_dnd_toggle": "Activa no molestar, o vuelve a disponible.",
     "w_forward": "Seguido de un número, desvía las llamadas allí; solo, al último número usado. Seguido de tu propio número, desactiva el desvío, también en teléfonos cuya tecla # marca.",

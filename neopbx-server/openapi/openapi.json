@@ -30032,7 +30032,7 @@
           "statuses"
         ],
         "summary": "Change a dial code",
-        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "Codes: feature_code_invalid (the form, a code that starts another one and takes digits after it, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "server.config",
         "security": [
           {
@@ -86249,7 +86249,7 @@
           },
           "overlaps": {
             "type": "string",
-            "description": "The feature of another code that this one starts or that starts it, saved before one check covered intercom and office hours; empty for none. A new or changed code that would overlap another is refused."
+            "description": "The feature of another code that this one starts or that starts it, where the shorter one takes digits after it; saved before one check covered intercom and office hours. Empty for none. A new or changed code that would overlap another is refused."
           },
           "emergency_clash": {
             "type": "boolean",

@@ -4688,6 +4688,7 @@
     "on": "På",
     "overlaps": "Överlappar {feature}, ändra en av dem",
     "save": "Spara",
+    "starts_alike": "Börjar som {code}. En telefon som ringer upp av sig själv kan skicka den kortare koden för tidigt.",
     "w_barge": "Följd av en anknytning går den in i dess senaste besvarade samtal, hörd av båda sidor.",
     "w_dnd_toggle": "Slår på stör ej, eller tillbaka till tillgänglig.",
     "w_forward": "Följt av ett nummer kopplas samtalen dit, ensamt till det senast använda numret. Följt av ditt eget nummer stänger den av vidarekopplingen, även på telefoner vars knapp # ringer upp.",

@@ -4688,6 +4688,7 @@
     "on": "Actif",
     "overlaps": "Chevauche {feature}, change l'un des deux",
     "save": "Enregistrer",
+    "starts_alike": "Commence comme {code}. Un téléphone qui compose tout seul peut envoyer le code le plus court trop tôt.",
     "w_barge": "Suivi d'un poste, rejoint son dernier appel décroché, entendu des deux côtés.",
     "w_dnd_toggle": "Active ne pas déranger, ou revient à disponible.",
     "w_forward": "Suivi d’un numéro, renvoie les appels vers celui-ci ; seul, vers le dernier numéro utilisé. Suivi de votre propre numéro, il désactive le renvoi, même sur les téléphones dont la touche # lance l’appel.",
