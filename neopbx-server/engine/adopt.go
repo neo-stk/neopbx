@@ -1315,8 +1315,15 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 		return
 	}
 	var back []asterisk.ChannelID
+	var joined []*doubt
 	stays := map[asterisk.BridgeID]bool{}
 	defer func() {
+		for _, d := range joined {
+			if _, stands := e.doubts[d]; stands {
+				// Now that one more channel is known: the wait may have been for it
+				e.takeOverAgain(d)
+			}
+		}
 		if len(back) > 0 {
 			e.takeOverAgain(&doubt{chans: back, ask: askApplication})
 		}
@@ -1369,6 +1376,9 @@ func (e *Engine) endUnpaired(chans []unpairedChannel) {
 			d.chans = append(d.chans, id)
 			e.heldChans[id] = true
 			stays[asterisk.BridgeID(call)] = true
+			// Its question does not know the channel
+			d.ask = askApplication
+			joined = append(joined, d)
 			continue
 		}
 		// A channel that may be a line leg of an emergency call the engine

@@ -59,3 +59,34 @@ func TestTheLineThatTakesOverFromOneHungUpIsKept(t *testing.T) {
 		})
 	}
 }
+
+// Asterisk tells neither the state of an emergency call nor the mark of its line as the
+// server starts, and the mark ten seconds later. The line answers: the caller talks to
+// it, although the state still cannot be read.
+func TestALineWhoseMarkIsToldLateIsConnectedToAWaitingCaller(t *testing.T) {
+	for name, before := range map[string]bool{"it answers after that": false, "it had answered": true} {
+		t.Run(name, func(t *testing.T) {
+			h := silentHarness(t, time.Hour, onlyLine1)
+			line := lineChannel(h, "1")
+			h.restart(func() {
+				h.ast.Stall("get global variable", forGood)
+				h.ast.FailVariableReads(line, forGood)
+			})
+			if before {
+				h.carrierA.Answer()
+			}
+			h.advance(emergencyPairWait - time.Second)
+			h.ast.FailVariableReads(line, 0)
+			h.advance(2 * time.Second)
+			if !before {
+				h.carrierA.Answer()
+			}
+			h.advance(time.Second)
+			if !h.a1.TalksTo(h.carrierA) {
+				t.Fatalf("the caller waits in silence: %v", h.ast.Leftovers())
+			}
+			h.ast.Stall("get global variable", -forGood)
+			endsWithTheCaller(t, h)
+		})
+	}
+}

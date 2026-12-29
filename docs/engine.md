@@ -515,7 +515,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
   kept for the takeover that follows, also when Asterisk does not tell it again, until another client had
   the application. A caller without a
   line whose snapshot nobody could read waits for it, since only the snapshot tells whether lines are
-  left to try. The doubt outlives a reconnect, also one after another client had the application; then
+  left to try. When one more channel turns out to be the call's, the takeover is tried again at once with
+  that one too. The doubt outlives a reconnect, also one after another client had the application; then
   nothing but the call in doubt is taken over or ended.
 - An Asterisk that stands still holds the takeover up only briefly: after two commands in a row that
   ran out, each further one of that look gets a twentieth of the command timeout (at least 50 ms)
