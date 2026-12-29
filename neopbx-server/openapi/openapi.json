@@ -83330,6 +83330,9 @@
                   },
                   "allow_signer_change": {
                     "type": "string"
+                  },
+                  "expected_sha256": {
+                    "type": "string"
                   }
                 }
               }
@@ -83423,6 +83426,10 @@
                   },
                   "allow_signer_change": {
                     "type": "boolean"
+                  },
+                  "expected_sha256": {
+                    "type": "string",
+                    "description": "SHA-256 digest shown in a confirmation prompt; required when confirming a remote replacement or downgrade."
                   }
                 }
               }
@@ -83517,6 +83524,10 @@
                   },
                   "allow_signer_change": {
                     "type": "boolean"
+                  },
+                  "expected_sha256": {
+                    "type": "string",
+                    "description": "SHA-256 digest shown in a confirmation prompt; required when confirming a remote replacement or downgrade."
                   }
                 }
               }
@@ -84729,6 +84740,160 @@
           },
           "304": {
             "description": "Not changed."
+          }
+        }
+      }
+    },
+    "/api/packages/signers": {
+      "get": {
+        "operationId": "listPackageSigners",
+        "tags": [
+          "themes"
+        ],
+        "summary": "List remembered verified package signers",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "total"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "package_id",
+                              "signer_key_id",
+                              "updated_at"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "package_id": {
+                                "type": "string"
+                              },
+                              "signer_key_id": {
+                                "type": "string"
+                              },
+                              "key_name": {
+                                "type": "string"
+                              },
+                              "key_fingerprint": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/signers/{package_id}": {
+      "delete": {
+        "operationId": "liftPackageSigner",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Lift a remembered package signer pin",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }

@@ -63,6 +63,7 @@
 	type InstallAttempt = (flags?: {
 		allowDowngrade?: boolean;
 		allowSignerChange?: boolean;
+		expectedSha256?: string;
 	}) => Promise<ThemePackage>;
 	let pendingConflict = $state<{ conflict: ThemeInstallConflict; retry: InstallAttempt } | null>(null);
 
@@ -118,7 +119,8 @@
 			const saved = await withStepUp(() =>
 				retry({
 					allowDowngrade: conflict.downgrade,
-					allowSignerChange: conflict.signer_changed
+					allowSignerChange: conflict.signer_changed,
+					expectedSha256: conflict.next_sha256
 				})
 			);
 			pendingConflict = null;
@@ -288,10 +290,14 @@
 			<dl class="conflict-facts">
 				<dt>{t('settings.appearance.packages_confirm_package')}</dt>
 				<dd>{conflict.package_name} ({conflict.package_id})</dd>
-				<dt>{t('settings.appearance.packages_confirm_current_version')}</dt>
-				<dd>{conflict.current_version}</dd>
+				{#if conflict.current_version}
+					<dt>{t('settings.appearance.packages_confirm_current_version')}</dt>
+					<dd>{conflict.current_version}</dd>
+				{/if}
 				<dt>{t('settings.appearance.packages_confirm_new_version')}</dt>
 				<dd>{conflict.next_version}</dd>
+				<dt>{t('settings.appearance.packages_confirm_digest')}</dt>
+				<dd><code title={conflict.next_sha256}>{conflict.next_sha256.slice(0, 16)}</code></dd>
 				{#if conflict.signer_changed}
 					<dt>{t('settings.appearance.packages_confirm_current_signer')}</dt>
 					<dd>{formatSigner(conflict.current_signer)}</dd>

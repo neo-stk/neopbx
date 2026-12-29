@@ -83,6 +83,8 @@ func Register(d *kit.Deps, a *authn.Service, brand *branding.Service, svc *theme
 	d.Router.Get("/api/packages/keys", h.listKeys, manage)
 	d.Router.Post("/api/packages/keys", h.addKey, manage, step)
 	d.Router.Delete("/api/packages/keys/{id}", h.deleteKey, manage, step)
+	d.Router.Get("/api/packages/signers", h.listPackageSigners, manage)
+	d.Router.Delete("/api/packages/signers/{package_id}", h.liftPackageSigner, manage, step)
 }
 
 func (h *handlers) now() time.Time {
@@ -321,6 +323,7 @@ type installConflict struct {
 	PackageName    string        `json:"package_name"`
 	CurrentVersion string        `json:"current_version"`
 	NextVersion    string        `json:"next_version"`
+	NextSHA256     string        `json:"next_sha256"`
 	CurrentSigner  signerSummary `json:"current_signer"`
 	NextSigner     signerSummary `json:"next_signer"`
 	SignerChanged  bool          `json:"signer_changed"`
@@ -362,7 +365,19 @@ func lookupSigner(keys []extkit.TrustedKey, signed bool, keyID, fallbackName str
 	return out
 }
 
-func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, allowDowngrade, allowSignerChange, requireVerified bool, extraKeys []extkit.TrustedKey) {
+func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, allowDowngrade, allowSignerChange, requireVerified bool, expectedSHA256 string, extraKeys []extkit.TrustedKey) {
+	expectedSHA256 = strings.TrimSpace(expectedSHA256)
+	isRemote := sourceKind == themestore.SourceURL || sourceKind == themestore.SourceDirectory
+	if isRemote && (allowDowngrade || allowSignerChange) && expectedSHA256 == "" {
+		kit.FailCode(w, r, http.StatusUnprocessableEntity, "Confirming a remote install requires the SHA-256 digest shown in the confirmation prompt.", "theme_digest_required")
+		return
+	}
+	if expectedSHA256 != "" {
+		if err := extkit.CheckArchiveSHA256(raw, expectedSHA256); err != nil {
+			kit.FailCode(w, r, http.StatusConflict, "The downloaded package differs from the one shown in the confirmation prompt. Review the package and try again.", "theme_digest_mismatch")
+			return
+		}
+	}
 	keys := append(h.svc.TrustedKeys(), extraKeys...)
 	vr, err := extkit.VerifyBundleRaw(raw, keys)
 	if err != nil {
@@ -422,7 +437,17 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		if err != nil {
 			return err
 		}
-		signerChanged := found && existing.Signed && (!vr.Verified || vr.KeyID != existing.SignerKeyID)
+		remembered, hasRemembered, err := themestore.GetPackageSigner(ctx, tx, b.Manifest.ID)
+		if err != nil {
+			return err
+		}
+		prevSigned := found && existing.Signed
+		prevSignerKeyID := existing.SignerKeyID
+		if !prevSigned && hasRemembered && remembered.SignerKeyID != "" {
+			prevSigned = true
+			prevSignerKeyID = remembered.SignerKeyID
+		}
+		signerChanged := prevSigned && (!vr.Verified || vr.KeyID != prevSignerKeyID)
 		isDowngrade := found && extkit.CompareSemver(b.Manifest.Version, existing.Version) < 0
 		if signerChanged && allowSignerChange && !signinsettings.IsOwner(r) {
 			return errOwnerOnly
@@ -432,9 +457,14 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 			msg := fmt.Sprintf("Package version %s is older than installed version %s. Confirm to downgrade.", b.Manifest.Version, existing.Version)
 			if signerChanged && !allowSignerChange {
 				code = "theme_signer_changed"
-				if !vr.Verified {
+				switch {
+				case !found && !vr.Verified:
+					msg = "This package ID was previously signed. Only the owner may confirm installing an unsigned package under it."
+				case !found:
+					msg = "This package ID was previously signed by a different key. Only the owner may confirm installing it with a new signer."
+				case !vr.Verified:
 					msg = "This unsigned package replaces a signed installed version. Only the owner may confirm replacing it."
-				} else {
+				default:
 					msg = "This package is signed by a different key than the installed version. Only the owner may confirm replacing it."
 				}
 			}
@@ -446,7 +476,8 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 					PackageName:    b.Manifest.Name,
 					CurrentVersion: existing.Version,
 					NextVersion:    b.Manifest.Version,
-					CurrentSigner:  lookupSigner(keys, existing.Signed, existing.SignerKeyID, ""),
+					NextSHA256:     b.ArchiveSHA256,
+					CurrentSigner:  lookupSigner(keys, prevSigned, prevSignerKeyID, ""),
 					NextSigner:     lookupSigner(keys, vr.Signed && vr.Verified, vr.KeyID, vr.SignerName),
 					SignerChanged:  signerChanged,
 					Downgrade:      isDowngrade,
@@ -457,6 +488,11 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		saved, err = themestore.SaveBundle(ctx, tx, b, sourceKind, sourceURL, vr, actorAccountID(r), h.now())
 		if err != nil {
 			return err
+		}
+		if signerChanged && !vr.Verified {
+			if err := themestore.DeletePackageSigner(ctx, tx, b.Manifest.ID); err != nil && !errors.Is(err, themestore.ErrNotFound) {
+				return err
+			}
 		}
 		if _, err := themestore.BumpRevision(ctx, tx, h.now()); err != nil {
 			return err
@@ -473,11 +509,13 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		if nextSigner.KeyFingerprint != "" {
 			details["signer_fingerprint"] = nextSigner.KeyFingerprint
 		}
-		if found {
-			prevSigner := lookupSigner(keys, existing.Signed, existing.SignerKeyID, "")
-			details["previous_version"] = existing.Version
-			details["previous_signed"] = existing.Signed
-			details["previous_signer_id"] = existing.SignerKeyID
+		if found || prevSigned {
+			prevSigner := lookupSigner(keys, prevSigned, prevSignerKeyID, "")
+			if found {
+				details["previous_version"] = existing.Version
+			}
+			details["previous_signed"] = prevSigned
+			details["previous_signer_id"] = prevSignerKeyID
 			if prevSigner.KeyFingerprint != "" {
 				details["previous_signer_fingerprint"] = prevSigner.KeyFingerprint
 			}
@@ -539,7 +577,8 @@ func (h *handlers) uploadTheme(w http.ResponseWriter, r *http.Request) {
 	allowUnsigned := r.FormValue("allow_unsigned") == "true" || r.FormValue("allow_unsigned") == "1"
 	allowDowngrade := r.FormValue("allow_downgrade") == "true" || r.FormValue("allow_downgrade") == "1"
 	allowSignerChange := r.FormValue("allow_signer_change") == "true" || r.FormValue("allow_signer_change") == "1"
-	h.installArchive(w, r, raw, themestore.SourceUpload, "", allowUnsigned, allowDowngrade, allowSignerChange, false, nil)
+	expectedSHA256 := r.FormValue("expected_sha256")
+	h.installArchive(w, r, raw, themestore.SourceUpload, "", allowUnsigned, allowDowngrade, allowSignerChange, false, expectedSHA256, nil)
 }
 
 func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
@@ -548,6 +587,7 @@ func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
 		AllowUnsigned     bool   `json:"allow_unsigned"`
 		AllowDowngrade    bool   `json:"allow_downgrade"`
 		AllowSignerChange bool   `json:"allow_signer_change"`
+		ExpectedSHA256    string `json:"expected_sha256"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -561,7 +601,7 @@ func (h *handlers) installURL(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadGateway, err.Error(), "theme_fetch_failed")
 		return
 	}
-	h.installArchive(w, r, raw, themestore.SourceURL, strings.TrimSpace(in.URL), in.AllowUnsigned, in.AllowDowngrade, in.AllowSignerChange, false, nil)
+	h.installArchive(w, r, raw, themestore.SourceURL, strings.TrimSpace(in.URL), in.AllowUnsigned, in.AllowDowngrade, in.AllowSignerChange, false, in.ExpectedSHA256, nil)
 }
 
 func checkIndexNotOlder(lastUpdatedAt, nextUpdatedAt string) error {
@@ -588,6 +628,7 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		PackageID         string `json:"package_id"`
 		AllowDowngrade    bool   `json:"allow_downgrade"`
 		AllowSignerChange bool   `json:"allow_signer_change"`
+		ExpectedSHA256    string `json:"expected_sha256"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -649,7 +690,7 @@ func (h *handlers) installDirectory(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusUnprocessableEntity, err.Error(), "theme_digest_mismatch")
 		return
 	}
-	h.installArchive(w, r, raw, themestore.SourceDirectory, entry.DownloadURL, false, in.AllowDowngrade, in.AllowSignerChange, true, dirKeys)
+	h.installArchive(w, r, raw, themestore.SourceDirectory, entry.DownloadURL, false, in.AllowDowngrade, in.AllowSignerChange, true, in.ExpectedSHA256, dirKeys)
 }
 
 func (h *handlers) activateTheme(w http.ResponseWriter, r *http.Request) {
@@ -1276,6 +1317,80 @@ func (h *handlers) deleteKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.reload(ctx)
+	kit.OK(w, r, nil)
+}
+
+type packageSignerView struct {
+	PackageID      string     `json:"package_id"`
+	SignerKeyID    string     `json:"signer_key_id"`
+	KeyName        string     `json:"key_name,omitempty"`
+	KeyFingerprint string     `json:"key_fingerprint,omitempty"`
+	UpdatedAt      httpx.Time `json:"updated_at"`
+}
+
+func (h *handlers) listPackageSigners(w http.ResponseWriter, r *http.Request) {
+	list, err := themestore.ListPackageSigners(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "list package signers", err)
+		return
+	}
+	keys := h.svc.TrustedKeys()
+	out := make([]packageSignerView, 0, len(list))
+	for _, ps := range list {
+		info := lookupSigner(keys, true, ps.SignerKeyID, "")
+		out = append(out, packageSignerView{
+			PackageID:      ps.PackageID,
+			SignerKeyID:    ps.SignerKeyID,
+			KeyName:        info.Name,
+			KeyFingerprint: info.KeyFingerprint,
+			UpdatedAt:      ps.UpdatedAt,
+		})
+	}
+	kit.OK(w, r, map[string]any{"items": out, "total": len(out)})
+}
+
+func (h *handlers) liftPackageSigner(w http.ResponseWriter, r *http.Request) {
+	if !signinsettings.OwnerOnly(w, r) {
+		return
+	}
+	pkgID := strings.TrimSpace(r.PathValue("package_id"))
+	if pkgID == "" {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "package_signer_not_found")
+		return
+	}
+	ctx := r.Context()
+	var prev themestore.PackageSigner
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		var found bool
+		var err error
+		prev, found, err = themestore.GetPackageSigner(ctx, tx, pkgID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return themestore.ErrNotFound
+		}
+		if err := themestore.DeletePackageSigner(ctx, tx, pkgID); err != nil {
+			return err
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
+			Action:     "packages.signer_lifted",
+			TargetType: "extension_package_signer",
+			TargetID:   pkgID,
+			Details: map[string]any{
+				"package_id":         pkgID,
+				"previous_signer_id": prev.SignerKeyID,
+			},
+		})
+	})
+	if errors.Is(err, themestore.ErrNotFound) {
+		kit.FailCode(w, r, http.StatusNotFound, "No remembered signer exists for this package ID.", "package_signer_not_found")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "lift package signer", err)
+		return
+	}
 	kit.OK(w, r, nil)
 }
 

@@ -26686,6 +26686,32 @@
       "examples": [
         "neopbx themes key-delete 1 --yes"
       ]
+    },
+    {
+      "name": "themes signers",
+      "summary": "List remembered package signers.",
+      "route": "GET /api/packages/signers",
+      "permission": "theme.manage",
+      "rows": "data.items",
+      "examples": [
+        "neopbx themes signers"
+      ]
+    },
+    {
+      "name": "themes signer-lift",
+      "summary": "Lift a remembered package signer pin (owner only).",
+      "route": "DELETE /api/packages/signers/{package_id}",
+      "permission": "theme.manage",
+      "args": [
+        {
+          "name": "package_id",
+          "help": "the package's reverse-DNS id"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx themes signer-lift org.example.theme --yes"
+      ]
     }
   ],
   "excluded": [

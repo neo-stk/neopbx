@@ -14,12 +14,15 @@
 		deleteThemePackage,
 		deleteTrustedKey,
 		getExtensionPolicy,
+		liftPackageSigner,
 		listDirectories,
+		listPackageSigners,
 		listThemePackages,
 		listTrustedKeys,
 		resetThemePackage,
 		saveExtensionPolicy,
 		type ExtensionDirectory,
+		type PackageSigner,
 		type ThemePackage,
 		type TrustedKey
 	} from '#lib/api/themes.ts';
@@ -45,6 +48,7 @@
 	let packages = $state<ThemePackage[]>([]);
 	let directories = $state<ExtensionDirectory[]>([]);
 	let keys = $state<TrustedKey[]>([]);
+	let signers = $state<PackageSigner[]>([]);
 	let requireSigned = $state(false);
 	let loaded = $state(false);
 	let message = $state('');
@@ -66,15 +70,17 @@
 
 	async function loadAll() {
 		try {
-			const [pkgs, dirs, klist, pol] = await Promise.all([
+			const [pkgs, dirs, klist, slist, pol] = await Promise.all([
 				listThemePackages(),
 				listDirectories(),
 				listTrustedKeys(),
+				listPackageSigners(),
 				getExtensionPolicy()
 			]);
 			packages = pkgs;
 			directories = dirs;
 			keys = klist;
+			signers = slist;
 			requireSigned = pol.require_signed_packages;
 			loaded = true;
 		} catch (err) {
@@ -226,6 +232,21 @@
 	async function removeKey(k: TrustedKey) {
 		try {
 			await withStepUp(() => deleteTrustedKey(k.id));
+			await loadAll();
+		} catch (err) {
+			const text = failureText(err, t('settings.appearance.theme_failed'));
+			if (text !== null) {
+				tone = 'error';
+				message = text;
+			}
+		}
+	}
+
+	async function liftSigner(ps: PackageSigner) {
+		try {
+			await withStepUp(() => liftPackageSigner(ps.package_id));
+			tone = 'ok';
+			message = t('settings.appearance.packages_signer_lifted', { id: ps.package_id });
 			await loadAll();
 		} catch (err) {
 			const text = failureText(err, t('settings.appearance.theme_failed'));
@@ -390,6 +411,28 @@
 					</div>
 				{/if}
 			</div>
+
+			{#if signers.length > 0}
+				<div class="sub-block">
+					<h4>{t('settings.appearance.packages_signers_title')}</h4>
+					<RowList label={t('settings.appearance.packages_signers_title')}>
+						{#each signers as ps (ps.package_id)}
+							<ListRow
+								title={ps.package_id}
+								sub={[ps.key_name || ps.signer_key_id, ps.key_fingerprint].filter(Boolean).join(', ')}
+							>
+								{#snippet actions()}
+									{#if session.isOwner}
+										<Button size="sm" variant="ghost" onclick={() => void liftSigner(ps)}
+											>{t('settings.appearance.packages_signer_lift')}</Button
+										>
+									{/if}
+								{/snippet}
+							</ListRow>
+						{/each}
+					</RowList>
+				</div>
+			{/if}
 		</div>
 	</Disclosure>
 

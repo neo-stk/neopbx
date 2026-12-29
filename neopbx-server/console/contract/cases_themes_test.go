@@ -149,6 +149,11 @@ func init() {
 			Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{Name: "keys-list", Path: "/api/packages/keys", Roles: admins},
+		contract.Case{Name: "signers-list", Path: "/api/packages/signers", Roles: admins},
+		contract.Case{
+			Name: "signer-lift-non-owner", Method: "DELETE", Path: "/api/packages/signers/org.neopbx.theme.missing",
+			Roles: admin, Headers: bearer, NoCookies: true,
+		},
 		contract.Case{
 			Name: "key-add-non-owner", Method: "POST", Path: "/api/packages/keys",
 			Body: map[string]any{
@@ -209,6 +214,10 @@ func init() {
 		},
 		contract.Case{
 			Name: "key-delete", Method: "DELETE", Path: "/api/packages/keys/{key_id}",
+			Roles: owner, Headers: ownerBearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "signer-lift-missing", Method: "DELETE", Path: "/api/packages/signers/org.neopbx.theme.missing",
 			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_themes_token_id}", Roles: owner},

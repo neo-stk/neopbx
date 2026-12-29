@@ -83,6 +83,15 @@ export const TrustedKey = v.object({
 });
 export type TrustedKey = v.InferOutput<typeof TrustedKey>;
 
+export const PackageSigner = v.object({
+	package_id: v.string(),
+	signer_key_id: v.string(),
+	key_name: v.optional(v.string()),
+	key_fingerprint: v.optional(v.string()),
+	updated_at: v.string()
+});
+export type PackageSigner = v.InferOutput<typeof PackageSigner>;
+
 export const DirectoryEntry = v.object({
 	id: v.string(),
 	kind: v.string(),
@@ -127,6 +136,7 @@ export const ThemeInstallConflict = v.object({
 	package_name: v.string(),
 	current_version: v.string(),
 	next_version: v.string(),
+	next_sha256: v.string(),
 	current_signer: ThemeSignerSummary,
 	next_signer: ThemeSignerSummary,
 	signer_changed: v.boolean(),
@@ -185,6 +195,7 @@ export function applyStylesheetRevision(cssURL: string, packageActive?: boolean,
 const ThemeList = v.object({ items: v.array(ThemePackage), total: v.number() });
 const DirectoryList = v.object({ items: v.array(ExtensionDirectory), total: v.number() });
 const KeyList = v.object({ items: v.array(TrustedKey), total: v.number() });
+const SignerList = v.object({ items: v.array(PackageSigner), total: v.number() });
 
 export async function listThemePackages(signal?: AbortSignal): Promise<ThemePackage[]> {
 	const res = await api(wrapped(ThemeList), '/api/themes', { signal });
@@ -193,7 +204,14 @@ export async function listThemePackages(signal?: AbortSignal): Promise<ThemePack
 
 export function uploadThemePackage(
 	file: File,
-	opts: boolean | { allowUnsigned?: boolean; allowDowngrade?: boolean; allowSignerChange?: boolean }
+	opts:
+		| boolean
+		| {
+				allowUnsigned?: boolean;
+				allowDowngrade?: boolean;
+				allowSignerChange?: boolean;
+				expectedSha256?: string;
+		  }
 ): Promise<ThemePackage> {
 	const flags = typeof opts === 'boolean' ? { allowUnsigned: opts } : opts;
 	const form = new FormData();
@@ -201,13 +219,14 @@ export function uploadThemePackage(
 	if (flags.allowUnsigned) form.set('allow_unsigned', 'true');
 	if (flags.allowDowngrade) form.set('allow_downgrade', 'true');
 	if (flags.allowSignerChange) form.set('allow_signer_change', 'true');
+	if (flags.expectedSha256) form.set('expected_sha256', flags.expectedSha256);
 	return api(wrapped(ThemePackage), '/api/themes/upload', { method: 'POST', body: form });
 }
 
 export function installThemeFromURL(
 	url: string,
 	allowUnsigned: boolean,
-	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean }
+	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean; expectedSha256?: string }
 ): Promise<ThemePackage> {
 	return api(wrapped(ThemePackage), '/api/themes/install-url', {
 		method: 'POST',
@@ -215,7 +234,8 @@ export function installThemeFromURL(
 			url,
 			allow_unsigned: allowUnsigned,
 			allow_downgrade: opts?.allowDowngrade ?? false,
-			allow_signer_change: opts?.allowSignerChange ?? false
+			allow_signer_change: opts?.allowSignerChange ?? false,
+			...(opts?.expectedSha256 ? { expected_sha256: opts.expectedSha256 } : {})
 		}
 	});
 }
@@ -223,7 +243,7 @@ export function installThemeFromURL(
 export function installThemeFromDirectory(
 	directoryId: string,
 	packageId: string,
-	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean }
+	opts?: { allowDowngrade?: boolean; allowSignerChange?: boolean; expectedSha256?: string }
 ): Promise<ThemePackage> {
 	return api(wrapped(ThemePackage), '/api/themes/install-directory', {
 		method: 'POST',
@@ -231,7 +251,8 @@ export function installThemeFromDirectory(
 			directory_id: directoryId,
 			package_id: packageId,
 			allow_downgrade: opts?.allowDowngrade ?? false,
-			allow_signer_change: opts?.allowSignerChange ?? false
+			allow_signer_change: opts?.allowSignerChange ?? false,
+			...(opts?.expectedSha256 ? { expected_sha256: opts.expectedSha256 } : {})
 		}
 	});
 }
@@ -319,4 +340,13 @@ export function addTrustedKey(body: {
 
 export function deleteTrustedKey(id: string): Promise<unknown> {
 	return api(Ok, `/api/packages/keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function listPackageSigners(signal?: AbortSignal): Promise<PackageSigner[]> {
+	const res = await api(wrapped(SignerList), '/api/packages/signers', { signal });
+	return res.items;
+}
+
+export function liftPackageSigner(packageId: string): Promise<unknown> {
+	return api(Ok, `/api/packages/signers/${encodeURIComponent(packageId)}`, { method: 'DELETE' });
 }

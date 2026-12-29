@@ -27,6 +27,12 @@ CREATE TABLE extension_trusted_keys (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE extension_package_signers (
+    package_id TEXT PRIMARY KEY,
+    signer_key_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE theme_packages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     package_id TEXT NOT NULL UNIQUE,

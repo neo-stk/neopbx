@@ -269,6 +269,11 @@ func SaveBundle(ctx context.Context, q store.Querier, b *extkit.Bundle, sourceKi
 			return Record{}, err
 		}
 	}
+	if verified.Signed && verified.Verified && verified.KeyID != "" {
+		if err := UpsertPackageSigner(ctx, q, b.Manifest.ID, verified.KeyID, now); err != nil {
+			return Record{}, err
+		}
+	}
 	rec, found, err := Get(ctx, q, existingID)
 	if err != nil {
 		return Record{}, err
@@ -539,6 +544,71 @@ func DeleteTrustedKey(ctx context.Context, q store.Querier, id int64) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrKeyNotFound
+	}
+	return nil
+}
+
+// PackageSigner remembers the last verified signer key for a package ID across
+// package deletions until the owner lifts it or confirms a different signer.
+type PackageSigner struct {
+	PackageID   string     `json:"package_id"`
+	SignerKeyID string     `json:"signer_key_id"`
+	UpdatedAt   httpx.Time `json:"updated_at"`
+}
+
+// GetPackageSigner returns the remembered signer for packageID, if any.
+func GetPackageSigner(ctx context.Context, q store.Querier, packageID string) (PackageSigner, bool, error) {
+	var ps PackageSigner
+	err := q.QueryRow(ctx, `SELECT package_id, signer_key_id, updated_at FROM extension_package_signers WHERE package_id = ?`, packageID).
+		Scan(&ps.PackageID, &ps.SignerKeyID, &ps.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PackageSigner{}, false, nil
+	}
+	return ps, err == nil, err
+}
+
+// ListPackageSigners returns all remembered package signers sorted by package ID.
+func ListPackageSigners(ctx context.Context, q store.Querier) ([]PackageSigner, error) {
+	rows, err := q.Query(ctx, `SELECT package_id, signer_key_id, updated_at FROM extension_package_signers ORDER BY package_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PackageSigner{}
+	for rows.Next() {
+		var ps PackageSigner
+		if err := rows.Scan(&ps.PackageID, &ps.SignerKeyID, &ps.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, ps)
+	}
+	return out, rows.Err()
+}
+
+// UpsertPackageSigner records the latest verified signer key ID for packageID.
+func UpsertPackageSigner(ctx context.Context, q store.Querier, packageID, signerKeyID string, now time.Time) error {
+	ts := store.TimeValue(now)
+	res, err := q.Exec(ctx, `UPDATE extension_package_signers SET signer_key_id = ?, updated_at = ? WHERE package_id = ?`,
+		signerKeyID, ts, packageID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		return nil
+	}
+	_, err = q.Exec(ctx, `INSERT INTO extension_package_signers (package_id, signer_key_id, updated_at) VALUES (?, ?, ?)`,
+		packageID, signerKeyID, ts)
+	return err
+}
+
+// DeletePackageSigner lifts the remembered signer pin for packageID.
+func DeletePackageSigner(ctx context.Context, q store.Querier, packageID string) error {
+	res, err := q.Exec(ctx, `DELETE FROM extension_package_signers WHERE package_id = ?`, packageID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

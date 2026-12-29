@@ -631,13 +631,185 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 			t.Fatalf("stale index: %d %s", a.status, a.raw)
 		}
 
-		// 4. Newer index carrying older package version requires downgrade confirmation.
+		// 4. Newer index carrying older package version requires downgrade confirmation with matching digest.
 		currentEnv = signEnv("2026-12-21T10:00:00Z", "1.0.0", hex.EncodeToString(v1Hash[:]))
 		pkgBytes = v1Signed
-		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}); a.status != 409 || a.code() != "theme_downgrade_confirm_required" {
-			t.Fatalf("dir downgrade without confirm: %d %s", a.status, a.raw)
+		conflictAns := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"})
+		if conflictAns.status != 409 || conflictAns.code() != "theme_downgrade_confirm_required" {
+			t.Fatalf("dir downgrade without confirm: %d %s", conflictAns.status, conflictAns.raw)
 		}
-		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true}).want(t, 200, "dir downgrade confirmed")
+		var conflictBody struct {
+			Conflict struct {
+				NextSHA256 string `json:"next_sha256"`
+			} `json:"conflict"`
+		}
+		if err := json.Unmarshal([]byte(conflictAns.raw), &conflictBody); err != nil || conflictBody.Conflict.NextSHA256 != hex.EncodeToString(v1Hash[:]) {
+			t.Fatalf("conflict missing next_sha256: %s", conflictAns.raw)
+		}
+		// Confirming without expected_sha256 is refused.
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true}); a.status != 422 || a.code() != "theme_digest_required" {
+			t.Fatalf("dir downgrade without expected_sha256: %d %s", a.status, a.raw)
+		}
+		// Swapping the archive between preview and confirm is refused when digest differs.
+		altV1Raw, altV1B := repackThemeWith(t, baseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
+		altV1Sig, _ := extkit.SignBundle(altV1B, "dir-key-1", priv, time.Now().UTC())
+		altV1Signed, _ := extkit.WithSignature(altV1Raw, altV1Sig)
+		altV1Hash := sha256.Sum256(altV1Signed)
+		currentEnv = signEnv("2026-12-21T10:01:00Z", "1.0.0", hex.EncodeToString(altV1Hash[:]))
+		pkgBytes = altV1Signed
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}); a.status != 409 || a.code() != "theme_digest_mismatch" {
+			t.Fatalf("dir downgrade with swapped archive: %d %s", a.status, a.raw)
+		}
+		// Restoring the confirmed archive and digest succeeds.
+		currentEnv = signEnv("2026-12-21T10:02:00Z", "1.0.0", hex.EncodeToString(v1Hash[:]))
+		pkgBytes = v1Signed
+		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}).want(t, 200, "dir downgrade confirmed")
+	})
+}
+
+func TestThemeSignerRememberedPastDeleteAndOwnerLift(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		dept1 := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+
+		// Create a system admin (non-owner) with theme.manage.
+		sysID := s.addUser(owner, "theme_admin_pin", dept1, "user")
+		owner.do("PUT", "/api/users/"+sysID+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system_admin role")
+		admin := s.login("theme_admin_pin", "theme_admin_pin-password", "192.0.2.55")
+		admin.stepUp("theme_admin_pin-password")
+
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner.do("POST", "/api/packages/keys", map[string]any{
+			"key_id":     "pin-key-1",
+			"name":       "Pinned Signer",
+			"public_key": base64.StdEncoding.EncodeToString(pub),
+		}).want(t, 201, "add key")
+
+		baseB, baseRaw, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Use a custom package ID so we don't collide with the seeded built-in theme.
+		customRaw, customB := repackThemeWith(t, baseRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(baseB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.example.theme.pinned")),
+		})
+		sig, err := extkit.SignBundle(customB, "pin-key-1", priv, time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		signedRaw, err := extkit.WithSignature(customRaw, sig)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// 1. Install signed package, then delete it as system admin.
+		up := admin.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", signedRaw, nil)
+		up.want(t, 200, "install signed package")
+		installedID := fmt.Sprint(up.data()["id"])
+		admin.do("DELETE", "/api/themes/"+installedID, nil).want(t, 200, "delete signed package")
+
+		// 2. After delete, system admin cannot install an unsigned package under the same package ID.
+		a := admin.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true"})
+		if a.status != 409 || a.code() != "theme_signer_changed" {
+			t.Fatalf("unsigned after delete without owner confirm: %d %s", a.status, a.raw)
+		}
+		// Non-owner cannot override the remembered signer even with allow_signer_change=true.
+		a2 := admin.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true"})
+		if a2.status != 403 {
+			t.Fatalf("non-owner allow_signer_change after delete: %d %s", a2.status, a2.raw)
+		}
+		// Non-owner cannot lift the remembered signer.
+		if a3 := admin.do("DELETE", "/api/packages/signers/org.example.theme.pinned", nil); a3.status != 403 {
+			t.Fatalf("non-owner lift signer: %d %s", a3.status, a3.raw)
+		}
+
+		// 3. Owner sees remembered signer and lifts it.
+		listAns := owner.do("GET", "/api/packages/signers", nil)
+		listAns.want(t, 200, "list remembered signers")
+		if !strings.Contains(string(listAns.raw), "org.example.theme.pinned") || !strings.Contains(string(listAns.raw), "pin-key-1") {
+			t.Fatalf("expected remembered signer in list: %s", listAns.raw)
+		}
+		owner.do("DELETE", "/api/packages/signers/org.example.theme.pinned", nil).want(t, 200, "owner lift signer")
+
+		// 4. After owner lifts the remembered signer, system admin can install the unsigned package.
+		admin.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true"}).want(t, 200, "install unsigned after lift")
+	})
+}
+
+func TestThemeURLInstallConfirmChecksDigest(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, func(o *Options) {
+			o.ThemeFetchOptions = extkit.FetchOptions{
+				AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
+				AllowHTTP:       true,
+			}
+		})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+
+		baseB, baseRaw, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		v2Raw, _ := repackThemeWith(t, baseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, baseB, "2.0.0")})
+		v1Raw := baseRaw
+		altV1Raw, _ := repackThemeWith(t, baseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
+
+		var served []byte
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/zip")
+			_, _ = w.Write(served)
+		}))
+		defer srv.Close()
+
+		// Install v2 first.
+		served = v2Raw
+		owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true}).want(t, 200, "url install v2")
+
+		// Request v1 -> 409 conflict returns next_sha256.
+		served = v1Raw
+		conflictAns := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true})
+		if conflictAns.status != 409 || conflictAns.code() != "theme_downgrade_confirm_required" {
+			t.Fatalf("url downgrade conflict: %d %s", conflictAns.status, conflictAns.raw)
+		}
+		var body struct {
+			Conflict struct {
+				NextSHA256 string `json:"next_sha256"`
+			} `json:"conflict"`
+		}
+		if err := json.Unmarshal([]byte(conflictAns.raw), &body); err != nil || len(body.Conflict.NextSHA256) != 64 {
+			t.Fatalf("missing next_sha256: %s", conflictAns.raw)
+		}
+
+		// Confirming without expected_sha256 is refused.
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true, "allow_downgrade": true}); a.status != 422 || a.code() != "theme_digest_required" {
+			t.Fatalf("url confirm without digest: %d %s", a.status, a.raw)
+		}
+
+		// Swap payload between preview and confirm -> refused with theme_digest_mismatch.
+		served = altV1Raw
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{
+			"url":             srv.URL + "/theme.neopkg",
+			"allow_unsigned":  true,
+			"allow_downgrade": true,
+			"expected_sha256": body.Conflict.NextSHA256,
+		}); a.status != 409 || a.code() != "theme_digest_mismatch" {
+			t.Fatalf("url confirm swapped archive: %d %s", a.status, a.raw)
+		}
+
+		// Restore confirmed payload -> succeeds.
+		served = v1Raw
+		owner.do("POST", "/api/themes/install-url", map[string]any{
+			"url":             srv.URL + "/theme.neopkg",
+			"allow_unsigned":  true,
+			"allow_downgrade": true,
+			"expected_sha256": body.Conflict.NextSHA256,
+		}).want(t, 200, "url confirm matching digest")
 	})
 }
 
