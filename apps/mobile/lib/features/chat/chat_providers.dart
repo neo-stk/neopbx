@@ -14,6 +14,8 @@ import '../../core/phone_systems/connection.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../l10n/l10n.dart';
+import '../desktop/message_notifications.dart' show desktopChatNotifierProvider;
+import '../desktop/strip/strip_state.dart' show StripSection, stripProvider;
 import '../settings/settings_providers.dart' show localeProvider, notificationSettingsProvider;
 import 'chat_cache.dart';
 import 'chat_logic.dart';
@@ -33,6 +35,7 @@ final chatClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Native local notification bridge for background messages and push wakes.
 final chatLocalNotifierProvider = Provider<ChatLocalNotifier>((ref) {
+  if (isDesktopPlatform) return ref.watch(desktopChatNotifierProvider);
   final notifier = PlatformChatLocalNotifier();
   ref.onDispose(() => unawaited(notifier.dispose()));
   return notifier;
@@ -61,8 +64,9 @@ final chatSystemRepositoryProvider = FutureProvider.family<ChatRepository?, Stri
   return repo;
 });
 
-/// Whether the app is on the person's screen: false also while it runs without one, as
-/// after a restart of the phone.
+/// Whether the person has the app in front of them: what arrives is read there, and needs
+/// no notification. False also while it runs without a screen, as after a restart of the
+/// phone, and on a computer while another program is in front, which may cover it.
 final chatForegroundProvider = NotifierProvider<ChatForegroundNotifier, bool>(ChatForegroundNotifier.new);
 
 class ChatForegroundNotifier extends Notifier<bool> with WidgetsBindingObserver {
@@ -70,11 +74,11 @@ class ChatForegroundNotifier extends Notifier<bool> with WidgetsBindingObserver 
   bool build() {
     WidgetsBinding.instance.addObserver(this);
     ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
-    return appOnScreen(WidgetsBinding.instance.lifecycleState);
+    return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => this.state = appOnScreen(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) => this.state = state == AppLifecycleState.resumed;
 }
 
 /// The `(systemId, conversationId)` currently open on screen, or null.
@@ -192,27 +196,6 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
       return ref.read(chatSystemRepositoryProvider(systemId).future);
     },
     openConversation: (systemId, conversationId) async {
-      if (conversationId == voicemailNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/voicemail');
-        return;
-      }
-      if (conversationId == faxNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/fax');
-        return;
-      }
-      if (conversationId == missedCallNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/recent');
-        return;
-      }
       PhoneSystems? systems = ref.read(phoneSystemsProvider).value;
       if (systems == null) {
         try {
@@ -224,8 +207,16 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
       if (systems != null && systems.activeId != systemId && systems.byId(systemId) != null) {
         await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
       }
-      ref.read(chatControllerProvider.notifier).selectConversation(conversationId);
-      ref.read(routerProvider).go('/chat/${Uri.encodeComponent(conversationId)}');
+      final (path, section) = switch (conversationId) {
+        voicemailNotificationConversation => ('/voicemail', StripSection.voicemail),
+        faxNotificationConversation => ('/fax', StripSection.fax),
+        missedCallNotificationConversation => ('/recent', StripSection.recent),
+        _ => ('/chat/${Uri.encodeComponent(conversationId)}', StripSection.chat),
+      };
+      if (section == StripSection.chat) ref.read(chatControllerProvider.notifier).selectConversation(conversationId);
+      // A computer's strip keeps which section is open, the address what is open in it
+      if (isDesktopPlatform) ref.read(stripProvider.notifier).open(section);
+      ref.read(routerProvider).go(path);
     },
     isVisibleInForeground: (systemId, conversationId) =>
         ref.read(chatForegroundProvider) && ref.read(chatOpenConversationProvider) == (systemId, conversationId),
@@ -1064,6 +1055,8 @@ class ChatController extends Notifier<ChatListState> {
         if (convId.isEmpty || accountId.isEmpty) return;
         if (accountId == state.viewer.accountId) {
           _applyReadLocally(systemId, convId, lastReadId);
+          // Read on another device: nothing is new any longer
+          unawaited(ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: convId));
         }
         _threadEvents.add(_ThreadReadEvent(systemId, convId, accountId, lastReadId));
       case 'chat.typing':
@@ -1409,6 +1402,14 @@ class ChatThreadController extends Notifier<ChatThreadState> {
 
     unawaited(_eventSub?.cancel());
     _eventSub = listCtrl._events.listen(_onThreadEvent);
+    // Seen again: what came while another program or section was in front is read now
+    void seen() {
+      if (_seen && !state.loading) unawaited(markRead());
+    }
+
+    ref
+      ..listen(chatForegroundProvider, (_, _) => seen())
+      ..listen(chatOpenConversationProvider, (_, _) => seen());
 
     if (active != null && active.$2) {
       unawaited(_load(active.$1));
@@ -1422,6 +1423,10 @@ class ChatThreadController extends Notifier<ChatThreadState> {
   }
 
   String? get _systemId => ref.read(activeSystemProvider)?.id;
+
+  /// Whether the person has this conversation in front of them.
+  bool get _seen =>
+      ref.read(chatForegroundProvider) && ref.read(chatOpenConversationProvider) == (_systemId, conversationId);
 
   ChatCacheStore get _cache => ref.read(chatCacheStoreProvider);
 
@@ -1486,12 +1491,12 @@ class ChatThreadController extends Notifier<ChatThreadState> {
       ref.read(chatControllerProvider.notifier)._onThreadConversationUpdated(systemId, conv);
       await _cache.writeMessages(systemId, conversationId, ordered);
 
-      if (ordered.isNotEmpty) {
-        unawaited(markRead(ordered.last.id));
+      if (_seen) {
+        if (ordered.isNotEmpty) unawaited(markRead(ordered.last.id));
+        unawaited(
+          ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: conversationId),
+        );
       }
-      unawaited(
-        ref.read(chatLocalNotifierProvider).cancelConversation(systemId: systemId, conversationId: conversationId),
-      );
     } on ApiException catch (e) {
       if (epoch != _epoch) return;
       if (e.status == 403) {
@@ -1573,7 +1578,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
         afterId = page.items.last.id;
       }
       await _cache.writeMessages(systemId, conversationId, merged);
-      if (merged.isNotEmpty) {
+      if (merged.isNotEmpty && _seen) {
         unawaited(markRead(merged.last.id));
       }
     } on ApiException {
@@ -2037,7 +2042,7 @@ class ChatThreadController extends Notifier<ChatThreadState> {
           _typingTimers.remove(message.author.id)?.cancel();
         }
         state = state.copyWith(messages: next, typing: Map.unmodifiable(typing));
-        if (ref.read(chatForegroundProvider)) {
+        if (_seen) {
           unawaited(markRead(message.id));
         }
       case _ThreadReadEvent(:final conversationId, :final accountId, :final lastReadId):

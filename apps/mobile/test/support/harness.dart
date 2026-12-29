@@ -206,6 +206,10 @@ Future<ProviderContainer> pumpApp(
   tester.view
     ..physicalSize = size * pixelRatio
     ..devicePixelRatio = pixelRatio;
+  // The app is in front of the person, as a real screen says at its start
+  if (tester.binding.lifecycleState == null) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
   tester.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;

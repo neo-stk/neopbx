@@ -31,6 +31,16 @@ final class FaxWakeLink extends DesktopLink {
   const FaxWakeLink();
 }
 
+/// A click on one of the app's notifications on Windows (`neopbx://message?...`,
+/// message_notifications.dart). A web page can open it too: it only shows a conversation
+/// of a phone system the person is signed in to.
+final class MessageLink extends DesktopLink {
+  const MessageLink({required this.systemId, required this.conversationId});
+
+  final String systemId;
+  final String conversationId;
+}
+
 /// The uninstaller asks the running app to quit (`neopbx.exe --quit`,
 /// #2351). Only a program on this computer can start the app with it: it is
 /// no link a web page can open.
@@ -72,6 +82,14 @@ DesktopLink? classifyDesktopLink(String raw) {
   if (text == '--quit') return const QuitRequest();
   final lower = text.toLowerCase();
   if (lower == 'neopbx-fax://printouts' || lower == 'neopbx-fax://printouts/') return const FaxWakeLink();
+  if (lower.startsWith('neopbx://message')) {
+    final query = Uri.tryParse(text)?.queryParameters ?? const {};
+    if (query case {'system': final systemId, 'conversation': final conversationId}
+        when systemId.isNotEmpty && conversationId.isNotEmpty) {
+      return MessageLink(systemId: systemId, conversationId: conversationId);
+    }
+    return null;
+  }
   if (lower.startsWith('neopbx://enrol') || lower.startsWith('neopbx://invite')) return SetupLink(text);
   if (lower.startsWith('org.neopbx.app:/sign-in') || lower.startsWith('org.neopbx.app:/oauth/callback')) {
     final uri = Uri.tryParse(text);

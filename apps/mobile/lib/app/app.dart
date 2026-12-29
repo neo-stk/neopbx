@@ -13,6 +13,7 @@ import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
 import '../features/desktop/fax_printer/paper_printers.dart';
 import '../features/desktop/fax_printer/printer_controller.dart';
+import '../features/desktop/message_notifications.dart';
 import '../features/desktop/phone_link_sheet.dart';
 import '../features/desktop/policy.dart';
 import '../features/desktop/strip/strip_state.dart';
@@ -85,6 +86,10 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
           }),
         );
         printer.woken();
+      case MessageLink(:final systemId, :final conversationId):
+        final systems = await ref.read(phoneSystemsProvider.future);
+        if (!mounted || !(systems.byId(systemId)?.signedIn ?? false)) return;
+        ref.read(desktopChatNotifierProvider).open(systemId, conversationId);
       case QuitRequest():
         unawaited(ref.read(quitForUninstallProvider)());
       case final PhoneLink link:
