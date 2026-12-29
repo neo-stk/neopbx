@@ -213,7 +213,7 @@ func init() {
 		// A backup target that is off is refused.
 		contract.Case{
 			Name: "archive-target-off-create", Method: "POST", Path: "/api/backup-targets", StepUp: true, Roles: contract.Roles("owner"),
-			Body:    map[string]any{"name": "Chat archive off", "kind": "folder", "path": "/srv/neopbx-chat-off", "enabled": false},
+			Body:    map[string]any{"name": "Chat archive off", "kind": "folder", "path": "/srv/neopbx-chat-off", "enabled": false, "own_disk": true},
 			Capture: map[string]string{"off_target": "data.id"},
 		},
 		contract.Case{Name: "archive-target-off", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
@@ -224,7 +224,7 @@ func init() {
 		// refused, and back, after which the spare goes.
 		contract.Case{
 			Name: "archive-spare-create", Method: "POST", Path: "/api/backup-targets", StepUp: true, Roles: contract.Roles("owner"),
-			Body:    map[string]any{"name": "Chat archive spare", "kind": "folder", "path": "/srv/neopbx-chat-spare"},
+			Body:    map[string]any{"name": "Chat archive spare", "kind": "folder", "path": "/srv/neopbx-chat-spare", "own_disk": true},
 			Capture: map[string]string{"spare_target": "data.id"},
 		},
 		contract.Case{Name: "archive-move-token", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,

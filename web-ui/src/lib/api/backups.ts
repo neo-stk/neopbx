@@ -152,7 +152,10 @@ export const BackupTarget = v.object({
 	last_error: v.nullable(v.string()),
 	same_place_as: v.array(v.string()),
 	/** Since when another server with the same id uses it: neither removes anything there */
-	other_server_since: TimeOrNull
+	other_server_since: TimeOrNull,
+	/** The folder is on the server's own disk, and an admin said that it may be */
+	on_own_disk: v.boolean(),
+	own_disk: v.boolean()
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];
@@ -396,6 +399,7 @@ export interface TargetBody {
 	access_key_id?: string;
 	secret_access_key?: string;
 	allowed_networks?: string[];
+	own_disk?: boolean;
 }
 
 export function createBackupTarget(body: TargetBody): Promise<BackupTarget> {

@@ -1099,6 +1099,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'backup_target_own_disk',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#backup-targets',
+				details: { targets: 'Fernhill NAS' }
+			},
+			title: "Backup target on the server's own disk: Fernhill NAS",
+			detail:
+				"Is its drive mounted? Backups on the server's own disk fill it, and are lost with it. A new target gets no backup until its drive is there, or you confirm in its menu that backups belong on this disk.",
+			action: 'Open backups'
+		},
+		{
+			item: {
 				kind: 'backup_targets_same_place',
 				severity: 'warning',
 				count: 2,

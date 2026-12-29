@@ -109,6 +109,10 @@ func (n *notes) add(op Operation) {
 	n.mu.Unlock()
 }
 
+// elsewhere takes every folder for one on a drive: the tests' folders are all on
+// one disk.
+func elsewhere(string) bool { return false }
+
 func newService(t *testing.T, in *install, c clock.Clock, n *notes) *Service {
 	t.Helper()
 	secret, _ := in.cfg().LoadSecret()
@@ -116,7 +120,7 @@ func newService(t *testing.T, in *install, c clock.Clock, n *notes) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(Options{Env: in.env, Sealer: sealer, Clock: c, Notify: n.add})
+	s := NewService(Options{Env: in.env, Sealer: sealer, Clock: c, Notify: n.add, OwnDisk: elsewhere})
 	t.Cleanup(s.Stop)
 	return s
 }

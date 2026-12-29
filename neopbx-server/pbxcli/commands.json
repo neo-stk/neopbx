@@ -4364,6 +4364,13 @@
           "help": "folder: an absolute path on the server"
         },
         {
+          "name": "own-disk",
+          "in": "body",
+          "type": "bool",
+          "help": "folder: true says that it may be on the server's own disk",
+          "field": "own_disk"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -4534,6 +4541,13 @@
           "in": "body",
           "type": "string",
           "help": "folder: an absolute path on the server"
+        },
+        {
+          "name": "own-disk",
+          "in": "body",
+          "type": "bool",
+          "help": "folder: true says that it may be on the server's own disk",
+          "field": "own_disk"
         },
         {
           "name": "host",

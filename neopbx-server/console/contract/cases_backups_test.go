@@ -89,15 +89,15 @@ func init() {
 		},
 		contract.Case{
 			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
-			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies"},
+			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies", "own_disk": true},
 		},
 		contract.Case{
 			Name: "target-create-without-step-up", Method: "POST", Path: "/api/backup-targets", Roles: owner,
-			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite", "own_disk": true},
 		},
 		contract.Case{
 			Name: "target-change-without-step-up", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner,
-			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite", "own_disk": true},
 		},
 		contract.Case{
 			Name: "backup-with-keys-without-step-up", Method: "POST", Path: "/api/backups", Roles: owner,

@@ -298,6 +298,29 @@ describe('TargetsGroup', () => {
 		expect(server.posted(`POST ${list}/${id}/restore`)).toEqual([{ confirm: id }]);
 	});
 
+	test("asks about a folder on the server's own disk, and says so once somebody confirms", async () => {
+		const own = { ...(targets.data.items[0] as BackupTarget), on_own_disk: true, own_disk: false };
+		server.reply(
+			'GET /api/backup-targets',
+			ok({ ...targets.data, items: [own] }),
+			ok({ ...targets.data, items: [{ ...own, own_disk: true }] })
+		);
+		server.reply(`PATCH /api/backup-targets/${own.id}`, ok({ ...own, own_disk: true }));
+		render(TargetsGroup);
+		render(DialogHost);
+		const user = userEvent.setup();
+		expect(await screen.findByText(/^On the server's own disk\./)).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: `Actions for ${own.name}` }));
+		await user.click(await screen.findByRole('menuitem', { name: "Use the server's own disk…" }));
+		await user.click(await screen.findByRole('button', { name: 'Use this disk' }));
+		await waitFor(() => expect(server.posted(`PATCH /api/backup-targets/${own.id}`)).toHaveLength(1));
+		expect(server.posted(`PATCH /api/backup-targets/${own.id}`)[0]).toMatchObject({
+			path: own.path,
+			own_disk: true
+		});
+		await waitFor(() => expect(screen.queryByText(/^On the server's own disk\./)).toBeNull());
+	});
+
 	test('a test says what the rights of the target leave open', async () => {
 		server.reply('GET /api/backup-targets', ok(targets.data));
 		const { id, name } = targets.data.items[0] as BackupTarget;

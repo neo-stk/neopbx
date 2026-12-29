@@ -64,7 +64,8 @@ func (s *Service) noteHeld(ctx context.Context, t TargetRow, name string, gone [
 
 // openForCopy opens a target to copy a backup to it. A folder or an SFTP
 // server that does not hold the backups the server copied there is
-// copies.ErrAway. A storage has no drive that goes away, and rules for old
+// copies.ErrAway, and a folder on the server's own disk that never took one and
+// nobody confirmed ErrOwnDisk. A storage has no drive that goes away, and rules for old
 // objects may empty it.
 //
 // A target that was pointed at another place since takes the next backup
@@ -95,7 +96,21 @@ func (s *Service) openForCopy(ctx context.Context, t TargetRow) (target.Target, 
 		}
 		return []string{FileName("neopbx-" + t.LastUploadAt.UTC().Format("20060102-150405") + "-" + KindScheduled + "-000000")}, nil
 	}}
-	return p.Open(ctx, s.env.Store, t.Settings, s.targetOptions, s.clock.Now())
+	tg, err := p.Open(ctx, s.env.Store, t.Settings, s.targetOptions, s.clock.Now())
+	if err != nil {
+		return nil, err
+	}
+	asks, err := s.lookAtDisk(ctx, t)
+	if err == nil && asks {
+		if took, tookErr := s.tookBackups(ctx, t); tookErr != nil || !took {
+			err = errors.Join(tookErr, ownDiskError(t))
+		}
+	}
+	if err != nil {
+		tg.Close()
+		return nil, err
+	}
+	return tg, nil
 }
 
 // away names the targets whose backups were not there when they were last
@@ -142,11 +157,27 @@ func (s *Service) roomWhileAway(ctx context.Context, targetIDs []int64) error {
 	return ErrNoSpace
 }
 
-// watchAway looks once an hour at the targets that are away, so Admin home
-// names them no longer than that once their drive is back; the schedule may
-// come only once a week.
-func (s *Service) watchAway(ctx context.Context) {
+// watched are the targets that are away, and those on the server's own disk that
+// nobody confirmed.
+func (s *Service) watched(ctx context.Context) ([]int64, error) {
 	ids, err := s.away(ctx)
+	if err != nil {
+		return nil, err
+	}
+	more, err := s.unconfirmed(ctx)
+	for _, id := range more {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, err
+}
+
+// watchAway looks once an hour at the targets that are away or wait for their
+// drive, so Admin home names them no longer than that once it is there; the
+// schedule may come only once a week.
+func (s *Service) watchAway(ctx context.Context) {
+	ids, err := s.watched(ctx)
 	if err != nil {
 		log.Printf("WARN: backup: read the targets that are away: %v", err)
 	}
@@ -165,7 +196,7 @@ func (s *Service) watchAway(ctx context.Context) {
 }
 
 func (s *Service) lookAgain(ctx context.Context) {
-	ids, err := s.away(ctx)
+	ids, err := s.watched(ctx)
 	if err != nil {
 		return // watchAway logs it
 	}
@@ -177,7 +208,7 @@ func (s *Service) lookAgain(ctx context.Context) {
 		tg, err := s.openForCopy(ctx, t)
 		if err == nil {
 			tg.Close()
-		} else if !errors.Is(err, copies.ErrAway) && ctx.Err() == nil {
+		} else if !errors.Is(err, copies.ErrAway) && !errors.Is(err, ErrOwnDisk) && ctx.Err() == nil {
 			log.Printf("WARN: backup: look for the drive of the target %s: %v", t.Name, err)
 		}
 	}

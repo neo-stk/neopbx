@@ -69,6 +69,9 @@ type Settings struct {
 
 	// Folder: an absolute path on the server.
 	Path string `json:"path,omitempty"`
+	// OwnDisk is an admin's word that the folder may be on the server's own
+	// disk, where a drive that is not mounted leaves an empty one.
+	OwnDisk bool `json:"own_disk,omitempty"`
 
 	// SFTP: the server, the account and the folder. HostKey is the
 	// server's public key in authorized_keys form, which the admin trusts,
@@ -140,6 +143,7 @@ func (s *Settings) Check(ownBackupDir string) error {
 	if _, err := ssrfguard.ParseNetworks(s.AllowedNetworks); err != nil {
 		return bad("allowed_networks", err.Error())
 	}
+	s.OwnDisk = s.OwnDisk && s.Kind == KindFolder
 	switch s.Kind {
 	case KindFolder:
 		if !strings.HasPrefix(s.Path, "/") || strings.Contains(s.Path, "\x00") {

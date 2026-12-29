@@ -938,6 +938,10 @@ type Target struct {
 	// OtherServerSince is when another server with the same id was noticed on
 	// it, null for none.
 	OtherServerSince *httpx.Time `json:"other_server_since"`
+	// OnOwnDisk: the folder was on the server's own disk at the last look.
+	// OwnDisk: an admin said that this is meant so.
+	OnOwnDisk bool `json:"on_own_disk"`
+	OwnDisk   bool `json:"own_disk"`
 }
 
 // targetOut is a target as the API answers it.
@@ -952,10 +956,15 @@ func (h *handlers) targetOut(w http.ResponseWriter, r *http.Request, t backup.Ta
 		routeutil.Internal(w, r, "other servers on targets", err)
 		return Target{}, false
 	}
-	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID]), true
+	own, err := backup.OnOwnDisk(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "disks of targets", err)
+		return Target{}, false
+	}
+	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID], own[t.ID]), true
 }
 
-func targetOf(t backup.TargetRow, same []string, other time.Time) Target {
+func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk bool) Target {
 	s := t.Settings
 	out := Target{ID: routeutil.IDText(t.ID), Name: t.Name, Kind: s.Kind, Enabled: t.Enabled, Path: s.Path, Host: s.Host,
 		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Endpoint: s.Endpoint, Region: s.Region,
@@ -964,7 +973,7 @@ func targetOf(t backup.TargetRow, same []string, other time.Time) Target {
 		PrivateKeySet: s.PrivateKey != "", SecretAccessKeySet: s.SecretAccessKey != "",
 		CreatedAt: httpx.TimeOf(t.CreatedAt), UpdatedAt: httpx.TimeOf(t.UpdatedAt), LastUploadAt: routeutil.TimeOrNil(t.LastUploadAt),
 		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...),
-		OtherServerSince: routeutil.TimeOrNil(other)}
+		OtherServerSince: routeutil.TimeOrNil(other), OnOwnDisk: onOwnDisk, OwnDisk: s.OwnDisk}
 	return out
 }
 
@@ -984,9 +993,14 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "other servers on targets", err)
 		return
 	}
+	own, err := backup.OnOwnDisk(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "disks of targets", err)
+		return
+	}
 	items, same := []Target{}, backup.SamePlaces(all)
 	for i := offset; i < len(all) && i < offset+limit; i++ {
-		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID]))
+		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID], own[all[i].ID]))
 	}
 	kit.OK(w, r, kit.Page[Target]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
@@ -1049,6 +1063,8 @@ type targetBody struct {
 	AccessKeyID     string   `json:"access_key_id"`
 	SecretAccessKey string   `json:"secret_access_key"`
 	AllowedNetworks []string `json:"allowed_networks"`
+	// OwnDisk is left out by who does not know it: a change keeps it then.
+	OwnDisk *bool `json:"own_disk"`
 }
 
 func (b targetBody) settings() target.Settings {
@@ -1056,7 +1072,8 @@ func (b targetBody) settings() target.Settings {
 		User: strings.TrimSpace(b.User), Folder: strings.TrimSpace(b.Folder), HostKey: strings.TrimSpace(b.HostKey),
 		Password: b.Password, PrivateKey: b.PrivateKey, Endpoint: strings.TrimSpace(b.Endpoint), Region: strings.TrimSpace(b.Region),
 		Bucket: strings.TrimSpace(b.Bucket), Prefix: strings.TrimSpace(b.Prefix), PathStyle: b.PathStyle,
-		AccessKeyID: strings.TrimSpace(b.AccessKeyID), SecretAccessKey: b.SecretAccessKey, AllowedNetworks: b.AllowedNetworks}
+		AccessKeyID: strings.TrimSpace(b.AccessKeyID), SecretAccessKey: b.SecretAccessKey, AllowedNetworks: b.AllowedNetworks,
+		OwnDisk: b.OwnDisk != nil && *b.OwnDisk}
 }
 
 // createTarget answers POST /api/backup-targets.
@@ -1074,6 +1091,9 @@ func (h *handlers) createTarget(w http.ResponseWriter, r *http.Request) {
 	details := map[string]any{"name": t.Name, "kind": t.Settings.Kind}
 	if keys := t.Settings.HostKeyFingerprints(); len(keys) > 0 {
 		details["trusted_fingerprints"] = keys
+	}
+	if t.Settings.OwnDisk {
+		details["own_disk"] = true
 	}
 	h.audit(r, "backup.target_created", "backup_target", routeutil.IDText(t.ID), details)
 	if out, ok := h.targetOut(w, r, t); ok {
@@ -1106,7 +1126,11 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
-	t, err := h.svc.UpdateTarget(r.Context(), signinsettings.ProofOf(r), id, in.Name, enabled, in.settings())
+	set := in.settings()
+	if in.OwnDisk == nil && target.SamePlace(have.Settings, set) {
+		set.OwnDisk = have.Settings.OwnDisk
+	}
+	t, err := h.svc.UpdateTarget(r.Context(), signinsettings.ProofOf(r), id, in.Name, enabled, set)
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -1115,6 +1139,9 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	// Which server the backups go to is what these keys decide
 	if before, after := have.Settings.HostKeyFingerprints(), t.Settings.HostKeyFingerprints(); !slices.Equal(before, after) {
 		details["trusted_before"], details["trusted_fingerprints"] = before, after
+	}
+	if have.Settings.OwnDisk != t.Settings.OwnDisk {
+		details["own_disk"] = t.Settings.OwnDisk
 	}
 	h.audit(r, "backup.target_changed", "backup_target", routeutil.IDText(id), details)
 	if out, ok := h.targetOut(w, r, t); ok {
@@ -1193,8 +1220,11 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	out := testAnswer{OK: err == nil, BackupsCount: len(objs)}
 	if limits != nil {
 		code := "backup_target_no_delete"
-		if errors.Is(limits, target.ErrNotTried) {
+		switch {
+		case errors.Is(limits, target.ErrNotTried):
 			code = "backup_target_not_tried"
+		case errors.Is(limits, backup.ErrOwnDisk):
+			code = "backup_target_own_disk"
 		}
 		msg := kit.T(r, "api_errors."+code, kit.Vars{"file": target.TestFile})
 		out.WarningCode, out.Warning = &code, &msg
@@ -1210,9 +1240,12 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &refused) {
 			code = "backup_target_write_failed"
 		}
+		if errors.Is(err, backup.ErrOwnDisk) {
+			code = "backup_target_own_disk"
+		}
 		out.ErrorCode = &code
 		msg := kit.T(r, "api_errors."+code, nil)
-		if code != "backup_target_host_key" {
+		if code != "backup_target_host_key" && code != "backup_target_own_disk" {
 			msg = fmt.Sprintf("%s %s", msg, err.Error())
 		}
 		out.Error = &msg

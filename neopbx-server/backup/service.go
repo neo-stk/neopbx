@@ -120,6 +120,8 @@ type Options struct {
 	// Full reports whether the disk of the backup folder would count as
 	// full with more bytes on it; nil never says so.
 	Full func(ctx context.Context, more int64) bool
+	// OwnDisk reports whether a folder is on the server's own disk; nil looks.
+	OwnDisk func(dir string) bool
 }
 
 // Service runs backups and restores one at a time, the schedule, and
@@ -132,6 +134,7 @@ type Service struct {
 	notify        func(op Operation)
 	targetOptions target.Options
 	full          func(ctx context.Context, more int64) bool
+	ownDisk       func(dir string) bool
 
 	// testing is held by the TestTarget that runs
 	testing sync.Mutex
@@ -162,7 +165,7 @@ func NewService(o Options) *Service {
 	if env.Now == nil {
 		env.Now = c.Now
 	}
-	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full}
+	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full, ownDisk: o.OwnDisk}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	return s
 }

@@ -216,7 +216,20 @@ func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, s
 	if err != nil {
 		return TargetRow{}, err
 	}
-	return s.Target(ctx, id)
+	return s.saved(ctx, id)
+}
+
+// saved is a target after it was saved: on which disk its folder is shows at
+// once.
+func (s *Service) saved(ctx context.Context, id int64) (TargetRow, error) {
+	t, err := s.Target(ctx, id)
+	if err == nil {
+		_, err = s.lookAtDisk(ctx, t)
+	}
+	if err == nil {
+		s.watchAway(ctx) // one that was off is looked at again
+	}
+	return t, err
 }
 
 // UpdateTarget changes a target: its name, whether it is on, and its
@@ -274,8 +287,7 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 		updated_at = ?, last_error = '' WHERE id = ?`, name, st.Kind, boolInt(enabled), settings, secrets, store.TimeValue(s.clock.Now()), id); err != nil {
 		return TargetRow{}, err
 	}
-	s.watchAway(ctx) // one that was off is looked at again
-	return s.Target(ctx, id)
+	return s.saved(ctx, id)
 }
 
 // samePlace reports whether the stored secrets of have would go to the
@@ -387,7 +399,8 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 
 // TestTarget opens a target as a copy does, lists its backups, and writes a
 // small file there that it deletes again. limits says what the target's rights
-// left open (target.ErrNotTried, target.ErrStays), nil for nothing.
+// left open (target.ErrNotTried, target.ErrStays), or that the folder is on the
+// server's own disk (ErrOwnDisk), nil for nothing.
 func (s *Service) TestTarget(ctx context.Context, id int64) (list []target.Object, limits, err error) {
 	t, err := s.Target(ctx, id)
 	if err != nil {
@@ -407,6 +420,12 @@ func (s *Service) TestTarget(ctx context.Context, id int64) (list []target.Objec
 	err = tg.Try(ctx)
 	if errors.Is(err, target.ErrNotTried) || errors.Is(err, target.ErrStays) {
 		return list, err, nil
+	}
+	if err == nil {
+		// One that took backups before anybody asked
+		if asks, err := s.lookAtDisk(ctx, t); err != nil || asks {
+			return list, ownDiskError(t), err
+		}
 	}
 	if err != nil {
 		err = &WriteError{err}
