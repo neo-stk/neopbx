@@ -1578,6 +1578,82 @@ void main() {
         m.cseq?.method == 'INVITE' &&
         m.callId == callId;
 
+    for (final late in [false, true]) {
+      test('a muted key waiting for SIP and the next unmuted key '
+          '${late ? 'expire together' : 'go out in order'}', () {
+        fakeAsync((async) {
+          final h = started(async);
+          final id = answeredCall(h, async);
+          final media = h.media.createdPeers.single;
+          restart(h, async, failures: late ? 20 : 0);
+          final errors = <Object>[];
+          void press(String key) {
+            unawaited(h.engine.sendDtmf(id, key).catchError(errors.add));
+            async.flushMicrotasks();
+          }
+
+          unawaited(h.engine.setMuted(muted: true));
+          press('1');
+          unawaited(h.engine.setMuted(muted: false));
+          press('2');
+          expect(media.rtpDtmfSent, isEmpty);
+          expect(h.server.dtmfInfos, isEmpty);
+
+          async.elapse(SipCallSession.dtmfTimeout);
+          if (late) {
+            expect(errors, hasLength(2));
+            h.server.failNextConnects = 0;
+            async.elapse(const Duration(seconds: 1));
+            expect(h.server.activeSocket!.isOpen, isTrue);
+            expect(h.server.dtmfInfos, isEmpty);
+            expect(media.rtpDtmfSent, isEmpty);
+            press('3');
+            expect(media.rtpDtmfSent, ['3']);
+          } else {
+            expect(errors, isEmpty);
+            expect(h.server.dtmfInfos.single.signal, '1');
+            expect(media.rtpDtmfSent, ['2']);
+          }
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a key behind a long code goes out once the code is through', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final id = answeredCall(h, async);
+        final code = '12345' * 6;
+        unawaited(h.engine.sendDtmf(id, code));
+        unawaited(h.engine.sendDtmf(id, '#'));
+        async.elapse(const Duration(seconds: 5));
+        expect(h.media.createdPeers.single.rtpDtmfSent, [code]);
+        async.elapse(const Duration(seconds: 1));
+        expect(h.media.createdPeers.single.rtpDtmfSent, [code, '#']);
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a key that waits when its call is hung up is no failure', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final id = answeredCall(h, async);
+        restart(h, async, failures: 20);
+        final errors = <Object>[];
+        unawaited(h.engine.setMuted(muted: true));
+        unawaited(h.engine.sendDtmf(id, '1').catchError(errors.add));
+        async.flushMicrotasks();
+        unawaited(h.engine.hangup(id).catchError((Object _) {}));
+        async.elapse(const Duration(seconds: 10));
+        expect(errors, isEmpty);
+        expect(h.server.dtmfInfos, isEmpty);
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test(
         'a hang-up and an answer in a restart go out on the new socket, the '
         'hang-up first, and nothing tells the person the hang-up failed', () {
@@ -3436,7 +3512,7 @@ void main() {
 
         // RFC 4733 path succeeds -> no SIP INFO sent.
         unawaited(h.engine.sendDtmf(callId, '159#'));
-        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 700));
         expect(h.media.createdPeers.single.rtpDtmfSent, <String>['159#']);
         expect(h.server.dtmfInfos, isEmpty);
 

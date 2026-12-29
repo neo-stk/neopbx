@@ -1011,6 +1011,36 @@ class CallEngine {
       return;
     }
 
+    final sent = _sendDtmf(call, normalized, call.sendingDtmf);
+    call.sendingDtmf = sent;
+    try {
+      await sent;
+    } on SipTransactionException {
+      // The keys of a call that is over are nobody's loss.
+      if (!call.isEnded) {
+        rethrow;
+      }
+    } finally {
+      if (identical(call.sendingDtmf, sent)) {
+        call.sendingDtmf = null;
+      }
+    }
+  }
+
+  /// Sends [normalized] once the keys before it are out: one that waits for
+  /// SIP must not follow a later one that went with the sound. When a key
+  /// fails, the ones behind it are dropped with it, a menu would take them for
+  /// something else.
+  Future<void> _sendDtmf(
+    _ManagedCall call,
+    String normalized,
+    Future<void>? previous,
+  ) async {
+    await previous;
+    if (call.isEnded || call.isAside) {
+      return;
+    }
+    const spacing = Duration(milliseconds: 170);
     final pc = call.peerConnection;
     final sentViaRtp = pc != null &&
         !_muted &&
@@ -1020,18 +1050,19 @@ class CallEngine {
           interToneGapMs: 70,
         );
     if (sentViaRtp) {
+      // They are only queued: the next keys would replace the ones WebRTC has
+      // yet to play.
+      await Future<void>.delayed(spacing * normalized.length);
       return;
     }
 
     // Fallback to SIP INFO (`application/dtmf-relay`).
     for (var i = 0; i < normalized.length; i++) {
-      if (call.isEnded) {
+      if (call.isEnded || call.isAside) {
         return;
       }
-      await call.session.sendDtmfInfo(normalized[i], durationMs: 100);
-      if (i + 1 < normalized.length) {
-        await Future<void>.delayed(const Duration(milliseconds: 170));
-      }
+      await call.session.sendDtmfInfo(normalized[i]);
+      await Future<void>.delayed(spacing);
     }
   }
 
@@ -3019,6 +3050,9 @@ class _ManagedCall {
 
   /// The last hold sent; it completes with the server's answer, also a refusal.
   Future<void>? holdUnderWay;
+
+  /// The last keypad entry on this call, including any earlier entries.
+  Future<void>? sendingDtmf;
 
   /// Sends a refused hold once more ([CallEngine.hold]).
   Timer? holdTimer;

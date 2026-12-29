@@ -243,7 +243,12 @@ abstract interface class SipCallSession {
   /// Sends an in-dialog re-INVITE with [localSdpOffer] and returns the remote SDP answer.
   Future<String> sendReInvite(String localSdpOffer);
 
-  /// Sends an in-dialog SIP INFO DTMF tone (`application/dtmf-relay`).
+  /// How long a key may wait for the socket and its answer: after that a menu
+  /// has moved on.
+  static const dtmfTimeout = Duration(seconds: 4);
+
+  /// Sends an in-dialog SIP INFO DTMF tone (`application/dtmf-relay`). One that
+  /// has not gone out after [dtmfTimeout] never does.
   Future<void> sendDtmfInfo(String tone, {int durationMs = 100});
 
   /// Sends an in-dialog REFER for blind transfer or attended transfer ([replaces]).

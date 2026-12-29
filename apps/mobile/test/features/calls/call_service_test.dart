@@ -3575,7 +3575,7 @@ void main() {
       service.setMuted(false);
       await _pumpMicrotasks();
       service.sendTone('7');
-      await _pumpMicrotasks();
+      await _pumpUntil(() => media.peerConnections.last.sentDtmf.isNotEmpty);
       expect(media.peerConnections.last.sentDtmf, ['7']);
       expect(session.sentDtmfInfo, hasLength(2));
       expect(telecom.dtmfTones, ['5#', '7'], reason: 'the person hears the keys');
