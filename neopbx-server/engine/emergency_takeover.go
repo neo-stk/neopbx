@@ -295,8 +295,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if len(o.lineLegs()) == 0 {
 		// No line leg is left: the next hop, the caller still ringing
 		if !c.bridgeMOH {
-			caller := c.caller.Channel
-			c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
+			c.tone(c.caller, true)
 		}
 		o.tryNext(c)
 	}

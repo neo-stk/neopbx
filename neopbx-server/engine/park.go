@@ -856,8 +856,7 @@ func (w *parkWait) Name() string { return "park_wait" }
 // KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
 func (w *parkWait) KeepsBridgeMusic() bool { return true }
 func (w *parkWait) Enter(c *Call) {
-	caller := c.caller.Channel
-	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
+	c.tone(c.caller, true)
 	c.After("park_wait", 30*time.Second)
 }
 func (w *parkWait) Event(c *Call, leg *Leg, ev asterisk.Event) {}

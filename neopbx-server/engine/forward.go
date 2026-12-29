@@ -1,11 +1,5 @@
 package engine
 
-import (
-	"context"
-
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-)
-
 // This file holds what features outside the engine package need to
 // forward calls (package forwarding: statuses and forwarding rules): call
 // values, the forward count with loop protection, the busy check of an
@@ -143,11 +137,10 @@ func (c *Call) RingCaller() {
 	if c.bridgeMOH {
 		return
 	}
-	caller := c.caller.Channel
 	// A caller who is up already (a call the API made, one a menu
 	// answered) hears the tone inside the call: StopRingingCaller ends it.
 	c.ringingTone = c.caller.State == LegUp
-	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
+	c.tone(c.caller, true)
 }
 
 // StopRingingCaller ends the ringing tone RingCaller started inside the
@@ -161,8 +154,7 @@ func (c *Call) StopRingingCaller() {
 	if c.caller.Gone {
 		return
 	}
-	caller := c.caller.Channel
-	c.Do("stop ringing caller", func(ctx context.Context, p asterisk.Port) error { return p.StopRing(ctx, caller) })
+	c.tone(c.caller, false)
 }
 
 // StartRinging marks the call as ringing an extension: it opens a ring

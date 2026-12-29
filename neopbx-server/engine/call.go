@@ -136,6 +136,9 @@ type Leg struct {
 	// (awaitPlace). instead is what is dialled when Asterisk refuses that, nil for nothing.
 	awaitsPlace bool
 	instead     func() asterisk.OriginateRequest
+	// toneOn is whether the caller is to hear the ringing tone, toneUp whether they were up when
+	// it was asked for, and toneOut that Asterisk has not answered that yet (tone).
+	toneOn, toneUp, toneOut bool
 	// answered goes on with Asterisk's answer to a dial that was out, nil for the
 	// application hearing of it as an event.
 	answered func(err error)
