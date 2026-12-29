@@ -188,6 +188,18 @@ check "a rightly signed release of another version under the asked one's name is
 	"$? $(grep -q 'The files at v9.9.9 are those of another release. Nothing was changed.' <<<"$out" && echo yes || echo no)"
 out=$( (fetch_release 9.9.8 "$got") 2>&1)
 check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
+# update --release: the release's manager runs, its status is the update's, and
+# its folder goes, also when the release is refused
+printf 'VERSION="9.9.9"\necho "manager $*" >"%s"\nexit 7\n' "$work/ran" >"$rel/neopbx-docker.sh"
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign "$work/k.pem"
+mkdir -p "$work/tmp"
+release_to() { (export TMPDIR=$work/tmp; RELEASE=$1; ARGS=(update --release "$1" --yes); update_to_release) >/dev/null 2>&1; }
+release_to 9.9.9
+check "an update to a release runs its manager and leaves no folder" "7 manager update --yes --pull --dir $DIR 0" \
+	"$? $(cat "$work/ran") $(find "$work/tmp" -mindepth 1 | wc -l)"
+release_to 9.9.8
+check "a refused release leaves no folder either" "1 0" "$? $(find "$work/tmp" -mindepth 1 | wc -l)"
 unset -f curl
 RELEASE_KEY=$real_key
 for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 yes" \

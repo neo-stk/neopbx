@@ -2374,8 +2374,10 @@ update_to_release() {
 	if version_older "$RELEASE" "$VERSION"; then
 		warn "$RELEASE is older than this install's $VERSION. A server older than the one that last ran refuses its database; the way back from an update is neopbx-docker.sh rollback."
 	fi
-	local dir arg skip=false args=()
+	local dir arg skip=false args=() status=0
 	dir=$(mktemp -d)
+	RELEASE_STAGE=$dir
+	trap 'rm -rf "$RELEASE_STAGE"' EXIT
 	fetch_release "$RELEASE" "$dir"
 	# The same options, but the release named again and the images pulled
 	# by the digests its compose.yml names
@@ -2386,7 +2388,9 @@ update_to_release() {
 	done
 	[ -n "$IMAGES_FROM" ] || [ "$PULL" = true ] || args+=(--pull)
 	step "Updating to the release $RELEASE with its own manager"
-	exec bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR"
+	# Not exec: the folder goes when it is done
+	bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR" || status=$?
+	exit "$status"
 }
 
 # container_version: the version the server in the container is, as its own
