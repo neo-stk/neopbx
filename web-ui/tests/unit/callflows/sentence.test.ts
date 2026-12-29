@@ -202,4 +202,17 @@ describe('sentence', () => {
 		expect(portLabel(check('From Germany', 'true'), 'branch_2')).toBe('From Germany');
 		expect(portLabel(check('', ''), 'branch_2')).toBe('No condition yet');
 	});
+
+	test('a branch keeps its own name when its id is the way of another component', () => {
+		const stock = node('condition', {
+			branches: [
+				{ id: 'unavailable', label: 'Stock sold out', when: 'true' },
+				{ id: 'no_answer', label: '', when: "starts_with(caller.number, '+49')" }
+			]
+		});
+		expect(portLabel(stock, 'unavailable')).toBe('Stock sold out');
+		expect(portLabel(stock, 'no_answer')).toBe("The caller's number starts with +49");
+		expect(portLabel(stock, 'else')).toBe('Otherwise');
+		expect(portLabel(node('discord', {}), 'unavailable')).toBe('Not reachable');
+	});
 });

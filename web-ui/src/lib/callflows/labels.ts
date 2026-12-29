@@ -68,12 +68,14 @@ export const plainPort = (port: string): string =>
 /** When a way is taken, as the words on its line: "Presses 1", "No key", "Closed" */
 export function portLabel(node: FlowNode, port: string): string {
 	if (node.type === 'menu' && !(port in PORT_KEY)) return t('callflows.port_key', { key: port });
-	if (node.type === 'condition' && !(port in PORT_KEY)) {
+	if (node.type === 'condition') {
 		const branches = Array.isArray(node.config.branches)
 			? (node.config.branches as { id: string; label?: string; when?: string }[])
 			: [];
+		// A branch may have the id of another component's way, such as "unavailable"
 		const b = branches.find((x) => x.id === port);
-		return b?.label || whenText(b?.when ?? '') || t('callflows.port.no_condition');
+		if (b || !(port in PORT_KEY))
+			return b?.label || whenText(b?.when ?? '') || t('callflows.port.no_condition');
 	}
 	const key = PORT_AT[`${node.type}:${port}`] ?? PORT_KEY[port];
 	return key ? t(key) : port;

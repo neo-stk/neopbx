@@ -34,10 +34,21 @@ import {
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
+/** Where something is once the map has stopped moving */
+async function settled(page: Page, l: Locator) {
+	let was = (await l.boundingBox())!;
+	for (;;) {
+		await page.waitForTimeout(150);
+		const now = (await l.boundingBox())!;
+		if (now.x === was.x && now.y === was.y) return now;
+		was = now;
+	}
+}
+
 /** Drags from the middle of one thing to the middle of another */
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
+	const b = await settled(page, to);
 	const a = (await from.boundingBox())!;
-	const b = (await to.boundingBox())!;
 	await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
 	await page.mouse.down();
 	await page.mouse.move(b.x + b.width / 2 + 6, b.y + b.height / 2 + 2, { steps: 8 });
@@ -192,7 +203,7 @@ test.describe('call flows as the owner', () => {
 		await key('Escape');
 		await expect(step(page, 'Say “Our office')).toBeFocused();
 		await key('Control+c');
-		await expect(page.getByText('1 step copied.')).toBeVisible();
+		await expect(page.getByText('1 step copied.').first()).toBeVisible();
 		await key('Control+d');
 		await expect(step(page, 'Say “Our office')).toHaveCount(2);
 		await key('Control+z');
@@ -299,6 +310,32 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('heading', { name: 'Steps no call reaches' })).toHaveCount(0);
 	});
 
+	test('a step dragged farther down its own way moves there, also past several', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await newFlow(page, 'E2E farther down', '876', /^An empty flow/);
+		await addStep(page, openEnds(page).first(), 'Say something');
+		await addStep(page, openEnds(page).first(), 'Switch the language');
+		await addStep(page, openEnds(page).first(), 'Tag the call');
+		await saveDraft(page);
+		const order = async () => {
+			const { draft } = await draftOf(page);
+			return ['start', 'play', 'set_language', 'tag_call'].map((type) => leads(draft, type, 'next'));
+		};
+		expect(await order()).toEqual(['play', 'set_language', 'tag_call', '']);
+		// Near the edge the map scrolls along with what is dragged
+		const all = page.getByRole('button', { name: 'Show the whole flow' });
+		await all.click();
+		await drag(page, step(page, /^Say/), plus(page, /^Add step after Speak/));
+		await saveDraft(page);
+		expect(await order()).toEqual(['set_language', 'tag_call', 'play', '']);
+		// The open end below everything that hangs under it
+		await all.click();
+		await drag(page, step(page, /^Speak/), openEnds(page).first());
+		await saveDraft(page);
+		expect(await order()).toEqual(['play', 'tag_call', '', 'set_language']);
+		await deleteFlow(page, 'E2E farther down');
+	});
+
 	test('a step dropped on free room stays there with what follows it, also after a save; Tidy up puts it back', async ({
 		page,
 		alone
@@ -341,6 +378,32 @@ test.describe('call flows as the owner', () => {
 			.poll(async () => Math.abs((await box('Ask shop.example')).x - (await box('Looking it up')).x))
 			.toBeLessThan(2);
 		await saveDraft(page);
+	});
+
+	test('Escape takes a drag back: letting go afterwards places nothing', async ({ page, alone }) => {
+		await alone(SEEDED_FLOWS);
+		await openFlow(page, 'Order line');
+		const shop = (await step(page, 'Ask shop.example').boundingBox())!;
+		const start = { x: shop.x + 60, y: shop.y + 20 };
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move(start.x - 100, start.y + 60, { steps: 6 });
+		await expect
+			.poll(async () => (await step(page, 'Ask shop.example').boundingBox())!.x)
+			.toBeLessThan(shop.x - 50);
+		await page.keyboard.press('Escape');
+		await expect
+			.poll(async () => (await step(page, 'Ask shop.example').boundingBox())!.x)
+			.toBeCloseTo(shop.x, 0);
+		await page.mouse.move(start.x - 120, start.y + 70, { steps: 3 });
+		await page.mouse.up();
+		expect((await step(page, 'Ask shop.example').boundingBox())!.x).toBeCloseTo(shop.x, 0);
+		await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+		// The step is only taken, not opened, and the next drag works as ever
+		await expect(panel(page, 'Ask another system')).toHaveCount(0);
+		await drag(page, step(page, 'Looking it up'), plus(page, /^Add step at No key/));
+		await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+		await page.getByRole('button', { name: 'Undo' }).click();
 	});
 
 	test('a step from the sidebar goes on the line it is dropped at, and stands apart on free room', async ({
@@ -582,7 +645,7 @@ test.describe('call flows as the owner', () => {
 		const ring = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/call-me$/);
 		await confirm(page, 'Call my phone with the draft', 'Call my phone with the draft');
 		await ring;
-		await expect(page.getByText('Your phone rings. Answer it to hear the draft.')).toBeVisible();
+		await expect(page.getByText('Your phone rings. Answer it to hear the draft.').first()).toBeVisible();
 	});
 
 	test('a failed destination list is not an empty list', async ({ page, problems }) => {

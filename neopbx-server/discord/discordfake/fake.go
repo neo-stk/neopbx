@@ -21,6 +21,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -406,6 +407,29 @@ func (f *Fake) RemoveBotFromServer(guild string) {
 	}
 	for _, v := range f.voices {
 		v.kickBot(guild)
+	}
+}
+
+// DeleteChannel deletes a channel of a server.
+func (f *Fake) DeleteChannel(guild, channel string) {
+	f.mu.Lock()
+	if g := f.guilds[guild]; g != nil {
+		g.Channels = slices.DeleteFunc(g.Channels, func(c *Channel) bool { return c.ID == channel })
+	}
+	gws := f.gatewaysLocked()
+	f.mu.Unlock()
+	for _, g := range gws {
+		g.dispatch("CHANNEL_DELETE", map[string]any{"id": channel, "guild_id": guild, "type": 2})
+	}
+}
+
+// ServerUnavailable tells the bots that Discord cannot reach a server for now.
+func (f *Fake) ServerUnavailable(guild string) {
+	f.mu.Lock()
+	gws := f.gatewaysLocked()
+	f.mu.Unlock()
+	for _, g := range gws {
+		g.dispatch("GUILD_DELETE", map[string]any{"id": guild, "unavailable": true})
 	}
 }
 

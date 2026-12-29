@@ -75,6 +75,14 @@ func (w *discordWorld) pressAt(visit int64, a DiscordAction) error {
 	return w.eng.DiscordPress(context.Background(), "c1", visit, a, "user1")
 }
 
+// written says that the message about the first ringing call is there.
+func (w *discordWorld) written() {
+	w.t.Helper()
+	if err := w.eng.DiscordWritten(context.Background(), "c1", 1); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 // ringingWorld has the flow's step at 859 that rings for 30 seconds in the
 // channel first; went gets the way the call took.
 func ringingWorld(t *testing.T, ways ...DiscordEnd) (w *discordWorld, h *chat, went chan string) {
@@ -84,14 +92,14 @@ func ringingWorld(t *testing.T, ways ...DiscordEnd) (w *discordWorld, h *chat, w
 	ch.Sounds = DiscordSounds{Join: DiscordSoundJoin, Leave: DiscordSoundLeave}
 	h, went = &chat{}, make(chan string, 4)
 	w = newDiscordWorld(t, ch)
-	w.peer.chat = h
+	w.peer.chat, w.ring = h, 30*time.Second
 	w.cfg.Discord.OnCall = func(d DiscordCall) {
 		h.mu.Lock()
 		h.states = append(h.states, d)
 		h.mu.Unlock()
 	}
 	w.stepIs(DiscordStep{Ways: ways, Hears: func(x DiscordHears) DiscordHears { x.Waiting = DiscordRinging; return x },
-		Change: func(ch *DiscordChannel) { ch.Ring, ch.Message = 30*time.Second, true },
+		Change: func(ch *DiscordChannel) { ch.Ring, ch.Message = w.ring, true },
 		Next: func(c *Call, end DiscordEnd, reason string) {
 			went <- string(end) + ":" + reason
 			c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
@@ -171,13 +179,15 @@ func TestACallThatRingsInDiscordInVain(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "declined:declined", "ringing ended:declined"},
-		{"nobody", []DiscordEnd{DiscordNoAnswer}, func(_ *testing.T, w *discordWorld) { w.advance(31 * time.Second) }, "no_answer:no_answer", "ringing ended:no_answer"},
-		{"nobody, no way", nil, func(_ *testing.T, w *discordWorld) { w.advance(31 * time.Second) }, "", "ringing ended:no_answer"},
+		{"nobody", []DiscordEnd{DiscordNoAnswer}, func(_ *testing.T, w *discordWorld) { w.written(); w.advance(31 * time.Second) }, "no_answer:no_answer", "ringing ended:no_answer"},
+		{"nobody, no way", nil, func(_ *testing.T, w *discordWorld) { w.written(); w.advance(31 * time.Second) }, "", "ringing ended:no_answer"},
 		{"no message", []DiscordEnd{DiscordUnavailable}, func(t *testing.T, w *discordWorld) {
 			if err := w.eng.DiscordUnwritten(context.Background(), "c1", 1); err != nil {
 				t.Fatal(err)
 			}
 		}, "unavailable:no_message", "ringing ended:no_message"},
+		{"no word about the message", []DiscordEnd{DiscordUnavailable}, func(_ *testing.T, w *discordWorld) { w.advance(16 * time.Second) },
+			"unavailable:no_message", "ringing ended:no_message"},
 		{"the caller hangs up", []DiscordEnd{DiscordNoAnswer}, func(_ *testing.T, w *discordWorld) { w.a1.HangUp() }, "", "ringing ended:left"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -204,6 +214,28 @@ func TestACallThatRingsInDiscordInVain(t *testing.T) {
 	}
 }
 
+// The time to answer starts when the message is there: a short one is not over
+// before anybody could press a button.
+func TestTheTimeToAnswerStartsWithTheMessage(t *testing.T) {
+	w, h, went := ringingWorld(t, DiscordNoAnswer, DiscordUnavailable)
+	w.ring = 5 * time.Second
+	w.a1.Dial("859")
+	w.until("the message about a ringing call", func() bool { return h.last().State == DiscordRingingState })
+	w.advance(6 * time.Second)
+	w.written()
+	w.written()
+	w.advance(4 * time.Second)
+	if h.last().State != DiscordRingingState {
+		t.Fatalf("the call stopped ringing before its time: %s", h.words())
+	}
+	w.advance(2 * time.Second)
+	w.until("the call to end", w.ended("c1"))
+	if got := <-went; got != "no_answer:no_answer" {
+		t.Fatalf("the call went %s", got)
+	}
+	w.assertClean()
+}
+
 // With a sound for ringing calls the bot is in the channel for it. When it
 // cannot join, the call rings on without the sound.
 func TestTheSoundOfARingingCall(t *testing.T) {
@@ -218,6 +250,7 @@ func TestTheSoundOfARingingCall(t *testing.T) {
 		w.a1.Dial("859")
 		w.until("the bot to be asked for", func() bool { w.peer.mu.Lock(); defer w.peer.mu.Unlock(); return w.peer.opens == 1 })
 		w.settle()
+		w.written()
 		w.advance(13 * time.Second)
 		if n := len(h.heard()); fails && n != 0 || !fails && n < 2 {
 			t.Fatalf("fails %v: the channel heard %v", fails, h.heard())
@@ -272,6 +305,28 @@ func TestDiscordSendsACallerOn(t *testing.T) {
 		w.until("the call to end", w.ended("c1"))
 		w.assertClean()
 	}
+}
+
+// The message says that a caller waits once the last person left the channel,
+// and since when they talk once somebody is back.
+func TestTheMessageSaysWhenACallerIsLeftAlone(t *testing.T) {
+	w, h := messageWorld(t, Ref{})
+	w.a1.Dial("850")
+	w.until("the talk", func() bool { return h.last().State == DiscordTalking })
+	first := h.last().Since
+	w.advance(time.Minute)
+	w.peer.link(0).setPeople(0)
+	w.until("the caller to be alone", func() bool { return h.last().State == DiscordWaiting })
+	w.advance(time.Minute)
+	w.peer.link(0).setPeople(1)
+	w.until("the second talk", func() bool { return h.last().State == DiscordTalking })
+	if got := h.last().Since.Sub(first); got < 2*time.Minute {
+		t.Fatalf("the second talk began %s after the first", got)
+	}
+	w.a1.HangUp()
+	w.until("the call to end", w.ended("c1"))
+	wantSegments(t, w.call("c1"), "discord_channel:alice:left")
+	w.assertClean()
 }
 
 // A call the channel does not let in is no message at all.
@@ -385,6 +440,53 @@ func TestEndingTheCallsEndsARingingOne(t *testing.T) {
 		t.Fatalf("the message was told %+v", got)
 	}
 	w.assertClean()
+}
+
+// A ringing call whose end is being told, by an admin or because its message
+// did not go out, ends: it neither enters the channel when the bot's
+// connection for the sound comes up meanwhile, nor goes on when that fails.
+func TestARingingCallThatEndsStaysOutOfTheRoom(t *testing.T) {
+	end := func(w *discordWorld) error { return w.eng.DiscordEnd(context.Background(), "dc1") }
+	unwritten := func(w *discordWorld) error { return w.eng.DiscordUnwritten(context.Background(), "c1", 1) }
+	for name, tc := range map[string]struct {
+		ways  []DiscordEnd
+		end   func(*discordWorld) error
+		fails bool
+	}{
+		"an admin ends it, the bot comes":       {[]DiscordEnd{DiscordUnavailable}, end, false},
+		"an admin ends it, the bot cannot join": {[]DiscordEnd{DiscordUnavailable}, end, true},
+		"no message, the bot comes":             {nil, unwritten, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, h, went := ringingWorld(t, tc.ways...)
+			ch := w.src.channels["dc1"]
+			ch.Sounds.Ring = DiscordSoundRing
+			w.src.channels["dc1"] = ch
+			if tc.fails {
+				w.peer.gate, w.peer.fail = make(chan struct{}), errBusyHere
+			} else {
+				w.ast.SetExternalEnterDelay(1500 * time.Millisecond)
+			}
+			w.a1.Dial("859")
+			w.until("the bot to be on its way", func() bool {
+				w.peer.mu.Lock()
+				defer w.peer.mu.Unlock()
+				return w.peer.opens == 1 && (tc.fails || w.media() != "")
+			})
+			if err := tc.end(w); err != nil {
+				t.Fatal(err)
+			}
+			if tc.fails {
+				close(w.peer.gate)
+				waitTrue(t, "the failure to arrive", func() bool { return len(w.channels()) == 0 })
+			}
+			w.advance(3 * time.Second)
+			if !w.ended("c1")() || len(went) != 0 || !w.call("c1").AnsweredAt.IsZero() {
+				t.Fatalf("the caller was not disconnected unanswered: %s, went %d ways, hears %v", h.words(), len(went), w.a1.Audible())
+			}
+			w.assertClean()
+		})
+	}
 }
 
 // The bot gives way while only ringing calls want it in the channel, and

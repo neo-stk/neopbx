@@ -139,6 +139,13 @@ func TestADiscordStepsWaysThatNeedCare(t *testing.T) {
 	if h := start(own, true); h.bob.Calls() != 0 || !strings.Contains(h.ports(), "talk.not_allowed") {
 		t.Errorf("a stranger took %s, bob has %d calls", h.ports(), h.bob.Calls())
 	}
+	// The steps before the channel count: the fourth one is past a limit of three
+	limited := strings.Replace(discordFlow, `"version":1`, `"version":1,"limits":{"max_steps":3}`, 1)
+	if h := start(limited, false); h.bob.Calls() != 0 || !slices.ContainsFunc(h.traces, func(ev TraceEvent) bool {
+		return ev.Event == "end" && ev.Detail == ResultLimit+": max_steps"
+	}) {
+		t.Errorf("the steps after the channel do not count: %s, bob has %d calls", h.ports(), h.bob.Calls())
+	}
 	round := strings.Replace(discordFlow, `{"from":"talk","port":"unavailable","to":"still"}`, `{"from":"talk","port":"unavailable","to":"note"}`, 1)
 	round = strings.Replace(round, `{"from":"still","port":"kept","to":"bob"},{"from":"still","port":"else","to":"bye"}`, ``, 1)
 	round = strings.Replace(round, `,

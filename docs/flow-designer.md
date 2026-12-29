@@ -98,7 +98,7 @@ writes them back as they are.
 | Open its settings | click | Enter | tap |
 | Add a step from the sidebar | drag it onto a + or free room, or click it and then a + | Enter on it, then the arrows and Enter | on a wide screen: tap it, then a + |
 | Place it by hand | drag it onto free room | Shift and the arrows | |
-| Move it to another line | drag it onto a + | M, then the arrows and Enter | Move in the step's menu, then tap a + |
+| Move it to another line | drag it onto a +, also past the steps that follow it; Escape takes the drag back | M, then the arrows and Enter | Move in the step's menu, then tap a + |
 | Send a line to another step | drag the line onto the step | **Go on at another step** in the picker | the same |
 | Copy, cut, paste, duplicate, remove | right-click | Ctrl+C, X, V, D, Delete | the step's menu |
 | Look around | the wheel zooms, drag the background | the arrows; Ctrl+0 shows the whole flow | one finger, two fingers |

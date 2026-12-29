@@ -281,6 +281,9 @@ func (b *Bot) roleChanged(t string, d json.RawMessage) {
 		roles = append(roles, ev.Role)
 	}
 	gs.guild.Roles = roles
+	if t == "GUILD_ROLE_DELETE" {
+		b.m.gone(Gone{BotID: b.id, GuildID: ev.GuildID, RoleID: id})
+	}
 }
 
 // MissingToWrite names the permissions the bot lacks to write into a voice

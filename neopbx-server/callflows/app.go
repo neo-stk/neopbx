@@ -198,7 +198,7 @@ func (a *app) Enter(c *engine.Call) {
 	if b := a.back; b != nil {
 		// Back from a Discord channel: on at the step's way, with the
 		// variables the flow had
-		a.back = nil
+		a.back, a.steps = nil, b.steps
 		maps.Copy(a.vars, b.vars)
 		maps.Copy(a.loops, b.loops)
 		a.path = append(a.path, b.path...)
@@ -1451,6 +1451,8 @@ type comeBack struct {
 	// step is the step's segment in the journal, which lasts as long as the
 	// caller is in the channel.
 	step int
+	// steps is how many steps the flow ran, for its own limit.
+	steps int
 }
 
 // discord sends the call into a Discord channel, by the channel's own rules
@@ -1468,7 +1470,7 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 		return
 	}
 	at := comeBack{resumeState: resumeState{flow: a.ref.ID, node: a.node.ID, vars: maps.Clone(a.vars), loops: maps.Clone(a.loops),
-		path: slices.Clone(a.path)}, step: a.step}
+		path: slices.Clone(a.path)}, step: a.step, steps: a.steps}
 	back := app{r: a.r, run: a.run, ref: a.ref, outside: a.outside, recorded: a.recorded}
 	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
 		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,

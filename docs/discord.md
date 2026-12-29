@@ -175,11 +175,14 @@ and who ended it. It can notify one role, once, when it is written.
   role now, by the roles Discord sends with the press, and that the call is still in the state the button was for. A second press, or
   two people at once, do one thing. Whoever may not press or comes too late is told so in a message only they
   see. The audit log has each press that counted, with the person's Discord id.
+- When the last person leaves the voice channel, the message says that the caller waits, and when somebody is back, that they talk again since then.
 - A mute belongs to who set it: a caller muted in Discord stays muted until **Unmute** there, and hears the mute tone when
   they press 1; a caller who muted themselves stays muted when Discord takes back its own mute.
 - A message changes at most once a second. What comes in between is left out, the last state is always written.
 - A message that cannot be written (no permission, Discord down) holds up no call. A call that rings goes on
   as `unavailable` with the reason `no_message`, because nobody could answer it.
+- A call that rings also goes on as `unavailable` at once when nobody can answer it any more: the voice channel or the answering role was
+  deleted, or the bot was removed from the server or refused by Discord. A server Discord calls unavailable for a while changes nothing.
 - When a call ends in any way, its message ends and its buttons go. The server remembers the open messages: after a
   restart in the middle of a call it ends them as soon as it is back.
 
@@ -187,7 +190,8 @@ and who ended it. It can notify one role, once, when it is written.
 
 A call flow's step lets a call join at once (the default) or **ring first**: the message comes with Answer and Decline, the
 caller hears ringing (or what the step says), and the bot joins once somebody answers. Nobody within the step's
-time (30 seconds by default) is `no_answer`. **End** in the console ends a ringing call too. The channel's rules and its PIN come before the ringing. It needs
+time (30 seconds by default) is `no_answer`. That time starts when the message is there: Discord may take a few seconds for it, and a call
+whose message does not come within them is `unavailable`. **End** in the console ends a ringing call too. The channel's rules and its PIN come before the ringing. It needs
 a role that may answer and a bot that may write. The designer warns when nobody may answer, when the role is gone from the server and when the
 bot may not write there, by what Discord last told the bot; such a call goes on as `unavailable`.
 

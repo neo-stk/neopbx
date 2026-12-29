@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ type pressed struct {
 	got       []string
 	err       error
 	unwritten chan string
+	written   atomic.Int64
 }
 
 func (p *pressed) DiscordPress(_ context.Context, call string, _ int64, a engine.DiscordAction, by string) error {
@@ -37,6 +39,11 @@ func (p *pressed) DiscordPress(_ context.Context, call string, _ int64, a engine
 	defer p.mu.Unlock()
 	p.got = append(p.got, call+" "+string(a)+" "+by)
 	return p.err
+}
+
+func (p *pressed) DiscordWritten(_ context.Context, call string, _ int64) error {
+	p.written.Add(1)
+	return nil
 }
 
 func (p *pressed) DiscordUnwritten(_ context.Context, call string, _ int64) error {
@@ -191,12 +198,32 @@ func button(t *testing.T, m discordfake.Message, label string) string {
 	return ""
 }
 
+// A channel whose answering role was deleted in Discord lets no call ring: the
+// engine sends it on at once instead of ringing where nobody can answer.
+func TestACallCannotRingAfterItsAnsweringRoleWasRemoved(t *testing.T) {
+	var botID string
+	w := newMessageWorld(t, func(ch *discordcalls.Channel) { botID = ch.BotID })
+	if !w.call.Channel.Answerable {
+		t.Fatal("the support role cannot answer")
+	}
+	w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport)
+	w.until("the role to disappear", func() bool {
+		roles, err := w.svc.Roles(botID, discordfake.GuildID)
+		return err == nil && !slices.ContainsFunc(roles, func(r discord.RoleInfo) bool { return r.ID == discordfake.RoleSupport })
+	})
+	ch, ok, err := w.svc.DiscordChannel(t.Context(), w.call.Channel.ID)
+	if err != nil || !ok || ch.Answerable {
+		t.Fatalf("channel available %v, answerable %v: %v", ok, ch.Answerable, err)
+	}
+}
+
 // One message follows a call from ringing to its end, notifies the role once
 // and names nobody unless the channel lets it.
 func TestOneMessageFollowsACall(t *testing.T) {
 	w := newMessageWorld(t, nil)
 	w.state(engine.DiscordRingingState, nil)
 	m := w.says("A caller is calling", "Answer", "Decline")
+	w.until("the engine to hear that the message is there", func() bool { return w.calls.written.Load() == 1 })
 	if m.Channel != discordfake.ChannelSupport || !slices.Equal(m.Pings, []string{discordfake.RoleSupport}) {
 		t.Fatalf("message %+v", m)
 	}
@@ -204,6 +231,8 @@ func TestOneMessageFollowsACall(t *testing.T) {
 	w.says("Answered by <@1600000000000000001>", "Mute", "Send on", "Hang up")
 	w.state(engine.DiscordTalking, func(d *engine.DiscordCall) { d.Muted = true })
 	w.says("The caller is muted.", "Unmute", "Send on", "Hang up")
+	w.state(engine.DiscordWaiting, func(d *engine.DiscordCall) { d.Muted = false })
+	w.says("has been waiting in the channel since", "Send on", "Hang up")
 	w.state(engine.DiscordOver, func(d *engine.DiscordCall) { d.Reason = "left" })
 	m = w.says("ended at <t:")
 	for _, c := range m.Contents {
@@ -279,6 +308,47 @@ func TestOnlyTheRolePressesTheButtons(t *testing.T) {
 	}
 }
 
+// A call that rings goes on at once when what somebody could answer it with is
+// gone from Discord; a server that is only unavailable, or another role, changes
+// nothing.
+func TestARingingCallGoesOnWhenItsPlaceInDiscordIsGone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lose func(*messageWorld)
+		on   bool
+	}{
+		"the bot is removed from the server":       {func(w *messageWorld) { w.fake.RemoveBotFromServer(discordfake.GuildID) }, true},
+		"the voice channel is deleted":             {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelSupport) }, true},
+		"the answering role is deleted":            {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSupport) }, true},
+		"the bot is removed from the phone system": {func(w *messageWorld) { w.svc.Manager().SetBots(nil) }, true},
+		"another voice channel is deleted":         {func(w *messageWorld) { w.fake.DeleteChannel(discordfake.GuildID, discordfake.ChannelLounge) }, false},
+		"another role is deleted":                  {func(w *messageWorld) { w.fake.RemoveRole(discordfake.GuildID, discordfake.RoleSilent) }, false},
+		"the server is unavailable":                {func(w *messageWorld) { w.fake.ServerUnavailable(discordfake.GuildID) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newMessageWorld(t, nil)
+			w.state(engine.DiscordRingingState, nil)
+			w.says("A caller is calling", "Answer", "Decline")
+			tc.lose(w)
+			wait := 5 * time.Second
+			if !tc.on {
+				wait = 300 * time.Millisecond
+			}
+			select {
+			case call := <-w.calls.unwritten:
+				if !tc.on || call != w.call.CallID {
+					t.Fatalf("the engine heard about %s", call)
+				}
+			case <-time.After(wait):
+				if tc.on {
+					t.Fatal("the call rings on though nobody can answer it")
+				}
+			}
+			w.state(engine.DiscordOver, func(d *engine.DiscordCall) { d.Reason = "no_message" })
+		})
+	}
+}
+
 // A slow Discord holds nothing up, and a call whose message cannot be written
 // hears of it.
 func TestAMessageThatCannotBeWritten(t *testing.T) {
@@ -286,6 +356,11 @@ func TestAMessageThatCannotBeWritten(t *testing.T) {
 	release := w.fake.HoldWrites()
 	began := time.Now()
 	w.state(engine.DiscordRingingState, nil)
+	time.Sleep(200 * time.Millisecond)
+	if w.calls.written.Load() != 0 {
+		t.Fatal("the engine heard of a message that is not there yet")
+	}
+	began = time.Now()
 	w.state(engine.DiscordTalking, nil)
 	if took := time.Since(began); took > time.Second {
 		t.Fatalf("the engine waited %s for Discord", took)

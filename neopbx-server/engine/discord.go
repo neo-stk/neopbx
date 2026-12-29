@@ -57,6 +57,9 @@ const (
 	// discordRejoinNotice: callers hear that the connection is being
 	// restored when the bot has been joining the channel again that long.
 	discordRejoinNotice = 3 * time.Second
+	// discordMessageTime is how long the message of a ringing call may take.
+	// Whoever writes it gives up earlier and says so (DiscordUnwritten).
+	discordMessageTime = 15 * time.Second
 	// DiscordMuteKey mutes and unmutes the caller.
 	DiscordMuteKey = "1"
 )
@@ -551,6 +554,8 @@ type discordApp struct {
 	greeting bool
 	// acceptedBy is who in Discord took the ringing call, endedBy who ended it.
 	acceptedBy, endedBy string
+	// offered is set once the message about the ringing call is there.
+	offered bool
 	// visit is the number of this time in a channel.
 	visit int64
 	// startedAt is when the call came to the channel, told its last state
@@ -700,6 +705,7 @@ func (a *discordApp) refuse(c *Call, key string) {
 		return
 	}
 	a.result = string(end)
+	a.stopWaiting(c)
 	a.step, a.greeting = "closing", false
 	a.tellOver(c, discordReason(key))
 	if key == "discord.no_message" {
@@ -798,7 +804,8 @@ func (a *discordApp) ring(c *Call) {
 	}
 	a.step = "ringing"
 	c.openSegment(string(DestinationDiscordChannel), c.caller.Device.ExtensionID, c.caller.Device.ID)
-	c.After("ring", a.ch.Ring)
+	// The time to answer starts once the message is there (DiscordWritten)
+	c.After("ring", discordMessageTime)
 	a.tell(c, DiscordRingingState)
 	if a.ownWelcome() {
 		a.greeting = true
@@ -1188,6 +1195,11 @@ func (a *discordApp) Timer(c *Call, name string) {
 		if a.step != "ringing" {
 			return
 		}
+		if !a.offered {
+			// Nobody had a button to answer with
+			a.refuse(c, "discord.no_message")
+			return
+		}
 		if a.goesOn(c, DiscordNoAnswer, "discord.no_answer") {
 			return
 		}
@@ -1210,8 +1222,17 @@ func (a *discordApp) unanswered(c *Call, end DiscordEnd) {
 	a.closing(c, "discord.unavailable")
 }
 
+// stopWaiting takes a caller who is not in the room yet off its list: whose
+// call is ending does not enter once the room opens, nor go on when it fails.
+func (a *discordApp) stopWaiting(c *Call) {
+	if a.step != "joined" {
+		a.dropFromRoom(c)
+	}
+}
+
 // closing tells a caller in the room why the call ends, then ends it.
 func (a *discordApp) closing(c *Call, key string, more ...string) {
+	a.stopWaiting(c)
 	a.step, a.greeting = "closing", false
 	a.tellOver(c, discordReason(key))
 	a.stopSaying(c)
@@ -1476,6 +1497,8 @@ func (e *Engine) discordPeople(r *discordRoom, link DiscordLink) {
 			a.met = true
 			a.answered(a.call)
 			a.tell(a.call, DiscordTalking)
+		} else {
+			a.tell(a.call, DiscordWaiting)
 		}
 		a.waitAlone(a.call)
 		if !a.call.ended && a.call.dirty {
@@ -1566,7 +1589,7 @@ func (e *Engine) discordMediaUp(r *discordRoom) {
 		// The others stay on the list: one who cannot join does not close
 		// the room under them
 		r.waiting = slices.DeleteFunc(r.waiting, func(x *discordApp) bool { return x == a })
-		if !a.call.ended {
+		if !a.call.ended && a.step == "waiting" {
 			a.join(a.call, r)
 			if !a.call.ended && a.call.dirty {
 				a.call.save()
@@ -1593,7 +1616,7 @@ func (e *Engine) discordFailed(r *discordRoom, prompt string, err error) {
 	for _, a := range waiting {
 		a.room = nil
 		// A call that rings goes on ringing: the bot was there for the sound
-		if !a.call.ended && a.step != "ringing" {
+		if !a.call.ended && a.step == "waiting" {
 			a.refuse(a.call, prompt)
 			if !a.call.ended && a.call.dirty {
 				a.call.save()
@@ -1618,10 +1641,10 @@ func (e *Engine) discordLost(r *discordRoom, prompt string) {
 	callers := append(append([]*discordApp(nil), r.members...), r.waiting...)
 	var on []*discordApp
 	for _, a := range callers {
-		if a.call.ended || a.step == "ringing" {
-			continue
+		if a.call.ended || a.step == "ringing" || a.step == "closing" {
+			continue // rings on without the sound, or hears already why it ends
 		}
-		if a.step != "closing" && a.next(a.call, DiscordUnavailable, prompt) != nil {
+		if a.next(a.call, DiscordUnavailable, prompt) != nil {
 			// Out of the bridge before it goes, and on once the room is
 			// closed, so the same channel gives a room of its own
 			if err := a.call.LeaveBridge(a.call.caller); err != nil {
@@ -2002,9 +2025,21 @@ func (e *Engine) DiscordPress(ctx context.Context, callID string, visit int64, a
 	})
 }
 
-// DiscordUnwritten says that the message about a call did not go out, and
-// why: a call that rings goes on at once, as nobody can answer it; every other
-// one goes on without a message.
+// DiscordWritten says that the message about a call is there: the time a call
+// rings starts now.
+func (e *Engine) DiscordWritten(ctx context.Context, callID string, visit int64) error {
+	return e.inLoop(ctx, func() error {
+		if a := e.discordCaller(callID, visit); a != nil && a.step == "ringing" && !a.offered {
+			a.offered = true
+			a.call.After("ring", a.ch.Ring)
+		}
+		return nil
+	})
+}
+
+// DiscordUnwritten says that the message about a call did not go out, or that
+// nobody can answer it there any more: a call that rings goes on at once, every
+// other one goes on without a message.
 func (e *Engine) DiscordUnwritten(ctx context.Context, callID string, visit int64) error {
 	return e.inLoop(ctx, func() error {
 		if a := e.discordCaller(callID, visit); a != nil && a.step == "ringing" {

@@ -174,10 +174,11 @@
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'choice'}
-	{@const options = (field.name === 'provider' ? providers : (field.options ?? [])).map((o) => ({
-		value: o,
-		label: choiceLabel(o)
-	}))}
+	<!-- A call that rings in Discord sounds like one, whatever a caller of the channel hears otherwise -->
+	{@const rings = node.type === 'discord' && field.name === 'waiting' && node.config.enter === 'ring'}
+	{@const options = (field.name === 'provider' ? providers : (field.options ?? []))
+		.filter((o) => o || !rings)
+		.map((o) => ({ value: o, label: choiceLabel(o) }))}
 	<Field
 		{label}
 		hint={fieldHint(field.name)}
@@ -188,7 +189,7 @@
 		{#snippet children(f)}<Select
 				{...f}
 				{options}
-				value={str(value)}
+				value={str(value) || (rings ? 'ringing' : '')}
 				{disabled}
 				onchange={(e) => onchange(e.currentTarget.value)}
 			/>{/snippet}

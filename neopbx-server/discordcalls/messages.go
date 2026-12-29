@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +31,7 @@ import (
 // Calls is the engine the buttons act on.
 type Calls interface {
 	DiscordPress(ctx context.Context, callID string, visit int64, action engine.DiscordAction, by string) error
+	DiscordWritten(ctx context.Context, callID string, visit int64) error
 	DiscordUnwritten(ctx context.Context, callID string, visit int64) error
 }
 
@@ -89,6 +92,7 @@ func (s *Service) Connect(calls Calls) {
 	s.msgs.mu.Unlock()
 	if s.o.Manager != nil {
 		s.o.Manager.OnPress(s.press)
+		s.o.Manager.OnGone(s.onGone)
 	}
 }
 
@@ -129,6 +133,33 @@ func (s *Service) onCall(d engine.DiscordCall) {
 	select {
 	case m.wake <- struct{}{}:
 	default:
+	}
+}
+
+// onGone sends the ringing calls on whose message or whose answering role went
+// with what a bot lost: nobody can answer them any more. Calls in a voice
+// channel end with the bot's connection.
+func (s *Service) onGone(g discord.Gone) {
+	calls := s.callsNow()
+	if calls == nil {
+		return
+	}
+	s.msgs.mu.Lock()
+	open := slices.Collect(maps.Values(s.msgs.open))
+	s.msgs.mu.Unlock()
+	for _, m := range open {
+		go func() {
+			<-m.written // one being written may still make it before it is gone
+			if g.BotID != m.bot || g.GuildID != "" && g.GuildID != m.ch.GuildID || g.ChannelID != "" && g.ChannelID != m.ch.ChannelID ||
+				g.RoleID != "" && g.RoleID != m.ch.ControlRole {
+				return
+			}
+			if d, _ := m.now(); d.State == engine.DiscordRingingState {
+				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
+				defer cancel()
+				_ = calls.DiscordUnwritten(ctx, d.CallID, d.Visit)
+			}
+		}()
 	}
 }
 
@@ -241,6 +272,11 @@ func (s *Service) create(m *callMessage) (shown string, err error) {
 			m.mu.Lock()
 			m.message = id
 			m.mu.Unlock()
+			if calls := s.callsNow(); calls != nil && d.State == engine.DiscordRingingState {
+				ctx, cancel := context.WithTimeout(context.Background(), messageTry)
+				_ = calls.DiscordWritten(ctx, d.CallID, d.Visit)
+				cancel()
+			}
 			s.rememberMessage(m, s.text("discord.msg_over", i18n.Vars{"caller": s.callerText(m.ch, d)}))
 			return shown, nil
 		}
