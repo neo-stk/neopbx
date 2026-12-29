@@ -268,7 +268,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		c.After("outbound", max(0, ends.Sub(e.now())))
 	}
 	if choice.Location != "" {
-		c.After(locationTimer, locationSilence)
+		c.After(hearTimer, locationSilence)
 	}
 	if len(doubtful) > 0 {
 		o.doubtful, o.holdUntil = doubtful, e.now().Add(emergencyPairWait)
@@ -964,7 +964,7 @@ func (o *OutboundDial) hopAgainLearned(c *Call, l *Leg, endpoint string) {
 	o.leg, o.others = l, nil
 	if strings.HasSuffix(endpoint, LocationSuffix) {
 		o.choice.Location = locationSent
-		c.After(locationTimer, locationSilence)
+		c.After(hearTimer, locationSilence)
 	} else {
 		o.choice.noLocation = true
 	}

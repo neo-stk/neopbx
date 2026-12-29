@@ -580,6 +580,8 @@ At call time the engine tries the trunks in order (`engine.OutboundDial`):
   (401, 403, 407 and 603, which Asterisk gives as cause 21) falls over too
   (`engine.Config.TrunkHeld`): the provider may refuse a line that is not signed in for those
   seconds.
+- A provider that sends nothing back within 4 seconds, 8 over TCP and TLS, loses the call to the next server or
+  trunk that can take it ([lines.md](lines.md#a-second-server)).
 - The trunk's leg is made without a caller channel, with the caller ID in `CONNECTEDLINE(...)`:
   chan_pjsip writes From and P-Asserted-Identity from the outgoing channel's connected line. A
   provider that reads P-Preferred-Identity gets it through `PJSIP_HEADER(add,...)`.

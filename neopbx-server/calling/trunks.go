@@ -333,7 +333,7 @@ func checkTrunk(t Trunk, password string) error {
 	if err != nil {
 		return err
 	}
-	if t.EmergencyLocation && !takesLocation(at) {
+	if t.EmergencyLocation && !overConnection(at) {
 		return ErrLocationTransport
 	}
 	if t.ForeignNumbers && at.FromUser != "" && !at.ForeignDisplay {
@@ -363,10 +363,11 @@ func checkTrunk(t Trunk, password string) error {
 // and networks drop the parts.
 func (t Trunk) TakesLocation() bool {
 	at, _, err := TrunkConfig(t, "transport-check", nil)
-	return err == nil && takesLocation(at)
+	return err == nil && overConnection(at)
 }
 
-func takesLocation(at astconf.Trunk) bool {
+// overConnection reports whether a line goes over TCP or TLS.
+func overConnection(at astconf.Trunk) bool {
 	return at.Transport == astconf.TransportTCP || at.Transport == astconf.TransportTLS
 }
 

@@ -690,10 +690,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			logging.Logf("calling", "WARN: trunk %d is left out: %v", t.ID, err)
 			continue
 		}
-		at.SendsLocation = t.EmergencyLocation && takesLocation(at)
+		at.SendsLocation = t.EmergencyLocation && overConnection(at)
 		et := engine.Trunk{
-			SendsLocation: at.SendsLocation,
-			ID:            idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
+			SendsLocation: at.SendsLocation, Connects: overConnection(at),
+			ID: idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
 			CallLimit: t.CallLimit, Departments: map[string]int{}, MainNumber: t.MainNumber, Numbers: didsOf[t.ID],
 			Domain: orDefault(at.FromDomain, at.Host), Servers: append(at.Servers(), at.Match...), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
