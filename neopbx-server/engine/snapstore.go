@@ -452,25 +452,41 @@ func (st *snapStore) drop(gone []asterisk.ChannelID) {
 const dropTime = 30 * time.Second
 
 // endEmpty destroys bridges of calls that are over, unless somebody has them
-// or is in them again.
+// or is in them again. Asterisk is asked beside the loop, so no call waits for
+// it, and the first question without an answer is the last.
 func (e *Engine) endEmpty(calls map[asterisk.BridgeID]string) {
 	if !e.connected || e.theirs {
 		return
 	}
+	var empty []asterisk.BridgeID
 	for id, call := range calls {
 		if _, ok := e.bridges[id]; ok || e.calls[call] != nil || e.heldBridges[id] || e.confBridge(id) || e.discordBridge(id) {
 			continue
 		}
-		ctx, cancel := e.command()
-		br, err := e.port.Bridge(ctx, id)
-		if err == nil && len(br.Channels) == 0 {
-			err = e.port.DestroyBridge(ctx, id)
-		}
-		cancel()
-		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			e.log.Warn("could not destroy the empty bridge of a call that is over", "bridge", id, "err", err)
-		}
+		empty = append(empty, id)
 	}
+	if len(empty) == 0 {
+		return
+	}
+	timeout := e.cfg.CommandTimeout
+	e.besideFor(dropTime, func(ctx context.Context, p asterisk.Port) error {
+		for _, id := range empty {
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			br, err := p.Bridge(ctx, id)
+			if err == nil && len(br.Channels) == 0 {
+				err = p.DestroyBridge(ctx, id)
+			}
+			cancel()
+			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+				return fmt.Errorf("bridge %s: %w", id, err)
+			}
+		}
+		return nil
+	}, func(err error) {
+		if err != nil {
+			e.log.Warn("could not remove the empty bridges of calls that are over", "err", err)
+		}
+	})
 }
 
 // read returns the snapshot kept for a channel: the global variable, or,
