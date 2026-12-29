@@ -620,9 +620,9 @@ action and setting is left out.
   with the fax icon and a missed call the server marks `missed_as_fax` with "Missed call, sounded
   like a fax machine".
 - **Notifications**: a fax wake (below) shows "New fax", or that a fax the person sent went out or
-  why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. Where no push
-  reaches the app (a computer) the end of a fax sent from it is a notification while the app is in
-  the background.
+  why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. An Android
+  phone without push shows the same ([Without push](#without-push)). A computer shows none of the
+  app's notifications besides calls yet (#3442).
 
 ## Contacts, recent calls, team, queues and dial pad
 
@@ -2059,6 +2059,15 @@ connections of a person together; people have moments of their own (`firstPing` 
 
 The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
 when all of them are, it says that calls do not ring now.
+
+While the app is on no screen, a new voicemail, a received fax and the end of a fax the person sent show the same
+notifications as with push, from the connection for live events (`liveAlertsProvider`,
+`lib/features/push/live_alerts.dart`, #3433). They follow the same switches and the language chosen in the app, and
+name no caller or sender. A voicemail or fax counts only for a box the person reads, not for one their rights let them
+look into. What came while the phone had no connection, or was off, shows once it is connected again: the app keeps the
+newest one it knows of. The notification goes when everything was heard or opened elsewhere. A phone system whose
+push reaches the app shows none of these from the connection, so nobody gets one twice. Like chat messages, they come
+from the active phone system only (#3444).
 
 What a person can rely on:
 

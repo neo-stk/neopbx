@@ -61,16 +61,20 @@ final chatSystemRepositoryProvider = FutureProvider.family<ChatRepository?, Stri
   return repo;
 });
 
-/// Whether the app is currently in the foreground (resumed).
+/// Whether the app is on the person's screen: false also while it runs without one, as
+/// after a restart of the phone.
 final chatForegroundProvider = NotifierProvider<ChatForegroundNotifier, bool>(ChatForegroundNotifier.new);
 
-class ChatForegroundNotifier extends Notifier<bool> {
+class ChatForegroundNotifier extends Notifier<bool> with WidgetsBindingObserver {
   @override
-  bool build() => true;
-
-  void setForeground(bool value) {
-    if (state != value) state = value;
+  bool build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
+    return appOnScreen(WidgetsBinding.instance.lifecycleState);
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => this.state = appOnScreen(state);
 }
 
 /// The `(systemId, conversationId)` currently open on screen, or null.

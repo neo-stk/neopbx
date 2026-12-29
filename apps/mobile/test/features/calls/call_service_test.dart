@@ -5437,6 +5437,27 @@ void main() {
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
       });
 
+      test('only a phone that knows push tells it nothing says messages itself (#3433)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(await push.isOutOfReach('fernhill'), isTrue, reason: 'a build without push');
+        await push.dispose();
+
+        telecom.simulatePushTokens(
+          const tc.PushTokens(voipToken: 'fake-voip-token', alertToken: 'fake-alert-token', pushCompiledIn: true),
+        );
+        await startPush(connected: false);
+        expect(push.isRegistered('fernhill'), isFalse);
+        expect(await push.isOutOfReach('fernhill'), isFalse, reason: 'its last registration may still reach it');
+        await push.dispose();
+
+        await startPush();
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        pushApi.serverId = '';
+        await push.confirmReach('fernhill');
+        expect(await push.isOutOfReach('fernhill'), isTrue, reason: 'push is off on the phone system');
+      });
+
       test('a phone system that turned push off keeps the app registered, after an earlier relay id (#868)', () async {
         await sync([_system('fernhill')]);
         await startPush();
