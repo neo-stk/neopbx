@@ -72,6 +72,8 @@ type Options struct {
 type Service struct {
 	o    Options
 	wake chan struct{}
+	// scanSoon wakes RunScanCheck.
+	scanSoon chan struct{}
 
 	mu       sync.Mutex
 	typingAt map[string]time.Time
@@ -108,7 +110,7 @@ func New(o Options) *Service {
 			return total, free, err
 		}
 	}
-	return &Service{o: o, wake: make(chan struct{}, 1), typingAt: map[string]time.Time{}}
+	return &Service{o: o, wake: make(chan struct{}, 1), scanSoon: make(chan struct{}, 1), typingAt: map[string]time.Time{}}
 }
 
 // DB is the store the service works on.

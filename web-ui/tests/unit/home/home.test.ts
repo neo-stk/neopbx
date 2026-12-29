@@ -556,6 +556,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'malware_check_failing',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/messaging',
+				details: { since: '2026-12-22T01:30:00.000Z', error: 'connection refused' }
+			},
+			title: 'Chat files cannot be checked for malware',
+			detail: `Every file sent in a chat has been refused since ${formatDateTime('2026-12-22T01:30:00.000Z')}. connection refused`,
+			action: 'Open Chat settings'
+		},
+		{
+			item: {
 				kind: 'voicemail_wrong_pins',
 				severity: 'warning',
 				count: 1,

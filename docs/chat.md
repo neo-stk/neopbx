@@ -63,7 +63,10 @@ With `chat.clamd_address` set (`host:port` or a socket path), every upload goes 
 `INSTREAM` first, once clamd answered a `PING` there. Setting the address needs `server.config`
 besides `chat.edit`. An address no clamd has, such as a link-local one, does not count. Malware is
 refused (`chat_file_infected`, audit `chat.file_refused`) and a file clamd cannot check is refused
-too (`chat_scan_failed`). The `chat.Scanner` interface is the seam for another scanner.
+too (`chat_scan_failed`). The server tries the check with a short text at its start, every five
+minutes, after an upload it could not check and when the settings are saved. While it fails, Admin home
+says since when to whoever has `chat.edit`, and why to whoever has `server.config` too. The
+`chat.Scanner` interface is the seam for another scanner.
 
 A website visitor of the live chat uploads files through the widget with the same checks for a
 stricter list of kinds (`UploadWeb` with `VisitorFiles`: no `.doc`, `.xls`, `.ppt` or `.log`,
@@ -98,8 +101,9 @@ that long (CHAT-20).
 
 Whoever took a conversation holds it while they have `chat.view` or `chat.edit` in its department.
 Without either (another role, another department or company, a disabled account) they neither read
-nor answer it from then on, also a closed one, and get no message of it. Within a minute the chat's
-upkeep lets an open one wait at its destination again, with the line that the server sent it back
+nor answer it from then on, also a closed one, and get no message of it. The chat's upkeep lets an open one
+wait at its destination again, as soon as somebody's role, membership or account is changed and
+otherwise within a minute, with the line that the server sent it back
 and an audit entry `chat.conversation_transferred` (`reason: assignee_without_permission`). The
 supervisors of the department see it throughout. When nobody can be offered it there, as at the
 extension of the agent it leaves, they get a push. Somebody who gets the permission back reads

@@ -178,6 +178,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	if d.Jobs != nil {
 		d.Jobs.Add("chat outbox", func(ctx context.Context) { s.RunOutbox(ctx, 30*time.Second) })
 		d.Jobs.Add("chat upkeep", func(ctx context.Context) { s.RunUpkeep(ctx, &digestMailer{d: d}) })
+		d.Jobs.Add("chat malware check", s.RunScanCheck)
 		d.Jobs.Add("chat archive", s.RunArchiveJob)
 	}
 	return &Chat{Service: s, note: note}
@@ -1306,6 +1307,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "settings", err)
 		return
 	}
+	// Another address of clamd shows on Admin home soon if it is wrong
+	h.s.CheckScannerSoon()
 	ans, err := h.settingsOf(r)
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)
