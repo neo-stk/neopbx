@@ -479,7 +479,9 @@ func (a *Active) lookDue(p *place) bool {
 	} else if now.Sub(a.started) < earlyLooks || st.Own != nil && !st.Answered || st.By != nil {
 		every = signEvery
 	}
-	return now.Sub(p.lookedAt) >= every
+	// The last look noted its time a little after its round began, so a round
+	// later is a little less than a minute later
+	return now.Sub(p.lookedAt) >= every-signEvery/2
 }
 
 func (a *Active) look(ctx context.Context, p *place, t target.Files, key []byte, me string) error {

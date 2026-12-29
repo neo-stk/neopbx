@@ -302,7 +302,7 @@ func TestAnActiveServerLeavesSignsOnlyForItsStandby(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Nobody asked yet, so the next look is an hour after the first
-	p.now = p.now.Add(lookForFirst - time.Second)
+	p.now = p.now.Add(lookForFirst - signEvery)
 	p.active.Round(t.Context())
 	if _, err := os.Stat(alive); !os.IsNotExist(err) {
 		t.Errorf("it looked again within the hour: %v", err)

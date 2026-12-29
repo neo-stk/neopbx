@@ -216,3 +216,31 @@ func TestTheStartDoesNotWaitForAsterisk(t *testing.T) {
 		t.Errorf("the start took %s, lines out %v", took, a.LinesAreOut())
 	}
 }
+
+// A round comes every minute, and the look in it notes its time a moment after
+// the round began. The next round looks all the same.
+func TestEveryRoundLooksWhenItHasTo(t *testing.T) {
+	a, b, pass := two(t)
+	pass(30*time.Minute, a)
+	pass(5 * time.Minute)
+	b.start()
+	b.TookOver(a.id())
+	b.Round(t.Context())
+	n := 0
+	for range 10 {
+		*b.now = b.now.Add(signEvery - 20*time.Millisecond)
+		for _, p := range b.places {
+			if b.lookDue(p) {
+				n++
+			}
+		}
+		b.Round(t.Context())
+		*b.now = b.now.Add(20 * time.Millisecond)
+		for _, p := range b.places {
+			p.lookedAt = *b.now
+		}
+	}
+	if n != 10 {
+		t.Errorf("%d looks for the answer of the old server in 10 rounds", n)
+	}
+}

@@ -200,7 +200,7 @@ server steps back by itself (`failover/active.go`):
    again four seconds later and was off when the other one took over (its last minute before a stop counts as off), it signs its lines out and answers with
    `standby/<server id>.back`.
 3. The new one sees the answer within a minute and signs its lines in again, once: at a provider that knows one sign-in for an
-   account the old server had taken its place.
+   account the old server had taken its place. Asterisk signs a line out first for that, and in again up to ten seconds later.
 
 Only the sign-ins go. Calls that are up go on. The lines still carry calls out, and emergency calls go out over them as before, from
 the server and from Asterisk's failsafe. The backup schedule makes no backups while a server has stepped back. Admin home
