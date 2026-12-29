@@ -1064,9 +1064,7 @@ test.describe('on a desktop', () => {
 		}
 	});
 
-	test('the page of a colleague opens Chat; an unknown number can be saved with it filled in', async ({
-		page
-	}) => {
+	test('the page of a colleague opens Chat', async ({ page }) => {
 		await openCaller(page, '/phone/recent');
 		const person = page.getByRole('article');
 		await page.locator('.np-row', { hasText: 'Jonas Weber' }).first().click();
@@ -1075,8 +1073,30 @@ test.describe('on a desktop', () => {
 		await chatBtn.click();
 		await expect(page).toHaveURL(/\/phone\/chat\?c=/);
 		await expectNoAxeViolations(page);
+	});
 
+	// The server says who a number belongs to for a day after the call. The seeded calls pass
+	// that age at some time of the day, so here every call is two days old: the page must do
+	// without asking, and a refused request would fail the test
+	test('the unknown number of an old call can be saved with it filled in and has its name at once', async ({
+		page
+	}) => {
+		const older = (at: string | null) => at && new Date(Date.parse(at) - 48 * 3_600_000).toISOString();
+		await page.route(
+			(url) => url.pathname === '/api/calls',
+			async (route) => {
+				const res = await route.fetch();
+				const body = (await res.json()) as { data: { items: Record<string, string | null>[] } };
+				const items = body.data.items.map((c) => ({
+					...c,
+					started_at: older(c.started_at ?? null),
+					ended_at: older(c.ended_at ?? null)
+				}));
+				await route.fulfill({ response: res, json: { ...body, data: { ...body.data, items } } });
+			}
+		);
 		await openCaller(page, '/phone/recent');
+		const person = page.getByRole('article');
 		const external = page.locator('.np-row', { hasText: '+49 30 23125 ' }).first();
 		await expect(external).toBeVisible();
 		const extNumber = (await external.locator('strong').textContent())?.trim().replace(/ \(\d+\)$/, '') ?? '';
@@ -1094,6 +1114,11 @@ test.describe('on a desktop', () => {
 		await expect(person.getByRole('button', { name: 'Save contact' })).toHaveCount(0);
 		await expect(person.getByRole('button', { name: 'Edit' })).toBeVisible();
 		await expectNoAxeViolations(page);
+
+		// Met again, the phonebook names the number
+		await openCaller(page, '/phone/recent');
+		await external.click();
+		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Backhaus' })).toBeVisible();
 
 		// Clean up the created personal phonebook entry so repeated runs start unknown
 		if (entry.data?.id) {
