@@ -250,8 +250,11 @@ type Config struct {
 	// Guests are the guest slots of the live chat widgets (guests.go).
 	Guests []Guest
 	// NoOpus leaves Opus out of the guests' codecs (WithoutOpus).
-	NoOpus          bool
-	Trunks          []Trunk
+	NoOpus bool
+	Trunks []Trunk
+	// LinesOut writes no sign-ins: another server took over the lines, and this
+	// one's still carry what goes out (failover.Active).
+	LinesOut        bool
 	Emergency       Emergency
 	InboundFallback InboundFallback
 	Hints           []Hint

@@ -94,6 +94,7 @@
       "auto_take_over": false,
       "failures_to_take_over": 6,
       "hook": "",
+      "other_active": null,
       "passphrase_set": false,
       "probe_seconds": 30,
       "role": "active",

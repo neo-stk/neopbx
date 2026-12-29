@@ -68,6 +68,8 @@ func Register(d *kit.Deps, a *authn.Service) *backup.Service {
 		Sealer:  a.Sealer(),
 		Restart: d.Restart,
 		Notify:  func(op backup.Operation) { notify(d, op) },
+		// Its data is old, and a third server may be waiting for backups
+		Paused: d.Pair.LinesAreOut,
 		Full: func(ctx context.Context, more int64) bool {
 			return storage.FullWith(d.Config.BackupDir, more, storage.ReadThresholds(ctx, d.Store))
 		},

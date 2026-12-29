@@ -686,7 +686,7 @@ func renderTrunks(cfg Config) *confWriter {
 			}
 		}
 
-		if t.Mode == TrunkRegister {
+		if t.Mode == TrunkRegister && !cfg.LinesOut {
 			w.section(name)
 			w.set("type", "registration")
 			w.set("transport", trunkTransport(cfg.System, t))

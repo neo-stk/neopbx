@@ -96,6 +96,7 @@ func init() {
 		write(contract.Case{Name: "standby-sync-not-standby", Method: "POST", Path: "/api/system/standby/sync"}),
 		write(contract.Case{Name: "standby-save-refused", Method: "PUT", Path: "/api/system/standby", Body: map[string]any{"role": "active"}}),
 		write(contract.Case{Name: "standby-take-over-refused", Method: "POST", Path: "/api/system/standby/take-over"}),
+		write(contract.Case{Name: "standby-go-on-refused", Method: "POST", Path: "/api/system/standby/go-on"}),
 	}
 	cases = append(cases, contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{sysadmin_token_id}", Roles: admin})
 	contract.Group("sysadmin", cases...)

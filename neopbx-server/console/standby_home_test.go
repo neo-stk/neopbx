@@ -324,3 +324,51 @@ func TestAdminHomeSaysThatTheMalwareCheckFails(t *testing.T) {
 		}
 	})
 }
+
+// Another server took over while this one was off. Admin home and the standby's
+// settings say so, and a person says that this one goes on or makes it the
+// standby, with the passphrase its schedule had.
+func TestAServerAnotherOneTookOverFrom(t *testing.T) {
+	db := storetest.Migrated(t)
+	dir := t.TempDir()
+	state := `{"by":{"count":4,"at":"2026-12-04T22:00:00Z","from":"` + strings.Repeat("c", 32) + `","to":"` + backup.ServerID(dir) + `"},"out":true}`
+	if err := os.WriteFile(filepath.Join(dir, "standby-pair.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var lines []bool
+	s := newServerWith(t, db, map[string]string{"NEOPBX_DATA_DIR": dir, "NEOPBX_PUBLIC_URL": "https://pbx.fernhill-it.example"}, func(o *Options) {
+		o.Pair = failover.NewActive(failover.ActiveOptions{Config: o.Config,
+			Targets:  func(context.Context) ([]target.Settings, error) { return nil, nil },
+			LinesOut: func(_ context.Context, out bool) { lines = append(lines, out) }})
+	})
+	owner := s.setup()
+	home := func() map[string]any {
+		return homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["standby_other_active"]
+	}
+	if item := home(); item == nil || item["severity"] != "critical" || item["details"].(map[string]any)["state"] != "stepped_back" {
+		t.Fatalf("Admin home says %v", item)
+	}
+	owner.stepUp(ownerPassword)
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": filepath.Join(t.TempDir(), "shared")}).
+		want(t, 201, "target").data()["id"].(string)
+	owner.do("PUT", "/api/backups/schedule", map[string]any{"enabled": true, "frequency": "daily", "time": "02:00", "keep_count": 7, "target_ids": []string{tgt}, "passphrase": "a long passphrase for keys"}).
+		want(t, 200, "schedule")
+	other, _ := owner.do("GET", "/api/system/standby", nil).want(t, 200, "standby").data()["other_active"].(map[string]any)
+	if other["state"] != "stepped_back" || other["active_url"] != "https://pbx.fernhill-it.example" || other["target_id"] != tgt {
+		t.Errorf("the settings say %v", other)
+	}
+	got := owner.do("PUT", "/api/system/standby", map[string]any{"role": "standby", "active_url": other["active_url"], "target_id": tgt}).want(t, 200, "the standby").data()
+	if got["passphrase_set"] != true {
+		t.Error("the standby lacks the passphrase of the schedule")
+	}
+	owner.do("PUT", "/api/system/standby", map[string]any{"role": "active"}).want(t, 200, "active again")
+	if got := owner.do("POST", "/api/system/standby/go-on", nil).want(t, 200, "go on").data(); got["other_active"] != nil {
+		t.Errorf("after the word: %v", got["other_active"])
+	}
+	if home() != nil || len(lines) != 1 || lines[0] {
+		t.Errorf("Admin home says %v, the lines %v", home(), lines)
+	}
+	if a := owner.do("POST", "/api/system/standby/go-on", nil); a.status != 409 || a.code() != "standby_no_other" {
+		t.Errorf("without another one: %d %s", a.status, a.raw)
+	}
+}

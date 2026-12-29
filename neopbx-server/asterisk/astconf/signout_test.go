@@ -58,3 +58,26 @@ func TestSigningTheLinesOutForgetsTheSecondServer(t *testing.T) {
 		t.Errorf("left: %q", got)
 	}
 }
+
+// A server that another one took over from writes its lines without sign-ins,
+// as SignLinesOut left them, so the next configuration changes nothing.
+func TestLinesOutLeavesOnlyTheSignInsOut(t *testing.T) {
+	cfg := sampleConfig()
+	was, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.LinesOut = true
+	got, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range was {
+		if name == FilePJSIPTrunks {
+			data = WithoutRegistrations(data)
+		}
+		if string(got[name]) != string(data) {
+			t.Errorf("%s differs", name)
+		}
+	}
+}

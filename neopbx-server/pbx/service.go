@@ -1392,7 +1392,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		// A reload nobody took leaves the address untold: the one that
 		// follows signs the lines in again
 		moved := !slices.Contains(rl.skipped, "res_pjsip.so") && s.externalTold(files)
-		s.signInNewLogins(model.Asterisk.Trunks, moved)
+		if !model.Asterisk.LinesOut {
+			s.signInNewLogins(model.Asterisk.Trunks, moved)
+		}
 		for _, name := range moving {
 			s.WatchRegistration(name)
 		}

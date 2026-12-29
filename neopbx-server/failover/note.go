@@ -30,7 +30,8 @@ const (
 	// noteStandby is what a standby leaves while it wants signs of life of the
 	// server To: <standby's id>.standby.
 	noteStandby = "standby"
-	// noteAlive is an active server's sign of life: <its id>.alive.
+	// noteAlive is an active server's sign of life: <its id>.alive. active.go has
+	// the notes after a takeover.
 	noteAlive = "alive"
 
 	noteVersion = 1
@@ -40,7 +41,7 @@ const (
 	noteTime = 20 * time.Second
 )
 
-var noteNames = regexp.MustCompile(`^[0-9a-f]{32}\.(standby|alive)$`)
+var noteNames = regexp.MustCompile(`^[0-9a-f]{32}\.(standby|alive|active|back)$`)
 
 // note is one file.
 type note struct {
@@ -50,16 +51,38 @@ type note struct {
 	From string `json:"from"`
 	To   string `json:"to,omitempty"`
 	// Count goes up with each note of a server. It is the time in milliseconds,
-	// but for a clock that was set back.
-	Count     int64  `json:"count"`
+	// but for a clock that was set back, and the number of the takeover in a claim
+	// and its answer.
+	Count int64 `json:"count"`
+	// At is when the server of a claim took over, in milliseconds, and Said
+	// whether a person said so (claim). In an answer At is when it was renewed.
+	At   int64 `json:"at,omitempty"`
+	Said bool  `json:"said,omitempty"`
+	// Quiet is set by a standby that does not go by signs of life: the active
+	// server learns only that there is one. NoLines is set in a sign of life by
+	// a server whose lines are not signed in.
+	Quiet     bool   `json:"quiet,omitempty"`
+	NoLines   bool   `json:"no_lines,omitempty"`
 	Signature string `json:"signature"`
 }
+
+// cutNote is the server and the kind in the name of a note.
+func cutNote(name string) (from, kind string, ok bool) { return strings.Cut(name, ".") }
 
 func (n note) name() string { return n.From + "." + n.Kind }
 
 func (n note) sign(key []byte) string {
 	mac := hmac.New(sha256.New, key)
 	fmt.Fprintf(mac, "neopbx note\n%d\n%q\n%q\n%q\n%d\n", n.Version, n.Kind, n.From, n.To, n.Count)
+	if n.Kind == noteClaim || n.Kind == noteBack {
+		fmt.Fprintf(mac, "at %d\nsaid %t\n", n.At, n.Said)
+	}
+	if n.Quiet {
+		fmt.Fprint(mac, "quiet\n")
+	}
+	if n.NoLines {
+		fmt.Fprint(mac, "no lines\n")
+	}
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
@@ -124,29 +147,4 @@ func leaveNote(ctx context.Context, t target.Files, key []byte, n note) error {
 		return err
 	}
 	return t.Put(ctx, n.name(), f.Name())
-}
-
-// notesFor are the newest notes of a kind that name the server to, by who wrote
-// them.
-func notesFor(ctx context.Context, t target.Files, key []byte, kind, to string) ([]note, error) {
-	list, err := t.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []note
-	for _, o := range list {
-		from, ok := strings.CutSuffix(o.Name, "."+kind)
-		if !ok || from == to || len(out) == 16 {
-			continue
-		}
-		n, err := readNote(ctx, t, key, kind, from)
-		if errors.Is(err, errNoNote) || err == nil && n.To != to {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, nil
 }

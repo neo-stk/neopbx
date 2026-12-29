@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -565,5 +566,43 @@ func TestABackupByHandSaysWhetherTheScheduleHasANextOne(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: %v, want %v", c.what, got, c.want)
 		}
+	}
+}
+
+// While another server has taken over, the schedule makes no backups: a third
+// one that waits for them would take the old data. It goes on afterwards.
+func TestAPausedScheduleMakesNoBackups(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	in := newInstall(t, "sqlite")
+	mc := clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))
+	secret, _ := in.cfg().LoadSecret()
+	sealer, err := auth.NewSealer(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paused atomic.Bool
+	paused.Store(true)
+	s := NewService(Options{Env: in.env, Sealer: sealer, Clock: mc, Paused: paused.Load})
+	t.Cleanup(s.Stop)
+	if _, err := s.SetSchedule(ctx, Schedule{Enabled: true, Frequency: Hourly, Time: "00:30", KeepCount: 9}, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.Start(ctx)
+	count := func() int {
+		list, err := List(in.cfg().BackupDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	mc.Advance(3 * time.Hour)
+	if n := count(); n != 0 {
+		t.Errorf("%d backups while paused", n)
+	}
+	paused.Store(false)
+	mc.Advance(2 * time.Hour)
+	if n := count(); n != 2 {
+		t.Errorf("%d backups in the two hours after, want 2", n)
 	}
 }

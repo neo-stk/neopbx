@@ -274,9 +274,6 @@ type Options struct {
 	Passphrase func(ctx context.Context) (string, error)
 	// Seal and Open keep the key of the active server's signs of life.
 	Seal, Open func(string) (string, error)
-	// CopiesTo are the targets the backup schedule sends to, none while it is
-	// off: where an active server's standby may be waiting.
-	CopiesTo func(ctx context.Context) ([]target.Settings, error)
 	// Restart asks the process to restart (exit status 3).
 	Restart func()
 	Client  *http.Client
@@ -299,10 +296,6 @@ type Service struct {
 	busy  bool
 	// takeOverError is what stopped the last automatic takeover, "" for none.
 	takeOverError string
-
-	// places are the targets this server leaves signs of life at, by
-	// target.Settings.Place. Only Run uses them.
-	places map[string]*signs
 }
 
 // New makes the service and reads the state a run before kept.
@@ -1166,7 +1159,7 @@ func (s *Service) attempt(ctx context.Context, change func(*Attempts)) {
 // without a restart, and it syncs and probes at once when the state was
 // dropped, also when the settings name the source from before again.
 func (s *Service) Run(ctx context.Context) {
-	var lastSync, lastProbe, lastSign time.Time
+	var lastSync, lastProbe time.Time
 	last := 0
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
@@ -1190,10 +1183,6 @@ func (s *Service) Run(ctx context.Context) {
 				lastProbe = now
 				s.Probe(ctx)
 			}
-		}
-		if now := s.o.Now(); err == nil && set.Role == RoleActive && now.Sub(lastSign) >= signEvery {
-			lastSign = now
-			s.giveSigns(ctx)
 		}
 		select {
 		case <-ctx.Done():

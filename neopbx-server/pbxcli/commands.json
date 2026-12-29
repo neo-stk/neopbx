@@ -26220,6 +26220,10 @@
       "reason": "Deleting every message needs a step-up in the browser, so an API token cannot do it: delete them in the console (Admin, Incoming calls, Shared voicemail, Settings)."
     },
     {
+      "route": "POST /api/system/standby/go-on",
+      "reason": "It signs this server's lines in and has the other server sign its lines out, so a person says it in the console (Settings, Backup and updates)."
+    },
+    {
       "route": "POST /api/system/standby/take-over",
       "reason": "A takeover restores the newest backup, so an API token cannot start one: take over in the console (Settings, Backup)."
     },

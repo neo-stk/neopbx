@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -301,6 +302,21 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("FATAL: the secret: %v", err)
 		return exitFailed
 	}
+	// Before the link to Asterisk: a server whose place another one took signs
+	// its lines out first (docs/failover.md)
+	var pair *standbyPair
+	if !failover.IsStandby(saved) {
+		sealer, err := auth.NewSealer(secret)
+		if err != nil {
+			log.Printf("FATAL: the secret: %v", err)
+			return exitFailed
+		}
+		pair = newStandbyPair(cfg, db, sealer)
+		if restored != nil && restored.TakeOver != nil {
+			pair.TookOver(restored.Backup.ServerID)
+		}
+		pair.Start(ctx)
+	}
 	files, err := static.Files(cfg.StaticDir)
 	if err != nil {
 		log.Printf("FATAL: the console's files: %v", err)
@@ -540,13 +556,19 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	readings := &refresh.Readings{Changed: func() {
 		bus.Publish(events.Event{Type: live.BusType, Payload: &live.Message{Type: live.TypeSettings, At: httpx.TimeOf(time.Now())}})
 	}}
-	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle, readings)
+	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle, readings, pair)
 	if err != nil {
 		log.Printf("FATAL: the link to Asterisk: %v", err)
 		return exitFailed
 	}
 	if link != nil {
 		readings.Add(flows.Behind)
+	}
+	var other *failover.Active
+	if pair != nil {
+		pair.link.Store(link)
+		registry.Add("standby pair", pair.Run)
+		other = pair.Active
 	}
 	// Remote site gateways: the relay toward Asterisk, their phones'
 	// provisioning and the QUIC tunnel (docs/sbc.md).
@@ -580,7 +602,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	srv, err := console.New(console.Options{
 		Config: cfg, Store: db, Bus: bus, I18n: bundle, WebUI: ui, Metrics: mc, Jobs: registry, PBX: link, Live: hub, Calling: calls, Forwarding: statuses, Presence: pres, Queues: queueService, Supervisor: sup, Voicemail: vm, Fax: faxes, Certs: certManager, Clock: clockCheck, Media: mediaFolder, Push: push, MobilePush: mobile, Notifier: notifier, Recording: rec, Lookup: lookups,
 		Security: sec, CallLimits: callLimits, Webhooks: webhookService, RoutePoints: points, Sites: siteSrv.svc, Widgets: widgets,
-		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Readings: readings, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart, StartCheck: first.startCheck(),
+		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Readings: readings, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart, StartCheck: first.startCheck(), Pair: other,
 	})
 	if err != nil {
 		log.Printf("FATAL: %v", err)

@@ -13,6 +13,7 @@
 		"hook": "",
 		"passphrase_set": false,
 		"running": false,
+		"other_active": null,
 		"state": {
 			"backup_id": "",
 			"backup_created_at": null,

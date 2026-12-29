@@ -103,9 +103,10 @@ whichever they reach, and calls get lost. So the automatic takeover is off by de
 
 The witness is the backup target both servers use anyway (`failover/witness.go`).
 
-- While an automatic takeover is on, the standby leaves a note on the target, renewed every hour. The active server looks
+- The standby leaves a note on the target, renewed every hour. The active server looks
   for it at its start and then every five minutes on the targets of its backup schedule, and leaves a **sign of life** there
-  every minute. As long as no standby ever asked, it looks once an hour, so a new standby may wait that long for the first sign.
+  every minute. A standby that takes over by hand only leaves its note too, and says in it that it needs no signs: the active
+  server then keeps its own times, which it needs [when it comes back](#when-the-old-active-server-comes-back). As long as no standby ever asked, it looks once an hour, so a new standby may wait that long for the first sign.
   Restart the active server to have it look at once.
 - When the health check fails often enough, the standby goes by the signs:
 
@@ -126,8 +127,8 @@ What it does not guard against:
 - **The target stands beside the active server**, such as a NAS in the same rack. A power cut takes both, so the standby
   cannot tell and does not take over by itself. Use a target elsewhere, or turn **Look for signs of life first** off.
 - The active server loses the target and the standby at once, but still serves its phones. Then the standby takes over and
-  both are active, until somebody stops the old one. Have the hook fence it, for example by taking its floating address or
-  stopping it over its own management interface.
+  both are active, until a person chooses on Admin home which one goes on. Have the hook fence the old one, for example by taking its
+  floating address or stopping it over its own management interface.
 - The server program runs, but Asterisk does not. As with the health check, that counts as alive.
 
 It is on for an automatic takeover that is turned on now. One from before there was a witness stays as it was, and Admin home
@@ -146,7 +147,8 @@ After a restore of another server's backup on the active server its signs have a
 Make a backup on the active server by hand with a copy to the target: the standby gets the key from it.
 
 **What it costs.** With a check every 30 seconds the standby makes about 2,900 lists and 2,900 reads a day, and the active server
-1,440 writes and 290 lists. At Amazon's prices that is roughly a dollar a month. A server without a standby makes 24 lists a day.
+1,440 writes and 290 lists. At Amazon's prices that is roughly a dollar a month. With a
+standby that takes over by hand only it is a few hundred lists and reads a day. A server without a standby makes 24 lists a day.
 
 ## What moves when it takes over
 
@@ -184,11 +186,70 @@ address back. Saving the standby's settings has the next try begin at once. **Ta
 runs the hook each time.
 
 The settings of the standby itself are gone after the takeover, because the database is the
-active server's. To have a standby again, set up the old active server as the new standby. It can keep
-its data folder. It comes back as the active server it was, with its lines signed in, also by itself after a power cut.
-So stop its Asterisk first (`docker stop neopbx-asterisk`, native `systemctl stop neopbx-asterisk`), or keep the machine
-off the network until then. Turn its backup schedule off, so it doesn't go on copying to the same target, save the role
-**Standby**, restart the server, and start Asterisk again.
+active server's.
+
+### When the old active server comes back
+
+It comes back as the active server it was, also by itself after a power cut, and Asterisk signs its lines in before the
+NeoPBX server runs. That is on purpose: Asterisk's failsafe can place an emergency call then whatever else is missing. Then the
+server steps back by itself (`failover/active.go`):
+
+1. After a takeover the new active server leaves a signed note on the backup target, `standby/<server id>.active`: it took over
+   from the server with this id, at this time. It does so once its Asterisk is there: one without a phone engine takes nobody's lines.
+2. The old one looks there when it starts, before it connects to Asterisk, then every minute for ten minutes and every five after that. When it finds the note, reads it
+   again four seconds later and was off when the other one took over (its last minute before a stop counts as off), it signs its lines out and answers with
+   `standby/<server id>.back`.
+3. The new one sees the answer within a minute and signs its lines in again, once: at a provider that knows one sign-in for an
+   account the old server had taken its place. Asterisk signs a line out first for that, and in again up to ten seconds later.
+
+Only the sign-ins go. Calls that are up go on. The lines still carry calls out, and emergency calls go out over them as before, from
+the server and from Asterisk's failsafe. The backup schedule makes no backups while a server has stepped back. Admin home
+(`standby_other_active`), the event log and the system notifications (`failover.other_active`) say what happened, and
+**Settings**, **Backup and updates** offers two choices:
+
+- **Make this one the standby** fills in the role, the address and the target; save it and restart the server. It can keep its
+  data folder, and takes the passphrase from its own backup schedule.
+- **Go on with this one** signs the lines in and leaves a note of its own with a higher count, by which the other server steps back.
+  It is refused when the server cannot write that to its data folder: after its next start both would have stepped back.
+
+### When nobody has the lines
+
+The worst that can come of stepping back is that neither server has the lines. So a server that stepped back watches the other one, which
+leaves signs of life for it and says in them whether its lines are signed in.
+
+- When none has said so for ten minutes, or for an hour while the target cannot be read, the one that stepped back says **No server has the
+  lines** on Admin home and in the standby's settings, and `failover.no_lines` goes into the event log and the system notifications, at once
+  and then once a day. The other server may have died, have lost its Asterisk, have stepped back itself or have become a standby.
+- The other side says it too: a standby whose active server runs without its lines says so on its Admin home and with the same event, and
+  a server whose Asterisk is gone says that anyway.
+- Nothing signs in by itself then, as nobody can tell from a missing sign whether the other server still takes calls. **Go on with this
+  one** does it.
+- A server that finds its own note on the target as the newest one goes by that, also when its data folder does not know it, as after the
+  folder was put back from a copy. The answer of the other server counts for the same.
+
+**What callers notice.** Measured with two Docker installs and a provider that gives the calls to whoever signed in last: 34 seconds
+passed from the old server's sign-in until calls reached the new one again. For the first ten Asterisk on the old server refused them
+(503), as its NeoPBX server was not up yet. Then nobody was signed in, and it is the provider that answers. A machine that starts
+slowly adds to the first part, and the second can take a minute longer, as the new server looks once a minute.
+
+To avoid even that, keep the old machine off the network until it is the standby: unplug it before you turn it on, or start it without
+its uplink, open the console on the machine's own network, choose **Make this one the standby** and connect it again.
+
+What keeps a server from losing its lines by mistake:
+
+- A note counts only with the signature of this pair, when it names this server as the one replaced, and when it is newer than all
+  this server knows: the higher count wins, and with the same one the later takeover. An old note put back or one of other
+  servers on the same target counts for nothing.
+- A server steps back once for each note.
+- A server that **ran** while another one took over keeps its lines. That can be a copy of the standby that somebody started for a
+  test, or a standby that saw neither the server nor its signs of life. Both are active then, Admin home says so, and a person
+  chooses which one goes on. The server knows its own times from `DATA_DIR/standby-pair.json`, from when it first saw a standby's
+  note on: at its start or within an hour. One that does not know them keeps its lines too.
+- When the target cannot be read, the lines stay in, and the server goes on looking.
+
+A backup made before NeoPBX had server ids names no server, so the old one cannot learn of that takeover: stop its Asterisk first then
+(`docker stop neopbx-asterisk`, native `systemctl stop neopbx-asterisk`), or keep it off the network.
+
 Both servers have the same secret then, and tell their backups apart by the random id in
 `DATA_DIR/server-id`, which no backup holds and no restore replaces. A backup made before NeoPBX had
 these ids names no server, and one with the same secret counts as the standby's own, so update the
@@ -274,5 +335,4 @@ broken way between them, a standby that is cut off, an older active server, and 
 What is left is in #607.
 
 - Moving phones' registrations without a floating address or DNS: the hook is the place for it.
-- An old active server that comes back and notices by itself that another one has taken over.
 - Copying recordings and voicemail between backups (they come with the next backup only).
