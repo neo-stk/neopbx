@@ -4,6 +4,8 @@
   the largest file and the malware check, the mail about missed
   messages, and how long website visitors of the live chat are kept. They are the server's: a system role with chat.edit saves them
   (after the password again in a browser), everyone else reads them.
+  The malware scanner's address also needs server.config: without it the
+  field stays read only.
   The daily archive to a backup target also needs backup.view: without
   it the select and the box stay read only. Turning the archive off asks
   first when days with chats are not archived yet, since retention may
@@ -16,6 +18,7 @@
 	import { formatDate, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -292,6 +295,7 @@
 						{...f}
 						autocomplete="off"
 						spellcheck="false"
+						readonly={!can('server.config')}
 						bind:value={values.clamd}
 					/>{/snippet}
 			</Field>

@@ -152,6 +152,23 @@ func (s *Session) SignIn() (*Answer, error) {
 	return &answer, nil
 }
 
+// signInWithStepUp signs in and proves the password once more, for the
+// requests a browser session needs a step-up for.
+func (s *Session) signInWithStepUp() error {
+	if _, err := s.SignIn(); err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{"password": s.client.password})
+	if err != nil {
+		return fmt.Errorf("encode the step-up: %w", err)
+	}
+	if a := s.Do(Request{Method: http.MethodPost, Path: stepUpPath, Body: body, ContentType: "application/json"}); a.Status != http.StatusOK {
+		return fmt.Errorf("step up as %s: status %d %s", s.Role, a.Status, a.Failed)
+	}
+	s.steppedUp = true
+	return nil
+}
+
 // Alive reports whether the server still accepts the session.
 func (s *Session) Alive() bool {
 	if !s.signedIn {

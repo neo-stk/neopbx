@@ -24,7 +24,7 @@ func init() {
 		return c
 	}
 	cases := []contract.Case{
-		{Name: "token", Method: "POST", Path: "/api/tokens", Roles: admin,
+		{Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: admin,
 			Body:          map[string]any{"name": "System script", "permissions": []string{"server.config"}},
 			Capture:       map[string]string{"sysadmin_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"sysadmin_token": "data.token"}},

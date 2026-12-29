@@ -72,7 +72,7 @@ func TestABackupWithKeysAndTheTargetsNeedBackupRestore(t *testing.T) {
 		allowed(admin, "PUT", "/api/backups/schedule", schedule(tgt), "the admin changes the time and keeps the targets")
 		allowed(owner, "PUT", "/api/backups/schedule", schedule(other), "the owner changes the targets while a passphrase is saved")
 
-		// Removing the passphrase needs nothing more, and the log tells it
+		// Removing the passphrase needs no other right, and the log tells it
 		// apart from setting one
 		body := schedule(other)
 		body["passphrase"] = ""
@@ -151,4 +151,64 @@ func TestTheSchedulesTargetsStayWhenAReadFails(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A browser session proves its password before a backup with keys, a new or
+// changed target, and a passphrase or other targets of the schedule, as
+// before a download. An API token needs none (decision P26).
+func TestABackupWithKeysAndItsTargetsAskForAStepUp(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		script := s.client("192.0.2.62")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "Backup script", "full": true}).
+			want(t, 201, "token").data()["token"].(string)
+		tgt := script.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "a target by the script").data()["id"].(string)
+
+		schedule := func(more map[string]any, targets ...string) map[string]any {
+			body := map[string]any{"enabled": true, "frequency": "daily", "time": "02:00", "keep_count": 7, "target_ids": targets}
+			for k, v := range more {
+				body[k] = v
+			}
+			return body
+		}
+		passphrase := map[string]any{"passphrase": "a long passphrase for keys"}
+		folder := t.TempDir()
+		// In the order they work in after the step-up
+		requests := []struct {
+			what, method, path string
+			body               any
+			status             int
+		}{
+			{"a new target", "POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": folder}, 201},
+			{"another place for a target", "PATCH", "/api/backup-targets/" + tgt, map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}, 200},
+			{"a target for the schedule", "PUT", "/api/backups/schedule", schedule(nil, tgt), 200},
+			{"a passphrase for the schedule", "PUT", "/api/backups/schedule", schedule(passphrase), 200},
+			{"a backup with keys", "POST", "/api/backups", map[string]any{"passphrase": "a long passphrase for keys", "target_ids": []string{tgt}}, 202},
+		}
+		for _, r := range requests {
+			if a := owner.do(r.method, r.path, r.body); a.status != 403 || a.code() != "step_up_required" {
+				t.Errorf("%s without a step-up: %d %s", r.what, a.status, a.raw)
+			}
+		}
+		// These need none
+		owner.do("PUT", "/api/backups/schedule", schedule(map[string]any{"time": "04:00"})).want(t, 200, "another time")
+		owner.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "no passphrase, and none is saved")
+		script.do("PUT", "/api/backups/schedule", schedule(passphrase)).want(t, 200, "the script sets a passphrase")
+		if a := owner.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("the saved passphrase removed without a step-up: %d %s", a.status, a.raw)
+		}
+		if got := owner.do("GET", "/api/backups/schedule", nil).want(t, 200, "schedule").data(); got["passphrase_set"] != true {
+			t.Errorf("after the refusal: %v", got)
+		}
+
+		owner.stepUp(ownerPassword)
+		for _, r := range requests {
+			owner.do(r.method, r.path, r.body).want(t, r.status, r.what+" after the step-up")
+		}
+		owner.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "the passphrase removed after the step-up")
+		script.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "the passphrase left empty by the script")
+		script.do("PUT", "/api/backups/schedule", schedule(passphrase, tgt)).want(t, 200, "the script's schedule")
+	})
 }

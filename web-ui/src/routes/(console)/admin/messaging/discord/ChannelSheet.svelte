@@ -32,6 +32,7 @@
 	import AnnouncementPicker from '#lib/announcements/AnnouncementPicker.svelte';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -158,7 +159,12 @@
 	<form id="discord-channel" onsubmit={save} novalidate>
 		<FormSection title={t('discord.section_channel')}>
 			{#if serversLoaded && !servers.length}
-				<p class="note">{t('discord.no_servers_hint')}</p>
+				<!-- Whoever may not connect a bot has to ask, also for their company's first channel -->
+				<p class="note">
+					{can('integration.edit')
+						? t('discord.no_servers_hint')
+						: t('api_errors.not_allowed_server_named', { permission: 'integration.edit' })}
+				</p>
 			{/if}
 			<Field label={t('discord.server')}>
 				{#snippet children(f)}<Select

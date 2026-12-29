@@ -8,7 +8,8 @@
    "name": "Floppy"
   },
   "notes": [
-   "a body against the schema: kind is folder, sftp or s3"
+   "a body against the schema: kind is folder, sftp or s3",
+   "after a step-up"
   ]
  },
  "answers": [

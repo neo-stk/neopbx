@@ -218,6 +218,12 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	if err != nil {
 		return nil, err
 	}
+	// No server writes keys into a backup without a passphrase
+	for _, secrets := range []string{"keys", "settings"} {
+		if !m.Encrypted && present(filepath.Join(dir, secrets)) {
+			return nil, fmt.Errorf("%w: it has no passphrase and holds keys", ErrCorrupt)
+		}
+	}
 	s := &Staged{Manifest: m, Dir: dir}
 	dbFile := filepath.Join(dir, filepath.FromSlash(m.Database.File))
 	if _, err := os.Stat(dbFile); err != nil {

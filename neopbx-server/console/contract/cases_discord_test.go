@@ -26,7 +26,7 @@ func init() {
 		contract.Case{Name: "bots", Path: "/api/discord/bots"},
 		contract.Case{Name: "connect-before-step-up", Method: "POST", Path: "/api/discord/bots", Body: map[string]any{"token": "not a token"}},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:  map[string]any{"name": "Discord script", "permissions": []string{"integration.view", "integration.edit", "discord.view", "discord.edit"}},
 			Roles: owner, Capture: map[string]string{"token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"token": "data.token"},

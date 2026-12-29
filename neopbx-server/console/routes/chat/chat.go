@@ -4,11 +4,13 @@
 // request, ask the service and answer.
 //
 // Team chat needs no permission: every signed-in account chats with the
-// people of its departments. chat.view lets an account take the
+// people of its departments. A scoped API token reaches its person's chats
+// only when it names chat.view or chat.edit. chat.view lets an account take the
 // conversations of contacts of its departments, chat.edit lets it
 // supervise them and change the chat's settings, SMS numbers and quick
 // replies there; the settings for the whole server need chat.edit from a
-// system role and, from a browser, a step-up.
+// system role and, from a browser, a step-up. The malware scanner's address
+// needs server.config too.
 package chat
 
 import (
@@ -103,6 +105,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }}
 	if d.Config != nil {
 		o.Archive.TempDir, o.Archive.DataDir = d.Config.DataDir, d.Config.DataDir
+		o.OwnSockets = []string{d.Config.AsteriskControl, d.Config.SIPFirewallSocket}
 	}
 	// SMS numbers follow the office hours the calls follow, from the same
 	// cache, which every change of a schedule refreshes.
@@ -124,7 +127,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	theirs := a.NotSignedInAs
 	r := d.Router
 	r.Get("/api/chat/conversations", h.list, auth, theirs)
-	r.Post("/api/chat/conversations", h.create, auth, theirs)
+	r.Post("/api/chat/conversations", h.create, auth, theirs, ownChats)
 	r.Get("/api/chat/conversations/{id}", h.get, auth, theirs)
 	r.Patch("/api/chat/conversations/{id}", h.update, auth, theirs)
 	r.Delete("/api/chat/conversations/{id}", h.remove, auth, theirs)
@@ -144,13 +147,13 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	r.Get("/api/chat/conversations/{id}/export", h.export, auth, theirs)
 	r.Patch("/api/chat/messages/{id}", h.edit, auth, theirs)
 	r.Delete("/api/chat/messages/{id}", h.deleteMessage, auth, theirs)
-	r.Post("/api/chat/files", h.upload, auth, theirs, kit.Upload(chat.MaxFileBytesLimit+64<<10))
+	r.Post("/api/chat/files", h.upload, auth, theirs, ownChats, kit.Upload(chat.MaxFileBytesLimit+64<<10))
 	r.Get("/api/chat/files/{id}", h.file, auth, theirs)
 	r.Get("/api/chat/search", h.search, auth, theirs)
-	r.Get("/api/chat/people", h.people, auth, theirs)
+	r.Get("/api/chat/people", h.people, auth, theirs, ownChats)
 	r.Get("/api/chat/unread", h.unread, auth, theirs)
-	r.Get("/api/chat/preferences", h.preferences, auth)
-	r.Patch("/api/chat/preferences", h.setPreferences, auth)
+	r.Get("/api/chat/preferences", h.preferences, auth, ownChats)
+	r.Patch("/api/chat/preferences", h.setPreferences, auth, ownChats)
 	r.Get("/api/chat/quick-replies", h.quickReplies, auth)
 	r.Post("/api/chat/quick-replies", h.createQuickReply, supervisor)
 	r.Patch("/api/chat/quick-replies/{id}", h.updateQuickReply, supervisor)
@@ -178,6 +181,19 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		d.Jobs.Add("chat archive", s.RunArchiveJob)
 	}
 	return &Chat{Service: s, note: note}
+}
+
+// ownChats is a guard for the routes that act as the person in the chat and
+// have no conversation to check: a scoped API token needs a permission of
+// the chat for them (chat.OwnChats).
+func ownChats(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !chat.OwnChats(authn.Grants(r)) {
+			routeutil.Forbidden(w, r, chat.PermAgent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // notifier is the chat's chat.Notifier: online by the console's events
@@ -1226,7 +1242,13 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			st.MaxFileBytes = *in.MaxFileBytes
 			changed["max_file_bytes"] = st.MaxFileBytes
 		}
+		// The console sends the address with every save: only another one is
+		// a change
 		if in.ClamdAddress != nil && strings.TrimSpace(*in.ClamdAddress) != st.ClamdAddress {
+			if !authn.Grants(r).HasSystem("server.config") {
+				routeutil.ForbiddenServer(w, r, "server.config")
+				return errAnswered
+			}
 			st.ClamdAddress = strings.TrimSpace(*in.ClamdAddress)
 			changed["clamd_address"] = st.ClamdAddress
 		}

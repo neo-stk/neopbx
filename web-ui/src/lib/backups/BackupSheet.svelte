@@ -16,7 +16,7 @@
 	} from '#lib/api/backups.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -51,12 +51,15 @@
 		},
 		submit: async (v) => {
 			try {
-				const op = await createBackup({
-					name: v.name.trim(),
-					...(v.passphrase ? { passphrase: v.passphrase } : {}),
-					leave_out: v.leave_out,
-					target_ids: v.target_ids
-				});
+				// A backup with keys asks for the password again
+				const op = await withStepUp(() =>
+					createBackup({
+						name: v.name.trim(),
+						...(v.passphrase ? { passphrase: v.passphrase } : {}),
+						leave_out: v.leave_out,
+						target_ids: v.target_ids
+					})
+				);
 				onstarted(op);
 				onclose();
 			} catch (err) {

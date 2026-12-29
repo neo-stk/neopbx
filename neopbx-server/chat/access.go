@@ -16,6 +16,7 @@ import (
 // The permissions of external conversations, in the conversation's
 // department: chat.view lets an agent be offered one and take it,
 // chat.edit lets a supervisor read, take, hand on and close every one.
+// Whoever took one holds it while they have either there (mayHold).
 const (
 	PermAgent      = "chat.view"
 	PermSupervisor = "chat.edit"
@@ -70,6 +71,16 @@ func ViewerOf(ctx context.Context, q store.Querier, accountID int64, g *access.G
 		return v, err
 	}
 	return v, nil
+}
+
+// OwnChats reports whether the request may act in the account's own chats,
+// those it is in as a person: a scoped API token only when its permissions
+// name one of the chat (#2104 decides the same for meetings).
+func (v Viewer) OwnChats() bool { return OwnChats(v.Grants) }
+
+// OwnChats is Viewer.OwnChats for a request's grants.
+func OwnChats(g *access.Grants) bool {
+	return g.ActsForSelfWith(PermAgent) || g.ActsForSelfWith(PermSupervisor)
 }
 
 // Reach is the departments whose members the viewer may chat with.
@@ -140,7 +151,8 @@ type Access struct {
 	// Offered: the agent a queue offers the waiting conversation to
 	// alone (offers.go), who may decline it.
 	Offered bool
-	// Assignee: the agent who took the external conversation.
+	// Assignee: the agent who took the external conversation and may
+	// still hold it.
 	Assignee bool
 	// Supervisor: chat.edit in the external conversation's department.
 	Supervisor bool
@@ -149,6 +161,9 @@ type Access struct {
 // accessOf works out what the viewer may do with the conversation.
 func accessOf(ctx context.Context, q store.Querier, v Viewer, c conversationRow) (Access, error) {
 	var a Access
+	if c.Kind != KindExternal && !v.OwnChats() {
+		return a, nil
+	}
 	switch c.Kind {
 	case KindDirect, KindGroup:
 		var role string
@@ -168,7 +183,7 @@ func accessOf(ctx context.Context, q store.Querier, v Viewer, c conversationRow)
 	case KindExternal:
 		dept := c.DepartmentID.Int64
 		a.Supervisor = v.Grants.HasIn(PermSupervisor, dept)
-		a.Assignee = c.AssigneeID.Valid && c.AssigneeID.Int64 == v.AccountID
+		a.Assignee = c.AssigneeID.Valid && c.AssigneeID.Int64 == v.AccountID && mayHold(v.Grants, dept)
 		if !c.AssigneeID.Valid && c.State == StateWaiting && v.Grants.HasIn(PermAgent, dept) {
 			ok, err := isCandidate(ctx, q, v, c.ID)
 			if err != nil {
@@ -180,6 +195,25 @@ func accessOf(ctx context.Context, q store.Querier, v Viewer, c conversationRow)
 		a.Read = a.Supervisor || a.Assignee || a.Candidate
 	}
 	return a, nil
+}
+
+// mayHold reports whether an account with the grants may hold a conversation
+// with someone outside in the department: chat.view, or chat.edit, with
+// which a supervisor takes one. It is asked whenever it matters, so somebody
+// who loses the permission, the department or the company loses what they
+// took there, and reads it again once they have the permission back.
+func mayHold(g *access.Grants, dept int64) bool {
+	return g.HasIn(PermAgent, dept) || g.HasIn(PermSupervisor, dept)
+}
+
+// holder is the account that holds an external conversation, none while
+// its assignee may not hold it any more (ReleaseHeld lets it wait again).
+func holder(ctx context.Context, q store.Querier, c conversationRow) ([]int64, error) {
+	g, err := access.Load(ctx, q, c.AssigneeID.Int64)
+	if err != nil || !mayHold(g, c.DepartmentID.Int64) {
+		return nil, err
+	}
+	return []int64{c.AssigneeID.Int64}, nil
 }
 
 // CompanySQL is the condition that the member in the column account
@@ -299,6 +333,11 @@ func isCandidate(ctx context.Context, q store.Querier, v Viewer, id int64) (bool
 // visibleSQL is the condition of the conversations c the viewer may read,
 // with its arguments.
 func visibleSQL(v Viewer) (string, []any) {
+	if !v.OwnChats() {
+		// A token without a chat permission is no supervisor and no agent
+		// either: nothing below would hold for it
+		return `1=0`, nil
+	}
 	cond := `((c.kind IN ('direct', 'group') AND EXISTS (SELECT 1 FROM chat_members cm WHERE cm.conversation_id = c.id AND cm.account_id = ?
 		AND ` + CompanySQL("cm.account_id") + `))`
 	args := []any{v.AccountID}
@@ -313,8 +352,10 @@ func visibleSQL(v Viewer) (string, []any) {
 	args = append(args, ma...)
 	sc, sa := v.Grants.Scope(PermSupervisor).SQL("c.department_id")
 	ac, aa := v.Grants.Scope(PermAgent).SQL("c.department_id")
-	cond += ` OR (c.kind = 'external' AND (c.assignee_id = ? OR ` + sc + ` OR (c.state = 'waiting' AND c.assignee_id IS NULL AND ` + ac
+	// Its own, as mayHold: one held with chat.edit is a supervisor's anyway
+	cond += ` OR (c.kind = 'external' AND ((c.assignee_id = ? AND ` + ac + `) OR ` + sc + ` OR (c.state = 'waiting' AND c.assignee_id IS NULL AND ` + ac
 	args = append(args, v.AccountID)
+	args = append(args, aa...)
 	args = append(args, sa...)
 	args = append(args, aa...)
 	if v.ExtensionID != 0 {
@@ -411,7 +452,7 @@ func (s *Service) audience(ctx context.Context, q store.Querier, c conversationR
 			WHERE m.department_id = ? AND a.status = 'active' ORDER BY m.account_id`, c.DepartmentID.Int64)
 	case KindExternal:
 		if c.AssigneeID.Valid {
-			return []int64{c.AssigneeID.Int64}, nil
+			return holder(ctx, q, c)
 		}
 		if c.State != StateWaiting {
 			return nil, nil

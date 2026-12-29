@@ -263,7 +263,10 @@ the outside settings.
 To reach a channel from a line, pick **Discord channel** as the destination of an incoming
 number, or as a key in an IVR menu. In a call flow, add the step **Connect to Discord**.
 
-Needs discord.view to see the channels of a department and discord.edit to change them. The page
+Needs discord.view to see the channels of a department and discord.edit to change them. In
+multi-company mode a Discord server belongs to the companies it was set up for: the first channel
+of a company in it takes integration.edit too, and after that the company's own admins see its
+voice channels and roles and add more. The page
 shows who is in each channel by phone; **End** ends every call in it and the bot leaves.
 
 A person without discord.view lists the channels they may dial from their own extension with

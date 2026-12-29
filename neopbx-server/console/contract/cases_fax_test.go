@@ -56,7 +56,7 @@ func init() {
 		contract.Case{Name: "limits", Path: "/api/fax/limits", Volatile: []string{"data.pdf", "data.types"}},
 		contract.Case{Name: "settings", Path: "/api/fax/settings", Roles: admins},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Fax script", "permissions": []string{"server.config"}},
 			Roles:         admin,
 			Capture:       map[string]string{"fax_token_id": "data.item.id"},
@@ -257,7 +257,7 @@ func init() {
 		// listed domains refuses another, off refuses every forward. The
 		// settings change with a token, which needs no step-up.
 		contract.Case{
-			Name: "forward-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Name: "forward-token", Method: "POST", Path: "/api/tokens", StepUp: true, Roles: contract.Roles("owner"),
 			Body:          map[string]any{"name": "Fax forwarding script", "permissions": []string{"server.config"}},
 			Capture:       map[string]string{"forward_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"forward_token": "data.token"},

@@ -9,7 +9,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, nextRequest, stepUpIfAsked } from '../people/actions.ts';
-import { write } from '../stack.ts';
+import { makeToken, write } from '../stack.ts';
 import { deleteNumbers, makeExtension, ownerApi, sheet, toast } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -79,10 +79,7 @@ test.describe("as the department's admin", () => {
 		await deleteNumbers(baseURL!, ['468']);
 		const id = await makeExtension(baseURL!, '468', 'Sales gate', 'Sales');
 		const s = await ownerApi(baseURL!);
-		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
-			name: 'e2e door',
-			permissions: ['extension.view', 'door.edit']
-		});
+		const token = await makeToken(s, 'e2e door', ['extension.view', 'door.edit']);
 		try {
 			const made = await s.ctx.put(`/api/doors/${id}`, {
 				headers: { Authorization: `Bearer ${token.token}` },

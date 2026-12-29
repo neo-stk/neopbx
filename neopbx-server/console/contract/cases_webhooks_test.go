@@ -31,7 +31,7 @@ func init() {
 			Body: map[string]any{"name": "Contract hook", "url": "http://127.0.0.1:9/hook", "events": []string{"call.ended"}},
 		},
 		contract.Case{
-			Name: "token", Method: "POST", Path: "/api/tokens",
+			Name: "token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			// call.view: the events of a webhook need the permission over
 			// their data too (decision P130)
 			Body:  map[string]any{"name": "Webhook script", "permissions": []string{"integration.view", "integration.edit", "call.view"}},

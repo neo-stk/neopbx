@@ -394,6 +394,81 @@ func TestADiscordChannelKeepsToItsCompany(t *testing.T) {
 	})
 }
 
+// With several companies on this server a Discord server is a company's own:
+// whoever may connect bots makes the company's first channel in it, and from
+// then on its own admin lists its voice channels and roles and adds more. In
+// single-company mode every department uses every one.
+func TestADiscordServerBelongsToTheCompaniesItWasSetUpFor(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _ := discordServer(t, db)
+		owner := s.setup()
+		fernhill, birch := s.department(owner, "Fernhill IT"), s.department(owner, "Birch Dental")
+		s.addUser(owner, "fay", fernhill, "manager")
+		s.addUser(owner, "bea", birch, "manager")
+		fay, bea := s.login("fay", "fay-password", "192.0.2.188"), s.login("bea", "bea-password", "192.0.2.189")
+		bot := connectBot(t, owner)
+		server := "/api/discord/servers/" + bot + "/" + discordfake.GuildID
+		sees := func(c *client) bool {
+			t.Helper()
+			listed := len(c.do("GET", "/api/discord/servers", nil).want(t, 200, "servers").items()) == 1
+			for _, what := range []string{"channels", "roles"} {
+				a := c.do("GET", server+"/"+what, nil)
+				if a.status != 200 && a.code() != "discord_channel_invalid" {
+					t.Errorf("its %s: %d %s", what, a.status, a.raw)
+				}
+				if listed != (a.status == 200) {
+					t.Errorf("the server is listed: %v, its %s: %d", listed, what, a.status)
+				}
+			}
+			return listed
+		}
+		lounge := func(dept, number string) map[string]any {
+			in := supportInput(bot, dept, number)
+			in["channel_id"], in["name"] = discordfake.ChannelLounge, "Lounge on Discord"
+			return in
+		}
+		if !sees(fay) || !sees(bea) {
+			t.Error("in single-company mode a department's admin does not see the server")
+		}
+		if _, err := db.Exec(t.Context(), `INSERT INTO server_config (key, value, updated_at) VALUES (?, '1', ?)`,
+			access.MultiCompanyKey, store.TimeValue(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+
+		if sees(fay) || sees(bea) {
+			t.Error("the companies' admins list the Discord server before its first channel")
+		}
+		if a := fay.do("POST", "/api/discord/channels", supportInput(bot, fernhill, "850")); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("the company's first channel by its own admin: %d %s", a.status, a.raw)
+		}
+		first := owner.do("POST", "/api/discord/channels", supportInput(bot, fernhill, "850")).want(t, 201, "the first channel").data()["id"].(string)
+		if !sees(fay) || sees(bea) {
+			t.Error("the Discord server is not Fernhill IT's alone")
+		}
+		if a := bea.do("POST", "/api/discord/channels", lounge(birch, "860")); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("a channel of Birch Dental in Fernhill IT's Discord server: %d %s", a.status, a.raw)
+		}
+		second := fay.do("POST", "/api/discord/channels", lounge(fernhill, "851")).want(t, 201, "the second channel").data()["id"].(string)
+		fay.do("PATCH", "/api/discord/channels/"+first, map[string]any{"name": "Help on Discord"}).want(t, 200, "a new name")
+		fay.do("DELETE", "/api/discord/channels/"+second, nil).want(t, 200, "delete")
+
+		// The same for a channel that is changed
+		if _, err := db.Exec(t.Context(), `INSERT INTO discord_channels (department_id, bot_id, guild_id, channel_id, number, name, created_at, updated_at)
+			VALUES (?, ?, '1200000000000000009', '1300000000000000009', '861', 'Birch on Discord', ?, ?)`, birch, bot,
+			store.TimeValue(time.Now()), store.TimeValue(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+		own := bea.do("GET", "/api/discord/channels", nil).want(t, 200, "her channels").items()[0].(map[string]any)["id"].(string)
+		if a := bea.do("PATCH", "/api/discord/channels/"+own, map[string]any{"guild_id": discordfake.GuildID, "channel_id": discordfake.ChannelLounge}); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("Birch Dental's channel changed to it: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", "/api/discord/channels/"+first, map[string]any{"department_id": birch}).want(t, 200, "the owner gives it to the other company")
+		if sees(fay) || !sees(bea) {
+			t.Error("the Discord server did not go with its channel")
+		}
+	})
+}
+
 // A person lists the channels they may dial from their extension without
 // discord.view (#945): the channels whose inside rules let the
 // extension's department in, when the person has discord.use there. In

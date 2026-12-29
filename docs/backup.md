@@ -227,6 +227,10 @@ signature its server made is refused as damaged. Only a backup from before the s
 payload: the time it was made, the parts in it and the database's migrations must be the ones in the manifest, and
 the database is always the payload's own (`database/neopbx.db` or `database/neopbx.sql`).
 
+A backup without a passphrase that holds keys or a settings file is refused, as no server makes one. A standby
+server, where nobody types a name, takes only backups its passphrase or a signature vouches for
+([failover.md](failover.md#what-is-copied-and-how)).
+
 The audit log names who, which target, which backup and `unsigned` in `backup.restore_started`, and
 in `backup.restored` in the restored database.
 
@@ -499,7 +503,7 @@ log, so restrict access to that log.
 | Route | Command | Permission |
 |---|---|---|
 | `GET /api/backups` | `neopbx backups list` | backup.view |
-| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore with a passphrase |
+| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore and a step-up with a passphrase |
 | `GET /api/backups/status` | `neopbx backups status` | backup.view |
 | `GET /api/backups/{id}` | `neopbx backups get` | backup.view |
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
@@ -510,9 +514,9 @@ log, so restrict access to that log.
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
 | `GET /api/backup-targets/{id}/backups` | `neopbx backups target-backups` | backup.restore |
 | `POST /api/backup-targets/{id}/backups/{backup}/restore` | none: only a signed-in person after a step-up | backup.restore |
-| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets |
+| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets; step-up to set or remove a passphrase or change the targets |
 | `GET /api/backup-targets`, `/{id}` | `neopbx backups target-list`, `target-get` | backup.view |
-| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore |
+| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore; step-up to add or change one |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
 /api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of

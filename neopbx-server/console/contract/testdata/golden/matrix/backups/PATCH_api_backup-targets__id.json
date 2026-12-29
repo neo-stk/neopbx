@@ -74,7 +74,7 @@
    "roles": [
     "owner"
    ],
-   "status": 404,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -94,8 +94,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "backup_target_not_found",
-     "error": "There is no such backup target.",
+     "code": "step_up_required",
+     "error": "Confirm your password first.",
      "success": false
     }
    }

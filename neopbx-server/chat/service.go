@@ -43,6 +43,9 @@ type Options struct {
 	// Scanner checks uploads; nil uses the clamd address of the settings,
 	// or none.
 	Scanner Scanner
+	// OwnSockets are the sockets of NeoPBX's own programs, which the clamd
+	// address may not lead to.
+	OwnSockets []string
 	// DiskSpace measures the disk of a folder: its size and free space.
 	// Nil measures the real disk; tests stand in for it.
 	DiskSpace func(path string) (total, free int64, err error)

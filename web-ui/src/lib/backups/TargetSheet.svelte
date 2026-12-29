@@ -58,7 +58,6 @@
 		submit: async (v) => {
 			try {
 				const body = targetBody(v);
-				// The target of a standby that takes over by itself is a sign-in setting
 				const saved = await withStepUp(() =>
 					editing ? updateBackupTarget(editing.id, body) : createBackupTarget(body)
 				);
