@@ -481,7 +481,7 @@ void main() {
       );
       container.read(stripProvider.notifier).show(section);
       await _settle(tester);
-      for (final (text, called) in [('112', '112'), ('mara', '1120')]) {
+      for (final (text, called) in [('112', '112'), ('1', '1'), ('mara', '1120')]) {
         await tester.enterText(find.byKey(const ValueKey('strip-field')), text);
         await _settle(tester);
         expect(find.textContaining('1120'), findsWidgets, reason: 'the match shows');
@@ -489,6 +489,26 @@ void main() {
         await _settle(tester);
         expect(starter.placed.last, called);
       }
+      // Typed key by key a number is called as it stands, also one that is none in a pasted text
+      for (final typed in ['9', '*8', '#9', '+12', '*67 030 23125417', '1.2.3']) {
+        for (var i = 1; i <= typed.length; i++) {
+          await tester.enterText(find.byKey(const ValueKey('strip-field')), typed.substring(0, i));
+          await tester.pump();
+        }
+        await tester.testTextInput.receiveAction(TextInputAction.go);
+        await _settle(tester);
+        expect(starter.placed.last, typed.replaceAll(RegExp('[ .]'), ''));
+      }
+      // Pasted it is read, and what holds no number calls nobody
+      await tester.enterText(find.byKey(const ValueKey('strip-field')), '+49 (0)30 23125-417');
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await _settle(tester);
+      expect(starter.placed.last, '+493023125417');
+      final placed = starter.placed.length;
+      await tester.enterText(find.byKey(const ValueKey('strip-field')), '11.20');
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await _settle(tester);
+      expect(starter.placed, hasLength(placed));
     }, variant: _desktop);
   }
 
