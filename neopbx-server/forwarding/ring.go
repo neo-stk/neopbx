@@ -299,14 +299,15 @@ func (r *ringer) ring(c *engine.Call) {
 
 // dialMobile tries the next usable trunk of the mobile's decision.
 func (r *ringer) dialMobile(c *engine.Call) {
+	r.mobile.Trunks = c.Servers(r.mobile.Trunks)
 	for r.nextTrunk < len(r.mobile.Trunks) {
 		choice := r.mobile.Trunks[r.nextTrunk]
 		r.nextTrunk++
 		if choice.Skipped != "" {
 			continue
 		}
-		if why := c.TrunkUnusable(choice.TrunkID); why != "" {
-			c.Logger().Info("trunk skipped for the mobile", "trunk", choice.TrunkID, "reason", why)
+		if why := c.LineUnusable(choice); why != "" {
+			c.Logger().Info("trunk skipped for the mobile", "trunk", choice.TrunkID, "second_server", choice.Second, "reason", why)
 			continue
 		}
 		choice.MobileOf = r.ext
@@ -624,7 +625,10 @@ func (r *ringer) send(c *engine.Call, t Target, reason, closing string) bool {
 	}
 	prev := c.Value(keyForwardedBy)
 	c.SetValue(keyForwardedBy, r.ext)
+	// A mailbox picks its greeting as it resolves
+	c.SetValue(engine.ValueForwardReason, reason)
 	app, err := c.Destinations().Application(c, ref)
+	c.SetValue(engine.ValueForwardReason, nil)
 	if err != nil || app == nil {
 		c.SetValue(keyForwardedBy, prev)
 		c.Logger().Warn("forward target does not resolve", "extension", r.ext.ID, "to", ref, "err", err)
@@ -632,6 +636,7 @@ func (r *ringer) send(c *engine.Call, t Target, reason, closing string) bool {
 		return false
 	}
 	c.AddSegment(engine.SegmentForward, r.ext.ID, closing, reason)
+	c.PassedTo(ref)
 	c.Enter(app)
 	return true
 }

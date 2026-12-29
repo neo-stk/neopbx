@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -85,7 +86,8 @@ func (c *Call) countForward(from, to Ref) string {
 func (c *Call) Forwards() int { return c.forwards }
 
 // ExtensionOnCall reports whether an extension is on another call: one
-// of its devices placed a call that goes on, or answered one.
+// of its devices placed a call that goes on, or answered one, or the person
+// took one on their mobile.
 func (c *Call) ExtensionOnCall(userID string) bool {
 	if userID == "" {
 		return false
@@ -95,7 +97,15 @@ func (c *Call) ExtensionOnCall(userID string) bool {
 			continue
 		}
 		for _, l := range other.legs {
-			if l.Gone || l.Device.ExtensionID != userID {
+			if l.Gone {
+				continue
+			}
+			if l.mobileOf.ID == userID && l.State == LegUp && l.Result == LegAnswered {
+				// They took the call on their mobile. One that only rings
+				// there, or a mailbox that answered it, is no call of theirs
+				return true
+			}
+			if l.Device.ExtensionID != userID {
 				continue
 			}
 			if l == other.caller && !other.precall || l.State == LegUp {
@@ -132,10 +142,34 @@ func (c *Call) Routing() (*Routing, error) {
 // Destinations returns the engine's destination registry.
 func (c *Call) Destinations() *Destinations { return c.e.dests }
 
-// TrunkUnusable says why the call cannot use a trunk now (its call limit
-// or its department's is reached, or it is not registered), "" when it
-// can.
-func (c *Call) TrunkUnusable(trunkID string) string { return c.e.trunkUnusable(c, trunkID, false) }
+// LineUnusable says why the call cannot use a line now (its call limit
+// or its department's is reached, or the choice's server is not
+// registered), "" when it can.
+func (c *Call) LineUnusable(choice TrunkChoice) string {
+	return c.e.trunkUnusableAt(c, choice.TrunkID, false, nil, choice.Second)
+}
+
+// Servers is the lines of a decision with the second server of each line that
+// has one right after its first, as OutboundDial tries them (#213). Whoever
+// dials a leg to an outside number with a loop of its own goes through it, so
+// a line whose first server is down still takes the call. The lines it has
+// done stay as they are. An emergency call has rules of its own.
+func (c *Call) Servers(lines []TrunkChoice) []TrunkChoice {
+	if c.rec.Emergency || !slices.ContainsFunc(lines, func(ch TrunkChoice) bool { return !ch.each }) {
+		return lines
+	}
+	out := make([]TrunkChoice, 0, 2*len(lines))
+	for _, ch := range lines {
+		split := !ch.each && !ch.Second && ch.Skipped == "" && c.e.hasSecond(ch.TrunkID)
+		ch.each = true
+		out = append(out, ch)
+		if split {
+			ch.Second = true
+			out = append(out, ch)
+		}
+	}
+	return out
+}
 
 // RingCaller lets the caller hear ringing, unless they hear the music of
 // a transfer or a parked call's return, which goes on instead.

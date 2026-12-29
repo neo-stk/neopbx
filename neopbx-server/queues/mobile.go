@@ -75,10 +75,11 @@ func (m *Manager) mobileEnded(cl *caller, ext string, mo *mobileOffer, result en
 
 // dialMobile dials the next usable trunk of the mobile's decision.
 func (m *Manager) dialMobile(c *engine.Call, mo *mobileOffer) bool {
+	mo.d.Trunks = c.Servers(mo.d.Trunks)
 	for mo.next < len(mo.d.Trunks) {
 		choice := mo.d.Trunks[mo.next]
 		mo.next++
-		if choice.Skipped != "" || c.TrunkUnusable(choice.TrunkID) != "" {
+		if choice.Skipped != "" || c.LineUnusable(choice) != "" {
 			continue
 		}
 		leg, err := c.DialTrunk(choice, false)

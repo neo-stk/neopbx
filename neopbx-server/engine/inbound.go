@@ -551,7 +551,7 @@ func (c *Call) towards(ref Ref) Application {
 		c.Logger().Warn("destination does not resolve", "kind", ref.Kind, "id", ref.ID, "err", err)
 		return nil
 	}
-	c.dest = Destination{Kind: ref.Kind, ID: ref.ID}
+	c.goesTo(Destination{Kind: ref.Kind, ID: ref.ID})
 	if ref.Kind == DestinationExtension {
 		ctx, cancel := c.e.command()
 		if u, err := c.Directory().Extension(ctx, ref.ID); err == nil {

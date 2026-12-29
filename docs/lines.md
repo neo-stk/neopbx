@@ -314,8 +314,8 @@ a second registrar.
   after 32 seconds. When the server that was left answers after all, that call ends at once and the caller does
   not hear it. This holds for every call to an outside number but an emergency call, which has rules of its
   own. A mobile that rings beside an extension's phones or for a queue, somebody a conference room calls or who is
-  added to a call, a call that moves to an outside number and a fax go from line to line, not to a line's second
-  server (`Call.LeaveSilent`).
+  added to a call, a call that moves to an outside number and a fax go to the same servers and lines in the same
+  order (`Call.Servers`, `Call.LeaveSilent`).
 - Emergency calls: the line's second server comes right after the line in the emergency order,
   with the same caller ID, after any failure, busy included, as for the next line; the line's
   limits and registrations count for neither server, as for the line. While the line runs on its

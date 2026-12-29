@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -151,13 +152,36 @@ func (e *Engine) OnBusyChange(fn func(changed []string, busy map[string]bool)) {
 	e.busyWatchers = append(e.busyWatchers, fn)
 }
 
+// OnLegsChange adds fn to what runs after a loop step in which a leg came or
+// went, before OnBusyChange's: for whoever follows who takes part in a call
+// (Call.Has). It runs often, so it looks only at what it follows. Loop only,
+// or before Run.
+func (e *Engine) OnLegsChange(fn func()) { e.legWatchers = append(e.legWatchers, fn) }
+
+// Of reports whether the leg is an extension's: one of its devices or the
+// person's mobile.
+func (l *Leg) Of(extensionID string) bool {
+	return extensionID != "" && (l.Device.ExtensionID == extensionID || l.mobileOf.ID == extensionID)
+}
+
+// Has reports whether an extension has a leg on the call.
+func (c *Call) Has(extensionID string) bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Of(extensionID) })
+}
+
 // busyChanged runs the busy watchers when a leg came or went and the busy
 // set differs from the one they last saw.
 func (e *Engine) busyChanged() {
-	if !e.busyDue || len(e.busyWatchers) == 0 {
+	if !e.busyDue {
 		return
 	}
 	e.busyDue = false
+	for _, fn := range e.legWatchers {
+		fn()
+	}
+	if len(e.busyWatchers) == 0 {
+		return
+	}
 	now := e.BusyExtensions()
 	var changed []string
 	for ext := range now {

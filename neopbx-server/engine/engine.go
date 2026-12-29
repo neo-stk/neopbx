@@ -392,6 +392,8 @@ type Engine struct {
 	// busyWatchers run after a step in which an extension became busy or
 	// free (OnBusyChange); busyDue says a leg came or went, and busy is the
 	// busy set they last saw.
+	// legWatchers run after a step in which a leg came or went (OnLegsChange).
+	legWatchers  []func()
 	busyWatchers []func(changed []string, busy map[string]bool)
 	busyDue      bool
 	busy         map[string]bool

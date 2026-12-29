@@ -52,6 +52,9 @@ const (
 	// in a call of two, the caller goes there (once) instead of the call
 	// ending. A call flow sets it to go on after a transfer, for a survey.
 	ValueAfterCall = "after_call"
+	// ValueForwardReason is why an extension's rule sends the call on, such
+	// as "busy", while the target resolves.
+	ValueForwardReason = "forward_reason"
 	// ValueRecording is what the caller said about recording this call,
 	// as a call flow asked them: "yes" records the call once it is
 	// answered, "no" records nothing on it, whatever the rules say.

@@ -256,11 +256,11 @@ func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransf
 // counting the legs of except, or "" when one would.
 func (c *Call) noUsableTrunk(d Decision, except *Call) string {
 	why := "no_trunk"
-	for _, choice := range d.Trunks {
+	for _, choice := range c.Servers(d.Trunks) {
 		if choice.Skipped != "" {
 			continue
 		}
-		reason := c.e.trunkUnusableExcept(c, choice.TrunkID, false, except)
+		reason := c.e.trunkUnusableAt(c, choice.TrunkID, false, except, choice.Second)
 		if reason == "" {
 			return ""
 		}
@@ -357,7 +357,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	shown := c.shownParty(r)
 	c.shown = &shown
 	if d.Kind == DecideInternal {
-		c.dest = d.Destination
+		c.goesTo(d.Destination)
 	}
 	c.startBridgeMOH()
 	c.rebounds = nil
@@ -383,7 +383,12 @@ func (c *Call) ringBack(u Extension, r *Leg) Application {
 	if t <= 0 {
 		t = c.e.cfg.RingTimeout
 	}
-	c.dest = Destination{Kind: DestinationExtension, ID: u.ID, Number: u.Number, Extension: u}
+	// They rang last then; whom the call was passed on to stays behind them
+	passed := c.passed
+	c.goesTo(Destination{Kind: DestinationExtension, ID: u.ID, Number: u.Number, Extension: u})
+	if len(passed) > 0 {
+		c.passed = append(slices.Clone(passed), u.ID)
+	}
 	c.state = CallRouting
 	c.Logger().Info("ringing the transferrer again", "extension", u.Number)
 	return NewRingExtension(u, t)

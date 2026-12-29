@@ -89,8 +89,11 @@ type TrunkChoice struct {
 	// party, never the private number (Call.LineCaller).
 	MobileOf Extension
 	// Second dials the line's second server (Trunk.Second) instead of its
-	// first; OutboundDial sets it.
+	// first; OutboundDial and Call.Servers set it.
 	Second bool
+	// each is set once the line's servers are choices of their own
+	// (Call.Servers).
+	each bool
 	// Location is the civic address the call carries, as Asterisk's
 	// geolocation takes it (onsite.Location.CivicAddress), "" for none;
 	// OutboundDial sets it on an emergency call. noLocation marks the attempt

@@ -432,7 +432,7 @@ func (a *parkApp) Timer(c *Call, name string) {
 			}
 			cancel()
 		}
-		c.dest = dest
+		c.goesTo(dest)
 		app = c.e.cfg.Route(c, dest)
 	} else if a.parker.ID != "" {
 		ring := a.slot.ReturnRing
@@ -442,7 +442,7 @@ func (a *parkApp) Timer(c *Call, name string) {
 		if ring <= 0 {
 			ring = c.e.cfg.RingTimeout
 		}
-		c.dest = Destination{Kind: DestinationExtension, ID: a.parker.ID, Number: a.parker.Number, Extension: a.parker}
+		c.goesTo(Destination{Kind: DestinationExtension, ID: a.parker.ID, Number: a.parker.Number, Extension: a.parker})
 		app = NewRingExtension(a.parker, ring)
 	}
 	if app == nil {
@@ -543,7 +543,7 @@ func (a *parkApp) back(c *Call, outcome Outcome) bool {
 
 // again puts the call on its slot once more until returnsAt.
 func (a *parkApp) again(c *Call, returnsAt, unreached time.Time) {
-	c.dest = Destination{Kind: DestinationParkSlot, ID: a.slot.ID, Number: a.slot.Number}
+	c.goesTo(Destination{Kind: DestinationParkSlot, ID: a.slot.ID, Number: a.slot.Number})
 	c.Enter(&parkApp{slot: a.slot, parker: a.parker, parkedAt: a.parkedAt, returnsAt: returnsAt, unreached: unreached, segments: a.segments})
 }
 

@@ -179,6 +179,8 @@ type adoptSnapshot struct {
 	// runs out: a call nobody answered goes on as it would have (to
 	// voicemail).
 	Dest *Destination `json:"dest,omitempty"`
+	// Passed is Call.passed.
+	Passed []string `json:"passed,omitempty"`
 	// Rings is whose devices ring, when a rule sent the call on from Dest.
 	Rings    *Ref      `json:"rings,omitempty"`
 	RingEnds time.Time `json:"ring_ends,omitzero"`
@@ -337,11 +339,13 @@ type adoptLeg struct {
 	Number    string  `json:"number,omitempty"`
 	E164      string  `json:"e164,omitempty"`
 	// Joined: the call started with another leg (Leg.joined)
-	Joined    bool `json:"joined,omitempty"`
-	Anonymous bool `json:"anonymous,omitempty"`
-	Exposed   bool `json:"exposed,omitempty"` // Call.hide
-	Emergency bool `json:"emergency,omitempty"`
-	CallBack  bool `json:"call_back,omitempty"`
+	Joined bool `json:"joined,omitempty"`
+	// MobileOf is Leg.mobileOf
+	MobileOf  *Extension `json:"mobile_of,omitempty"`
+	Anonymous bool       `json:"anonymous,omitempty"`
+	Exposed   bool       `json:"exposed,omitempty"` // Call.hide
+	Emergency bool       `json:"emergency,omitempty"`
+	CallBack  bool       `json:"call_back,omitempty"`
 	// Placed: a phone the server rang that was in no bridge yet (Leg.placed)
 	Placed    bool           `json:"placed,omitempty"`
 	OnTrunk   bool           `json:"on_trunk,omitempty"`
@@ -499,7 +503,7 @@ func (c *Call) keepForAdoption() {
 	}
 	s.Asked, _ = c.Value(ValueRecordingAsked).([]string)
 	if state != adoptTalking {
-		s.Rebounds = c.rebounds
+		s.Rebounds, s.Passed = c.rebounds, c.passed
 	}
 	if c.bridgeAlive {
 		s.Bridge = string(c.bridge)
@@ -561,13 +565,17 @@ func (c *Call) keepForAdoption() {
 			// whoever takes the call over sees in Asterisk that it is up
 			legState = LegRinging
 		}
+		var mobileOf *Extension
+		if l.mobileOf.ID != "" {
+			mobileOf = &l.mobileOf
+		}
 		var hangupAt time.Time
 		if s.Dial != nil && (l.hangupLost || dial.hangsUp(l)) {
 			hangupAt = l.hangupAt
 		}
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
-			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
+			Number: l.Number, E164: l.e164, MobileOf: mobileOf, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
@@ -1939,7 +1947,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 	}
 
-	c.rebounds = s.Rebounds
+	c.rebounds, c.passed = s.Rebounds, s.Passed
 	if s.State == adoptApp {
 		if why := e.adoptApp(c, s, legs, app); why != "" {
 			// Not the engine's after all: the orphan clean-up decides
@@ -2337,10 +2345,14 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string, late bool) (*Leg, string)
 // legOfSnapshot is the leg a snapshot describes, before it is checked
 // against its channel.
 func legOfSnapshot(sl adoptLeg) *Leg {
+	var mobileOf Extension
+	if sl.MobileOf != nil {
+		mobileOf = *sl.MobileOf
+	}
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
-		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
+		e164: sl.E164, mobileOf: mobileOf, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }

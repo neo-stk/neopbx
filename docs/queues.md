@@ -142,7 +142,8 @@ number are not offered a callback.
   queue 801. To take it, press 1.") and has 10 seconds to press 1. Until then the caller hears
   none of it; without the key the mobile leg goes (a mailbox that answers takes nothing) and the
   devices ring on. With the key the devices stop and the call counts as answered by the agent:
-  the live board shows them busy, wrap-up and the queue's recording rules apply. The mobile leg
+  the live board shows them busy, wrap-up and the queue's recording rules apply, and the call log has
+  it as the agent's, with the line and the mobile's number. The mobile leg
   stops when a device answers or the offer ends, and rings only while a device of the agent rings,
   with one exception: an agent whose only reachable device is a sleeping phone app that their
   status keeps out of calls (push off, [forwarding.md](forwarding.md#what-a-status-does)). Their
@@ -159,12 +160,14 @@ number are not offered a callback.
 - Agent states: `available`, `ringing`, `busy` (on any call, or talking on their mobile),
   `wrap_up`, `on_break`, `logged_out`.
 - After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`. An agent who
-  hands the call on (a transfer, a parked call) has their wrap-up from then, and the talk time counts up
+  hands the call on (a transfer, a parked call), also while they are on another call, has their wrap-up from then, and the talk time counts up
   to then; if the call comes back to them, they have another wrap-up after it.
 - An agent who becomes free, also because a call they handed on goes on without them, gets the next
   waiting caller at once.
 - A queue call the agent moves to another device or to their mobile stays theirs: they are `busy` on it
   until it ends.
+- When the queue sends a caller on to an extension and nobody answers there, the call goes to that
+  extension's voicemail, as a direct call does ([voicemail.md](voicemail.md#leaving-a-message)).
 
 ### Office hours
 

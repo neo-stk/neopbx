@@ -584,6 +584,13 @@ func (s *Service) Register(dests *engine.Destinations) {
 // reasonOf picks the greeting for a call a destination sent to a box: a
 // forward because the extension was busy plays the busy greeting.
 func reasonOf(c *engine.Call) string {
+	if why, _ := c.Value(engine.ValueForwardReason).(string); why != "" {
+		// A rule sends it here now, and its segment is not open yet
+		if why == "busy" {
+			return ReasonBusy
+		}
+		return ReasonUnavailable
+	}
 	segs := c.Record().Segments
 	for i := len(segs) - 1; i >= 0; i-- {
 		switch segs[i].Result {
@@ -607,12 +614,10 @@ const ownBoxRef = "own"
 
 // Next sends a call the extension did not answer to its box, when the box
 // is on and takes such calls (engine.Config.Next). A blind transfer to an
-// extension that does not answer ends there too.
+// extension that does not answer ends there too. Of several extensions the
+// call was passed on to the one that rang last takes it; when their box does
+// not, the one before.
 func (s *Service) Next(c *engine.Call, outcome engine.Outcome) engine.Application {
-	dest := c.Destination()
-	if dest.Kind != engine.DestinationExtension {
-		return nil
-	}
 	reason := ReasonUnavailable
 	switch outcome {
 	case engine.OutcomeNoAnswer, engine.OutcomeUnavailable:
@@ -621,23 +626,20 @@ func (s *Service) Next(c *engine.Call, outcome engine.Outcome) engine.Applicatio
 	default:
 		return nil
 	}
-	id := dest.ID
-	if id == "" {
-		id = dest.Extension.ID
-	}
-	ext, ok := parseID(id)
-	if !ok {
-		return nil
-	}
 	snap := s.current()
 	if snap == nil {
 		return nil
 	}
-	b, ok := snap.extensionBox(ext)
-	if !ok || !b.Enabled || !b.TakeUnanswered {
-		return nil
+	for _, id := range c.CalledExtensions() {
+		ext, ok := parseID(id)
+		if !ok {
+			continue
+		}
+		if b, ok := snap.extensionBox(ext); ok && b.Enabled && b.TakeUnanswered {
+			return s.leave(b.ID, reason)
+		}
 	}
-	return s.leave(b.ID, reason)
+	return nil
 }
 
 // The dial code features of voicemail, as the feature code table names

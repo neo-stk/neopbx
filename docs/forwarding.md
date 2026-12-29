@@ -205,7 +205,8 @@ call ring (`engine.Call.CallBackDevices`); when none of them takes it, the busy 
 1. The call forward for all calls, when it is on. Then the exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`); with `rebound` the call comes back when nobody answers there.
 2. The status now (a temporary status that ended counts as its successor) and its profile.
-3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule. A
+3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule. A call
+   the person took on their mobile counts, one that only rings there does not. A
    call for a person on an emergency call always takes it.
 4. The devices that are online ring for the status's time, and the mobile with them when
    `ring_mobile` is on. A segment `ring` opens for the extension.

@@ -16,6 +16,19 @@ On Grandstream desk phones the phone's own star codes and local call features ar
 not disturb button can set the person's status. A call forward that somebody set in the phone's own menu may stop then. Set
 it in NeoPBX instead: **Settings**, **Forwarding**, or the dial codes.
 
+## Voicemail takes calls a queue, a ring group or a forward passed on
+
+When a queue or a ring group sends a caller on to an extension and nobody answers there, that extension's voicemail now
+takes the call. Before, the call ended. When somebody forwards calls to a colleague who doesn't answer, the message now
+goes to the colleague's mailbox. Before, it went to the mailbox of the person who was called. If the colleague's mailbox
+takes no unanswered calls, the message still goes to the person who was called. When the
+colleague's forward sends the call on to a queue or a ring group and nobody answers there, the message goes to the
+colleague's mailbox too, no longer to that of the person who was called.
+
+To keep the messages in the first person's mailbox, turn on **Ring here again when nobody answers there** where an
+exception sends the calls on, or turn off **Take calls nobody answers** in the colleague's mailbox. Calls from a queue or a
+ring group end without voicemail when it is off in the mailbox of the extension they go to.
+
 ## Web callers and apps are heard after a change of the network
 
 Somebody who changes their network during a call while muted, for example from Wi-Fi to mobile data, is heard again when

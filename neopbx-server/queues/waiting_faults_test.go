@@ -498,3 +498,48 @@ func TestAQueueCallMovedToTheMobileStaysTheAgents(t *testing.T) {
 		})
 	}
 }
+
+// An agent on two calls who hands the queue's one on has their talk time and
+// wrap-up counted then, not when that call ends without them.
+func TestAQueueCallHandedOnBesideAnotherCallIsOver(t *testing.T) {
+	h := newHarness(t)
+	ag := h.agents(1, fake.Behaviour{})
+	x := h.ext("x1", "250", fake.Behaviour{})
+	y := h.ext("y1", "251", fake.Behaviour{AnswerAfter: time.Second})
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 1, func(q *Queue) { q.WrapUp = 10 * time.Second }))
+	k[0].Dial("801")
+	h.settle()
+	ag[0].Answer()
+	h.advance(5 * time.Second)
+	ag[0].Hold()
+	ag[0].Dial("251")
+	h.advance(5 * time.Second)
+	if !ag[0].TalksTo(y) {
+		t.Fatal("the agent's second call is not up")
+	}
+	if err := h.eng.Transfer(context.Background(), "c1", "a1", "250"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	x.Answer()
+	h.settle()
+	if c := h.counters("q1"); c.Talked != 1 || c.TalkMS != 10000 {
+		t.Errorf("counters %+v, want one talk of 10 s", c)
+	}
+	if s := h.live("q1").Members[0].State; s != AgentBusy {
+		t.Errorf("the agent is %s, want busy with the other call", s)
+	}
+	h.advance(60 * time.Second)
+	k[0].HangUp()
+	h.settle()
+	if c := h.counters("q1"); c.Talked != 1 || c.TalkMS != 10000 {
+		t.Errorf("counters %+v after the call handed on ended", c)
+	}
+	y.HangUp()
+	h.settle()
+	if s := h.live("q1").Members[0].State; s != AgentAvailable {
+		t.Errorf("the agent is %s, want available", s)
+	}
+	h.assertClean()
+}
