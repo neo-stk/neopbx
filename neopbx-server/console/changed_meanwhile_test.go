@@ -78,7 +78,7 @@ func TestAChangeOnAnOldCopyIsRefused(t *testing.T) {
 	})
 }
 
-// Two editors open the same number. What the second one
+// Two editors open the same number or office hours. What the second one
 // saves on the copy from before is refused, and what the first one changed
 // stays, whatever the second one's form still says.
 func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
@@ -93,6 +93,7 @@ func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
 			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}})
 		menu := made("/api/ivr-menus", map[string]any{"number": "805", "name": "Reception"})
 		did := made("/api/dids", map[string]any{"number": "+493023125100", "trunk_id": strings.TrimPrefix(trunk, "/api/trunks/")})
+		hours := made("/api/schedules", map[string]any{"name": "Shop"})
 		for _, c := range []struct {
 			path          string
 			first, second map[string]any
@@ -100,6 +101,8 @@ func TestARecordOfTheCallPathsOnAnOldCopyIsRefused(t *testing.T) {
 		}{
 			{did, map[string]any{"destination": map[string]any{"kind": "ivr_menu", "id": strings.TrimPrefix(menu, "/api/ivr-menus/")}},
 				map[string]any{"name": "Reception", "destination": nil}, "destination"},
+			{hours, map[string]any{"holidays": []any{map[string]any{"date": "2027-05-14", "name": "Closed", "yearly": false}}},
+				map[string]any{"hours": []any{map[string]any{"day": "monday", "start": "09:00", "end": "17:00"}}, "holidays": []any{}}, "holidays"},
 		} {
 			loaded := owner.do("GET", c.path, nil).want(t, 200, c.path).data()["updated_at"].(string)
 			s.clock.Add(1500e6) // a later updated_at, also on a store that keeps seconds

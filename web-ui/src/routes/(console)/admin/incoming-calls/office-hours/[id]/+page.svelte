@@ -74,6 +74,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { changedFields, saveOnTop } from '#lib/util/edits.ts';
 	import ScheduleSheet from '../ScheduleSheet.svelte';
 	import FollowDialog from './FollowDialog.svelte';
 	import HolidayDialog from './HolidayDialog.svelte';
@@ -96,6 +97,17 @@
 	/** The server's country: its sets come first and open */
 	let home = $state('DE');
 
+	/** What the save button saves; the name, the override and the rest save on their own */
+	const daysOf = (s: Schedule) => ({
+		hours: s.hours,
+		breaks: s.breaks,
+		holidays: s.holidays,
+		holiday_sets: s.holiday_sets,
+		open_days: s.open_days
+	});
+	/** The copy the week and the days were filled from */
+	let base: Schedule | null = null;
+
 	const form = createForm({
 		initial: {
 			hours: [] as Schedule['hours'],
@@ -111,33 +123,30 @@
 			return { hours: bad ? t('officehours.week_invalid') : undefined };
 		},
 		submit: async (v) => {
-			if (!schedule) return;
-			try {
-				const saved = await updateSchedule(schedule.id, v);
-				schedule = saved;
-				void loadCalendar();
-				return {
-					hours: saved.hours,
-					breaks: saved.breaks,
-					holidays: saved.holidays,
-					holiday_sets: saved.holiday_sets,
-					open_days: saved.open_days
-				};
-			} catch (err) {
+			if (!base) return;
+			const { id } = base;
+			const result = await saveOnTop({
+				record: base,
+				mine: v,
+				valuesOf: daysOf,
+				send: (mine, s) => updateSchedule(s.id, changedFields(mine, daysOf(s)), s.updated_at),
+				read: () => getSchedule(id)
+			}).catch((err: unknown) => {
 				throw new FormError(failureText(err, t('officehours.save_failed')) ?? '');
-			}
+			});
+			schedule = base = 'fresh' in result ? result.fresh : result.saved;
+			void loadCalendar();
+			if ('saved' in result) return daysOf(result.saved);
+			form.reset(daysOf(result.fresh));
+			form.values = result.values;
+			throw new FormError(t('errors.changed_meanwhile'));
 		}
 	});
 
 	function fill(s: Schedule) {
 		schedule = s;
-		form.reset({
-			hours: s.hours,
-			breaks: s.breaks,
-			holidays: s.holidays,
-			holiday_sets: s.holiday_sets,
-			open_days: s.open_days
-		});
+		base = s;
+		form.reset(daysOf(s));
 	}
 
 	/** What follows the hours, read again; a week that is being changed stays as it is */

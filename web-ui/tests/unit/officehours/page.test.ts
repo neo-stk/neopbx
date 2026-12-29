@@ -1,0 +1,101 @@
+/** The page of one schedule: what is typed there, while the schedule changes elsewhere */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import en from '../../../../neopbx-server/console/static/files/lang/en.json';
+import { setCsrfToken } from '#lib/api/client.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { session } from '#lib/state/session.svelte.ts';
+import HoursPage from '../../../src/routes/(console)/admin/incoming-calls/office-hours/[id]/+page.svelte';
+import { fail, fakeServer, ok } from '../public/fake-server.ts';
+
+vi.mock('$app/state', () => ({
+	page: { params: { id: '4' }, url: new URL('http://localhost/admin/incoming-calls/office-hours/4') }
+}));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn(), afterNavigate: vi.fn() }));
+
+const later = '2027-01-02T08:00:00.000Z';
+const day = (date: string, name: string) => ({ name, date, end_date: '', yearly: false, prompt: '' });
+const hours = {
+	id: '4',
+	department_id: '1',
+	name: 'Shop hours',
+	time_zone: 'Europe/Berlin',
+	department_hours: false,
+	code: '',
+	hours: [{ day: 'monday', start: '08:00', end: '17:00' }],
+	breaks: [],
+	holidays: [day('2027-05-14', 'Bridge day'), day('2027-07-01', 'Company outing')],
+	holiday_sets: [],
+	open_days: [],
+	override: null as null | object,
+	created_at: '2027-01-01T08:00:00.000Z',
+	updated_at: '2027-01-01T08:00:00.000Z',
+	used_by: [],
+	state: {
+		state: 'open',
+		reason: 'hours',
+		until: null as string | null,
+		next: '',
+		holiday: '',
+		open_day: '',
+		time_zone: 'Europe/Berlin'
+	}
+};
+let server: ReturnType<typeof fakeServer>;
+
+beforeEach(() => {
+	setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
+	setCsrfToken('t0k');
+	session.isOwner = true;
+	session.permissions = ['officehours.view', 'officehours.edit', 'officehours.override'];
+	server = fakeServer();
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	session.isOwner = false;
+	session.permissions = [];
+});
+
+const patches = () => server.sent.filter((s) => s.method === 'PATCH');
+const save = async () => fireEvent.click(await screen.findByRole('button', { name: en.officehours.save }));
+/** Takes a holiday off the list on the page, without saving */
+async function removeDay(name: string) {
+	const row = (await screen.findByText(name)).closest('li')!;
+	await fireEvent.click(within(row).getByRole('button'));
+}
+
+test('removing a holiday keeps the public holidays somebody else ticked', async () => {
+	const theirs = { ...hours, code: '12', holiday_sets: ['de'], updated_at: later };
+	server.reply('GET /api/schedules/4', ok(hours), ok(theirs));
+	server.reply(
+		'PATCH /api/schedules/4',
+		fail(412, 'changed_meanwhile'),
+		ok({ ...theirs, holidays: [hours.holidays[1]] })
+	);
+	render(HoursPage);
+	await removeDay('Bridge day');
+	await save();
+	await waitFor(() => expect(patches()).toHaveLength(2));
+	const body = { holidays: [hours.holidays[1]] };
+	expect(patches().map((s) => [s.body, s.ifMatch])).toEqual([
+		[body, `"${hours.updated_at}"`],
+		[body, `"${later}"`]
+	]);
+});
+
+test('the list of holidays both changed is asked about', async () => {
+	const theirs = {
+		...hours,
+		holidays: [...hours.holidays, day('2027-12-24', 'Christmas Eve')],
+		updated_at: later
+	};
+	server.reply('GET /api/schedules/4', ok(hours), ok(theirs));
+	server.reply('PATCH /api/schedules/4', fail(412, 'changed_meanwhile'));
+	render(HoursPage);
+	await removeDay('Bridge day');
+	await save();
+	expect(await screen.findByText(en.errors.changed_meanwhile)).toBeInTheDocument();
+	expect(patches()).toHaveLength(1);
+	expect(screen.queryByText('Bridge day')).toBeNull();
+});
