@@ -324,7 +324,8 @@ a second registrar.
   Under the failsafe's 256 hops every line of the order comes first; second servers fill the room
   that is left, each right after its line, the earliest lines' first. A server that does not
   answer at all costs the call Asterisk's transaction timeout (32 s) before the next hop, so a
-  line whose two servers are both silent reaches the next line after 64 s.
+  line whose two servers are both silent reaches the next line after 64 s. That is the failsafe; with the server
+  running it is after 8 s ([Emergency calls](#emergency-calls)).
 
 ## Where the called number arrives
 
@@ -373,6 +374,20 @@ per line in seconds** on the Emergency calls page (`ring_seconds` of `PUT /api/e
 default, from 15 to 120. An answer is never cut, also one that comes as the ring time runs out.
 The call's journal shows a line it left with its leg not answered (`no_answer`, cause 19).
 
+**A line from which nothing comes back** does not hold the call that long. While the route has another line or
+second server, the server goes on after 4 seconds, 8 over TCP and TLS, when the provider sent nothing at all, not
+even `100 Trying` (#3262). One that answered anything keeps the ring time. Once the call was everywhere, all goes as
+if that short round had not been: each silent line has its turn again, in the route's order and with its whole ring
+time, and then the call goes back to the lines it left. So a provider that is back is reached as before, only a few
+seconds later at most, unless a line before it is back too and rings.
+
+A line that says nothing is not given up as long as the call goes on. While another line rings as the last one, the
+server checks the silent ones every 10 seconds. One whose provider answers has its turn once the ringing line had its
+ring time. Only a line that refused the call, or answered with an error, is not tried again.
+
+The caller hears the ringing tone the whole time, also between two lines and while lines are checked. When no line
+took the call they hear the announcement.
+
 An emergency call never ends while a line that only rang could still be tried. A line that was
 left at the ring time is kept: once every line of the route has been tried, the call goes back to
 the lines it left, in their order, and the last of them rings without the ring time per line,
@@ -391,8 +406,10 @@ older Asterisk image), though the provider may only have been slow, or away for 
 passes over such a line at once. When no other line took the call, the server has all lines it passed over
 checked again, at the same time, and dials those whose provider answers, in their order, each with the ring
 time per line (#3224). After that the call goes back to the lines that only rang. The providers have 4
-seconds together: with one line or three that are gone, the caller waits that much longer at most to hear
-that no line took the call. Only when Asterisk itself stands still during the check is it repeated once
+seconds together. A provider that needs longer for a check gets the call all the same: before it ends, the server
+sends it once to the address of each line that is left, whatever Asterisk's checks said, for 8 seconds or for the ring
+time when the provider answers anything. Then all of them are checked a last time, and the caller hears that no line
+took the call. Only when Asterisk itself stands still during the check is it repeated once
 Asterisk goes on, for about 30 seconds at most. A line that still rings when its ring time is over is not hung up for the check:
 it rings on, and as the last line when no other provider answers. The failsafe does not check a line again.
 The call's page shows it in the technical details, under **Why it went there**: the line "failed", and when

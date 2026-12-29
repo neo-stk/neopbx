@@ -693,6 +693,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		at.SendsLocation = t.EmergencyLocation && overConnection(at)
 		et := engine.Trunk{
 			SendsLocation: at.SendsLocation, Connects: overConnection(at),
+			Address: at.Address(false), SecondAddress: at.Address(true),
 			ID: idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
 			CallLimit: t.CallLimit, Departments: map[string]int{}, MainNumber: t.MainNumber, Numbers: didsOf[t.ID],
 			Domain: orDefault(at.FromDomain, at.Host), Servers: append(at.Servers(), at.Match...), NetworkHeader: profile.NetworkHeader,

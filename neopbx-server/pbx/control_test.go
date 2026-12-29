@@ -272,7 +272,7 @@ func TestLineAnswersOverABusySocket(t *testing.T) {
 				calls.Go(func() {
 					one, cancel := context.WithTimeout(t.Context(), 4*time.Second)
 					defer cancel()
-					if up, err := answers(one, fmt.Sprintf("trk-%d", i%2)); !up || err != nil {
+					if up, err := answers(one, fmt.Sprintf("trk-%d", i%2), false); !up || err != nil {
 						t.Errorf("answers %v, %v", up, err)
 					}
 				})
@@ -280,11 +280,11 @@ func TestLineAnswersOverABusySocket(t *testing.T) {
 			if stands > 0 {
 				// Those who have less time than Asterisk takes know nothing
 				short, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
-				if up, err := answers(short, "trk-0"); up || !errors.Is(err, errStoodStill) {
+				if up, err := answers(short, "trk-0", false); up || !errors.Is(err, errStoodStill) {
 					t.Errorf("answers %v, %v while Asterisk stands still", up, err)
 				}
 				cancel()
-				if up, err := answers(short, "trk-0"); up || !errors.Is(err, errStoodStill) {
+				if up, err := answers(short, "trk-0", false); up || !errors.Is(err, errStoodStill) {
 					t.Errorf("answers %v, %v without a moment to ask", up, err)
 				}
 			}

@@ -29,7 +29,9 @@ func (f *Fake) Originate(ctx context.Context, req asterisk.OriginateRequest) (as
 	}
 	f.recordLocked("originate %s %s", req.ID, req.Endpoint)
 	ph := f.phoneForLocked(req.Endpoint)
-	if ph == nil || !ph.online {
+	name, address, byAddress := strings.Cut(strings.TrimPrefix(req.Endpoint, "PJSIP/"), "/")
+	byAddress = byAddress && f.phones[name] != nil
+	if ph == nil || !ph.online && !byAddress {
 		return asterisk.Channel{}, &asterisk.Error{Op: op, Kind: asterisk.ErrFailed, Status: 500, Message: "Allocation failed"}
 	}
 	if f.lost[op] > 0 {
@@ -56,12 +58,18 @@ func (f *Fake) Originate(ctx context.Context, req asterisk.OriginateRequest) (as
 		caller:   req.Caller,
 		vars:     map[string]string{},
 	}
+	if byAddress {
+		c.Name = f.channelNameLocked("PJSIP/" + name)
+	}
 	if strings.Contains(req.Endpoint, "@") {
 		vars := map[string]string{}
 		for k, v := range req.Variables {
 			vars[k] = v
 		}
 		c.number = strings.TrimSuffix(strings.TrimPrefix(req.Endpoint, "PJSIP/"), "@"+ph.resource)
+		if byAddress {
+			c.number, _, _ = strings.Cut(strings.TrimPrefix(address, "sip:"), "@")
+		}
 		ph.dials = append(ph.dials, Dialled{Number: c.number, CallerID: req.CallerID, Variables: vars})
 	}
 	for k, v := range req.Variables {
@@ -107,6 +115,44 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 		b = nb
 	}
 	c.behaviour = &b
+	if b.Hears != nil && !b.Hears(f.clock.Now()) {
+		c.behaviour.Unreachable = true
+		f.repeatInviteLocked(c, 500*time.Millisecond, 0)
+	} else {
+		f.respondLocked(c, b)
+	}
+	// Asterisk ends a dial that timed out with a soft hangup, like an ARI
+	// hangup; ChannelDestroyed carries cause 19.
+	if timeout > 0 {
+		f.afterLocked(c, timeout, func() {
+			if c.dialing {
+				f.hangupLocked(c, asterisk.CauseNoAnswer, true)
+			}
+		})
+	}
+}
+
+// repeatInviteLocked sends the INVITE of a dial again to a far end that has not heard
+// it (Behaviour.Hears), after wait and then after twice that each time; out is how long
+// ago the dial began.
+func (f *Fake) repeatInviteLocked(c *channel, wait, out time.Duration) {
+	const timerB = 32 * time.Second
+	if out+wait > timerB {
+		f.afterLocked(c, timerB-out, func() { f.hangupLocked(c, asterisk.CauseNoUserResponse, false) })
+		return
+	}
+	f.afterLocked(c, wait, func() {
+		if !c.behaviour.Hears(f.clock.Now()) {
+			f.repeatInviteLocked(c, 2*wait, out+wait)
+			return
+		}
+		c.behaviour.Unreachable = false
+		f.respondLocked(c, *c.behaviour)
+	})
+}
+
+// respondLocked is what the far end does with a call that reached it.
+func (f *Fake) respondLocked(c *channel, b Behaviour) {
 	switch {
 	case b.FailCause != 0:
 		if b.FailRings {
@@ -150,15 +196,6 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 			f.emitLocked(asterisk.Dial{At: f.at(), Caller: f.snapshotLocked(c.caller), Peer: c.Channel, Status: asterisk.DialRinging})
 			if b.AnswerAfter > 0 {
 				f.afterLocked(c, b.AnswerAfter, func() { f.answerByPhoneLocked(c) })
-			}
-		})
-	}
-	// Asterisk ends a dial that timed out with a soft hangup, like an ARI
-	// hangup; ChannelDestroyed carries cause 19.
-	if timeout > 0 {
-		f.afterLocked(c, timeout, func() {
-			if c.dialing {
-				f.hangupLocked(c, asterisk.CauseNoAnswer, true)
 			}
 		})
 	}

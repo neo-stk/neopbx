@@ -1,6 +1,7 @@
 package pbx
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -18,6 +19,7 @@ type lineControl struct {
 	checked func(n int) (state string, err error)
 	checks  int
 	silent  bool
+	rtt     string // the time of the last answer
 	// slow is how long the n-th command takes
 	slow map[int]time.Duration
 	n    int
@@ -58,7 +60,7 @@ func (c *lineControl) Command(ctx context.Context, command string) (string, erro
 		return "      Aor:  <Aor..............................................>  <MaxContact>\n" +
 			"    Contact:  <Aor/ContactUri............................> <Hash....> <Status> <RTT(ms)..>\n\n" +
 			"      Aor:  trk-1                                                0\n" +
-			"    Contact:  trk-1/sip:192.0.2.10:5060                    8f7e2a91c0 " + c.state + "         nan\n", nil
+			"    Contact:  trk-1/sip:192.0.2.10:5060                    8f7e2a91c0 " + c.state + "         " + cmp.Or(c.rtt, "nan") + "\n", nil
 	case "pjsip qualify trk-1":
 		c.checks++
 		state, err := c.checked(c.checks)
@@ -144,7 +146,7 @@ func TestLineAnswers(t *testing.T) {
 				defer cancel()
 				c := &lineControl{state: tc.state, checked: tc.checked, silent: tc.silent, slow: tc.slow, broken: tc.broken, works: tc.works, broke: tc.broke, brokenFor: tc.brokenFor}
 				began := time.Now()
-				got, err := LineAnswers(c)(ctx, "trk-1")
+				got, err := LineAnswers(c)(ctx, "trk-1", false)
 				if _, checks := c.after(); got != tc.answers || (err != nil) != tc.stood || checks != tc.checks {
 					t.Errorf("answers %v (%v) after %d checks, want %v after %d; Asterisk stood still: %v", got, err, checks, tc.answers, tc.checks, tc.stood)
 				}
@@ -174,7 +176,7 @@ func TestALineThatAnsweredIsCheckedOnceMore(t *testing.T) {
 			return "Avail", nil
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
-		got, _ := LineAnswers(c)(ctx, "trk-1")
+		got, _ := LineAnswers(c)(ctx, "trk-1", false)
 		cancel()
 		time.Sleep(10 * time.Second)
 		if state, checks := c.after(); !got || state != "Avail" || checks != 3 {
@@ -200,7 +202,7 @@ func TestCallsShareTheChecksOfALine(t *testing.T) {
 		wg.Go(func() {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			if up, _ := answers(ctx, "trk-1"); up {
+			if up, _ := answers(ctx, "trk-1", false); up {
 				t.Error("the line answers a call that gave up before")
 			}
 		})
@@ -209,7 +211,7 @@ func TestCallsShareTheChecksOfALine(t *testing.T) {
 				time.Sleep(time.Duration(i) * 130 * time.Millisecond)
 				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
 				defer cancel()
-				if up, err := answers(ctx, "trk-1"); !up || err != nil {
+				if up, err := answers(ctx, "trk-1", false); !up || err != nil {
 					t.Errorf("call %d: %v, %v", i, up, err)
 				}
 			})
@@ -220,4 +222,49 @@ func TestCallsShareTheChecksOfALine(t *testing.T) {
 		}
 		time.Sleep(2 * lineSettles) // the checks after it
 	})
+}
+
+// A line said nothing to a call, and Asterisk calls it available from its last check. Only
+// an answer from now on counts, which shows in its time: a provider that is gone is told
+// once the check ran out, not before.
+func TestALineThatSaidNothingIsAskedAnew(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answers bool
+		same    bool // the new answer took as long as the last one
+	}{
+		"its provider answers":             {answers: true},
+		"it answers in the very same time": {answers: true, same: true},
+		"it is gone":                       {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				c := &lineControl{state: "Avail", rtt: "1.187"}
+				c.checked = func(n int) (string, error) {
+					if n > 1 {
+						return "", nil
+					}
+					if tc.answers {
+						if !tc.same {
+							c.rtt = "2.413"
+						}
+						return "Avail", nil
+					}
+					time.AfterFunc(3*time.Second, func() {
+						c.mu.Lock()
+						defer c.mu.Unlock()
+						c.state, c.rtt = "Unavail", "nan"
+					})
+					return "", nil
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+				defer cancel()
+				began := time.Now()
+				got, err := LineAnswers(c)(ctx, "trk-1", true)
+				if took := time.Since(began); got != tc.answers || err != nil || tc.answers && !tc.same && took > time.Second {
+					t.Errorf("answers %v after %s, error %v", got, took, err)
+				}
+				time.Sleep(time.Minute) // the check that is to come
+			})
+		})
+	}
 }

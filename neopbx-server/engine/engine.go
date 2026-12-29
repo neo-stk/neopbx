@@ -180,8 +180,9 @@ type Config struct {
 	// answer, and reports whether its provider answers now (#3224): Asterisk
 	// refuses to dial such a line, also for an emergency call. It runs beside
 	// the loop until ctx ends, for several lines at once. An error says that
-	// Asterisk stood still, so nobody knows. Nil checks none.
-	LineAnswers func(ctx context.Context, endpoint string) (bool, error)
+	// Asterisk stood still, so nobody knows. With anew what Asterisk knew before
+	// does not count: the line said nothing to a call (#3262). Nil checks none.
+	LineAnswers func(ctx context.Context, endpoint string, anew bool) (bool, error)
 	// OutboundRingTimeout is how long an outside number may ring. The
 	// default is two minutes.
 	OutboundRingTimeout time.Duration
@@ -379,6 +380,8 @@ type Engine struct {
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
+	// linesDown says since when a line's check gets no answer, by its endpoint.
+	linesDown map[string]time.Time
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
 	endWatchers []func(*Call)
@@ -502,6 +505,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		dests:         cfg.Destinations,
 		trunkFailures: map[string]trunkFailure{},
+		linesDown:     map[string]time.Time{},
 		cfg:           cfg,
 		port:          cfg.Asterisk,
 		clock:         cfg.Clock,
@@ -816,6 +820,13 @@ func (e *Engine) handle(ev asterisk.Event) {
 	switch ev := ev.(type) {
 	case asterisk.ContactStatusChange:
 		e.contacts.Note(ev)
+		if res := ev.Endpoint.Resource; strings.HasPrefix(res, TrunkEndpointPrefix) {
+			if ev.Contact.Status != asterisk.ContactUnreachable {
+				delete(e.linesDown, res)
+			} else if _, known := e.linesDown[res]; !known {
+				e.linesDown[res] = e.now()
+			}
+		}
 		if id, ok := strings.CutPrefix(ev.Endpoint.Resource, EndpointPrefix); ok {
 			e.keptReached(id)
 		}
@@ -829,6 +840,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		return
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()
+		clear(e.linesDown)
 	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
