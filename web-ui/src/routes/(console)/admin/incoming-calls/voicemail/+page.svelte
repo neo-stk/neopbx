@@ -40,6 +40,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import RevealTarget from '#lib/settings/RevealTarget.svelte';
 	import ServerSettings from '#lib/voicemail/ServerSettings.svelte';
 	import { DELIVERY_KEY, boxLabel } from '#lib/voicemail/voicemail.ts';
@@ -101,21 +102,10 @@
 		departments = d.status === 'fulfilled' ? d.value : [];
 	}
 
-	let searchInput = $state(untrack(() => q));
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const value = searchInput.trim();
-		if (value === untrack(() => q)) return;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => show({ q: value, page: null }), 250);
-		return () => clearTimeout(searchTimer);
-	});
-	$effect(() => {
-		const value = q;
-		untrack(() => {
-			if (value !== searchInput.trim()) searchInput = value;
-		});
-	});
+	const typed = searchWord(
+		() => q,
+		(word) => show({ q: word, page: null })
+	);
 
 	function show(params: Record<string, string | null>) {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built once for the next address, never kept
@@ -292,7 +282,7 @@
 				<Toolbar class="box-filters">
 					{#snippet search()}<SearchField
 							label={t('voicemail.box_search')}
-							bind:value={searchInput}
+							bind:value={typed.text}
 						/>{/snippet}
 					<SegmentedFilter
 						label={t('voicemail.kind_label')}
