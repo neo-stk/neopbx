@@ -517,6 +517,62 @@ test.describe('call flows as the owner', () => {
 		await expect(step(page, 'Put the call through to 200')).toBeFocused();
 	});
 
+	test('on a phone a way deep in the list and where it goes on both have room', async ({ page }) => {
+		await newFlow(page, 'E2E deep', '879', /^An empty flow/);
+		const deep = 4;
+		const label = 'Customers with a service contract who called before';
+		const question = (i: number) => ({
+			id: `q${i}`,
+			type: 'condition',
+			config: { branches: [{ id: 'yes', label, when: `caller.number == '${i}'` }] }
+		});
+		const ids = Array.from({ length: deep }, (_, i) => i + 1);
+		const file = {
+			format: 'neopbx.call_flow',
+			version: 1,
+			nodes: [
+				{ id: 'start', type: 'start' },
+				...ids.map(question),
+				{ id: 'log', type: 'log', label: 'Write down who called', config: { message: 'called' } },
+				{ id: 'bye', type: 'disconnect', config: { prompts: [{ prompt: 'general.goodbye' }] } }
+			],
+			edges: [
+				{ from: 'start', port: 'next', to: 'q1' },
+				...ids.flatMap((i) => [
+					{ from: `q${i}`, port: 'yes', to: i < deep ? `q${i + 1}` : 'log' },
+					{ from: `q${i}`, port: 'else', to: i < deep ? 'bye' : 'log' }
+				]),
+				{ from: 'log', port: 'next', to: 'bye' }
+			]
+		};
+		await page.locator('input[type="file"]').setInputFiles({
+			name: 'deep.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(JSON.stringify(file))
+		});
+		await confirm(page, 'Replace the draft?', 'Replace');
+		await expect(step(page, 'Write down who called')).toBeVisible();
+		await show(page, 'list');
+		await page.setViewportSize({ width: 390, height: 844 });
+		// Words that run into the + beside them, or down the page a few letters a line
+		const cramped = () =>
+			flow(page).evaluate((list) =>
+				[...list.querySelectorAll('.row.is-branch, .row.is-jump')].flatMap((row) => {
+					const tools = row.querySelector('.tools')!.getBoundingClientRect();
+					return [...row.querySelectorAll('.way, .main .text')]
+						.map((el) => ({ says: el.textContent, box: el.getBoundingClientRect() }))
+						.filter(({ box }) => box.right > tools.left + 1 || box.height > 80)
+						.map(({ says, box }) => `${says}: ${Math.round(box.width)} by ${Math.round(box.height)}`);
+				})
+			);
+		await expect(flow(page).locator('.row.is-branch').first()).toBeVisible();
+		expect(await cramped()).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await saveDraft(page);
+		await deleteFlow(page, 'E2E deep');
+	});
+
 	test('on a phone the flow opens as a list; the same flow is built there by touch, and the map pans with a finger', async ({
 		browser,
 		page: desk
@@ -718,6 +774,16 @@ test.describe('call flows as the owner', () => {
 		// Nothing left to publish: Publish is no filled action and does nothing (#1018)
 		await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
 		await expect(page.getByRole('button', { name: 'Publish…' })).not.toHaveClass(/primary/);
+		// Where a step stands on the map is saved, but calls run the same
+		const from = await settled(page, step(page, 'Choose a team'));
+		await page.mouse.move(from.x + 60, from.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(from.x - 40, from.y + 90, { steps: 8 });
+		await page.mouse.up();
+		await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
+		await saveDraft(page);
+		await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
 		await more(page, 'Versions');
 		const sheet = dialog(page, 'Versions');
 		await expect(sheet.getByRole('row', { name: /Name of the menu/ })).toContainText('Calls run it');
