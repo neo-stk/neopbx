@@ -1758,7 +1758,7 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 // cannot reload names the failure.
 func reloaded(out string) bool {
 	lower := strings.ToLower(out)
-	for _, bad := range []string{"could not be found", "not found", "failed", "error", "unable", "not running", "declined"} {
+	for _, bad := range []string{"could not be found", "not found", "failed", "error", "unable", "not running", "declined", "already in progress"} {
 		if strings.Contains(lower, bad) {
 			return false
 		}

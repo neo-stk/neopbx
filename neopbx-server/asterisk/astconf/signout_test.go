@@ -45,3 +45,16 @@ func TestSigningTheLinesOutLeavesTheRest(t *testing.T) {
 		t.Errorf("the file's mode: %v, %v", st, err)
 	}
 }
+
+// The time a line has been on its second server is of no use to the server that
+// takes over, and goes whole.
+func TestSigningTheLinesOutForgetsTheSecondServer(t *testing.T) {
+	conf := "[trk-7]\ntype = endpoint\n\n[trk-7]\ntype = registration\nline = yes\n\n; " + secondSinceComment +
+		"2026-12-01T08:00:00Z\n[trk-7-2]\ntype = registration\nline = yes\n\n[trk-7]\ntype = identify\n"
+	if len(SecondServersSince([]byte(conf))) != 1 {
+		t.Fatal("the line is not on its second server")
+	}
+	if got, want := string(WithoutRegistrations([]byte(conf))), "[trk-7]\ntype = endpoint\n\n[trk-7]\ntype = identify\n"; got != want {
+		t.Errorf("left: %q", got)
+	}
+}

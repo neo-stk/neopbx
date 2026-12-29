@@ -36,7 +36,9 @@ func WithoutRegistrations(data []byte) []byte {
 // SignLinesOut takes the sign-ins of the lines out of the configuration in dir
 // and leaves the rest as it is: the lines still carry the calls Asterisk's
 // failsafe sends to them. there says whether dir has lines at all. The next
-// Apply writes the sign-ins back.
+// Apply writes the sign-ins back. Since when a line runs on its second server
+// goes too (SecondServersSince): that is from this server's last time as the
+// active one, and after a takeover the line begins at its first server.
 func SignLinesOut(dir string) (there bool, err error) {
 	return signLinesOut(osFS{}, dir)
 }
