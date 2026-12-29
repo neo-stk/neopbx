@@ -130,7 +130,7 @@
 		border-radius: var(--np-radius-m);
 		background: none;
 		color: var(--np-ink-2);
-		font-size: var(--np-size-2);
+		font: inherit;
 		font-weight: 500;
 		line-height: var(--np-line-2);
 		cursor: pointer;

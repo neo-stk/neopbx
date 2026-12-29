@@ -27,10 +27,9 @@
 	options={THEMES.map((c) => ({ value: c.value, label: t(c.key) }))}
 	onchange={(v) => void chooseTheme(v as ThemeChoice)}
 />
-<LineRow label={t('accessibility.title')} glyph="tune" haspopup onclick={() => (a11y.open = true)} />
+<LineRow label={t('accessibility.title')} haspopup onclick={() => (a11y.open = true)} />
 <LineRow
 	label={t('mobile.settings.smart_paste')}
-	glyph="paste"
 	checked={smartPaste}
 	onclick={() => {
 		smartPaste = !smartPaste;

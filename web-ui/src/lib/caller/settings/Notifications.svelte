@@ -188,17 +188,12 @@
 	<p class="quiet">{t('webcaller.settings.notifications_unsupported')}</p>
 {:else}
 	{#if permission === 'default'}
-		<LineRow
-			label={t('webcaller.settings.allow_notifications')}
-			glyph="bell"
-			onclick={() => void askPermission()}
-		/>
+		<LineRow label={t('webcaller.settings.allow_notifications')} onclick={() => void askPermission()} />
 	{:else if permission === 'denied'}
 		<p class="quiet">{t('webcaller.settings.permission_denied_hint')}</p>
 	{/if}
 	<LineRow
 		label={t('webcaller.settings.notify_hidden_tab')}
-		glyph="bell"
 		checked={notifyInTab}
 		onclick={() => {
 			notifyInTab = !notifyInTab;
@@ -215,13 +210,12 @@
 {:else}
 	<LineRow
 		label={t('webcaller.push.this_browser')}
-		glyph="bell"
 		checked={pushOn}
 		disabled={pushBusy}
 		onclick={() => void togglePush(!pushOn)}
 	/>
 	<div class="actions">
-		<Btn glyph="bell" disabled={!subs.length} onclick={() => void sendTest()}
+		<Btn variant="plain" glyph="bell" disabled={!subs.length} onclick={() => void sendTest()}
 			>{t('webcaller.push.send_test')}</Btn
 		>
 	</div>
@@ -255,13 +249,11 @@
 	<h3>{t('webcaller.settings.server')}</h3>
 	<LineRow
 		label={t('webcaller.settings.server_push')}
-		glyph="bell"
 		checked={server.enabled}
 		onclick={() => server && void saveServer({ enabled: !server.enabled })}
 	/>
 	<LineRow
 		label={t('webcaller.settings.server_show_caller')}
-		glyph="bell"
 		checked={server.show_caller}
 		onclick={() => server && void saveServer({ show_caller: !server.show_caller })}
 	/>

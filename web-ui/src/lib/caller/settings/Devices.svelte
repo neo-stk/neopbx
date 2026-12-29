@@ -49,7 +49,7 @@
 		{/each}
 	</Rows>
 	{#if desktopSystems.canManage}
-		<LineRow label={t('caller.system.manage')} glyph="settings" onclick={() => desktopSystems.manage()} />
+		<LineRow label={t('caller.system.manage')} onclick={() => desktopSystems.manage()} />
 	{/if}
 {/if}
 
@@ -81,7 +81,6 @@
 	<div class="page">
 		<LineRow
 			label={clickToCall.text}
-			glyph="call"
 			href={link(clickToCall.href)}
 			target={leavesCall() ? '_blank' : undefined}
 		/>

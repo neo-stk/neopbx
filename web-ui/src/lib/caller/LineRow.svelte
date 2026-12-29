@@ -8,7 +8,8 @@
 
 	interface Props {
 		label: string;
-		glyph: GlyphName;
+		/** Without one the row is a setting: the words at the start, as wide as the rows with a choice */
+		glyph?: GlyphName;
 		/** A switch: on or off */
 		checked?: boolean;
 		haspopup?: boolean;
@@ -34,20 +35,20 @@
 </script>
 
 {#if href}
-	<a class="np-line-row" {href} {target} rel={target && 'noopener'}
-		><Glyph name={glyph} /><span class="label">{label}</span><Glyph name="next" /></a
+	<a class={['np-line-row', !glyph && 'setting']} {href} {target} rel={target && 'noopener'}
+		>{#if glyph}<Glyph name={glyph} />{/if}<span class="label">{label}</span><Glyph name="next" /></a
 	>
 {:else}
 	<button
 		type="button"
-		class="np-line-row"
+		class={['np-line-row', !glyph && 'setting']}
 		role={checked === undefined ? undefined : 'switch'}
 		aria-checked={checked}
 		aria-haspopup={haspopup ? 'dialog' : undefined}
 		{disabled}
 		{onclick}
 	>
-		<Glyph name={glyph} /><span class="label">{label}</span>
+		{#if glyph}<Glyph name={glyph} />{/if}<span class="label">{label}</span>
 		{#if checked === undefined}<span class="tail"
 				>{#if count}<b>{count}</b>{/if}<Glyph name="next" /></span
 			>{:else}<span class="switch" aria-hidden="true"></span>{/if}
@@ -85,6 +86,12 @@
 		color: var(--np-ink);
 		font-weight: 600;
 		font-variant-numeric: var(--np-numbers);
+	}
+	.setting {
+		grid-template-columns: minmax(0, 1fr) auto;
+		min-height: 60px;
+		padding: 0;
+		font-size: 15px;
 	}
 	.np-line-row:disabled {
 		opacity: 0.38;

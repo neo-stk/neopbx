@@ -38,7 +38,7 @@ describe('a microphone that does not open', () => {
 	});
 
 	test("Turn on microphone says the softphone's reason", () => {
-		const src = fs.readFileSync(path.resolve(__dirname, '../../../src/lib/caller/CallArea.svelte'), 'utf8');
+		const src = fs.readFileSync(path.resolve(__dirname, '../../../src/lib/caller/CallHost.svelte'), 'utf8');
 		const fn = src.slice(
 			src.indexOf('async function turnOnMicrophone'),
 			src.indexOf('\n\t}\n', src.indexOf('async function turnOnMicrophone'))

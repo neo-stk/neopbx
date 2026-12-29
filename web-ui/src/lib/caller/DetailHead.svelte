@@ -5,7 +5,6 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Glyph from './Glyph.svelte';
 
 	interface Props {
@@ -22,11 +21,11 @@
 	let { title, back, side, onclose, onwho, sub }: Props = $props();
 </script>
 
-<div class={['bar', side && 'end']}>
-	<button type="button" class="icon" aria-label={side ? t('caller.close') : back} onclick={onclose}
-		><Glyph name={side ? 'close' : 'back'} /></button
-	>
-</div>
+{#if !side}
+	<div class="bar">
+		<button type="button" class="icon" aria-label={back} onclick={onclose}><Glyph name="back" /></button>
+	</div>
+{/if}
 <h2 class="title">
 	{#if onwho}<button type="button" class="who" onclick={onwho}>{title}</button>{:else}{title}{/if}
 </h2>
@@ -38,9 +37,6 @@
 		align-items: center;
 		height: 48px;
 		margin: 0 calc(var(--np-space-3) * -1);
-	}
-	.bar.end {
-		justify-content: flex-end;
 	}
 	.icon {
 		display: inline-grid;
@@ -60,8 +56,8 @@
 	}
 	.title {
 		margin: 0;
-		font: 500 var(--np-size-4) / var(--np-line-4) var(--np-font-display);
-		letter-spacing: -0.015em;
+		font: 600 30px/36px var(--np-font-display);
+		letter-spacing: -0.01em;
 		overflow-wrap: anywhere;
 		unicode-bidi: plaintext;
 	}

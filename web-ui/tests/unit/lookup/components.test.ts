@@ -16,7 +16,7 @@ import CallPanel from '../../../src/lib/caller/CallPanel.svelte';
 import type { CallView } from '../../../src/lib/caller/types.ts';
 import { contactOf } from '../../../src/lib/webcaller/contact.ts';
 import { lookupProviders } from '../../../src/lib/webcaller/lookupsearch.svelte.ts';
-import ContactSheet from '../../../src/lib/caller/ContactSheet.svelte';
+import ContactForm from '../../../src/lib/caller/ContactForm.svelte';
 import ContactPanel from '../../../src/lib/webcaller/ContactPanel.svelte';
 import ProviderSheet from '../../../src/routes/(console)/admin/settings/integrations/lookup/ProviderSheet.svelte';
 import TestDialog from '../../../src/routes/(console)/admin/settings/integrations/lookup/TestDialog.svelte';
@@ -172,7 +172,7 @@ describe('adding an unknown caller', () => {
 		vi.stubGlobal('fetch', fetch);
 		const onadded = vi.fn();
 		const onsaved = vi.fn();
-		render(ContactSheet, { open: true, scope: 'personal', initial, onsaved, onadded });
+		render(ContactForm, { initial, onsaved, onadded, oncancel: () => {} });
 		const where = screen.getByRole('group', { name: 'Add to' });
 		expect(
 			within(where)
@@ -188,13 +188,6 @@ describe('adding an unknown caller', () => {
 		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toContain('/api/lookup/providers/7/contacts');
 		expect(JSON.parse(String(init.body))).toMatchObject({ first_name: 'Pia', last_name: 'Krause' });
-	});
-
-	test('names no provider where the page did not ask for them', () => {
-		lookupProviders.list = offered;
-		render(ContactSheet, { open: true, scope: 'personal', chooseScope: true, initial, onsaved: () => {} });
-		expect(screen.queryByRole('button', { name: 'Krause CRM' })).toBeNull();
-		expect(screen.getByRole('button', { name: 'Company' })).toBeInTheDocument();
 	});
 });
 

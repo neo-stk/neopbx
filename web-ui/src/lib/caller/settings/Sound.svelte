@@ -59,7 +59,6 @@
 	/>
 	<LineRow
 		label={t('caller.call.noise')}
-		glyph="noise"
 		checked={snap.noise_suppression}
 		onclick={() =>
 			void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}

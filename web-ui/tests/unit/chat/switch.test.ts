@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { ChatFile } from '../../../src/lib/api/chat.ts';
 import { callerChat } from '../../../src/lib/caller/chat.svelte.ts';
-import SideDetail from '../../../src/lib/caller/SideDetail.svelte';
+import CallerChat from '../../../src/routes/(caller)/phone/chat/+page.svelte';
 import ChatView from '../../../src/lib/chat/ChatView.svelte';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { conv, msg } from './fixtures.ts';
@@ -157,7 +157,7 @@ describe('the web caller’s chat', () => {
 		callerChat.accept = '.pdf';
 		callerChat.state.conversations = [elbe, havel];
 		await open('7');
-		const { container } = render(SideDetail);
+		const { container } = render(CallerChat);
 		await fireEvent.input(await field('Project Elbe'), { target: { value: 'Only for us' } });
 		await pick(container);
 		await open('8');
@@ -179,7 +179,7 @@ describe('the web caller’s chat', () => {
 			callerChat.state.conversations.find((c) => c.id === id)
 		);
 		await open('7');
-		render(SideDetail);
+		render(CallerChat);
 		await field('Project Elbe');
 		await fireEvent.click(screen.getByRole('button', { name: en.chat.conversation_actions }));
 		if (what === 'delete') {
@@ -200,7 +200,7 @@ describe('the web caller’s chat', () => {
 	test('keeps the draft when the open chat changes on the server', async () => {
 		callerChat.state.conversations = [elbe, havel];
 		await open('7');
-		render(SideDetail);
+		render(CallerChat);
 		const mine = await field('Project Elbe');
 		await fireEvent.input(mine, { target: { value: 'Half a sentence' } });
 		callerChat.state.replace({ ...elbe, unread_count: 1 });

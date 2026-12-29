@@ -60,6 +60,31 @@ export function colleagueOf(
 	);
 }
 
+/**
+ * Whether two numbers are one, also when one is written with the country
+ * code and the other in the country ("+49 30 23125 418", "030 23125 418").
+ */
+export function sameOutside(a: string, b: string): boolean {
+	const [da, db] = [matchDigits(a), matchDigits(b)];
+	if (!da || !db) return false;
+	if (da === db) return true;
+	const abroad = (n: string) => /^\s*(\+|00)/.test(n);
+	const inland = (n: string) => /^\s*0[1-9]/.test(n);
+	const whole = abroad(a) && inland(b) ? [da, db] : abroad(b) && inland(a) ? [db, da] : null;
+	if (!whole) return false;
+	const [long = '', short = ''] = whole;
+	return long.endsWith(short) && long.length - short.length <= 3;
+}
+
+/** Whether two calls were with the same party; two hidden numbers may be two people */
+export function sameParty(
+	a: Pick<HistoryRow, 'extension_id' | 'callback'>,
+	b: Pick<HistoryRow, 'extension_id' | 'callback'>
+): boolean {
+	if (a.extension_id || b.extension_id) return a.extension_id === b.extension_id;
+	return sameOutside(a.callback, b.callback);
+}
+
 /** Calls in a row with the same party: one row of the list, the newest first */
 export interface CallGroup {
 	key: string;
@@ -82,12 +107,10 @@ export function groupCalls(rows: readonly HistoryRow[], dayOf: (at: string) => s
 	for (const r of rows) {
 		const last = out.at(-1);
 		const before = last?.rows[0];
-		const party = callParty(r);
 		if (
 			last &&
 			before &&
-			party &&
-			party === callParty(before) &&
+			sameParty(r, before) &&
 			(r.kind === 'missed') === (before.kind === 'missed') &&
 			dayOf(r.at) === dayOf(before.at)
 		)

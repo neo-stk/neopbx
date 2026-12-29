@@ -37,6 +37,7 @@
 	import ContactForm from './ContactForm.svelte';
 	import { bookVersion } from './contacts.svelte.ts';
 	import { callerFax } from './fax.svelte.ts';
+	import { recentRows } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import { canCall, takesCall, transferable } from './handover.ts';
 	import IconBtn from './IconBtn.svelte';
@@ -80,9 +81,10 @@
 			.catch(() => undefined);
 		return () => ac.abort();
 	});
-	// What a lookup provider knows about the number (docs/lookup.md)
+	// What a lookup provider knows about the number (docs/lookup.md); the server answers for numbers one had a call with
 	$effect(() => {
-		if (party.number && !colleague) void caller.lookup(party.number);
+		if (party.number && !colleague && recentRows().some((r) => r.callback === party.number))
+			void caller.lookup(party.number);
 	});
 	const contact = $derived(contactOf(caller.names[party.number]));
 

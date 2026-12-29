@@ -124,7 +124,7 @@
 <section class={['np-call', only && 'only']} aria-label={t('caller.call.label', { name: call.name })}>
 	{#if onshrink}
 		<button type="button" class="shrink" aria-label={t('caller.call.shrink')} onclick={onshrink}
-			><Glyph name="down" /></button
+			><Glyph name={here === 'phone' ? 'down' : 'up'} /></button
 		>
 	{/if}
 
@@ -617,6 +617,20 @@
 	.end {
 		margin-top: auto;
 		padding-top: var(--np-space-5);
+	}
+	/* Beside a page there is room: Hang up stands with the other actions, not at the bottom edge */
+	@media (min-width: 720px) {
+		.np-call {
+			--np-control: 76px;
+		}
+		.controls :global(.np-control .label) {
+			font-size: var(--np-size-2);
+			line-height: var(--np-line-2);
+		}
+		.end {
+			width: min(100%, 300px);
+			margin: var(--np-space-5) auto 0;
+		}
 	}
 	.moved {
 		display: flex;

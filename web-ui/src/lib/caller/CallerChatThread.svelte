@@ -759,25 +759,6 @@
 			text-underline-offset: 4px;
 		}
 	}
-	/* The bubbles and the field stop at a readable width; the lines go on */
-	@media (min-width: 720px) {
-		.head,
-		.scroll,
-		.typing,
-		.banner,
-		.composer {
-			padding-inline: 44px max(44px, 100% - 44px - 860px);
-		}
-	}
-	@media (min-width: 720px) and (max-width: 1099px) {
-		.head,
-		.scroll,
-		.typing,
-		.banner,
-		.composer {
-			padding-inline: var(--np-space-5);
-		}
-	}
 	.title-col {
 		flex: 1;
 		min-width: 0;
@@ -1087,5 +1068,24 @@
 	.confirm-copy {
 		margin: 0;
 		color: var(--np-ink-2);
+	}
+	/* The bubbles and the field stop at a readable width; the lines go on */
+	@media (min-width: 720px) {
+		.head,
+		.scroll,
+		.typing,
+		.banner,
+		.composer {
+			padding-inline: 44px max(44px, 100% - 44px - 860px);
+		}
+	}
+	@media (min-width: 720px) and (max-width: 1099px) {
+		.head,
+		.scroll,
+		.typing,
+		.banner,
+		.composer {
+			padding-inline: var(--np-space-5);
+		}
 	}
 </style>

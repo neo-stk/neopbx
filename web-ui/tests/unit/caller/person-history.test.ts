@@ -1,0 +1,97 @@
+/**
+ * What happened with somebody: a recorded call opens with its recording, one
+ * that failed or is still being prepared says so instead of leaving its
+ * place empty (#417), and a hidden number shows the calls it was picked by.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import en from '../../../../neopbx-server/console/static/files/lang/en.json';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import PersonHistory from '../../../src/lib/caller/PersonHistory.svelte';
+import type { HistoryRow } from '../../../src/lib/webcaller/history.ts';
+
+let recording = 'ready';
+vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
+	...(await orig<typeof import('../../../src/lib/api/recordings.ts')>()),
+	listRecordings: vi.fn(async () => ({
+		items: [{ id: 'r1', state: recording, duration_ms: 32000 }],
+		total: 1
+	}))
+}));
+const api = vi.hoisted(() => ({ listHistory: vi.fn() }));
+vi.mock('../../../src/lib/api/history.ts', () => api);
+
+const event = (over: object) => ({
+	id: 'c1',
+	kind: 'call',
+	at: '2026-12-17T09:15:00.000Z',
+	direction: 'in',
+	failed: false,
+	seconds: 32,
+	pages: 0,
+	text: '',
+	line: '',
+	recorded: false,
+	conversation_id: '',
+	...over
+});
+
+beforeEach(() => {
+	setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
+	api.listHistory.mockReset();
+	api.listHistory.mockResolvedValue({
+		items: [
+			event({ recorded: true }),
+			event({ id: 'c2', failed: true, seconds: 0 }),
+			event({ id: 'v1', kind: 'voicemail', seconds: 24 }),
+			event({ id: 'f1', kind: 'fax', direction: 'out', pages: 2 }),
+			event({ id: 'm1', kind: 'message', text: 'At my desk until five', conversation_id: '7' })
+		],
+		total: 5
+	});
+});
+afterEach(() => cleanup());
+
+const props = { title: 'With Family Kohl', numbers: ['+493023125418'], extensionId: '', calls: [] };
+
+test('calls, voicemail, faxes and messages in words; a fax and a message lead to theirs', async () => {
+	render(PersonHistory, props);
+	expect(await screen.findByText('Called you, 0:32')).toBeVisible();
+	expect(screen.getByText('Missed call')).toBeVisible();
+	expect(screen.getByText('Voicemail, 0:24')).toBeVisible();
+	expect(screen.getByRole('link', { name: /Fax sent, 2 pages/ })).toHaveAttribute(
+		'href',
+		expect.stringContaining('/phone/fax?fax=f1')
+	);
+	expect(screen.getByRole('link', { name: /At my desk until five/ })).toHaveAttribute(
+		'href',
+		expect.stringContaining('/phone/chat?c=7')
+	);
+});
+
+test.each([
+	['ready', null],
+	['failed', 'The recording of this call could not be saved.'],
+	['processing', 'The recording is still being prepared.']
+])('a recorded call opens with its recording: %s', async (state, sentence) => {
+	recording = state;
+	render(PersonHistory, props);
+	await fireEvent.click(await screen.findByRole('button', { name: /Called you/ }));
+	if (sentence) {
+		expect(await screen.findByText(sentence)).toBeVisible();
+		expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+	} else expect(await screen.findByRole('button', { name: 'Play' })).toBeVisible();
+});
+
+test('a hidden number asks the server nothing and shows its own call', async () => {
+	const call = {
+		id: 'x',
+		kind: 'missed',
+		at: '2026-12-17T09:15:00.000Z',
+		talk_seconds: 0,
+		line: ''
+	} as HistoryRow;
+	render(PersonHistory, { ...props, numbers: [], calls: [call] });
+	expect(await screen.findByText('Missed call')).toBeVisible();
+	expect(api.listHistory).not.toHaveBeenCalled();
+});

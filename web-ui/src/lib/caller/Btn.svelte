@@ -114,6 +114,10 @@
 		color: var(--np-ink-3);
 		cursor: default;
 	}
+	.lime:disabled,
+	.plain:disabled {
+		background: var(--np-fill);
+	}
 	.np-btn:focus-visible {
 		outline: 2px solid var(--np-focus);
 		outline-offset: 2px;

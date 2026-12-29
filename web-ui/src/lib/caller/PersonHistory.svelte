@@ -6,6 +6,7 @@
   calls the person was picked by stand here instead.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { audioHref, listRecordings, type Recording } from '#lib/api/recordings.ts';
 	import { listHistory, type HistoryEvent } from '#lib/api/history.ts';
 	import { getMessage, type Message } from '#lib/api/voicemail.ts';
@@ -77,7 +78,7 @@
 			items = [];
 			openId = '';
 		}
-		void load();
+		untrack(() => void load());
 	});
 
 	function fromCall(r: HistoryRow): HistoryEvent {

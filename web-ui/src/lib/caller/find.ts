@@ -14,7 +14,7 @@ import type { PhonebookEntry } from '#lib/api/phonebook.ts';
 import type { PresenceEntry } from '#lib/api/presence.ts';
 import { firstNumber } from '#lib/webcaller/contacts.ts';
 import { matchDigits } from '#lib/webcaller/dial.ts';
-import { colleagueParty, entryParty, numberParty, type Party } from './party.ts';
+import { colleagueParty, entryParty, numberParty, sameOutside, type Party } from './party.ts';
 
 export interface RecentParty {
 	name: string;
@@ -99,11 +99,8 @@ function suggestions(s: FindSources): Hit[] {
 		party: colleagueParty(c),
 		score: 0
 	}));
-	const seen = new Set(out.map((h) => matchDigits(h.number)));
 	for (const r of s.recents) {
-		const id = matchDigits(r.number);
-		if (!id || seen.has(id)) continue;
-		seen.add(id);
+		if (!r.number || out.some((h) => h.number === r.number || sameOutside(h.number, r.number))) continue;
 		out.push(recentHit(r, 0));
 		if (out.length >= 8) break;
 	}

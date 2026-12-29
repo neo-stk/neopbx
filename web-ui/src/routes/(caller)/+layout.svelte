@@ -649,7 +649,7 @@
 			{#if !onPhone}<div class="menu">
 					<SideMenu here={place} narrow={viewport.layout === 'narrow'} />
 				</div>{/if}
-			{#if !onPhone || (!covered && (place === 'calls' || place === 'people'))}
+			{#if !onPhone || (!covered && !ui.selected && (place === 'calls' || place === 'people'))}
 				<header class="top"><TopField bind:element={search} /></header>
 			{/if}
 			{#if reg === 'other_tab' || (reg === 'failed' && snap?.error)}

@@ -275,7 +275,13 @@
 		display: grid;
 		align-content: start;
 		gap: var(--np-space-4);
-		padding: 0 var(--np-space-5) var(--np-space-5);
+		max-width: 1000px;
+		padding: 34px 44px var(--np-space-6);
+	}
+	@media (max-width: 1099px) {
+		.np-fax-detail {
+			padding: var(--np-space-3) var(--np-space-5) var(--np-space-5);
+		}
 	}
 	.np-fax-detail > :global(.bar) {
 		margin-bottom: calc(var(--np-space-4) * -1);
