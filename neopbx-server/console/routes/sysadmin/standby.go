@@ -34,8 +34,8 @@ type Standby struct {
 	// WitnessDecided is false for an automatic takeover from before there was a
 	// witness, until somebody turns it on or leaves it off.
 	WitnessDecided bool   `json:"witness_decided"`
-	Hook          string `json:"hook"`
-	PassphraseSet bool   `json:"passphrase_set"`
+	Hook           string `json:"hook"`
+	PassphraseSet  bool   `json:"passphrase_set"`
 	// Running says whether this start runs as a standby (without
 	// Asterisk); a role saved since applies at the next start.
 	Running bool         `json:"running"`
