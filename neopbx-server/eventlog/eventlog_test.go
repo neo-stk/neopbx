@@ -288,7 +288,7 @@ func TestTheWatcherWritesAWrongClockAndAFullRecordingStorageOnce(t *testing.T) {
 	}
 	right := clock(timesync.Status{NTPServer: "ntp.example", Synced: true})
 	wrong := clock(timesync.Status{NTPServer: "ntp.example", OffsetMS: -312400})
-	silent := clock(timesync.Status{LastError: "no answer"})
+	silent := clock(timesync.Status{})
 	full := events.Event{Type: RecordingStorageFull, Data: map[string]string{"reason": "quota"}}
 	for _, ev := range []events.Event{right, silent, wrong, silent, wrong, right, full, full, {Type: RecordingStorageFixed}} {
 		w.Observe(ctx, ev)

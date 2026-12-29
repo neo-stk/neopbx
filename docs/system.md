@@ -51,8 +51,11 @@ The recording part stops new recordings when its disk has less free space than i
 Call records, certificates, sign-in codes and signed requests between servers need the right time.
 The server asks the servers of `NEOPBX_NTP_SERVERS` every hour, and every five minutes while the
 clock is wrong: further off than `NEOPBX_NTP_MAX_SKEW_MS` (2000). Each question carries a number by
-chance that the answer has to send back. `NEOPBX_TIMESYNC=off` ends the
-check. The result is
+chance that the answer has to send back. All servers are asked at the same time, and the answer nearest
+to the server's own clock counts: a time server that is wrong itself raises no alarm. When none
+answers, the operating system's word that it keeps its clock right counts as `ok`, with `os` as the
+time server and no offset. After a SIGHUP with other servers or another largest offset the clock is
+checked at once. `NEOPBX_TIMESYNC=off` ends the check. The result is
 
 - on Admin home while the clock is wrong, and under More system settings;
 - `GET /api/system/clock` (`neopbx server clock`): `ok`, `wrong`, `unknown` (no time server
