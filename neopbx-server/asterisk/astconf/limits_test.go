@@ -202,3 +202,30 @@ func TestTheAddressListGoesToTheModuleOnlyWhenItReadsIt(t *testing.T) {
 		t.Error("the server's own address is blocked")
 	}
 }
+
+// The list stays under its limit: where two codes behind an outside line would
+// take it above that, it has one there.
+func TestTheListHoldsOneCodeBehindALineWhereTwoWouldMakeItTooLong(t *testing.T) {
+	lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8"}, {Prefix: "7"}, {Prefix: "6"}, {Prefix: "0"}}
+	for _, tc := range []struct {
+		name      string
+		countries []string
+		lines     []numbering.OutsideLine
+		two       bool
+	}{
+		{"Germany with five lines", []string{"DE"}, lines, true},
+		{"every country with one line", numbering.Countries(), lines[:1], true},
+		{"every country with five lines", numbering.Countries(), lines, false},
+	} {
+		numbers, _ := emergencyDialled(Emergency{Countries: tc.countries, OutsideLines: tc.lines})
+		if len(numbers) > maxDialled {
+			t.Errorf("%s: %d numbers", tc.name, len(numbers))
+		}
+		if !slices.Contains(numbers, "9112") || !slices.Contains(numbers, "9#31#112") {
+			t.Errorf("%s: 112 behind the line or a code behind it is missing", tc.name)
+		}
+		if got := slices.Contains(numbers, "9#31#*31#112"); got != tc.two {
+			t.Errorf("%s: two codes behind the line %v, want %v", tc.name, got, tc.two)
+		}
+	}
+}
