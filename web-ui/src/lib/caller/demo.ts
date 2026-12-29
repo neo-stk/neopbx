@@ -332,7 +332,7 @@ export function demoLine(extension: string, displayName: string): Demo {
 			s.emit('ended', { by: 'local', status: 0, cause: 'rejected' });
 		},
 		async play(scenario, phone) {
-			for (let i = 0; i < 100 && phone.snapshot().registration !== 'registered'; i++) await wait(20);
+			for (let i = 0; i < 500 && phone.snapshot().registration !== 'registered'; i++) await wait(20);
 			const u = line();
 			if (!scenario || scenario === 'idle') return;
 			const first = u.ring(DEMO_CALLER.number, DEMO_CALLER.name);

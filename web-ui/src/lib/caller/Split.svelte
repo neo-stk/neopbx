@@ -55,6 +55,7 @@
 		scrollbar-width: thin;
 	}
 	.list {
+		--np-state-inset: var(--np-space-3);
 		padding: var(--np-space-2) var(--np-space-4) var(--np-space-5);
 	}
 	.list[hidden] {

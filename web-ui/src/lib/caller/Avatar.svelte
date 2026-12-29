@@ -1,5 +1,5 @@
 <!--
-  Initials in a hairline circle: 36 px in rows, 32 small, 48 medium,
+  Initials (a figure for a bare number) in a hairline circle: 36 px in rows, 32 small, 48 medium,
   72 large on call screens (with `ring`, a soft pulse while a call rings,
   stopped under reduced motion). Decorative: the name is written next to it.
   With `id` (an account) or `number` (an extension) the person's profile
@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { pictureUrl, refreshAvatarDirectory } from '#lib/state/avatars.svelte.ts';
 	import AvatarPicture from '#lib/people/AvatarPicture.svelte';
+	import Glyph from './Glyph.svelte';
 	import { initials } from './people.ts';
 
 	interface Props {
@@ -23,6 +24,7 @@
 
 	let { name, size = 'row', ring = false, id, number, pictureOnly = false }: Props = $props();
 
+	const letters = $derived(initials(name));
 	const asks = $derived(!!id || !!number);
 	$effect(() => {
 		if (asks) refreshAvatarDirectory();
@@ -33,7 +35,7 @@
 
 {#if !pictureOnly || src}
 	<span class={['np-avatar', size, ring && 'ring', pictureOnly && !covered && 'waiting']} aria-hidden="true"
-		>{#if !pictureOnly}{initials(name)}{/if}{#if src}<AvatarPicture
+		>{#if !pictureOnly}{#if letters}{letters}{:else}<Glyph name="person" />{/if}{/if}{#if src}<AvatarPicture
 				{src}
 				onshown={(v) => (covered = v)}
 			/>{/if}</span

@@ -83,6 +83,16 @@ async function answer(page: Page): Promise<string> {
 
 const camera = (page: Page) => page.getByRole('button', { name: 'Camera' });
 
+/** The running call large: the camera's key is there, not on the bar. */
+async function large(page: Page): Promise<void> {
+	await page
+		.locator('.np-callbar')
+		.getByRole('group', { name: 'Call controls' })
+		.getByRole('button', { name: 'Show the call large' })
+		.click();
+	await expect(page.locator('.np-call')).toBeVisible();
+}
+
 /**
  * The call screen with both pictures in light and dark, on a phone and a
  * desktop, once the far picture moves after each change of layout (with
@@ -114,6 +124,8 @@ test('two colleagues see each other, each camera only by its own click', async (
 	const danaId = await answer(dana);
 	await expectCallState(page, id, 'active');
 	await browserHearsOnly(page, id, BROWSER_TONE);
+	await large(page);
+	await large(dana);
 
 	// The server marks the call: both get the camera toggle, nobody's camera is on
 	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
@@ -173,6 +185,7 @@ test('with its camera on, a call to a desk phone stays audio both ways and offer
 	await phoneDo(page, 'turnOnCamera', id);
 	await browserHearsOnly(page, id, benTone);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await large(page);
 	// No toggle and no pictures: the server does not mark the call
 	await expect(camera(page)).toHaveCount(0);
 	await expect(page.locator('video')).toHaveCount(0);
@@ -203,6 +216,8 @@ test('a call with a colleague whose department has video calls off stays audio',
 		}
 	}, erikId);
 	expect(erikCamera).toBe('camera_unavailable');
+	await large(page);
+	await large(erik);
 	await page.waitForTimeout(3000);
 	await expect(camera(page)).toHaveCount(0);
 	await expect(camera(erik)).toHaveCount(0);
@@ -278,6 +293,7 @@ test('a video call goes on once the camera is off, and ends when the browser is 
 	const id = await dial(page, '204');
 	const danaId = await answer(dana);
 	await expectCallState(page, id, 'active');
+	await large(page);
 	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
 	await camera(page).click();
 	await expect.poll(() => showsPictures(dana, 'video.far'), { timeout: 20_000 }).toBe(true);

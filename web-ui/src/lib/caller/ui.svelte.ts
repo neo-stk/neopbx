@@ -194,7 +194,8 @@ class CallerUi {
 			}
 			this.number = '';
 			this.dtmf = '';
-			this.large = viewport.layout === 'phone';
+			// Never closes it: a call without the microphone has opened large by now
+			if (viewport.layout === 'phone') this.large = true;
 			this.micPrompt = false;
 			return true;
 		} catch (err) {
@@ -247,7 +248,7 @@ class CallerUi {
 	async answer(call: CallSnapshot): Promise<void> {
 		try {
 			await caller.phone?.phone.answer(call.id);
-			this.large = viewport.layout === 'phone' && !this.quietRing;
+			if (viewport.layout === 'phone' && !this.quietRing) this.large = true;
 		} catch (err) {
 			this.say(this.errorText(err));
 		}

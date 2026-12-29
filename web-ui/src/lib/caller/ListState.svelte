@@ -27,7 +27,7 @@
 <style>
 	.np-list-state {
 		margin: 0;
-		padding: var(--np-space-5) var(--np-space-1);
+		padding: var(--np-space-4) var(--np-state-inset, var(--np-space-1));
 		color: var(--np-ink-2);
 	}
 	.error {

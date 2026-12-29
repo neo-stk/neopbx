@@ -508,8 +508,7 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 	try {
 		await openApp(page);
 		const operator = phone('operator');
-		const pad = page.getByRole('group', { name: 'Keys' });
-		for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.getByRole('combobox', { name: 'Name or number' }).fill('112');
 		await page.locator('.np-call-button').click();
 		const id = await newestCallId(page);
 		const incoming = await operator.waitCall();
@@ -527,9 +526,7 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 		await browserHearsOnly(page, back, serviceTone);
 
 		const refused = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout'));
-		await page.getByRole('button', { name: 'More' }).click();
-		await page.getByRole('menuitem', { name: 'Sign out' }).click();
-		await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+		await signOutFromMenu(page);
 		expect((await refused).status()).toBe(403);
 		// Longer than several checks of the socket
 		await page.waitForTimeout(3000);

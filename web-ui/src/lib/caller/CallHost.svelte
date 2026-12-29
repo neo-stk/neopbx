@@ -253,7 +253,10 @@
 	// answered from the row while the person typed
 	const inCall = $derived(!!current);
 	$effect(() => {
-		if (inCall) untrack(() => (ui.large = onPhone && !ui.quietRing));
+		if (inCall)
+			untrack(() => {
+				if (onPhone && !ui.quietRing) ui.large = true;
+			});
 	});
 	// What the bar has no room for opens the call large, once: an emergency
 	// service that can't hear the person, a door's camera, a picture from the far side
