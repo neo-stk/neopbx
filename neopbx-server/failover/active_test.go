@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 // one is a server of a pair, as an active one.
 type one struct {
 	*Active
+	mu  sync.Mutex
 	t   *testing.T
 	s   *server
 	now *time.Time
@@ -24,6 +26,9 @@ type one struct {
 	// lines and told are what it did, in order; again counts the sign-ins.
 	lines, told []string
 	again       int
+	// engine is whether its Asterisk is there, hold keeps LinesOut waiting.
+	engine bool
+	hold   chan struct{}
 }
 
 func (o *one) id() string { return backup.ServerID(o.s.cfg.DataDir) }
@@ -34,7 +39,13 @@ func (o *one) start() {
 		Targets: func(context.Context) ([]target.Settings, error) {
 			return []target.Settings{{Kind: target.KindFolder, Path: o.dir}}, nil
 		},
+		HasLines: func() bool { return o.engine },
 		LinesOut: func(_ context.Context, out bool) {
+			if o.hold != nil {
+				<-o.hold
+			}
+			o.mu.Lock()
+			defer o.mu.Unlock()
 			o.lines = append(o.lines, map[bool]string{true: "out", false: "in"}[out])
 		},
 		SignInAgain: func(context.Context) { o.again++ },
@@ -51,7 +62,8 @@ func two(t *testing.T) (a, b *one, pass func(d time.Duration, up ...*one)) {
 	t.Helper()
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
-	a, b = &one{t: t, s: newServer(t, "a"), now: &now, dir: dir}, &one{t: t, s: newServer(t, "b"), now: &now, dir: dir}
+	a = &one{t: t, s: newServer(t, "a"), now: &now, dir: dir, engine: true}
+	b = &one{t: t, s: newServer(t, "b"), now: &now, dir: dir, engine: true}
 	secret, err := os.ReadFile(filepath.Join(a.s.cfg.DataDir, "secret"))
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +98,17 @@ func put(t *testing.T, o *one, n note) {
 
 func (o *one) is(what, other string, out bool, lines, told, again int) {
 	o.t.Helper()
+	// A server that had stepped back signs its lines out beside its start
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		o.mu.Lock()
+		n := len(o.lines)
+		o.mu.Unlock()
+		if n >= lines {
+			break
+		}
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if o.other() != other || o.LinesAreOut() != out || len(o.lines) != lines || len(o.told) != told || o.again != again {
 		o.t.Errorf("%s: %q, out %v, lines %v, told %v, signed in again %d times; want %q, %v, %d, %d, %d",
 			what, o.other(), o.LinesAreOut(), o.lines, o.told, o.again, other, out, lines, told, again)
@@ -262,6 +285,13 @@ func TestBothClaimWithTheSameCount(t *testing.T) {
 func TestWhetherAServerWasAway(t *testing.T) {
 	at := func(m int) time.Time { return time.Date(2026, 12, 30, 9, m, 0, 0, time.UTC) }
 	st := activeState{Runs: []run{{at(0), at(10)}, {at(20), at(30)}, {at(40), at(50)}}}
+	// The last minute of a run counts as away, the one before does not
+	edge := activeState{Runs: []run{{at(0), at(10)}, {at(20), at(30)}}}
+	for before, want := range map[time.Duration]bool{61 * time.Second: false, 59 * time.Second: true} {
+		if got := edge.wasAway(at(10).Add(-before), at(20)); got != want {
+			t.Errorf("%s before the last word of a run: away %v", before, got)
+		}
+	}
 	var away []int
 	for m := -5; m < 60; m += 5 {
 		if st.wasAway(at(m), at(40)) {

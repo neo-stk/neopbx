@@ -54,13 +54,18 @@ func newStandbyPair(cfg *config.Config, db *store.DB, sealer *auth.Sealer) *stan
 				l.Changed()
 			}
 		},
+		HasLines: func() bool { l := p.link.Load(); return l != nil && l.Connected() },
 		SignInAgain: func(context.Context) {
 			if l := p.link.Load(); l != nil {
 				l.SignInAgain()
 			}
 		},
 		Tell: func(ctx context.Context, state string) {
-			if err := eventlog.Write(ctx, db, eventlog.CodeFailoverOtherActive, map[string]string{"state": state}, time.Now()); err != nil {
+			code, details := eventlog.CodeFailoverOtherActive, map[string]string{"state": state}
+			if state == failover.OtherNoLines {
+				code, details = eventlog.CodeFailoverNoLines, nil
+			}
+			if err := eventlog.Write(ctx, db, code, details, time.Now()); err != nil {
 				log.Printf("WARN: event of the other active server: %v", err)
 			}
 			if err := auditlog.Write(ctx, db, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "standby.other_active", TargetType: "server",

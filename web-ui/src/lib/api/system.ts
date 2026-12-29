@@ -437,7 +437,7 @@ export const Standby = v.object({
 	state: StandbyState,
 	other_active: v.nullable(
 		v.object({
-			state: v.picklist(['stepped_back', 'both_active']),
+			state: v.picklist(['stepped_back', 'both_active', 'no_lines']),
 			since: v.string(),
 			active_url: v.string(),
 			target_id: v.string()

@@ -4,6 +4,7 @@
  * set of live events that trigger a refresh.
  */
 
+import { OTHER_ACTIVE_KEY } from '#lib/system/system.ts';
 import { CALL_RECORD_ERROR_KEY } from '#lib/logs/call-records.ts';
 import type {
 	ConsoleHome,
@@ -167,7 +168,8 @@ const WITNESS_KEYS = {
 	suggest: ['home.att_witness_suggest_title', 'home.att_witness_suggest'],
 	not_working: ['home.att_witness_not_working_title', 'home.att_witness_not_working'],
 	alive: ['home.att_witness_alive_title', 'home.att_witness_alive'],
-	away: ['home.att_witness_away_title', 'home.att_witness_away']
+	away: ['home.att_witness_away_title', 'home.att_witness_away'],
+	no_lines: ['system.standby.other_none_title', 'home.att_witness_no_lines']
 } as const;
 
 /** Plain title, detail sentence and action label for an attention item */
@@ -515,12 +517,11 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_standby_sync_action')
 			};
 		case 'standby_other_active': {
-			const back = d.state === 'stepped_back';
+			const [title, detail] =
+				OTHER_ACTIVE_KEY[(d.state ?? '') as keyof typeof OTHER_ACTIVE_KEY] ?? OTHER_ACTIVE_KEY.both_active;
 			return {
-				title: t(back ? 'system.standby.other_back_title' : 'system.standby.other_both_title'),
-				detail: t(back ? 'system.standby.other_back' : 'system.standby.other_both', {
-					date: formatDateTime(d.since ?? '')
-				}),
+				title: t(title),
+				detail: t(detail, { date: formatDateTime(d.since ?? '') }),
 				actionLabel: t('home.att_standby_sync_action')
 			};
 		}

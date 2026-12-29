@@ -279,6 +279,13 @@ export function unknownVariables(text: string, allowed: readonly string[]): stri
 	return out;
 }
 
+/** What the settings and Admin home say of another active server, by its state */
+export const OTHER_ACTIVE_KEY = {
+	stepped_back: ['system.standby.other_back_title', 'system.standby.other_back'],
+	both_active: ['system.standby.other_both_title', 'system.standby.other_both'],
+	no_lines: ['system.standby.other_none_title', 'system.standby.other_none']
+} as const;
+
 export const ACTIVE_TONE: Readonly<Record<'up' | 'down' | 'unknown', Tone>> = {
 	up: 'good',
 	down: 'danger',

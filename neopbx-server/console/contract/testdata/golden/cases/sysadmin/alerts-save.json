@@ -128,7 +128,8 @@
          "failover.active_down",
          "failover.took_over",
          "failover.takeover_failed",
-         "failover.other_active"
+         "failover.other_active",
+         "failover.no_lines"
         ],
         "key": "failover",
         "on": false

@@ -55,9 +55,14 @@ type note struct {
 	// and its answer.
 	Count int64 `json:"count"`
 	// At is when the server of a claim took over, in milliseconds, and Said
-	// whether a person said so (claim).
-	At        int64  `json:"at,omitempty"`
-	Said      bool   `json:"said,omitempty"`
+	// whether a person said so (claim). In an answer At is when it was renewed.
+	At   int64 `json:"at,omitempty"`
+	Said bool  `json:"said,omitempty"`
+	// Quiet is set by a standby that does not go by signs of life: the active
+	// server learns only that there is one. NoLines is set in a sign of life by
+	// a server whose lines are not signed in.
+	Quiet     bool   `json:"quiet,omitempty"`
+	NoLines   bool   `json:"no_lines,omitempty"`
 	Signature string `json:"signature"`
 }
 
@@ -69,8 +74,14 @@ func (n note) name() string { return n.From + "." + n.Kind }
 func (n note) sign(key []byte) string {
 	mac := hmac.New(sha256.New, key)
 	fmt.Fprintf(mac, "neopbx note\n%d\n%q\n%q\n%q\n%d\n", n.Version, n.Kind, n.From, n.To, n.Count)
-	if n.Kind == noteClaim {
+	if n.Kind == noteClaim || n.Kind == noteBack {
 		fmt.Fprintf(mac, "at %d\nsaid %t\n", n.At, n.Said)
+	}
+	if n.Quiet {
+		fmt.Fprint(mac, "quiet\n")
+	}
+	if n.NoLines {
+		fmt.Fprint(mac, "no lines\n")
 	}
 	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -396,11 +396,12 @@ const (
 	// AttentionStandbyWitness: the witness of this standby server's automatic
 	// takeover (failover.WitnessHint). Details reason: "suggest" (it is off
 	// from before there was one), "not_working", or, while it keeps a takeover
-	// back, "alive" or "away"; and error.
+	// back, "alive" or "away", or "no_lines" (the active server has none); and
+	// error.
 	AttentionStandbyWitness = "standby_witness"
 	// AttentionOtherActive: another server took over from this one
-	// (failover.Active). Details state, "stepped_back" or "both_active", and
-	// since.
+	// (failover.Active). Details state, "stepped_back", "both_active" or
+	// "no_lines" (nobody says that it has the lines), and since.
 	AttentionOtherActive = "standby_other_active"
 	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
 	// check, so every file is refused (chat.ReadScanFailure). Details since,
@@ -1310,7 +1311,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		if reason != "" {
 			item := AttentionItem{Kind: AttentionStandbyWitness, Severity: SeverityWarning, Count: 1,
 				Href: "/admin/settings/backup#system-standby", Details: map[string]string{"reason": reason}}
-			if reason == failover.HintAlive || reason == failover.HintAway {
+			if reason == failover.HintAlive || reason == failover.HintAway || reason == failover.HintNoLines {
 				item.Severity = SeverityCritical
 			}
 			if why != "" {

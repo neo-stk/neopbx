@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -27,6 +28,12 @@ import (
 //
 // The lines still carry what goes out, emergency calls among it, and Asterisk's
 // failsafe works as before: only the sign-ins are gone.
+//
+// The worst that can come of it is a pair where neither has the lines. So a sign
+// of life says whether its server has them, the one that stepped back asks for
+// the other's, and when none says so for a while, it raises the alarm
+// (OtherNoLines). Nothing signs in by itself then: a person says which one goes
+// on.
 
 const (
 	// noteClaim is a claim, <server id>.active, and noteBack the answer of the
@@ -46,6 +53,13 @@ const (
 	startWait = 10 * time.Second
 	// twice is the time between the two reads before the lines are signed out.
 	twice = 4 * time.Second
+	// nobodyAfter is how long the other server may not say that it has the
+	// lines, while the target reads, before this one that stepped back raises the
+	// alarm; blindAfter the same while it does not read. nobodyAgain is when it
+	// says so again.
+	nobodyAfter = 10 * time.Minute
+	blindAfter  = time.Hour
+	nobodyAgain = droppedAgain
 )
 
 // claim says that From is the active server in the place of To.
@@ -99,6 +113,13 @@ type activeState struct {
 	// Out this one stepped back; without, both are active.
 	By  *claim `json:"by,omitempty"`
 	Out bool   `json:"out,omitempty"`
+	// Held is when the other server last said that it has the lines, by this
+	// one's clock, and HeldCount the count of that sign. NoLines says that it has
+	// not for too long, and Told when the event log last said so.
+	Held      time.Time `json:"held,omitzero"`
+	HeldCount int64     `json:"held_count,omitempty"`
+	NoLines   bool      `json:"no_lines,omitempty"`
+	Told      time.Time `json:"told,omitzero"`
 }
 
 // ActiveOptions are what an Active needs.
@@ -112,7 +133,10 @@ type ActiveOptions struct {
 	LinesOut func(ctx context.Context, out bool)
 	// SignInAgain sends the sign-in of every line once.
 	SignInAgain func(ctx context.Context)
-	// Tell reports a change: OtherSteppedBack or OtherBothActive.
+	// HasLines reports whether the lines can be signed in: the link to Asterisk
+	// is up. A server that never had them claims nothing.
+	HasLines func() bool
+	// Tell reports OtherSteppedBack, OtherBothActive or OtherNoLines.
 	Tell func(ctx context.Context, state string)
 	Now  func() time.Time
 	// Twice replaces twice in tests.
@@ -124,9 +148,13 @@ const (
 	// OtherSteppedBack: another one took over while this one was away, and this
 	// one's lines are signed out.
 	OtherSteppedBack = "stepped_back"
-	// OtherBothActive: another one says it took over while this one ran, so
-	// both are active until a person says which one goes on.
+	// OtherBothActive: another one says it took over, and this one ran then or
+	// does not know whether it did. Both are active until a person says which one
+	// goes on.
 	OtherBothActive = "both_active"
+	// OtherNoLines: this one stepped back, and the other one does not say any
+	// more that it has the lines. Nobody may have them.
+	OtherNoLines = "no_lines"
 )
 
 // ErrNoOther: no other server claims to be the active one.
@@ -136,13 +164,20 @@ var ErrNoOther = errors.New("failover: no other server says that it took over")
 type place struct {
 	settings target.Settings
 	lookedAt time.Time
-	wanted   bool
+	// paired says that this server has a standby or another one that stepped
+	// back for it, wanted that one of them goes by its signs of life.
+	paired, wanted bool
+	// saidNoLines says that the last sign there is one without lines, which
+	// has to be taken back.
+	saidNoLines bool
 	// sign is the count of the last sign of life there, claimed and answered
 	// the counts of the claim and of the answer left there since the start.
 	sign, claimed, answered int64
+	answeredAt              time.Time
 	failed                  bool
 	// What the last look found: claims and answers of this pair.
 	claims, backs []note
+	own, alive    *note
 	read          bool
 }
 
@@ -166,6 +201,9 @@ func NewActive(o ActiveOptions) *Active {
 	}
 	if o.Twice == 0 {
 		o.Twice = twice
+	}
+	if o.HasLines == nil {
+		o.HasLines = func() bool { return true }
 	}
 	a := &Active{o: o, started: o.Now().UTC(), places: map[string]*place{}, soon: make(chan struct{}, 1)}
 	raw, err := os.ReadFile(a.path())
@@ -191,18 +229,37 @@ func (a *Active) addRun() {
 }
 
 // change changes the state and keeps it on disk. The change holds when the disk
-// takes nothing: it is asked for again at the next start then.
+// takes nothing: a server that comes back after a takeover signs its lines out
+// all the same, and reads the note again at the next start.
 func (a *Active) change(f func(*activeState)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f(&a.st)
-	raw, err := json.Marshal(a.st)
-	if err == nil {
-		err = replaceFile(a.path(), raw)
-	}
-	if err != nil {
+	if err := a.write(a.st); err != nil {
 		logging.Logf("failover", "WARN: keep what this server knows of its standby: %v", err)
 	}
+}
+
+// changeKept changes the state only once the disk has it.
+func (a *Active) changeKept(f func(*activeState)) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	next := a.st
+	next.Runs = slices.Clone(next.Runs)
+	f(&next)
+	if err := a.write(next); err != nil {
+		return err
+	}
+	a.st = next
+	return nil
+}
+
+func (a *Active) write(st activeState) error {
+	raw, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	return replaceFile(a.path(), raw)
 }
 
 func replaceFile(path string, data []byte) error {
@@ -235,6 +292,8 @@ func (a *Active) Other() (state string, since time.Time) {
 	switch {
 	case st.By == nil:
 		return "", since
+	case st.Out && st.NoLines:
+		return OtherNoLines, st.Held
 	case st.Out:
 		return OtherSteppedBack, st.By.At
 	}
@@ -278,19 +337,25 @@ func (a *Active) GoOn(ctx context.Context) error {
 	if a == nil {
 		return ErrNoOther
 	}
-	out, found := false, false
-	a.change(func(st *activeState) {
-		if st.By == nil {
+	out, found := false, a.state().By != nil
+	if !found {
+		return ErrNoOther
+	}
+	// Refused when the disk takes nothing: after the next start this server would
+	// step back again, for the old claim, while the other one has for the new
+	if err := a.changeKept(func(st *activeState) {
+		if found = st.By != nil; !found {
 			return
 		}
 		count := st.By.Count
 		if st.Own != nil {
 			count = max(count, st.Own.Count)
 		}
-		found, out = true, st.Out
-		st.Own = &claim{Count: count + 1, At: a.o.Now().UTC(), From: backup.ServerID(a.o.Config.DataDir), To: st.By.From, Said: true}
-		st.Numbered, st.Answered, st.By, st.Out = true, false, nil, false
-	})
+		out = st.Out
+		st.goOn(claim{Count: count + 1, At: a.o.Now().UTC(), From: backup.ServerID(a.o.Config.DataDir), To: st.By.From, Said: true})
+	}); err != nil {
+		return fmt.Errorf("keep that this server goes on: %w", err)
+	}
 	if !found {
 		return ErrNoOther
 	}
@@ -304,16 +369,26 @@ func (a *Active) GoOn(ctx context.Context) error {
 	return nil
 }
 
+// goOn makes own the word that counts.
+func (st *activeState) goOn(own claim) {
+	st.Own, st.Numbered, st.Answered = &own, true, false
+	st.By, st.Out, st.NoLines, st.Held, st.HeldCount, st.Told = nil, false, false, time.Time{}, 0, time.Time{}
+}
+
 // Start is the first look, before the link to Asterisk begins. It waits for the
-// target only on a server that had a standby, and not for long.
+// target only on a server that had a standby, and not for long. One that has
+// stepped back signs its lines out beside the start: its configuration has no
+// sign-ins since then, so this only makes sure.
 func (a *Active) Start(ctx context.Context) {
-	st := a.state()
-	if st.Out {
-		a.o.LinesOut(ctx, true)
-	}
-	if !st.paired() {
+	if !a.state().paired() {
 		return
 	}
+	was := a.LinesAreOut()
+	defer func() {
+		if was && a.LinesAreOut() {
+			go a.o.LinesOut(ctx, true)
+		}
+	}()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -408,17 +483,18 @@ func (a *Active) lookDue(p *place) bool {
 }
 
 func (a *Active) look(ctx context.Context, p *place, t target.Files, key []byte, me string) error {
-	now := a.o.Now()
+	now, st := a.o.Now(), a.state()
 	// Also after a look that fails: the next one is due as late
-	p.lookedAt, p.read, p.claims, p.backs = now, false, nil, nil
+	p.lookedAt, p.read, p.claims, p.backs, p.own, p.alive = now, false, nil, nil, nil, nil
 	list, err := t.List(ctx)
 	if err != nil {
 		return err
 	}
-	wanted := false
+	paired, wanted := false, false
+	fresh := func(ms int64) bool { return now.Sub(time.UnixMilli(ms)).Abs() < asksFor }
 	for _, o := range list {
 		from, kind, _ := cutNote(o.Name)
-		if from == me || kind == noteAlive {
+		if from == me && kind != noteClaim && kind != noteAlive || from != me && kind == noteAlive && (st.By == nil || from != st.By.From) {
 			continue
 		}
 		n, err := readNote(ctx, t, key, kind, from)
@@ -430,25 +506,41 @@ func (a *Active) look(ctx context.Context, p *place, t target.Files, key []byte,
 		}
 		switch kind {
 		case noteStandby:
-			wanted = wanted || n.To == me && now.Sub(time.UnixMilli(n.Count)).Abs() < asksFor
+			if n.To == me && fresh(n.Count) {
+				paired, wanted = true, wanted || !n.Quiet
+			}
 		case noteClaim:
-			p.claims = append(p.claims, n)
+			if from == me {
+				p.own = &n
+			} else {
+				p.claims = append(p.claims, n)
+			}
 		case noteBack:
 			p.backs = append(p.backs, n)
+			if n.To == me && fresh(n.At) {
+				paired, wanted = true, true
+			}
+		case noteAlive:
+			if from == me {
+				p.saidNoLines = n.NoLines
+			} else {
+				p.alive = &n
+			}
 		}
 	}
-	p.wanted, p.read = wanted, true
+	p.paired, p.wanted, p.read = paired, wanted, true
 	return nil
 }
 
-// keepRun notes that this server runs, for a server with a standby.
+// keepRun notes that this server runs, for a server with a standby, whether
+// that one goes by signs of life or not: it can take over by hand too.
 func (a *Active) keepRun() {
-	wanted := false
+	paired := false
 	for _, p := range a.places {
-		wanted = wanted || p.wanted
+		paired = paired || p.paired
 	}
 	st := a.state()
-	if !wanted && len(st.Runs) == 0 {
+	if !paired && len(st.Runs) == 0 {
 		return
 	}
 	a.change(func(st *activeState) {
@@ -471,7 +563,11 @@ func (st activeState) wasAway(at, started time.Time) bool {
 		return false
 	}
 	for _, r := range st.Runs[:len(st.Runs)-1] {
-		// The end of a run is written once a minute
+		// The end of a run is written once a minute, so the server may have
+		// stopped up to a minute after it, or before: its last minute counts as
+		// away. A standby takes over because it got no answer, so in that minute it
+		// is more likely right than wrong, and a server that kept its lines then
+		// would share them with the new one after every takeover that was quick
 		if !at.Before(r.From) && at.Before(r.To.Add(-signEvery)) {
 			return false
 		}
@@ -483,7 +579,7 @@ func (st activeState) wasAway(at, started time.Time) bool {
 func (a *Active) heed(ctx context.Context, key []byte) {
 	st := a.state()
 	me := backup.ServerID(a.o.Config.DataDir)
-	var by *claim
+	var by, own *claim
 	var at *place
 	highest, read := int64(0), false
 	answered := false
@@ -495,14 +591,43 @@ func (a *Active) heed(ctx context.Context, key []byte) {
 				by, at = &c, p
 			}
 		}
+		if p.own != nil {
+			highest = max(highest, p.own.Count)
+			if c := claimOf(*p.own); own == nil || c.beats(own) {
+				own = &c
+			}
+		}
 		for _, n := range p.backs {
 			answered = answered || st.Own != nil && st.Numbered && n.To == me && n.From == st.Own.To && n.Count == st.Own.Count
+			if st.By != nil && n.To == me && n.From == st.By.From && n.Count > st.By.Count {
+				// The other one stepped back for a later word of this one, which
+				// this one forgot
+				if c := (claim{Count: n.Count, At: st.By.At, From: me, To: n.From, Said: true}); own == nil || c.Count > own.Count {
+					own = &c
+				}
+			}
 		}
 	}
+	if read && own != nil && own.beats(st.By) && (st.By != nil || st.Own == nil) && (by == nil || own.beats(by)) && !(st.Own != nil && !own.beats(st.Own)) {
+		// Its own word is the newest of the pair, and its data folder does not
+		// know it: put back from a copy, or a disk that took nothing
+		out := st.Out
+		a.change(func(st *activeState) { st.goOn(*own) })
+		logging.Logf("failover", "This server's own note on the target is the newest: it goes on as the active server")
+		if out {
+			a.o.LinesOut(ctx, false)
+		}
+		return
+	}
+	a.watch(ctx, read)
 	if !read {
 		return
 	}
 	if st.Own != nil && !st.Numbered {
+		if !a.o.HasLines() {
+			// One that has no phone engine takes nobody's lines
+			return
+		}
 		// This server took over after every claim that is there
 		a.change(func(st *activeState) { st.Own.Count, st.Numbered = max(st.Own.Count, highest+1), true })
 		return
@@ -519,15 +644,55 @@ func (a *Active) heed(ctx context.Context, key []byte) {
 		return
 	}
 	out := by.Said || st.wasAway(by.At, a.started)
-	a.change(func(st *activeState) { st.By, st.Out = by, out })
+	a.change(func(st *activeState) {
+		st.By, st.Out, st.Held, st.HeldCount, st.NoLines, st.Told = by, out, a.o.Now(), 0, false, time.Time{}
+	})
 	if !out {
-		logging.Logf("failover", "ERROR: another server says that it took over from this one at %s, while this one ran. Both are active: say in Settings, Backup and updates, which one goes on", by.At.Format(time.RFC3339))
+		logging.Logf("failover", "ERROR: another server says that it took over from this one at %s, and this one ran then or does not know. Both are active: say in Settings, Backup and updates, which one goes on", by.At.Format(time.RFC3339))
 		a.o.Tell(ctx, OtherBothActive)
 		return
 	}
 	logging.Logf("failover", "Another server took over from this one at %s. This server signs its lines out", by.At.Format(time.RFC3339))
 	a.o.LinesOut(ctx, true)
 	a.o.Tell(ctx, OtherSteppedBack)
+}
+
+// watch looks whether the server this one stepped back for still says that it
+// has the lines, and raises the alarm when it does not. It may have died since,
+// have stepped back itself, or have become a standby.
+func (a *Active) watch(ctx context.Context, read bool) {
+	st, now := a.state(), a.o.Now()
+	if !st.Out || st.By == nil {
+		return
+	}
+	held, count := st.Held, st.HeldCount
+	for _, p := range a.places {
+		// The count goes up with each sign: an old one says nothing
+		if n := p.alive; p.read && n != nil && n.From == st.By.From && !n.NoLines && n.Count > count {
+			held, count = now, n.Count
+		}
+	}
+	limit := nobodyAfter
+	if !read {
+		limit = blindAfter
+	}
+	nobody := now.Sub(held) >= limit || st.NoLines && !held.After(st.Held)
+	tell := nobody && now.Sub(st.Told) >= nobodyAgain
+	if held.Equal(st.Held) && nobody == st.NoLines && !tell {
+		return
+	}
+	a.change(func(st *activeState) {
+		st.Held, st.HeldCount, st.NoLines = held, count, nobody
+		if tell {
+			st.Told = now
+		} else if !nobody {
+			st.Told = time.Time{}
+		}
+	})
+	if tell {
+		logging.Logf("failover", "ERROR: this server stepped back, and the other one has left no sign since %s that it has the lines. Incoming calls may reach nobody: look at the other server, or go on with this one in Settings, Backup and updates", held.UTC().Format(time.RFC3339))
+		a.o.Tell(ctx, OtherNoLines)
+	}
 }
 
 // still reads a claim again a few seconds later.
@@ -548,14 +713,32 @@ func (a *Active) still(ctx context.Context, p *place, key []byte, c claim) bool 
 	return err == nil && claimOf(n) == c
 }
 
+// signDue reports whether a sign of life is due at a place, and whether it says
+// that this server does not have the lines. A standby that does not go by the
+// signs gets only that: it says so too.
+func (a *Active) signDue(p *place) (due, noLines bool) {
+	noLines = a.state().Out || !a.o.HasLines() && a.o.Now().Sub(a.started) >= noLinesAfter
+	return p.wanted || p.paired && (noLines || p.saidNoLines), noLines
+}
+
+// noLinesAfter is how long a start may take until the lines are signed in.
+const noLinesAfter = 3 * time.Minute
+
 func (a *Active) leaveDue(p *place) bool {
 	st := a.state()
-	return p.wanted && !st.Out || st.Own != nil && st.Numbered && p.claimed != st.Own.Count || st.Out && p.answered != st.By.Count
+	due, _ := a.signDue(p)
+	return due || st.Own != nil && st.Numbered && p.claimed != st.Own.Count || a.backDue(p, st)
+}
+
+// backDue reports whether the answer to the other one's claim is due: new, or
+// an hour old, as it asks for signs of life too.
+func (a *Active) backDue(p *place, st activeState) bool {
+	return st.Out && (p.answered != st.By.Count || a.o.Now().Sub(p.answeredAt) >= askEvery)
 }
 
 func (a *Active) leave(ctx context.Context, p *place, t target.Files, key []byte, me string) error {
 	st := a.state()
-	if p.wanted && !st.Out {
+	if due, noLines := a.signDue(p); due {
 		if p.sign == 0 {
 			// Goes on from its own last one, should the clock have been set back
 			if last, err := readNote(ctx, t, key, noteAlive, me); err == nil {
@@ -563,9 +746,10 @@ func (a *Active) leave(ctx context.Context, p *place, t target.Files, key []byte
 			}
 		}
 		p.sign = max(a.o.Now().UnixMilli(), p.sign+1)
-		if err := leaveNote(ctx, t, key, note{Kind: noteAlive, From: me, Count: p.sign}); err != nil {
+		if err := leaveNote(ctx, t, key, note{Kind: noteAlive, From: me, Count: p.sign, NoLines: noLines}); err != nil {
 			return fmt.Errorf("leave a sign of life: %w", err)
 		}
+		p.saidNoLines = noLines
 	}
 	if st.Own != nil && st.Numbered && p.claimed != st.Own.Count {
 		if err := leaveNote(ctx, t, key, st.Own.note()); err != nil {
@@ -573,11 +757,12 @@ func (a *Active) leave(ctx context.Context, p *place, t target.Files, key []byte
 		}
 		p.claimed = st.Own.Count
 	}
-	if st.Out && p.answered != st.By.Count {
-		if err := leaveNote(ctx, t, key, note{Kind: noteBack, From: me, To: st.By.From, Count: st.By.Count}); err != nil {
+	if a.backDue(p, st) {
+		now := a.o.Now()
+		if err := leaveNote(ctx, t, key, note{Kind: noteBack, From: me, To: st.By.From, Count: st.By.Count, At: now.UnixMilli()}); err != nil {
 			return fmt.Errorf("say that this server stepped back: %w", err)
 		}
-		p.answered = st.By.Count
+		p.answered, p.answeredAt = st.By.Count, now
 	}
 	return nil
 }

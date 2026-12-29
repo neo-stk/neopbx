@@ -55,7 +55,7 @@ var Topics = []Topic{
 	{Key: "backup_failed", Codes: []string{eventlog.CodeBackupFailed}},
 	{Key: "attack", Codes: []string{eventlog.CodeAddressBlocked}},
 	{Key: "updates", Codes: []string{eventlog.CodeUpdateAvailable, eventlog.CodeUpdateRolledBack, eventlog.CodeUpdateFailed}, On: true},
-	{Key: "failover", Codes: []string{eventlog.CodeFailoverSyncFailed, eventlog.CodeFailoverActiveDown, eventlog.CodeFailoverTookOver, eventlog.CodeFailoverTakeoverFailed, eventlog.CodeFailoverOtherActive}, On: true},
+	{Key: "failover", Codes: []string{eventlog.CodeFailoverSyncFailed, eventlog.CodeFailoverActiveDown, eventlog.CodeFailoverTookOver, eventlog.CodeFailoverTakeoverFailed, eventlog.CodeFailoverOtherActive, eventlog.CodeFailoverNoLines}, On: true},
 	{Key: "accounts", Codes: []string{eventlog.CodeDirectoryDisabled, eventlog.CodeDirectoryCheckHeld, eventlog.CodeDirectoryUnchecked, eventlog.CodeDirectorySyncHeld,
 		eventlog.CodeLinkedPhonesKept}, On: true},
 }

@@ -430,3 +430,32 @@ func TestNotesOverEachKindOfTarget(t *testing.T) {
 		})
 	}
 }
+
+// A standby that takes over by hand only leaves its note too, without asking
+// for signs of life, and says when the active server has no lines.
+func TestAStandbyByHandAsksQuietlyAndHearsOfMissingLines(t *testing.T) {
+	p := newPair(t, func(s *Settings) { s.AutoTakeOver = false })
+	p.run(30*time.Minute, true)
+	raw, err := os.ReadFile(filepath.Join(p.shared, notesDir, backup.ServerID(p.b.cfg.DataDir)+".standby"))
+	if err != nil || !strings.Contains(string(raw), `"quiet":true`) {
+		t.Fatalf("%s, %v", raw, err)
+	}
+	if st := p.active.state(); len(st.Runs) != 1 {
+		t.Errorf("the active server does not keep its times: %+v", st)
+	}
+	hint := func() string { reason, _, _ := WitnessHint(t.Context(), p.b.db, p.now); return reason }
+	if got := hint(); got != "" {
+		t.Errorf("Admin home says %q", got)
+	}
+	p.active.o.HasLines = func() bool { return false }
+	p.run(30*time.Minute, true)
+	if got := hint(); got != HintNoLines || !strings.HasSuffix(strings.Join(codes(t, p.b.db), ","), "failover.no_lines") {
+		t.Errorf("without lines Admin home says %q, events %v", got, codes(t, p.b.db))
+	}
+	// They are back: the next sign says so, also to a quiet standby
+	p.active.o.HasLines = func() bool { return true }
+	p.run(30*time.Minute, true)
+	if got := hint(); got != "" || len(codes(t, p.b.db)) != 1 {
+		t.Errorf("with lines again Admin home says %q, events %v", got, codes(t, p.b.db))
+	}
+}

@@ -119,6 +119,8 @@ const (
 	// CodeFailoverOtherActive: another server took over from this one. Details
 	// state: failover.OtherSteppedBack or OtherBothActive.
 	CodeFailoverOtherActive = "failover.other_active"
+	// CodeFailoverNoLines: no server of a pair says that it has the lines.
+	CodeFailoverNoLines = "failover.no_lines"
 	// The directory check disabled accounts whose entry is gone, enabled
 	// them again when it came back, or held back because the directory
 	// answered for too many entries at once that they are gone
@@ -183,6 +185,7 @@ var Codes = map[string][2]string{
 	CodeFailoverTookOver:       {LevelWarning, SourceFailover},
 	CodeFailoverTakeoverFailed: {LevelError, SourceFailover},
 	CodeFailoverOtherActive:    {LevelError, SourceFailover},
+	CodeFailoverNoLines:        {LevelError, SourceFailover},
 	CodeDirectoryDisabled:      {LevelWarning, SourceAccounts},
 	CodeDirectoryEnabled:       {LevelInfo, SourceAccounts},
 	CodeDirectoryCheckHeld:     {LevelWarning, SourceAccounts},

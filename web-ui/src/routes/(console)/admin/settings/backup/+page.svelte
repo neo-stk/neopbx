@@ -68,6 +68,7 @@
 		parseAddresses,
 		retentionSaid,
 		secondsOff,
+		OTHER_ACTIVE_KEY,
 		standbySummary
 	} from '#lib/system/system.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -1084,19 +1085,10 @@
 											<ReadOnlyHint writable={false} writes={['backup.restore']} />
 										{/if}
 										{#if standby?.other_active}
-											{@const back = standby.other_active.state === 'stepped_back'}
-											<p class="summary">
-												<Status
-													tone="danger"
-													label={t(
-														back ? 'system.standby.other_back_title' : 'system.standby.other_both_title'
-													)}
-												/>
-											</p>
+											{@const [title, detail] = OTHER_ACTIVE_KEY[standby.other_active.state]}
+											<p class="summary"><Status tone="danger" label={t(title)} /></p>
 											<p class="note">
-												{t(back ? 'system.standby.other_back' : 'system.standby.other_both', {
-													date: formatDateTime(standby.other_active.since)
-												})}
+												{t(detail, { date: formatDateTime(standby.other_active.since) })}
 											</p>
 											{#if canBackupRestore}
 												<div class="actions">

@@ -47,8 +47,9 @@ type Standby struct {
 // OtherActive is another server that says it is the active one in this one's
 // place.
 type OtherActive struct {
-	// State is "stepped_back", when this server signed its lines out, or
-	// "both_active".
+	// State is "stepped_back", when this server signed its lines out,
+	// "no_lines", when the other one does not say any more that it has them (Since
+	// is when it last did), or "both_active".
 	State string     `json:"state"`
 	Since httpx.Time `json:"since"`
 	// ActiveURL and TargetID are what this server would have as its standby: its
@@ -95,7 +96,7 @@ func (h *handlers) goOn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		routeutil.Internal(w, r, "standby", err)
+		h.standbyFail(w, r, err)
 		return
 	}
 	if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "standby.goes_on", TargetType: "server"}); err != nil {
