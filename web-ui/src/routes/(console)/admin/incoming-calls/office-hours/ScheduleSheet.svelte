@@ -11,6 +11,7 @@
 	import { createSchedule, updateSchedule, type Schedule, type ScheduleRange } from '#lib/api/schedules.ts';
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -32,9 +33,12 @@
 
 	const adding = untrack(() => schedule === null);
 
+	/** New office hours go where the person may add them */
+	const mine = $derived(startDepartments('officehours.edit', departments));
+	const start = $derived(adding ? mine.start : '');
 	const departmentOptions = $derived([
-		...(adding ? [{ value: '', label: t('officehours.department_default') }] : []),
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(adding && !start ? [{ value: '', label: t('officehours.department_default') }] : []),
+		...(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
 	]);
 	const zoneOptions = $derived(
 		timeZones({ none: t('officehours.zone_default'), current: schedule?.time_zone })
@@ -61,7 +65,7 @@
 			code: !v.code || /^[0-9]{1,4}$/.test(v.code) ? undefined : t('api_errors.schedule_code_invalid')
 		}),
 		submit: async (v) => {
-			const body = { ...v, name: v.name.trim(), department_id: v.department_id || undefined };
+			const body = { ...v, name: v.name.trim(), department_id: v.department_id || start || undefined };
 			const saved = schedule
 				? await updateSchedule(schedule.id, body)
 				: await createSchedule({ ...body, hours: WEEK });
@@ -94,7 +98,7 @@
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => form.values.department_id || start, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

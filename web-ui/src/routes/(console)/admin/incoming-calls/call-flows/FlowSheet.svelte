@@ -26,6 +26,7 @@
 	import { parseImport } from '#lib/callflows/model.ts';
 	import { missing, withoutAttachments } from '#lib/callflows/restricted.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -64,9 +65,11 @@
 		{ value: 'import', title: t('callflows.start_import'), description: t('callflows.start_import_about') }
 	]);
 
+	/** A new one goes where the person may add one */
+	const mine = $derived(startDepartments('callflow.edit', departments));
 	const departmentOptions = $derived([
-		{ value: '', label: t('callflows.department_default') },
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(mine.start ? [] : [{ value: '', label: t('callflows.department_default') }]),
+		...mine.list.map((d) => ({ value: d.id, label: d.name }))
 	]);
 
 	let files = $state<FileList | null>(null);
@@ -106,6 +109,7 @@
 			name: v.name.trim() ? undefined : t('callflows.name_required')
 		}),
 		submit: async (v) => {
+			const departmentId = v.department_id || mine.start;
 			let document: FlowDocument | undefined;
 			if (v.start === 'import') {
 				if (!imported) return;
@@ -113,15 +117,15 @@
 			} else if (v.start === 'blank') document = blankDocument();
 			const template = templates.find((x) => x.id === v.start);
 			if (template && !document) {
-				document = await withOfficeHours(template.document, v.department_id);
-				const lacks = await checkFlow(document, { departmentId: v.department_id });
+				document = await withOfficeHours(template.document, departmentId);
+				const lacks = await checkFlow(document, { departmentId });
 				if (lacks.recording_permission_required_in) document = withoutAttachments(document);
 			}
 			const saved = await createFlow({
 				number: v.number.trim(),
 				name: v.name.trim(),
 				description: v.description.trim(),
-				department_id: v.department_id || undefined,
+				department_id: departmentId || undefined,
 				template: document ? undefined : v.start,
 				document
 			});
@@ -136,7 +140,7 @@
 		importError = '';
 		if (form.values.start !== 'import' || !files?.[0]) return;
 		const ctrl = new AbortController();
-		readImport(files[0], form.values.department_id, ctrl.signal).then(
+		readImport(files[0], form.values.department_id || mine.start, ctrl.signal).then(
 			(document) => {
 				if (!ctrl.signal.aborted) imported = document;
 			},
@@ -153,7 +157,7 @@
 
 	let suggestions = $state<string[]>([]);
 	$effect(() => {
-		const dept = form.values.department_id;
+		const dept = form.values.department_id || mine.start;
 		const ctrl = new AbortController();
 		freeNumbers(dept, ctrl.signal).then(
 			(n) => (suggestions = n),
@@ -180,12 +184,14 @@
 					bind:value={form.values.name}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if mine.list.length > 1}
 			<Field label={t('callflows.department')} width="host">
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={
+							() => form.values.department_id || mine.start, (id) => (form.values.department_id = id)
+						}
 					/>{/snippet}
 			</Field>
 		{/if}

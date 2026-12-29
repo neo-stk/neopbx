@@ -22,6 +22,7 @@
 	import { showNameOptions, type ShowName } from '#lib/callrules/show-name.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { MAX_RANGE, rangeSize, toE164 } from '#lib/trunks/trunks.ts';
@@ -68,6 +69,10 @@
 		destination: Destination | null;
 	}
 
+	/** A new number goes where the person may add one */
+	const mine = $derived(startDepartments('number.edit', departments));
+	const start = $derived(adding ? mine.start : '');
+
 	const form = createForm<Values>({
 		initial: untrack(() => ({
 			number: did ? formatPhone(did.number) : '',
@@ -91,12 +96,13 @@
 			};
 		},
 		submit: async (v) => {
+			const department = v.department_id || start;
 			const common = {
 				trunk_id: v.trunk_id,
 				name: v.name.trim(),
 				show_name: v.show_name,
 				destination: v.destination,
-				...(v.department_id ? { department_id: v.department_id } : {})
+				...(department ? { department_id: department } : {})
 			};
 			if (did) {
 				let saved: DID;
@@ -129,8 +135,8 @@
 	const count = $derived(rangeSize(form.values.first, form.values.last));
 	const trunkOptions = $derived(trunks.map((tr) => ({ value: tr.id, label: tr.name })));
 	const departmentOptions = $derived([
-		...(adding ? [{ value: '', label: t('numbers.department_default') }] : []),
-		...departments.map((d) => ({ value: d.id, label: d.name }))
+		...(adding && !start ? [{ value: '', label: t('numbers.department_default') }] : []),
+		...(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
 	]);
 </script>
 
@@ -195,12 +201,12 @@
 					bind:value={form.values.trunk_id}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if (adding ? mine.list : departments).length > 1}
 			<Field label={t('numbers.department')} hint={t('numbers.department_hint')} width="host">
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => form.values.department_id || start, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}
