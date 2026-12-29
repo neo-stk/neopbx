@@ -43,6 +43,8 @@
   "callEmergencyText": "หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX",
   "callEmergencyThroughPbx": "อุปกรณ์นี้ไม่มีแอปโทรออก การโทรฉุกเฉินจึงผ่าน NeoPBX",
   "callEmergencyTitle": "การโทรฉุกเฉิน",
+  "callEmergencyUsePhone": "การโทรฉุกเฉินยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้",
+  "callEmergencyWaiting": "กำลังรอการเชื่อมต่อ, เหลือ {seconds} วิ",
   "callEndAnsweredElsewhere": "รับสายบนอุปกรณ์อื่นแล้ว",
   "callEndBusy": "สายไม่ว่าง",
   "callEndDeclined": "สายถูกปฏิเสธ",

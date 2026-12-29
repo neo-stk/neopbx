@@ -160,6 +160,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callEmergencyTitle => 'Tísňové volání';
 
   @override
+  String get callEmergencyUsePhone => 'Tísňové volání ještě neodešlo. Pokud můžeš, použij jiný telefon.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Čeká se na připojení, zbývá $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Přijato na jiném zařízení.';
 
   @override

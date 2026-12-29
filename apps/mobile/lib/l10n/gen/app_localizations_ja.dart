@@ -159,6 +159,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEmergencyTitle => '緊急通報';
 
   @override
+  String get callEmergencyUsePhone => '緊急通報はまだ発信されていません。できれば別の電話を使ってください。';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return '接続を待っています、残り $seconds 秒';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => '別のデバイスで応答されました。';
 
   @override

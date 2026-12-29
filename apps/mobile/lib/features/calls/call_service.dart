@@ -377,6 +377,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _disposed = false;
 
   CallViewState? _currentView;
+
+  /// Emergency calls dialled while no phone system can place one.
+  final _emergencyWaits = <_EmergencyWait>[];
   ElsewhereCall? _elsewhereCall;
   String? _inlineNotice;
 
@@ -917,6 +920,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _pushCalls.isEmpty &&
       _expectedTakes.isEmpty &&
       _movedCall == null &&
+      _emergencyWaits.isEmpty &&
       _slots.values.every((s) => s.engine.state.calls.every((c) => c.isEnded));
 
   bool _canSleep(_SystemSlot slot, {bool askReach = false}) {
@@ -1002,18 +1006,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// the restart, but the person is not left waiting in silence: after a
   /// few seconds without a socket they are told it may not have gone out,
   /// until the socket is back or the call ends as not placed (#2324).
+  ///
+  /// The same holds for one the server says nothing to at all, as on a
+  /// computer that has not noticed that its network is gone (#3219).
   void _emergencyThroughRestart(_SystemSlot slot, ce.SipStep step) {
     if (step == ce.SipStep.serverRestart) {
-      if (_ringingEmergency(slot) == null) return;
-      slot.emergencyRestartTimer?.cancel();
-      slot.emergencyRestartTimer = Timer(emergencyRestartNoticeAfter, () {
-        slot.emergencyRestartTimer = null;
-        final number = _ringingEmergency(slot);
-        if (_disposed || number == null) return;
-        slot.emergencyRestartTold = true;
-        _emitNotice(CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: number));
-      });
-    } else if (step == ce.SipStep.socketOpen) {
+      _doubtEmergency(slot);
+    } else if (step == ce.SipStep.socketOpen || step == ce.SipStep.inviteAnswered) {
+      if (step == ce.SipStep.inviteAnswered) slot.inviteAnswered = true;
       slot.emergencyRestartTimer?.cancel();
       slot.emergencyRestartTimer = null;
       if (slot.emergencyRestartTold) {
@@ -1021,6 +1021,18 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _emitNotice(const CallNotice(kind: CallNoticeKind.emergencyBack));
       }
     }
+  }
+
+  void _doubtEmergency(_SystemSlot slot) {
+    if (_ringingEmergency(slot) == null) return;
+    slot.emergencyRestartTimer?.cancel();
+    slot.emergencyRestartTimer = Timer(emergencyRestartNoticeAfter, () {
+      slot.emergencyRestartTimer = null;
+      final number = _ringingEmergency(slot);
+      if (_disposed || number == null) return;
+      slot.emergencyRestartTold = true;
+      _emitNotice(CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: number));
+    });
   }
 
   /// The number of an emergency call of [slot] that rings there, not
@@ -2158,15 +2170,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// when it is registered, else any other signed-in one that is, else the
   /// first of them to register within [emergencyRegistrationWait] (a cold
   /// start from a link takes longer than an ordinary call waits). Null when
-  /// none can (P158d (3)).
-  Future<_SystemSlot?> _slotForEmergency() async {
+  /// none can (P158d (3)), and when the person hangs up first: until then
+  /// [wait] is what the call screen shows (#3219).
+  Future<_SystemSlot?> _slotForEmergency(_EmergencyWait wait) async {
     final active = _activeSlot();
     final order = [?active, ..._slots.values.where((s) => !identical(s, active) && !s.parted)];
     for (final s in order) {
       if (s.engine.canPlaceCalls) return s;
     }
     if (order.isEmpty) return null;
-    final found = Completer<_SystemSlot?>();
+    final found = wait.found;
     var left = order.length;
     for (final s in order) {
       // A system in a server's restart takes the call the moment its socket
@@ -2183,6 +2196,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
             }),
       );
     }
+    _emergencyWaits.add(wait);
+    _syncTicker();
+    _rebuildAndEmit();
     return found.future;
   }
 
@@ -2250,10 +2266,29 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // registered, and when none can place it the person is told so, with
     // no other error in between (P158d (3)).
     if (emergency) {
-      final slot = await _slotForEmergency();
-      final placed = slot == null
-          ? null
-          : await _placeCallOnSlot(slot, trimmed, existingTelecomCallId: existingTelecomCallId, emergencyCall: true);
+      final wait = _EmergencyWait(trimmed, since: _clock(), telecomId: existingTelecomCallId);
+      final _SystemSlot? slot;
+      final String? placed;
+      try {
+        slot = await _slotForEmergency(wait);
+        placed = slot == null
+            ? null
+            : await _placeCallOnSlot(slot, trimmed, existingTelecomCallId: existingTelecomCallId, emergencyCall: true);
+      } finally {
+        // Until here the call itself is not there to be shown
+        if (_emergencyWaits.remove(wait) && !_disposed) {
+          _syncTicker();
+          _rebuildAndEmit();
+        }
+      }
+      if (wait.hungUp) {
+        if (placed != null) {
+          unawaited(slot!.engine.hangup(placed));
+        } else if (existingTelecomCallId != null) {
+          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.localEnded);
+        }
+        return;
+      }
       if (placed == null) {
         if (slot == null && existingTelecomCallId != null) {
           await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
@@ -2310,6 +2345,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     try {
       // An emergency call never waits for a socket that dropped: the person
       // is told at once (#2311)
+      if (emergency) slot.inviteAnswered = false;
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
       if (emergency) _putOthersAside(slot, forEmergency: true);
       final key = _callKey(slot.system.id, engineCallId);
@@ -2317,6 +2353,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       meta
         ..emergency = meta.emergency || emergency
         ..extensionBeforeHelpLine = extension;
+      if (emergency && !slot.inviteAnswered) _doubtEmergency(slot);
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
       final own = emergency || extension;
@@ -2901,6 +2938,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       case tc.CallEndedEvent(:final callId, :final reason):
         _forgetPushCall(callId);
         final ref = _lookupByTelecomId(callId);
+        // Hung up in the car or on the watch before the call went out; refused
+        // by the phone's call system, it goes out all the same
+        if (ref == null && reason != tc.TelecomEndReason.failed) {
+          _emergencyWaits.where((w) => w.telecomId == callId).forEach((w) => w.hangUp());
+        }
         // The phone's call system refused to list an emergency call (Android
         // lets only the dialer place one): the call goes on without it, never
         // hung up for that (P158d (2)). Nor is one to an extension with the
@@ -3105,6 +3147,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   @override
   void hangUp() {
+    if (_emergencyWaits.isNotEmpty && _allLiveCalls().isEmpty) {
+      // Nothing goes out any more
+      for (final wait in _emergencyWaits) {
+        wait.hangUp();
+      }
+      return;
+    }
     if (_movedCall != null && _allLiveCalls().isEmpty) {
       _clearMovedCall();
       _rebuildAndEmit();
@@ -3977,7 +4026,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   CallViewState? _buildViewState() {
     final live = _allLiveCalls();
+    final emergencyWait = _emergencyWaits.lastOrNull?.shown(_clock(), emergencyRegistrationWait);
     if (live.isEmpty) {
+      if (emergencyWait != null) {
+        return CallViewState(
+          party: CallParty(name: emergencyWait.number, number: emergencyWait.number),
+          phase: CallPhase.outgoing,
+          outgoing: true,
+          emergencyWait: emergencyWait,
+          videoAllowed: false,
+          recordAllowed: false,
+          moveAllowed: false,
+        );
+      }
       final moved = _movedCall;
       if (moved == null) return null;
       return CallViewState(
@@ -4106,6 +4167,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       audioRoute: activeRouteLabel,
       audioRouteItems: routeItems,
       notice: _inlineNotice,
+      emergencyWait: emergencyWait,
       microphoneMissing: snap.microphoneMissing,
       microphoneChangedTo: snap.microphoneChangedTo,
       signInAfterCall: slot.parted || (signInAfterCall?.call(slot.system.id) ?? false),
@@ -4251,13 +4313,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   void _syncTicker() {
-    final needsTick = _allLiveCalls().any(
-      (c) =>
-          c.snapshot.state == ce.CallState.answered ||
-          c.snapshot.state == ce.CallState.heldByMe ||
-          c.snapshot.state == ce.CallState.heldByRemote ||
-          c.snapshot.state == ce.CallState.reconnecting,
-    );
+    final needsTick =
+        _emergencyWaits.isNotEmpty ||
+        _allLiveCalls().any(
+          (c) =>
+              c.snapshot.state == ce.CallState.answered ||
+              c.snapshot.state == ce.CallState.heldByMe ||
+              c.snapshot.state == ce.CallState.heldByRemote ||
+              c.snapshot.state == ce.CallState.reconnecting,
+        );
     if (needsTick) {
       _ticker ??= Timer.periodic(tickInterval, (_) => _rebuildAndEmit());
     } else {
@@ -4709,6 +4773,9 @@ class _SystemSlot {
   Timer? emergencyRestartTimer;
   bool emergencyRestartTold = false;
 
+  /// The server answered an INVITE since the last emergency call was placed.
+  bool inviteAnswered = false;
+
   /// The server said that it restarts, and no new connection for calls is up.
   bool serverRestarts = false;
 
@@ -4913,6 +4980,29 @@ class _PendingTake {
   /// Asks the server once more to ring this device for the call, when the
   /// INVITE it sent may have gone down with a replaced socket (#1435).
   Future<void> Function()? askAgain;
+}
+
+/// An emergency call that waits for a phone system that can place it (#3219).
+class _EmergencyWait {
+  _EmergencyWait(this.number, {required this.since, this.telecomId});
+
+  final String number;
+  final DateTime since;
+
+  /// The phone's own call that started it.
+  final String? telecomId;
+  final found = Completer<_SystemSlot?>();
+  bool hungUp = false;
+
+  void hangUp() {
+    hungUp = true;
+    if (!found.isCompleted) found.complete(null);
+  }
+
+  EmergencyWait shown(DateTime now, Duration limit) {
+    final left = limit - now.difference(since);
+    return EmergencyWait(number: number, left: left.isNegative ? Duration.zero : left);
+  }
 }
 
 class _MovedCallState {

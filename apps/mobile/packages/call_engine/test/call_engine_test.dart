@@ -771,6 +771,33 @@ void main() {
       });
     });
 
+    test('says once that the server has an outgoing call (#3219)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(clock: () => DateTime.utc(2026, 12, 29));
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        final answers = <int?>[];
+        final sub = h.engine.sipSteps
+            .where((s) => s.step == SipStep.inviteAnswered)
+            .listen((s) => answers.add(s.status));
+
+        h.server.dropOutgoingInvites = true;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 5));
+        expect(answers, isEmpty);
+        h.server
+          ..dropOutgoingInvites = false
+          ..sendEarlyMedia183 = true;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 5));
+        expect(answers, [100]);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test(
         'a server restart (4012, the keeper holds it) keeps the phone ready and registers again '
         'within seconds, without a backoff (#2311)', () {

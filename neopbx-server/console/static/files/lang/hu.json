@@ -7686,6 +7686,8 @@
       "emergency_text": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",
       "emergency_through_pbx": "Ezen az eszközön nincs tárcsázó, ezért a segélyhívás a NeoPBX-en keresztül megy.",
       "emergency_title": "Segélyhívás",
+      "emergency_use_phone": "A segélyhívás még nem ment ki. Ha tudsz, használj másik telefont.",
+      "emergency_waiting": "Várakozás a kapcsolatra, még {seconds} mp",
       "find_colleague": "Kolléga keresése",
       "hand_over": "Átkapcsolás",
       "hand_over_to": "{name} átkapcsolása: {target}",

@@ -159,6 +159,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callEmergencyTitle => '紧急呼叫';
 
   @override
+  String get callEmergencyUsePhone => '紧急呼叫尚未拨出。如有可能，请使用另一部电话。';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return '正在等待连接，剩余 $seconds 秒';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => '已在其他设备上接听。';
 
   @override
@@ -5082,6 +5090,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callEmergencyTitle => '緊急通話';
+
+  @override
+  String get callEmergencyUsePhone => '緊急通話尚未撥出。如有可能，請使用另一支電話。';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return '正在等待連線，剩餘 $seconds 秒';
+  }
 
   @override
   String get callEndAnsweredElsewhere => '已在其他裝置上接聽。';

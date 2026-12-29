@@ -470,9 +470,13 @@ class _FakeSipUa implements ce.SipUserAgent {
     );
     sessions.add(session);
     onCreated?.call(session);
+    if (answersInvites) scheduleMicrotask(() => onStep?.call(ce.SipStep.inviteAnswered, 0, 100));
     await inviteSent?.future;
     return session;
   }
+
+  /// Whether the server says at once that it has a call (100 Trying).
+  bool answersInvites = true;
 
   /// Holds an INVITE whose call the engine knows already, when set.
   Completer<void>? inviteSent;
@@ -1917,6 +1921,145 @@ void main() {
       uas['fernhill']!.simulateServerRestart();
       await _pumpMicrotasks();
     }
+
+    test('an emergency call the server says nothing to may not have gone out, until it answers (#3219)', () async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+      await sync([_system('fernhill')]);
+      dialer.canDialResult = false;
+      final ua = uas['fernhill']!..answersInvites = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      notices.clear();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(notices, isEmpty, reason: 'told before the few seconds were over');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut]);
+      ua.onStep?.call(ce.SipStep.inviteAnswered, 0, 100);
+      await _pumpMicrotasks();
+      expect(notices.last.kind, CallNoticeKind.emergencyBack);
+      service.hangUp();
+      await _pumpMicrotasks();
+      notices.clear();
+
+      ua.answersInvites = true;
+      await service.call('112');
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem]);
+    });
+
+    // While no phone system can place it, an emergency call is on the call
+    // screen all the same (#3219)
+    group('an emergency call that waits for the connection', () {
+      late Future<void> placed;
+
+      Future<_FakeSipUa> dial({String? fromTheCar}) async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        dialer.canDialResult = false;
+        final ua = uas['fernhill']!..simulateServerRestart();
+        await _pumpMicrotasks();
+        if (fromTheCar != null) {
+          telecom.simulateSystemOutgoingCall(callId: fromTheCar, handle: '112');
+          placed = Future<void>.value();
+        } else {
+          placed = service.call('112');
+        }
+        await _pumpMicrotasks();
+        return ua;
+      }
+
+      test('is shown at once with the time left, and is the call itself once it is out', () async {
+        final ua = await dial();
+        final waiting = service.current!;
+        expect((waiting.party.number, waiting.phase, waiting.waitsForConnection), ('112', CallPhase.outgoing, true));
+        expect(waiting.emergencyWait!.left, const Duration(milliseconds: 300));
+        expect(ua.dialedTargets, isEmpty);
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, ['112']);
+        expect(service.current?.party.number, '112');
+        expect(service.current?.waitsForConnection, isFalse);
+        expect(service.current?.emergencyWait, isNull);
+      });
+
+      test('goes with the notice that it was not placed', () async {
+        await dial();
+        await placed;
+        await _pumpMicrotasks();
+        expect(service.current, isNull);
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+      });
+
+      for (final (how, reason) in const [
+        ('hung up here', null),
+        ('hung up in the car', tc.TelecomEndReason.localEnded),
+        ('refused by the phone', tc.TelecomEndReason.failed),
+      ]) {
+        final goesOut = reason == tc.TelecomEndReason.failed;
+        test('$how, it ${goesOut ? 'goes out all the same' : 'does not go out any more'}', () async {
+          final ua = await dial(fromTheCar: 'car-1');
+          reason == null ? service.hangUp() : telecom.simulateSystemEnd('car-1', reason: reason);
+          await _pumpMicrotasks();
+          expect(service.current?.waitsForConnection ?? false, goesOut);
+          ua.simulateSocketBack();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(ua.dialedTargets, goesOut ? ['112'] : isEmpty);
+          expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.emergencyNotPlaced)));
+          expect(telecom.activeCalls, isEmpty);
+        });
+      }
+
+      test('keeps the connection awake for it when the person leaves the app', () async {
+        service.pushReachable = (_) => true;
+        final ua = await dial();
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(ua.stopped, isFalse);
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, ['112']);
+      });
+
+      test('hung up in the moment the connection is back, it does not go out', () async {
+        final ua = await dial();
+        ua.simulateSocketBack();
+        service.hangUp();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.dialedTargets, isEmpty);
+        expect(service.current, isNull);
+      });
+
+      test('hung up as it is being placed, it ends', () async {
+        final ua = await dial();
+        // The engine knows no call yet
+        media.whileMakingPeerConnection = service.hangUp;
+        ua.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(ua.sessions.every((s) => s.hungUp), isTrue);
+        expect(service.current, isNull);
+      });
+
+      test('is a line on the screen of a call that is up', () async {
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];
+        await sync([_system('fernhill')]);
+        await service.call('203');
+        await _pumpMicrotasks();
+        await uas['fernhill']!.sessions.single.simulateRemoteAnswer();
+        await dial();
+        expect(service.current?.party.number, '203');
+        expect(service.current?.emergencyWait?.number, '112');
+        expect(service.current?.waitsForConnection, isFalse);
+        // Its Hang up is that call's
+        service.hangUp();
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.sessions.single.hungUp, isTrue);
+        expect(service.current?.waitsForConnection, isTrue);
+      });
+    });
 
     test('an emergency call ringing in a restart says after a few seconds that it may not have gone out', () async {
       await ringingEmergencyInRestart();

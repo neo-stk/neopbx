@@ -161,6 +161,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callEmergencyTitle => 'Nödsamtal';
 
   @override
+  String get callEmergencyUsePhone => 'Nödsamtalet har inte gått ut än. Använd en annan telefon om du kan.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Väntar på anslutningen, $seconds s kvar';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Besvarat på en annan enhet.';
 
   @override

@@ -7686,6 +7686,8 @@
       "emergency_text": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",
       "emergency_through_pbx": "Perangkat ini tidak memiliki aplikasi telepon, jadi panggilan darurat melalui NeoPBX.",
       "emergency_title": "Panggilan darurat",
+      "emergency_use_phone": "Panggilan darurat belum keluar. Gunakan telepon lain jika bisa.",
+      "emergency_waiting": "Menunggu koneksi, sisa {seconds} dtk",
       "find_colleague": "Cari rekan",
       "hand_over": "Serahkan",
       "hand_over_to": "Serahkan {name} ke {target}",

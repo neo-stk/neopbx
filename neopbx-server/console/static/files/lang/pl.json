@@ -7686,6 +7686,8 @@
       "emergency_text": "Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.",
       "emergency_through_pbx": "To urządzenie nie ma aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.",
       "emergency_title": "Połączenie alarmowe",
+      "emergency_use_phone": "Połączenie alarmowe jeszcze nie wyszło. Jeśli możesz, użyj innego telefonu.",
+      "emergency_waiting": "Oczekiwanie na połączenie z siecią, jeszcze {seconds} s",
       "find_colleague": "Znajdź współpracownika",
       "hand_over": "Połącz",
       "hand_over_to": "Połącz {name} z {target}",

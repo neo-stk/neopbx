@@ -161,6 +161,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEmergencyTitle => 'आपातकालीन कॉल';
 
   @override
+  String get callEmergencyUsePhone => 'आपातकालीन कॉल अभी नहीं गई है। हो सके तो दूसरा फ़ोन इस्तेमाल करें।';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'कनेक्शन का इंतज़ार, $seconds सेकंड बाकी';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'किसी दूसरे डिवाइस पर उठाई गई।';
 
   @override

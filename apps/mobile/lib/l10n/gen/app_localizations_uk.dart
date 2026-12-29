@@ -162,6 +162,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callEmergencyTitle => 'Екстрений виклик';
 
   @override
+  String get callEmergencyUsePhone => 'Екстрений виклик ще не пішов. Якщо можеш, скористайся іншим телефоном.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Очікування з\'єднання, ще $seconds с';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Прийнято на іншому пристрої.';
 
   @override

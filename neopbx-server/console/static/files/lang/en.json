@@ -7686,6 +7686,8 @@
       "emergency_text": "Emergency numbers go through your phone's own dialer, never through NeoPBX.",
       "emergency_through_pbx": "This device has no phone dialer, so the emergency call goes through NeoPBX.",
       "emergency_title": "Emergency call",
+      "emergency_use_phone": "The emergency call has not gone out yet. Use another phone if you can.",
+      "emergency_waiting": "Waiting for the connection, {seconds} s left",
       "find_colleague": "Find a colleague",
       "hand_over": "Hand over",
       "hand_over_to": "Hand {name} over to {target}",

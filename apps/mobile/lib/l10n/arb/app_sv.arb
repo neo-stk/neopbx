@@ -43,6 +43,8 @@
   "callEmergencyText": "Nödnummer rings alltid via telefonens egen uppringare, aldrig via NeoPBX.",
   "callEmergencyThroughPbx": "Den här enheten har ingen telefonapp, så nödsamtalet går via NeoPBX.",
   "callEmergencyTitle": "Nödsamtal",
+  "callEmergencyUsePhone": "Nödsamtalet har inte gått ut än. Använd en annan telefon om du kan.",
+  "callEmergencyWaiting": "Väntar på anslutningen, {seconds} s kvar",
   "callEndAnsweredElsewhere": "Besvarat på en annan enhet.",
   "callEndBusy": "Linjen var upptagen.",
   "callEndDeclined": "Samtalet avvisades.",

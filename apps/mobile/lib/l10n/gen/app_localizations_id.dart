@@ -163,6 +163,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get callEmergencyTitle => 'Panggilan darurat';
 
   @override
+  String get callEmergencyUsePhone => 'Panggilan darurat belum keluar. Gunakan telepon lain jika bisa.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Menunggu koneksi, sisa $seconds dtk';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Dijawab di perangkat lain.';
 
   @override

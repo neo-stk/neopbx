@@ -160,6 +160,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEmergencyTitle => 'Emergency call';
 
   @override
+  String get callEmergencyUsePhone => 'The emergency call has not gone out yet. Use another phone if you can.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Waiting for the connection, $seconds s left';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Answered on another device.';
 
   @override

@@ -43,6 +43,8 @@
   "callEmergencyText": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",
   "callEmergencyThroughPbx": "Ezen az eszközön nincs tárcsázó, ezért a segélyhívás a NeoPBX-en keresztül megy.",
   "callEmergencyTitle": "Segélyhívás",
+  "callEmergencyUsePhone": "A segélyhívás még nem ment ki. Ha tudsz, használj másik telefont.",
+  "callEmergencyWaiting": "Várakozás a kapcsolatra, még {seconds} mp",
   "callEndAnsweredElsewhere": "Egy másik eszközön fogadták.",
   "callEndBusy": "A vonal foglalt volt.",
   "callEndDeclined": "A hívást elutasították.",

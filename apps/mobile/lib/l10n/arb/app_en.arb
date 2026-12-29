@@ -225,6 +225,19 @@
   "@callEmergencyTitle": {
     "description": "Product key mobile.call.emergency_title"
   },
+  "callEmergencyUsePhone": "The emergency call has not gone out yet. Use another phone if you can.",
+  "@callEmergencyUsePhone": {
+    "description": "Product key mobile.call.emergency_use_phone"
+  },
+  "callEmergencyWaiting": "Waiting for the connection, {seconds} s left",
+  "@callEmergencyWaiting": {
+    "description": "Product key mobile.call.emergency_waiting",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "callEndAnsweredElsewhere": "Answered on another device.",
   "@callEndAnsweredElsewhere": {
     "description": "Product key softphone.end.answered_elsewhere"

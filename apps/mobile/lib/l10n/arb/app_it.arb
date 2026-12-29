@@ -43,6 +43,8 @@
   "callEmergencyText": "I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.",
   "callEmergencyThroughPbx": "Questo dispositivo non ha un tastierino telefonico, quindi la chiamata di emergenza passa da NeoPBX.",
   "callEmergencyTitle": "Chiamata di emergenza",
+  "callEmergencyUsePhone": "La chiamata di emergenza non è ancora partita. Usa un altro telefono se puoi.",
+  "callEmergencyWaiting": "In attesa della connessione, ancora {seconds} s",
   "callEndAnsweredElsewhere": "Risposto su un altro dispositivo.",
   "callEndBusy": "La linea era occupata.",
   "callEndDeclined": "La chiamata è stata rifiutata.",

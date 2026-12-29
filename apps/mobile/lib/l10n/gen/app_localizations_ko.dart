@@ -159,6 +159,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callEmergencyTitle => '긴급 통화';
 
   @override
+  String get callEmergencyUsePhone => '긴급 전화가 아직 걸리지 않았습니다. 가능하면 다른 전화를 사용하세요.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return '연결을 기다리는 중, $seconds초 남음';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => '다른 기기에서 받았습니다.';
 
   @override

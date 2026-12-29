@@ -43,6 +43,8 @@
   "callEmergencyText": "紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。",
   "callEmergencyThroughPbx": "这台设备没有拨号程序，因此紧急电话会通过 NeoPBX 拨出。",
   "callEmergencyTitle": "紧急呼叫",
+  "callEmergencyUsePhone": "紧急呼叫尚未拨出。如有可能，请使用另一部电话。",
+  "callEmergencyWaiting": "正在等待连接，剩余 {seconds} 秒",
   "callEndAnsweredElsewhere": "已在其他设备上接听。",
   "callEndBusy": "线路忙。",
   "callEndDeclined": "通话被拒绝。",

@@ -160,6 +160,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEmergencyTitle => 'การโทรฉุกเฉิน';
 
   @override
+  String get callEmergencyUsePhone => 'การโทรฉุกเฉินยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'กำลังรอการเชื่อมต่อ, เหลือ $seconds วิ';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'รับสายบนอุปกรณ์อื่นแล้ว';
 
   @override

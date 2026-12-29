@@ -7686,6 +7686,8 @@
       "emergency_text": "หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX",
       "emergency_through_pbx": "อุปกรณ์นี้ไม่มีแอปโทรออก การโทรฉุกเฉินจึงผ่าน NeoPBX",
       "emergency_title": "การโทรฉุกเฉิน",
+      "emergency_use_phone": "การโทรฉุกเฉินยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้",
+      "emergency_waiting": "กำลังรอการเชื่อมต่อ, เหลือ {seconds} วิ",
       "find_colleague": "ค้นหาเพื่อนร่วมงาน",
       "hand_over": "ส่งต่อ",
       "hand_over_to": "ส่ง {name} ต่อให้ {target}",

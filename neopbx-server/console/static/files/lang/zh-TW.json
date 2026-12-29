@@ -7686,6 +7686,8 @@
       "emergency_text": "緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。",
       "emergency_through_pbx": "這部裝置沒有撥號程式，因此緊急電話會透過 NeoPBX 撥出。",
       "emergency_title": "緊急通話",
+      "emergency_use_phone": "緊急通話尚未撥出。如有可能，請使用另一支電話。",
+      "emergency_waiting": "正在等待連線，剩餘 {seconds} 秒",
       "find_colleague": "尋找同事",
       "hand_over": "交接",
       "hand_over_to": "將 {name} 交給 {target}",

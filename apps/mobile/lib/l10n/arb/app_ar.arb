@@ -43,6 +43,8 @@
   "callEmergencyText": "تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.",
   "callEmergencyThroughPbx": "لا يوجد في هذا الجهاز تطبيق اتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.",
   "callEmergencyTitle": "مكالمة طوارئ",
+  "callEmergencyUsePhone": "لم تخرج مكالمة الطوارئ بعد. استخدم هاتفًا آخر إن أمكنك.",
+  "callEmergencyWaiting": "في انتظار الاتصال، بقي {seconds} ث",
   "callEndAnsweredElsewhere": "تم الرد على جهاز آخر.",
   "callEndBusy": "كان الخط مشغولًا.",
   "callEndDeclined": "رُفضت المكالمة.",

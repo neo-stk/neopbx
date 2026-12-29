@@ -7686,6 +7686,8 @@
       "emergency_text": "긴급 전화번호는 NeoPBX가 아니라 휴대전화의 기본 전화 앱으로 연결됩니다.",
       "emergency_through_pbx": "이 기기에는 전화 앱이 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.",
       "emergency_title": "긴급 통화",
+      "emergency_use_phone": "긴급 전화가 아직 걸리지 않았습니다. 가능하면 다른 전화를 사용하세요.",
+      "emergency_waiting": "연결을 기다리는 중, {seconds}초 남음",
       "find_colleague": "동료 찾기",
       "hand_over": "넘기기",
       "hand_over_to": "{name}을(를) {target}에게 넘기기",

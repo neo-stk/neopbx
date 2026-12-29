@@ -43,6 +43,8 @@
   "callEmergencyText": "Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.",
   "callEmergencyThroughPbx": "To urządzenie nie ma aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.",
   "callEmergencyTitle": "Połączenie alarmowe",
+  "callEmergencyUsePhone": "Połączenie alarmowe jeszcze nie wyszło. Jeśli możesz, użyj innego telefonu.",
+  "callEmergencyWaiting": "Oczekiwanie na połączenie z siecią, jeszcze {seconds} s",
   "callEndAnsweredElsewhere": "Odebrano na innym urządzeniu.",
   "callEndBusy": "Linia była zajęta.",
   "callEndDeclined": "Połączenie zostało odrzucone.",

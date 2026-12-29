@@ -7686,6 +7686,8 @@
       "emergency_text": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",
       "emergency_through_pbx": "Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
       "emergency_title": "Cuộc gọi khẩn cấp",
+      "emergency_use_phone": "Cuộc gọi khẩn cấp chưa đi. Hãy dùng điện thoại khác nếu có thể.",
+      "emergency_waiting": "Đang chờ kết nối, còn {seconds} giây",
       "find_colleague": "Tìm đồng nghiệp",
       "hand_over": "Bàn giao",
       "hand_over_to": "Bàn giao {name} cho {target}",

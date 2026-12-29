@@ -164,6 +164,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callEmergencyTitle => 'Apel de urgență';
 
   @override
+  String get callEmergencyUsePhone => 'Apelul de urgență nu a plecat încă. Folosește alt telefon dacă poți.';
+
+  @override
+  String callEmergencyWaiting(String seconds) {
+    return 'Se așteaptă conexiunea, încă $seconds s';
+  }
+
+  @override
   String get callEndAnsweredElsewhere => 'Preluat pe alt dispozitiv.';
 
   @override

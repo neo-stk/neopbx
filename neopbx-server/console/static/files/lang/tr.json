@@ -7686,6 +7686,8 @@
       "emergency_text": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",
       "emergency_through_pbx": "Bu cihazda telefon uygulaması yok, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
       "emergency_title": "Acil arama",
+      "emergency_use_phone": "Acil arama henüz gitmedi. Yapabiliyorsan başka bir telefon kullan.",
+      "emergency_waiting": "Bağlantı bekleniyor, {seconds} sn kaldı",
       "find_colleague": "İş arkadaşı bul",
       "hand_over": "Devret",
       "hand_over_to": "{name} kişisini {target} kişisine devret",

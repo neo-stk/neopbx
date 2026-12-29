@@ -7686,6 +7686,8 @@
       "emergency_text": "تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.",
       "emergency_through_pbx": "لا يوجد في هذا الجهاز تطبيق اتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.",
       "emergency_title": "مكالمة طوارئ",
+      "emergency_use_phone": "لم تخرج مكالمة الطوارئ بعد. استخدم هاتفًا آخر إن أمكنك.",
+      "emergency_waiting": "في انتظار الاتصال، بقي {seconds} ث",
       "find_colleague": "البحث عن زميل",
       "hand_over": "تسليم",
       "hand_over_to": "تسليم {name} إلى {target}",

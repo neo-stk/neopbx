@@ -42,6 +42,8 @@
   "callEmergencyText": "mobile.call.emergency_text",
   "callEmergencyThroughPbx": "mobile.call.emergency_through_pbx",
   "callEmergencyTitle": "mobile.call.emergency_title",
+  "callEmergencyUsePhone": "mobile.call.emergency_use_phone",
+  "callEmergencyWaiting": "mobile.call.emergency_waiting",
   "callEndAnsweredElsewhere": "softphone.end.answered_elsewhere",
   "callEndBusy": "softphone.end.busy",
   "callEndDeclined": "softphone.end.declined",
