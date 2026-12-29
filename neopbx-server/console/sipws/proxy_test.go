@@ -676,3 +676,56 @@ func TestASocketThatCarriesNothingForALongTimeIsSilent(t *testing.T) {
 		t.Fatal("another device is silent")
 	}
 }
+
+// slowSeen are devices whose last seen time is saved only once go is closed.
+type slowSeen struct {
+	*MemoryDevices
+	saving chan string
+	goOn   chan struct{}
+}
+
+func (d *slowSeen) Seen(_ context.Context, deviceID string) {
+	d.saving <- deviceID
+	<-d.goOn
+}
+
+// A phone's messages pass at once while the store is slow to save when the phone
+// was last seen, and one that connects again meanwhile adds no second save.
+func TestTheSocketDoesNotWaitForTheLastSeenTime(t *testing.T) {
+	r := newRig(t)
+	d := &slowSeen{MemoryDevices: r.devices, saving: make(chan string, 8), goOn: make(chan struct{})}
+	r.proxy.devices = d
+	free := sync.OnceFunc(func() { close(d.goOn) })
+	t.Cleanup(free)
+	for i := range 2 {
+		c, status := r.dial("account-1", "web1")
+		if status != 101 {
+			t.Fatalf("socket %d: status %d", i, status)
+		}
+		send(t, c, register("dev-web1"))
+		r.waitArrived(register("dev-web1"))
+	}
+	if n := len(d.saving); n != 1 || <-d.saving != "web1" {
+		t.Errorf("%d saves wait, want one", n)
+	}
+	free()
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		r.proxy.mu.Lock()
+		n := len(r.proxy.noting)
+		r.proxy.mu.Unlock()
+		if n == 0 {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the save never ended")
+		}
+	}
+	if _, status := r.dial("account-1", "web1"); status != 101 {
+		t.Fatal(status)
+	}
+	select {
+	case <-d.saving:
+	case <-time.After(5 * time.Second):
+		t.Error("the next connection saves nothing")
+	}
+}

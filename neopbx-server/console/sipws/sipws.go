@@ -231,6 +231,8 @@ type Proxy struct {
 	// kept are the devices whose socket stayed open for an emergency call
 	// (emergency.go)
 	kept map[string]keptDevice
+	// noting are the devices whose last seen time is being saved (noteSeen)
+	noting map[string]bool
 	// leavingWait and goingAwayWait override the constants, for tests
 	leavingWait   time.Duration
 	goingAwayWait time.Duration
@@ -750,6 +752,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	dialed := time.Now()
 	ast, via, keeperSocket, moving, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	took := time.Since(dialed)
 	held := via == viaKeeper
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
@@ -779,15 +782,42 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	if calls != nil {
 		calls.DeviceBack(dev.ID)
 	}
-	p.devices.Seen(r.Context(), dev.ID)
+	p.noteSeen(dev.ID)
 	p.metrics.Opened()
 	// The socket's number ties its lines together: how it reached Asterisk,
 	// its first message each way, and how long its end took (#2311)
-	logging.Logf("sipws", "device %s: socket open (#%d, %s in %s)", dev.ID, l.n, via, ms(time.Since(dialed)))
+	logging.Logf("sipws", "device %s: socket open (#%d, %s in %s)", dev.ID, l.n, via, ms(took))
 	p.run(l, ss, dev)
 	p.remove(dev.ID, l)
 	p.metrics.Closed(l.reason)
 	logging.Logf("sipws", "device %s: socket closed (%s, #%d)%s", dev.ID, l.reason, l.n, endDetail(l.reason))
+}
+
+// seenTimeout bounds saving when a device was last seen.
+const seenTimeout = 30 * time.Second
+
+// noteSeen saves when the device was last seen beside its socket: a store that
+// is slow to write holds up no registration and no call. A device that comes back
+// while its last one still waits adds none, so a client that connects again and
+// again leaves no queue.
+func (p *Proxy) noteSeen(deviceID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.noting[deviceID] {
+		return
+	}
+	if p.noting == nil {
+		p.noting = map[string]bool{}
+	}
+	p.noting[deviceID] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), seenTimeout)
+		defer cancel()
+		p.devices.Seen(ctx, deviceID)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.noting, deviceID)
+	}()
 }
 
 // endDetail says more about a reason in the log: a PC that went to sleep or
