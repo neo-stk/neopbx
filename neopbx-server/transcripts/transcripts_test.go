@@ -787,3 +787,21 @@ func TestAskingAgainForAWaitingJobAddsNothing(t *testing.T) {
 		t.Fatalf("%d jobs wait, want one", len(pending))
 	}
 }
+
+func TestSearchTakesWildcardsAsTheyAreTyped(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		e := newEnv(t, db, nil)
+		b := e.box(e.extension("201", 1), 1, voicemail.DeliveryNone)
+		e.message(b, 300, "It is order4711.")
+		want := e.message(b, 300, `Order_4711 is 50% off, see C:\\offers.`)
+		for q, found := range map[string]bool{"order_4711": true, "50%": true, `c:\\o`: true, "%%": false, "__": false} {
+			hits, total, err := e.svc.Search(e.ctx, Scope{VoicemailCond: "1=1"}, SearchQuery{Text: q})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok := total == 1 && len(hits) == 1 && hits[0].SourceID == fmt.Sprint(want.ID); ok != found || !found && total != 0 {
+				t.Errorf("%q finds %+v", q, hits)
+			}
+		}
+	})
+}
