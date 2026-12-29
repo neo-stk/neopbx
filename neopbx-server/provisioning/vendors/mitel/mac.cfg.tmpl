@@ -22,6 +22,9 @@ sips trusted certificates: {{v .Authority}}
 sip allow auto answer: 1
 sip intercom allow barge in: 0
 sip whitelist: 1
+# An outgoing call nobody answers ("Ringing/Ring Back TimeOut Period Settings", 0 to 86400 seconds, 300 by
+# default): the server ends it, not the phone, which would give up an emergency call that goes from line to line
+ringback timeout: 3600
 {{- range .Lines}}
 sip line{{.N}} auth name: {{v .User}}
 sip line{{.N}} password: {{v .Password}}

@@ -12,6 +12,12 @@ const (
 	// gdsCallMode is Call Mode (0 virtual number, 1 SIP number), on the
 	// models with a keypad; the GDS3712 has none
 	gdsCallMode = 14856
+	// gdsRingTimeout is Ring Timeout: after so many seconds without an
+	// answer the station ends its call, 0 to 90, 30 by default (GDS3705
+	// and GDS3710 User Manuals). It gets the longest, so the server ends
+	// the call wherever it can.
+	gdsRingTimeout        = 14847
+	gdsLongestRingTimeout = 90
 )
 
 // gdsDoor writes the accounts, the station's auto answer and the bell.
@@ -35,6 +41,7 @@ func (c *grandstreamConfig) gdsDoor(m *Model, p *Profile, codecs []string, warn 
 	if len(p.Lines) > 0 {
 		c.integer(gdsNoAutoAnswer, gsBit(!p.Lines[0].AutoAnswer))
 	}
+	c.integer(gdsRingTimeout, gdsLongestRingTimeout)
 	slots, err := placeKeys(p, m)
 	if err != nil {
 		return err

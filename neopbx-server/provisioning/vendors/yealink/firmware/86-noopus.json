@@ -77,6 +77,7 @@
     "local_time.time_zone_name",
     "multicast.listen_address.X.ip_address",
     "multicast.listen_address.X.label",
+    "phone_setting.ringback_timeout",
     "remote_phonebook.data.X.name",
     "remote_phonebook.data.X.url",
     "sip.notify_reboot_enable",

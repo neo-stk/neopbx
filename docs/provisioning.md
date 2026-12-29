@@ -1342,6 +1342,54 @@ nothing until its next fetch (#1619).
 A vendor with other events needs a section there and a line in `notifyTypes` (`notify.go`).
 Fanvil events need confirmation before the driver can send them.
 
+## Calls nobody answers
+
+Some phones end an outgoing call by themselves when nobody has answered it for a while. The server ends every call
+too: an extension after its ring time, an outside number after two minutes, and a queue answers the caller, so no
+phone counts there. An emergency call is what needs longer. It goes from line to line for 14 ring times at most
+([lines.md](lines.md)), seven minutes with the default of 30 seconds per line and 28 minutes with the longest of
+120, and then rings on the last line. So the files give the phone an hour, or the maker's highest value where that
+is lower (#3476):
+
+| Maker | Setting | By default | Range | In the file | Source |
+|---|---|---|---|---|---|
+| Yealink | `phone_setting.ringback_timeout` | 180 s | 1 to 3600 | 3600 | Administrator's Guides V83.10, V86.60, V86.11, W70B V85.30 and W80 V85.10, "Call Timeout" |
+| Mitel | `ringback timeout`, for incoming calls too | 300 s | 0 to 86400 | 3600 | Administrator Guide 6.4 SP3, "Ringing/Ring Back TimeOut Period Settings" |
+| Cisco ATA | `INVITE_Expires`, the Expires header of the call | 240 s | 0 to 2^31-1 | 3600 | ATA 191 and 192 Provisioning Guide, "SIP Timer Values" |
+| AudioCodes | `voip/dialing/unanswered_call_timeout` | 60 s | 1 to 300 | **300** | 400HD Administrator's Manual 3.5.1, "Dialing Parameters" |
+| Grandstream GDS3702, GDS3705, GDS3710, GDS3712 | `P14847`, Ring Timeout | 30 s | 0 to 90 | **90** | GDS3705 and GDS3710 User Manuals |
+| Grandstream GDS372x | `P95025`, `P95125`, `P95225`, Calling Timeout of an account | 90 s | 10 to 300 | **300** | GDS372x User Manual, configuration template |
+| Snom PA1+, SP800 | `pa1_call_timeout`, which ends every call, answered or not | 300 s | any, 0 is off | 0 | Service Hub, pa1_call_timeout |
+| Avaya | `WAIT_FOR_INVITE_RESPONSE_TIMEOUT`, how long it waits after `100 Trying`; the server's ringing ends the wait | 60 s | 30 to 180 | 180 | J100 in Open SIP 4.0.11, parameter list |
+| Alcatel-Lucent Enterprise | `RingingTimeout` | not named | not named | 3600, as in the guide's template | Myriad deployment guide; it doesn't say whether outgoing calls are meant |
+
+An AudioCodes phone and a Grandstream door station can therefore still end an emergency call after five minutes, or
+90 seconds, when nobody has answered by then.
+
+For these the documentation names no setting that a file could write:
+
+- **Fanvil:** the user manuals have **Call Timeout** on the web interface (**Phone settings**, **Features**; 1 to
+  3600 seconds in the i60's), which ends a call nobody answers, and the i10S has **No Answer Auto HangUp**. No
+  public document names the parameter for a configuration file, so NeoPBX can't set it. Set it to 3600 on the phone.
+- **Snom desk phones, DECT bases, C520 and C620:** the setting pages and the manuals have only `ringing_time`, for
+  incoming calls.
+- **Grandstream's phones, DECT bases and adapters:** the templates have only Ring Timeout, for incoming calls.
+- **Auerswald, Panasonic, Mediatrix:** none in the settings reference.
+- **Algo:** the 8301 and 8305 have `phone.timeout.ringback`, no limit by default, for a call their input makes.
+  NeoPBX doesn't set up that input.
+
+A door station's bell has a time of its own on the GDS372x (60 seconds, `P15630`), which the files leave alone. On
+the other GDS stations the one Ring Timeout is also how long the bell rings a number before it goes to the next one,
+where somebody set several on the station by hand.
+
+**When a phone takes it.** An update tells no phone to fetch: at its start the server compares only the transport,
+SRTP and codecs a file was written for (`served_endpoint`). A phone takes the new value at its next start, at its
+resync interval if one is set, or on **Resync**. A Yealink phone puts a fetch during a call off until the call is
+over (Auto Provisioning Guide V83.13), and the guides mark the parameters whose change restarts the phone: this is
+not one. (The guide V73.40, older than the firmware here, has it take effect after a restart.) A Cisco adapter
+resyncs only when idle, and a Mitel phone waits with the restart until it is idle. Avaya, AudioCodes and
+Alcatel-Lucent Enterprise don't say what a fetch does to a call that is up, so send them the resync at a quiet time.
+
 ## Redirect services
 
 `Redirector` has two calls: `Assign(mac, url)` and `Remove(mac)`. `YealinkRPS` calls the API of the

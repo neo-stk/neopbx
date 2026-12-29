@@ -46,6 +46,8 @@
     <user_dtmf_info idx="1" perm="R">off</user_dtmf_info>
     <user_auto_connect idx="1" perm="R">off</user_auto_connect>
     <user_mailbox idx="1" perm="R">*97</user_mailbox>
+    <!-- 0: the unit ends no call by itself (pa1_call_timeout, 300 seconds by default, answered or not) -->
+    <pa1_call_timeout perm="R">0</pa1_call_timeout>
     <!-- The PA1+'s small button dials this number -->
     <pa1_nr_to_dial perm="RW">202</pa1_nr_to_dial>
   </phone-settings>

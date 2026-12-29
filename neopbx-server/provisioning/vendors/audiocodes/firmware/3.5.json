@@ -29,6 +29,7 @@
     "system/type",
     "voip/codec/codec_info/n/enabled",
     "voip/codec/codec_info/n/name",
+    "voip/dialing/unanswered_call_timeout",
     "voip/line/n/auth_name",
     "voip/line/n/auth_password",
     "voip/line/n/description",

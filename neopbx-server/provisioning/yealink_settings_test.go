@@ -123,7 +123,7 @@ var ylCommon = []string{
 	"account.N.password", "account.N.sip_server.1.address", "account.N.sip_server.1.port",
 	"account.N.sip_server.1.transport_type", "account.N.sip_server.1.expires", "account.N.srtp_encryption",
 	"account.N.dtmf.type", "account.N.auto_answer", "account.N.subscribe_mwi", "account.N.subscribe_mwi_to_vm",
-	"voice_mail.number.N", "transfer.dsskey_deal_type", "features.save_call_history",
+	"voice_mail.number.N", "transfer.dsskey_deal_type", "phone_setting.ringback_timeout", "features.save_call_history",
 	"features.dnd.on_code", "features.dnd.off_code", "account.N.dnd.on_code", "account.N.dnd.off_code",
 }
 

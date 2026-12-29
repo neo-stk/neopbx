@@ -163,6 +163,8 @@
   <setting id="PhoneProgKey20Label" value="" override="true"/>
   <setting id="PhoneProgKey20Number" value="" override="true"/>
   <setting id="PhoneProgKey20Extension" value="" override="true"/>
+  <!-- Ringing timeout, the value of the guide's template, which says neither its range nor whose calls it ends -->
+  <setting id="RingingTimeout" value="3600" override="true"/>
   <setting id="TelephonyDndOnCode" value="*32" override="true"/>
   <setting id="TelephonyDndOffCode" value="*30" override="true"/>
   <setting id="DmAdminPasswd" value="phone-admin-pw" override="true"/>

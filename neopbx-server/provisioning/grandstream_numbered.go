@@ -190,6 +190,12 @@ func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(
 		c.numberedAccounts(m, p, codecs, grandstreamFXS[:m.Lines], warn)
 	case "GDS372x":
 		c.numberedAccounts(m, p, codecs, grandstreamDoorAccounts[:m.Lines], warn)
+		// Calling Timeout of each account: after so many seconds without an
+		// answer the station ends its call, 10 to 300, 90 by default. The
+		// bell's own (P15630) goes before it and stays as it is
+		for _, n := range []int{95025, 95125, 95225}[:m.Lines] {
+			c.integer(n, 300)
+		}
 	case "GDS37xx":
 		if err := c.gdsDoor(m, p, codecs, warn); err != nil {
 			return err

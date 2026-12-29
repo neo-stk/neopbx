@@ -12,6 +12,9 @@
   <!-- The authority of the server's certificate -->
   <Custom_CA_URL ua="na">https://pbx.example.com/provisioning/7/TOKEN/neopbx-ca.pem</Custom_CA_URL>
   <Upgrade_Enable ua="na">No</Upgrade_Enable>
+  <!-- How long a call may go unanswered, in seconds (SIP Timer Values, 240 by default): the server ends it, not
+       the adapter, which would give up an emergency call that goes from line to line -->
+  <INVITE_Expires ua="na">3600</INVITE_Expires>
   <!-- Port 1 -->
   <Line_Enable_1_ ua="na">Yes</Line_Enable_1_>
   <Proxy_1_ ua="na">pbx.example.com:5061</Proxy_1_>
