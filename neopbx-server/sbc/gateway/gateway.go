@@ -317,11 +317,12 @@ func (g *Gateway) report(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		if g.current() == nil || g.lan.pnp == nil {
+		pnp := g.lan.pnpNow()
+		if g.current() == nil || pnp == nil {
 			continue
 		}
 		newest := last
-		for _, p := range g.lan.pnp.Seen() {
+		for _, p := range pnp.Seen() {
 			if !p.At.After(last) {
 				continue
 			}

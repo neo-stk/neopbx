@@ -143,13 +143,14 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		}
 		pctx, cancel := context.WithCancel(ctx)
 		s.pnpStop = cancel
-		s.pnp = &provisioning.PnP{URL: func(context.Context) string {
+		pnp := &provisioning.PnP{URL: func(context.Context) string {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			return "https://" + net.JoinHostPort(s.g.lanAddress().String(), strconv.Itoa(s.settings.ProvisioningPort)) + "/provisioning/mac/"
 		}}
+		s.pnp = pnp
 		go func() {
-			_ = s.pnp.Serve(pctx, in, out)
+			_ = pnp.Serve(pctx, in, out)
 			out.Close()
 		}()
 		s.g.log().Infof("SIP plug and play answers on the LAN")
@@ -212,6 +213,13 @@ func (s *lanSide) mediaNow() *sbc.Media {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.media
+}
+
+// pnpNow is plug and play as it runs now, nil while it is off.
+func (s *lanSide) pnpNow() *provisioning.PnP {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pnp
 }
 
 // phones counts the phones of the last 10 minutes.
