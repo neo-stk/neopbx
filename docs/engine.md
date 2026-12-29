@@ -638,8 +638,10 @@ the route take when every hop is left each time (`mostTime`): each round is one 
 outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 14 ring times at most, seven
 minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
 is checked. The line that rings keeps its ring time, each hop that said nothing has its one try by address, for a ring
-time, and the caller hears the announcement. The snapshot has the end of that time (`adoptDial.Until`), so a server that
-takes the call over goes on with it, also with one that restarts again and again. When the last line rang for the outbound ring time and nobody answered,
+time, and the caller hears the announcement. The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
+since the next server may have another clock) and which hops had their try by address (`Addressed`). The server saves it
+every 10 seconds while it dials. So a call goes on with its time over a restart, however often the server restarts, and
+gets a line for one ring time at least from each server. When the last line rang for the outbound ring time and nobody answered,
 the resting hops have their try by address too before the call ends.
 
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one

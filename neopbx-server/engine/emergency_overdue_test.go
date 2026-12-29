@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -106,11 +107,17 @@ const twoLines = 258 * time.Second
 // say nothing, and answer the checks that checks lets them answer.
 func overdueHarness(t *testing.T, checks func(endpoint string) bool) *routingHarness {
 	t.Helper()
-	h, _, _ := checkedHarness(t)
-	onlyLines(h, "1", "2")
-	for id, address := range map[string]string{"1": "sip:203.0.113.10:5060", "2": "sip:203.0.113.11:5060"} {
+	return overdueLines(t, checks, "1", "2")
+}
+
+func overdueLines(t *testing.T, checks func(endpoint string) bool, lines ...string) *routingHarness {
+	t.Helper()
+	h, third, _ := checkedHarness(t)
+	onlyLines(h, lines...)
+	third.SetNumber("112", saysNothing)
+	for _, id := range lines {
 		line := h.r.Trunks[id]
-		line.Address = address
+		line.Address = "sip:203.0.113.1" + id + ":5060"
 		h.r.Trunks[id] = line
 	}
 	h.stopEngine()
@@ -260,7 +267,7 @@ func TestACallWhoseLineWasCutHasItsTimeAnew(t *testing.T) {
 			past := h.clk.Now().Add(-time.Second)
 			if restart {
 				h.restart(func() {
-					editSnapshots(t, h, func(m map[string]any) { m["dial"].(map[string]any)["until"] = past })
+					editSnapshots(t, h, func(m map[string]any) { m["dial"].(map[string]any)["time_left"] = 0 })
 					hangsUpLate(t, h, line)
 				})
 			} else {
@@ -277,4 +284,140 @@ func TestACallWhoseLineWasCutHasItsTimeAnew(t *testing.T) {
 			h.overAndClean()
 		})
 	}
+}
+
+// changeDial changes the place of the dial in every saved state.
+func changeDial(t *testing.T, h *routingHarness, f func(dial map[string]any)) {
+	t.Helper()
+	editSnapshots(t, h, func(m map[string]any) { f(m["dial"].(map[string]any)) })
+}
+
+func untilOf(t *testing.T, h *routingHarness) (until time.Time) {
+	t.Helper()
+	if err := h.eng.Exec(t.Context(), func() { until = h.eng.calls["c1"].app.(*OutboundDial).until }); err != nil {
+		t.Fatal(err)
+	}
+	return until
+}
+
+// The server that takes a call over goes on with the time that is left, whatever its own clock
+// says. It gives the call one ring time at least, and never more than a new call would have.
+func TestTheTimeThatIsLeftCountsFromTheTakeover(t *testing.T) {
+	for name, tc := range map[string]struct {
+		clock time.Duration // how far the next server's clock is ahead
+		saved any           // put into the saved state, nil for what is there
+		least time.Duration
+		most  time.Duration
+	}{
+		"as it was":                  {least: twoLines - 70*time.Second, most: twoLines - 50*time.Second},
+		"its clock is an hour ahead": {clock: time.Hour, least: twoLines - 70*time.Second, most: twoLines - 50*time.Second},
+		"nothing is left":            {saved: 0, least: DefaultEmergencyRing, most: DefaultEmergencyRing},
+		"far too much is saved":      {saved: 1000000, least: time.Minute, most: twoLines},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := overdueHarness(t, always)
+			h.advance(time.Minute)
+			h.restart(func() {
+				if tc.saved != nil {
+					changeDial(t, h, func(dial map[string]any) { dial["time_left"] = tc.saved })
+				}
+				h.clk.Advance(tc.clock)
+			})
+			if left := untilOf(t, h).Sub(h.clk.Now()); left < tc.least || left > tc.most {
+				t.Errorf("%s are left, want %s to %s", left, tc.least, tc.most)
+			}
+			h.overAndClean()
+		})
+	}
+}
+
+// The server restarts every 15 seconds, while each line rings for longer and nothing of the
+// call changes: the time that is left goes down all the same.
+func TestTheTimeThatIsLeftIsSavedWhileALineRings(t *testing.T) {
+	h := overdueHarness(t, always)
+	h.advance(time.Minute)
+	before := untilOf(t, h).Sub(h.clk.Now())
+	for range 6 {
+		h.advance(15 * time.Second)
+		h.restart(nil)
+	}
+	// Each restart may give back the seconds since the last save
+	if left := untilOf(t, h).Sub(h.clk.Now()); before-left < 45*time.Second {
+		t.Errorf("after 90 seconds %s are left of %s", left, before)
+	}
+	h.overAndClean()
+}
+
+// One line had its try by address and the next one has it now, as the server restarts: the
+// next server gives neither of them another.
+func TestARestartGivesNoLineItsTryByAddressAgain(t *testing.T) {
+	h := overdueLines(t, always, "1", "2", "3")
+	h.advance(time.Minute)
+	if err := h.eng.Exec(t.Context(), func() { h.eng.calls["c1"].app.(*OutboundDial).until = h.clk.Now() }); err != nil {
+		t.Fatal(err)
+	}
+	for range 60 {
+		if h.advance(time.Second); len(byAddress(h)) == 2 {
+			break
+		}
+	}
+	if by := byAddress(h); len(by) != 2 {
+		t.Fatalf("dialled by address %q, want two lines", by)
+	}
+	h.restart(nil)
+	h.advance(3*DefaultEmergencyRing + 3*connectSilence)
+	by := byAddress(h)
+	if slices.Sort(by); len(slices.Compact(slices.Clone(by))) != len(by) || h.a1.Calls() != 0 {
+		t.Errorf("dialled by address %q, the caller has %d calls", by, h.a1.Calls())
+	}
+	h.advance(time.Minute)
+	h.assertClean()
+}
+
+// A line that rang had the call already: it gets no try by address when the time is over.
+func TestALineThatRangHasNoTryByAddress(t *testing.T) {
+	h := overdueHarness(t, func(at string) bool { return at == "trk-2" })
+	h.carrierA.SetNumber("112", rings)
+	h.advance(time.Minute)
+	if err := h.eng.Exec(t.Context(), func() {
+		o := h.eng.calls["c1"].app.(*OutboundDial)
+		if !slices.ContainsFunc(o.left, func(ch TrunkChoice) bool { return ch.TrunkID == "1" && ch.rang }) {
+			t.Errorf("line 1 did not ring and was not left: %+v", o.left)
+		}
+		o.until = h.clk.Now()
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(2*DefaultEmergencyRing + 3*connectSilence)
+	if by := byAddress(h); slices.Contains(by, "1") {
+		t.Errorf("dialled by address %q", by)
+	}
+	h.a1.HangUp()
+	h.advance(time.Minute)
+	h.assertClean()
+}
+
+// While the server stops, a call no line took begins its route again: with the time it has.
+func TestTheRouteThatBeginsAgainKeepsTheTime(t *testing.T) {
+	h := overdueHarness(t, func(string) bool { return false })
+	h.advance(20 * time.Second)
+	until := untilOf(t, h)
+	h.eng.Leaving()
+	h.carrierA.SetNumber("112", refuses)
+	h.carrierB.SetNumber("112", refuses)
+	h.carrierA.Refuse(asterisk.CauseCongestion)
+	h.carrierB.Refuse(asterisk.CauseCongestion)
+	for range 60 {
+		h.advance(time.Second)
+	}
+	stays := 0
+	if err := h.eng.Exec(t.Context(), func() { stays = h.eng.calls["c1"].app.(*OutboundDial).stays }); err != nil {
+		t.Fatal(err)
+	}
+	if now := untilOf(t, h); stays == 0 || !now.Equal(until) {
+		t.Errorf("the route began again %d times, the time ends at %s, before at %s", stays, now, until)
+	}
+	h.a1.HangUp()
+	h.advance(time.Minute)
+	h.assertClean()
 }

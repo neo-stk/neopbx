@@ -243,10 +243,18 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	// line the snapshot has: then the call goes on, as after a saved talk (lineCut)
 	cut := s.cut || snapHop != nil && !slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return !e.mayHaveCut(l.HangupAt) })
 	o.talked = !cut && e.wasConnected(c.caller, s.Legs[0].State)
-	if most := e.now().Add(o.mostTime(c)); s.cut || o.until.After(most) {
-		o.until = most // new after a talk, and never longer than that, whatever the clocks say
+	if most := o.mostTime(c); s.cut || s.Dial == nil || s.Dial.TimeLeft == nil {
+		o.until = e.now().Add(most) // new after a talk too
+	} else {
+		// A call that is taken over gets a line for a ring time at least
+		left := time.Duration(*s.Dial.TimeLeft) * time.Second
+		o.until = e.now().Add(max(min(left, most), o.emergencyRing(c)))
+	}
+	if s.cut {
+		o.addressed = nil
 	}
 	c.app = o
+	c.After(timeLeftTimer, timeLeftEvery)
 	c.Logger().Info("took over an emergency call that rang at the start", "line", line, "second_server", second,
 		"lines_left", len(o.d.Trunks), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
 		"not_in_snapshot", len(unnamed), "doubtful", len(doubtful))
@@ -331,7 +339,10 @@ func dialFrom(choices []TrunkChoice, number string, built builtFor, place *adopt
 			}
 		}
 	}
-	o.again, o.pass, o.until = hopsAgain(place.Again, choices), place.Pass, place.Until
+	o.again, o.pass = hopsAgain(place.Again, choices), place.Pass
+	for _, ch := range hopsAgain(place.Addressed, choices) {
+		o.wasAddressed(ch)
+	}
 	for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
 		if !rings(ch) {
 			o.refused = append(o.refused, &refusedHop{TrunkChoice: ch, place: i})
