@@ -63,7 +63,7 @@ func TestAW70BBaseGivesEachHandsetItsOwnAccount(t *testing.T) {
 		if common.status != 200 || file.status != 200 {
 			t.Fatalf("the base's files after the removal: %d %d", common.status, file.status)
 		}
-		for _, want := range []string{"account.1.user_name = dev-1", "account.2.enable = 0", "account.2.user_name = \n", "account.2.password = \n"} {
+		for _, want := range []string{"account.1.user_name = dev-1", "account.2.enable = 0", "account.2.user_name = %NULL%\n", "account.2.password = %NULL%\n"} {
 			if !strings.Contains(string(file.raw), want) {
 				t.Errorf("after the removal the MAC file lacks %q:\n%s", want, file.raw)
 			}
