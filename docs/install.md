@@ -263,15 +263,18 @@ meetings fence is the other container with `NET_ADMIN` ([meetings.md](meetings.m
 
 ### Behind your own reverse proxy
 
-Set `NEOPBX_HTTPS=off`, let the server listen on the loopback address only and trust the proxy, in
-`/opt/neopbx/.env` (for a proxy on another machine, `NEOPBX_HOST` and `NEOPBX_PLAIN_HOST` name the
-address it reaches instead):
+Set `NEOPBX_HTTPS=off`, let the plain HTTP port listen on the loopback address only and trust the
+proxy, in `/opt/neopbx/.env` (for a proxy on another machine, `NEOPBX_PLAIN_HOST` names the address
+it reaches instead):
 
 ```sh
 NEOPBX_HTTPS=off
-NEOPBX_HOST=127.0.0.1
+NEOPBX_PLAIN_HOST=127.0.0.1
 NEOPBX_TRUST_PROXY=loopback
 ```
+
+`NEOPBX_HOST` stays as it is: desk phones fetch their settings on port 3377 of that address, past
+the proxy.
 
 Then `sudo bash /opt/neopbx/neopbx-docker.sh update` applies them. The server still makes a
 certificate for SIP over TLS; upload the proxy's certificate or name its files there (source
@@ -304,8 +307,8 @@ change touches.
 | `NEOPBX_PROVISIONING_PORT`, `NEOPBX_PROVISIONING_HTTP_PORT` | `3377`, `0` | The ports for desk phones only: HTTPS that asks for device certificates, and plain HTTP for files without secrets (`0`: none). |
 | `NEOPBX_PUBLIC_HOST` | none | The host name of the certificate. The console can save it too. |
 | `NEOPBX_CERT_SOURCE`, `NEOPBX_ACME_DIRECTORY`, `NEOPBX_ACME_EMAIL` | `self_signed`, `letsencrypt`, none | Where the certificate comes from, which ACME directory, and the account's mail address ([certificates.md](certificates.md)). |
-| `NEOPBX_HOST` | `0.0.0.0` (the image's) | The server's address; `127.0.0.1` behind a local proxy. |
-| `NEOPBX_PLAIN_HOST` | none | The address of the plain HTTP port alone, when HTTPS stays on `NEOPBX_HOST`: `127.0.0.1` closes port 3376 to the network. The VM image sets it. |
+| `NEOPBX_HOST` | `0.0.0.0` (the image's) | The server's address, also of the ports for desk phones. |
+| `NEOPBX_PLAIN_HOST` | none | The address of the plain HTTP port alone: `127.0.0.1` closes port 3376 to the network, for example behind a proxy on the same machine. The VM image sets it. |
 | `NEOPBX_SIP_PORT`, `NEOPBX_SIP_TLS_PORT` | `5060`, `5061` | SIP ports, from 1024 up: Asterisk runs without any capability and cannot listen below 1024, so the installers, an update and the console refuse such a port. |
 | `NEOPBX_SIP_BIND` | none | The one IP address SIP and audio listen on, for a machine with several addresses (a VPN address for phones next to a public one); empty for every address. It replaces the IPv6 transports and needs a restart of Asterisk. |
 | `NEOPBX_SIP_TLS_CIPHERS` | none | TLS 1.2 suites of SIP over TLS in OpenSSL's names; empty takes ECDHE with AEAD only. |
@@ -833,7 +836,7 @@ settings the file lacks, checks the folders and:
    ([#2319](https://github.com/neo-stk/neopbx/issues/2319)).
 
 With PostgreSQL there is no database copy: the update says so, and a rollback works only while
-the new binary added no migration. Take a backup with `pg_dump` first. Set
+the new binary added no migration. [Take a backup](#back-up-and-move-natively) first. Set
 `max_locks_per_transaction = 256` on a PostgreSQL server that also runs other databases, so a
 restore finds room in its lock table ([backup.md](backup.md#postgresql)).
 
@@ -857,20 +860,26 @@ first slot's keeper with that binary and stops the second. That cuts the connect
 hold, so while they hold any the rollback changes nothing and says how many; `--force` goes back
 anyway.
 
-### Backup by hand
-
-There are no backup commands yet (#123). By hand:
+### Back up and move natively
 
 ```sh
-sudo bash /opt/neopbx/neopbx.sh stop
-sudo tar -czf /root/neopbx-$(date +%F).tar.gz /etc/neopbx /var/lib/neopbx /var/lib/neopbx-media /etc/asterisk /var/lib/asterisk /var/spool/asterisk
-sudo bash /opt/neopbx/neopbx.sh start
+sudo NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server backup --passphrase-file /root/neopbx-passphrase --out /root
 ```
 
-Keep the tarball like a password: it holds the server's secret, the ARI password and every
-account's password hash. To restore, unpack it with `sudo tar -xzf FILE -C /` on a machine
-without NeoPBX, then install; the install keeps the settings and the data it finds and makes no
-new owner.
+The server keeps running. The backup holds the database (SQLite or PostgreSQL), the recordings,
+voicemail, uploaded prompts and music, and with a passphrase also the server's keys and settings.
+Without one it only restores on the same server, or with the old server's secret. With PostgreSQL
+the machine needs `pg_dump`, at least as new as the database server
+([backup.md](backup.md#postgresql)). Copy the file to another machine and keep the passphrase
+apart from it. Backups by a schedule and to a target are under Settings › Backups.
+
+To move to a new machine, install NeoPBX there, copy the file and the passphrase to it, then:
+
+```sh
+sudo systemctl stop neopbx-server
+sudo NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env /opt/neopbx/bin/neopbx-server restore /root/FILE --passphrase-file /root/neopbx-passphrase --yes
+sudo systemctl start neopbx-server
+```
 
 ### Uninstall natively
 
