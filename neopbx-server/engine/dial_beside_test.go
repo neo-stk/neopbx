@@ -269,3 +269,115 @@ func TestTheNextServerHasTheEmergencyCallWhoseDialWasOut(t *testing.T) {
 		h.assertClean()
 	})
 }
+
+// What comes to an outside call while its dial is out.
+func TestWhatComesWhileADialIsOut(t *testing.T) {
+	// out is a call whose dial is out, with its application in the loop
+	out := func(t *testing.T, number string, made bool, do func(c *Call, o *OutboundDial), change ...func(*routingHarness)) (*routingHarness, *slowDial, func()) {
+		t.Helper()
+		h, port := slowDialHarness(t, 5*time.Second, made, func(r *Routing) {
+			for id, line := range r.Trunks {
+				line.ForeignNumbers, line.SendsLocation = true, true
+				r.Trunks[id] = line
+			}
+		})
+		if len(change) > 0 {
+			h.stopEngine()
+			change[0](h)
+			h.startEngine()
+			h.settle()
+		}
+		release := port.slow()
+		h.a1.Dial(number)
+		port.asks(t, h, 1)
+		if err := h.eng.Exec(t.Context(), func() {
+			c := h.eng.calls["c1"]
+			o := c.app.(*OutboundDial)
+			if o.dialling == nil {
+				t.Fatal("no dial is out")
+			}
+			do(c, o)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.handled()
+		return h, port, release
+	}
+	over := func(t *testing.T, h *routingHarness) {
+		t.Helper()
+		h.a1.HangUp()
+		h.advance(time.Minute)
+		h.assertClean()
+	}
+	t.Run("the call goes elsewhere", func(t *testing.T) {
+		eachWay(t, func(t *testing.T, made bool) {
+			h, port, release := out(t, "03023125099", made, func(c *Call, o *OutboundDial) {
+				d := o.d
+				d.Trunks = d.Trunks[1:]
+				c.Enter(newOutboundDial(d, false))
+			})
+			port.asks(t, h, 2)
+			release()
+			h.settle()
+			h.advance(3 * time.Second)
+			if h.carrierA.Calls() != 0 || !h.a1.TalksTo(h.carrierB) {
+				t.Errorf("line 1 has %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+			}
+			over(t, h)
+		})
+	})
+	t.Run("the leg is hung up", func(t *testing.T) {
+		eachWay(t, func(t *testing.T, made bool) {
+			h, _, release := out(t, "112", made, func(c *Call, o *OutboundDial) { c.Hangup(o.dialling, asterisk.CauseNormal, LegCancelled) })
+			release()
+			h.settle()
+			h.advance(3 * time.Second)
+			if n := h.carrierA.Calls() + h.carrierB.Calls(); n != 1 {
+				t.Errorf("the emergency call has %d lines", n)
+			}
+			over(t, h)
+		})
+	})
+	t.Run("another line is back", func(t *testing.T) {
+		// The line that is dialled has its ring time then, and not the last one's
+		h, _, release := out(t, "112", true, func(c *Call, o *OutboundDial) {
+			back := o.d.Trunks[o.next]
+			o.next, o.second = len(o.d.Trunks), nil
+			o.resting = append(o.resting, back)
+			o.isBack(c, back)
+		}, func(h *routingHarness) { h.carrierA.SetNumber("112", rings) })
+		release()
+		h.settle()
+		h.advance(DefaultEmergencyRing + 3*time.Second)
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Errorf("the call is not on the line that is back: %q", h.ast.Leftovers())
+		}
+		over(t, h)
+	})
+	t.Run("the next server reads where it is", func(t *testing.T) {
+		h, _, release := out(t, "112", false, func(c *Call, o *OutboundDial) {
+			if p := o.place(c); !p.Location {
+				t.Error("it does not say that the line was dialled with the caller's location")
+			}
+		}, func(h *routingHarness) { h.cfg.EmergencyLocation = func(string) string { return "country=DE" } })
+		release()
+		h.settle()
+		over(t, h)
+	})
+	t.Run("Asterisk has no endpoint for the caller's number", func(t *testing.T) {
+		h, port, release := out(t, "03023125099", false, func(c *Call, o *OutboundDial) {
+			d := o.d
+			d.Trunks = slices.Clone(d.Trunks[:1])
+			d.Trunks[0].ShownE164 = "+494066969123"
+			c.Enter(newOutboundDial(d, false))
+		})
+		port.asks(t, h, 2)
+		release()
+		h.settle()
+		h.advance(3 * time.Second)
+		if want := []string{"trk-1", ForeignEndpointPrefix + "1", "trk-1"}; !h.a1.TalksTo(h.carrierA) || len(port.got()) != 3 {
+			t.Errorf("Asterisk was asked for %q, want %q", port.got(), want)
+		}
+		over(t, h)
+	})
+}
