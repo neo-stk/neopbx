@@ -56,7 +56,7 @@ VLAN_ID_IP_PHONE={{q .VLAN}}
 VLAN_PRI_IP_PHONE={{q .VLANPriority}}
 {{- end}}
 {{- if .LLDP}}
-LLDP_ENABLE="Y"
+LLDP_ENABLE={{q .LLDP}}
 {{- end}}
 {{- if .Syslog}}
 SYSLOG_ADDR={{q .Syslog}}

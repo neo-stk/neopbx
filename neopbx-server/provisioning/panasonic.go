@@ -104,7 +104,7 @@ type panasonicData struct {
 	Keys                                []panasonicKey
 	AdminPassword, NTP, POSIX, Language string
 	VLAN, VLANPriority                  int
-	LLDP                                bool
+	LLDP                                string // Y or N, empty beside a VLAN
 	Syslog                              string
 	SyslogOff                           bool
 	SyslogPort                          int
@@ -229,7 +229,10 @@ func panasonicView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, .
 	if p.Network.VLANID != 0 {
 		d.VLAN, d.VLANPriority = p.Network.VLANID, p.Network.VLANPriority
 	} else {
-		d.LLDP = p.Network.LLDP
+		d.LLDP = "Y"
+	}
+	if !p.Network.LLDP {
+		d.LLDP = "N"
 	}
 	d.SyslogOff = p.SyslogOff()
 	if p.Syslog != nil {

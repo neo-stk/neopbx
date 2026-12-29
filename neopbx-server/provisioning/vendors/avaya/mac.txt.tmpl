@@ -50,9 +50,7 @@ SET DAYLIGHT_SAVING_SETTING_MODE "0"
 SET L2Q "1"
 SET L2QVLAN {{q .VLAN}}
 {{- end}}
-{{- if .LLDP}}
-SET LLDP_ENABLED "1"
-{{- end}}
+SET LLDP_ENABLED "{{if .LLDP}}1{{else}}0{{end}}"
 {{- if .Syslog}}
 SET LOGSRVR {{q .Syslog}}
 {{- else if .SyslogOff}}
