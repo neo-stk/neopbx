@@ -1421,10 +1421,10 @@ function handleCallDecision(systemId: string, callId: string, action: 'answer' |
 		// Only upon explicit Answer action, ask any other system with a live call to hold
 		for (const other of hosts.values()) {
 			if (other.system.id !== systemId && other.state?.in_call && !other.window.isDestroyed()) {
-				const activeId = other.state.active_calls?.[0]?.call_id ?? '';
+				// Empty: the page's current call, which after a swap is not the first or last here
 				other.window.webContents.send(CHANNEL.callAction, {
 					action: 'hold',
-					call_id: activeId
+					call_id: ''
 				} satisfies CallAction);
 			}
 		}
@@ -1468,10 +1468,9 @@ function onHangupHotkey(): void {
 		: [...hosts.values()];
 	for (const h of ordered) {
 		if (h.state?.in_call && !h.window.isDestroyed()) {
-			const callId = h.state.active_calls?.[h.state.active_calls.length - 1]?.call_id ?? '';
 			h.window.webContents.send(CHANNEL.callAction, {
 				action: 'hangup',
-				call_id: callId
+				call_id: ''
 			} satisfies CallAction);
 			return;
 		}
