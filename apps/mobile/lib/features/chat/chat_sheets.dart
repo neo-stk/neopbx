@@ -860,80 +860,104 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
   }
 }
 
-/// Closes an external SMS conversation, with an optional transcript recipient email.
-Future<void> showCloseConversationSheet(BuildContext context, WidgetRef ref, ChatConversation conversation) async {
-  final ctrl = TextEditingController();
-  await showNeoSheet<void>(
-    context: context,
-    builder: (sheetContext, bottom) {
-      final l10n = sheetContext.l10n;
-      return NeoSheet(
-        title: l10n.chatCloseTitle(sanitizeChatSingleLine(conversation.title)),
-        bottom: bottom,
-        actions: [
-          NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(sheetContext).pop()),
-          NeoButton(
-            label: l10n.chatClose,
-            kind: NeoButtonKind.primary,
-            onPressed: () async {
-              final email = ctrl.text.trim();
-              Navigator.of(sheetContext).pop();
-              await ref
-                  .read(chatThreadProvider(conversation.id).notifier)
-                  .close(transcriptTo: email.isEmpty ? null : email);
-            },
-          ),
-        ],
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.chatCloseText, style: NeoText.body.copyWith(color: sheetContext.neo.ink2)),
-            const SizedBox(height: NeoSpace.s3),
-            NeoTextField(
-              label: l10n.chatTranscriptTo,
-              hint: l10n.chatTranscriptHint,
-              controller: ctrl,
-              keyboardType: TextInputType.emailAddress,
-              textDirection: TextDirection.ltr,
-            ),
-          ],
-        ),
-      );
-    },
-  );
-  ctrl.dispose();
+/// A sheet with one text field, whose controller lives until the sheet is off
+/// the screen, not only until it is closed.
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({required this.builder, this.text = ''});
+
+  final String text;
+  final Widget Function(BuildContext context, TextEditingController controller) builder;
+
+  @override
+  State<_TextSheet> createState() => _TextSheetState();
 }
 
-/// Renames a group conversation.
-Future<void> showRenameConversationSheet(BuildContext context, WidgetRef ref, ChatConversation conversation) async {
-  final ctrl = TextEditingController(text: conversation.title);
-  await showNeoSheet<void>(
-    context: context,
-    builder: (sheetContext, bottom) {
-      final l10n = sheetContext.l10n;
-      return NeoSheet(
-        title: l10n.chatRenameTitle,
-        bottom: bottom,
-        actions: [
-          NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(sheetContext).pop()),
-          NeoButton(
-            label: l10n.chatRename,
-            kind: NeoButtonKind.primary,
-            onPressed: () async {
-              final next = ctrl.text.trim();
-              if (next.isEmpty) return;
-              Navigator.of(sheetContext).pop();
-              await ref.read(chatThreadProvider(conversation.id).notifier).rename(next);
-            },
-          ),
-        ],
-        body: NeoTextField(label: l10n.chatGroupTitle, controller: ctrl, autofocus: true),
-      );
-    },
-  );
-  ctrl.dispose();
+class _TextSheetState extends State<_TextSheet> {
+  late final _controller = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
 }
+
+/// Closes an external SMS conversation, with an optional transcript recipient email.
+Future<void> showCloseConversationSheet(BuildContext context, WidgetRef ref, ChatConversation conversation) =>
+    showNeoSheet<void>(
+      context: context,
+      builder: (_, bottom) => _TextSheet(
+        builder: (sheetContext, ctrl) {
+          final l10n = sheetContext.l10n;
+          return NeoSheet(
+            title: l10n.chatCloseTitle(sanitizeChatSingleLine(conversation.title)),
+            bottom: bottom,
+            actions: [
+              NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(sheetContext).pop()),
+              NeoButton(
+                label: l10n.chatClose,
+                kind: NeoButtonKind.primary,
+                onPressed: () async {
+                  final email = ctrl.text.trim();
+                  Navigator.of(sheetContext).pop();
+                  await ref
+                      .read(chatThreadProvider(conversation.id).notifier)
+                      .close(transcriptTo: email.isEmpty ? null : email);
+                },
+              ),
+            ],
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.chatCloseText, style: NeoText.body.copyWith(color: sheetContext.neo.ink2)),
+                const SizedBox(height: NeoSpace.s3),
+                NeoTextField(
+                  label: l10n.chatTranscriptTo,
+                  hint: l10n.chatTranscriptHint,
+                  controller: ctrl,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+/// Renames a group conversation.
+Future<void> showRenameConversationSheet(BuildContext context, WidgetRef ref, ChatConversation conversation) =>
+    showNeoSheet<void>(
+      context: context,
+      builder: (_, bottom) => _TextSheet(
+        text: conversation.title,
+        builder: (sheetContext, ctrl) {
+          final l10n = sheetContext.l10n;
+          return NeoSheet(
+            title: l10n.chatRenameTitle,
+            bottom: bottom,
+            actions: [
+              NeoButton(label: l10n.cancel, onPressed: () => Navigator.of(sheetContext).pop()),
+              NeoButton(
+                label: l10n.chatRename,
+                kind: NeoButtonKind.primary,
+                onPressed: () async {
+                  final next = ctrl.text.trim();
+                  if (next.isEmpty) return;
+                  Navigator.of(sheetContext).pop();
+                  await ref.read(chatThreadProvider(conversation.id).notifier).rename(next);
+                },
+              ),
+            ],
+            body: NeoTextField(label: l10n.chatGroupTitle, controller: ctrl, autofocus: true),
+          );
+        },
+      ),
+    );
 
 /// Long-press / accessible actions for one confirmed message (only what the server allows).
 Future<void> showMessageActionsSheet({
