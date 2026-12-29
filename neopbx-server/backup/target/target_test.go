@@ -612,6 +612,30 @@ func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	soon("Delete", func() error { return tgt.Delete(ctx, nameA) })
+	hung := func() Target {
+		t.Helper()
+		stopped.Store(false)
+		tgt, err := Open(t.Context(), s, Options{AllowLoopback: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { tgt.Close() })
+		stopped.Store(true)
+		tgt.(*sftpTarget).grace = 50 * time.Millisecond
+		return tgt
+	}
+	soon("Get", func() error { return hung().Get(ctx, nameA, io.Discard) })
+	soon("List", func() error { _, err := hung().List(ctx); return err })
+	soon("Put", func() error { return hung().Put(ctx, nameA, os.Args[0]) })
+	// Without an end of ctx, as in a run of the archive
+	silent := hung()
+	silent.(*sftpTarget).silence = 200 * time.Millisecond
+	soon("Put to a silent server", func() error {
+		if err := silent.Put(t.Context(), nameA, os.Args[0]); err == nil {
+			return errors.New("it worked")
+		}
+		return context.DeadlineExceeded
+	})
 	soon("Open", func() error {
 		_, err := Open(t.Context(), s, Options{AllowLoopback: true, Timeout: 200 * time.Millisecond})
 		return err

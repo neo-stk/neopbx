@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -124,6 +126,14 @@ type sftpTarget struct {
 	client *sftp.Client
 	dir    string
 	names  *regexp.Regexp
+	// heard is when the server last sent something, silence how long it may
+	// send nothing (endWith)
+	heard   *atomic.Int64
+	silence time.Duration
+	// grace is the time a Put or Get has to end by itself once its context has
+	grace time.Duration
+	// writing counts the Gets that wait for whoever takes the file
+	writing atomic.Int32
 }
 
 func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
@@ -172,11 +182,12 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	heard := &atomic.Int64{}
 	// Neither the handshake nor the start of SFTP takes a context: closing
 	// the connection ends both when the server does not answer
 	stop := context.AfterFunc(dctx, func() { raw.Close() })
 	defer stop()
-	c, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
+	c, chans, reqs, err := ssh.NewClientConn(heardConn{raw, heard}, addr, cfg)
 	if err != nil {
 		raw.Close()
 		if dctx.Err() != nil {
@@ -201,13 +212,23 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if dir == "" {
 		dir = "."
 	}
-	return &sftpTarget{conn: conn, client: client, dir: dir}, nil
+	return &sftpTarget{conn: conn, client: client, dir: dir, heard: heard, silence: sftpSilence, grace: sftpGrace}, nil
 }
 
 func (t *sftpTarget) Put(ctx context.Context, name, local string) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	// With time to remove the half file when the server still answers
+	defer t.endAfter(ctx, t.grace)()
+	err := t.put(ctx, name, local)
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
+}
+
+func (t *sftpTarget) put(ctx context.Context, name, local string) error {
 	if err := t.client.MkdirAll(t.dir); err != nil {
 		return err
 	}
@@ -243,9 +264,13 @@ func (t *sftpTarget) Put(ctx context.Context, name, local string) error {
 }
 
 func (t *sftpTarget) List(ctx context.Context) ([]Object, error) {
+	defer t.endWith(ctx)()
 	entries, err := t.client.ReadDir(t.dir)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, os.ErrNotExist) {
 		return []Object{}, nil
+	}
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		return nil, err
@@ -265,12 +290,15 @@ func (t *sftpTarget) Get(ctx context.Context, name string, w io.Writer) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	defer t.endAfter(ctx, t.grace)()
 	f, err := t.client.Open(path.Join(t.dir, name))
-	if err != nil {
-		return err
+	if err == nil {
+		defer f.Close()
+		_, err = f.WriteTo(taker{w, t})
 	}
-	defer f.Close()
-	_, err = f.WriteTo(w)
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return err
 }
 
@@ -317,11 +345,78 @@ func (t *sftpTarget) Holds(ctx context.Context) (bool, error) {
 	return len(entries) > 0, err
 }
 
-// endWith closes the connection when ctx ends, until the function it answers
-// is called: a request takes no context, and one the server does not answer
-// waits for ever.
-func (t *sftpTarget) endWith(ctx context.Context) func() bool {
-	return context.AfterFunc(ctx, func() { t.conn.Close() })
+// sftpSilence is how long the server may send nothing while a request waits
+// for it. Every block of a file is answered, so also a slow line is not silent
+// that long.
+const sftpSilence = 5 * time.Minute
+
+// sftpGrace is how long a Put whose context ended may take to remove its half
+// file, and a Get to notice that nobody reads on. The connection then stays for
+// the next file.
+const sftpGrace = 5 * time.Second
+
+// endWith closes the connection when ctx ends or the server falls silent,
+// until the function it answers is called: a request takes no context, and one
+// the server does not answer waits for ever.
+func (t *sftpTarget) endWith(ctx context.Context) func() { return t.endAfter(ctx, 0) }
+
+// endAfter is endWith with some time for a last request once ctx has ended.
+func (t *sftpTarget) endAfter(ctx context.Context, grace time.Duration) func() {
+	done := make(chan struct{})
+	start := time.Now()
+	go func() {
+		look := time.NewTicker(t.silence / 10)
+		defer look.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ctx.Done():
+				select {
+				case <-done:
+				case <-time.After(grace):
+					t.conn.Close()
+				}
+				return
+			case <-look.C:
+				if t.writing.Load() == 0 && time.Since(start) > t.silence && time.Since(time.Unix(0, t.heard.Load())) > t.silence {
+					t.conn.Close()
+					return
+				}
+			}
+		}
+	}()
+	return func() { close(done) }
+}
+
+// taker is where a Get writes to. The server has nothing to send while it is
+// slow, so that time does not count as silence.
+type taker struct {
+	io.Writer
+	t *sftpTarget
+}
+
+func (w taker) Write(p []byte) (int, error) {
+	w.t.writing.Add(1)
+	defer func() {
+		w.t.heard.Store(time.Now().UnixNano())
+		w.t.writing.Add(-1)
+	}()
+	return w.Writer.Write(p)
+}
+
+// heardConn notes when the server last sent something.
+type heardConn struct {
+	net.Conn
+	at *atomic.Int64
+}
+
+func (c heardConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if n > 0 {
+		c.at.Store(time.Now().UnixNano())
+	}
+	return n, err
 }
 
 // Close ends the connection first: the client's own Close waits for the
