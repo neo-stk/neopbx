@@ -126,6 +126,17 @@ bool QuitRequested(const std::vector<std::string>& arguments) {
   return false;
 }
 
+// A click on a notification (desktop_messages.h), or a link that looks like one.
+bool IsMessageLink(const std::vector<std::string>& arguments) {
+  const std::string prefix = "neopbx://message";
+  for (const auto& a : arguments) {
+    std::string lower(a.substr(0, prefix.size()));
+    for (auto& c : lower) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (lower == prefix) return true;
+  }
+  return false;
+}
+
 bool StartedByPrint() {
   for (const auto& a : g_start_arguments) {
     std::string lower(a);
@@ -189,8 +200,9 @@ bool HandleSecondStart(HWND window, LPARAM lparam) {
     }
   }
   // The person started the app again: show it. The uninstaller's --quit
-  // shows nothing (#2351).
-  if (!QuitRequested(arguments)) {
+  // shows nothing (#2351). A notification's link does so only once Dart knows
+  // that the app made it.
+  if (!QuitRequested(arguments) && !IsMessageLink(arguments)) {
     if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);

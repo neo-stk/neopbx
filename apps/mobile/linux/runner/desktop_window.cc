@@ -404,6 +404,10 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
     TakeFocusAgain(g_state.window);
     gtk_widget_show(GTK_WIDGET(g_state.window));
     gtk_window_deiconify(g_state.window);
+    // A click on a notification: its token lets the window come forward (Wayland)
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_STRING && *fl_value_get_string(args) != '\0') {
+      gtk_window_set_startup_id(g_state.window, fl_value_get_string(args));
+    }
     gtk_window_present(g_state.window);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(name, "hide") == 0) {
@@ -485,6 +489,22 @@ gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
   return TRUE;
 }
 
+// Flutter reads from the window manager who is in front, and some never say it
+// (openbox). GTK knows it from the keyboard's focus. Hidden and minimized,
+// Flutter is right by itself.
+void OnActive(GObject* window, GParamSpec* spec, gpointer messenger) {
+  GdkWindow* shown = gtk_widget_get_window(GTK_WIDGET(window));
+  if (!gtk_widget_get_visible(GTK_WIDGET(window)) || shown == nullptr ||
+      (gdk_window_get_state(shown) & (GDK_WINDOW_STATE_WITHDRAWN | GDK_WINDOW_STATE_ICONIFIED)) != 0) {
+    return;
+  }
+  const char* state =
+      gtk_window_is_active(GTK_WINDOW(window)) ? "AppLifecycleState.resumed" : "AppLifecycleState.inactive";
+  g_autoptr(GBytes) message = g_bytes_new_static(state, strlen(state));
+  fl_binary_messenger_send_on_channel(FL_BINARY_MESSENGER(messenger), "flutter/lifecycle", message, nullptr, nullptr,
+                                      nullptr);
+}
+
 }  // namespace
 
 void desktop_window_prepare(GtkWindow* window) {
@@ -520,6 +540,7 @@ void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(g_state.press_gesture), GTK_PHASE_CAPTURE);
   g_signal_connect(g_state.press_gesture, "pressed", G_CALLBACK(OnPointerPressed), nullptr);
   g_signal_connect(window, "destroy", G_CALLBACK(OnDestroy), nullptr);
+  g_signal_connect(window, "notify::is-active", G_CALLBACK(OnActive), messenger);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   g_state.channel = fl_method_channel_new(messenger, "org.neopbx.app/desktop_window",
                                           FL_METHOD_CODEC(codec));

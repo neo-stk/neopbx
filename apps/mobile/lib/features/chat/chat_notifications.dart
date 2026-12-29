@@ -348,7 +348,7 @@ typedef ChatConversationOpener = Future<void> Function(String systemId, String c
 
 /// Callback returning whether [systemId]/[conversationId] is currently visible
 /// in the foreground (so no redundant notification is shown).
-typedef ChatForegroundChecker = bool Function(String systemId, String conversationId);
+typedef ChatForegroundChecker = FutureOr<bool> Function(String systemId, String conversationId);
 
 /// Callback returning whether chat notifications should hide sender names and
 /// message text and omit the inline reply action.
@@ -408,7 +408,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
 
   @override
   Future<bool> handleIncomingWake({required String systemId, required String conversationId, String? messageId}) async {
-    if (isVisibleInForeground?.call(systemId, conversationId) ?? false) {
+    if (await (isVisibleInForeground?.call(systemId, conversationId) ?? false)) {
       return false;
     }
     final repo = await resolveRepository(systemId);

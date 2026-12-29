@@ -61,7 +61,10 @@ class AppDelegate: FlutterAppDelegate {
 
   // Links from other programs (tel:, callto:, sip:, neopbx://, the identity
   // provider's way back). macOS runs one NeoPBX and sends them to it.
-  override func application(_ application: NSApplication, open urls: [URL]) {
+  override func application(_ application: NSApplication, open all: [URL]) {
+    // Windows' notifications come back by this link. Here a click needs none, so nothing takes it
+    let urls = all.filter { !$0.absoluteString.lowercased().hasPrefix("neopbx://message") }
+    if urls.isEmpty { return }
     DesktopLinksPlugin.deliver(urls.map { $0.absoluteString })
     // A print's link: the fax window shows the printout, and the app decides whether the main window comes
     // up (locked, signed out) (#2023)
@@ -360,7 +363,9 @@ final class TrayPlugin: NSObject, FlutterPlugin {
 
 /// `org.neopbx.app/call_notifications`
 /// (lib/features/desktop/call_notifications.dart): a ringing call in the
-/// Notification Center with Answer and Decline.
+/// Notification Center with Answer and Decline. And `org.neopbx.app/message_notifications`
+/// (message_notifications.dart): chat messages, voicemail and faxes. macOS has one delegate
+/// for both.
 final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenterDelegate {
   private static var shared: CallNotificationsPlugin?
   private var channel: FlutterMethodChannel?
@@ -370,12 +375,24 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
   private var count = 0
   private var current: String?
 
+  private var messages: FlutterMethodChannel?
+  // What stands in for a message's text where macOS hides it, on the locked screen unless
+  // the person chose otherwise: a category carries it, one for each wording.
+  private var categories: [String: UNNotificationCategory] = [:]
+  // A click that came before the app's Dart asked: it started the app.
+  private var click: [String: String]?
+  private var listens = false
+
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "org.neopbx.app/call_notifications", binaryMessenger: registrar.messenger)
     let plugin = CallNotificationsPlugin()
     plugin.channel = channel
     shared = plugin
     registrar.addMethodCallDelegate(plugin, channel: channel)
+    let messages = FlutterMethodChannel(
+      name: "org.neopbx.app/message_notifications", binaryMessenger: registrar.messenger)
+    messages.setMethodCallHandler { [weak plugin] call, result in plugin?.handleMessage(call, result: result) }
+    plugin.messages = messages
     UNUserNotificationCenter.current().delegate = plugin
   }
 
@@ -388,9 +405,7 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
         identifier: "answer", title: args["answer"] as? String ?? "Answer", options: [.foreground])
       let decline = UNNotificationAction(
         identifier: "decline", title: args["decline"] as? String ?? "Decline", options: [.destructive])
-      center.setNotificationCategories([
-        UNNotificationCategory(identifier: Self.category, actions: [answer, decline], intentIdentifiers: [])
-      ])
+      setCategory(UNNotificationCategory(identifier: Self.category, actions: [answer, decline], intentIdentifiers: []))
       let content = UNMutableNotificationContent()
       content.title = args["title"] as? String ?? ""
       content.body = args["body"] as? String ?? ""
@@ -405,6 +420,71 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
     case "close":
       removeCurrent(center)
       result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// macOS replaces all categories at once, so the others go along.
+  private func setCategory(_ category: UNNotificationCategory) {
+    categories[category.identifier] = category
+    UNUserNotificationCenter.current().setNotificationCategories(Set(categories.values))
+  }
+
+  private func handleMessage(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let center = UNUserNotificationCenter.current()
+    let args = call.arguments as? [String: Any] ?? [:]
+    let system = args["systemId"] as? String ?? ""
+    let conversation = args["conversationId"] as? String ?? ""
+    let prefix = "org.neopbx.app.message.\(system)/"
+    switch call.method {
+    case "show":
+      let discreet = args["discreet"] as? String ?? "NeoPBX"
+      let category = "org.neopbx.app.message.\(discreet)"
+      if categories[category] == nil {
+        setCategory(
+          UNNotificationCategory(
+            identifier: category, actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: discreet, options: []))
+      }
+      let content = UNMutableNotificationContent()
+      content.title = args["title"] as? String ?? ""
+      content.body = args["body"] as? String ?? ""
+      content.categoryIdentifier = category
+      content.sound = .default
+      content.userInfo = ["systemId": system, "conversationId": conversation]
+      // Asks the person once; later it only says what they chose
+      center.requestAuthorization(options: [.alert, .sound, .badge]) { allowed, _ in
+        guard allowed else {
+          DispatchQueue.main.async { result(FlutterError(code: "no_notification", message: nil, details: nil)) }
+          return
+        }
+        center.add(UNNotificationRequest(identifier: prefix + conversation, content: content, trigger: nil)) { error in
+          DispatchQueue.main.async {
+            result(error.map { FlutterError(code: "no_notification", message: $0.localizedDescription, details: nil) })
+          }
+        }
+      }
+    case "close":
+      center.removeDeliveredNotifications(withIdentifiers: [prefix + conversation])
+      result(nil)
+    case "closeSystem":
+      center.getDeliveredNotifications { delivered in
+        let ids = delivered.map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        DispatchQueue.main.async { result(nil) }
+      }
+    case "standing":
+      center.getDeliveredNotifications { delivered in
+        let count = delivered.filter { $0.request.identifier.hasPrefix("org.neopbx.app.message.") }.count
+        DispatchQueue.main.async { result(count) }
+      }
+    case "locked":
+      let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+      result(session?["CGSSessionScreenIsLocked"] as? Bool ?? false)
+    case "takeClick":
+      listens = true
+      result(click)
+      click = nil
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -442,6 +522,17 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
     default:
       // A click on the notification itself: the app comes forward.
       NSApp.activate(ignoringOtherApps: true)
+      if let clicked = response.notification.request.content.userInfo as? [String: String],
+        clicked["conversationId"] != nil
+      {
+        DispatchQueue.main.async {
+          if self.listens {
+            self.messages?.invokeMethod("onClick", arguments: clicked)
+          } else {
+            self.click = clicked
+          }
+        }
+      }
     }
     completionHandler()
   }

@@ -147,6 +147,11 @@ Section "Uninstall"
   !insertmacro DropScheme "tel"
   !insertmacro DropScheme "callto"
   !insertmacro DropScheme "sip"
+  ; The app's name and icon for Windows' notifications (message_notifications.dart)
+  ReadRegStr $1 HKCU "Software\Classes\AppUserModelId\org.neopbx.app" "IconUri"
+  ${UnStrStr} $2 $1 "$INSTDIR\data"
+  StrCmp $2 "" +2
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\org.neopbx.app"
   ; The fax printer, its start at sign-in, the program's copy and the printouts it holds go with the app; a
   ; removal that could not finish makes the uninstaller's exit code 4 (the program says why on its error output)
   ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"' $0

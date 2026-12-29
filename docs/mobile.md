@@ -621,8 +621,8 @@ action and setting is left out.
   like a fax machine".
 - **Notifications**: a fax wake (below) shows "New fax", or that a fax the person sent went out or
   why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. An Android
-  phone without push shows the same ([Without push](#without-push)). A computer shows none of the
-  app's notifications besides calls yet (#3442).
+  phone without push shows the same ([Without push](#without-push)). So does a
+  computer (Messages as notifications, below).
 
 ## Contacts, recent calls, team, queues and dial pad
 
@@ -1441,6 +1441,29 @@ Who else can use the install key and the session on the same computer:
   names; a click on a notification the call outran does nothing. A call that began ringing with the window in
   front gets its notification (or the flash) once the window leaves the front, and it goes when the
   window is back (`appFrontChangesProvider`, #1290).
+- **Messages as notifications** (`DesktopChatNotifier`,
+  `lib/features/desktop/message_notifications.dart`, #3442): a chat message, a new voicemail, a
+  received fax and the end of a fax the person sent, by the same rules as on a phone without push,
+  while another program is in front or the app is in the tray. In front, the app shows them itself. One
+  stands for each conversation, and it goes once the message was read, here or on another device. A
+  click brings the window forward and opens the chat, Voicemail or Fax. On a locked computer, and with
+  **Hide sender and message text** on, it says only "New message". The computer's own do not disturb holds
+  them back or not, as for every program.
+  - Linux: the freedesktop service, with its activation token, so the window may come forward on
+    Wayland. They end with the app. Whether the screen is locked it asks the login manager (GNOME, KDE)
+    and the desktop's screen saver service. Lockers such as i3lock, swaylock and slock tell nobody, so
+    with one of them only **Hide sender and message text** keeps the text off the screen.
+  - macOS: the Notification Center (`CallNotificationsPlugin`, one delegate for calls and messages). It
+    asks the person at the first message if the setup did not. Where macOS hides previews on the
+    locked screen, "New message" stands there for those that came before.
+  - Windows: toasts (`windows/runner/desktop_messages.cpp`). The app names itself under
+    `HKCU\Software\Classes\AppUserModelId\org.neopbx.app`, which the uninstaller takes out again
+    (`winfiles.DropEntries` for the MSI, `neopbx.nsi` for one person). A click opens a link of the app's
+    own with this install's key (`messageLinkKeyProvider`), so it also works from the notification centre
+    and after the app was closed.
+  A conversation counts as read only while the person has it in front of them: not behind another
+  program, not while it stays open behind another tab or section, and not on a locked computer. There it
+  is read once the screen is unlocked and it still is in front.
 - **The tray** (`trayProvider`, `lib/features/desktop/tray/`): the mono mark with a lamp (lime in a
   call, red and blinking while one rings) and the count of missed calls, unheard voicemail and
   unread chat. Its menu is concept C's: the state, "Call from" per phone system, Available, Away

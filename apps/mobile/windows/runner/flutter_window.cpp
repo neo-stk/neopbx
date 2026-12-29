@@ -4,6 +4,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "desktop_headset.h"
+#include "desktop_messages.h"
 #include "desktop_shortcuts.h"
 #include "desktop_sound.h"
 #include "desktop_tray.h"
@@ -39,6 +40,7 @@ bool FlutterWindow::OnCreate() {
   RegisterDesktopWindowChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopSoundChannel(flutter_controller_->engine()->messenger());
   RegisterDesktopTrayChannel(flutter_controller_->engine()->messenger(), GetHandle());
+  RegisterDesktopMessagesChannel(flutter_controller_->engine()->messenger());
   RegisterDesktopShortcutsChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopHeadsetChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterFaxProcessChannel(flutter_controller_->engine()->messenger(), GetHandle());

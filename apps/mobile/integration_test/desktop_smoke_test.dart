@@ -33,8 +33,11 @@ import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/chat/chat_notifications.dart';
+import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/headset/headset_buttons.dart';
+import 'package:neopbx/features/desktop/message_notifications.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
@@ -318,6 +321,64 @@ void main() {
       if (caps.mode == DockMode.appBar) {
         expect(undocked!['appBar'], isFalse);
         expect(undocked['workArea'], before!['workArea'], reason: 'the shell has its edge back');
+      }
+    }
+
+    // The app's messages in the system's own notifications (#3442). Windows takes them at once; macOS asks the
+    // person first, and nobody answers on a runner unless the script does.
+    if (defaultTargetPlatform != TargetPlatform.linux) {
+      const messages = RunnerSystemMessages.defaultChannel;
+      Future<int?> standing() => messages.invokeMethod<int>('standing');
+      Future<void> stand(int count) async {
+        final end = DateTime.now().add(const Duration(seconds: 15));
+        while (await pumpWhileWaiting(tester, standing()) != count && DateTime.now().isBefore(end)) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        expect(await pumpWhileWaiting(tester, standing()), count, reason: 'the notifications that stand');
+      }
+
+      final notifier = container.read(chatLocalNotifierProvider);
+      ChatLocalNotification message(String conversationId) => ChatLocalNotification(
+        systemId: system.id,
+        conversationId: conversationId,
+        title: 'Jonas Weber',
+        body: 'Are you <still> at your desk & free?',
+      );
+      expect(await pumpWhileWaiting(tester, messages.invokeMethod<bool>('locked')), isFalse);
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        unawaited(notifier.showMessage(message('1')));
+        await tester.pump(const Duration(seconds: 8));
+      } else {
+        await pumpWhileWaiting(tester, notifier.showMessage(message('1')));
+      }
+      if (defaultTargetPlatform == TargetPlatform.windows || await pumpWhileWaiting(tester, standing()) == 1) {
+        await stand(1);
+        await pumpWhileWaiting(tester, notifier.showMessage(message('1')));
+        await pumpWhileWaiting(tester, notifier.showMessage(message('2')));
+        await stand(2);
+        await pumpWhileWaiting(tester, notifier.cancelConversation(systemId: system.id, conversationId: '1'));
+        await stand(1);
+        await pumpWhileWaiting(tester, notifier.cancelSystem(system.id));
+        await stand(0);
+        debugPrint('desktop smoke: messages show as notifications and go again');
+      } else {
+        debugPrint('desktop smoke: macOS shows no notification before the person allows it');
+      }
+      // What a click on a toast opens on Windows: the app's own link, by a second start
+      final open = messageLink(
+        system.id,
+        voicemailNotificationConversation,
+        await pumpWhileWaiting(tester, container.read(messageLinkKeyProvider.future)),
+      );
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        final click = await pumpWhileWaiting(tester, Process.run(exe, [open]).timeout(const Duration(seconds: 30)));
+        expect(click.exitCode, 0, reason: '${click.stderr}');
+        final end = DateTime.now().add(const Duration(seconds: 10));
+        while (container.read(stripProvider).section != StripSection.voicemail && DateTime.now().isBefore(end)) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        expect(container.read(stripProvider).section, StripSection.voicemail);
+        debugPrint('desktop smoke: a click on a notification opened Voicemail');
       }
     }
 

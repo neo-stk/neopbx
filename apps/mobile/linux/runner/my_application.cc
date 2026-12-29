@@ -36,9 +36,13 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Windows' notifications come back by this link. Here a click needs none, so
+// nothing takes it.
+static gboolean is_message_link(const char* arg) { return g_ascii_strncasecmp(arg, "neopbx://message", 16) == 0; }
+
 // Switches (--hidden, the tool's flags) are no links.
 static gboolean is_link(const char* arg) {
-  return arg != nullptr && arg[0] != '\0' && strncmp(arg, "--", 2) != 0;
+  return arg != nullptr && arg[0] != '\0' && strncmp(arg, "--", 2) != 0 && !is_message_link(arg);
 }
 
 static FlValue* links_value(GPtrArray* links) {
@@ -202,7 +206,7 @@ static int my_application_command_line(GApplication* application,
   } else {
     // The person started the app again: show it.
     deliver(self, args);
-    gtk_window_present(self->window);
+    if (args == nullptr || args[0] == nullptr || !is_message_link(args[0])) gtk_window_present(self->window);
   }
   g_strfreev(argv);
   return 0;
