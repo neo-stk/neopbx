@@ -9,7 +9,46 @@ An API token with chosen permissions reaches the fax boxes of the person who mad
 **Send faxes** or **Change fax boxes** is among them, and their personal phonebook only with **See the phonebook** or
 **Change the phonebook**. Without one, its lists are empty. If a script of yours reads faxes or personal contacts, make
 it a new token with one of them. A person whose role has none of the fax permissions uses a token with all their
-permissions for it. Tokens with all your permissions work as before.
+permissions for it. Tokens with all your permissions work as before, except
+that one that may only read no longer shows your personal mail to fax address.
+
+## Discord messages need the invitation link once more
+
+A Discord bot added before this version cannot write messages yet. Copy its invitation link under **Settings**,
+**Integrations and API**, **Discord**, open it and add the bot to the same server again. Until then calls work without a
+message, and the channel's **Test** says what is missing.
+
+- Channels you have stay silent and write no message until you turn that on under **What happens in Discord**. New channels
+  write messages and have the joining and leaving sounds.
+- Leave "Interactions Endpoint URL" empty in Discord's developer portal, or the buttons do not work.
+- **Show the caller's name in Discord** now counts for the message too, and also names a caller from the company phonebook.
+  A number goes to Discord only with **Show the caller's number in the message**.
+- Calls into a channel end as before until you set a destination under **If nobody takes the call**.
+
+## The recordings archive stops with its target
+
+When the backup target the recordings archive copies to is switched off under **Settings**, **Backup and updates**, the
+archive stops too. Up to 1.3.0 it went on copying there. If yours is off, choose another target under **Settings**,
+**Recording**. Switching the old one on again can also bring scheduled backups back to it. Recordings already there still
+play.
+
+## Phones at a blocked address reach emergency numbers
+
+From an address on the list under **Settings**, **Sign-in and security**, a phone, the web caller or an app with a valid
+sign-in now reaches emergency numbers, whoever or whatever blocked the address. Everything else from there stays refused.
+Until now a desk phone that had not registered from there within a day could call nobody, and at an address you or a feed
+blocked neither could the web caller and the apps.
+
+- This starts once this version's Asterisk runs. With Docker it comes with the update. On a native install run
+  `sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment. Until then everything is as before, and the text
+  above the list says which of the two holds.
+- Many desk phones don't dial while they aren't registered, and from a blocked address they can't register. Don't count on
+  this for a phone that has to work: remove the entry, or allow the address.
+- Others at a blocked address can use up what it may send to emergency numbers. Phones on TLS or TCP keep a part of their
+  own.
+- With `--sip-firewall` the firewall no longer drops blocked addresses, since it would drop their emergency calls too.
+  Asterisk refuses them instead.
+- Such a call is under **Security events** with its address, and in the call log.
 
 ## New dial codes for call forwarding
 
