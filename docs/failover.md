@@ -105,7 +105,8 @@ management interface) before the standby goes on.
    PostgreSQL answers, that no other restore waits, that the disk has room and that the folders take
    files. When something is wrong, the takeover stops here and the address stays where it is.
 2. **The hook.** A script named in `hook` runs, as the server's user, with the arguments
-   `take-over` and the backup's id, for at most two minutes. It moves what makes phones and
+   `take-over` and the backup's id, for at most two minutes, then it is ended with the
+   programs it started. It moves what makes phones and
    trunks reach the standby: a floating IP address, or the DNS name of the server, usually
    through the hosting provider's or the DNS provider's API. It runs inside the server's
    sandbox (on a native install the systemd unit allows no privileges), so a step that needs
@@ -134,7 +135,10 @@ runs the hook each time.
 
 The settings of the standby itself are gone after the takeover, because the database is the
 active server's. To have a standby again, set up the old active server as the new standby. It can keep
-its data folder. Turn its backup schedule off first, so it doesn't go on copying to the same target.
+its data folder. It comes back as the active server it was, with its lines signed in, also by itself after a power cut.
+So stop its Asterisk first (`docker stop neopbx-asterisk`, native `systemctl stop neopbx-asterisk`), or keep the machine
+off the network until then. Turn its backup schedule off, so it doesn't go on copying to the same target, save the role
+**Standby**, restart the server, and start Asterisk again.
 Both servers have the same secret then, and tell their backups apart by the random id in
 `DATA_DIR/server-id`, which no backup holds and no restore replaces. A backup made before NeoPBX had
 these ids names no server, and one with the same secret counts as the standby's own, so update the
@@ -149,8 +153,11 @@ id too: delete the file on the copy before you make that one the standby.
 
 - It runs the console and the API, so an admin can sign in (with the standby's own accounts) and
   see its state on Settings, System, Standby server.
-- It keeps the link to Asterisk off: it writes no Asterisk configuration and registers no trunks.
-  A changed role applies at the next start.
+- It keeps the link to Asterisk off: it takes no calls and registers no trunks.
+  A changed role applies at the next start. On a server that was the active one before, Asterisk runs on with the
+  configuration from then: the standby takes the lines' registrations out of `pjsip_trunks.conf`, has Asterisk sign them
+  out, and leaves the rest, so a phone that still reaches this machine can call an emergency number. Registrations in
+  `custom/` are yours: take them out by hand. The takeover writes the configuration anew.
 - It does not run its own backup schedule unless an admin sets one up; backups it makes of
   itself are never taken as the active server's.
 

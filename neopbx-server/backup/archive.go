@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -329,6 +330,23 @@ func readManifest(tr *tar.Reader) (*Manifest, []byte, error) {
 // maxPayloadFiles caps the entries a payload may have.
 const maxPayloadFiles = 1_000_000
 
+// stagedFile makes a file a backup is unpacked into. A variable for the tests.
+var stagedFile = func(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+}
+
+// unpackError tells a disk that takes no more from a damaged backup.
+func unpackError(err error) error {
+	var p *fs.PathError
+	switch {
+	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
+		return fmt.Errorf("%w: %v", ErrNoSpace, err)
+	case errors.As(err, &p) && (p.Op == "write" || p.Op == "close"):
+		return err
+	}
+	return fmt.Errorf("%w: %v", ErrCorrupt, err)
+}
+
 // extract checks an open backup file and unpacks its payload into dir, which
 // must be empty: the payload's checksum, the passphrase, every file's
 // checksum against files.json, and that nothing is outside dir or missing.
@@ -424,18 +442,18 @@ func extract(f *os.File, passphrase, dir string) (*Manifest, []FileEntry, error)
 			if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 				return nil, nil, err
 			}
-			out, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+			out, err := stagedFile(dest)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+				return nil, nil, unpackError(err)
 			}
 			h := sha256.New()
 			_, err = io.Copy(io.MultiWriter(out, h), tr)
 			cerr := out.Close()
 			if err != nil {
-				return nil, nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+				return nil, nil, unpackError(err)
 			}
 			if cerr != nil {
-				return nil, nil, cerr
+				return nil, nil, unpackError(cerr)
 			}
 			got[name] = hex.EncodeToString(h.Sum(nil))
 		default:

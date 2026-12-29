@@ -182,3 +182,20 @@ func TestTheOtherServersBackupsPushNoneOut(t *testing.T) {
 		t.Errorf("%v go, %v, want only %s", got, err, old)
 	}
 }
+
+// A disk that is full while a backup is unpacked is no damaged backup: a
+// standby would leave it out for an older one, and the admin look at the file.
+func TestAFullDiskIsNoDamagedBackup(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	path := in.made("").Path
+	was := stagedFile
+	t.Cleanup(func() { stagedFile = was })
+	stagedFile = func(string) (*os.File, error) { return os.OpenFile("/dev/full", os.O_WRONLY, 0) }
+	if _, err := Stage(t.Context(), in.env, path, StageOptions{}); !errors.Is(err, ErrNoSpace) || errors.Is(err, ErrCorrupt) {
+		t.Errorf("a full disk: %v", err)
+	}
+	stagedFile = was
+	if _, err := Stage(t.Context(), in.env, path, StageOptions{}); err != nil {
+		t.Errorf("with room again: %v", err)
+	}
+}
