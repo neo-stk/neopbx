@@ -1154,6 +1154,34 @@ func TestExpiredFaxesWaitOnlyOncePerPoll(t *testing.T) {
 	})
 }
 
+func TestRestartKeepsTheOriginalFaxDeadline(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.s.o.ConvertWait = mailNextWait
+		m.set.MaxPerHour = 1
+		m.save()
+		send := msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}}
+		m.add(send)
+		free := m.busy()
+		m.waits()
+		free()
+		m.advance(mailWaits - time.Minute)
+		m.s = New(m.s.o)
+		if err := m.s.Reload(m.ctx); err != nil {
+			t.Fatal(err)
+		}
+		free = m.busy()
+		defer free()
+		m.add(send)
+		m.waits()
+		m.advance(time.Minute)
+		m.poll()
+		if got := m.outcomes(); !slices.Equal(got, []string{MailTooMany, MailBusy}) || len(refusals(m.sinkMails())) != 2 {
+			t.Fatalf("after restart: outcomes %v", got)
+		}
+	})
+}
+
 // After an hour of waiting each mail is refused with an answer of its own.
 // Waiting mails count towards the hourly limit. When no answer can go out,
 // the mail is set aside and stays in the mailbox.
