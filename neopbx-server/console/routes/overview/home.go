@@ -393,6 +393,11 @@ const (
 	// address to this standby server, which has not taken over yet and goes on
 	// by itself. Details since, and error of the last try.
 	AttentionTakeoverUnfinished = "standby_takeover_unfinished"
+	// AttentionStandbyWitness: the witness of this standby server's automatic
+	// takeover (failover.WitnessHint). Details reason: "suggest" (it is off
+	// from before there was one), "not_working", or, while it keeps a takeover
+	// back, "alive" or "away"; and error.
+	AttentionStandbyWitness = "standby_witness"
 	// AttentionMalwareCheckFailing: the clamd of the chat's settings does not
 	// check, so every file is refused (chat.ReadScanFailure). Details since,
 	// and error with server.config.
@@ -1289,6 +1294,22 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, AttentionItem{Kind: AttentionTakeoverUnfinished, Severity: SeverityCritical, Count: 1,
 				Href: "/admin/settings/backup#system-standby", Details: details})
 		}
+		reason, why, err := failover.WitnessHint(ctx, h.d.Store, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home standby witness", err)
+			return
+		}
+		if reason != "" {
+			item := AttentionItem{Kind: AttentionStandbyWitness, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/settings/backup#system-standby", Details: map[string]string{"reason": reason}}
+			if reason == failover.HintAlive || reason == failover.HintAway {
+				item.Severity = SeverityCritical
+			}
+			if why != "" {
+				item.Details["error"] = why
+			}
+			attention = append(attention, item)
+		}
 		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
 		if err != nil {
 			routeutil.Internal(w, r, "home voicemail archive", err)
@@ -1595,7 +1616,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionCallRecords, AttentionMalwareCheckFailing:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed, AttentionStandbyWitness, AttentionCallRecords, AttentionMalwareCheckFailing:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionCertificateWaits, AttentionMakerAuthority, AttentionPhoneRefused, AttentionPhoneCertificateEnded:
 		return 5

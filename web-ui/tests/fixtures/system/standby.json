@@ -8,6 +8,8 @@
 		"probe_seconds": 30,
 		"failures_to_take_over": 6,
 		"auto_take_over": false,
+		"witness": true,
+		"witness_decided": true,
 		"hook": "",
 		"passphrase_set": false,
 		"running": false,
@@ -20,7 +22,10 @@
 			"active": "unknown",
 			"failures": 0,
 			"probed_at": null,
-			"took_over_at": null
+			"took_over_at": null,
+			"witness_state": "off",
+			"witness_seen_at": null,
+			"witness_error": ""
 		}
 	}
 }

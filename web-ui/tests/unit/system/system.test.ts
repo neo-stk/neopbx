@@ -315,8 +315,13 @@ const standby = (over: Partial<Standby> = {}, state: Partial<Standby['state']> =
 	probe_seconds: 30,
 	failures_to_take_over: 6,
 	auto_take_over: false,
+	witness: true,
+	witness_decided: true,
 	hook: '',
 	state: {
+		witness_state: 'off',
+		witness_seen_at: null,
+		witness_error: '',
 		active: 'up',
 		probed_at: null,
 		failures: 0,

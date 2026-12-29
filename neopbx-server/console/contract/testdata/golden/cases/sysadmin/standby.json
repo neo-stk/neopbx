@@ -107,10 +107,15 @@
        "probed_at": null,
        "sync_error": "",
        "synced_at": null,
-       "took_over_at": null
+       "took_over_at": null,
+       "witness_error": "",
+       "witness_seen_at": null,
+       "witness_state": "off"
       },
       "sync_minutes": 15,
-      "target_id": ""
+      "target_id": "",
+      "witness": true,
+      "witness_decided": true
      },
      "success": true
     }

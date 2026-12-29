@@ -12,10 +12,9 @@
 // active server's data. A hook script the admin names runs first, to move
 // a floating address or a DNS name.
 //
-// The rule has no quorum: the standby decides alone from its own checks.
-// When the active server is cut off from the standby but still serves
-// phones, both run (split brain); the hook script is where an admin
-// fences the old server. docs/failover.md says more.
+// Before it takes over by itself, it asks the witness (witness.go): the backup
+// target, where the active server leaves signs of life. docs/failover.md says
+// what that guards against and what not.
 package failover
 
 import (
@@ -76,8 +75,22 @@ type Settings struct {
 	FailuresToTakeOver int `json:"failures_to_take_over"`
 	// AutoTakeOver takes over by itself once the active server is down.
 	AutoTakeOver bool `json:"auto_take_over"`
+	// Witness has an automatic takeover look for the active server's signs of
+	// life on the backup target first; nil while nobody decided (UsesWitness).
+	Witness *bool `json:"witness,omitempty"`
 	// Hook is a script run before taking over, "" for none.
 	Hook string `json:"hook"`
+}
+
+// UsesWitness reports whether the witness is on. It is unless somebody turned
+// it off, but for an automatic takeover from before there was one: where the
+// target stands beside the active server, a power cut takes both, and the
+// standby would not take over any more.
+func (s Settings) UsesWitness() bool {
+	if s.Witness == nil {
+		return !s.AutoTakeOver
+	}
+	return *s.Witness
 }
 
 // Defaults are the settings of a server that saved none: active.
@@ -199,6 +212,9 @@ type State struct {
 	TookOverAt  time.Time `json:"took_over_at"`
 	TookOverWhy string    `json:"took_over_why"`
 
+	// Witness is what the active server's signs of life say.
+	Witness Witness `json:"witness,omitzero"`
+
 	// Attempts is how far automatic takeovers got that did not go through.
 	Attempts Attempts `json:"attempts,omitzero"`
 }
@@ -254,6 +270,11 @@ type Options struct {
 	TargetOptions target.Options
 	// Passphrase reads the backups' passphrase, "" for none.
 	Passphrase func(ctx context.Context) (string, error)
+	// Seal and Open keep the key of the active server's signs of life.
+	Seal, Open func(string) (string, error)
+	// CopiesTo are the targets the backup schedule sends to, none while it is
+	// off: where an active server's standby may be waiting.
+	CopiesTo func(ctx context.Context) ([]target.Settings, error)
 	// Restart asks the process to restart (exit status 3).
 	Restart func()
 	Client  *http.Client
@@ -276,6 +297,10 @@ type Service struct {
 	busy  bool
 	// takeOverError is what stopped the last automatic takeover, "" for none.
 	takeOverError string
+
+	// places are the targets this server leaves signs of life at, by
+	// target.Settings.Place. Only Run uses them.
+	places map[string]*signs
 }
 
 // New makes the service and reads the state a run before kept.
@@ -290,6 +315,10 @@ func New(ctx context.Context, o Options) *Service {
 	if raw, ok, err := o.DB.GetConfig(ctx, StateKey); err == nil && ok {
 		_ = json.Unmarshal([]byte(raw), &s.state)
 		s.state.Active, s.state.Failures = ActiveUnknown, 0
+		if w := &s.state.Witness; w.Count > 0 {
+			// The wait for the next sign begins anew: this server was off
+			w.SeenAt = o.Now()
+		}
 	}
 	return s
 }
@@ -384,6 +413,15 @@ func (s *Service) Change(ctx context.Context, set Settings, extra func(*store.Tx
 		return ErrBusy
 	}
 	defer s.settings.Unlock()
+	if set.Witness == nil && set.AutoTakeOver {
+		// Turned on now, and not from before there was a witness
+		if was, err := Read(ctx, s.o.DB); err != nil {
+			return err
+		} else if !was.AutoTakeOver || was.Role != RoleStandby {
+			on := true
+			set.Witness = &on
+		}
+	}
 	if err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		if err := Save(ctx, tx, set, s.o.Now()); err != nil {
 			return err
@@ -845,10 +883,11 @@ func (u *upTo) Write(p []byte) (int, error) {
 // importChecked stages the file to check it, takes the stage back, and
 // keeps the file in the backup folder.
 func (s *Service) importChecked(ctx context.Context, path, pass string) (*backup.Info, error) {
-	if _, err := backup.Stage(ctx, s.env(), path, backup.StageOptions{Passphrase: pass}); err != nil {
+	staged, err := backup.Stage(ctx, s.env(), path, backup.StageOptions{Passphrase: pass})
+	if err != nil {
 		return nil, err
 	}
-	if err := backup.Cancel(s.o.Config.DataDir); err != nil {
+	if err := errors.Join(s.learn(ctx, staged), backup.Cancel(s.o.Config.DataDir)); err != nil {
 		return nil, err
 	}
 	f, err := os.Open(path)
@@ -888,9 +927,12 @@ func (s *Service) Probe(ctx context.Context) {
 		return
 	}
 	up := s.healthy(ctx, set.ActiveURL)
+	s.lookAtWitness(ctx, set)
 	var prev, now string
 	var failures int
 	var att Attempts
+	var kept error
+	waited := false
 	if err := s.with(ctx, func(_ Settings, st *State) error {
 		if s.drops != drops {
 			return errOtherSource
@@ -909,9 +951,20 @@ func (s *Service) Probe(ctx context.Context) {
 			st.Attempts = Attempts{}
 		}
 		att = st.Attempts
+		// Once the hook moved the address, there is no way back
+		waits := ""
+		if set.AutoTakeOver && now == ActiveDown && att.Hook == "" {
+			if is := st.Witness.Now(set, s.o.Now()); keepsBack(is) != nil {
+				waits, kept = is, keepsBack(is)
+			}
+		}
+		waited, st.Witness.Waits = waits != st.Witness.Waits, waits
 		return nil
 	}); err != nil {
 		return
+	}
+	if waited {
+		s.keep(ctx)
 	}
 	if prev != now {
 		switch {
@@ -924,7 +977,9 @@ func (s *Service) Probe(ctx context.Context) {
 	}
 	// Once the hook moved the address, this server may be the one that answers
 	// the check
-	if set.AutoTakeOver && (now == ActiveDown || att.Hook != "") {
+	if kept != nil {
+		s.tookOver(ctx, kept)
+	} else if set.AutoTakeOver && (now == ActiveDown || att.Hook != "") {
 		if !s.o.Now().Before(att.Next) {
 			s.tookOver(ctx, s.TakeOver(ctx, whyAutomatic, auditlog.Actor{Via: auditlog.ViaSystem}))
 		}
@@ -1098,7 +1153,7 @@ func (s *Service) attempt(ctx context.Context, change func(*Attempts)) {
 // without a restart, and it syncs and probes at once when the state was
 // dropped, also when the settings name the source from before again.
 func (s *Service) Run(ctx context.Context) {
-	var lastSync, lastProbe time.Time
+	var lastSync, lastProbe, lastSign time.Time
 	last := 0
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
@@ -1122,6 +1177,10 @@ func (s *Service) Run(ctx context.Context) {
 				lastProbe = now
 				s.Probe(ctx)
 			}
+		}
+		if now := s.o.Now(); err == nil && set.Role == RoleActive && now.Sub(lastSign) >= signEvery {
+			lastSign = now
+			s.giveSigns(ctx)
 		}
 		select {
 		case <-ctx.Done():

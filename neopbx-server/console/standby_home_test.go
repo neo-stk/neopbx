@@ -57,6 +57,50 @@ func TestAStandbySaysThatItsSyncFails(t *testing.T) {
 	})
 }
 
+// The witness is on for an automatic takeover that is turned on now. One from
+// before there was a witness gets a hint on Admin home until somebody decides,
+// and another setting decides nothing.
+func TestAdminHomeSuggestsTheWitness(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		says := func(what, reason string) {
+			t.Helper()
+			item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["standby_witness"]
+			if reason == "" && item != nil || reason != "" && (item == nil || item["details"].(map[string]any)["reason"] != reason) {
+				t.Errorf("%s: Admin home says %v, want %q", what, item, reason)
+			}
+		}
+		save := func(what string, body map[string]any, on, decided bool) {
+			t.Helper()
+			got := owner.do("PUT", "/api/system/standby", body).want(t, 200, what).data()
+			if got["witness"] != on || got["witness_decided"] != decided {
+				t.Errorf("%s: witness %v, decided %v", what, got["witness"], got["witness_decided"])
+			}
+		}
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": filepath.Join(t.TempDir(), "shared")}).
+			want(t, 201, "target").data()
+		save("a new standby", map[string]any{"role": "standby", "active_url": "https://pbx.fernhill-it.example", "target_id": tgt["id"], "auto_take_over": true}, true, true)
+		says("a new standby", "")
+
+		// As a server from before the witness saved it
+		set, err := failover.Read(t.Context(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set.Witness = nil
+		if err := failover.Save(t.Context(), db, set, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		says("after the update", failover.HintSuggest)
+		save("another setting", map[string]any{"sync_minutes": 20}, false, false)
+		says("after another setting", failover.HintSuggest)
+		save("left off", map[string]any{"witness": false}, false, true)
+		says("left off", "")
+	})
+}
+
 // A standby that has no backup to take over with says so by mail, also when
 // the mail about another failure went out just before: the next one comes a
 // day later, and then every day. Admin home names the reason first.

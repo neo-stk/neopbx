@@ -46,6 +46,7 @@ export interface BackupDraftValues {
 	standby_probe_seconds: number;
 	standby_failures_to_take_over: number;
 	standby_auto_take_over: boolean;
+	standby_witness: boolean;
 	standby_hook: string;
 	standby_passphrase: string;
 }
@@ -85,6 +86,7 @@ export function buildBackupDraftValues(parts: {
 		standby_probe_seconds: parts.standby?.probe_seconds ?? 30,
 		standby_failures_to_take_over: parts.standby?.failures_to_take_over ?? 6,
 		standby_auto_take_over: parts.standby?.auto_take_over ?? false,
+		standby_witness: parts.standby?.witness ?? true,
 		standby_hook: parts.standby?.hook ?? '',
 		standby_passphrase: ''
 	};

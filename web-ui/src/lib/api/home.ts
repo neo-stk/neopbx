@@ -97,6 +97,7 @@ export const ATTENTION_KINDS = [
 	'backup_target_other_server',
 	'standby_sync_failed',
 	'standby_takeover_unfinished',
+	'standby_witness',
 	'malware_check_failing',
 	'voicemail_wrong_pins',
 	'phone_identity_changed',
