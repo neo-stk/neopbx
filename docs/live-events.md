@@ -95,6 +95,7 @@ is about.
 | `voicemail.message_created`, `voicemail.message_updated`, `voicemail.message_deleted`, `voicemail.box_updated` | `voicemail` | the box's owner extension, the member extensions of a shared box, and `voicemail.view` or `voicemail.edit` in the box's department |
 | `fax.changed` | `fax` | the box's readers (the person of a personal box, the members of a team's box, the members of a department's box), `fax.edit` in the box's department, and `fax.view` there for every box but a person's own (decision P107) |
 | `fax.print_waiting` | `computer`, the id of the computer | only the account whose desktop app offers that computer's printers: a fax waits for one of them ([fax.md](fax.md#through-a-computer)) |
+| `meeting.knock` | `knock`: the meeting's `meeting_id`, `kind`, `title` and `link`, and `waiting`, everybody who waits to be let in (`id`, `name`, `via`), empty once nobody does or somebody who runs the meeting is in it | only the meeting's organiser ([meetings.md](meetings.md#who-knocks)) |
 | `calls.missed_seen` | `missed_calls` | only the signed-in account whose missed calls were marked seen |
 | `pictures.changed` | none | on one company everyone signed in; with several companies the departments of the person whose picture changed, that person and the system roles |
 | `queue.missed_handled` | `queue_missed` (`call_id`, `queue_id`) | `queue.view` in the queue's department, and the queue's agents and supervisors by their extensions: who sees the queue's follow-up list ([queues.md](queues.md#following-up-abandoned-calls)) |

@@ -19,6 +19,7 @@ const KeyHeader = "X-Meeting-Key"
 func registerMeet(h *handlers) {
 	r := h.d.Router
 	r.Get("/api/meet/{link}", h.meetInfo)
+	r.Post("/api/meet/{link}/check", h.meetCheck)
 	r.Post("/api/meet/{link}/join", h.meetJoin)
 	r.Get("/api/meet/{link}/me", h.meetMe)
 	r.Post("/api/meet/{link}/token", h.meetToken)
@@ -94,6 +95,21 @@ func (h *handlers) meetJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, Joined{Participant: j.Participant, Key: j.Key, Connection: h.connection(r, j.Connection)})
+}
+
+// Check is what the meeting page tests a browser's connection with.
+type Check struct {
+	Send    *Connection `json:"send"`
+	Receive *Connection `json:"receive"`
+}
+
+func (h *handlers) meetCheck(w http.ResponseWriter, r *http.Request) {
+	c, err := h.svc.StartCheck(r.Context(), r.PathValue("link"), kit.ClientIP(r))
+	if err != nil {
+		fail(w, r, "self test", err)
+		return
+	}
+	kit.Created(w, r, Check{Send: h.connection(r, &c.Send), Receive: h.connection(r, &c.Receive)})
 }
 
 // attend reads the participant behind the request's key.

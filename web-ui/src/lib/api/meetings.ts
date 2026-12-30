@@ -251,6 +251,31 @@ export function setUpPersonalRoom(): Promise<Meeting> {
 	return api(wrapped(Meeting), '/api/meetings/personal', { method: 'POST' });
 }
 
+export const Knock = v.object({
+	meeting_id: v.string(),
+	kind: v.picklist(KINDS),
+	title: v.string(),
+	link: v.string(),
+	waiting: v.array(v.object({ id: v.string(), name: v.string(), via: v.picklist(['browser', 'phone']) }))
+});
+/** One of the person's meetings where people wait and nobody who runs it is there */
+export type Knock = v.InferOutput<typeof Knock>;
+export const KnockPage = pageOf(Knock);
+
+/** GET /api/meetings/knocks */
+export async function listKnocks(): Promise<Knock[]> {
+	return (await api(wrapped(KnockPage), '/api/meetings/knocks')).items;
+}
+
+/** POST /api/meetings/{id}/participants/{pid}/actions */
+export function answerKnock(id: string, pid: string, action: 'admit' | 'deny'): Promise<Participant> {
+	return api(
+		wrapped(Participant),
+		`/api/meetings/${encodeURIComponent(id)}/participants/${encodeURIComponent(pid)}/actions`,
+		{ method: 'POST', body: { action } }
+	);
+}
+
 /** GET /api/meetings/status */
 export function meetingsStatus(): Promise<Status> {
 	return api(wrapped(Status), '/api/meetings/status');
@@ -341,6 +366,15 @@ export async function leaveMeeting(link: string, key: string): Promise<void> {
 	});
 }
 
+export const Check = v.object({ send: Connection, receive: Connection });
+/** The two connections of a self test: one sends, one receives */
+export type Check = v.InferOutput<typeof Check>;
+
+/** POST /api/meet/{link}/check */
+export function startCheck(link: string): Promise<Check> {
+	return api(wrapped(Check), `${base(link)}/check`, { method: 'POST', allowAnonymous: true });
+}
+
 /** GET /api/meet/{link}/participants */
 export async function meetingParticipants(link: string, key: string): Promise<Participant[]> {
 	const page = await api(wrapped(ParticipantPage), `${base(link)}/participants`, {
@@ -359,7 +393,10 @@ export type ParticipantAction =
 	| 'stop_screen_share'
 	| 'make_co_organiser'
 	| 'make_participant'
-	| 'lower_hand';
+	| 'lower_hand'
+	| 'ask_camera'
+	| 'spotlight'
+	| 'end_spotlight';
 
 /** POST /api/meet/{link}/participants/{pid}/actions */
 export function actOnParticipant(

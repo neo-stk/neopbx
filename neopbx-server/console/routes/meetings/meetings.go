@@ -51,6 +51,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *meetings.Service) {
 	r.Post("/api/meetings", h.create, d.RequireAuth)
 	r.Get("/api/meetings/personal", h.personal, d.RequireAuth)
 	r.Post("/api/meetings/personal", h.ensurePersonal, d.RequireAuth)
+	r.Get("/api/meetings/knocks", h.knocks, d.RequireAuth)
 	r.Get("/api/meetings/status", h.status, d.RequireAuth)
 	r.Get("/api/meetings/settings", h.settings, d.RequirePermission("server.config"))
 	r.Put("/api/meetings/settings", h.saveSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
@@ -320,6 +321,17 @@ func (h *handlers) running(w http.ResponseWriter, r *http.Request) (*meetings.Me
 		return nil, false
 	}
 	return m, true
+}
+
+// knocks lists the person's own meetings where people wait to be let in and
+// nobody who runs the meeting is in it.
+func (h *handlers) knocks(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.Knocks(r.Context(), viewer(r))
+	if err != nil {
+		fail(w, r, "list who waits", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[meetings.Knock]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
 }
 
 func (h *handlers) participants(w http.ResponseWriter, r *http.Request) {

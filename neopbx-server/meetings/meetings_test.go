@@ -1132,3 +1132,87 @@ func TestStopEndsARecordingThatIsStarting(t *testing.T) {
 		t.Errorf("the recording: %+v %v", got, err)
 	}
 }
+
+// One participant at a time is shown large, and the choice is the SFU's to
+// keep: a server that started since moves it all the same.
+func TestTheSpotlightIsOnOneParticipant(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	org, _ := w.join(m, "Anna", &anna, "")
+	kai, _ := w.join(m, "Kai", nil, "")
+	lea, _ := w.join(m, "Lea", nil, "")
+	room := kai.Connection.Room
+	w.sfu.Join(room, fakesfu.Participant{Identity: kai.Connection.Identity})
+	w.sfu.Join(room, fakesfu.Participant{Identity: lea.Connection.Identity})
+	m, _ = Get(w.ctx, w.db, m.id)
+	act := func(p *Joined, action string) {
+		t.Helper()
+		if _, err := w.svc.ActOnParticipant(w.ctx, m, ParticipantActor(org.Participant, ""), org.Participant.id, p.Participant.id, action); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lit := func() (out []string) {
+		for _, p := range w.sfu.Room(room) {
+			if p.Attributes[AttributeSpotlight] == "1" {
+				out = append(out, p.Identity)
+			}
+		}
+		return out
+	}
+	act(kai, ActionSpotlight)
+	act(lea, ActionSpotlight)
+	if got := lit(); len(got) != 1 || got[0] != lea.Connection.Identity {
+		t.Fatalf("large are %v", got)
+	}
+	act(kai, ActionUnspotlight)
+	if got := lit(); len(got) != 1 {
+		t.Fatalf("somebody else's end took it: %v", got)
+	}
+	act(lea, ActionUnspotlight)
+	if got := lit(); len(got) != 0 {
+		t.Fatalf("still large: %v", got)
+	}
+}
+
+func TestACameraIsAskedForOnceAMinuteAndOnlyWhereItIsAllowed(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := w.instant(anna, Input{})
+	org, _ := w.join(m, "Anna", &anna, "")
+	kai, _ := w.join(m, "Kai", nil, "")
+	lea, _ := w.join(m, "Lea", nil, "")
+	w.sfu.Join(kai.Connection.Room, fakesfu.Participant{Identity: kai.Connection.Identity})
+	m, _ = Get(w.ctx, w.db, m.id)
+	ask := func(p *Joined) error {
+		_, err := w.svc.ActOnParticipant(w.ctx, m, ParticipantActor(org.Participant, ""), org.Participant.id, p.Participant.id, ActionAskCamera)
+		return err
+	}
+	before := len(w.sfu.Calls("SendData"))
+	if err := ask(kai); err != nil {
+		t.Fatal(err)
+	}
+	calls := w.sfu.Calls("SendData")[before:]
+	if len(calls) != 1 {
+		t.Fatalf("%d messages", len(calls))
+	}
+	to, _ := calls[0].Body["destination_identities"].([]any)
+	if len(to) != 1 || to[0] != kai.Connection.Identity {
+		t.Fatalf("asked %v", calls[0].Body["destination_identities"])
+	}
+	if err := ask(kai); !errors.Is(err, ErrCameraAsked) {
+		t.Fatalf("again at once: %v", err)
+	}
+	if err := ask(lea); err != nil {
+		t.Fatalf("somebody else: %v", err)
+	}
+	w.now = w.now.Add(askEvery)
+	if err := ask(kai); err != nil {
+		t.Fatalf("a minute later: %v", err)
+	}
+	m.Rights.Video = false
+	w.now = w.now.Add(askEvery)
+	if err := ask(kai); !errors.Is(err, ErrActionInvalid) {
+		t.Fatalf("where cameras are off: %v", err)
+	}
+}

@@ -177,6 +177,17 @@ A removed participant is dropped by the SFU at once. If they come back with a to
 hold, the server sees their `participant_joined` event and drops them again; they cannot get a new
 token with their key.
 
+### Who knocks
+
+While somebody waits, in the lobby or for the organiser, and nobody who runs the meeting is in it,
+its organiser sees them in the console and the web caller, with Admit and Deny and the way into the
+meeting (`KnockNotices.svelte`; `GET /api/meetings/knocks` and the live event `meeting.knock`,
+[live-events.md](live-events.md)). Browsers without an open tab get a push
+([web-push.md](web-push.md)), at most one a minute per meeting, so a guest who joins and leaves again
+and again does not ring each time. A browser that has not asked for 90 seconds counts as gone; a
+caller waits until their call ends. An organiser counts as there while they are in the room, and for
+a minute after they were let in.
+
 ### Tokens
 
 The server makes a token only for an admitted participant, after its own checks, and only for that
@@ -560,19 +571,48 @@ the same without the passcode, for the link in the mail.
 for guests and colleagues, who see nothing else of the console.
 
 1. Before joining: the meeting's title and organiser, a camera preview and a microphone meter, the
-   devices, whether to come in with microphone and camera on, the name to show (a colleague's is
+   devices, "Audio and video…" and "Test the connection" (below), whether to come in with microphone and camera on, the name to show (a colleague's is
    filled in) and the passcode when needed.
 2. The lobby: one sentence while an organiser decides, and Leave.
 3. The meeting: the grid, or the speaker layout with a shared screen or the one who spoke last
    large; each tile names the person and marks a muted microphone, a raised hand and a caller by
    phone. The controls: microphone, camera, screen (with the tab's sound in Chromium), raise hand,
-   chat (with the count of new messages), people (with the count waiting), and for organisers a
-   menu with lock, recording, calling a phone and ending for everybody; Leave apart. The people
-   panel lists the lobby with Admit and Deny and everybody in the meeting with the organiser's
-   actions; removing asks first.
+   chat (with the count of new messages), people (with the count waiting), and a menu with one's own
+   audio and video, the connection's quality, hiding the names in one's own view and the link as a QR
+   code, for organisers also lock, recording, calling a phone and ending for everybody; Leave apart.
+   The head has the layout, the link and full screen. The link goes to the device's own share menu,
+   or into the clipboard where there is none. The people panel lists the lobby with Admit and Deny
+   and everybody in the meeting with the organiser's actions; removing asks first.
 4. Captions: a live region under the stage that shows the last lines of `MeetingSession.captions`;
    the speech part fills it through `pushCaption` (seam).
 5. The end: why (left, removed, denied, ended, network), and Join again where that makes sense.
+
+**Shown large.** An organiser shows one participant large to everybody (`spotlight`,
+`end_spotlight`), before a shared screen and in both layouts. It is the attribute
+`neopbx.spotlight` in the SFU, so it outlives a restart of the server and ends with the
+participant's connection.
+
+**Asking for a camera.** `ask_camera` sends `{"kind":"ask_camera","name":"..."}` to that one
+participant. Their page shows who asks, and only they turn the camera on. One participant can be
+asked once a minute (429 `meeting_camera_asked`), and not where the meeting has cameras off for them.
+
+**Audio and video** (`media.ts`, kept in the browser): microphone, speaker (where the browser lets a
+page choose it) and camera, the picture's quality, and the browser's echo cancellation, noise
+suppression and automatic gain, all on at first. Save data sends 360p and gets the others' cameras
+small, Standard sends 720p, Full HD 1080p; a camera that has less sends what it has. A change counts
+at once, also in the meeting.
+
+**The connection's quality** (`stats.ts`) is what the browser counts of its own connections, read
+every two seconds while the dialog is open: rate, loss, jitter, round trip and the picture's size,
+each way. Poor is more than 8% lost, 800 ms of round trip or 100 ms of jitter, fair more than 2%,
+300 ms or 40 ms. Jitter is the sound's, since a picture comes in bursts of packets. Nothing of it
+goes to the server.
+
+**The self test** (`selftest.ts`, `POST /api/meet/{link}/check`) sends the preview's camera and
+microphone into a room of its own and receives them there again over a second connection, on the path
+a meeting takes, and rates what came back over eight seconds with the same bounds. It needs no
+passcode, since nobody else can come into that room. The room closes after 45 seconds; one address
+gets six tests in ten minutes, and at most 20 run at once (429 `meeting_check_limit`).
 
 The page talks to LiveKit only through `lib/meetings/room.ts`'s port; `livekit.ts` is the one
 adapter, loaded only on this page (about 580 kB minified in its own chunk). Builds with the
@@ -584,13 +624,14 @@ component kit expose the session as `window.neopbxMeeting` for the browser tests
 |---|---|---|
 | `GET/POST /api/meetings`, `GET/PATCH/DELETE /api/meetings/{id}` | `meetings list`, `create`, `get`, `update`, `delete` | signed in; others' with meeting.view, meeting.edit; a scoped token one's own too |
 | `GET/POST /api/meetings/personal` | `meetings personal`, `personal-setup` | signed in; a scoped token with meeting.view or meeting.edit (making it: meeting.edit) |
+| `GET /api/meetings/knocks` | `meetings knocks` | signed in: who waits for the person's own meetings while nobody who runs them is there |
 | `GET /api/meetings/status` | `meetings status` | signed in |
 | `GET/PUT /api/meetings/settings` | `meetings settings`, `settings-set` | server.config |
 | `GET /api/meetings/{id}/participants`, `POST .../participants/{pid}/actions`, `POST /api/meetings/{id}/actions` | `meetings participants`, `participant-action`, `action` | the organiser, meeting.edit |
 | `POST /api/meetings/{id}/dial-out` | `meetings dial-out` | the organiser with an extension |
 | `POST /api/meetings/{id}/invitations`, `GET .../invitation.ics` | `meetings invite`, `ics` | the organiser, meeting.edit |
 | `GET /api/meetings/{id}/recordings`, `GET /api/meetings/recordings/{id}/file`, `DELETE /api/meetings/recordings/{id}` | `meetings recordings`, `recording-download`, `recording-delete` | the organiser, recording.view, recording.delete |
-| `/api/meet/{link}`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
+| `/api/meet/{link}`, `/check`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
 
 openapi.json describes every route; the meeting page's routes are excluded from the command line
 because only the page has a participant's key.
@@ -639,8 +680,7 @@ Each has an issue:
 - Recordings in the native install (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
-- Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, YouTube streaming and playback,
-  remote control, background blur and quality modes, the self test with statistics, the talk link
-  for queues and ring groups, and notifying the owner of a personal room when someone knocks
+- Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, live streaming, background
+  blur, hiding the participants' names from each other and the talk link for queues and ring groups
   (#508).
 - TURN for browsers whose networks block UDP and TCP to the media ports (#509).

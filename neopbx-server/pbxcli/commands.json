@@ -17446,6 +17446,15 @@
       ]
     },
     {
+      "name": "meetings knocks",
+      "summary": "List who waits to be let into your meetings.",
+      "route": "GET /api/meetings/knocks",
+      "permission": "",
+      "examples": [
+        "neopbx meetings knocks"
+      ]
+    },
+    {
       "name": "meetings status",
       "summary": "Show whether the server runs meetings and whether the SFU answers.",
       "route": "GET /api/meetings/status",
@@ -17693,7 +17702,10 @@
             "stop_screen_share",
             "make_co_organiser",
             "make_participant",
-            "lower_hand"
+            "lower_hand",
+            "ask_camera",
+            "spotlight",
+            "end_spotlight"
           ]
         }
       ],
@@ -26710,6 +26722,10 @@
     {
       "route": "GET /api/meet/{link}",
       "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/check",
+      "reason": "The meeting page in the browser sends its camera and microphone over the two connections this opens; the command line has neither."
     },
     {
       "route": "POST /api/meet/{link}/join",

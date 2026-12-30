@@ -59024,6 +59024,55 @@
         }
       }
     },
+    "/api/meetings/knocks": {
+      "get": {
+        "operationId": "listMeetingKnocks",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "List who waits to be let into your meetings",
+        "description": "Your own meetings where people wait and nobody who runs the meeting is in it. The console and the web caller show them with Admit and Deny (POST /api/meetings/{id}/participants/{pid}/actions); the live event `meeting.knock` says every change.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingKnockPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/meetings/personal": {
       "get": {
         "operationId": "getPersonalMeetingRoom",
@@ -60327,6 +60376,68 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/check": {
+      "post": {
+        "operationId": "startMeetingCheck",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Open a room to test the connection to a meeting",
+        "description": "Two connections to a room of its own: the browser sends its camera and microphone over one and receives them over the other, as the meeting page does before joining. Needs no sign-in and no passcode. The room closes after 45 seconds. 429 `meeting_check_limit` after six tests in ten minutes from one address, or while many run at once.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingCheck"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -100435,6 +100546,83 @@
         "unevaluatedProperties": false,
         "description": "The participants of the current session: waiting first, then those in the meeting, then the rest."
       },
+      "MeetingKnock": {
+        "type": "object",
+        "required": [
+          "meeting_id",
+          "kind",
+          "title",
+          "link",
+          "waiting"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "scheduled",
+              "instant"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string",
+            "description": "The end of the meeting's address, /meet/{link}."
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "via"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The participant's id."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "via": {
+                  "type": "string",
+                  "enum": [
+                    "browser",
+                    "phone"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "A meeting where people wait to be let in."
+      },
+      "MeetingKnockPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingKnock"
+            }
+          }
+        },
+        "unevaluatedProperties": false,
+        "description": "Your meetings where people wait and nobody who runs them is there."
+      },
       "MeetingPublic": {
         "type": "object",
         "required": [
@@ -100555,6 +100743,23 @@
             "type": "string"
           }
         }
+      },
+      "MeetingCheck": {
+        "type": "object",
+        "required": [
+          "send",
+          "receive"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "send": {
+            "$ref": "#/components/schemas/MeetingConnection"
+          },
+          "receive": {
+            "$ref": "#/components/schemas/MeetingConnection"
+          }
+        },
+        "description": "The two connections of a self test."
       },
       "MeetingConnection": {
         "type": "object",
@@ -100746,7 +100951,10 @@
               "stop_screen_share",
               "make_co_organiser",
               "make_participant",
-              "lower_hand"
+              "lower_hand",
+              "ask_camera",
+              "spotlight",
+              "end_spotlight"
             ]
           }
         }

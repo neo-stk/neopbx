@@ -254,6 +254,10 @@ export async function accountsAnswer(
 		});
 		return true;
 	}
+	if (method === 'GET' && p === '/api/meetings/knocks') {
+		send(res, 200, { success: true, data: { items: [], total: 0, limit: 0, offset: 0 } });
+		return true;
+	}
 	if (method === 'GET' && p === '/api/settings/monitor') {
 		send(res, 200, { success: true, data: { tone: true } });
 		return true;

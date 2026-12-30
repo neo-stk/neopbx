@@ -4,8 +4,9 @@
   (PreJoin), then the lobby while an organiser lets the person in, then
   the meeting: the participants' cameras and screens in a grid or with the
   one speaking large, the controls (microphone, camera, screen, hand, chat,
-  people, leave; for organisers lock, recording, calling a phone and ending
-  for everybody), the people and chat panels and the captions line.
+  people, leave; a menu with one's own audio, video and view, and for
+  organisers lock, recording, calling a phone and ending for everybody), the
+  people and chat panels and the captions line.
   docs/meetings.md describes it.
 -->
 <script lang="ts">
@@ -14,12 +15,18 @@
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { browserDeps } from '#lib/meetings/browser.ts';
+	import ConnectionStats from '#lib/meetings/ConnectionStats.svelte';
+	import LinkQR from '#lib/meetings/LinkQR.svelte';
+	import MediaSettings from '#lib/meetings/MediaSettings.svelte';
+	import { readMedia, type MediaPrefs } from '#lib/meetings/media.ts';
+	import { canShare, shareLink } from '#lib/meetings/share.ts';
 	import ChatPanel from '#lib/meetings/ChatPanel.svelte';
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
 	import PreJoin from '#lib/meetings/PreJoin.svelte';
 	import Tile from '#lib/meetings/Tile.svelte';
 	import { MeetingSession, type MediaChoice } from '#lib/meetings/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
@@ -71,18 +78,41 @@
 	const recordingProblem = $derived(session.meeting?.recording_problem || null);
 
 	const tiles = $derived(session.tiles);
-	// The speaker layout's first tile: a shared screen, else who spoke last
-	const big = $derived(session.layout === 'speaker' ? (tiles[0] ?? null) : null);
+	// Whom an organiser shows large; else the speaker layout's first tile: a shared screen, or who spoke last
+	const big = $derived(session.layout === 'speaker' || tiles[0]?.spotlight ? (tiles[0] ?? null) : null);
 	const rest = $derived(big ? tiles.filter((p) => p.identity !== big.identity) : tiles);
 
-	async function copyLink() {
-		const url = session.meeting?.url ?? '';
+	async function share() {
+		const how = await shareLink(session.meeting?.title ?? '', session.meeting?.url ?? '');
+		if (how === 'copied') toast.success(t('meet.link_copied'));
+		if (how === 'failed') toast.error(t('meet.link_copy_failed'));
+	}
+
+	let dialog = $state<'' | 'media' | 'stats' | 'qr'>('');
+	let hideNames = $state(false);
+	let media = $state.raw<MediaPrefs>(readMedia());
+	async function setMedia(prefs: MediaPrefs) {
+		media = prefs;
+		await session.setMedia(prefs);
+		if (session.error) toast.error(t('meet.device_failed'));
+	}
+
+	// The whole page, so that menus, dialogs and messages show too
+	let fullscreen = $state(false);
+	// Safari on an iPhone has none
+	const mayFill = typeof document !== 'undefined' && document.fullscreenEnabled;
+	async function fill() {
 		try {
-			await navigator.clipboard.writeText(url);
-			toast.success(t('meet.link_copied'));
+			if (document.fullscreenElement) await document.exitFullscreen();
+			else await document.documentElement.requestFullscreen();
 		} catch {
-			toast.error(t('meet.link_copy_failed'));
+			toast.error(t('wallboard.fullscreen_failed'));
 		}
+	}
+
+	async function answerCamera(on: boolean) {
+		await session.answerCamera(on);
+		if (session.error) toast.error(t('meet.device_failed'));
 	}
 
 	async function meetingAct(action: 'lock' | 'unlock' | 'start_recording' | 'stop_recording') {
@@ -138,6 +168,7 @@
 	}
 </script>
 
+<svelte:document onfullscreenchange={() => (fullscreen = !!document.fullscreenElement)} />
 <svelte:head>
 	<title>{session.info?.title ?? t('meet.title')}</title>
 </svelte:head>
@@ -157,7 +188,13 @@
 		</Notice>
 	</div>
 {:else if (session.phase === 'prejoin' || session.phase === 'joining') && session.info}
-	<PreJoin info={session.info} busy={session.phase === 'joining'} error={session.error} onjoin={join} />
+	<PreJoin
+		link={session.link}
+		info={session.info}
+		busy={session.phase === 'joining'}
+		error={session.error}
+		onjoin={join}
+	/>
 {:else if session.phase === 'waiting'}
 	<div class="center waiting">
 		<h1>{session.info?.title}</h1>
@@ -189,7 +226,20 @@
 					onchange={(v) => (session.layout = v)}
 				/>
 				{#if session.meeting?.url}
-					<Button size="sm" icon={ICONS.copy} onclick={() => void copyLink()}>{t('meet.copy_link')}</Button>
+					<Button
+						class="share-link"
+						size="sm"
+						icon={canShare() ? 'share' : ICONS.copy}
+						onclick={() => void share()}>{canShare() ? t('meet.share') : t('meet.copy_link')}</Button
+					>
+				{/if}
+				{#if mayFill}
+					<IconButton
+						class="fill-screen"
+						icon={fullscreen ? 'fullscreen_exit' : 'fullscreen'}
+						label={fullscreen ? t('wallboard.fullscreen_exit') : t('wallboard.fullscreen')}
+						onclick={() => void fill()}
+					/>
 				{/if}
 			</div>
 			{#if recordingProblem}
@@ -200,15 +250,26 @@
 					message={`${t('meet.recording_failed')} ${t(RECORDING_FAILED_KEY[recordingProblem])}`}
 				/>
 			{/if}
+			<div class="asked" role="status">
+				{#if session.askedBy !== null}
+					<span>{t('meet.camera_asked', { name: session.askedBy })}</span>
+					<Button class="camera-yes" size="sm" icon="videocam" onclick={() => void answerCamera(true)}
+						>{t('meet.camera_start')}</Button
+					>
+					<Button class="camera-no" size="sm" variant="ghost" onclick={() => void answerCamera(false)}
+						>{t('meet.camera_asked_no')}</Button
+					>
+				{/if}
+			</div>
 		</header>
 
 		<section class="stage" class:speaker={!!big} aria-label={t('meet.stage')}>
 			{#if big}
-				<div class="featured"><Tile {session} peer={big} large /></div>
+				<div class="featured"><Tile {session} peer={big} large {hideNames} /></div>
 			{/if}
 			<div class="grid" data-count={rest.length}>
 				{#each rest as peer (peer.identity)}
-					<Tile {session} {peer} />
+					<Tile {session} {peer} {hideNames} />
 				{/each}
 			</div>
 		</section>
@@ -278,8 +339,21 @@
 					? t('meet.people_waiting', { count: formatNumber(session.lobby.length) })
 					: t('meet.people')}</Button
 			>
-			{#if session.organises}
-				<MenuButton label={t('meet.more')} icon="settings">
+			<MenuButton label={t('meet.more')} icon="settings">
+				<MenuItem icon="tune" haspopup="dialog" onselect={() => (dialog = 'media')}
+					>{t('meet.media')}</MenuItem
+				>
+				<MenuItem icon="network_ping" haspopup="dialog" onselect={() => (dialog = 'stats')}
+					>{t('meet.stats')}</MenuItem
+				>
+				<MenuItem type="checkbox" bind:checked={hideNames}>{t('meet.hide_names')}</MenuItem>
+				{#if session.meeting?.url}
+					<MenuItem icon="qr_code_2" haspopup="dialog" onselect={() => (dialog = 'qr')}
+						>{t('meet.show_qr')}</MenuItem
+					>
+				{/if}
+				{#if session.organises}
+					<MenuDivider />
 					{#if session.meeting?.locked}
 						<MenuItem icon="lock_open" onselect={() => void meetingAct('unlock')}>{t('meet.unlock')}</MenuItem
 						>
@@ -304,13 +378,24 @@
 					<MenuItem class="act-end" icon="call_end" danger onselect={() => void endForAll()}
 						>{t('meet.end_for_all_menu')}</MenuItem
 					>
-				</MenuButton>
-			{/if}
+				{/if}
+			</MenuButton>
 			<Button class="ctl-leave" variant="danger-quiet" icon="call_end" onclick={() => void session.leave()}
 				>{t('meet.leave')}</Button
 			>
 		</div>
 	</div>
+	{#if dialog === 'media'}<MediaSettings
+			{media}
+			onchange={(m) => void setMedia(m)}
+			onclose={() => (dialog = '')}
+		/>{/if}
+	{#if dialog === 'stats'}<ConnectionStats {session} onclose={() => (dialog = '')} />{/if}
+	{#if dialog === 'qr' && session.meeting}<LinkQR
+			url={session.meeting.url}
+			title={session.meeting.title}
+			onclose={() => (dialog = '')}
+		/>{/if}
 {:else if session.phase === 'ended'}
 	<div class="center">
 		<h1>{session.info?.title ?? t('meet.title')}</h1>
@@ -365,6 +450,13 @@
 	}
 	.meeting-head :global(.recording-problem) {
 		flex-basis: 100%;
+	}
+	.asked:not(:empty) {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.head-end {
 		margin-inline-start: auto;

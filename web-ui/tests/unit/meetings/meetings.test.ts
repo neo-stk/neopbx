@@ -31,6 +31,7 @@ import {
 	readUpdate,
 	tileOrder
 } from '../../../src/lib/meetings/room.ts';
+import type { MediaPrefs } from '../../../src/lib/meetings/media.ts';
 import { MeetingSession, type SessionDeps } from '../../../src/lib/meetings/session.svelte.ts';
 
 const t = (key: string, vars?: Record<string, string | number>) =>
@@ -116,6 +117,7 @@ function peer(over: Partial<Peer>): Peer {
 		cameraOn: true,
 		screenOn: false,
 		phone: false,
+		spotlight: false,
 		...over
 	};
 }
@@ -129,6 +131,11 @@ describe('the room helpers', () => {
 			peer({ identity: 'a', name: 'Ada' })
 		];
 		expect(tileOrder(list, 'grid', new Map()).map((p) => p.identity)).toEqual(['b', 'me', 'a', 'c']);
+	});
+
+	test('put whom an organiser shows large before a shared screen', () => {
+		const list = [peer({ name: 'Ben', screenOn: true }), peer({ name: 'Lea', spotlight: true })];
+		expect(tileOrder(list, 'grid', new Map()).map((p) => p.name)).toEqual(['Lea', 'Ben']);
 	});
 
 	test('show who spoke last large in the speaker layout', () => {
@@ -215,6 +222,7 @@ const state: State = {
 class FakeRoom implements RoomPort {
 	connected = '';
 	sources: string[] = [];
+	media: MediaPrefs | null = null;
 	private change = new Set<() => void>();
 	private data = new Set<(topic: string, p: Uint8Array) => void>();
 	private end = new Set<(r: EndReason) => void>();
@@ -254,6 +262,12 @@ class FakeRoom implements RoomPort {
 	onEnded(fn: (r: EndReason) => void) {
 		this.end.add(fn);
 		return () => this.end.delete(fn);
+	}
+	async setMedia(prefs: MediaPrefs) {
+		this.media = prefs;
+	}
+	async stats() {
+		return { sent_audio: null, sent_video: null, received_audio: null, received_video: null };
 	}
 	attach() {
 		return () => undefined;
@@ -432,6 +446,31 @@ describe('a meeting session', () => {
 		const promise = new Promise<T>((done) => (resolve = done));
 		return { promise, resolve };
 	}
+
+	test('asks before it turns the camera on for an organiser, and not where it is on or not allowed', async () => {
+		const f = deps({
+			join: async () => ({
+				participant: participant(),
+				key: 'k',
+				connection: { url: '', token: '', room: 'r', identity: 'i', expires_at: now }
+			})
+		});
+		f.admit();
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		await s.join('Kai', '', { mic: false, camera: false });
+		f.room.send({ kind: 'ask_camera', name: 'Anna' });
+		expect(s.askedBy).toBe('Anna');
+		expect(f.room.sources).toEqual([]);
+		await s.answerCamera(false);
+		expect(s.askedBy).toBeNull();
+		expect(f.room.sources).toEqual([]);
+		f.room.send({ kind: 'ask_camera', name: 'Anna' });
+		await s.answerCamera(true);
+		expect(f.room.sources).toEqual(['camera:true']);
+		f.room.send({ kind: 'ask_camera', name: 'Anna' });
+		expect(s.askedBy).toBeNull();
+	});
 
 	test('leaves again when the page went while the server let the person in', async () => {
 		const answer = later<Joined>();
