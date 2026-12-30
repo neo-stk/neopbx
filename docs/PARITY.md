@@ -429,7 +429,7 @@ it names exist and pass.
 | MEET-11 | PDF and image sharing | planned | 11 |  |  |
 | MEET-12 | Chat and file sharing | done | 11 | `go:TestChatNeedsAdmissionAndTheRight`<br>`go:TestAMeetingsFilesEndWithIt`<br>`e2e:the chat and a raised hand reach the others`<br>`e2e:a file sent in the chat reaches the others` | Files are there until the meeting ends. |
 | MEET-13 | Q&A | done | 11 | `go:TestQuestionsOfAWebinarShowOnceTheyAreAnswered`<br>`go:TestQuestionsOfAMeetingAreAskedTogether`<br>`e2e:a question is asked for by others and answered` |  |
-| MEET-14 | Polls | done | 11 | `go:TestAPollDoesNotSayWhoChoseWhat`<br>`e2e:a poll shows its result to everybody once it is closed` | The server does not keep who chose what. |
+| MEET-14 | Polls | done | 11 | `go:TestAPollDoesNotSayWhoChoseWhat`<br>`e2e:a poll shows its result to everybody once it is closed` | Nobody sees who chose what. A guest's browser counts once. |
 | MEET-15 | Live streaming to YouTube | planned | 11 |  |  |
 | MEET-16 | Play a YouTube video in a meeting | not applicable | none |  | Not built: sharing the browser tab with its sound shows a video to everybody (MEET-08). |
 | MEET-17 | Raise hand | done | 11 | `e2e:the chat and a raised hand reach the others` |  |
