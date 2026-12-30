@@ -2,7 +2,8 @@
   Before joining: the meeting's name and organiser, a preview of the camera
   with a level meter of the microphone, the devices to use, whether to come
   in with the microphone and the camera on, the name to show and the
-  passcode when the meeting has one. The browser asks for the devices only
+  passcode when the meeting has one, and that the meeting is recorded, when
+  it is. The browser asks for the devices only
   when the preview starts; a refusal is one sentence and joining still
   works without them.
 -->
@@ -148,7 +149,7 @@
 			<div class="level">
 				<span>{t('meet.mic_level')}</span><Meter
 					value={level}
-					text={formatPercent(level / 100)}
+					text={formatPercent(level)}
 					high={101}
 					full={101}
 				/>
@@ -191,6 +192,9 @@
 				{#snippet children(f)}<Select {...f} options={cameraOptions} bind:value={cameraDevice} />{/snippet}
 			</Field>
 		{/if}
+		<div role="status">
+			{#if info.recording}<p class="recorded">{t('meet.recording_notice')}</p>{/if}
+		</div>
 		{#if info.lobby && info.role === 'participant'}
 			<p class="hint">{t('meet.lobby_hint')}</p>
 		{/if}

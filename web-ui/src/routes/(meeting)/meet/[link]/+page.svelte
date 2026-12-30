@@ -88,12 +88,19 @@
 		const done = {
 			lock: 'meet.done_lock',
 			unlock: 'meet.done_unlock',
-			start_recording: 'meet.done_start_recording',
+			// Said to everybody in the meeting, below
+			start_recording: '',
 			stop_recording: 'meet.done_stop_recording'
 		}[action];
-		if (await session.meetingAct(action)) toast.success(t(done));
-		else toast.error(session.error ?? t('meet.action_failed'));
+		if (await session.meetingAct(action)) {
+			if (done) toast.success(t(done));
+		} else toast.error(session.error ?? t('meet.action_failed'));
 	}
+
+	const recorded = $derived(session.phase === 'live' && !!session.meeting?.recording);
+	$effect(() => {
+		if (recorded) toast.info(t('meet.recording_notice'));
+	});
 
 	async function endForAll() {
 		const ok = await confirm({
@@ -154,6 +161,9 @@
 	<div class="center waiting">
 		<h1>{session.info?.title}</h1>
 		<p role="status">{session.info?.lobby ? t('meet.waiting_lobby') : t('meet.waiting_organiser')}</p>
+		<div role="status">
+			{#if session.meeting?.recording ?? session.info?.recording}<p>{t('meet.recording_notice')}</p>{/if}
+		</div>
 		<Button class="leave" variant="danger-quiet" icon="call_end" onclick={() => void session.leave()}
 			>{t('meet.leave')}</Button
 		>

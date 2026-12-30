@@ -27,7 +27,7 @@ import (
 // LiveKit SIP is a phone at 127.0.0.1:5070 that answers at once.
 
 var dialTones = map[string]float64{PromptWelcome: 1100, PromptNumber: 1200, PromptUnknown: 1300, PromptPasscode: 1400,
-	PromptWrongCode: 1500, PromptWaiting: 1600, PromptJoining: 1700, PromptRefused: 1800, PromptGoodbye: 1900, PromptNotStarted: 2000}
+	PromptWrongCode: 1500, PromptWaiting: 1600, PromptJoining: 1700, PromptRefused: 1800, PromptGoodbye: 1900, PromptNotStarted: 2000, PromptRecorded: 2100}
 
 type dialHarness struct {
 	*world
@@ -65,7 +65,7 @@ func newDialHarness(t *testing.T, opts ...func(*engine.Config, *engine.Routing))
 	d := &DialIn{Service: w.svc, Speaker: ivr.ToneSpeaker{Dir: "/t", Tones: dialTones}, DigitTimeout: 3 * time.Second, InputTimeout: 8 * time.Second}
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, d)
-	cfg := engine.Config{Asterisk: h.ast, Directory: dir, Journal: engine.NewMemoryJournal(), Clock: h.clk,
+	cfg := engine.Config{Companions: d.Companions, Asterisk: h.ast, Directory: dir, Journal: engine.NewMemoryJournal(), Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,
 		Logger: slog.New(slog.NewTextHandler(logWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		NewID:  func() string { h.ids++; return fmt.Sprintf("c%d", h.ids) }}
@@ -668,7 +668,7 @@ func TestACallerHearsDialInIsUnavailableWhileLiveKitSIPIsDown(t *testing.T) {
 type failingDialer struct{ Dialer }
 
 func (failingDialer) CheckDialOut(context.Context, string, string) error { return nil }
-func (failingDialer) DialOut(context.Context, string, string, string, *Participant) (string, error) {
+func (failingDialer) DialOut(context.Context, string, string, *Meeting, *Participant) (string, error) {
 	return "", errors.New("no channel")
 }
 

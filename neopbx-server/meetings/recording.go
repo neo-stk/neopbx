@@ -144,6 +144,11 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	if err != nil {
 		return nil, err
 	}
+	if err := s.callersOut(ctx, m, r.ID); err != nil {
+		_, _ = s.db.Exec(context.WithoutCancel(ctx), `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, errorStart, store.TimeValue(s.now()), r.id)
+		s.recordingChanged(m.id)
+		return nil, err
+	}
 	path := filepath.Join(s.settings.RecordingsDir, r.file)
 	if toAway := s.awayPath(r.file); away && toAway != "" {
 		if err := os.MkdirAll(filepath.Dir(toAway), 0o770); err != nil {
@@ -161,6 +166,7 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 		s.log.Warn("the egress did not start a recording", "meeting", m.ID, "err", err)
 		_, _ = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, errorStart, store.TimeValue(s.now()), r.id)
 		s.closeFolder(r.id)
+		s.recordingChanged(m.id)
 		return nil, ErrSFUUnavailable
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
@@ -256,6 +262,8 @@ func (s *Service) egressEvent(ctx context.Context, e *EgressInfo) error {
 	if err != nil {
 		return err
 	}
+	// A recording that ended lets the callers speak who had not heard of it
+	defer func() { go s.recordingChanged(0) }()
 	now := store.TimeValue(s.now())
 	switch e.Status {
 	case "EGRESS_ACTIVE":

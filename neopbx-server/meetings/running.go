@@ -109,6 +109,9 @@ func (s *Service) recordings(ctx context.Context, where string, args ...any) ([]
 // WatchRunning looks after the recordings that run: it keeps their folder open
 // and ends one on the server's own disk before that is full.
 func (s *Service) WatchRunning(ctx context.Context) error {
+	// The callers of meetings, for a notice whose end Asterisk did not report
+	// and a recording that ended without a word of the egress (notice.go)
+	s.recordingChanged(0)
 	list, err := s.recordings(ctx, `state IN ('starting', 'recording')`)
 	if err != nil {
 		return err

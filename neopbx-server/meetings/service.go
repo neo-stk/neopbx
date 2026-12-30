@@ -41,7 +41,7 @@ type Dialer interface {
 	CheckDialOut(ctx context.Context, extensionID, number string) error
 	// DialOut calls number with the outbound rights of the extension and
 	// bridges the answer into the room as participant p.
-	DialOut(ctx context.Context, extensionID, number, room string, p *Participant) (string, error)
+	DialOut(ctx context.Context, extensionID, number string, m *Meeting, p *Participant) (string, error)
 }
 
 // OwnPhoneRinger rings a person's own extension and, once a device
@@ -625,6 +625,8 @@ type Public struct {
 	EndsAt           httpx.Time `json:"ends_at"`
 	Role             string     `json:"role"`
 	Available        bool       `json:"available"`
+	// Recording: whoever joins now is recorded.
+	Recording bool `json:"recording"`
 	// ViewerName is the signed-in person's name, "" for a guest.
 	ViewerName string `json:"viewer_name"`
 }
@@ -644,11 +646,15 @@ func (s *Service) PublicInfo(ctx context.Context, link string, accountID int64, 
 	if m.Organiser != nil {
 		organiser = m.Organiser.Name
 	}
+	recording, err := s.recordingNow(ctx, m.id)
+	if err != nil {
+		return nil, err
+	}
 	return &Public{
 		Title: m.Title, Kind: m.Kind, Organiser: organiser, Profile: m.Profile,
 		NeedsPasscode: m.HasPasscode && role == RoleParticipant, Lobby: m.Lobby, Locked: m.Locked, AllowGuests: m.AllowGuests,
 		WaitForOrganiser: m.WaitForOrganiser, Live: m.Live(), Closed: m.Closed(), StartsAt: m.StartsAt, EndsAt: m.EndsAt,
-		Role: role, Available: s.sfu != nil, ViewerName: viewerName,
+		Role: role, Available: s.sfu != nil, Recording: recording != "", ViewerName: viewerName,
 	}, nil
 }
 

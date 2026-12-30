@@ -152,18 +152,21 @@ func (m *Meeting) Closed() bool { return m.Kind == KindInstant && !m.EndedAt.IsZ
 
 // Participant is one person in one session of a meeting.
 type Participant struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Role        string     `json:"role"`
-	State       string     `json:"state"`
-	Via         string     `json:"via"`
-	AccountID   *string    `json:"account_id"`
-	PhoneNumber string     `json:"phone_number"`
-	HandRaised  bool       `json:"hand_raised"`
-	InRoom      bool       `json:"in_room"`
-	CreatedAt   httpx.Time `json:"created_at"`
-	AdmittedAt  httpx.Time `json:"admitted_at"`
-	LeftAt      httpx.Time `json:"left_at"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Role        string  `json:"role"`
+	State       string  `json:"state"`
+	Via         string  `json:"via"`
+	AccountID   *string `json:"account_id"`
+	PhoneNumber string  `json:"phone_number"`
+	HandRaised  bool    `json:"hand_raised"`
+	InRoom      bool    `json:"in_room"`
+	// RecordingUnheard: a caller who stays muted, as they have not heard yet
+	// that the meeting is recorded (MarkUnheard).
+	RecordingUnheard bool       `json:"recording_unheard"`
+	CreatedAt        httpx.Time `json:"created_at"`
+	AdmittedAt       httpx.Time `json:"admitted_at"`
+	LeftAt           httpx.Time `json:"left_at"`
 
 	id        int64
 	meetingID int64
@@ -282,6 +285,9 @@ var (
 	ErrFilesAway = &Problem{Status: http.StatusConflict, Code: "meeting_files_away"}
 	// ErrNoRoom: the drive with the recordings is away, and the server's own
 	// disk is too full for one that waits for it.
+	// ErrCallersUntold: a recording did not start, as a caller by phone could
+	// neither be told nor be kept out of it.
+	ErrCallersUntold  = &Problem{Status: http.StatusConflict, Code: "meeting_recording_callers_untold"}
 	ErrNoRoom         = &Problem{Status: http.StatusConflict, Code: "meeting_recording_no_room"}
 	ErrNotLive        = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
 	ErrDialOutOff     = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}

@@ -1170,6 +1170,11 @@
    "about": "Before the caller is put into the meeting."
   },
   {
+   "id": "meeting.recorded",
+   "group": "meeting",
+   "about": "To a caller in a meeting that is recorded: before they are in it, or when a recording starts. They are muted until it has played."
+  },
+  {
    "id": "meeting.refused",
    "group": "meeting",
    "about": "The caller was not let in, or the meeting is locked or ended."

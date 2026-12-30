@@ -161,6 +161,15 @@ export class MeetingSession {
 		this.error = null;
 		// The browser may bring back a page that had gone
 		this.stopped = false;
+		if (this.info && !this.info.recording) {
+			// A recording that began since the page opened is said before joining
+			const now = await this.deps.info(this.link).catch(() => null);
+			if (now?.recording) {
+				this.info = now;
+				this.phase = 'prejoin';
+				return;
+			}
+		}
 		try {
 			const j = await this.deps.join(this.link, name, passcode);
 			if (this.over) {

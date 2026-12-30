@@ -76,6 +76,8 @@ export const Participant = v.object({
 	phone_number: v.string(),
 	hand_raised: v.boolean(),
 	in_room: v.boolean(),
+	/** A caller who stays muted, as they have not heard yet that the meeting is recorded */
+	recording_unheard: v.boolean(),
 	created_at: v.string(),
 	admitted_at: v.nullable(v.string()),
 	left_at: v.nullable(v.string())
@@ -99,6 +101,8 @@ export const Public = v.object({
 	ends_at: v.nullable(v.string()),
 	role: v.picklist(ROLES),
 	available: v.boolean(),
+	/** Whoever joins now is recorded */
+	recording: v.boolean(),
 	viewer_name: v.string()
 });
 export type Public = v.InferOutput<typeof Public>;

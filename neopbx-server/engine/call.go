@@ -173,6 +173,8 @@ type Leg struct {
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
+	// endpoint: the leg goes to an endpoint that is no device (DialEndpoint).
+	endpoint bool
 	// unheldAt is when the phone last took the call off hold, by
 	// Asterisk's clock.
 	unheldAt time.Time

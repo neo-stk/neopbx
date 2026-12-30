@@ -332,6 +332,7 @@ func (h *handlers) participants(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "list participants", err)
 		return
 	}
+	h.svc.MarkUnheard(list)
 	kit.OK(w, r, kit.Page[*meetings.Participant]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
 }
 

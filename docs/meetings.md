@@ -468,6 +468,26 @@ The prompts are the group `meeting` of the catalogue (`meeting.welcome`, `meetin
 
 ## Recording
 
+**Everybody knows that a meeting is recorded** (#3545). A browser shows it before joining, in the
+lobby and in the meeting, and says so when a recording starts; one that starts between opening the
+page and pressing Join stops the join once, so the person reads it first. A caller by phone hears
+it (`meeting.recorded`, in the language of the meeting's department), whether they dialled in, were
+called from the meeting or joined by their own phone (`meetings/notice.go`):
+
+- Who comes in while a recording runs hears it before they are put into the room.
+- Before a recording starts, the engine mutes the meeting's callers in Asterisk, and only then is
+  Egress asked. Each hears the notice and speaks again once it has played to its end.
+- Whoever has the call on hold, or cannot be played the notice in three tries, stays muted for as long
+  as the recording runs, and hears it as soon as they can. The people list says so
+  (`recording_unheard` of a participant). So the recording holds nobody who was not told.
+- When Asterisk does not carry out the mute, no recording starts (409
+  `meeting_recording_callers_untold`).
+- The person a caller hands the call on to is a new person: they are muted and told as well.
+- It goes on over a restart of the server. A caller of a server from before this is muted in LiveKit
+  instead and stays so.
+
+A sound pack without the notice plays `recording.started`.
+
 `start_recording` asks Egress for a room composite of the current session into an MP4 file
 `meeting-<id>-<recording>-<time>.mp4` in the recordings folder; the egress events move the row
 from `starting` to `recording` to `done` (with size and length) or `failed`. Only one recording
@@ -586,6 +606,8 @@ E2E_MEET=1 NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/meetings/r
   and is bridged into the room with the participant header, three wrong passcodes end the call,
   another company's meeting is not found, the lobby holds a caller until admitted, dial-out with the
   organiser's rules (an emergency number refused).
+- `meetings/notice_test.go`: a caller is muted before Egress is asked and speaks after the notice; who comes
+  in, is called or gets the call handed on hears it first; on hold, without a prompt and without a mute.
 - `console/meetings_routes_test.go`: the routes through the whole pipeline, department isolation,
   the events listener, and the `/sfu` socket against a stand-in for LiveKit.
 - `e2e/meetings/room.spec.ts` (CI job "meetings through the SFU"): a seeded server with meetings on
