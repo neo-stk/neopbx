@@ -160,9 +160,9 @@ export function phone(device: string) {
 		async dial(target: string): Promise<PhoneCall> {
 			return phoneCall((await step(`/phones/${device}/dial`, { target })).call as string);
 		},
-		async waitCall(): Promise<PhoneCall & { from: string }> {
+		async waitCall(): Promise<PhoneCall & { from: string; name: string }> {
 			const out = await step(`/phones/${device}/wait-call`);
-			return { ...phoneCall(out.call as string), from: out.from as string };
+			return { ...phoneCall(out.call as string), from: out.from as string, name: out.name as string };
 		}
 	};
 }
@@ -268,6 +268,11 @@ export async function emergencyCallBack(): Promise<number> {
 /** Blocks the browser's address as an admin does, or takes the block away. */
 export async function blockBrowser(on: boolean): Promise<void> {
 	await step(`/browser-address/${on ? 'block' : 'unblock'}`);
+}
+
+/** How many calls reached the carrier so far, emergency calls among them. */
+export async function outsideCalls(): Promise<number> {
+	return (await step('/outside-calls', {}, 'GET')).calls as number;
 }
 
 /** What Asterisk says about a device's endpoint: "online" with a registration. */

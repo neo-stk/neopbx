@@ -98,6 +98,7 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 	mux.HandleFunc("POST /browser-device/restore", c.restoreDevice)
 	mux.HandleFunc("POST /emergency-service/call-back", c.callBack)
 	mux.HandleFunc("POST /browser-address/{action}", c.blockBrowser)
+	mux.HandleFunc("GET /outside-calls", c.outsideCalls)
 	mux.HandleFunc("POST /idle", c.idle)
 	mux.HandleFunc("POST /asterisk", c.cli)
 	mux.HandleFunc("POST /phones/{dev}/register", c.register)
@@ -528,6 +529,17 @@ func (c *control) relayAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]bool{"ok": true})
+}
+
+// outsideCalls answers how many calls reached the carrier so far, emergency
+// calls among them.
+func (c *control) outsideCalls(w http.ResponseWriter, r *http.Request) {
+	recs, err := c.pbx.Carrier.Records(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	answer(w, map[string]int{"calls": len(recs)})
 }
 
 func (c *control) deviceState(w http.ResponseWriter, r *http.Request) {

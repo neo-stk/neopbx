@@ -11,6 +11,7 @@ import { defineConfig } from '@playwright/test';
  *   CALLS_USER, CALLS_PASSWORD   the account whose web device the browser uses
  *   CALLS_TONE_HZ   the tone Chromium's fake microphone plays
  *   CALLS_WAV       the WAV file with that tone
+ *   CALLS_SITE      a website with live chat widgets (visitor.spec.ts)
  *
  * The projects: chromium runs the specs on the network Asterisk is on;
  * autoplay runs autoplay.spec.ts there with Chromium's own autoplay

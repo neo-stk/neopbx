@@ -233,13 +233,24 @@ func startStack(t *testing.T, s calls.Setup) stack {
 	// browser's address (#3205)
 	sec := security.New(security.Options{DB: db})
 	sec.SetSIPBlocker(&security.SIPBlocker{S: sec, Reason: security.FirewallOff, InModule: func() bool { return true }})
+	guests := newVisitors(db)
 	s.Engine = func(_ *calls.PBX, cfg *engine.Config) {
-		cfg.Journal, cfg.Doors = teeJournal{cfg.Journal, journal}, theDoor
+		cfg.Journal, cfg.Doors, cfg.Guests = teeJournal{cfg.Journal, journal}, theDoor, guests
 		cfg.FromBlocked = func(dev engine.Device, source string) (string, bool) { return sec.FromBlocked(dev.ID, dev.Web, source) }
+	}
+	s.RunInEngine = guests.queues(t)
+	configure := s.Configure
+	s.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+		guests.slots(cfg)
+		if configure == nil {
+			return nil
+		}
+		return configure(p, cfg)
 	}
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
-	srv := startConsole(t, sb, pbx, ui, db, sec, dir)
+	srv := startConsole(t, sb, pbx, ui, db, sec, guests, dir)
+	site := startWebsite(t, guests, srv, pbx)
 	ctl := startControl(t, sb, pbx, srv.live, db, sec)
 	env := map[string]string{
 		"CALLS_URL":      srv.url,
@@ -248,6 +259,7 @@ func startStack(t *testing.T, s calls.Setup) stack {
 		"CALLS_PASSWORD": browserPassword,
 		"CALLS_TONE_HZ":  fmt.Sprint(browserTone),
 		"CALLS_WAV":      "/tmp/calls/tone.wav",
+		"CALLS_SITE":     site,
 	}
 	return stack{sb: sb, ui: ui, db: db, srv: srv, ctl: ctl, env: env}
 }
@@ -281,6 +293,10 @@ type consoleServer struct {
 	live    *liveConsole
 	handler http.Handler
 	ip      string
+	// owner is a client signed in as Ada, adasExtension her extension's id
+	// in the store
+	owner         *http.Client
+	adasExtension string
 }
 
 // liveConsole serves the console that runs now. Its restart stops it as
@@ -347,7 +363,7 @@ func (l *liveConsole) restart(down time.Duration) error {
 // startConsole runs the console in the test process on the sandbox
 // network, with the web app's build, a SQLite store, an owner account
 // for the browser, and the SIP socket wired to the test's Asterisk.
-func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, db *store.DB, sec *security.Service, dir string) consoleServer {
+func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, db *store.DB, sec *security.Service, guests *visitors, dir string) consoleServer {
 	t.Helper()
 	env := map[string]string{
 		"NEOPBX_DATA_DIR":         dir,
@@ -386,7 +402,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	live.make = func() (*console.Server, error) {
 		srv, err := console.New(console.Options{
 			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
-			Secret: consoleSecret, Version: "0.0.0", Security: sec,
+			Secret: consoleSecret, Version: "0.0.0", Security: sec, Widgets: guests.svc,
 			WebCaller: sipws.Options{
 				Devices:    devices,
 				Upstream:   upstream,
@@ -397,6 +413,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		if err == nil {
 			// As the server does with its link to the engine (serve.go)
 			srv.WebCaller().EndCallsThrough(engineCalls{pbx.Engine()})
+			srv.Guests().EndCallsThrough(pbx.Engine())
 		}
 		return srv, err
 	}
@@ -415,7 +432,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	})
 	base, pool := serveTLS(t, live, sb.IP)
 	id, c := setupOwner(t, base, pool)
-	seedAdasPhone(t, c, base, db, id)
+	ext := seedAdasPhone(t, c, base, db, id)
 	live.account = id
 	devices.Add(id, browserDevice, "201", "Ada Lang", pbx.DevicePassword(browserDevice))
 	for _, u := range []struct{ user, password, device, number, name string }{
@@ -425,7 +442,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		devices.Add(addColleague(t, c, base, u.user, u.password), u.device, u.number, u.name, pbx.DevicePassword(u.device))
 	}
 	devices.AddClient(id, secondClient, secondDevice, "201", "Ada Lang", pbx.DevicePassword(secondDevice))
-	return consoleServer{url: base, live: live, handler: live, ip: sb.IP}
+	return consoleServer{url: base, live: live, handler: live, ip: sb.IP, owner: c, adasExtension: ext}
 }
 
 // startKeeper runs a SIP keeper in the test process and returns its
@@ -518,8 +535,9 @@ func setupOwner(t *testing.T, base string, pool *x509.CertPool) (int64, *http.Cl
 // seedAdasPhone gives the console's store what the phone farm knows of
 // Ada: extension 201 on her account, the browser's web device with the
 // farm's id, and the outside line 9 on a line. The server's own answers
-// for the browser (POST /api/emergency/check) then read as the engine.
-func seedAdasPhone(t *testing.T, c *http.Client, base string, db *store.DB, account int64) {
+// for the browser (POST /api/emergency/check) then read as the engine. It
+// returns the extension's id in the store.
+func seedAdasPhone(t *testing.T, c *http.Client, base string, db *store.DB, account int64) string {
 	t.Helper()
 	postJSON(t, c, base, "/api/auth/step-up", map[string]any{"password": browserPassword}, nil)
 	var depts struct {
@@ -551,6 +569,7 @@ func seedAdasPhone(t *testing.T, c *http.Client, base string, db *store.DB, acco
 		browserDevice, ext, now, now); err != nil {
 		t.Fatalf("Ada's web device: %v", err)
 	}
+	return ext
 }
 
 // addColleague makes an account of the setup's department with a
