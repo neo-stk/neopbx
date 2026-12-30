@@ -60,9 +60,9 @@ func TestACallsQualityIsStoredOnTheDevicesLeg(t *testing.T) {
 		dept := defaultDepartment(t, owner)
 		now := time.Now()
 		// Two calls of the device: 60 seconds ended now, 20 seconds ended
-		// a minute ago; and one of another device.
+		// ten seconds ago; and one of another device.
 		writeLeg(t, db, dept, "q1", "web1", now, 60*time.Second, false)
-		writeLeg(t, db, dept, "q2", "web1", now.Add(-time.Minute), 20*time.Second, false)
+		writeLeg(t, db, dept, "q2", "web1", now.Add(-10*time.Second), 20*time.Second, false)
 		writeLeg(t, db, dept, "q3", "web2", now, 60*time.Second, false)
 
 		// A report the device's clock cannot spoil: only its length counts
@@ -90,6 +90,17 @@ func TestACallsQualityIsStoredOnTheDevicesLeg(t *testing.T) {
 		writeLeg(t, db, dept, "q4", "web1", now, 5*time.Minute, false)
 		if r := owner.do("POST", "/api/webcaller/quality", qualityReport("web1", 30_000, "good")); r.status != 404 {
 			t.Fatalf("a length that fits no call: %d %s", r.status, r.raw)
+		}
+		// An earlier call that sent none, as its page closed: the summary of the
+		// next one, as long and not in the journal yet, is not put on it
+		writeLeg(t, db, dept, "q9", "web1", now.Add(-15*time.Second), 10*time.Second, false)
+		if r := owner.do("POST", "/api/webcaller/quality", qualityReport("web1", 10_000, "good")); r.status != 404 || r.code() != "call_quality_no_call" {
+			t.Fatalf("a call that is not written yet: %d %s", r.status, r.raw)
+		}
+		writeLeg(t, db, dept, "q10", "web1", now, 10*time.Second, false)
+		owner.do("POST", "/api/webcaller/quality", qualityReport("web1", 10_000, "good")).want(t, 201, "asked again")
+		if q := owner.do("GET", "/api/calls/q9", nil).want(t, 200, "call").data()["legs"].([]any)[0].(map[string]any)["quality"]; q != nil {
+			t.Errorf("the earlier call got the next one's summary: %v", q)
 		}
 		// A call the journal still has open counts until now
 		writeLeg(t, db, dept, "q5", "web1", now, 10*time.Second, true)
