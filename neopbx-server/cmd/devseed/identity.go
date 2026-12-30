@@ -39,7 +39,8 @@ const (
 	// LDAPCAFile holds the fake directory's certificate.
 	LDAPCAFile = "fake_ldap_ca.pem"
 	// FakeReadyFile appears once every fake service listens and every file
-	// above is written: wait for it, not for a port (#1938).
+	// above is written: wait for it, not for a port (#1938). It holds their
+	// addresses, one a line: provider, directory, NeoDesk, Discord.
 	FakeReadyFile = "fake_ready"
 )
 
@@ -129,6 +130,8 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr, discordAddr string) error 
 		return err
 	}
 	defer d.Close()
+	ldapAddr = net.JoinHostPort(host, strconv.Itoa(d.Port))
+	at := []string{strings.TrimPrefix(p.URL, "http://"), ldapAddr}
 	afterDirectoryStart()
 	if err := os.WriteFile(filepath.Join(secrets, LDAPCAFile), []byte(d.CertificatePEM), 0o600); err != nil {
 		return err
@@ -143,6 +146,7 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr, discordAddr string) error 
 			return err
 		}
 		defer nd.Close()
+		at = append(at, strings.TrimPrefix(nd.URL, "http://"))
 		fmt.Printf("devseed: fake NeoDesk at %s\n", nd.URL)
 	}
 	if discordAddr != "" {
@@ -155,10 +159,11 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr, discordAddr string) error 
 		if err := writeSecret(filepath.Join(secrets, FakeDiscordTokenFile), discordfake.Token); err != nil {
 			return err
 		}
+		at = append(at, strings.TrimPrefix(f.URL(), "http://"))
 		fmt.Printf("devseed: fake Discord at %s\n", f.URL())
 	}
 	// Last: everything above listens and is written
-	if err := os.WriteFile(ready, nil, 0o600); err != nil {
+	if err := os.WriteFile(ready, []byte(strings.Join(at, "\n")+"\n"), 0o600); err != nil {
 		return err
 	}
 	fmt.Printf("devseed: fake identity provider at %s, fake directory at %s\n", p.URL, ldapAddr)

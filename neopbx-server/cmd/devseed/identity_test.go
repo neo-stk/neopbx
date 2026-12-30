@@ -15,13 +15,17 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// waitReady waits for the fake services' ready file.
-func waitReady(t *testing.T, dir string) {
+// anyPort has a fake service take a free port itself: one picked before may be another program's by
+// the time the service listens.
+const anyPort = "127.0.0.1:0"
+
+// waitReady waits for the fake services' ready file and returns their addresses.
+func waitReady(t *testing.T, dir string) []string {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if _, err := os.Stat(filepath.Join(dir, FakeReadyFile)); err == nil {
-			return
+		if b, err := os.ReadFile(filepath.Join(dir, FakeReadyFile)); err == nil && bytes.HasSuffix(b, []byte("\n")) {
+			return strings.Fields(string(b))
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the fake identity provider did not get ready")
@@ -36,15 +40,17 @@ func TestTheFakeProviderIsReadyOnlyWithItsFiles(t *testing.T) {
 	afterDirectoryStart = func() { time.Sleep(300 * time.Millisecond) }
 	t.Cleanup(func() { afterDirectoryStart = func() {} })
 	dir := filepath.Join(t.TempDir(), "secrets")
-	idpAddr, ldapAddr, ndAddr, dcAddr := freeAddr(t), freeAddr(t), freeAddr(t), freeAddr(t)
-	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, ndAddr, dcAddr) }()
-	waitReady(t, dir)
+	go func() { _ = fakeIdP(dir, anyPort, anyPort, anyPort, anyPort) }()
+	at := waitReady(t, dir)
+	if len(at) != 4 {
+		t.Fatalf("addresses when ready: %q, want four", at)
+	}
 	for _, name := range []string{IdPSecretFile, LDAPPasswordFile, LDAPCAFile, FakeNeoDeskTokenFile, FakeDiscordTokenFile} {
 		if b, err := os.ReadFile(filepath.Join(dir, name)); err != nil || len(b) == 0 {
 			t.Errorf("%s when ready: %q %v", name, b, err)
 		}
 	}
-	for _, addr := range []string{idpAddr, ldapAddr, ndAddr, dcAddr} {
+	for _, addr := range at {
 		c, err := net.Dial("tcp", addr)
 		if err != nil {
 			t.Errorf("%s when ready: %v", addr, err)
@@ -52,16 +58,6 @@ func TestTheFakeProviderIsReadyOnlyWithItsFiles(t *testing.T) {
 		}
 		c.Close()
 	}
-}
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	return ln.Addr().String()
 }
 
 // Without the fake provider the identity step adds settings that are off;
@@ -80,9 +76,9 @@ func TestTheIdentityStepPointsAtTheFakeProvider(t *testing.T) {
 	}
 
 	dir := filepath.Join(t.TempDir(), "secrets")
-	idpAddr, ldapAddr := freeAddr(t), freeAddr(t)
-	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, "", "") }()
-	waitReady(t, dir)
+	go func() { _ = fakeIdP(dir, anyPort, anyPort, "", "") }()
+	at := waitReady(t, dir)
+	idpAddr, ldapAddr := at[0], at[1]
 	t.Setenv(envIdPURL, "http://"+idpAddr)
 	t.Setenv(envLDAPAdr, ldapAddr)
 	db := storetest.Migrated(t)
