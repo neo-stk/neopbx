@@ -1233,7 +1233,7 @@ class Updates extends Notifier<UpdateState> {
         await appLog?.settle();
         if (!busy()) {
           _ended = true;
-          await ref.read(desktopWindowProvider).quit();
+          await ref.read(desktopWindowProvider).quit(updating: true);
           return InstallOutcome.started;
         }
       }

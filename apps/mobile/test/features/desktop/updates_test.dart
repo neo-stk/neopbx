@@ -1187,6 +1187,7 @@ void main() {
         answer = true;
         expect(await updates.installNow(), InstallOutcome.started);
         expect(window.events, ['quit']);
+        expect(window.updating, isTrue, reason: 'a start in between must not get in the way (#3343)');
         expect(installed, hasLength(1));
       },
     );
