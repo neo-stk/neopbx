@@ -195,3 +195,66 @@ func TestALastDialWithoutAnAnswerIsDialledAgain(t *testing.T) {
 	}
 	h.overAndClean()
 }
+
+// Asterisk never answers a last dial: the line has it four times, and the call ends then.
+func TestALastDialWithoutAnAnswerEndsAfterFourTries(t *testing.T) {
+	h, _ := lastDial(t, 0, 0)
+	port := &noAnswers{Port: h.ast, next: 1000}
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		o.Leave(c)
+		h.eng.port = port
+		first, second := o.d.Trunks[0], o.d.Trunks[1]
+		*o = OutboundDial{d: o.d, emergency: true, forExtension: o.forExtension, forDevice: o.forDevice, next: len(o.d.Trunks), pass: 1,
+			looked: true, silentUntil: h.eng.now(), until: h.eng.now(), resting: []TrunkChoice{first, second},
+			addressed: map[string]bool{hopEndpoint(second): true}}
+		o.tryNext(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(3 * time.Minute)
+	if rec := h.call("c1"); rec.Outcome != OutcomeTrunksFailed {
+		t.Errorf("the call ended %q", rec.Outcome)
+	}
+	port.mu.Lock()
+	defer port.mu.Unlock()
+	if n := 1000 - port.next; n != 4 {
+		t.Errorf("the line was dialled %d times", n)
+	}
+	h.assertClean()
+}
+
+// The server restarts in the middle of the long time: the next one stays at the line, which has
+// the call once it answers.
+func TestTheLongLastDialGoesOnAcrossARestart(t *testing.T) {
+	h, _ := lastDial(t, 20*time.Second, time.Second)
+	h.advance(connectSilence + 4*time.Second)
+	dials := len(h.carrierA.Dials())
+	h.restart(nil)
+	if h.carrierA.Calls() != 1 {
+		t.Fatalf("line 1 has %d calls after the restart: %v", h.carrierA.Calls(), h.ast.Leftovers())
+	}
+	h.advance(12 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) || len(h.carrierA.Dials()) != dials {
+		t.Errorf("line 1 was dialled %d times more, and has the call %v: %+v", len(h.carrierA.Dials())-dials, h.a1.TalksTo(h.carrierA), h.call("c1"))
+	}
+	h.overAndClean()
+}
+
+// However many lines there are, up to what each needs for a whole turn, they are dialled in turn
+// for 13 ring times: that keeps a call nobody takes under ten minutes.
+func TestTheLinesAreDialledInTurnForThirteenRingTimes(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		o := newEmergencyDial(Decision{Kind: DecideEmergency, Number: "112", Trunks: make([]TrunkChoice, 6)}, Extension{}, Device{})
+		if most := o.mostTime(h.eng.calls["c1"]); most != 13*DefaultEmergencyRing {
+			t.Errorf("six lines are dialled in turn for %s", most)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.overAndClean()
+}
