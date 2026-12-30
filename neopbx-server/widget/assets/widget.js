@@ -307,8 +307,8 @@
 				var bd = mix(bg, fg, 0.24);
 				var err = fg;
 				var errLight = toRGB('#b3261e'), errDark = toRGB('#f2b8b5');
-				if (ratio(errLight, bg) >= 4.5) err = errLight;
-				else if (ratio(errDark, bg) >= 4.5) err = errDark;
+				if (ratio(errLight, bg) >= 4.5 && ratio(errLight, bubble) >= 4.5) err = errLight;
+				else if (ratio(errDark, bg) >= 4.5 && ratio(errDark, bubble) >= 4.5) err = errDark;
 				w.style.setProperty('--bg-' + suf, bgHex);
 				w.style.setProperty('--fg-' + suf, fgHex);
 				w.style.setProperty('--in-' + suf, toHex(bubble));

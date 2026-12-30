@@ -986,7 +986,6 @@ func TestThemeStoreStoresRawCSSAndReSanitizesOnLoad(t *testing.T) {
 	})
 }
 
-<<<<<<< HEAD
 func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServerWith(t, db, nil, func(o *Options) {
@@ -1110,7 +1109,10 @@ func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
 		servedIdx = makeDirEnv("org.neopbx.theme.spoofed", hex.EncodeToString(reservedSignedHash[:]))
 		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.spoofed"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
 			t.Fatalf("directory third-party org.neopbx.*: %d %s", a.status, a.raw)
-=======
+		}
+	})
+}
+
 func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		t.Cleanup(func() { brandmail.SetProvider(nil) })
@@ -1180,7 +1182,6 @@ func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
 		}
 		if !strings.Contains(resetHTML, "#1b62cf") {
 			t.Fatalf("expected default email colour restored after reset")
->>>>>>> 044022ea53 (feat: apply theme packages to outgoing emails and live-chat widgets)
 		}
 	})
 }

@@ -37,7 +37,9 @@ const cases = [
   ['light_slate', 'l', '#5b6475', '#ffffff'],
   ['dark_muted',  'd', '#a9b1c1', '#111111'],
   ['light_min',   'l', '#ffffff', '#757575'],
-  ['dark_min',    'd', '#1b2230', '#8d96a6']
+  ['dark_min',    'd', '#1b2230', '#8d96a6'],
+  ['light_err_edge', 'l', '#dcdcdc', '#111111'],
+  ['dark_err_edge',  'd', '#4d4d4d', '#ffffff']
 ];
 for (const [name, suf, bg, fg] of cases) {
   const props = {};
@@ -81,6 +83,9 @@ console.log(JSON.stringify(results));
 		}
 		if r, ok := branding.ContrastRatio(p.ERR, p.BG); !ok || r < 4.5 {
 			t.Errorf("%s: error %s on surface %s contrast %.2f < 4.5", name, p.ERR, p.BG, r)
+		}
+		if r, ok := branding.ContrastRatio(p.ERR, p.IN); !ok || r < 4.5 {
+			t.Errorf("%s: error %s on bubble %s contrast %.2f < 4.5", name, p.ERR, p.IN, r)
 		}
 		if r, ok := branding.ContrastRatio(p.BD, p.BG); !ok || r <= 1.2 {
 			t.Errorf("%s: border %s on surface %s contrast %.2f too close to surface", name, p.BD, p.BG, r)
