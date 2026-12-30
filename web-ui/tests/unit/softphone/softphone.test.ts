@@ -1323,6 +1323,8 @@ describe('calls', () => {
 
 	test('an unplugged chosen microphone falls back to the default on the next call and Ask again', async () => {
 		await registered();
+		r.media.plug({ microphones: [{ id: 'mic-usb', label: 'USB' }] });
+		await settle();
 		await phone.selectMicrophone('mic-usb');
 		expect(phone.snapshot().microphone_id).toBe('mic-usb');
 

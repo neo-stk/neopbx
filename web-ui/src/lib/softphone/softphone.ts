@@ -341,6 +341,12 @@ export class Softphone {
 	private speakerId = '';
 	private ringerId = '';
 	private deviceGone = '';
+	/**
+	 * Microphones, '' for the default, that did not open or stopped by
+	 * themselves: left alone until they were away, the person chooses them or
+	 * the next call, or the phone would open them again and again.
+	 */
+	private broken = new Set<string>();
 	private ringVolume = 1;
 	private defaults: string | null = null;
 	private ringMuted = false;
@@ -1024,7 +1030,7 @@ export class Softphone {
 				t.enabled = !this.muted;
 				t.addEventListener?.('ended', () => {
 					if (this.micStream !== stream || this.liveCalls().length === 0) return;
-					this.micId = '';
+					this.broken.add(this.micId);
 					void this.reopenMicrophone(true)
 						.catch(() => undefined)
 						.then(() => this.loadDevices());
@@ -1064,6 +1070,8 @@ export class Softphone {
 			this.speakers = d.speakers;
 			const changed = this.defaults !== null && d.defaults !== undefined && this.defaults !== d.defaults;
 			this.defaults = d.defaults ?? null;
+			if (changed) this.broken.delete('');
+			for (const id of this.broken) if (id && !d.microphones.some((m) => m.id === id)) this.broken.delete(id);
 			this.followDevices(changed);
 			this.emit();
 		} catch {
@@ -1082,7 +1090,8 @@ export class Softphone {
 		const mic = findDevice(this.microphones, this.chosen.microphone);
 		const speaker = findDevice(this.speakers, this.chosen.speaker);
 		if (listed(this.microphones)) {
-			const id = mic?.id ?? '';
+			const works = [mic?.id, ''].find((id) => id !== undefined && !this.broken.has(id));
+			const id = works ?? this.micId;
 			const other = id !== this.micId || (id === '' && defaultChanged);
 			this.micId = id;
 			if (other) void this.reopenMicrophone(true).catch(() => undefined);
@@ -1094,7 +1103,7 @@ export class Softphone {
 			if (ring !== this.ringerId) this.useRinger(ring);
 		}
 		const gone =
-			(listed(this.microphones) && !mic && this.chosen.microphone) ||
+			(listed(this.microphones) && this.micId !== mic?.id && this.chosen.microphone) ||
 			(listed(this.speakers) && !speaker && this.chosen.speaker);
 		this.deviceGone = gone ? gone.label : '';
 	}
@@ -1144,18 +1153,26 @@ export class Softphone {
 	 * browser or the person refuses is refused for every one.
 	 */
 	private async anyMicrophone(again: boolean): Promise<MediaStream> {
-		const ids = [...new Set([this.micId, '', ...this.microphones.map((d) => d.id)])];
+		if (!again) {
+			// Another call: the chosen one may work by now
+			this.broken.clear();
+			const chosen = this.chosen.microphone;
+			this.micId = (this.microphones.length ? findDevice(this.microphones, chosen) : chosen)?.id ?? '';
+		}
+		const all = [...new Set([this.micId, '', ...this.microphones.map((d) => d.id)])];
+		const ids = all.filter((id) => !this.broken.has(id));
 		let first: unknown;
-		for (const [i, id] of ids.entries()) {
+		for (const id of ids.length ? ids : all) {
 			try {
 				const opening = this.oneMicrophone(id, again);
 				// The default may ask the person first: that takes the time it takes
 				const stream = await (id === '' ? opening : inTime(opening, DEVICE_WAIT_MS));
-				if (i > 0) this.micId = id;
+				this.micId = id;
 				return stream;
 			} catch (err) {
 				first ??= err;
 				if (microphoneState(err) === 'denied') throw err;
+				this.broken.add(id);
 			}
 		}
 		throw first;
@@ -1166,6 +1183,7 @@ export class Softphone {
 		const prev = this.micId;
 		const chosen = this.chosen;
 		this.choose('microphone', id);
+		this.broken.delete(id);
 		this.micId = id;
 		this.emit();
 		try {

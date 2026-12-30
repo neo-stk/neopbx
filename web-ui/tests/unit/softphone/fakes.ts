@@ -331,7 +331,7 @@ export class FakeMedia implements Media {
 	}
 	opened: { deviceId: string; stream: FakeStream; noiseSuppression?: boolean; again?: boolean }[] = [];
 	outputs: FakeOutput[] = [];
-	tones: { kind: ToneKind; deviceId: string; stopped: boolean }[] = [];
+	tones: { kind: ToneKind; deviceId: string; stopped: boolean; volume?: number }[] = [];
 	deviceListeners: (() => void)[] = [];
 	speakerChoice = true;
 
@@ -351,7 +351,12 @@ export class FakeMedia implements Media {
 		this.cameras.push(t);
 		return { getVideoTracks: () => [t], getTracks: () => [t] } as unknown as MediaStream;
 	}
+	/** Microphones that fail to open, and ones that never answer */
+	broken = new Set<string>();
+	hanging = new Set<string>();
 	async microphone(deviceId: string, noiseSuppression?: boolean, again?: boolean) {
+		if (this.hanging.has(deviceId)) return new Promise<MediaStream>(() => undefined);
+		if (this.broken.has(deviceId)) throw Object.assign(new Error('gone'), { name: 'NotReadableError' });
 		if (this.next === 'pending')
 			return new Promise<MediaStream>((resolve, reject) => this.waiting.push({ resolve, reject, deviceId }));
 		if (this.next !== 'ok') throw Object.assign(new Error(this.next), { name: this.next });
@@ -370,11 +375,17 @@ export class FakeMedia implements Media {
 			}
 		};
 	}
+	/** What is plugged in now; plug() changes it and tells the phone */
+	list: { microphones: AudioDevice[]; speakers: AudioDevice[]; defaults?: string } = {
+		microphones: [{ id: 'mic-2', label: 'Headset' }],
+		speakers: [{ id: 'spk-2', label: 'Headset' }]
+	};
 	async devices() {
-		return {
-			microphones: [{ id: 'mic-2', label: 'Headset' }],
-			speakers: [{ id: 'spk-2', label: 'Headset' }]
-		};
+		return this.list;
+	}
+	plug(list: Partial<FakeMedia['list']>) {
+		this.list = { ...this.list, ...list };
+		for (const fn of this.deviceListeners) fn();
 	}
 	onDeviceChange(fn: () => void) {
 		this.deviceListeners.push(fn);
@@ -388,10 +399,10 @@ export class FakeMedia implements Media {
 		this.outputs.push(o);
 		return o;
 	}
-	tone(kind: ToneKind, deviceId: string) {
-		const t = { kind, deviceId, stopped: false };
+	tone(kind: ToneKind, deviceId: string, volume?: number) {
+		const t = { kind, deviceId, stopped: false, volume };
 		this.tones.push(t);
-		return { stop: () => (t.stopped = true) };
+		return { stop: () => (t.stopped = true), setSink: (id: string) => (t.deviceId = id) };
 	}
 	playing(kind: ToneKind) {
 		return this.tones.filter((t) => t.kind === kind && !t.stopped).length;
