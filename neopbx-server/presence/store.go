@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -94,6 +96,40 @@ func CheckKeys(keys []Key, visible func(extensionID int64) bool) ([]Key, error) 
 		out[i] = k
 	}
 	return out, nil
+}
+
+// Whoever writes a device's keys holds, in this order, the extensions the new
+// keys point at (HoldTargets), the devices by id, their key rows (HoldKeys) and
+// then an account's favourites. An extension's own row comes before all of it
+// (calling.UpdateExtension). On PostgreSQL two that keep to it wait for each
+// other and never lock each other out; SQLite has one writer.
+
+// HoldTargets keeps the extensions the keys point at from moving to another
+// department and from being deleted until the transaction ends. departments
+// has the department of each as it was checked; false when one is gone or in
+// another by now.
+func HoldTargets(ctx context.Context, tx *store.Tx, departments map[int64]int64) (bool, error) {
+	for _, id := range slices.Sorted(maps.Keys(departments)) {
+		var now int64
+		err := tx.QueryRow(ctx, `SELECT department_id FROM extensions WHERE id = ?`+tx.Pick("", " FOR SHARE"), id).Scan(&now)
+		if isNoRows(err) || err == nil && now != departments[id] {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("hold a key's extension: %w", err)
+		}
+	}
+	return true, nil
+}
+
+// HoldKeys waits for whoever changes a device's keys without its row, such as
+// the deletion of an extension they point at, and keeps others out. The caller
+// holds the device: a list without rows has nothing to hold.
+func HoldKeys(ctx context.Context, tx *store.Tx, deviceID int64) error {
+	if _, err := tx.Exec(ctx, `SELECT position FROM device_keys WHERE device_id = ? ORDER BY position`+tx.Pick("", " FOR UPDATE"), deviceID); err != nil {
+		return fmt.Errorf("hold the keys: %w", err)
+	}
+	return nil
 }
 
 // SetKeys replaces the keys of a device. Check them with CheckKeys first.

@@ -27,6 +27,10 @@ func emergencyDevices(ctx context.Context, tx *store.Tx, extensionID int64, now 
 // replaceDevice removes a device an administrator set up and gives its
 // extension one like it, with a new id, so a new SIP user, and a new password.
 func (s *Store) replaceDevice(ctx context.Context, tx *store.Tx, id int64) (d Device, old RemovedDevice, err error) {
+	// Held before its keys move, as whoever saves them holds it first
+	if _, err := tx.Exec(ctx, `SELECT id FROM devices WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id); err != nil {
+		return d, old, err
+	}
 	d, err = GetDevice(ctx, tx, id)
 	if err != nil {
 		return d, old, err

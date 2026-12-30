@@ -304,7 +304,21 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		// The save replaces all the keys, so one made on an older list would
 		// undo what somebody else changed since
+		targets := map[int64]int64{}
+		for _, k := range checked {
+			if k.ExtensionID != nil {
+				targets[*k.ExtensionID] = world.Extensions[*k.ExtensionID].DepartmentID
+			}
+		}
+		if there, err := presence.HoldTargets(r.Context(), tx, targets); err != nil {
+			return err
+		} else if !there {
+			return routeutil.ErrChangedMeanwhile
+		}
 		if err := routeutil.LockRow(r.Context(), tx, "devices", dev.ID); err != nil {
+			return err
+		}
+		if err := presence.HoldKeys(r.Context(), tx, dev.ID); err != nil {
 			return err
 		}
 		now, err := presence.Keys(r.Context(), tx, dev.ID)
