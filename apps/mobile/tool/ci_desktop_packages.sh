@@ -353,9 +353,14 @@ windows() {
   # a watcher started before the app sees it on screen (#2401). It takes about 0.1 s on the runners. A
   # runner that stood still for a moment gets up to three starts, and an app that waits for something
   # before it shows the window is late in each.
-  local printhome printapp seen watcher shown try
+  local printhome printapp seen watcher looker shown try
   for try in 1 2 3; do
     printhome="$(mktemp -d)"
+    powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" \
+      -Ready "$(cygpath -w "$printhome/looks")" -Stop "$(cygpath -w "$printhome/stop")" >"$printhome/windows.txt" 2>&1 &
+    looker=$!
+    for _ in $(seq 1 120); do [ -e "$printhome/looks" ] && break; sleep 0.5; done
+    [ -e "$printhome/looks" ] || fail "nobody looks at the app's windows: $(cat "$printhome/windows.txt")"
     powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_fax_window_time.ps1")" \
       -Seconds 30 -Ready "$(cygpath -w "$printhome/ready")" >"$printhome/visible.txt" 2>&1 &
     watcher=$!
@@ -365,13 +370,10 @@ windows() {
     printapp=$!
     for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
     grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
-    # Read for 12 s by the clock: each look starts a PowerShell, which takes a second or more itself
-    seen=''
-    local until=$((SECONDS + 12))
-    while [ "$SECONDS" -lt "$until" ]; do
-      seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX' || true)"$'\n'
-      sleep 0.5
-    done
+    sleep 12
+    : >"$printhome/stop"
+    wait "$looker" 2>/dev/null || true
+    seen="$(tr -d '\r' <"$printhome/windows.txt" | sort -u)"
     grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
     if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
     grep -q '^NeoPBX Fax|visible' <<<"$seen" || fail "a print's start showed no fax window: $seen"

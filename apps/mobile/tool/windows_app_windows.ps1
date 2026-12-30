@@ -1,5 +1,8 @@
 # Prints each top-level window of the running neopbx.exe processes, one per
-# line: its title, then "visible" or "hidden" (tool/ci_desktop_packages.sh).
+# line: its title, then "visible" or "hidden", again and again until the file
+# -Stop is there (tool/ci_desktop_packages.sh). It makes the file -Ready once it
+# looks: getting there takes seconds, on ARM ten.
+param([Parameter(Mandatory)][string]$Ready, [Parameter(Mandatory)][string]$Stop)
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public class NeoWindows {
@@ -24,6 +27,11 @@ public class NeoWindows {
   }
 }
 '@
-$ids = New-Object 'System.Collections.Generic.HashSet[uint32]'
-Get-CimInstance Win32_Process -Filter "Name='neopbx.exe'" | ForEach-Object { [void]$ids.Add([uint32]$_.ProcessId) }
-[NeoWindows]::Of($ids)
+$until = (Get-Date).AddMinutes(3)
+while (-not (Test-Path -LiteralPath $Stop) -and (Get-Date) -lt $until) {
+  $ids = New-Object 'System.Collections.Generic.HashSet[uint32]'
+  Get-Process neopbx -ErrorAction SilentlyContinue | ForEach-Object { [void]$ids.Add([uint32]$_.Id) }
+  [NeoWindows]::Of($ids)
+  if (-not (Test-Path -LiteralPath $Ready)) { New-Item -ItemType File $Ready | Out-Null }
+  Start-Sleep -Milliseconds 300
+}
