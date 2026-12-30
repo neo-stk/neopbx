@@ -32,7 +32,8 @@ func lastDial(t *testing.T, slow, answers time.Duration) (*routingHarness, *chec
 		o.Leave(c)
 		first, second := o.d.Trunks[0], o.d.Trunks[1]
 		*o = OutboundDial{d: o.d, emergency: true, forExtension: o.forExtension, forDevice: o.forDevice, next: len(o.d.Trunks), pass: 1,
-			looked: true, resting: []TrunkChoice{first, second}, addressed: map[string]bool{hopEndpoint(second): true}}
+			looked: true, until: h.eng.now(), // the call had its time
+			resting: []TrunkChoice{first, second}, addressed: map[string]bool{hopEndpoint(second): true}}
 		o.tryNext(c)
 	}); err != nil {
 		t.Fatal(err)
