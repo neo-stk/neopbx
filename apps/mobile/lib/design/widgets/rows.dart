@@ -470,12 +470,12 @@ class _Opening extends StatefulWidget {
 
 class _OpeningState extends State<_Opening> {
   bool _shown = false;
-  late final Timer _timer = Timer(const Duration(milliseconds: 300), () => setState(() => _shown = true));
+  late final Timer _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer;
+    _timer = Timer(const Duration(milliseconds: 300), () => setState(() => _shown = true));
   }
 
   @override
