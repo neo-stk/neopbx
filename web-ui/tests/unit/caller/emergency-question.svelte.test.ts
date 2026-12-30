@@ -2,7 +2,7 @@
  * Another call beside an emergency call: the question, whose default is to
  * stay. When it is asked is in the softphone's tests.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
@@ -51,6 +51,30 @@ function ask(other: string | null = 'b', emergencyNumber = false) {
 	const answer = ui.askBeside('a', other, emergencyNumber);
 	flushSync();
 	return answer;
+}
+/** The emergency call in the bar, and the other call in this state under it */
+function beside(emergency: string, other: string) {
+	const both = [call('a', '112', emergency), call('b', '+493023125417', other)];
+	const toggled = { hold: vi.fn(), resume: vi.fn() };
+	caller.phone = {
+		snapshot: { registration: 'registered', device_id: 'd1', muted: false, calls: both },
+		currentCall: both[0],
+		phone: {
+			hangup,
+			...toggled,
+			videoOf: () => null,
+			emergencyNumberOf: (n: string) => (n === '112' ? n : null)
+		}
+	} as unknown as SoftphoneState;
+	render(CallHost);
+	const row = screen.getByRole('group', { name: /^Call with \+49/ });
+	return {
+		toggled,
+		row,
+		names: within(row)
+			.getAllByRole('button')
+			.map((b) => b.querySelector(':scope > span:last-child')!.textContent)
+	};
 }
 const question = () => screen.queryByRole('alertdialog', { name: 'Emergency call' });
 
@@ -120,4 +144,28 @@ test('when its screen goes away nobody waits for the answer, and the next one is
 	expect(question()).toBeVisible();
 	await fireEvent.click(screen.getByRole('button', { name: text.take }));
 	expect(await next).toBe('take');
+});
+
+test('after the yes the emergency call stays in the bar, and the other one has its own Hold and Hang up', async () => {
+	const { row, toggled, names } = beside('active', 'active');
+	expect(names).toEqual(['Hold', 'Hang up']);
+	await fireEvent.click(within(row).getByRole('button', { name: 'Hold' }));
+	expect(toggled.hold).toHaveBeenCalledWith('b');
+	await fireEvent.click(within(row).getByRole('button', { name: 'Hang up' }));
+	expect(hangup).toHaveBeenCalledWith('b');
+	const bar = screen.getByRole('region', { name: 'Call with 112' });
+	expect(within(bar).getByRole('button', { name: 'Mute' })).toBeVisible();
+	await fireEvent.click(within(bar).getByRole('button', { name: 'Hang up' }));
+	expect(hangup).toHaveBeenLastCalledWith('a');
+});
+
+test('on hold the other call has Resume, one that still rings only Hang up, and Swap comes with the emergency call on hold', async () => {
+	const held = beside('active', 'held');
+	expect(held.names).toEqual(['Resume', 'Hang up']);
+	await fireEvent.click(within(held.row).getByRole('button', { name: 'Resume' }));
+	expect(held.toggled.resume).toHaveBeenCalledWith('b');
+	cleanup();
+	expect(beside('active', 'ringing_out').names).toEqual(['Hang up']);
+	cleanup();
+	expect(beside('held', 'held').names).toEqual(['Swap']);
 });

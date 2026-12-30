@@ -201,6 +201,8 @@
 		!isEmergency(o) &&
 		((ui.consult.consult === current.id && ui.consult.original === o.id) ||
 			(ui.consult.original === current.id && ui.consult.consult === o.id));
+	/** The emergency call keeps its place in the bar; the call beside it has its actions in its row */
+	const besideEmergency = $derived(!!current && isEmergency(current) && current.state !== 'held');
 	const JOINABLE = new Set(['active', 'held', 'remote_held']);
 	const canJoin = (o: CallSnapshot) =>
 		features.join &&
@@ -396,7 +398,17 @@
 					label={t('caller.call.transfer')}
 					onclick={() => void ui.completeTransfer()}
 				/>{/if}
-			<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
+			{#if besideEmergency && !isEmergency(other)}
+				{#if other.state !== 'dialing' && other.state !== 'ringing_out'}<Pill
+						tone="plain"
+						glyph={other.state === 'held' ? 'play' : 'pause'}
+						label={t(other.state === 'held' ? 'caller.call.resume' : 'caller.call.hold')}
+						onclick={() => ui.toggleHold(other)}
+					/>{/if}
+				<Pill tone="plain" glyph="end" label={t('caller.call.hangup')} onclick={() => ui.hangup(other)} />
+			{:else}
+				<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
+			{/if}
 			{#if canJoin(other) && current}<Pill
 					tone="plain"
 					glyph="merge"

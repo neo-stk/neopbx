@@ -110,7 +110,7 @@
 				busy: ui.micBusy,
 				turnOn: () => void ui.turnOnMicrophone(current.id)
 			}}
-			parkedName={other ? parkedView(named(other), ctx).name : ''}
+			parkedName={other?.state === 'held' ? parkedView(named(other), ctx).name : ''}
 			on={{
 				mute: () => ui.toggleMute(),
 				hold: () => current && ui.toggleHold(current),

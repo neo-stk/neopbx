@@ -615,14 +615,16 @@ What it does:
   and switching to another call beside it ask first (`Softphone.askBeside`,
   `lib/caller/EmergencyQuestion.svelte`). Staying has the focus, Escape stays, and until the yes nothing
   goes out and the other call rings on or stays on hold. After the yes both calls have microphone and
-  sound. The question stands among the calls and covers nothing, so the emergency call can be hung up
+  sound. The emergency call stays the current one, in the bar with its Mute and Hang up; the other one
+  has Hold and Hang up in its row under it. The question stands among the calls and covers nothing, so the emergency call can be hung up
   meanwhile.
   - An emergency call that still rings counts too. Another emergency number asks nothing while the first
     one rings. Once it is answered it asks, and takes the place of an open question.
   - When the emergency call ends while the question is open, a call the person answered is answered.
     Nothing is dialled, resumed or switched by itself.
   - Mute counts for the person's other calls together and for an emergency call on its own, so muting
-    another call never mutes the emergency service.
+    another call never mutes the emergency service. A call taken beside it is heard, also when the person
+    had muted themselves in a call before.
   - A call that rings beside an emergency call gives one quiet sign, and rings once that one is over.
   - With a loudspeaker the emergency service may hear the other caller, where the computer does not
     cancel the echo. A headset avoids it.

@@ -1176,18 +1176,24 @@ test.describe('on a desktop', () => {
 		await answer.click();
 		await take.click();
 		await expect.poll(states).toEqual(['112 active', 'other active']);
-		// Back to it without a question, away from it with one
-		const swap = page.getByRole('button', { name: 'Swap', exact: true });
-		await swap.click();
+		// The emergency call keeps the bar with its Mute and Hang up; the other one has its own Hold and Hang up under it
+		const bar = page.getByRole('region', { name: 'Call with 112' });
+		const row = page.getByRole('group', { name: 'Call with Nordlicht Bäckerei' });
+		await expect(bar.getByRole('button', { name: 'Mute' })).toBeVisible();
+		await expectNoAxeViolations(page);
+		await row.getByRole('button', { name: 'Hold' }).click();
 		await expect.poll(states).toEqual(['112 active', 'other held']);
-		await expect(question).toHaveCount(0);
-		await swap.click();
+		await row.getByRole('button', { name: 'Resume' }).click();
 		await stay.click();
 		expect(await states()).toEqual(['112 active', 'other held']);
 		// Its own Hold is one click
-		await page.getByRole('button', { name: 'Hold', exact: true }).click();
+		await bar.getByRole('button', { name: 'Hold', exact: true }).click();
 		await expect.poll(states).toEqual(['112 held', 'other held']);
 		await expect(question).toHaveCount(0);
+		await bar.getByRole('button', { name: 'Hold', exact: true }).click();
+		await expect.poll(states).toEqual(['112 active', 'other held']);
+		await row.getByRole('button', { name: 'Hang up' }).click();
+		await expect.poll(states).toEqual(['112 active']);
 		expect((await demoSessions(page))?.[0]?.did.filter((d) => d === 'hold')).toHaveLength(1);
 	});
 
