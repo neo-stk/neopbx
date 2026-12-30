@@ -4816,6 +4816,29 @@ void main() {
       });
     });
 
+    test('a chosen microphone that never delivers anything gives way as well, once the call is connected', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async, microphone: headset);
+        final track = pc.attachedTrack!;
+        pc.nextStats = <RtcStatEntry>[capture(track, 0)];
+        async.elapse(const Duration(seconds: 12));
+        expect(track.deviceId, 'headset', reason: 'not connected yet');
+        pc.emitIceState(PeerIceState.connected);
+        async.elapse(const Duration(seconds: 4));
+        expect(track.deviceId, 'headset');
+        async.elapse(const Duration(seconds: 3));
+        expect(track.deviceId, 'own');
+        expect(pc.attachedTrack, same(track));
+        // It is heard now, and stays
+        pc.nextStats = <RtcStatEntry>[capture(track, 1)];
+        async.elapse(const Duration(seconds: 2));
+        pc.nextStats = <RtcStatEntry>[capture(track, 3)];
+        async.elapse(const Duration(seconds: 2));
+        expect(track.deviceId, 'own');
+        ends(async, h);
+      });
+    });
+
     test('one that cannot be taken leaves the call on what works', () {
       fakeAsync((async) {
         final (:h, :id, :pc, :system, :devices) = call(async);

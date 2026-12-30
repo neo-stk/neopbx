@@ -2681,6 +2681,7 @@ class CallEngine {
     var changed = false;
     final now = _config.clock();
     List<RtcStatEntry>? sending;
+    var connected = false;
     for (final call in _liveCalls()) {
       final pc = call.peerConnection;
       if (pc == null || call.answeredAt == null) {
@@ -2694,7 +2695,10 @@ class CallEngine {
         // A call on hold, or one the other side holds (receive-only),
         // sends no sound: its capture says nothing about the microphone.
         if (!call.localHold && !call.remoteHold && !_isMuted(call)) {
-          sending ??= raw;
+          if (sending == null) {
+            sending = raw;
+            connected = pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed;
+          }
         }
         call.statistics = parseCallStatistics(raw, sampledAt: now);
         changed = true;
@@ -2706,7 +2710,7 @@ class CallEngine {
       _emit();
     }
     if (!_disposed && _started) {
-      _checkCapture(sending);
+      _checkCapture(sending, connected: connected);
     }
   }
 
@@ -2800,6 +2804,18 @@ class CallEngine {
       _emit();
       return;
     }
+  }
+
+  /// Moves the calls on from a microphone that delivers nothing.
+  Future<void> _leaveSilentMicrophone(LocalAudioTrack mic) async {
+    final watch = _config.mediaEngine.microphoneWatch;
+    final id = mic.deviceId;
+    if (watch == null || id == null) {
+      return;
+    }
+    _captureStalls = 0;
+    watch.failed(id);
+    await _followMicrophone(mic, watch, (await watch.microphones()).length);
   }
 
   /// Every live call says which microphone it has now: [next]'s name.
@@ -3005,7 +3021,10 @@ class CallEngine {
   /// the person has muted it, or no call sends sound (on hold, held by the
   /// other side), there is nothing to read: the count starts from zero when
   /// a call sends sound again.
-  void _checkCapture(List<RtcStatEntry>? report) {
+  ///
+  /// One that has delivered nothing since the call is [connected], not even
+  /// silence, gives way to another one when the computer has one.
+  void _checkCapture(List<RtcStatEntry>? report, {required bool connected}) {
     if (_config.mediaEngine.microphoneWatch == null) {
       return;
     }
@@ -3044,6 +3063,11 @@ class CallEngine {
     }
     _captureStalls++;
     if (lost || !_captureSeen) {
+      if (!lost && !connected) {
+        _captureStalls = 0;
+      } else if (!lost && _captureStalls >= _config.microphoneStallPolls) {
+        unawaited(_leaveSilentMicrophone(mic));
+      }
       return;
     }
     if (_captureStalls >= _config.microphoneStallPolls) {
