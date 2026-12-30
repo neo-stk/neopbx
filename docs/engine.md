@@ -622,6 +622,11 @@ A line whose dial Asterisk did not answer counts as one that is still to try (`u
 is left after those few seconds too when it says nothing, and the unanswered one is dialled again before the silent ones have
 their turn: once, in its own turn, and only after Asterisk answers a question and has no channel of the first dial
 (`awaitAsterisk`). When Asterisk stands still for longer than half a minute, it has its turn with the silent ones.
+The line never has two calls at once by that: a dial goes out only after its channel was made, and a channel that comes late
+is hung up. At most it sees a call that is cancelled, and then a new one.
+
+Such a call can be through its lines sooner. The time is the caller's (`staysFor`): the last line rings on, or the resting lines
+are looked at every 5 seconds, until the call has lasted about as long as it would have without that dial.
 
 **While the ringing line says nothing** at its turn after the short round, all other silent and refused hops are checked
 after 4 seconds, 8 over TCP and TLS, and every 5 seconds from then on (`checkResting`, `quietAgain`), and so is its own

@@ -200,3 +200,76 @@ func TestAnEmergencyCallLooksOnceMoreBeforeItsRingTimeEndsIt(t *testing.T) {
 		h.overAndClean()
 	}
 }
+
+// The second dial of line 1 has the call through its lines sooner, and nobody takes it: it does not
+// end sooner than without that dial. The lines are looked at for the time it saved, and one that
+// is back by then has the call. After that it ends.
+func TestTheTimeASecondDialSavesIsTheCallers(t *testing.T) {
+	for _, back := range []bool{true, false} {
+		h, port := noAnswersHarness(t, 0)
+		up := false
+		h.stopEngine()
+		h.cfg.LineAnswers = func(_ context.Context, endpoint string, _ bool) (bool, error) {
+			port.mu.Lock()
+			defer port.mu.Unlock()
+			return up && endpoint == "trk-1", nil
+		}
+		h.startEngine()
+		h.settle()
+		h.carrierA.SetNumber("112", saysNothing)
+		h.a1.Dial("112")
+		h.settle()
+		// The call as it is once every line had its tries, with nothing left but the look at them
+		if err := h.eng.Exec(t.Context(), func() {
+			c := h.eng.calls["c1"]
+			o := c.app.(*OutboundDial)
+			o.Leave(c)
+			first, second := o.d.Trunks[0], o.d.Trunks[1]
+			*o = OutboundDial{d: o.d, emergency: true, forExtension: o.forExtension, forDevice: o.forDevice, next: len(o.d.Trunks), pass: 1,
+				looked: true, secondDial: true, turns: 2, resting: []TrunkChoice{first, second},
+				addressed: map[string]bool{hopEndpoint(first): true, hopEndpoint(second): true}}
+			o.tryNext(c)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.advance(2 * DefaultEmergencyRing)
+		if h.call("c1").Ended() || h.a1.Hears() != "ringback" {
+			t.Fatalf("the call ended with the time it saved left: %+v", h.call("c1"))
+		}
+		if back {
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Millisecond})
+			port.set(func() { up = true })
+		}
+		h.advance(DefaultEmergencyRing + 2*lineCheckFor)
+		if h.a1.TalksTo(h.carrierA) != back || !back && h.call("c1").Outcome != OutcomeTrunksFailed {
+			t.Errorf("line 1 is back %v: %+v", back, h.call("c1"))
+		}
+		h.overAndClean()
+	}
+}
+
+// The last look at the lines is over as soon as each check has failed, and the call with it.
+func TestTheLastLookEndsWithItsChecks(t *testing.T) {
+	h, _, l := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	h.carrierA.SetNumber("112", rings)
+	l.away["trk-2"] = true
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		rests := o.d.Trunks[o.next]
+		o.next, o.pass, o.limited = len(o.d.Trunks), 1, false
+		o.resting, o.addressed = []TrunkChoice{rests}, map[string]bool{hopEndpoint(rests): true}
+		c.Cancel(restTimer)
+		c.After("outbound", time.Minute)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Minute)
+	if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer {
+		t.Errorf("the check failed at once, and the call goes on: %+v", rec)
+	}
+	h.overAndClean()
+}
