@@ -33,7 +33,7 @@ const SIGNER_CONFLICT = {
 			signed: true,
 			key_id: 'acme-key-1',
 			name: 'Acme Release',
-			key_fingerprint: 'abcdef123456'
+			key_fingerprint: 'aabbcc112233'
 		},
 		next_signer: {
 			signed: false
@@ -103,7 +103,7 @@ describe('InstallThemeSheet conflict confirmation', () => {
 		expect(screen.getByText('Acme Theme (org.example.theme.acme)')).toBeInTheDocument();
 		expect(screen.getByText('2.0.0')).toBeInTheDocument();
 		expect(screen.getByText('1.5.0')).toBeInTheDocument();
-		expect(screen.getByText('Acme Release (acme-key-1, abcdef123456)')).toBeInTheDocument();
+		expect(screen.getByText('Acme Release (acme-key-1, aabbcc112233)')).toBeInTheDocument();
 		expect(screen.getByText('Unsigned')).toBeInTheDocument();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Replace package' }));
