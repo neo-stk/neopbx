@@ -84,8 +84,8 @@ test.describe('People', () => {
 		});
 		await open(page, '/admin/people', 'People');
 		await expect(page.getByRole('link', { name: /^Jonas Becker/ })).toBeVisible();
-		// The names of the places its rules send calls to come after the page itself
-		await page.waitForLoadState('networkidle');
+		// Which kinds of places there are, and the names of the two its rules send calls to, come after the page
+		await expect.poll(() => asked.get('/api/extensions/102/forwarding/targets')).toBe(7);
 		const settled = new Map(asked);
 		await sitIdle(page, 15_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
