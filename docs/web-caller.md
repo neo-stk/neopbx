@@ -623,9 +623,13 @@ What it does:
     one rings. Once it is answered it asks, and takes the place of an open question.
   - When the emergency call ends while the question is open, a call the person answered is answered.
     Nothing is dialled, resumed or switched by itself.
-  - Mute counts for the person's other calls together and for an emergency call on its own, so muting
-    another call never mutes the emergency service. Each call shows its own (`muted` in the snapshot). A
-    call taken beside it is heard, also when the person had muted themselves in a call before.
+  - While an emergency call is up, Mute counts for one call alone, so muting another call never mutes the
+    emergency service. Each call shows its own (`muted` in the snapshot). A new call taken beside it is
+    heard, also when the person had muted themselves in a call before. One they come back to stays muted
+    when it was.
+  - When it ends, the call the person talks in takes the bar, before one on hold.
+  - When the server says that a call is one with the emergency service and it takes another one's place in
+    the bar, Mute and Hang up rest there for half a second: a click a moment before was meant for the other.
   - The desktop app asks a page to hold its call for one on another phone system. For an emergency call
     the page refuses and reports its state again, whose `emergency_call` says that there is one
     ([apps.md](apps.md)).
@@ -1044,6 +1048,11 @@ broken, such a call heals itself through the transport stall check and logs its 
 150 times each on one stack (300 answered calls): all heard the tones both ways and none stalled,
 so the cause of #266 is still unknown; the next occurrence leaves its candidate pairs, ICE and DTLS
 states in the test's output.
+
+`beside.spec.ts` proves with sound that another call beside an emergency call takes nothing from it, in
+Chromium and Firefox. The harness records what the emergency service's phone hears from the first ring of
+the other call to its end (`listen` and `heard` in its control API), and the spec fails when the person is
+missing for 400 ms or another tone is in it. With the emergency call on hold for 0.7 seconds it failed each time.
 
 ## Not built yet
 

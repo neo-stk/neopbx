@@ -133,6 +133,42 @@ test.each([false, true])('in the mini window too, also as the pop-out phone (%s)
 	expect(within(group).getByRole('button', { name: 'Mute' })).toBeVisible();
 });
 
+test('Mute and Hang up rest for a moment when the server puts an emergency call in the place of another one', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	const { toggled, row } = beside('active', 'active');
+	const both = caller.phone!.snapshot.calls;
+	const at = (current: string, emergency: boolean) =>
+		({
+			...calls(),
+			calls: [
+				{ ...both[0]!, emergency },
+				{ ...both[1]!, emergency: false }
+			],
+			current
+		}) as Snapshot;
+	ui.follow(at('b', false));
+	ui.follow(at('a', true));
+	const bar = screen.getByRole('region', { name: 'Call with 112' });
+	const press = (where: HTMLElement, name: string) =>
+		fireEvent.click(within(where).getByRole('button', { name }));
+	await press(bar, 'Hang up');
+	await press(bar, 'Mute');
+	expect([hangup.mock.calls, toggled.setMuted.mock.calls]).toEqual([[], []]);
+	// The other call's own buttons were meant
+	await press(row, 'Mute');
+	expect(toggled.setMuted).toHaveBeenCalledWith(true, 'b');
+	vi.advanceTimersByTime(500);
+	await press(bar, 'Hang up');
+	expect(hangup).toHaveBeenCalledWith('a');
+	// One the person dials themselves takes the place at once
+	hangup.mockClear();
+	ui.follow({ ...at('b', false), calls: [both[1]!] } as Snapshot);
+	ui.follow(at('a', true));
+	await press(bar, 'Hang up');
+	expect(hangup).toHaveBeenCalledWith('a');
+	vi.useRealTimers();
+});
+
 test('an open sheet closes for it, and Answer beside an emergency call holds nothing', async () => {
 	render(CallHost);
 	expect(screen.getByRole('button', { name: 'Answer' })).toBeVisible();

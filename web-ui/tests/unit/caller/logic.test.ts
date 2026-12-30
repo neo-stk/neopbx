@@ -509,6 +509,7 @@ describe('call views', () => {
 		expect(v.seconds).toBe(97);
 		expect(v.talking).toBe(true);
 		expect(callView(call({ direction: 'outgoing' }), ctx()).meta).toBe('+49 30 23125 417');
+		expect([callView(call({ muted: true }), ctx()).muted, v.muted]).toEqual([true, false]);
 	});
 
 	test('without a name the number is the name; before the answer a word says where the call is', () => {

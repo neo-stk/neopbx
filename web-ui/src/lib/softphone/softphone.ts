@@ -166,7 +166,7 @@ interface Call {
 	aside: boolean;
 	/** Its sound is off while the person is in another call. */
 	quiet: boolean;
-	/** The person's mute of this emergency call. It counts for this one alone, and theirs of other calls never for it. */
+	/** The person muted themselves in this call. */
 	muted: boolean;
 	/** On hold because the person turned to another call, not by their own Hold. */
 	putAside: boolean;
@@ -378,7 +378,7 @@ export class Softphone {
 			reconnecting_since: this.reconnectingSince,
 			error: this.error,
 			microphone: this.microphone,
-			muted: current ? this.mutedIn(current) : this.muted,
+			muted: current ? current.muted : this.muted,
 			extension: this.creds?.extension ?? null,
 			display_name: this.creds?.display_name ?? null,
 			device_id: this.creds?.device_id ?? null,
@@ -410,7 +410,7 @@ export class Softphone {
 			answered_at: c.answeredAt,
 			ended_at: c.endedAt,
 			end: c.end,
-			muted: this.mutedIn(c),
+			muted: c.muted,
 			emergency: c.emergency,
 			remote_hold: c.remoteHold,
 			transferring: c.transferring,
@@ -418,8 +418,7 @@ export class Softphone {
 			recovering_since: c.recoveringSince,
 			// Until the far end can hear the person: the microphone is on
 			// the call, and the call is neither muted nor on hold
-			microphone_off:
-				c.silence !== null || (c.startedSilent && (this.mutedIn(c) || c.localHold || c.remoteHold)),
+			microphone_off: c.silence !== null || (c.startedSilent && (c.muted || c.localHold || c.remoteHold)),
 			microphone_missing: c.silence !== null,
 			camera: c.camTrack !== null,
 			far_video: c.farVideo !== null
@@ -541,7 +540,7 @@ export class Softphone {
 		const c = this.calls.get(id);
 		if (!c || c.emergency || c.state === 'ended') return;
 		c.emergency = true;
-		c.muted = this.muted && c.id === this.current;
+		c.muted = c.muted && c.id === this.current;
 		c.session.setMuted(c.muted);
 		// It went on hold for another call before anybody knew
 		const current = this.current ? this.calls.get(this.current) : undefined;
@@ -1021,7 +1020,7 @@ export class Softphone {
 		const t = stream.getAudioTracks()[0];
 		if (!t) return null;
 		const own = t.clone();
-		own.enabled = !(c ? this.mutedIn(c) : this.muted) && !c?.localHold && !c?.remoteHold && !c?.aside;
+		own.enabled = !(c ? c.muted : this.muted) && !c?.localHold && !c?.remoteHold && !c?.aside;
 		return own;
 	}
 
@@ -1149,25 +1148,29 @@ export class Softphone {
 
 	/**
 	 * Turns the microphone off or on in a call, the current one unless told
-	 * otherwise. An emergency call has a mute of its own; the others share one.
+	 * otherwise. While an emergency call is up it counts for that call alone, and
+	 * a mute of an emergency call always does. Else it counts for every call, so
+	 * that the person stays muted when they turn to another one.
 	 */
 	setMuted(muted: boolean, id = this.current): void {
 		const c = id ? this.calls.get(id) : undefined;
-		if (c?.emergency && c.state !== 'ended') {
-			c.muted = muted;
-			c.session.setMuted(muted);
-			this.emit();
-			return;
+		const up = c && c.state !== 'ended' ? c : null;
+		if (!up?.emergency) {
+			this.muted = muted;
+			for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = !muted;
 		}
-		this.muted = muted;
-		for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = !muted;
-		// The SIP library too, or a resume turns the microphone on again
-		for (const c of this.liveCalls()) if (!c.emergency) c.session.setMuted(muted);
+		const live = this.liveCalls();
+		const alone = up && live.some((o) => o.emergency);
+		for (const o of alone ? [up] : live) this.muteCall(o, muted);
 		this.emit();
 	}
 
-	private mutedIn(c: Call): boolean {
-		return c.emergency ? c.muted : this.muted;
+	private muteCall(c: Call, muted: boolean) {
+		c.muted = muted;
+		// The SIP library too, or a resume turns the microphone on again
+		c.session.setMuted(muted);
+		if (!muted) this.syncMic(c);
+		else if (c.micTrack) c.micTrack.enabled = false;
 	}
 
 	// ---- Calls ----------------------------------------------------------
@@ -1214,7 +1217,7 @@ export class Softphone {
 			early: false,
 			aside: false,
 			quiet: false,
-			muted: false,
+			muted: this.muted && !this.liveCalls().some((o) => o.emergency),
 			putAside: false,
 			beside: false,
 			agreed: '',
@@ -1237,7 +1240,7 @@ export class Softphone {
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
-		session.setMuted(this.muted);
+		session.setMuted(c.muted);
 		session.on('track', (stream) => c.output.play(stream));
 		session.on('video', (stream) => {
 			c.farVideo = c.state === 'ended' ? null : stream;
@@ -1389,8 +1392,10 @@ export class Softphone {
 		this.sendSummary(c);
 		if (this.current === c.id) {
 			const live = this.liveCalls();
+			// The one the person talks in, before one on hold
 			const next =
-				live.find((o) => o.state === 'active' || o.state === 'held' || o.state === 'remote_held') ??
+				live.find(talks) ??
+				live.find((o) => o.state === 'held') ??
 				live.find((o) => o.state !== 'ringing_in');
 			this.current = next?.id ?? null;
 		}
@@ -1426,8 +1431,9 @@ export class Softphone {
 
 	/**
 	 * The person turns to a call. Beside an emergency call that one stays the
-	 * current, with its Mute and Hang up, and the other is heard beside it,
-	 * also when they had muted themselves in a call before.
+	 * current, with its Mute and Hang up, and the other is heard beside it. A new
+	 * one hears the person also when they had muted themselves in a call before;
+	 * one they come back to stays muted when it was.
 	 */
 	private turnTo(c: Call) {
 		const emergency = c.emergency ? null : this.emergencyBeside(c.id);
@@ -1438,11 +1444,8 @@ export class Softphone {
 		}
 		c.beside = true;
 		c.agreed = emergency.id;
-		if (!this.muted) return;
-		this.muted = false;
-		for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = true;
-		for (const o of this.liveCalls()) if (!o.emergency) o.session.setMuted(false);
-		if (!c.localHold) this.syncMic(c);
+		if (!c.muted || c.answeredAt !== null) return;
+		this.muteCall(c, false);
 	}
 
 	/**
@@ -1704,8 +1707,8 @@ export class Softphone {
 		c.emergency = isEmergency;
 		c.micTrack = own;
 		// A mute from the call before does not count for the emergency service
-		if (isEmergency && this.muted) {
-			session.setMuted(false);
+		if (isEmergency && c.muted) {
+			this.muteCall(c, false);
 			if (own) own.enabled = true;
 		}
 		c.silence = silence;
@@ -1902,7 +1905,6 @@ export class Softphone {
 		if (c.localHold || !['active', 'remote_held', 'recovering'].includes(c.state) || c.answeredAt === null)
 			return;
 		this.holdNow(c);
-		c.beside = false;
 		this.emit();
 	}
 
@@ -1987,7 +1989,7 @@ export class Softphone {
 		if (!c.micTrack) return;
 		const waits = this.pending.get(c.id)?.kind;
 		if (waits === 'hold' || waits === 'resume' || c.localHold) c.micTrack.enabled = false;
-		else if (!c.remoteHold && !this.mutedIn(c)) c.micTrack.enabled = true;
+		else if (!c.remoteHold && !c.muted) c.micTrack.enabled = true;
 	}
 
 	/** What waited goes out now where it can. */
