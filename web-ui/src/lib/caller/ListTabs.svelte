@@ -98,4 +98,15 @@
 			color: var(--np-ink);
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-list-tabs {
+		border-bottom: 1px solid var(--np-line);
+	}
+	:global(:root[data-caller-layout='operator']) .word {
+		border-radius: 0;
+	}
+	:global(:root[data-caller-layout='operator']) .word[aria-pressed='true'],
+	:global(:root[data-caller-layout='operator']) .word[aria-current='page'] {
+		color: var(--np-focus);
+		box-shadow: inset 0 -2px 0 0 var(--np-focus);
+	}
 </style>

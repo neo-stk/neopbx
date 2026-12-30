@@ -264,7 +264,7 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		owner.do("POST", "/api/themes/"+demoID+"/activate", nil).want(t, 200, "activate")
 		cssAns := anon.do("GET", "/css/branding.css", nil)
-		if cssAns.status != 200 || !strings.Contains(string(cssAns.raw), "--rail-bg: #1e2328") || strings.Contains(string(cssAns.raw), "[data-theme-protected]") {
+		if cssAns.status != 200 || !strings.Contains(string(cssAns.raw), "--rail-bg: #27292b") || strings.Contains(string(cssAns.raw), "[data-theme-protected]") {
 			t.Fatalf("unexpected branding CSS: status=%d len=%d", cssAns.status, len(cssAns.raw))
 		}
 		if g := anon.do("GET", "/css/theme-guard.css", nil); g.status != 200 || !strings.Contains(string(g.raw), ".viewing-banner") || !strings.Contains(string(g.raw), "[data-testid='emergency-only']") {
@@ -282,6 +282,14 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 		safeAns := anon.do("GET", "/css/branding.css?safe=1", nil)
 		if safeAns.status != 200 || strings.Contains(string(safeAns.raw), "--rail-bg: #1e2328") {
 			t.Fatalf("safe mode should bypass custom theme: status=%d", safeAns.status)
+		}
+		bootAns := anon.do("GET", "/console-boot.js", nil)
+		if bootAns.status != 200 || !strings.Contains(string(bootAns.raw), `"caller_layout":"operator"`) {
+			t.Fatalf("expected caller_layout operator in boot script: status=%d", bootAns.status)
+		}
+		safeBoot := anon.do("GET", "/console-boot.js?safe_theme=1", nil)
+		if safeBoot.status != 200 || strings.Contains(string(safeBoot.raw), `"caller_layout":"operator"`) {
+			t.Fatalf("expected safe_theme=1 boot script to omit caller_layout: status=%d", safeBoot.status)
 		}
 		assetAns := anon.do("GET", "/themes/"+demoID+"/asset?path=assets/logo-light.svg", nil)
 		if assetAns.status != 200 || !strings.Contains(assetAns.header.Get("Content-Security-Policy"), "default-src 'none'") {
@@ -980,7 +988,7 @@ func TestThemeStoreStoresRawCSSAndReSanitizesOnLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		res2 := svc.ResolveFor(0, false)
-		if strings.Contains(res2.CSS, "position: fixed") || !strings.Contains(res2.CSS, "--rail-bg: #1e2328") {
+		if strings.Contains(res2.CSS, "position: fixed") || !strings.Contains(res2.CSS, "--rail-bg: #27292b") {
 			t.Fatalf("expected invalid stored CSS omitted while tokens remain:\n%s", res2.CSS)
 		}
 	})
@@ -1147,7 +1155,7 @@ func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
 		w1Dept := visitor.plain("GET", "/widget/v1/w/"+key1+"/config", nil).want(t, 200, "dept1 widget config").data()
 		w2Dept := visitor.plain("GET", "/widget/v1/w/"+key2+"/config", nil).want(t, 200, "dept2 widget config").data()
 		th1, ok := w1Dept["theme"].(map[string]any)
-		if !ok || th1["accent"] != "#006a9c" || th1["surface_dark"] != "#181d21" {
+		if !ok || th1["accent"] != "#0070a0" || th1["surface_dark"] != "#1b1c1e" {
 			t.Fatalf("expected Slate Cyan theme on dept1 widget, got %+v", w1Dept["theme"])
 		}
 		if _, has := w2Dept["theme"]; has {
@@ -1160,7 +1168,7 @@ func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{"#006a9c", "#38bdf8", "#181d21"} {
+		for _, want := range []string{"#0070a0", "#38b6ec", "#1b1c1e"} {
 			if !strings.Contains(pkgHTML, want) {
 				t.Fatalf("expected %s in themed email HTML", want)
 			}
@@ -1170,7 +1178,7 @@ func TestThemeAppliedToOutgoingMailAndWidgetConfig(t *testing.T) {
 			t.Fatalf("expected active theme mail logo PNG instead of default NeoPBX logo")
 		}
 		w2Active := visitor.plain("GET", "/widget/v1/w/"+key2+"/config", nil).want(t, 200, "dept2 active widget config").data()
-		if th2, ok := w2Active["theme"].(map[string]any); !ok || th2["accent"] != "#006a9c" {
+		if th2, ok := w2Active["theme"].(map[string]any); !ok || th2["accent"] != "#0070a0" {
 			t.Fatalf("expected Slate Cyan theme on dept2 widget after activation, got %+v", w2Active["theme"])
 		}
 

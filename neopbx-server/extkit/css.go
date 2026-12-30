@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 )
 
 // allowedBaseSelectors is the fixed set of UI parts a theme stylesheet may
@@ -59,29 +61,30 @@ var allowedAttrSelectors = map[string]bool{
 type valueValidator func(string) bool
 
 var allowedVarValidators = map[string]valueValidator{
-	"--rail-bg":          isSafeColorNoCurrent,
-	"--rail-ink":         isSafeColorNoCurrent,
-	"--rail-line":        isSafeColorNoCurrent,
-	"--rail-current-bg":  isSafeColorNoCurrent,
-	"--rail-current-ink": isSafeColorNoCurrent,
-	"--rail-hover-bg":    isSafeColorNoCurrent,
-	"--topbar-bg":        isSafeColorNoCurrent,
-	"--search-bg":        isSafeColorNoCurrent,
-	"--search-ink":       isSafeColorNoCurrent,
-	"--search-hover-bg":  isSafeColorNoCurrent,
-	"--search-line":      isSafeColorNoCurrent,
-	"--series-1":         isSafeColorNoCurrent,
-	"--series-2":         isSafeColorNoCurrent,
-	"--series-3":         isSafeColorNoCurrent,
-	"--shell-radius":     isSafeRadiusToken,
-	"--search-radius":    isSafeRadiusToken,
-	"--radius":           isSafeRadiusToken,
-	"--radius-s":         isSafeRadiusToken,
-	"--radius-m":         isSafeRadiusToken,
-	"--radius-l":         isSafeRadiusToken,
-	"--font-sans":        isSafeFontValue,
-	"--font-display":     isSafeFontValue,
-	"--font-mono":        isSafeFontValue,
+	"--rail-bg":           isSafeColorNoCurrent,
+	"--rail-ink":          isSafeColorNoCurrent,
+	"--rail-line":         isSafeColorNoCurrent,
+	"--rail-current-bg":   isSafeColorNoCurrent,
+	"--rail-current-ink":  isSafeColorNoCurrent,
+	"--rail-hover-bg":     isSafeColorNoCurrent,
+	"--topbar-bg":         isSafeColorNoCurrent,
+	"--theme-topbar-text": isSafeColorNoCurrent,
+	"--search-bg":         isSafeColorNoCurrent,
+	"--search-ink":        isSafeColorNoCurrent,
+	"--search-hover-bg":   isSafeColorNoCurrent,
+	"--search-line":       isSafeColorNoCurrent,
+	"--series-1":          isSafeColorNoCurrent,
+	"--series-2":          isSafeColorNoCurrent,
+	"--series-3":          isSafeColorNoCurrent,
+	"--shell-radius":      isSafeRadiusToken,
+	"--search-radius":     isSafeRadiusToken,
+	"--radius":            isSafeRadiusToken,
+	"--radius-s":          isSafeRadiusToken,
+	"--radius-m":          isSafeRadiusToken,
+	"--radius-l":          isSafeRadiusToken,
+	"--font-sans":         isSafeFontValue,
+	"--font-display":      isSafeFontValue,
+	"--font-mono":         isSafeFontValue,
 }
 
 var allowedPropValidators = map[string]valueValidator{
@@ -467,7 +470,118 @@ func validateDeclarations(body string, rootOnly bool) ([]cssDecl, error) {
 		}
 		out = append(out, cssDecl{name: name, value: val})
 	}
+	if rootOnly {
+		if err := validateBarVarPairs(out); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// barVarPairs pairs every chrome bar background custom property with its
+// foreground ink so custom CSS cannot recolour a bar into unreadable contrast.
+var barVarPairs = [][2]string{
+	{"--rail-bg", "--rail-ink"},
+	{"--rail-current-bg", "--rail-current-ink"},
+	{"--topbar-bg", "--theme-topbar-text"},
+	{"--search-bg", "--search-ink"},
+}
+
+// barHoverBgPairs pairs hover background variables with the foreground ink
+// painted on top of them when hovered. Setting a hover background requires its
+// paired ink in the same rule with >= 4.5:1 contrast.
+var barHoverBgPairs = [][2]string{
+	{"--rail-hover-bg", "--rail-ink"},
+	{"--search-hover-bg", "--search-ink"},
+}
+
+func validateBarVarPairs(decls []cssDecl) error {
+	vals := make(map[string]string, len(decls))
+	for _, d := range decls {
+		vals[d.name] = d.value
+	}
+	for _, pair := range barVarPairs {
+		bgVar, inkVar := pair[0], pair[1]
+		bgVal, hasBG := vals[bgVar]
+		inkVal, hasInk := vals[inkVar]
+		if !hasBG && !hasInk {
+			continue
+		}
+		if hasBG && !hasInk {
+			return fmt.Errorf("variable %q requires paired ink %q in the same rule", bgVar, inkVar)
+		}
+		if hasInk && !hasBG {
+			return fmt.Errorf("variable %q requires paired background %q in the same rule", inkVar, bgVar)
+		}
+		bgHex, okBG := parseOpaqueHexColor(bgVal)
+		inkHex, okInk := parseOpaqueHexColor(inkVal)
+		if !okBG || !okInk {
+			return fmt.Errorf("paired bar variables %q and %q must use opaque colours", bgVar, inkVar)
+		}
+		ratio, ok := branding.ContrastRatio(inkHex, bgHex)
+		if !ok || ratio < 4.5 {
+			return fmt.Errorf("variable %q on %q has contrast %.2f (minimum 4.5:1)", inkVar, bgVar, ratio)
+		}
+	}
+	for _, pair := range barHoverBgPairs {
+		bgVar, inkVar := pair[0], pair[1]
+		bgVal, hasBG := vals[bgVar]
+		if !hasBG {
+			continue
+		}
+		inkVal, hasInk := vals[inkVar]
+		if !hasInk {
+			return fmt.Errorf("variable %q requires paired ink %q in the same rule", bgVar, inkVar)
+		}
+		bgHex, okBG := parseOpaqueHexColor(bgVal)
+		inkHex, okInk := parseOpaqueHexColor(inkVal)
+		if !okBG || !okInk {
+			return fmt.Errorf("paired bar variables %q and %q must use opaque colours", bgVar, inkVar)
+		}
+		ratio, ok := branding.ContrastRatio(inkHex, bgHex)
+		if !ok || ratio < 4.5 {
+			return fmt.Errorf("variable %q on %q has contrast %.2f (minimum 4.5:1)", inkVar, bgVar, ratio)
+		}
+	}
+	return nil
+}
+
+func parseOpaqueHexColor(v string) (string, bool) {
+	lower := strings.ToLower(strings.TrimSpace(v))
+	if lower == "transparent" {
+		return "", false
+	}
+	if reHexColor.MatchString(lower) {
+		switch len(lower) {
+		case 4:
+			return fmt.Sprintf("#%c%c%c%c%c%c", lower[1], lower[1], lower[2], lower[2], lower[3], lower[3]), true
+		case 7:
+			return lower, true
+		case 9:
+			if lower[7:] != "ff" {
+				return "", false
+			}
+			return lower[:7], true
+		}
+		return "", false
+	}
+	m := reRGBFunc.FindStringSubmatch(lower)
+	if m == nil {
+		return "", false
+	}
+	if m[4] != "" {
+		a, err := strconv.ParseFloat(m[4], 64)
+		if err != nil || a < 1.0 {
+			return "", false
+		}
+	}
+	r, err1 := strconv.Atoi(m[1])
+	g, err2 := strconv.Atoi(m[2])
+	b, err3 := strconv.Atoi(m[3])
+	if err1 != nil || err2 != nil || err3 != nil || r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255 {
+		return "", false
+	}
+	return fmt.Sprintf("#%02x%02x%02x", r, g, b), true
 }
 
 func isSafeColorNoCurrent(v string) bool {

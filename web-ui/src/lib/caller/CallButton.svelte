@@ -82,4 +82,27 @@
 			background: var(--np-lime-hover);
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline {
+		height: 38px;
+		padding: 0 16px;
+		border-radius: 5px;
+		background: var(--rail-current-bg, var(--np-pressed));
+		color: var(--rail-current-ink, var(--np-ink));
+	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline:disabled {
+		background: var(--search-bg, var(--np-fill));
+		color: var(--search-ink, var(--np-ink-2));
+	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline:focus-visible {
+		outline-color: var(--theme-topbar-text, var(--np-ink));
+	}
+	@media (hover: hover) {
+		:global(:root[data-caller-layout='operator']) .np-call-button.inline:not(:disabled):hover {
+			background: color-mix(
+				in srgb,
+				var(--rail-current-bg, var(--np-pressed)) 90%,
+				var(--rail-current-ink, var(--np-ink))
+			);
+		}
+	}
 </style>

@@ -391,6 +391,9 @@ func renderTokenLines(t ThemeTokens) []string {
 		if c.TopbarText != "" {
 			lines = append(lines, "--theme-topbar-text: "+strings.ToLower(c.TopbarText)+";")
 		}
+		if c.TopbarLine != "" {
+			lines = append(lines, "--theme-topbar-line: "+strings.ToLower(c.TopbarLine)+";")
+		}
 	}
 	return lines
 }
@@ -403,7 +406,6 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 		v := strings.ToLower(c.RailBg)
 		lines = append(lines, "--rail-bg: "+v+";")
 		lines = append(lines, "--rail-hover-bg: color-mix(in srgb, "+v+" 84%, #ffffff);")
-		lines = append(lines, "--rail-line: color-mix(in srgb, "+v+" 78%, #88929b);")
 	}
 	if c.RailText != "" {
 		lines = append(lines, "--rail-ink: "+strings.ToLower(c.RailText)+";")
@@ -413,6 +415,11 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 	}
 	if c.RailActiveText != "" {
 		lines = append(lines, "--rail-current-ink: "+strings.ToLower(c.RailActiveText)+";")
+	} else if c.RailText != "" {
+		lines = append(lines, "--rail-current-ink: "+strings.ToLower(c.RailText)+";")
+	}
+	if c.RailActiveBar != "" {
+		lines = append(lines, "--np-rail-bar: "+strings.ToLower(c.RailActiveBar)+";")
 	}
 	if c.TopbarBg != "" {
 		v := strings.ToLower(c.TopbarBg)
@@ -446,15 +453,44 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 		b.WriteString("\t" + l + "\n")
 	}
 	b.WriteString("}\n")
-	if c.TopbarText != "" || c.TopbarLine != "" {
-		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar {\n", mode)
-		if c.TopbarText != "" {
-			fmt.Fprintf(b, "\tcolor: %s;\n", strings.ToLower(c.TopbarText))
+	if c.RailBg != "" {
+		v := strings.ToLower(c.RailBg)
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail {\n\tborder-inline-end-color: color-mix(in srgb, %s 82%%, #88929b);\n}\n", mode, v)
+	}
+	if c.RailText != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail .rail-item:focus-visible {\n\toutline-color: %s;\n}\n", mode, strings.ToLower(c.RailText))
+	}
+	if c.TopbarBg != "" || c.TopbarLine != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar,\nhtml:root[data-theme='%s'] .area-nav-head {\n", mode, mode)
+		if c.TopbarBg != "" {
+			fmt.Fprintf(b, "\tbackground-color: %s;\n", strings.ToLower(c.TopbarBg))
 		}
 		if c.TopbarLine != "" {
 			fmt.Fprintf(b, "\tborder-bottom-color: %s;\n", strings.ToLower(c.TopbarLine))
 		}
 		b.WriteString("}\n")
+		topbarLine := strings.ToLower(c.TopbarLine)
+		if topbarLine == "" && c.TopbarBg != "" {
+			topbarLine = fmt.Sprintf("color-mix(in srgb, %s 82%%, #88929b)", strings.ToLower(c.TopbarBg))
+		}
+		if topbarLine != "" {
+			fmt.Fprintf(b, "html:root[data-theme='%s'] .area-nav-head {\n\tmargin-inline-end: -1px;\n\tborder-inline-end: 1px solid %s;\n}\n", mode, topbarLine)
+		}
+	}
+	if c.TopbarText != "" {
+		tt := strings.ToLower(c.TopbarText)
+		kbdColor := tt
+		if c.SearchInk != "" {
+			kbdColor = strings.ToLower(c.SearchInk)
+		}
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar,\nhtml:root[data-theme='%s'] .area-nav-head .site-name {\n\tcolor: %s;\n}\n", mode, mode, tt)
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .search-keys kbd {\n\tcolor: %s;\n}\n", mode, kbdColor)
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .topbar-icon-btn,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn {\n\tcolor: %s;\n}\n", mode, mode, mode, tt)
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .search-trigger:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-icon-btn:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn:focus-visible {\n\toutline-color: %s;\n}\n", mode, mode, mode, mode, tt)
+		if c.TopbarBg != "" {
+			tb := strings.ToLower(c.TopbarBg)
+			fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .topbar-icon-btn:hover,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn:hover,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn:hover {\n\tbackground-color: color-mix(in srgb, %s 82%%, %s);\n\tcolor: %s;\n}\n", mode, mode, mode, tb, tt, tt)
+		}
 	}
 	if c.RailActiveBar != "" {
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail .rail-item[aria-current='true'] {\n\tbox-shadow: inset 3px 0 0 0 %s;\n}\n", mode, strings.ToLower(c.RailActiveBar))

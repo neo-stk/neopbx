@@ -40,6 +40,11 @@ export const ActiveTheme = v.object({
 	revision: v.string(),
 	app_name: v.string(),
 	theme_mode: v.string(),
+	caller: v.optional(
+		v.object({
+			layout: v.optional(v.string())
+		})
+	),
 	css_url: v.string(),
 	safe_css_url: v.string()
 });
@@ -192,6 +197,16 @@ export function applyStylesheetRevision(cssURL: string, packageActive?: boolean,
 	}
 	if (packageActive !== undefined) {
 		syncThemeGuardStylesheet(packageActive, revision);
+	}
+}
+
+/** Updates the active Web Caller structural layout attribute on <html>. */
+export function applyCallerLayout(layout?: string): void {
+	if (typeof document === 'undefined') return;
+	if (layout === 'operator') {
+		document.documentElement.setAttribute('data-caller-layout', 'operator');
+	} else {
+		document.documentElement.removeAttribute('data-caller-layout');
 	}
 }
 

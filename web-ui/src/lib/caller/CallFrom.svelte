@@ -172,4 +172,22 @@
 			background: var(--np-hover);
 		}
 	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) .select,
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) .set,
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select {
+		color: var(--theme-topbar-text, var(--np-ink));
+	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select option {
+		background: var(--np-raised);
+		color: var(--np-ink);
+	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select:focus-visible {
+		outline-color: var(--theme-topbar-text, var(--np-ink));
+	}
+	@media (hover: hover) {
+		:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select:hover {
+			background: var(--search-bg, var(--np-hover));
+			color: var(--search-ink, var(--np-ink));
+		}
+	}
 </style>

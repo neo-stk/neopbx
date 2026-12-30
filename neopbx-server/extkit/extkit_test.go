@@ -346,8 +346,8 @@ func TestExtendedContrastChecksRejected(t *testing.T) {
 		}},
 		{"series-low-contrast", func(s *ThemeSpec) { s.Tokens.Light.Series = &[3]string{"#eeeeee", "#b85c1b", "#147a74"} }},
 		{"chrome-rail-active-bar", func(s *ThemeSpec) { s.Tokens.Light.Chrome.RailActiveBar = "#2b3238" }},
-		{"chrome-search-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.SearchLine = "#e5e9ec" }},
-		{"chrome-topbar-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.TopbarLine = "#fefefe" }},
+		{"chrome-search-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.SearchLine = s.Tokens.Light.Chrome.SearchBg }},
+		{"chrome-topbar-line", func(s *ThemeSpec) { s.Tokens.Light.Chrome.TopbarLine = s.Tokens.Light.Chrome.TopbarBg }},
 		{"chrome-single-sided-rail-bg", func(s *ThemeSpec) {
 			s.Tokens.Light.Chrome.RailBg = "#111111"
 			s.Tokens.Light.Chrome.RailText = ""
@@ -407,6 +407,29 @@ func TestFetchPackageBlocksPrivateAddresses(t *testing.T) {
 	_, err = FetchPackage(t.Context(), "http://example.com/theme.neopkg", FetchOptions{})
 	if !errors.Is(err, ssrfguard.ErrURL) {
 		t.Fatalf("expected ssrfguard.ErrURL, got %v", err)
+	}
+}
+
+func TestCallerLayoutValidation(t *testing.T) {
+	b, _, err := SlateCyanBundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, okLayout := range []string{"", "quiet", "operator"} {
+		spec := *b.Manifest.Theme
+		cp := *spec.Caller
+		cp.Layout = okLayout
+		spec.Caller = &cp
+		if err := spec.Validate(nil); err != nil {
+			t.Errorf("caller.layout %q rejected: %v", okLayout, err)
+		}
+	}
+	spec := *b.Manifest.Theme
+	cp := *spec.Caller
+	cp.Layout = "fullscreen"
+	spec.Caller = &cp
+	if err := spec.Validate(nil); err == nil {
+		t.Fatal("expected unsupported caller.layout to be rejected")
 	}
 }
 

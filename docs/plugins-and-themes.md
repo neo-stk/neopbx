@@ -176,9 +176,15 @@ The desktop app's native pages (setup, incoming call alert, link confirmation, H
 - The browser extension caches the validated theme in extension storage so popup and confirmation windows draw with the active palette before contacting the server. Clearing the pairing resets the cached theme.
 - The desktop app fetches the active theme per configured phone system and returns it through `neopbx:texts`.
 
+## Web Caller layout mode
+
+Theme packages may set `caller.layout` to `quiet` (default) or `operator`. In `operator` mode, `/console-boot.js` sets `data-caller-layout="operator"` on `<html>` (skipped when `?safe_theme=1` is present):
+
+- The Web Caller switches its sidebar to a compact dark navigation rail matching the console chrome tokens (`--rail-bg`, `--rail-ink`, `--rail-current-bg`, `--rail-current-ink`, `--np-rail-bar`), uses the active theme logo on the rail, tightens the topbar and search field corners, and narrows the list column.
+- Phone-width navigation (`PhoneBar`), keyboard focus order, emergency screens, the call bar with **Hang up**, recording notices, and the **Reset to standard theme** button remain in the same place and keep their protected styling across every layout.
+
 ## Planned follow-up PRs
 
-- PR 2c: structural Web Caller operator layout mode.
-- Part 3 (4 PRs): plugin sandbox helper process (limits and tests first), rights/storage with migration `0150`, network and host-bound secrets, and routes/events.
+- Part 3 (4 PRs, branched from `main`): plugin sandbox helper process (limits and tests first), rights/storage with migration `0150`, network and host-bound secrets, and routes/events.
 - Part 4: plugin pages (separate-origin or sandboxed frame design reviewed first) and NeoPBX phone hooks.
 - Part 5: mobile app theme sync and declarative plugin cards.

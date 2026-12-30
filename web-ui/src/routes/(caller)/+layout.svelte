@@ -773,6 +773,19 @@
 			--np-field: calc(var(--np-list) - var(--np-space-4));
 		}
 	}
+	:global(:root[data-caller-layout='operator']) .np-app {
+		--np-list: 440px;
+	}
+	@media (max-width: 1499px) {
+		:global(:root[data-caller-layout='operator']) .np-app {
+			--np-list: 380px;
+		}
+	}
+	@media (max-width: 1099px) {
+		:global(:root[data-caller-layout='operator']) .np-app {
+			--np-list: 320px;
+		}
+	}
 	/* The sentence and its one action on one line: the button beside the words, not under them */
 	.np-strip {
 		display: flex;
