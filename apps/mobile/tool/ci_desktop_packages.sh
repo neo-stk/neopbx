@@ -9,7 +9,7 @@
 #     person silently, the MSI with msiexec and a preset server;
 #   - macOS (tool/package_macos.sh): the disk image, its app copied to
 #     Applications as a person would, updated by its own helper to a next
-#     version, back from one that does not start, and deleted again.
+#     version, back from one that crashes and one that hangs, and deleted again.
 #
 # Started, each must write its start with the build's version into the app's
 # log and keep running; removed, nothing of it may stay. Usage, from
@@ -576,16 +576,19 @@ macos_update() {
   old="$(short_version "$app")"
 
   # An image with the app as version $1. $2, before it is signed: "hangs" gives it a program that runs and
-  # shows no life, "another" makes it an app that is not NeoPBX.
+  # shows no life, "crashes" one that ends in a crash at its start, "another" makes it an app that is not
+  # NeoPBX.
   image() {
     rm -rf "$work/image"
     mkdir "$work/image"
     ditto "$app" "$work/image/NeoPBX.app"
     plutil -replace CFBundleShortVersionString -string "$1" "$work/image/NeoPBX.app/Contents/Info.plist"
     case "${2:-}" in
-      hangs)
-        printf '#include <unistd.h>\nint main(void) { for (;;) sleep(60); }\n' >"$work/hangs.c"
-        cc -o "$work/image/NeoPBX.app/Contents/MacOS/NeoPBX" "$work/hangs.c"
+      hangs | crashes)
+        local body='for (;;) sleep(60);'
+        [ "$2" = hangs ] || body='abort();'
+        printf '#include <stdlib.h>\n#include <unistd.h>\nint main(void) { %s }\n' "$body" >"$work/broken.c"
+        cc -o "$work/image/NeoPBX.app/Contents/MacOS/NeoPBX" "$work/broken.c"
         ;;
       another)
         plutil -replace CFBundleIdentifier -string org.example.other "$work/image/NeoPBX.app/Contents/Info.plist"
@@ -621,6 +624,15 @@ macos_update() {
     done
     said="$(cat "$status" 2>/dev/null || true)"
   }
+  # Waits until the app's process $1 has ended; it is no child of this shell.
+  gone_app() {
+    local i
+    for i in $(seq 1 40); do
+      kill -0 "$1" 2>/dev/null || return 0
+      sleep 0.5
+    done
+    fail "the app still ran $((i / 2)) seconds after Quit"
+  }
   nothing_left() {
     local left
     left="$(find "$(dirname "$app")" -maxdepth 1 -name '.NeoPBX-*')"
@@ -631,6 +643,7 @@ macos_update() {
   image 90.0.1
   image 90.0.2 hangs
   image 90.0.3 another
+  image 90.0.4 crashes
 
   open_app
   hand_over 90.0.1
@@ -654,21 +667,33 @@ macos_update() {
   nothing_left "the refused update"
   echo "disk image: an app that is not NeoPBX was refused, the running one stayed"
 
-  hand_over 90.0.2
-  [ "$said" = ready ] || { cat "$work/helper-90.0.2.log" >&2; fail "the hanging update was not taken: $said"; }
-  swift tool/quit_event.swift "$pid" >/dev/null
-  code=0; wait "$helper" || code=$?
-  [ "$code" = 1 ] || { cat "$work/helper-90.0.2.log" >&2; fail "the hanging update's helper ended with $code"; }
-  [ "$(short_version "$app")" = 90.0.1 ] || fail "the hanging update left version $(short_version "$app")"
-  for _ in $(seq 1 60); do
-    pid="$(running)"
-    [ -z "$pid" ] || [ -e "$result" ] || break
-    sleep 1
+  # The one from before comes back, says why, and runs on
+  local broken what from
+  for broken in 90.0.4 90.0.2; do
+    what=crashes
+    [ "$broken" = 90.0.4 ] || what=hangs
+    hand_over "$broken"
+    [ "$said" = ready ] || { cat "$work/helper-$broken.log" >&2; fail "the version that $what was not taken: $said"; }
+    swift tool/quit_event.swift "$pid" >/dev/null
+    gone_app "$pid"
+    from=$SECONDS
+    code=0; wait "$helper" || code=$?
+    [ "$code" = 1 ] || { cat "$work/helper-$broken.log" >&2; fail "the helper of the version that $what ended with $code"; }
+    [ "$(short_version "$app")" = 90.0.1 ] || fail "the version that $what left version $(short_version "$app")"
+    for _ in $(seq 1 60); do
+      pid="$(running)"
+      [ -z "$pid" ] || [ -e "$result" ] || break
+      sleep 1
+    done
+    [ -n "$pid" ] || fail "the version from before did not start again after one that $what"
+    [ ! -e "$result" ] || fail "the version from before did not read why: $(cat "$result")"
+    grep -rhs '"install_failed"' "$(dirname "$result")/logs" | grep "\"$broken\"" | grep -q '"start"' ||
+      fail "the version from before does not say that $broken did not start"
+    codesign --verify --deep "$app" || fail "the signature of the app that came back does not hold"
+    nothing_left "the version that $what"
+    echo "disk image: a version that $what at its start went, the one from before runs again $((SECONDS - from)) seconds after Quit"
+    sleep 10
   done
-  [ -n "$pid" ] || fail "the version from before did not start again"
-  [ ! -e "$result" ] || fail "the version from before did not read why: $(cat "$result")"
-  nothing_left "the hanging update"
-  echo "disk image: a version that hangs at its start went, the one from before runs again"
 
   swift tool/quit_event.swift "$pid" >/dev/null
   for _ in $(seq 1 20); do
