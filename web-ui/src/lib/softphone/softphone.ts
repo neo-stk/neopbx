@@ -433,7 +433,7 @@ export class Softphone {
 			device_gone: this.liveCalls().length > 0 ? this.deviceGone : '',
 			ring_volume: this.ringVolume,
 			noise_suppression: this.noise,
-			can_choose_speaker: this.deps.media.canChooseSpeaker(),
+			can_choose_speaker: this.deps.media.canChooseSpeaker() && this.speakers.length > 0,
 			notice: this.notice,
 			emergency_notice: this.emergencyNotice,
 			hangups_waiting: this.ua?.waitingHangups() ?? 0

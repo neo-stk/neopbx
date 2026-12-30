@@ -300,7 +300,7 @@ export interface Snapshot {
 	ring_volume: number;
 	/** The browser's noise suppression on the microphone; on unless the person turned it off (#671). */
 	noise_suppression: boolean;
-	/** The browser can choose the speaker (setSinkId). */
+	/** The browser can choose the speaker (setSinkId) and lists some. */
 	can_choose_speaker: boolean;
 	/** The last thing the call screen tells the person; seq grows with each. */
 	notice: { seq: number; code: NoticeCode } | null;

@@ -605,9 +605,9 @@ What it does:
 - Audio devices (`devices.ts`): the microphone, the speaker and where it rings are chosen in
   Settings, Sound, and under Audio during a call, also in the mini window and in a meeting. The
   choice counts at once: the microphone's track is replaced without a re-INVITE, the speaker and the
-  ringing device change with `setSinkId` where the browser has it (`can_choose_speaker`). The browser
-  keeps each person's choice for their next calls and meetings; a guest's in a meeting ends with the
-  page.
+  ringing device change with `setSinkId` where the browser has it and lists speakers
+  (`can_choose_speaker`). The browser keeps each person's choice for their next calls and meetings;
+  a guest's in a meeting ends with the page.
   - The first entry is the system's default. It follows when the system gets another one.
   - A chosen device is found by its id, or by its name when the browser gave it another id. While it
     is away the call goes on with the default and the page says so (`device_gone`). It comes back by
@@ -1064,6 +1064,9 @@ broken, such a call heals itself through the transport stall check and logs its 
 150 times each on one stack (300 answered calls): all heard the tones both ways and none stalled,
 so the cause of #266 is still unknown; the next occurrence leaves its candidate pairs, ICE and DTLS
 states in the test's output.
+
+`sound.spec.ts` changes, unplugs and plugs in the microphone and the speaker of a real call, and holds
+back Firefox's question about the microphone.
 
 `beside.spec.ts` proves with sound that another call beside an emergency call takes nothing from it, in
 Chromium and Firefox. The harness records what the emergency service's phone hears from the first ring of

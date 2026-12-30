@@ -11,8 +11,6 @@ import {
 	newestCallId,
 	openWebCaller,
 	phone,
-	recordStates,
-	seenStates,
 	signIn,
 	waitIdle,
 	type PhoneCall
@@ -315,62 +313,4 @@ test('a call on hold sends no microphone audio, and a microphone change keeps th
 	await first.far.do('hangup');
 	await cleo.do('hangup');
 	await expectCallState(page, second, 'ended');
-});
-
-// Chromium's fake devices: the default and "Fake Audio Input 1" and "2". One
-// that is unplugged is one the browser no longer lists.
-test('another microphone and speaker during a call, unplugged and plugged in again: the other side hears the person all the time', async ({
-	page
-}) => {
-	await openWebCaller(page);
-	const call = await browserCalls(page, '202', 'b1');
-	await recordStates(page, call.id);
-	const plugged = (on: boolean) =>
-		page.evaluate((there) => {
-			const media = navigator.mediaDevices as MediaDevices & { all?: MediaDevices['enumerateDevices'] };
-			const all = (media.all ??= media.enumerateDevices.bind(media));
-			media.enumerateDevices = async () =>
-				(await all()).filter((d) => there || !/^Fake Audio (In|Out)put 2$/.test(d.label));
-			media.dispatchEvent(new Event('devicechange'));
-		}, on);
-	const inUse = () =>
-		page.evaluate(() => {
-			const s = (
-				window as unknown as {
-					neopbxWebCaller: {
-						snapshot: Record<'microphones' | 'speakers', { id: string; label: string }[]> &
-							Record<'microphone_id' | 'speaker_id', string>;
-					};
-				}
-			).neopbxWebCaller.snapshot;
-			const name = (list: { id: string; label: string }[], id: string) =>
-				list.find((d) => d.id === id)?.label ?? 'default';
-			return [name(s.microphones, s.microphone_id), name(s.speakers, s.speaker_id)];
-		});
-	expect(await inUse()).toEqual(['default', 'default']);
-	await page.evaluate(async () => {
-		const w = window as unknown as {
-			neopbxWebCaller: {
-				snapshot: Record<'microphones' | 'speakers', { id: string; label: string }[]>;
-				phone: Record<'selectMicrophone' | 'selectSpeaker', (id: string) => Promise<void>>;
-			};
-		};
-		const { snapshot, phone } = w.neopbxWebCaller;
-		await phone.selectMicrophone(snapshot.microphones.find((d) => d.label.endsWith('Input 2'))!.id);
-		await phone.selectSpeaker(snapshot.speakers.find((d) => d.label.endsWith('Output 2'))!.id);
-	});
-	const second = ['Fake Audio Input 2', 'Fake Audio Output 2'];
-	expect(await inUse()).toEqual(second);
-	await call.far.do('hears-only', { hz: BROWSER_TONE });
-	await browserHearsOnly(page, call.id, call.farTone);
-	await plugged(false);
-	await expect.poll(inUse).toEqual(['default', 'default']);
-	await call.far.do('hears-only', { hz: BROWSER_TONE });
-	await browserHearsOnly(page, call.id, call.farTone);
-	await plugged(true);
-	await expect.poll(inUse).toEqual(second);
-	await call.far.do('hears-only', { hz: BROWSER_TONE });
-	expect(await seenStates(page)).toEqual(['active']);
-	await call.far.do('hangup');
-	await expectCallState(page, call.id, 'ended');
 });
