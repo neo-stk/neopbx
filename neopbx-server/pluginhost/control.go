@@ -2,8 +2,6 @@ package pluginhost
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,11 +20,6 @@ const (
 	maxUnixSocketPathLen = 100
 )
 
-func shortDataDirHash(dataDir string) string {
-	sum := sha256.Sum256([]byte(filepath.Clean(dataDir)))
-	return hex.EncodeToString(sum[:4])
-}
-
 func firstRuntimeDir() string {
 	raw := strings.TrimSpace(os.Getenv("RUNTIME_DIRECTORY"))
 	if raw == "" {
@@ -36,71 +29,95 @@ func firstRuntimeDir() string {
 	return strings.TrimSpace(first)
 }
 
-func controlSocketCandidates(dataDir string) []string {
-	var out []string
-	add := func(p string) {
-		if p == "" || len(p) > maxUnixSocketPathLen {
-			return
+type controlBindAttempt struct {
+	sockPath   string
+	createdDir string
+	ln         *net.UnixListener
+}
+
+func bindControlSocket(dataDir string) (controlBindAttempt, error) {
+	var errs []string
+	tryFixed := func(sockPath string) (controlBindAttempt, bool) {
+		if sockPath == "" || len(sockPath) > maxUnixSocketPathLen {
+			return controlBindAttempt{}, false
 		}
-		for _, prev := range out {
-			if prev == p {
-				return
-			}
+		ln, err := listenPrivateUnix(sockPath)
+		if err == nil {
+			return controlBindAttempt{sockPath: sockPath, ln: ln}, true
 		}
-		out = append(out, p)
+		errs = append(errs, fmt.Sprintf("%s (%v)", sockPath, err))
+		return controlBindAttempt{}, false
 	}
+	tryRandomDir := func(parent string) (controlBindAttempt, bool) {
+		if parent == "" {
+			return controlBindAttempt{}, false
+		}
+		if st, err := os.Stat(parent); err != nil || !st.IsDir() {
+			return controlBindAttempt{}, false
+		}
+		// Reserve space for "/np-ctl-XXXXXXXXXX/control.sock" (~32 bytes).
+		if len(parent)+34 > maxUnixSocketPathLen {
+			return controlBindAttempt{}, false
+		}
+		dir, err := os.MkdirTemp(parent, "np-ctl-*")
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s/np-ctl-* (%v)", parent, err))
+			return controlBindAttempt{}, false
+		}
+		sockPath := filepath.Join(dir, "control.sock")
+		ln, err := listenPrivateUnix(sockPath)
+		if err == nil {
+			return controlBindAttempt{sockPath: sockPath, createdDir: dir, ln: ln}, true
+		}
+		_ = os.RemoveAll(dir)
+		errs = append(errs, fmt.Sprintf("%s (%v)", sockPath, err))
+		return controlBindAttempt{}, false
+	}
+
 	// 1. systemd RuntimeDirectory (e.g. /run/neopbx): short, on tmpfs, visible
 	//    to both the service and local operator CLI even with PrivateTmp=yes.
 	if rt := firstRuntimeDir(); rt != "" {
-		add(filepath.Join(rt, "plugin-control.sock"))
+		if got, ok := tryFixed(filepath.Join(rt, "plugin-control.sock")); ok {
+			return got, nil
+		}
 	}
 	// 2. DATA_DIR/plugins/control.sock when short enough for sun_path.
 	if dataDir != "" {
-		add(ControlSocketPath(dataDir))
+		if got, ok := tryFixed(ControlSocketPath(dataDir)); ok {
+			return got, nil
+		}
 	}
-	// 3. Per-UID runtime directory (/run/user/<uid>/np-<hash>/control.sock)
-	//    when available (not hidden by PrivateTmp=yes).
-	tag := "np-" + shortDataDirHash(dataDir)
-	runUser := fmt.Sprintf("/run/user/%d", os.Getuid())
-	if st, err := os.Stat(runUser); err == nil && st.IsDir() {
-		add(filepath.Join(runUser, tag, "control.sock"))
+	// 3. Per-UID runtime directory (/run/user/<uid>/np-ctl-<rand>/control.sock)
+	//    with unpredictable 0700 folder name (not hidden by PrivateTmp=yes).
+	if got, ok := tryRandomDir(fmt.Sprintf("/run/user/%d", os.Getuid())); ok {
+		return got, nil
 	}
-	// 4. Short fallback inside os.TempDir().
-	add(filepath.Join(os.TempDir(), tag, "control.sock"))
-	return out
+	// 4. Random private fallback inside os.TempDir().
+	if got, ok := tryRandomDir(os.TempDir()); ok {
+		return got, nil
+	}
+	return controlBindAttempt{}, fmt.Errorf("could not bind plugin control socket at any candidate path: %s", strings.Join(errs, "; "))
 }
 
 // ListenControl opens a private Unix control socket so local CLI commands
 // (neopbx-server plugins disable|enable|status) can control the running server
 // even when the HTTP console is unreachable. It prefers systemd's
 // RuntimeDirectory, then DATA_DIR/plugins/control.sock when it fits sun_path,
-// then short local runtime/temp fallbacks, recording the exact path (or error)
-// in DATA_DIR/plugins/control.json so CLI commands always know the truth.
+// then random 0700 local runtime/temp fallbacks, recording the exact path (or
+// error) in DATA_DIR/plugins/control.json so CLI commands always know the truth.
 func (s *Supervisor) ListenControl(ctx context.Context) error {
 	if s.dataDir == "" {
 		return nil
 	}
 	CleanupStale(s.dataDir)
 
-	var (
-		ln       *net.UnixListener
-		sockPath string
-		errs     []string
-	)
-	for _, cand := range controlSocketCandidates(s.dataDir) {
-		l, err := listenPrivateUnix(cand)
-		if err == nil {
-			ln = l
-			sockPath = cand
-			break
-		}
-		errs = append(errs, fmt.Sprintf("%s (%v)", cand, err))
+	bound, err := bindControlSocket(s.dataDir)
+	if err != nil {
+		_ = WriteControlEndpoint(s.dataDir, ControlEndpoint{PID: os.Getpid(), Error: err.Error()})
+		return err
 	}
-	if ln == nil {
-		msg := fmt.Sprintf("could not bind plugin control socket at any candidate path: %s", strings.Join(errs, "; "))
-		_ = WriteControlEndpoint(s.dataDir, ControlEndpoint{PID: os.Getpid(), Error: msg})
-		return errors.New(msg)
-	}
+	ln := bound.ln
+	sockPath := bound.sockPath
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
@@ -134,11 +151,15 @@ func (s *Supervisor) ListenControl(ctx context.Context) error {
 	s.controlLn = ln
 	s.controlSrv = srv
 	s.controlSock = sockPath
+	s.controlSockDir = bound.createdDir
 	s.mu.Unlock()
 
 	if err := WriteControlEndpoint(s.dataDir, ControlEndpoint{Socket: sockPath, PID: os.Getpid()}); err != nil {
 		_ = ln.Close()
 		_ = os.Remove(sockPath)
+		if bound.createdDir != "" {
+			_ = os.RemoveAll(bound.createdDir)
+		}
 		return fmt.Errorf("write plugin control endpoint: %w", err)
 	}
 

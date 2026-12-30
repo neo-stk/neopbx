@@ -264,21 +264,35 @@ func currentEnvKeys() []string {
 	return keys
 }
 
-// listenPrivateUnix binds a Unix socket inside a 0700 parent directory without
-// mutating process-wide umask (safe across concurrent goroutines and portable
-// to non-Unix builds).
+// listenPrivateUnix binds a Unix socket inside a verified 0700 directory owned
+// by the current user without mutating process-wide umask. It refuses symlinked,
+// foreign-owned, or non-0700 parent directories.
 func listenPrivateUnix(path string) (*net.UnixListener, error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	_ = os.Chmod(dir, 0o700)
+	if err := verifyPrivateDir(dir); err != nil {
+		if !errors.Is(err, errPrivateDirMode) {
+			return nil, fmt.Errorf("private socket dir %s: %w", dir, err)
+		}
+		if cerr := os.Chmod(dir, 0o700); cerr != nil {
+			return nil, fmt.Errorf("private socket dir %s: %w (chmod: %v)", dir, err, cerr)
+		}
+		if err2 := verifyPrivateDir(dir); err2 != nil {
+			return nil, fmt.Errorf("private socket dir %s: %w", dir, err2)
+		}
+	}
 	_ = os.Remove(path)
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, err
 	}
-	_ = os.Chmod(path, 0o600)
+	if err := os.Chmod(path, 0o600); err != nil {
+		_ = ln.Close()
+		_ = os.Remove(path)
+		return nil, fmt.Errorf("chmod socket %s: %w", path, err)
+	}
 	return ln, nil
 }
 

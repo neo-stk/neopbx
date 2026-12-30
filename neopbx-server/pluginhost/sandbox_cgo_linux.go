@@ -244,9 +244,12 @@ import (
 	"os"
 )
 
-const cgoEnabled = true
+func init() {
+	preboundHelperListener = cgoPreboundHelperListener
+	installPerThreadSandbox = cgoInstallPerThreadSandbox
+}
 
-func preboundHelperListener() (*net.UnixListener, error) {
+func cgoPreboundHelperListener() (*net.UnixListener, error) {
 	if msg := C.GoString(C.neopbx_get_cgo_sock_err()); msg != "" {
 		return nil, errors.New(msg)
 	}
@@ -271,7 +274,7 @@ func preboundHelperListener() (*net.UnixListener, error) {
 	return ul, nil
 }
 
-func installPerThreadSandbox() (capsDropped, noNewPrivs bool, landlock string, err error) {
+func cgoInstallPerThreadSandbox() (capsDropped, noNewPrivs bool, landlock string, err error) {
 	if C.neopbx_get_cgo_ran() == 0 {
 		return false, false, "", errors.New("early helper sandbox initializer did not run")
 	}

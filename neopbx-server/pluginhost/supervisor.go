@@ -122,9 +122,10 @@ type Supervisor struct {
 	restartCh    chan struct{}
 	helperUpCh   chan struct{}
 
-	controlLn   *net.UnixListener
-	controlSrv  *http.Server
-	controlSock string
+	controlLn      *net.UnixListener
+	controlSrv     *http.Server
+	controlSock    string
+	controlSockDir string
 }
 
 // NewSupervisor creates a Supervisor without starting the helper process yet.
@@ -1016,6 +1017,7 @@ func (s *Supervisor) Close() error {
 	}
 	ctrlSrv := s.controlSrv
 	ctrlSock := s.controlSock
+	ctrlSockDir := s.controlSockDir
 	sockDir := s.socketDir
 	s.mu.Unlock()
 
@@ -1038,6 +1040,9 @@ func (s *Supervisor) Close() error {
 	}
 	if ctrlSock != "" {
 		_ = os.Remove(ctrlSock)
+	}
+	if ctrlSockDir != "" {
+		_ = os.RemoveAll(ctrlSockDir)
 	}
 	if s.dataDir != "" {
 		RemoveControlEndpoint(s.dataDir, os.Getpid())

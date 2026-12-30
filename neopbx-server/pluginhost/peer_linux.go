@@ -142,6 +142,34 @@ func processAlive(pid int) bool {
 	return true
 }
 
+var errPrivateDirMode = errors.New("directory mode is not 0700")
+
+// verifyPrivateDir checks that dir is a real directory (not a symlink) owned
+// by the current effective UID with exact permissions 0700.
+func verifyPrivateDir(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		return errors.New("must not be a symlink")
+	}
+	if !fi.IsDir() {
+		return errors.New("is not a directory")
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return errors.New("unable to inspect directory ownership")
+	}
+	if int(st.Uid) != os.Geteuid() {
+		return fmt.Errorf("owned by uid %d, want %d", st.Uid, os.Geteuid())
+	}
+	if fi.Mode().Perm() != 0o700 {
+		return fmt.Errorf("%w (%04o)", errPrivateDirMode, fi.Mode().Perm())
+	}
+	return nil
+}
+
 // isSIGSYS reports whether err represents a child process terminated by SIGSYS
 // (for example when a host systemd SystemCallFilter blocks sandbox syscalls).
 func isSIGSYS(err error) bool {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -83,6 +84,11 @@ func CleanupStale(dataDir string) {
 		}
 		if ep.Socket != "" {
 			_ = os.Remove(ep.Socket)
+			sockDir := filepath.Dir(ep.Socket)
+			base := filepath.Base(sockDir)
+			if strings.HasPrefix(base, "np-ctl-") || strings.HasPrefix(base, "np-") {
+				_ = os.RemoveAll(sockDir)
+			}
 		}
 		_ = os.Remove(ControlPath(dataDir))
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -90,18 +96,43 @@ func CleanupStale(dataDir string) {
 		_ = os.Remove(ControlPath(dataDir))
 	}
 
-	// Clean up stale control.sock or run/ subdirs when no live owner exists.
+	// Clean up stale control.sock and helper run subdirs from dead processes,
+	// leaving the current process's own socket folder untouched.
 	_ = os.Remove(ControlSocketPath(dataDir))
 	runDir := HelperRunDir(dataDir)
 	entries, rerr := os.ReadDir(runDir)
 	if rerr == nil {
+		ownPID := os.Getpid()
 		for _, e := range entries {
 			name := e.Name()
-			if strings.HasPrefix(name, "h-") || strings.HasPrefix(name, "srv-") {
+			if strings.HasPrefix(name, "srv-") || strings.HasPrefix(name, "ph-") {
+				if pid, ok := parseRunDirPID(name); ok && (pid == ownPID || processAlive(pid)) {
+					continue
+				}
+				_ = os.RemoveAll(filepath.Join(runDir, name))
+			} else if strings.HasPrefix(name, "h-") {
 				_ = os.RemoveAll(filepath.Join(runDir, name))
 			}
 		}
 	}
+}
+
+func parseRunDirPID(name string) (int, bool) {
+	rest := name
+	switch {
+	case strings.HasPrefix(name, "srv-"):
+		rest = strings.TrimPrefix(name, "srv-")
+	case strings.HasPrefix(name, "ph-"):
+		rest = strings.TrimPrefix(name, "ph-")
+	default:
+		return 0, false
+	}
+	pidStr, _, _ := strings.Cut(rest, "-")
+	pid, err := strconv.Atoi(pidStr)
+	if err != nil || pid <= 0 {
+		return 0, false
+	}
+	return pid, true
 }
 
 // ReadState reads state.json; a missing file returns a zero (enabled) State.

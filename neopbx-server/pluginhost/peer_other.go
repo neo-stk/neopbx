@@ -41,6 +41,22 @@ func processAlive(pid int) bool {
 	return p.Signal(syscall.Signal(0)) == nil
 }
 
+var errPrivateDirMode = os.ErrPermission
+
+func verifyPrivateDir(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		return os.ErrInvalid
+	}
+	if !fi.IsDir() {
+		return os.ErrInvalid
+	}
+	return nil
+}
+
 func isSIGSYS(_ error) bool {
 	return false
 }

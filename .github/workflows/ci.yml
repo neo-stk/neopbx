@@ -4441,6 +4441,22 @@ jobs:
             alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
             /pluginhost.test -test.v -test.count=1
 
+      - name: Capability drop across all threads as root container (arm64)
+        working-directory: neopbx-server
+        run: |
+          docker run --rm \
+            --read-only \
+            --tmpfs /tmp:exec,rw \
+            --cap-drop ALL \
+            --cap-add NET_BIND_SERVICE \
+            --cap-add CHOWN \
+            --cap-add SETUID \
+            --user 0:0 \
+            -e NEOPBX_EXPECT_PARENT_CAPS=1 \
+            -v "$RUNNER_TEMP/pluginhost.test:/pluginhost.test:ro" \
+            alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
+            /pluginhost.test -test.v -test.count=1 -test.run '^(TestSandboxDropsRealCapabilitiesOnAllThreads|TestHelperSandboxBlocksFileNetworkExecAndSignals)$'
+
   passed:
     needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, pluginhost-arm64, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()

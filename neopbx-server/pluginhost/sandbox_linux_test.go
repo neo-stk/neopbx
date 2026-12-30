@@ -182,6 +182,19 @@ func TestSandboxAppliedToEveryThreadInProcTask(t *testing.T) {
 	}
 }
 
+func TestSandboxDropsRealCapabilitiesOnAllThreads(t *testing.T) {
+	if os.Getenv("NEOPBX_EXPECT_PARENT_CAPS") == "1" {
+		selfRaw, err := os.ReadFile("/proc/self/status")
+		if err != nil {
+			t.Fatalf("read /proc/self/status: %v", err)
+		}
+		if strings.Contains(string(selfRaw), "CapEff:\t0000000000000000") {
+			t.Fatal("NEOPBX_EXPECT_PARENT_CAPS=1 set, but parent process started with zero effective capabilities")
+		}
+	}
+	TestSandboxAppliedToEveryThreadInProcTask(t)
+}
+
 func TestMemoryPoolEnforcesCeilingLinux(t *testing.T) {
 	const page = WasmPageBytes
 	pool := newMemoryPool(4*page, 3*page) // 256 KiB pool, 192 KiB per instance

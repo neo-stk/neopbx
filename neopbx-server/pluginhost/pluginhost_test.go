@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,34 @@ func TestMain(m *testing.M) {
 		runParentHelperExitChild()
 		os.Exit(0)
 	}
+	if sock := os.Getenv("NEOPBX_TEST_DIAL_HELPER_SOCKET"); sock != "" {
+		runDialHelperSocketChild(sock)
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
+}
+
+// runDialHelperSocketChild connects to a live helper's Unix socket from a
+// different PID (same UID) and attempts GET /health. The helper's
+// strictPeerListener must reject the connection because peer PID != server PID.
+func runDialHelperSocketChild(sock string) {
+	hc := &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "unix", sock)
+			},
+		},
+		Timeout: 2 * time.Second,
+	}
+	resp, err := hc.Get("http://plugin-helper/health")
+	if err != nil {
+		fmt.Printf("REJECTED=%v\n", err)
+		return
+	}
+	_ = resp.Body.Close()
+	fmt.Fprintf(os.Stderr, "unexpected HTTP %d from live helper socket as wrong PID\n", resp.StatusCode)
+	os.Exit(2)
 }
 
 // runParentHelperExitChild starts a real Supervisor+helper, prints the helper
@@ -396,18 +424,21 @@ func TestWatchdogKillsHelperOverMemoryCeiling(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("RSS watchdog reads /proc on Linux")
 	}
-	// Configure WasmPoolBytes equal to HelperMemoryBytes (48 MiB) so Go runtime
-	// overhead (~11-27 MiB) plus 48 MiB of touched Wasm pages exceeds the 48 MiB
-	// ceiling and exercises the defense-in-depth RSS watchdog while staying above
-	// idle RSS (including under -race).
+	// Configure WasmPoolBytes equal to HelperMemoryBytes (96 MiB) so idle RSS
+	// (~11-40 MiB even under -race) stays comfortably below the ceiling while
+	// touching 96 MiB of Wasm pages pushes total RSS well above 96 MiB and
+	// exercises the defense-in-depth RSS watchdog deterministically regardless
+	// of host load.
 	sup := startTestSupervisor(t, SupervisorOptions{
 		ConfigEnabled: true,
 		Limits: Limits{
 			Concurrency:       2,
-			MaxMemoryPages:    768, // 48 MiB
-			WasmPoolBytes:     48 << 20,
-			HelperMemoryBytes: 48 << 20,
-			HealthInterval:    100 * time.Millisecond,
+			MaxMemoryPages:    1536, // 96 MiB
+			WasmPoolBytes:     96 << 20,
+			HelperMemoryBytes: 96 << 20,
+			MaxCallTimeout:    15 * time.Second,
+			StartTimeout:      10 * time.Second,
+			HealthInterval:    50 * time.Millisecond,
 			BackoffMin:        50 * time.Millisecond,
 			BackoffMax:        250 * time.Millisecond,
 		},
@@ -416,13 +447,13 @@ func TestWatchdogKillsHelperOverMemoryCeiling(t *testing.T) {
 	firstPID := sup.HelperPID()
 	_, err := sup.Invoke(context.Background(), InvokeRequest{
 		Wasm:    wasmMemoryHogTouch(16, true),
-		Timeout: 4 * time.Second,
+		Timeout: 15 * time.Second,
 	})
-	if err == nil {
-		t.Fatal("expected over-ceiling memory hog to be aborted")
+	if !errors.Is(err, ErrHelperUnavailable) {
+		t.Fatalf("expected watchdog SIGKILL (ErrHelperUnavailable), got %v", err)
 	}
 
-	waitUntil(t, 5*time.Second, "watchdog restart", func() bool {
+	waitUntil(t, 15*time.Second, "watchdog restart", func() bool {
 		pid := sup.HelperPID()
 		return pid != 0 && pid != firstPID && sup.Status().Restarts >= 1
 	})
@@ -1334,7 +1365,34 @@ func TestControlSocketPrefersRuntimeDirectoryAndHandlesLongDataDir(t *testing.T)
 	if err != nil || !live2 || snap2.FailedStarts != 0 {
 		t.Fatalf("ControlStatus over short fallback = live:%v snap:%+v err:%v", live2, snap2, err)
 	}
+	fallbackDir := filepath.Dir(ep2.Socket)
+	if !strings.HasPrefix(filepath.Base(fallbackDir), "np-ctl-") {
+		t.Errorf("expected random np-ctl-* fallback dir, got %q", fallbackDir)
+	}
+	if fi, err := os.Lstat(fallbackDir); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("fallback dir %q mode = %v err=%v, want 0700", fallbackDir, fi, err)
+	}
 	_ = sup2.Close()
+	if _, err := os.Stat(fallbackDir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("fallback control socket dir %q was not removed on Close (err=%v)", fallbackDir, err)
+	}
+
+	// 2b. listenPrivateUnix refuses symlinked parent directories.
+	if runtime.GOOS == "linux" {
+		symBase := t.TempDir()
+		realDir := filepath.Join(symBase, "real")
+		if err := os.MkdirAll(realDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		symDir := filepath.Join(symBase, "link")
+		if err := os.Symlink(realDir, symDir); err != nil {
+			t.Fatal(err)
+		}
+		if ln, err := listenPrivateUnix(filepath.Join(symDir, "s.sock")); err == nil {
+			_ = ln.Close()
+			t.Fatal("expected listenPrivateUnix to refuse symlinked parent directory")
+		}
+	}
 
 	// 3. When no control socket could be bound (recorded as Error in control.json),
 	//    status and disable report the live server bind error instead of "not running".
@@ -1353,6 +1411,74 @@ func TestControlSocketPrefersRuntimeDirectoryAndHandlesLongDataDir(t *testing.T)
 	}
 	if st, err := ReadState(errDir); err != nil || st.FailedStarts != 0 {
 		t.Errorf("state after control bind error = %+v err=%v, want FailedStarts=0", st, err)
+	}
+}
+
+func TestHelperStartsAfterListenControlWithoutRuntimeDir(t *testing.T) {
+	t.Setenv("RUNTIME_DIRECTORY", "")
+	dir := t.TempDir()
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		DataDir:       dir,
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Limits:        Limits{Concurrency: 2},
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	// ListenControl runs CleanupStale; it must NOT delete this supervisor's own
+	// srv-<pid>-* socket dir before the helper starts (both CGO_ENABLED=0 and 1).
+	if err := sup.ListenControl(context.Background()); err != nil {
+		t.Fatalf("ListenControl: %v", err)
+	}
+	if err := sup.Start(context.Background()); err != nil {
+		t.Fatalf("Start after ListenControl without RUNTIME_DIRECTORY: %v", err)
+	}
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("Invoke = %+v err=%v", res, err)
+	}
+}
+
+func TestLiveHelperRejectsConnectionFromWrongPID(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("SO_PEERCRED is Linux-only")
+	}
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits:        Limits{Concurrency: 2},
+	})
+	sup.mu.Lock()
+	proc := sup.proc
+	sup.mu.Unlock()
+	if proc == nil || proc.socketPath == "" {
+		t.Fatal("expected running helper with socket path")
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^$")
+	cmd.Env = append(os.Environ(), "NEOPBX_TEST_DIAL_HELPER_SOCKET="+proc.socketPath)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("wrong-PID peer check failed: %v (output: %s)", err, string(out))
+	}
+	if !strings.Contains(string(out), "REJECTED=") {
+		t.Fatalf("expected child with wrong PID to be rejected by live helper, got %q", string(out))
+	}
+
+	// The owning server process itself still invokes the helper cleanly.
+	res, err := sup.Invoke(context.Background(), InvokeRequest{Wasm: wasmReturn42()})
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("owner Invoke after wrong-PID probe = %+v err=%v", res, err)
 	}
 }
 

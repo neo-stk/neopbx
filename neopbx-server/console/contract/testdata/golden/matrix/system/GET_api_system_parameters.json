@@ -1227,6 +1227,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "Off stops the plugin helper process and keeps all plugins disabled.",
+        "default": "on",
+        "name": "NEOPBX_PLUGINS",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "How this server is installed and updated: auto, binary, native, docker or appliance.",
         "default": "auto",
         "name": "NEOPBX_INSTALL_KIND",
