@@ -98,17 +98,17 @@
 				return;
 			}
 			if (r.host_key) {
-				const it = tg.kind === 'ftp' ? 'certificate' : 'host_key';
+				const words = TRUST[tg.kind === 'ftp' ? 'certificate' : 'host_key'];
 				const trust = await confirm({
-					title: t(`backups.${it}_title`),
-					message: t(`backups.${it}_text`, { name: tg.name, fingerprint: r.host_key.fingerprint }),
-					confirmLabel: t(`backups.${it}_trust`),
+					title: t(words.title),
+					message: t(words.text, { name: tg.name, fingerprint: r.host_key.fingerprint }),
+					confirmLabel: t(words.trust),
 					confirmIcon: ICONS.approve
 				});
 				if (!trust) return;
 				const key = r.host_key.presented;
 				await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: key }));
-				toast.success(t(`backups.${it}_trusted`));
+				toast.success(t(words.trusted));
 				void load();
 				return;
 			}
@@ -119,6 +119,22 @@
 			if (why) toast.error(why);
 		}
 	}
+
+	/** What Test asks when it does not know the server yet */
+	const TRUST = {
+		host_key: {
+			title: 'backups.host_key_title',
+			text: 'backups.host_key_text',
+			trust: 'backups.host_key_trust',
+			trusted: 'backups.host_key_trusted'
+		},
+		certificate: {
+			title: 'backups.certificate_title',
+			text: 'backups.certificate_text',
+			trust: 'backups.certificate_trust',
+			trusted: 'backups.certificate_trusted'
+		}
+	};
 
 	/** A folder that may miss its drive */
 	const asksDisk = (tg: BackupTarget) => tg.on_own_disk && !tg.own_disk;
