@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -1034,6 +1035,20 @@ func TestProviderSignInRedirectsStayUnderTheConsolesBasePath(t *testing.T) {
 	})
 }
 
+// kept fails unless the audit log says once, and for this reason, that somebody's roles stayed.
+func kept(t *testing.T, db *store.DB, reason string) {
+	t.Helper()
+	var n int
+	var details string
+	if err := db.QueryRow(t.Context(), `SELECT COUNT(*), COALESCE(MAX(CAST(details AS TEXT)), '{}') FROM audit_log WHERE action = 'account.roles_kept'`).Scan(&n, &details); err != nil {
+		t.Fatal(err)
+	}
+	var d struct{ Reason string }
+	if err := json.Unmarshal([]byte(details), &d); err != nil || n != 1 || d.Reason != reason {
+		t.Errorf("%d entries about roles that stayed, for %q: %v", n, d.Reason, err)
+	}
+}
+
 // A token without the groups claim means no groups, but where the signed token
 // says that there are too many, or a provider that sends them granted less than
 // it was asked for, a sign-in changes no roles.
@@ -1077,9 +1092,7 @@ func TestRolesFollowTheGroupsOnlyWhenTheProviderNamesThem(t *testing.T) {
 		for range 2 {
 			want("too many groups", "manager", true, func(who *fakeoidc.Person) { who.ManyGroups = true })
 		}
-		if n := auditCount(t, db, "account.roles_kept"); n != 1 {
-			t.Errorf("%d entries about roles that stayed", n)
-		}
+		kept(t, db, "too_many_groups")
 		p.Granted = "openid profile email"
 		want("less granted, no groups", "manager", false, none)
 		want("less granted, but the groups", "manager", true, nil)
@@ -1121,9 +1134,7 @@ func TestRolesFollowTheGroupsOnlyWhenTheProviderNamesThem(t *testing.T) {
 		if n := auditCount(t, db, "account.roles_synced") - synced; n != 0 {
 			t.Errorf("%d entries about roles that changed", n)
 		}
-		if n := auditCount(t, db, "account.roles_kept"); n != 1 {
-			t.Errorf("%d entries about the owner's roles that stayed", n)
-		}
+		kept(t, db, "no_groups")
 		owner.do("PUT", "/api/users/"+benID+"/system-role", map[string]any{"role": ""}).want(t, 200, "no system role")
 		owner.do("PATCH", "/api/settings/oidc/providers/"+id, map[string]any{"scopes": "openid profile email groups phone"}).want(t, 200, "scopes")
 		p.Granted = "openid profile email"
