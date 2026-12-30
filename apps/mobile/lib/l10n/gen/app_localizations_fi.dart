@@ -152,6 +152,15 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callEmergencyOpen => 'Avaa puhelinsovellus';
 
   @override
+  String get callEmergencyOtherStay => 'Pysy hätäpuhelussa';
+
+  @override
+  String get callEmergencyOtherTake => 'Ota toinen puhelu';
+
+  @override
+  String get callEmergencyOtherText => 'Otetaanko toinen puhelu hätäpuhelun aikana? Hätäkeskus kuulee sinut edelleen.';
+
+  @override
   String get callEmergencyText =>
       'Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.';
 

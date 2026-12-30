@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/desktop_platform.dart';
@@ -958,6 +959,9 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         );
         final grid = moved
             ? _Moved(state: state, actions: actions)
+            : state.asksBesideEmergency
+            // In the place of the keys: who calls and Hang up stay in sight
+            ? _BesideEmergency(actions: actions)
             : _Keys(
                 keys: keys,
                 columns: layout.columns,
@@ -1175,6 +1179,64 @@ class _Keys extends StatelessWidget {
 /// The other call above this one, as a plain row with a hairline under it:
 /// a call ringing during this one (Decline, Hold and answer) or the call on
 /// hold (Swap, Join; after Ask first the round Transfer key hands it over).
+/// The question before another call gets the microphone and the sound beside an
+/// emergency call. Only its button says yes; Enter and Esc stay.
+class _BesideEmergency extends StatelessWidget {
+  const _BesideEmergency({required this.actions});
+
+  final CallActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.neo;
+    void stay() => actions.answerBesideEmergency(take: false);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): stay,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): stay,
+        const SingleActivator(LogicalKeyboardKey.escape): stay,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Semantics(
+          key: const ValueKey('emergency-other'),
+          container: true,
+          liveRegion: true,
+          explicitChildNodes: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.callEmergencyOtherText,
+                textAlign: TextAlign.center,
+                style: NeoText.body.copyWith(color: c.ink),
+              ),
+              const SizedBox(height: NeoSpace.s4),
+              NeoButton(
+                key: const ValueKey('emergency-other-stay'),
+                label: l10n.callEmergencyOtherStay,
+                kind: NeoButtonKind.primary,
+                height: 48,
+                onPressed: stay,
+              ),
+              const SizedBox(height: NeoSpace.s2),
+              NeoButton(
+                key: const ValueKey('emergency-other-take'),
+                label: l10n.callEmergencyOtherTake,
+                kind: NeoButtonKind.fill,
+                height: 48,
+                onPressed: () => actions.answerBesideEmergency(take: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _OtherCall extends StatelessWidget {
   const _OtherCall._({
     required this.name,
@@ -1196,7 +1258,7 @@ class _OtherCall extends StatelessWidget {
         pills: (l10n) => [
           CallPillButton(label: l10n.decline, icon: NeoIcons.end, tone: CallTone.red, onPressed: actions.decline),
           CallPillButton(
-            label: l10n.callHoldAnswer,
+            label: state.emergency ? l10n.answer : l10n.callHoldAnswer,
             icon: NeoIcons.call,
             tone: CallTone.lime,
             onPressed: actions.holdAndAnswer,
@@ -1208,11 +1270,23 @@ class _OtherCall extends StatelessWidget {
       _OtherCall._(
         wide: wide,
         name: state.onHoldCall!.name,
-        detail: (l10n) => l10n.callOnHold(formatClock(state.onHoldFor)),
+        detail: (l10n) => !state.otherTalks
+            ? l10n.callOnHold(formatClock(state.onHoldFor))
+            : [if (state.otherMuted) l10n.callSystemMuted, formatClock(state.onHoldFor)].join(', '),
         label: (l10n) => l10n.callWith(state.onHoldCall!.name),
         pills: (l10n) => [
-          _PlainPill(label: l10n.callSwap, icon: NeoIcons.swap, onPressed: actions.swap),
-          if (state.joinAllowed) _PlainPill(label: l10n.callJoin, icon: NeoIcons.join, onPressed: actions.join),
+          if (state.otherMuted) _PlainPill(label: l10n.carUnmute, icon: NeoIcons.mic, onPressed: actions.unmuteOther),
+          if (state.emergency)
+            _PlainPill(
+              label: state.otherTalks ? l10n.hold : l10n.callResume,
+              icon: state.otherTalks ? NeoIcons.hold : NeoIcons.resume,
+              onPressed: actions.swap,
+            )
+          else
+            _PlainPill(label: l10n.callSwap, icon: NeoIcons.swap, onPressed: actions.swap),
+          // Three do not fit the smallest phone, and Unmute comes first
+          if (state.joinAllowed && !state.otherMuted)
+            _PlainPill(label: l10n.callJoin, icon: NeoIcons.join, onPressed: actions.join),
         ],
       );
 

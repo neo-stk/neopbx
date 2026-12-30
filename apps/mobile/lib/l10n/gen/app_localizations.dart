@@ -379,6 +379,24 @@ abstract class AppLocalizations {
   /// **'Open phone dialer'**
   String get callEmergencyOpen;
 
+  /// Product key mobile.call.emergency_other_stay
+  ///
+  /// In en, this message translates to:
+  /// **'Stay in the emergency call'**
+  String get callEmergencyOtherStay;
+
+  /// Product key mobile.call.emergency_other_take
+  ///
+  /// In en, this message translates to:
+  /// **'Take the other call'**
+  String get callEmergencyOtherTake;
+
+  /// Product key mobile.call.emergency_other_text
+  ///
+  /// In en, this message translates to:
+  /// **'Take another call during the emergency call? The emergency service keeps hearing you.'**
+  String get callEmergencyOtherText;
+
   /// Product key mobile.call.emergency_text
   ///
   /// In en, this message translates to:

@@ -36,6 +36,11 @@ typedef CallEngineBuilder = ce.CallEngine Function(String systemId, ce.CallEngin
 
 typedef PermissionPrompt = Future<bool> Function(CallPermissionKind kind);
 
+/// What became of the question whether to take another call during an
+/// emergency call: the person's answer, or why there was nothing left to
+/// answer. [replaced]: they went on to yet another call meanwhile.
+enum _Beside { take, stay, emergencyOver, callOver, replaced }
+
 /// Permission requested lazily with a one-sentence reason before calling or
 /// routing audio.
 enum CallPermissionKind { microphone, bluetooth, notifications }
@@ -179,7 +184,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (!ringsItself) return;
     final live = _allLiveCalls();
     final ringing = live.any((c) => c.snapshot.state == ce.CallState.ringingIn);
-    final talking = live.any((c) => c.snapshot.state != ce.CallState.ringingIn);
+    final talking = live.any((c) => c.snapshot.state != ce.CallState.ringingIn) || _emergencyBeside();
     final ring = ringing && !talking;
     if (ring != _ringing) {
       _ringing = ring;
@@ -196,7 +201,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
     // A second call during a call: the call-waiting tone, which a phone's
     // call system plays and a computer has none of (#1289). Silent under do
-    // not disturb, as the ringer is.
+    // not disturb, as the ringer is, and only once beside an emergency call.
     final waiting = ringing && talking;
     if (waiting != _waiting) {
       _waiting = waiting;
@@ -204,7 +209,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         unawaited(
           () async {
             if (mayRing != null && !await mayRing!.call().catchError((Object _) => true)) return;
-            if (_waiting && !_disposed) await _tonePlayer.playCallWaiting();
+            if (_waiting && !_disposed) await _tonePlayer.playCallWaiting(once: _emergencyBeside());
           }().catchError((Object _) {}),
         );
       } else {
@@ -551,6 +556,83 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   /// Whether one is up on any phone system, also on one signed out or removed during the call.
   bool get emergencyUp => _emergencyWaits.isNotEmpty || _slots.values.any(_emergencyUp);
+
+  /// Whether an emergency call other than [key] is up, or on its way out.
+  bool _emergencyBeside([String? key]) =>
+      _emergencyWaits.isNotEmpty ||
+      _slots.values.any((slot) => slot.placingEmergency > 0) ||
+      _allLiveCalls().any((c) => c.key != key && _staysUp(c.key));
+
+  /// Whether the person talks to the emergency service.
+  bool get _emergencyAnswered => _allLiveCalls().any((c) => _staysUp(c.key) && c.snapshot.isEstablished);
+
+  /// The question on the call screen, with the call it is about (null: a new
+  /// one) and whether that is an emergency number.
+  ({String? key, bool emergency, Completer<_Beside> answer})? _besideEmergency;
+
+  /// Whether the person is asked before the call [key], or a new one (null),
+  /// has the microphone: an emergency call keeps it alone until they say that
+  /// they take another call too. A call back from the service is a call like
+  /// any other here.
+  bool _asksFirst(String? key) => !(key != null && _staysUp(key)) && _emergencyBeside(key);
+
+  /// Shows the question. The call the person turned to last has it: one that
+  /// is open for another call makes room, so that nothing is refused without a
+  /// word. Only one about an emergency number stays until it is answered.
+  Future<_Beside> _askBesideEmergency(String? key, {bool emergency = false}) async {
+    while (true) {
+      final open = _besideEmergency;
+      if (open == null) break;
+      if (key != null && open.key == key) return open.answer.future;
+      if (!open.emergency) {
+        _closeQuestion(_Beside.replaced);
+      } else {
+        await open.answer.future;
+        if (_disposed || key != null && !_allLiveCalls().any((c) => c.key == key)) return _Beside.callOver;
+        if (!_asksFirst(key)) return _Beside.emergencyOver;
+      }
+    }
+    final question = _besideEmergency = (key: key, emergency: emergency, answer: Completer<_Beside>());
+    _rebuildAndEmit();
+    return question.answer.future;
+  }
+
+  /// How long what the person pressed still counts when the emergency call
+  /// ends before they answered the question.
+  static const besideCountsFor = Duration(minutes: 1);
+
+  /// Whether the person goes on with a number they dialled or a call they
+  /// resumed: they said yes, or the emergency call ended before they answered,
+  /// soon enough that they still expect it. An emergency number always goes out.
+  Future<bool> _goesOnBesideEmergency(String? key, {bool emergency = false}) async {
+    final asked = _clock();
+    final answer = await _askBesideEmergency(key, emergency: emergency);
+    return answer == _Beside.take ||
+        answer == _Beside.emergencyOver && (emergency || _clock().difference(asked) < besideCountsFor);
+  }
+
+  void _closeQuestion(_Beside answer) {
+    final question = _besideEmergency;
+    if (question == null) return;
+    _besideEmergency = null;
+    question.answer.complete(_disposed ? _Beside.callOver : answer);
+    if (!_disposed) _rebuildAndEmit();
+  }
+
+  @override
+  void answerBesideEmergency({required bool take}) => _closeQuestion(take ? _Beside.take : _Beside.stay);
+
+  /// Closes the question when the emergency call or the call it is about is over.
+  void _endQuestion() {
+    final question = _besideEmergency;
+    if (question == null) return;
+    final key = question.key;
+    if (key != null && !_allLiveCalls().any((c) => c.key == key)) {
+      _closeQuestion(_Beside.callOver);
+    } else if (!_emergencyBeside(key)) {
+      _closeQuestion(_Beside.emergencyOver);
+    }
+  }
 
   /// Whether a call that outlives the session is up on [slot], or an emergency call on its way out.
   bool _emergencyUp(_SystemSlot slot) =>
@@ -1671,6 +1753,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (slot.parted) return;
     slot.parted = true;
     phoneWatch.settled(systemId);
+    for (final call in slot.engine.state.calls) {
+      final meta = _callMeta[_callKey(systemId, call.id)];
+      if (call.state == ce.CallState.ringingIn && (meta?.maybeCallBack ?? false)) meta!.callBack = true;
+    }
     for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_outlivesSession(slot, c)).toList()) {
       // One that only rings here goes on ringing on the person's other devices
       unawaited(
@@ -1917,6 +2003,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       final telecomId = _keyToTelecom[key];
       if (meta == null) continue;
       meta.emergency = true;
+      slot.engine.keepUp(snap.id);
       if (telecomId == null || !meta.telecomReported || meta.goesOnToldToPhone) continue;
       meta.goesOnToldToPhone = true;
       unawaited(_goesOnWhenRefused(telecomId));
@@ -2285,6 +2372,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     var trimmed = handoff.target;
     var emergency = handoff.fallback || (!extension && await _matchEmergency(trimmed, slot: activeSlot) != null);
 
+    // Beside an emergency call the person is asked first. Another emergency
+    // number, also one that only the server knows, goes out at once as long as
+    // nobody has answered the first
+    if (_emergencyBeside()) {
+      if (!emergency) {
+        final number = await _askServerEmergency(trimmed, activeSlot);
+        if (number != null) {
+          trimmed = number;
+          emergency = true;
+        }
+      }
+      if ((!emergency || _emergencyAnswered) && !await _goesOnBesideEmergency(null, emergency: emergency)) {
+        if (existingTelecomCallId != null) {
+          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.localEnded);
+        }
+        return;
+      }
+    }
+
     // 2. Ensure microphone permission before starting an outgoing call. An
     // emergency call is never refused for the microphone (P84): it is
     // placed, the control centre gets the number and can call back, and the
@@ -2482,6 +2588,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       }
       // The server may have said while it was placed that it is an emergency call
       _markServerEmergencies(slot);
+      if (emergency) _openPhoneMicrophone();
       final latestSnap = slot.lastSnapshots[engineCallId];
       if ((latestSnap != null && latestSnap.isEnded) || !_callMeta.containsKey(key)) {
         _keyToTelecom.remove(key);
@@ -2529,7 +2636,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _emitNotice(CallNotice(kind: CallNoticeKind.takeFailed, deviceName: call.deviceName));
       return;
     }
-    _armExpectedTake(call.id, systemId: call.systemId);
+    if (_asksFirst(null) && !await _goesOnBesideEmergency(null)) return;
+    _armExpectedTake(call.id, systemId: call.systemId, asked: true);
     _recomputeElsewhere();
     try {
       await slot.connection.api.takeMyCall(
@@ -2828,10 +2936,43 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _handleIncomingSnapshot(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
     // The system's phone went (a sign-out after its last call, #1834) while its engine still ends:
     // nothing rings on it
-    if (slot.parted || !identical(_slots[slot.system.id], slot)) {
+    if (!identical(_slots[slot.system.id], slot)) {
       unawaited(slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
+    // Signed out, it stays up for its emergency call alone, and for the service calling back
+    if (slot.parted) {
+      meta.callBack = true;
+      unawaited(_ringsBackSignedOut(slot, snap, key, meta));
+      return;
+    }
+    _ringIncoming(slot, snap, key, meta);
+  }
+
+  /// Rings for a new call of a system that is signed out, unless the server says
+  /// that it is an ordinary one. Without an answer it may be a call back: servers
+  /// ring no other call on a phone in an emergency call.
+  Future<void> _ringsBackSignedOut(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) async {
+    try {
+      final calls = await slot.connection.api.listMyLiveCalls(limit: 20).timeout(signedOutLook);
+      _noteListed(slot, calls.items);
+    } on Object {
+      // The session may be over there already
+    }
+    if (_disposed || slot.engine.state.callById(snap.id)?.state != ce.CallState.ringingIn) return;
+    if (meta.listed && !meta.maybeCallBack) {
+      meta.callBack = false;
+      await slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable');
+      _updateSystemsInCall();
+      return;
+    }
+    _ringIncoming(slot, snap, key, meta);
+  }
+
+  /// How long a call on a signed-out system waits for the server's word.
+  static const signedOutLook = Duration(seconds: 2);
+
+  void _ringIncoming(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
     // Auto-answer exact X-NeoPBX-Take call (from Take it here or push wake).
     final takeId = snap.takeCallId;
     final pendingTake = takeId == null ? null : _expectedTakes[takeId];
@@ -2859,7 +3000,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         );
       }
       _clearMovedCall();
-      unawaited(_answerEngineCall(slot, snap.id, key));
+      unawaited(_answerEngineCall(slot, snap.id, key, asked: pendingTake.asked, onPhone: provisionalId != null));
       return;
     }
 
@@ -2873,15 +3014,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _bindTelecomId(key, pushCall.provisionalTelecomId);
       meta.telecomReported = true;
       if (pushCall.answerRequested) {
-        unawaited(_answerEngineCall(slot, snap.id, key));
+        unawaited(_answerEngineCall(slot, snap.id, key, onPhone: true));
       }
       return;
     }
 
     // Respect callWaiting setting: if disabled and already on a live call, reply 486 Busy Here
-    // (NOT 603 Decline, so the user's other devices keep ringing).
+    // (NOT 603 Decline, so the user's other devices keep ringing). Beside an
+    // emergency call it may be the service calling back.
     final hasOtherLiveCall = _allLiveCalls().any((c) => c.key != key);
-    if (!_settings.callWaiting && hasOtherLiveCall) {
+    if (!_settings.callWaiting && hasOtherLiveCall && !emergencyUp) {
       meta.rejectedCallWaiting = true;
       unawaited(slot.engine.decline(snap.id, statusCode: 486, reasonPhrase: 'Busy Here'));
       return;
@@ -2914,6 +3056,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (key == _turnedTo) {
       _backToDials(slot);
       if (!meta.everAnswered && !meta.emergency) _backToConversation(meta.leftForIt);
+    }
+
+    // The phone's call system may have held an emergency call for this one
+    for (final c in _allLiveCalls()) {
+      final telecomId = _keyToTelecom[c.key];
+      if (telecomId != null && _staysUp(c.key) && c.snapshot.state != ce.CallState.heldByMe) {
+        unawaited(_safeSetTelecomHeld(telecomId, false));
+      }
     }
 
     // The person hung up: "Still trying" is no longer so
@@ -3028,7 +3178,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       case tc.CallAnsweredEvent(:final callId):
         final ref = _lookupByTelecomId(callId);
         if (ref != null) {
-          unawaited(_answerEngineCall(ref.slot, ref.engineCallId, ref.key));
+          unawaited(_answerEngineCall(ref.slot, ref.engineCallId, ref.key, onPhone: true));
         } else {
           _onPushCallAnswered(callId);
         }
@@ -3070,9 +3220,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       case tc.CallMutedEvent(:final callId, :final muted):
         if (_consumePendingTelecomMute(callId, muted)) return;
         final ref = _lookupByTelecomId(callId);
-        if (ref != null && ref.slot.engine.state.muted != muted) {
-          unawaited(ref.slot.engine.setMuted(muted: muted));
-        }
+        if (ref != null) _applyPhoneMute(ref.key, muted: muted);
       case tc.CallDtmfEvent(:final callId, :final digits):
         final ref = _lookupByTelecomId(callId);
         if (ref != null && digits.isNotEmpty) {
@@ -3125,7 +3273,22 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   static final RegExp _dialable = RegExp(r'^[0-9*#+]+$');
 
-  Future<void> _answerEngineCall(_SystemSlot slot, String engineCallId, String key) async {
+  /// [asked]: the person said already that they take it beside an emergency
+  /// call. [onPhone]: they answered on the phone's own call screen, where it
+  /// no longer rings: it is answered once the emergency call is over, and goes
+  /// on to the mailbox or the other devices when they stay in that one.
+  Future<void> _answerEngineCall(
+    _SystemSlot slot,
+    String engineCallId,
+    String key, {
+    bool asked = false,
+    bool onPhone = false,
+  }) async {
+    if (!asked && _asksFirst(key)) {
+      final answer = await _askBesideEmergency(key);
+      if (answer == _Beside.stay && onPhone) return _sendOnBesideEmergency(slot, engineCallId, key);
+      if (answer != _Beside.take && answer != _Beside.emergencyOver) return;
+    }
     final answer = Object();
     _answering.add(answer);
     try {
@@ -3133,6 +3296,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     } finally {
       _answering.remove(answer);
     }
+  }
+
+  /// The person stays in the emergency call: the call goes on as unavailable
+  /// here, unless it may be the emergency service calling back. That one rings
+  /// on, and so does one the server has not said it of yet.
+  Future<void> _sendOnBesideEmergency(_SystemSlot slot, String engineCallId, String key) async {
+    if (!(_callMeta[key]?.listed ?? false)) await _refreshSlotOwnState(slot.system.id);
+    final meta = _callMeta[key];
+    if (meta == null || !meta.listed || meta.maybeCallBack || meta.callBack) return;
+    if (slot.engine.state.callById(engineCallId)?.state != ce.CallState.ringingIn) return;
+    await slot.engine.decline(engineCallId, statusCode: 480, reasonPhrase: 'Temporarily Unavailable');
   }
 
   Future<void> _answerOnEngine(_SystemSlot slot, String engineCallId, String key) async {
@@ -3285,10 +3459,55 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void setMuted(bool muted) {
     final active = _primaryCall();
     if (active == null) return;
-    unawaited(active.slot.engine.setMuted(muted: muted));
+    unawaited(active.slot.engine.setMuted(muted: muted, callId: _mutesAlone(active) ? active.snapshot.id : null));
     final telecomId = _keyToTelecom[active.key];
     if (telecomId != null) {
       unawaited(_safeSetTelecomMuted(telecomId, muted));
+    }
+  }
+
+  /// Whether mute counts for the call of [ref] alone: beside an emergency call
+  /// it must not take the microphone from that one. Else it stays as the
+  /// person goes from call to call.
+  bool _mutesAlone(_LiveCallRef ref) => _allLiveCalls().any((c) => identical(c.slot, ref.slot) && _staysUp(c.key));
+
+  /// Mute from outside the app: the phone's own call screen, a headset or a
+  /// car. While another call is up it counts for that one and never for the
+  /// emergency call. Alone, that one is muted and unmuted as any call.
+  void _applyPhoneMute(String key, {required bool muted}) {
+    final ref = _allLiveCalls().where((c) => c.key == key).firstOrNull;
+    if (ref == null) return;
+    final snap = ref.snapshot;
+    if (!emergencyUp || !_allLiveCalls().any((c) => c.key != ref.key)) {
+      if (snap.muted != muted) {
+        unawaited(ref.slot.engine.setMuted(muted: muted, callId: _mutesAlone(ref) ? ref.snapshot.id : null));
+      }
+      return;
+    }
+    // With another call up it never touches the emergency call, muted or not
+    if (_staysUp(ref.key)) return muted ? _openPhoneMicrophone() : null;
+    // Android has one mute for all calls, and it is lifted again below: each
+    // press of the headset's key comes as a mute
+    final now = muted && snap.muted && defaultTargetPlatform == TargetPlatform.android ? false : muted;
+    // Android says it of every call: one that rings or waits on hold must not
+    // begin muted later
+    final talks = snap.isEstablished && snap.state != ce.CallState.heldByMe;
+    if (snap.muted != now && (talks || !now)) {
+      unawaited(ref.slot.engine.setMuted(muted: now, callId: _mutesAlone(ref) ? ref.snapshot.id : null));
+    }
+    if (!muted) return;
+    // What the phone shows of the call, in its notification
+    final telecomId = _keyToTelecom[ref.key];
+    if (telecomId != null && !now) unawaited(_safeSetTelecomMuted(telecomId, false));
+    _openPhoneMicrophone();
+  }
+
+  /// Takes back a mute of the phone itself, which silences an emergency call
+  /// whichever call it was meant for. What the person muted in the app stays.
+  void _openPhoneMicrophone() {
+    for (final call in _allLiveCalls().where((c) => _staysUp(c.key))) {
+      final telecomId = _keyToTelecom[call.key];
+      if (telecomId != null) unawaited(_safeSetTelecomMuted(telecomId, call.snapshot.muted));
     }
   }
 
@@ -3300,6 +3519,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   Future<void> _applySetHeld(_LiveCallRef active, bool held) async {
+    if (!held && _asksFirst(active.key) && !await _goesOnBesideEmergency(active.key)) return;
     final telecomId = _keyToTelecom[active.key];
     _inFlightEngineHold[active.key] = held;
     try {
@@ -3360,7 +3580,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       (c) =>
           c.key == key ||
           c.key == over ||
-          !(_callMeta[c.key]?.emergency ?? false) &&
+          !_staysUp(c.key) &&
               (c.snapshot.state == ce.CallState.ringingIn ||
                   c.snapshot.state == ce.CallState.heldByMe ||
                   leftBefore(c)),
@@ -3382,6 +3602,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         (c) => c.key != key && c.snapshot.state != ce.CallState.ringingIn && c.snapshot.state != ce.CallState.heldByMe,
       );
 
+  /// Whether [key] is an emergency call: it is put aside for no other.
+  bool _staysUp(String key) => _callMeta[key]?.emergency ?? false;
+
   /// Puts the calls of the other phone systems aside for one answered on
   /// [slot], or a call placed there; the engine does so with those of its own.
   /// Another emergency call is left as it is, and so is [except]. Returns the
@@ -3389,7 +3612,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   List<String> _putOthersAside(_SystemSlot slot, {_LiveCallRef? except}) {
     final talking = <String>[];
     for (final c in _allLiveCalls()) {
-      if (identical(c.slot, slot) || c.key == except?.key || (_callMeta[c.key]?.emergency ?? false)) continue;
+      if (identical(c.slot, slot) || c.key == except?.key || _staysUp(c.key)) continue;
       if (c.snapshot.state case ce.CallState.answered || ce.CallState.heldByRemote) talking.add(c.key);
       _putAside(c);
     }
@@ -3424,6 +3647,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     String? revertTelecomIdOnFailure,
     bool forAnotherCall = false,
   }) async {
+    // The phone's call system holds one call for another, before it says that
+    // the other is answered; an emergency call goes on all the same
+    if (held && _staysUp(ref.key) && _allLiveCalls().any((c) => c.key != ref.key)) return;
+    if (!held && _asksFirst(ref.key) && !await _goesOnBesideEmergency(ref.key)) {
+      final telecomId = _keyToTelecom[ref.key];
+      if (telecomId != null) await _safeSetTelecomHeld(telecomId, true);
+      return;
+    }
     final inFlight = _inFlightEngineHold[ref.key];
     if (inFlight == held) return;
     final snap = ref.slot.lastSnapshots[ref.engineCallId];
@@ -3767,7 +3998,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _emitNotice(CallNotice(kind: CallNoticeKind.takeFailed, deviceName: moved.deviceName));
       return;
     }
-    _armExpectedTake(serverCallId, systemId: moved.systemId);
+    if (_asksFirst(null) && !await _goesOnBesideEmergency(null)) return;
+    _armExpectedTake(serverCallId, systemId: moved.systemId, asked: true);
     try {
       await slot.connection.api.takeMyCall(
         id: serverCallId,
@@ -3780,7 +4012,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   @override
-  void swap() {
+  void unmuteOther() {
+    final both = _twoCallPair();
+    if (both == null) return;
+    unawaited(both.held.slot.engine.setMuted(muted: false, callId: both.held.snapshot.id));
+    final telecomId = _keyToTelecom[both.held.key];
+    if (telecomId != null) unawaited(_safeSetTelecomMuted(telecomId, false));
+  }
+
+  @override
+  void swap() => unawaited(_swap());
+
+  Future<void> _swap() async {
+    final both = _twoCallPair();
+    if (both == null) return;
+    if (_staysUp(both.active.key)) {
+      // The emergency call is not left: the other one joins it here, or goes back on hold
+      final talks = both.held.snapshot.state != ce.CallState.heldByMe;
+      return _applySetHeld(both.held, talks);
+    }
     final pair = _swapEngineOnly();
     if (pair == null) return;
     final activeTid = _keyToTelecom[pair.active.key];
@@ -3990,7 +4240,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // the active call explicitly first; always notify Telecom that the previous
     // active call is now held.
     final active = _primaryCall();
-    if (active != null && active.key != waiting.key) {
+    // Beside an emergency call the other one is only answered, once the person said so
+    if (active != null && active.key != waiting.key && !_staysUp(active.key)) {
       if (active.slot.system.id != waiting.slot.system.id) {
         unawaited(active.slot.engine.hold(active.snapshot.id, forAnotherCall: true));
       }
@@ -4208,6 +4459,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _currentView = next;
     if (!_viewChanges.isClosed) _viewChanges.add(next);
     _updateSystemsInCall();
+    _endQuestion();
     _syncOwnRinging();
     checkIdle();
   }
@@ -4222,6 +4474,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           phase: CallPhase.outgoing,
           outgoing: true,
           emergencyWait: emergencyWait,
+          emergency: true,
+          asksBesideEmergency: _besideEmergency != null,
           videoAllowed: false,
           recordAllowed: false,
           moveAllowed: false,
@@ -4276,7 +4530,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         ? _nonNegative(now.difference(meta.recordingSince!))
         : Duration.zero;
     final onHoldMeta = onHold == null ? null : _callMeta[onHold.key];
-    final onHoldFor = onHoldMeta?.heldSince == null
+    final otherTalks = onHold != null && onHold.snapshot.state != ce.CallState.heldByMe && _staysUp(primary.key);
+    final onHoldFor = otherTalks
+        ? (onHoldMeta?.answeredAt == null
+              ? Duration.zero
+              : _nonNegative(now.toUtc().difference(onHoldMeta!.answeredAt!)))
+        : onHoldMeta?.heldSince == null
         ? Duration.zero
         : _nonNegative(now.difference(onHoldMeta!.heldSince!));
 
@@ -4327,7 +4586,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       elapsed: elapsed,
       heldFor: heldFor,
       reconnectingFor: reconnectingFor,
-      muted: slot.engine.state.muted,
+      muted: snap.muted,
       recording: meta?.recording ?? false,
       recordingFor: recordingFor,
       video: false,
@@ -4344,6 +4603,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       joinAllowed: !slot.parted && (slot.features?.merge ?? false) && (onHold == null || identical(onHold.slot, slot)),
       transferAllowed: !slot.parted && snap.isEstablished,
       moveAllowed: moveAllowed,
+      emergency: _staysUp(primary.key),
+      asksBesideEmergency: _besideEmergency != null,
+      otherTalks: otherTalks,
+      otherMuted: otherTalks && onHold.snapshot.muted,
       onHoldCall: onHold == null ? null : (_callMeta[onHold.key]?.displayParty ?? _partyFromSnapshot(onHold.snapshot)),
       onHoldFor: onHoldFor,
       waiting: waiting == null ? null : (_callMeta[waiting.key]?.displayParty ?? _partyFromSnapshot(waiting.snapshot)),
@@ -4567,7 +4830,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
-  void _armExpectedTake(String callId, {required String systemId, String? provisionalTelecomId}) {
+  void _armExpectedTake(String callId, {required String systemId, String? provisionalTelecomId, bool asked = false}) {
     final existing = _expectedTakes.remove(callId);
     existing?.timer.cancel();
     final timer = Timer(expectedTakeTimeout, () {
@@ -4584,6 +4847,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       systemId: systemId,
       provisionalTelecomId: provisionalTelecomId ?? existing?.provisionalTelecomId,
       timer: timer,
+      asked: asked,
     );
   }
 
@@ -5167,12 +5431,22 @@ class _PushCall {
 }
 
 class _PendingTake {
-  _PendingTake({required this.callId, required this.systemId, required this.timer, this.provisionalTelecomId});
+  _PendingTake({
+    required this.callId,
+    required this.systemId,
+    required this.timer,
+    this.provisionalTelecomId,
+    this.asked = false,
+  });
 
   final String callId;
   final String systemId;
   final String? provisionalTelecomId;
   final Timer timer;
+
+  /// The person took it here themselves, asked before when an emergency call
+  /// was up.
+  final bool asked;
 
   /// Asks the server once more to ring this device for the call, when the
   /// INVITE it sent may have gone down with a replaced socket (#1435).

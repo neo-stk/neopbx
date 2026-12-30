@@ -152,6 +152,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get callEmergencyOpen => 'Abrir discador do telefone';
 
   @override
+  String get callEmergencyOtherStay => 'Ficar na chamada de emergência';
+
+  @override
+  String get callEmergencyOtherTake => 'Atender a outra chamada';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Atender outra chamada durante a chamada de emergência? O serviço de emergência continua a ouvir você.';
+
+  @override
   String get callEmergencyText =>
       'Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.';
 

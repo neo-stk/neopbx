@@ -491,6 +491,8 @@ class CallEngine {
         fallbackNumber: target,
       )
         ..microphoneOptional = microphoneOptional
+        // Whoever muted an ordinary call is still heard by the service
+        ..mutedAlone = microphoneOptional ? false : null
         ..leftForIt = left
         ..addressLimit = limit
         ..offer = offer;
@@ -602,7 +604,7 @@ class CallEngine {
         );
       }
       await pc.setRemoteOffer(remoteOffer);
-      await pc.attachLocalTrack(mic);
+      await _give(call, pc, mic);
       await pc.setRemoteAudioEnabled(enabled: true);
       final answerSdp = await pc.createAnswer(direction: SdpDirection.sendrecv);
       if (!identical(_turnedTo, call)) {
@@ -671,26 +673,31 @@ class CallEngine {
     await _finishCall(call, CallEndReason.localHangup);
   }
 
+  /// The call [callId] is an emergency call: another one that is dialled,
+  /// answered or resumed no longer puts it on hold.
+  void keepUp(String callId) => _calls[callId]?.keptUp = true;
+
   /// Puts a talking call on hold via an in-dialog re-INVITE (`sendonly`/`inactive`).
   ///
   /// When the server refuses it, the call goes on as before and this throws.
   /// With [forAnotherCall] the person talks in another call now: this one
   /// stays on hold here, without microphone and sound, whatever the server
   /// answers. A refused hold is asked for again until it is taken. One that is
-  /// not up yet goes on hold when it is. An emergency call goes on with
-  /// microphone and sound until the server has taken its hold.
+  /// not up yet goes on hold when it is. An emergency call goes on as it is
+  /// beside another one.
   Future<void> hold(String callId, {bool forAnotherCall = false}) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
+    if (forAnotherCall && call.staysUp) {
+      return;
+    }
     if (identical(_turnedTo, call)) {
       _turnedTo = null;
     }
     if (!call.localHold &&
         call.state != CallState.answered &&
         call.state != CallState.heldByRemote) {
-      if (forAnotherCall &&
-          !call.microphoneOptional &&
-          call.state != CallState.ringingIn) {
+      if (forAnotherCall && call.state != CallState.ringingIn) {
         await _leave(call);
       }
       return;
@@ -707,24 +714,16 @@ class CallEngine {
     }
     final previousState = call.state;
     call.localHold = true;
-    call.holdAsked = forAnotherCall && call.microphoneOptional;
-    if (!call.holdAsked) {
-      await _silence(call, pc);
-    }
+    await _silence(call, pc);
 
     try {
       await _sendHold(call, pc);
-      if (call.holdAsked && !call.isEnded) {
-        call.holdAsked = false;
-        await _silence(call, pc);
-      }
     } catch (e) {
-      call.holdAsked = false;
       if (!call.isEnded && !call.localHold) {
         // Resumed while the hold was on its way
         return;
       }
-      if (call.putAside && !call.microphoneOptional) {
+      if (call.putAside) {
         _sendHoldAgain(call, pc);
         return;
       }
@@ -735,7 +734,7 @@ class CallEngine {
         await _withdrawOffer(call, pc);
         await pc.setRemoteAudioEnabled(enabled: true);
         if (_micTrack != null) {
-          await pc.attachLocalTrack(_micTrack);
+          await _give(call, pc, _micTrack);
         }
         _emit();
       }
@@ -754,15 +753,8 @@ class CallEngine {
 
   Future<void> _sendHold(_ManagedCall call, CallPeerConnection pc) {
     final sent = () async {
-      var offer =
+      final offer =
           await pc.createReInviteOffer(direction: _desiredOfferDirection(call));
-      if (call.holdAsked) {
-        // Only the server reads of the hold: the offer decides at once what is
-        // received here
-        offer = offer
-            .replaceAll('a=sendrecv', 'a=sendonly')
-            .replaceAll('a=recvonly', 'a=inactive');
-      }
       final answer = await call.session.sendReInvite(offer);
       call.holdTaken = true;
       // Resumed meanwhile, the call has another offer on its way
@@ -819,8 +811,7 @@ class CallEngine {
   /// Asks for the hold the server refused again after [wait], and on with
   /// longer pauses up to [_holdAgainAtMost], until it is taken or the call is
   /// resumed or ended: until then the other side hears silence instead of music
-  /// (#3329). A call that reconnects asks with that. An emergency call is asked
-  /// for once: it goes on when the server refuses.
+  /// (#3329). A call that reconnects asks with that.
   void _sendHoldAgain(
     _ManagedCall call,
     CallPeerConnection pc, [
@@ -829,7 +820,6 @@ class CallEngine {
     bool over() =>
         _disposed ||
         call.isEnded ||
-        call.microphoneOptional ||
         !call.localHold ||
         call.holdTaken;
     if (over()) {
@@ -900,7 +890,7 @@ class CallEngine {
       await _releaseAudioIfIdle();
       return;
     }
-    if (!identical(_turnedTo, call)) {
+    if (!identical(_turnedTo, call) && !call.staysUp) {
       call.putAside = true;
       _sendHoldAgain(call, pc);
       return;
@@ -910,13 +900,12 @@ class CallEngine {
     }
     call.putAside = false;
     call.localHold = false;
-    call.holdAsked = false;
     final recovering = call.recovering;
     if (!recovering) {
       call.state = _talkingState(call);
     }
     _activeCallId = call.id;
-    await pc.attachLocalTrack(mic);
+    await _give(call, pc, mic);
     if (!call.holdTaken) {
       await _withdrawOffer(call, pc);
     }
@@ -974,7 +963,7 @@ class CallEngine {
       call.state = _talkingState(call);
       _turnedTo = call;
       _activeCallId = call.id;
-      await pc.attachLocalTrack(_micTrack);
+      await _give(call, pc, _micTrack);
       await _withdrawOffer(call, pc);
       await pc.setRemoteAudioEnabled(enabled: true);
     }
@@ -1016,7 +1005,7 @@ class CallEngine {
       if (!identical(_turnedTo, call)) {
         return;
       }
-      await pc.attachLocalTrack(mic);
+      await _give(call, pc, mic);
       await pc.setRemoteAudioEnabled(enabled: true);
     }
     _emit();
@@ -1087,7 +1076,7 @@ class CallEngine {
     const spacing = Duration(milliseconds: 170);
     final pc = call.peerConnection;
     final sentViaRtp = pc != null &&
-        !_muted &&
+        !_isMuted(call) &&
         await pc.sendDtmf(
           normalized,
           durationMs: 100,
@@ -1182,15 +1171,62 @@ class CallEngine {
 
   // ---- Audio controls ------------------------------------------------------
 
-  /// Mutes or unmutes the microphone across active calls.
-  Future<void> setMuted({required bool muted}) async {
+  /// Mutes or unmutes the microphone across active calls, or only in the call
+  /// [callId], where another one keeps the microphone (an emergency call).
+  Future<void> setMuted({required bool muted, String? callId}) async {
     _ensureNotDisposed();
-    _muted = muted;
-    final mic = _micTrack;
-    if (mic != null) {
-      mic.enabled = !muted;
+    if (callId == null) {
+      _muted = muted;
+      for (final call in _calls.values) {
+        call.mutedAlone = null;
+      }
+    } else {
+      _requireLiveCall(callId).mutedAlone = muted;
     }
+    await _applyMute();
     _emit();
+  }
+
+  bool _isMuted(_ManagedCall call) => call.mutedAlone ?? _muted;
+
+  /// Whether the microphone runs: some call has it unmuted.
+  bool get _micOpen {
+    final live = _liveCalls();
+    return live.isEmpty ? !_muted : live.any((call) => !_isMuted(call));
+  }
+
+  /// Gives [call] the microphone, or nothing while only this call is muted: the
+  /// calls share one track, and muting that silences them all.
+  Future<void> _give(
+    _ManagedCall call,
+    CallPeerConnection pc,
+    LocalAudioTrack? mic,
+  ) {
+    call.silenced = _isMuted(call) && _micOpen;
+    return pc.attachLocalTrack(call.silenced ? null : mic);
+  }
+
+  /// Brings the shared track and every call that has it in line with who is
+  /// muted.
+  Future<void> _applyMute() async {
+    final mic = _micTrack;
+    if (mic == null) {
+      return;
+    }
+    // Off first, so that nobody muted is heard as it goes on
+    final open = _micOpen;
+    for (final call in _liveCalls()) {
+      final pc = call.peerConnection;
+      if (pc == null || call.isAside || call.microphoneLost) {
+        continue;
+      }
+      if (call.silenced != (_isMuted(call) && open)) {
+        await _give(call, pc, mic);
+      }
+    }
+    if (identical(mic, _micTrack)) {
+      mic.enabled = _micOpen;
+    }
   }
 
   /// Requests an audio route change through the app's [AudioRouteController].
@@ -1224,7 +1260,7 @@ class CallEngine {
       _micTrack = nextMic;
       for (final call in _liveCalls()) {
         if (!call.isAside && call.peerConnection != null) {
-          await call.peerConnection!.attachLocalTrack(nextMic);
+          await _give(call, call.peerConnection!, nextMic);
         }
       }
       await oldMic.dispose();
@@ -2177,7 +2213,7 @@ class CallEngine {
     try {
       final mic = await _ensureMicrophone();
       if (!call.isEnded && pc != null && !call.isAside) {
-        await pc.attachLocalTrack(mic);
+        await _give(call, pc, mic);
       }
     } on CallEngineException {
       if (!call.microphoneOptional) {
@@ -2319,6 +2355,9 @@ class CallEngine {
     call.addressLimit?.cancel();
     _muteIdleMicrophone();
     await call.closePeerConnection();
+    if (_audioInUse) {
+      await _applyMute();
+    }
     if (identical(_turnedTo, call)) {
       await _backToDials(may: (other) => _mayComeBack(other, after: call));
       if (call.answeredAt == null) {
@@ -2367,7 +2406,8 @@ class CallEngine {
 
   /// Puts the other calls aside for [turnedTo] and answers with those talked
   /// in until now. It stops when the person turns to yet another call, and
-  /// goes on when that was a dial that fails.
+  /// goes on when that was a dial that fails. An emergency call is never put
+  /// aside.
   Future<List<_ManagedCall>> _holdOthers({
     required String? exceptId,
     required Object turnedTo,
@@ -2378,7 +2418,7 @@ class CallEngine {
         if (!identical(_turnedTo, turnedTo)) {
           break;
         }
-        if (other.id == exceptId) {
+        if (other.id == exceptId || other.staysUp) {
           continue;
         }
         if (other.localHold) {
@@ -2386,10 +2426,9 @@ class CallEngine {
           other.putAside = true;
           continue;
         }
-        if (!other.microphoneOptional &&
-            (other.ringsOut ||
-                other.state == CallState.connecting ||
-                other.state == CallState.reconnecting)) {
+        if (other.ringsOut ||
+            other.state == CallState.connecting ||
+            other.state == CallState.reconnecting) {
           await _leave(other);
           continue;
         }
@@ -2449,7 +2488,7 @@ class CallEngine {
       _config.mayComeBack?.call(call.id, after: after?.id) ?? true;
 
   CallState _talkingState(_ManagedCall call) {
-    if (call.localHold && !call.holdAsked) {
+    if (call.localHold) {
       return CallState.heldByMe;
     }
     if (call.remoteHold) {
@@ -2462,11 +2501,10 @@ class CallEngine {
       dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
 
   SdpDirection _desiredOfferDirection(_ManagedCall call) {
-    final onHold = call.localHold && !call.holdAsked;
-    if (onHold && call.remoteHold) {
+    if (call.localHold && call.remoteHold) {
       return SdpDirection.inactive;
     }
-    if (onHold) {
+    if (call.localHold) {
       return SdpDirection.sendonly;
     }
     if (call.remoteHold) {
@@ -2526,7 +2564,7 @@ class CallEngine {
       return false;
     }
     if (pc != null && !call.isAside) {
-      await pc.attachLocalTrack(mic);
+      await _give(call, pc, mic);
     }
     return true;
   }
@@ -2534,7 +2572,7 @@ class CallEngine {
   Future<LocalAudioTrack> _ensureMicrophone() async {
     if (_micTrack != null) {
       // Muted when the call before ended ([_muteIdleMicrophone])
-      return _micTrack!..enabled = !_muted;
+      return _micTrack!..enabled = _micOpen;
     }
     if (_openingMic != null) {
       return _openingMic!;
@@ -2570,7 +2608,7 @@ class CallEngine {
       track,
       enabled: _noiseSuppressionEnabled,
     );
-    track.enabled = !_muted;
+    track.enabled = _micOpen;
     return track;
   }
 
@@ -2654,7 +2692,7 @@ class CallEngine {
         }
         // A call on hold, or one the other side holds (receive-only),
         // sends no sound: its capture says nothing about the microphone.
-        if (!call.localHold && !call.remoteHold) {
+        if (!call.localHold && !call.remoteHold && !_isMuted(call)) {
           sending ??= raw;
         }
         call.statistics = parseCallStatistics(raw, sampledAt: now);
@@ -2766,23 +2804,23 @@ class CallEngine {
       await next.dispose();
       return false;
     }
-    final taken = <CallPeerConnection>[];
+    final taken = <(_ManagedCall, CallPeerConnection)>[];
     for (final call in _liveCalls()) {
       final pc = call.peerConnection;
       if (pc == null || call.isAside || call.answeredAt == null) {
         continue;
       }
       try {
-        await pc.attachLocalTrack(next);
-        taken.add(pc);
+        await _give(call, pc, next);
+        taken.add((call, pc));
       } on Object {
         if (call.isEnded) {
           continue;
         }
         // It did not take the new one: all keep the one before.
-        for (final back in taken) {
+        for (final (other, back) in taken) {
           try {
-            await back.attachLocalTrack(previous);
+            await _give(other, back, previous);
           } on Object {
             // A closing peer connection.
           }
@@ -2791,9 +2829,9 @@ class CallEngine {
         return false;
       }
       if (!still()) {
-        for (final back in taken) {
+        for (final (other, back) in taken) {
           try {
-            await back.attachLocalTrack(previous);
+            await _give(other, back, previous);
           } on Object {
             // A closing peer connection.
           }
@@ -2805,7 +2843,7 @@ class CallEngine {
     _micTrack = next;
     _captureTrack = null;
     _captureStalls = 0;
-    if (_muted) {
+    if (!_micOpen) {
       _emit();
     }
     await previous?.dispose();
@@ -2931,7 +2969,7 @@ class CallEngine {
       return;
     }
     final mic = _micTrack;
-    if (report == null || mic == null || _muted) {
+    if (report == null || mic == null || !_micOpen) {
       _capturedSeconds = null;
       _captureStalls = 0;
       return;
@@ -3040,7 +3078,10 @@ class CallEngine {
     final snapshots = <CallSnapshot>[
       for (final id in _callOrder)
         if (_calls[id] != null)
-          _calls[id]!.toSnapshot(mutedInputReady: _muted && _micTrack != null),
+          _calls[id]!.toSnapshot(
+            muted: _isMuted(_calls[id]!),
+            mutedInputReady: _isMuted(_calls[id]!) && _micTrack != null,
+          ),
     ];
     return CallEngineState(
       registration: _registration,
@@ -3124,6 +3165,19 @@ class _ManagedCall {
   /// Placed with the microphone optional: it goes on when capture fails.
   bool microphoneOptional = false;
 
+  /// An emergency call that is known as one only since it began
+  /// ([CallEngine.keepUp]).
+  bool keptUp = false;
+
+  /// Muted or not whatever the others are; null: as the whole engine.
+  bool? mutedAlone;
+
+  /// It has no track while only this call is muted.
+  bool silenced = false;
+
+  /// Whether it keeps microphone and sound beside another call.
+  bool get staysUp => microphoneOptional || keptUp;
+
   /// How long an emergency call may look for an address, from its dial on.
   _Limit? addressLimit;
 
@@ -3160,12 +3214,8 @@ class _ManagedCall {
   /// The server has the call on hold: it took the last hold and no resume since.
   bool holdTaken = false;
 
-  /// An emergency call that waits for the server to take its hold: it goes on
-  /// with microphone and sound until then ([CallEngine.hold]).
-  bool holdAsked = false;
-
   /// On hold here, or on its way there before it is up.
-  bool get isAside => (localHold || putAside) && !holdAsked;
+  bool get isAside => localHold || putAside;
 
   /// Completes when the phone goes to another network. The next change has its
   /// own.
@@ -3230,7 +3280,7 @@ class _ManagedCall {
 
   /// [mutedInputReady]: a microphone is open and muted. One that came back
   /// shows no capture then: it counts as there, so that the person can unmute it.
-  CallSnapshot toSnapshot({bool mutedInputReady = false}) {
+  CallSnapshot toSnapshot({bool muted = false, bool mutedInputReady = false}) {
     return CallSnapshot(
       id: id,
       direction: direction,
@@ -3249,6 +3299,7 @@ class _ManagedCall {
       takeCallId: session.takeCallId,
       serverCallId: session.serverCallId,
       statistics: statistics,
+      muted: muted,
       microphoneMissing: microphoneMissing && !(microphoneLost && mutedInputReady),
       microphoneChangedTo: microphoneChangedTo,
     );

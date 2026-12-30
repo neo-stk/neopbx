@@ -153,6 +153,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callEmergencyOpen => 'Deschide aplicația Telefon';
 
   @override
+  String get callEmergencyOtherStay => 'Rămân în apelul de urgență';
+
+  @override
+  String get callEmergencyOtherTake => 'Preiau celălalt apel';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Preiei alt apel în timpul apelului de urgență? Serviciul de urgență te aude în continuare.';
+
+  @override
   String get callEmergencyText =>
       'Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.';
 

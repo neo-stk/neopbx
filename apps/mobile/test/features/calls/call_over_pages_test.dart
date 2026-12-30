@@ -10,6 +10,7 @@ import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/strip/strip_shell.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/features/shell/home_shell.dart';
 
 import '../../support/harness.dart';
 
@@ -48,6 +49,37 @@ void main() {
   }
 
   Finder hangUp() => find.descendant(of: find.byType(CallView), matching: find.text('Hang up'));
+
+  testWidgets('the question beside an emergency call comes to the front, also where the person looks elsewhere', (
+    tester,
+  ) async {
+    const call = CallViewState(
+      party: CallParty(name: '112', number: '112'),
+      phase: CallPhase.active,
+      emergency: true,
+    );
+    const asks = CallViewState(
+      party: CallParty(name: '112', number: '112'),
+      phase: CallPhase.active,
+      emergency: true,
+      asksBesideEmergency: true,
+    );
+    final question = find.text('Stay in the emergency call');
+    final container = await pumpApp(tester, overrides: [callStateSourceProvider.overrideWithValue(calls)]);
+    await put(tester, call);
+    container.read(callBrowsingProvider.notifier).set(true);
+    await tester.pumpAndSettle();
+    await put(tester, asks);
+    expect(question.hitTestable(), findsOneWidget);
+    await put(tester, call);
+    // Under a page
+    container.read(callBrowsingProvider.notifier).set(true);
+    unawaited(container.read(routerProvider).push('/settings'));
+    await tester.pumpAndSettle();
+    await put(tester, asks);
+    expect(question.hitTestable(), findsOneWidget);
+    expect(hangUp().hitTestable(), findsOneWidget);
+  });
 
   testWidgets('a call comes above Settings, and leaves the person where they were', (tester) async {
     await open(tester);

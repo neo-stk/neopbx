@@ -151,6 +151,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEmergencyOpen => 'เปิดแอปโทรศัพท์';
 
   @override
+  String get callEmergencyOtherStay => 'อยู่ในการโทรฉุกเฉินต่อ';
+
+  @override
+  String get callEmergencyOtherTake => 'รับสายอื่น';
+
+  @override
+  String get callEmergencyOtherText => 'รับสายอื่นระหว่างการโทรฉุกเฉินหรือไม่ หน่วยฉุกเฉินยังได้ยินคุณอยู่';
+
+  @override
   String get callEmergencyText => 'หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX';
 
   @override

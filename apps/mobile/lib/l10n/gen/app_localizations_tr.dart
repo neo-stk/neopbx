@@ -151,6 +151,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callEmergencyOpen => 'Telefon uygulamasını aç';
 
   @override
+  String get callEmergencyOtherStay => 'Acil aramada kal';
+
+  @override
+  String get callEmergencyOtherTake => 'Diğer görüşmeyi yap';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Acil arama sırasında başka bir görüşme yapılsın mı? Acil servis sizi duymaya devam eder.';
+
+  @override
   String get callEmergencyText =>
       'Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.';
 

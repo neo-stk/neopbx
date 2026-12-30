@@ -153,6 +153,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callEmergencyOpen => 'Telefon alkalmazás megnyitása';
 
   @override
+  String get callEmergencyOtherStay => 'Maradok a segélyhívásban';
+
+  @override
+  String get callEmergencyOtherTake => 'Másik hívás felvétele';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Felveszel egy másik hívást a segélyhívás közben? A segélyszolgálat továbbra is hall téged.';
+
+  @override
   String get callEmergencyText =>
       'A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.';
 

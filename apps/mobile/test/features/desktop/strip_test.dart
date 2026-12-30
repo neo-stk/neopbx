@@ -551,6 +551,24 @@ void main() {
     expect(find.text('Decline'), findsOneWidget);
   }, variant: _desktop);
 
+  testWidgets('the question beside an emergency call opens the folded column', (tester) async {
+    CallViewState emergency({bool asks = false}) => CallViewState(
+      party: const CallParty(name: '112', number: '112'),
+      phase: CallPhase.active,
+      emergency: true,
+      asksBesideEmergency: asks,
+    );
+    final calls = _Calls();
+    final (container, _) = await _pump(tester, call: emergency(), callSource: calls);
+    container.read(stripProvider.notifier).toggle();
+    await _settle(tester);
+    expect(container.read(stripProvider).expanded, isFalse);
+    calls.set(emergency(asks: true));
+    await _settle(tester);
+    expect(container.read(stripProvider), const StripState(expanded: true, section: StripSection.call));
+    expect(find.text('Stay in the emergency call'), findsOneWidget);
+  }, variant: _desktop);
+
   testWidgets('during a call the column shows it and Esc does not fold it', (tester) async {
     final (container, _) = await _pump(tester, call: CallSamples.active);
     container.read(stripProvider.notifier).show(StripSection.call);

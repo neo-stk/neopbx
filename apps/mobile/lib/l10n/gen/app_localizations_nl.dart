@@ -153,6 +153,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callEmergencyOpen => 'Telefoon-app openen';
 
   @override
+  String get callEmergencyOtherStay => 'In de noodoproep blijven';
+
+  @override
+  String get callEmergencyOtherTake => 'Ander gesprek voeren';
+
+  @override
+  String get callEmergencyOtherText => 'Een ander gesprek voeren tijdens de noodoproep? De hulpdienst blijft je horen.';
+
+  @override
   String get callEmergencyText => 'Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.';
 
   @override

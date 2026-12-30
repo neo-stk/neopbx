@@ -153,6 +153,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEmergencyOpen => 'Otwórz aplikację Telefon';
 
   @override
+  String get callEmergencyOtherStay => 'Zostań w połączeniu alarmowym';
+
+  @override
+  String get callEmergencyOtherTake => 'Przejdź do innej rozmowy';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Prowadzić inną rozmowę podczas połączenia alarmowego? Służby ratunkowe nadal Cię słyszą.';
+
+  @override
   String get callEmergencyText => 'Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.';
 
   @override

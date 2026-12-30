@@ -152,6 +152,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get callEmergencyOpen => 'Buka aplikasi telepon';
 
   @override
+  String get callEmergencyOtherStay => 'Tetap di panggilan darurat';
+
+  @override
+  String get callEmergencyOtherTake => 'Ambil panggilan lain';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Ambil panggilan lain selama panggilan darurat? Layanan darurat tetap mendengar Anda.';
+
+  @override
   String get callEmergencyText =>
       'Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.';
 

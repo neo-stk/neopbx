@@ -152,6 +152,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callEmergencyOpen => 'Apri tastierino del telefono';
 
   @override
+  String get callEmergencyOtherStay => 'Resta nella chiamata di emergenza';
+
+  @override
+  String get callEmergencyOtherTake => 'Passa anche all\'altra chiamata';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Vuoi parlare in un\'altra chiamata durante la chiamata di emergenza? Il servizio di emergenza continua a sentirti.';
+
+  @override
   String get callEmergencyText => 'I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.';
 
   @override

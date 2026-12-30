@@ -151,6 +151,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callEmergencyOpen => 'Відкрити телефон';
 
   @override
+  String get callEmergencyOtherStay => 'Залишитися в екстреному виклику';
+
+  @override
+  String get callEmergencyOtherTake => 'Прийняти інший виклик';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Прийняти інший виклик під час екстреного виклику? Екстрена служба й далі чутиме вас.';
+
+  @override
   String get callEmergencyText =>
       'Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.';
 

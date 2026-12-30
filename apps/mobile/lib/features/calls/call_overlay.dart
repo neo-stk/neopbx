@@ -89,10 +89,13 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
 
   @override
   void dispose() {
-    if (_boundService?.onRequestPermission == _showPermissionReason) {
-      _boundService?.onRequestPermission = null;
-    }
+    _unbind();
     super.dispose();
+  }
+
+  void _unbind() {
+    final service = _boundService;
+    if (service?.onRequestPermission == _showPermissionReason) service?.onRequestPermission = null;
   }
 
   Future<bool> _showPermissionReason(CallPermissionKind kind) async {
@@ -310,9 +313,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
   Widget build(BuildContext context) {
     final source = ref.watch(callStateSourceProvider);
     if (source is MobileCallService && !identical(_boundService, source)) {
-      if (_boundService?.onRequestPermission == _showPermissionReason) {
-        _boundService?.onRequestPermission = null;
-      }
+      _unbind();
       _boundService = source;
       source.onRequestPermission = _showPermissionReason;
     }

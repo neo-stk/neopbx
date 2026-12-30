@@ -151,6 +151,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEmergencyOpen => 'فتح تطبيق الاتصال';
 
   @override
+  String get callEmergencyOtherStay => 'البقاء في مكالمة الطوارئ';
+
+  @override
+  String get callEmergencyOtherTake => 'إجراء المكالمة الأخرى';
+
+  @override
+  String get callEmergencyOtherText => 'هل تريد إجراء مكالمة أخرى أثناء مكالمة الطوارئ؟ ستظل خدمة الطوارئ تسمعك.';
+
+  @override
   String get callEmergencyText => 'تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.';
 
   @override

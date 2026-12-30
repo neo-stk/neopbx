@@ -151,6 +151,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callEmergencyOpen => 'Mở trình gọi điện';
 
   @override
+  String get callEmergencyOtherStay => 'Ở lại cuộc gọi khẩn cấp';
+
+  @override
+  String get callEmergencyOtherTake => 'Nhận cuộc gọi khác';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Nhận cuộc gọi khác trong khi đang gọi khẩn cấp? Dịch vụ khẩn cấp vẫn nghe thấy bạn.';
+
+  @override
   String get callEmergencyText =>
       'Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.';
 

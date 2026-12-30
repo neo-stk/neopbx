@@ -152,6 +152,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEmergencyOpen => 'फ़ोन डायलर खोलें';
 
   @override
+  String get callEmergencyOtherStay => 'आपातकालीन कॉल में रहें';
+
+  @override
+  String get callEmergencyOtherTake => 'दूसरी कॉल लें';
+
+  @override
+  String get callEmergencyOtherText => 'आपातकालीन कॉल के दौरान दूसरी कॉल लें? आपातकालीन सेवा आपको सुनती रहेगी।';
+
+  @override
   String get callEmergencyText => 'आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।';
 
   @override

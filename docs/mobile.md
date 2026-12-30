@@ -1275,11 +1275,33 @@ Who else can use the install key and the session on the same computer:
     hold one back: a call counts no more when for 15 minutes no audio packet came, or it stayed
     ringing or connecting that long. For a call on hold and one whose packets the system does not
     count it is two hours. A call that is heard is never cut, and an emergency call never either.
+- **An emergency call keeps the microphone.** No other call puts it on hold, on no phone system: only
+  the person's own Hold does. A call dialled, answered, resumed or taken from another device beside it
+  asks first ("Take another call during the emergency call?"), and only the button Take the other call
+  says yes: Enter and Escape stay in the emergency call. The question stands on the call screen in the
+  place of the keys, with Hang up under it, and comes to the front by itself. Until then nothing goes
+  out, and the other call rings on or stays on hold. After the yes both calls have microphone and
+  sound, and the row of the other one has Hold instead of Swap. An emergency call that still rings
+  counts too; another emergency number asks nothing until the first one is answered. A call back from
+  the service is a call like any other here. When the emergency call ends before the answer, what the
+  person asked for goes on: the call is answered, the number dialled, the held call resumed. A number
+  or a held call only within a minute (`besideCountsFor`), an emergency number always. There is one
+  question at a time, for the call they turned to last; one about an emergency number stays until it is answered. A call
+  answered on the phone's own call screen asks in the app; who stays sends it on as unavailable, but
+  never one that may be the service calling back: that one rings on, also with call waiting off. When
+  the phone's call system holds the emergency call for another one, the call goes on all the same. On a
+  computer the call-waiting tone comes once beside it. Mute counts for the call it is pressed in: one
+  from the phone's call screen, a headset or a car mutes the other call and never the emergency call,
+  unless that is the only one. The other call's row then says Muted and has Unmute. Android has one
+  switch for all calls, so `TelecomCoordinator.onSystemMute` opens it again at once. The person's own
+  Mute in the app on the emergency call stays theirs.
+  With a loudspeaker and echo cancelling off, the emergency service may hear the other caller.
 - **An emergency call holds no sign-out back and outlives every one**
   ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
   this device's session. The system is signed out at once: its lists and chats go, its other calls
   end, one that only rings here goes on ringing on the person's other devices, and nothing can be
-  dialled on it. The emergency call stays on the screen with Mute and Hang up until somebody hangs up
+  dialled on it. A new call is turned away when the server says that it is an ordinary one; one that
+  may be the service calling back rings, and keeps the phone up until it ends (`_ringsBackSignedOut`). The emergency call stays on the screen with Mute and Hang up until somebody hangs up
   (`MobileCallService._endSlot`), and says that the person signs in again after it. A sign-in
   meanwhile gets its phone once that call is over. When the person signs out themselves, the session
   ends on the server only after the call, out of their sight: until then its phone can connect again,

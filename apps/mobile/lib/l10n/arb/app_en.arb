@@ -213,6 +213,18 @@
   "@callEmergencyOpen": {
     "description": "Product key mobile.call.emergency_open"
   },
+  "callEmergencyOtherStay": "Stay in the emergency call",
+  "@callEmergencyOtherStay": {
+    "description": "Product key mobile.call.emergency_other_stay"
+  },
+  "callEmergencyOtherTake": "Take the other call",
+  "@callEmergencyOtherTake": {
+    "description": "Product key mobile.call.emergency_other_take"
+  },
+  "callEmergencyOtherText": "Take another call during the emergency call? The emergency service keeps hearing you.",
+  "@callEmergencyOtherText": {
+    "description": "Product key mobile.call.emergency_other_text"
+  },
   "callEmergencyText": "Emergency numbers go through your phone's own dialer, never through NeoPBX.",
   "@callEmergencyText": {
     "description": "Product key mobile.call.emergency_text"
