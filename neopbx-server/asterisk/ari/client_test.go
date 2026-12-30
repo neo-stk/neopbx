@@ -22,6 +22,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 // ariServer speaks ARI's wire format: the event WebSocket and REST
@@ -672,30 +673,34 @@ func TestAConnectionWithEventsThatWaitIsKept(t *testing.T) {
 // pause: the pauses keep growing (#31).
 func TestQuickDropsKeepThePauseGrowing(t *testing.T) {
 	s := newARIServer(t)
+	clk := clock.NewManual(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	const least = 5 * time.Second
 	c, err := New(Config{
 		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
-		MinBackoff: 5 * time.Millisecond, MaxBackoff: 80 * time.Millisecond, PingInterval: time.Second,
+		MinBackoff: least, MaxBackoff: 80 * time.Second, PingInterval: time.Hour, Clock: clk,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	run(t, c)
-	var gaps []time.Duration
-	last := time.Time{}
-	for range 4 {
+	for _, want := range []time.Duration{least, 2 * least, 4 * least} {
 		conn := accept(t, s)
-		if !last.IsZero() {
-			gaps = append(gaps, time.Since(last))
-		}
 		next(t, c) // ConnectionRestored
 		conn.Close(websocket.StatusGoingAway, "restart")
 		next(t, c) // ConnectionLost
-		last = time.Now()
+		var pause time.Duration
+		for end := time.Now().Add(10 * time.Second); pause != want; time.Sleep(time.Millisecond) {
+			if at, ok := clk.Next(); ok {
+				pause = at.Sub(clk.Now())
+			}
+			if time.Now().After(end) {
+				t.Fatalf("the pause is %s, want %s", pause, want)
+			}
+		}
+		clk.Advance(want)
 	}
-	if gaps[2] < 18*time.Millisecond {
-		t.Errorf("pauses %v; the third should be at least 20 ms", gaps)
-	}
+	accept(t, s)
 }
 
 func TestRunReportsAnAsteriskThatIsDownAtStartOnce(t *testing.T) {
