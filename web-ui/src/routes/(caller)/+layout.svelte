@@ -261,11 +261,12 @@
 			askBeside: (emergency, shown) => ui.askBesideElsewhere(emergency, shown)
 		});
 		// An emergency call on another phone system, which only the app knows of
-		phone.phone.elsewhere = bridge.mayTakeCall
+		const mayTake = bridge.mayTakeCall;
+		phone.phone.elsewhere = mayTake
 			? {
 					ask: async (other) => {
 						const id = other === null ? '' : safeCallId(other);
-						const said = await bridge.mayTakeCall!(id).catch(() => 'unasked');
+						const said = await mayTake(id).catch(() => 'unasked');
 						if (said === 'unasked') ui.say(t('caller.emergency_other.elsewhere'));
 						return said === 'go';
 					},

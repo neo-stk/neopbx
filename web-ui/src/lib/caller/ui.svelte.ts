@@ -278,9 +278,9 @@ class CallerUi {
 	): { answer: Promise<BesideAnswer>; close: () => void } | null {
 		if (this.question?.emergencyNumber) return null;
 		const answer = this.askBeside(emergency, null, false);
-		const mine = this.question!;
-		mine.shown = shown;
-		return { answer, close: () => mine.answer('stay') };
+		const mine = this.question;
+		if (mine) mine.shown = shown;
+		return { answer, close: () => mine?.answer('stay') };
 	}
 
 	tone(key: string): void {
