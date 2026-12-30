@@ -368,3 +368,113 @@ func TestNoKeyWaitsForWhoeverLeavesAMessage(t *testing.T) {
 	h.types(a1, keySend)
 	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
 }
+
+// Whoever typed ahead hears that a key did not count, before anything else goes on.
+func TestTheCallerHearsThatAKeyTypedAheadDidNotCount(t *testing.T) {
+	const invalid = "general/invalid_choice"
+	t.Run("a key for a message that had not begun", func(t *testing.T) {
+		h, _, b1, messages := aheadHarness(t, 1)
+		b1.Dial("*97")
+		h.types(b1, keyNew+keyDelete)
+		h.until("the message", func() bool { return h.played(sound(messages[0])) })
+		if p := lastPlay(h); !strings.Contains(p, invalid) || strings.Index(p, invalid) > strings.Index(p, sound(messages[0])) {
+			t.Errorf("the message begins without a word about the key: %s", p)
+		}
+	})
+	t.Run("a key before the tone of a greeting", func(t *testing.T) {
+		h, _, b1, _ := aheadHarness(t, 0)
+		b1.Dial("*97")
+		h.sync()
+		h.types(b1, keyGreetings+keyGreetUnavailable)
+		h.types(b1, keyBack)
+		for range 20 {
+			if h.ast.Did("record " + greetingPrefix) {
+				break
+			}
+			h.advance(time.Second)
+		}
+		if p := lastPlay(h); !strings.Contains(p, invalid) || !strings.Contains(p, "tone/beep") || h.ast.Count("record "+greetingPrefix) != 1 {
+			t.Errorf("the greeting is recorded without a word about the key: %v", h.ast.Actions())
+		}
+	})
+	t.Run("too many keys", func(t *testing.T) {
+		o := keysWait(t, strings.Repeat(keyNext, mostAhead+1))
+		if o.advance(2 * time.Second); !strings.Contains(lastPlay(o.harness), invalid) {
+			t.Errorf("the next question begins without a word about the keys: %s", lastPlay(o.harness))
+		}
+	})
+	t.Run("nothing to say", func(t *testing.T) {
+		h, _, b1, messages := aheadHarness(t, 1)
+		b1.Dial("*97")
+		h.types(b1, keyNew)
+		h.until("the message", func() bool { return h.played(sound(messages[0])) })
+		if h.played(invalid) {
+			t.Errorf("a key that counted is called invalid: %v", h.ast.Actions())
+		}
+	})
+}
+
+// After too many keys, and after a number as long as the menu takes, nobody knows what the next
+// keys belong to: their end is not carried out, however long the caller types on, until they
+// pressed nothing for a while. Then 112 goes out as always.
+func TestTheEndOfTooManyKeysIsNoEmergencyCall(t *testing.T) {
+	const tail = keyDialOut + "112#"
+	for name, begin := range map[string]func(t *testing.T) *dialOutOffice{
+		"too many keys": func(t *testing.T) *dialOutOffice {
+			return keysWait(t, strings.Repeat(keyNext, mostAhead+1)+keyBack+tail)
+		},
+		// With a * in it the menu goes back, where the end would be a choice and a number
+		"a number that reached its limit": func(t *testing.T) *dialOutOffice {
+			o := newDialOutOffice(t, "4826")
+			o.allow()
+			o.b1.Dial("*97")
+			o.sync()
+			o.types(o.b1, keyDialOut+strings.Repeat("3", maxDialled-1)+keyBack+tail)
+			return o
+		},
+		"the same number typed ahead": func(t *testing.T) *dialOutOffice {
+			return keysWait(t, keyBack+keyDialOut+strings.Repeat("3", maxDialled-1)+keyBack+tail)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := begin(t)
+			o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+			o.sync()
+			for range 4 {
+				o.advance(keysPause - 100*time.Millisecond)
+				o.types(o.b1, keyBack+tail)
+			}
+			if d := o.dialled(); len(d) != 0 {
+				t.Fatalf("the end of what was typed called %v", d)
+			}
+			o.advance(keysPause)
+			// From wherever the menu is now to the main menu, which knows no way back
+			if strings.Contains(lastPlay(o.harness), "voicemail/message_menu") {
+				o.types(o.b1, keyBack)
+			}
+			o.types(o.b1, tail)
+			o.advance(2 * time.Second)
+			if d := o.dialled(); !slices.Equal(d, []string{"112"}) {
+				t.Errorf("after the pause the line was asked to call %v: %v", d, o.ast.Actions())
+			}
+		})
+	}
+}
+
+// A number as long as the menu takes, which no plan can read, is no emergency call at a phone here:
+// it goes where the phone's own dialling of it would, and that ends the call without a line.
+func TestANumberNobodyCanReadIsNoEmergencyCall(t *testing.T) {
+	for _, number := range []string{strings.Repeat("4", maxDialled), "112" + strings.Repeat("5", maxDialled-3)} {
+		o := newDialOutOffice(t, "4826")
+		o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+		o.allow()
+		o.b1.Dial("*97")
+		o.sync()
+		o.types(o.b1, keyDialOut+number+keyDialOut+"112#")
+		o.advance(5 * time.Second)
+		rec, _ := o.journal.Get("c1")
+		if d := o.dialled(); len(d) != 0 || rec.Direction == engine.DirectionEmergency || rec.Emergency || o.b1.Calls() != 0 {
+			t.Errorf("%s: the line was asked to call %v, the call is %s, the phone has %d calls", number, d, rec.Direction, o.b1.Calls())
+		}
+	}
+}

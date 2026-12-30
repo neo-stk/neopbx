@@ -170,7 +170,7 @@ func (m *menu) pick(c *engine.Call, b Box) {
 // no is the prompt that says why the caller does not get what a key asked
 // for. The keys that wait behind it were meant for what would have come.
 func (m *menu) no(prompt string) prompts.Item {
-	m.ahead = nil
+	m.ahead, m.dropped = nil, false
 	return say(prompt)
 }
 
@@ -453,7 +453,7 @@ func (m *menu) playMessage(c *engine.Call, envelope bool) {
 func (m *menu) playFile(c *engine.Call, envelope bool, file string) {
 	msg := m.list[m.idx]
 	if envelope && file == "" {
-		m.ahead = nil // the caller hears that it does not play
+		m.ahead, m.dropped = nil, false // the caller hears that it does not play
 	}
 	m.typedFor(msg)
 	passed := len(m.ahead) > 0 // it does not play
@@ -503,7 +503,7 @@ func (m *menu) typedFor(msg Message) {
 	}
 	switch m.ahead[0] {
 	case keyDelete, keySave, keyForward, keyCallBack:
-		m.ahead = nil
+		m.drop()
 	}
 }
 
@@ -737,6 +737,9 @@ func (m *menu) atOwnPhone(c *engine.Call) bool {
 
 func (m *menu) askNumber(c *engine.Call) {
 	m.ask(c, maxDialled, true, entryWait, func(c *engine.Call, number string) {
+		if len(number) == maxDialled {
+			m.rest(c) // there may be more of it
+		}
 		switch {
 		case number == "":
 			m.silence(c, func(c *engine.Call) { m.mainMenu(c) })
@@ -848,7 +851,7 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 		case kinds[k] != "":
 			m.silences = 0
 			m.greetKind = kinds[k]
-			m.say(c, m.recordGreeting, say("voicemail.record_after_tone"), say("tone.beep"))
+			m.askGreeting(c)
 		case k == keyTemporaryOff && temporary:
 			m.silences = 0
 			m.temporaryOff(c)
@@ -863,8 +866,17 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 	}, parts...)
 }
 
+// askGreeting has the caller speak the greeting after the tone.
+func (m *menu) askGreeting(c *engine.Call, before ...any) {
+	m.say(c, m.recordGreeting, append(before, say("voicemail.record_after_tone"), say("tone.beep"))...)
+}
+
 func (m *menu) recordGreeting(c *engine.Call) {
-	m.ahead = nil // a greeting is not recorded for keys that wait
+	if m.drop(); m.dropped {
+		// A greeting is not recorded for keys that wait
+		m.askGreeting(c, m.no("general.invalid_choice"))
+		return
+	}
 	m.hashed, m.hashUntil = false, time.Time{}
 	m.n++
 	m.rec = m.s.byPhone(fmt.Sprintf("%s%s-%d", greetingPrefix, c.ID, m.n))

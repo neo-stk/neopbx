@@ -144,7 +144,11 @@ prompt. A key that does not lead on (a wrong PIN, a choice there is not, the end
 the keys that wait behind it. To delete, save or forward a message or to call its caller back, the menu
 has to have begun to play it: such a key typed before does nothing and clears what waits. A message
 passed over with a key typed before it began stays new. Keys pressed while a greeting is recorded do not
-count. More than 64 keys at once count as none.
+count. Whoever typed a key that did not count hears "not a valid choice" before the menu goes on.
+
+More than 64 waiting keys count as none. After them, and after a number of 32 digits, the longest the menu takes, no
+key counts until the caller has pressed none for two seconds: the end of a longer number may be another one, even an
+emergency number.
 
 The status part says the status of the extension and sets another: 1 available, 2 away, 3 do not
 disturb, 4 and 5 the two own statuses. A status that has a name of its own is called the first or

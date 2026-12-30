@@ -36,9 +36,11 @@ type voice struct {
 	// Only an application that sets keepsAhead has them. They may be a PIN, so nothing logs them.
 	keepsAhead bool
 	ahead      []string
-	// tooMany says that more than mostAhead came: none of them counts, nor what follows until the
-	// next question. The first part of a number is another number.
-	tooMany bool
+	// dropped says that keys which waited do not count: the next question begins by saying so.
+	dropped bool
+	// restUntil is until when no key counts at all, since what comes may be the rest of a number
+	// whose beginning was dropped or cut off (rest).
+	restUntil time.Time
 	// full says that the last input ended with its last digit, so a # that follows belongs to it.
 	full bool
 	// settled runs once the leg of alone left the bridge.
@@ -80,6 +82,9 @@ const interDigit = 5 * time.Second
 
 // mostAhead is how many keys wait at most: a box, a PIN and a number.
 const mostAhead = 64
+
+// keysPause is how long the caller has to press nothing before a key counts again (rest).
+const keysPause = 2 * time.Second
 
 // resolve turns the parts into media references; a prompt the library
 // lacks is left out with a warning, so a missing sound never strands a
@@ -128,7 +133,10 @@ func (v *voice) say(c *engine.Call, then func(c *engine.Call), parts ...any) {
 func (v *voice) ask(c *engine.Call, want int, term bool, wait time.Duration, onInput func(c *engine.Call, digits string), parts ...any) {
 	v.stop(c)
 	v.want, v.term, v.wait, v.digits, v.onInput, v.then = want, term, wait, "", onInput, nil
-	v.tooMany = false
+	if v.dropped {
+		v.dropped = false
+		parts = append([]any{say("general.invalid_choice")}, parts...)
+	}
 	if len(v.ahead) == 0 {
 		v.start(c, parts)
 		return
@@ -138,6 +146,20 @@ func (v *voice) ask(c *engine.Call, want int, term bool, wait time.Duration, onI
 		v.ahead = v.ahead[1:]
 		more = v.press(c, k)
 	}
+}
+
+// drop clears the keys that wait, and has the next question say that they do not count.
+func (v *voice) drop() {
+	if len(v.ahead) > 0 {
+		v.ahead, v.dropped = nil, true
+	}
+}
+
+// rest drops the keys that wait and those that follow, until the caller pressed none for keysPause:
+// the end of a number may be another number, even an emergency one.
+func (v *voice) rest(c *engine.Call) {
+	v.ahead, v.dropped, v.full = nil, true, false
+	v.restUntil = c.Now().Add(keysPause)
 }
 
 // press takes a key into the input that is asked for. It reports whether
@@ -225,13 +247,17 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 		if leg != c.Caller() || v.want == 0 && !v.keepsAhead {
 			return false
 		}
+		if c.Now().Before(v.restUntil) {
+			v.restUntil = c.Now().Add(keysPause)
+			return true
+		}
 		full := v.full
 		if v.full = false; full && e.Digit == "#" {
 			return true
 		}
 		if v.want == 0 {
-			if v.tooMany = v.tooMany || len(v.ahead) == mostAhead; v.tooMany {
-				v.ahead = nil
+			if len(v.ahead) == mostAhead {
+				v.rest(c)
 			} else {
 				v.ahead = append(v.ahead, e.Digit)
 			}
