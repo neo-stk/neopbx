@@ -10,20 +10,28 @@ writes, from Flutter's own servers as they are now:
 - apps/mobile/android/gradle/verification-metadata.xml: Android's engine (io.flutter), which Gradle downloads
   and compares itself. Flutter publishes no sums for it, so they are those of the files of today.
 
-Run it when Flutter's version changes and look through the difference. A test in .github/ci/test_ci.py keeps
+It refuses an SDK whose provenance, the statement of Flutter's build service beside each archive, names another
+sum. It does not verify that statement's signature.
+
+Run it when Flutter's version changes. It prints what changed; compare that from another network too, since this
+script believes the one it runs in. A test in .github/ci/test_ci.py keeps
 the version the same everywhere."""
 
+import base64
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 STORAGE = "https://storage.googleapis.com"
+ARCHIVE_PAGE = "https://docs.flutter.dev/install/archive"
 RELEASES = STORAGE + "/flutter_infra_release/releases"
 SYSTEMS = {"linux": ["x64"], "macos": ["arm64", "x64"], "windows": ["x64"]}
+METADATA = os.path.join(ROOT, "apps/mobile/android/gradle/verification-metadata.xml")
 MODES = ["debug", "profile", "release"]
 MODULES = [part + "_" + mode for part in ("arm64_v8a", "armeabi_v7a", "flutter_embedding", "x86_64") for mode in MODES]
 
@@ -33,13 +41,43 @@ def get(url):
         return r.read()
 
 
+def built(archive):
+    """The sums the provenance of an archive names."""
+    out = set()
+    for line in get("%s/%s.intoto.jsonl" % (RELEASES, archive)).decode().splitlines():
+        if line.strip():
+            envelope = json.loads(line)
+            statement = json.loads(base64.b64decode(envelope.get("dsseEnvelope", envelope)["payload"]))
+            out |= {s["digest"]["sha256"] for s in statement["subject"]}
+    return out
+
+
+def pinned():
+    """What the two files hold now: {what: sum}."""
+    out = {}
+    try:
+        with open(os.path.join(HERE, "sums.json"), encoding="utf-8") as f:
+            sums = json.load(f)
+        out.update({"version": sums["version"], "engine": sums["engine"]})
+        out.update({"SDK " + system: a["sha256"] for system, a in sums["archives"].items()})
+        with open(METADATA, encoding="utf-8") as f:
+            for name, sum in re.findall(r'<artifact name="([^"]+)">\s*<sha256 value="([^"]*)"', f.read()):
+                out["Android " + re.sub("-1[.]0[.]0-[0-9a-f]+", "", name)] = sum
+    except FileNotFoundError:
+        pass
+    return out
+
+
 def main():
     version = sys.argv[1]
+    before = pinned()
     sums = {"version": version, "engine": "", "archives": {}}
     for system, archs in SYSTEMS.items():
         releases = json.loads(get("%s/releases_%s.json" % (RELEASES, system)))["releases"]
         for arch in archs:
             one, = [r for r in releases if r["version"] == version and r["channel"] == "stable" and r["dart_sdk_arch"] == arch]
+            if built(one["archive"]) != {one["sha256"]}:
+                sys.exit("%s: the release list and the provenance name different sums" % one["archive"])
             sums["archives"]["%s-%s" % (system, arch)] = {"archive": one["archive"], "sha256": one["sha256"]}
             revision = one["hash"]
     sums["engine"] = get("https://raw.githubusercontent.com/flutter/flutter/%s/bin/internal/engine.version" % revision).decode().strip()
@@ -69,8 +107,21 @@ def main():
                       "         </artifact>"]
         lines.append("      </component>")
     lines += ["   </components>", "</verification-metadata>"]
-    with open(os.path.join(ROOT, "apps/mobile/android/gradle/verification-metadata.xml"), "w", encoding="utf-8") as f:
+    with open(METADATA, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+
+    after = pinned()
+    changed = [what for what in sorted(before.keys() | after.keys()) if before.get(what) != after.get(what)]
+    for what in changed:
+        print("%s\n  was %s\n  is  %s" % (what, before.get(what, "not there"), after.get(what, "not there")))
+    if not changed:
+        print("Nothing changed: these are the sums of Flutter %s" % version)
+        return
+    if before.get("version") == version:
+        print("\nThe version is the same and its sums are not: a published release does not change. Don't take them "
+              "before you know why.")
+    print("\nRun this in another network too and compare the lines. The SDK's sums also stand in the files behind "
+          "\"Provenance\" on %s. Flutter publishes none for Android's engine." % ARCHIVE_PAGE)
 
 
 if __name__ == "__main__":

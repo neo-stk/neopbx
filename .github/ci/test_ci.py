@@ -305,6 +305,7 @@ class FlutterSums(unittest.TestCase):
             with self.subTest(system=system):
                 self.assertIn("_%s-stable." % pins["version"], archive["archive"])
                 self.assertRegex(archive["sha256"], "^[0-9a-f]{64}$")
+                self.assertRegex(archive["archive"], "^stable/%s/flutter_[A-Za-z0-9._-]+$" % system.split("-")[0])
         self.assertEqual(len({a["sha256"] for a in pins["archives"].values()}), len(pins["archives"]))
 
     def test_android_s_engine_is_the_sdk_s_and_compared(self):
@@ -338,6 +339,9 @@ class FlutterSums(unittest.TestCase):
         compared = next(i for i, step in enumerate(steps) if 'sdk.sh" get' in step)
         installs = [i for i, step in enumerate(steps) if "uses: subosito/flutter-action" in step and "dry-run: 'true'" not in step]
         self.assertTrue(installs and compared < min(installs), "Flutter's SDK is compared before it is set up")
+        last = steps[-1]
+        self.assertTrue(len(steps) - 1 > max(installs) and '"$(command -v flutter)" -ef "$NEOPBX_FLUTTER_CACHE_PATH/flutter/bin/flutter"' in last,
+                        "the flutter on the path is looked at last")
         caches = [step for step in steps if "NEOPBX_FLUTTER_CACHE_PATH }}" in step]
         self.assertEqual(len(caches), 2)
         for step in caches:
@@ -356,17 +360,18 @@ class FlutterSums(unittest.TestCase):
                 with open(os.path.join(sdk, name), "w", encoding="utf-8") as f:
                     f.write(content)
                 os.chmod(os.path.join(sdk, name), 0o755)
-            archive = os.path.join(d, "stable", "f_1.2.3-stable.tar.xz")
-            os.mkdir(os.path.dirname(archive))
+            archive = os.path.join(d, "stable", "linux", "flutter_linux_1.2.3-stable.tar.xz")
+            os.makedirs(os.path.dirname(archive))
             with tarfile.open(archive, "w:xz") as t:
                 t.add(os.path.join(d, "sdk", "flutter"), "flutter")
             with open(archive, "rb") as f:
                 good = f.read()
 
-            def run(version="1.2.3", engine="abc", content=good):
+            def run(version="1.2.3", engine="abc", content=good, sha256=hashlib.sha256(good).hexdigest(),
+                    named="stable/linux/flutter_linux_1.2.3-stable.tar.xz"):
                 with open(os.path.join(d, "sums.json"), "w", encoding="utf-8") as f:
                     json.dump({"version": "1.2.3", "engine": engine, "archives": {"linux-x64": {
-                        "archive": "stable/f_1.2.3-stable.tar.xz", "sha256": hashlib.sha256(good).hexdigest()}}}, f)
+                        "archive": named, "sha256": sha256}}}, f)
                 with open(archive, "wb") as f:
                     f.write(content)
                 to = tempfile.mkdtemp(dir=d)
@@ -381,6 +386,39 @@ class FlutterSums(unittest.TestCase):
             self.assertIn("Nothing of it was unpacked", said)
             self.assertNotEqual(run(version="1.2.4")[0], 0, "a version without sums")
             self.assertNotEqual(run(engine="abd")[0], 0, "another engine than Android's sums are for")
+            for sha256 in ("", "null", "7a62", "Z" * 64):
+                with self.subTest(sha256=sha256):
+                    code, there, said = run(sha256=sha256)
+                    self.assertEqual((code != 0, there), (True, []))
+                    self.assertIn("has no SHA-256", said)
+            for named in ("stable/linux/../../flutter_linux_1.2.3-stable.tar.xz", "../stable/linux/flutter_linux_1.2.3-stable.tar.xz",
+                          "stable/macos/flutter_macos_1.2.3-stable.zip", "stable/linux/flutter_linux/../x.tar.xz", ""):
+                with self.subTest(named=named):
+                    code, there, said = run(named=named)
+                    self.assertEqual((code != 0, there), (True, []))
+                    self.assertIn("names no archive", said)
+
+    def test_a_release_takes_flutter_from_no_cache(self):
+        # What a cache holds is what a run on main left there after its builds
+        for name in ("desktop-release.yml", "desktop-release-build.yml"):
+            with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as f:
+                steps = [step for step in re.split(r"^      - ", f.read(), flags=re.M) if "./.github/actions/flutter\n" in step]
+            self.assertEqual(len(steps), 1, name)
+            self.assertNotRegex(steps[0], r"(?m)^\s*(pub-)?cache:", name)
+
+    def test_gradle_itself_is_compared(self):
+        files = subprocess.run(["git", "ls-files", "*gradle-wrapper.properties"], cwd=ROOT, capture_output=True, text=True, check=True)
+        sums = {}
+        for name in files.stdout.split():
+            with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+                text = f.read()
+            with self.subTest(file=name):
+                self.assertRegex(text, r"(?m)^distributionSha256Sum=[0-9a-f]{64}$")
+                url = re.search(r"(?m)^distributionUrl=(.+)$", text).group(1)
+                sums.setdefault(url, set()).add(re.search(r"(?m)^distributionSha256Sum=(.+)$", text).group(1))
+        self.assertTrue(sums)
+        for url, those in sums.items():
+            self.assertEqual(len(those), 1, url)
 
 
 class AppScripts(unittest.TestCase):

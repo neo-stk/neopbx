@@ -14,6 +14,9 @@
 #     with:
 #       flutter-version-file: apps/mobile/pubspec.yaml
 #       cache: true
+#
+# A release takes neither cache: they hold what a run on main left there after
+# its builds, not only what was compared.
 name: Flutter
 description: subosito/flutter-action with unzip on runners that lack it
 inputs:
@@ -129,3 +132,8 @@ runs:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
+
+    # A later version of that action could fetch one of its own
+    - name: Flutter on the path is the compared one
+      shell: bash
+      run: '[ "$(command -v flutter)" -ef "$NEOPBX_FLUTTER_CACHE_PATH/flutter/bin/flutter" ] || { echo "::error::flutter is $(command -v flutter), not the compared SDK"; exit 1; }'

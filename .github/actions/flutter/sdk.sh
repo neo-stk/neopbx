@@ -22,6 +22,7 @@ pin() { jq -er "$1" "$pins" | tr -d '\r'; }
 [ "$(pin .version)" = "$version" ] ||
   fail "$pins has the sums of $(pin .version), not of $version. update_sums.py beside it writes them."
 sum="$(pin ".archives[\"$system\"].sha256")" || fail "$pins has no archive for $system"
+[[ "$sum" =~ ^[0-9a-f]{64}$ ]] || fail "$pins has no SHA-256 for $system"
 if [ "$what" = sum ]; then
   printf '%s\n' "$sum"
   exit 0
@@ -30,6 +31,8 @@ fi
 folder="${4:?the folder}"
 if [ ! -x "$folder/flutter/bin/flutter" ]; then
   archive="$(pin ".archives[\"$system\"].archive")"
+  # One file in the folder of stable releases, nothing that leads out of it
+  [[ "$archive" =~ ^stable/${system%-*}/flutter_[A-Za-z0-9._-]+$ ]] || fail "$pins names no archive of Flutter's for $system: $archive"
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
   file="$work/${archive##*/}"
