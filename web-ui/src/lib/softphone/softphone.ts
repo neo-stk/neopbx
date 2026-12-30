@@ -15,7 +15,8 @@
 
 import { emergencyNumber, type EmergencyList } from './emergency.ts';
 import { dialTarget, type CreateUA, type SessionEnd, type SipSession, type SipUA } from './sip.ts';
-import { microphoneProblem, microphoneState, type AudioOutput, type Media } from './media.ts';
+import { findDevice, NO_CHOICE, type ChosenDevices } from './devices.ts';
+import { microphoneProblem, microphoneState, type AudioOutput, type Media, type Tone } from './media.ts';
 import type { OwnerState, TabOwner } from './owner.ts';
 import { QualityTracker, sampleOf, transportOf } from './quality.ts';
 import { connectionInfo } from './diagnostics.ts';
@@ -201,7 +202,7 @@ interface Call {
 	/** The far side's pictures while they come. */
 	farVideo: MediaStream | null;
 	output: AudioOutput;
-	tone: { stop(): void } | null;
+	tone: Tone | null;
 	quality: CallSnapshot['quality'];
 	/** The call moves to another device of the person (markMoving). */
 	moving: boolean;
@@ -280,6 +281,31 @@ const HANDED_OVER_MS = 5_000;
 /** How long an emergency call waits for the microphone before it goes out silent (P84a) */
 export const MIC_WAIT_MS = 1_000;
 
+/** How long a chosen microphone may take to open before another one is tried: less than an emergency call waits. */
+const DEVICE_WAIT_MS = 700;
+
+/** A stream that opens in time; one that opens later is closed. */
+function inTime(opening: Promise<MediaStream>, ms: number): Promise<MediaStream> {
+	return new Promise((resolve, reject) => {
+		let late = false;
+		const timer = setTimeout(() => {
+			late = true;
+			reject(new DOMException('the microphone did not open', 'AbortError'));
+		}, ms);
+		opening.then(
+			(s) => {
+				clearTimeout(timer);
+				if (late) for (const t of s.getTracks()) t.stop();
+				else resolve(s);
+			},
+			(err: unknown) => {
+				clearTimeout(timer);
+				reject(err as Error);
+			}
+		);
+	});
+}
+
 /** How long the quiet sign for a call that rings beside an emergency call lasts. */
 const WAITING_TONE_MS = 600;
 
@@ -309,9 +335,14 @@ export class Softphone {
 	private micStream: MediaStream | null = null;
 	private emergencyList: EmergencyList | null = null;
 	private muted = false;
+	/** What the person chose, and the ids in use: the default's '' while a chosen device is away */
+	private chosen: ChosenDevices = NO_CHOICE;
 	private micId = '';
 	private speakerId = '';
 	private ringerId = '';
+	private deviceGone = '';
+	private ringVolume = 1;
+	private defaults: string | null = null;
 	private ringMuted = false;
 	/** The browser's noise suppression on the microphone (#671). */
 	private noise = true;
@@ -393,6 +424,8 @@ export class Softphone {
 			microphone_id: this.micId,
 			speaker_id: this.speakerId,
 			ringer_id: this.ringerId,
+			device_gone: this.liveCalls().length > 0 ? this.deviceGone : '',
+			ring_volume: this.ringVolume,
 			noise_suppression: this.noise,
 			can_choose_speaker: this.deps.media.canChooseSpeaker(),
 			notice: this.notice,
@@ -984,23 +1017,17 @@ export class Softphone {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			let stream: MediaStream;
-			try {
-				stream = await this.deps.media.microphone(this.micId, this.noise, again);
-			} catch (err) {
-				if (!fallback || !this.micId || microphoneProblem(err) !== 'missing') throw err;
-				// The chosen microphone is gone (e.g. an unplugged USB headset): fall back to the default
-				stream = await this.deps.media.microphone('', this.noise, again);
-				this.micId = '';
-			}
+			const stream = fallback ? await this.anyMicrophone(again) : await this.oneMicrophone(this.micId, again);
 			this.micStream = stream;
 			this.microphone = 'granted';
 			for (const t of stream.getAudioTracks()) {
 				t.enabled = !this.muted;
 				t.addEventListener?.('ended', () => {
 					if (this.micStream !== stream || this.liveCalls().length === 0) return;
-					if (this.micId) this.micId = '';
-					void this.reopenMicrophone(true).catch(() => undefined);
+					this.micId = '';
+					void this.reopenMicrophone(true)
+						.catch(() => undefined)
+						.then(() => this.loadDevices());
 				});
 			}
 			this.emit();
@@ -1035,20 +1062,118 @@ export class Softphone {
 			const d = await this.deps.media.devices();
 			this.microphones = d.microphones;
 			this.speakers = d.speakers;
+			const changed = this.defaults !== null && d.defaults !== undefined && this.defaults !== d.defaults;
+			this.defaults = d.defaults ?? null;
+			this.followDevices(changed);
 			this.emit();
 		} catch {
 			// No device list: the defaults stay usable
 		}
 	}
 
+	/**
+	 * Brings what is in use in line with the devices there are: a chosen one
+	 * that went away is replaced by the default and comes back by itself, and
+	 * the default is opened again when the system has another one.
+	 */
+	private followDevices(defaultChanged = false) {
+		// Without permission a browser lists no device or no name: nothing is known then
+		const listed = (list: AudioDevice[]) => list.some((d) => d.label !== '');
+		const mic = findDevice(this.microphones, this.chosen.microphone);
+		const speaker = findDevice(this.speakers, this.chosen.speaker);
+		if (listed(this.microphones)) {
+			const id = mic?.id ?? '';
+			const other = id !== this.micId || (id === '' && defaultChanged);
+			this.micId = id;
+			if (other) void this.reopenMicrophone(true).catch(() => undefined);
+		}
+		if (listed(this.speakers)) {
+			const id = speaker?.id ?? '';
+			if (id !== this.speakerId) this.useSpeaker(id);
+			const ring = findDevice(this.speakers, this.chosen.ringer)?.id ?? '';
+			if (ring !== this.ringerId) this.useRinger(ring);
+		}
+		const gone =
+			(listed(this.microphones) && !mic && this.chosen.microphone) ||
+			(listed(this.speakers) && !speaker && this.chosen.speaker);
+		this.deviceGone = gone ? gone.label : '';
+	}
+
+	private useSpeaker(id: string) {
+		this.speakerId = id;
+		for (const c of this.calls.values()) {
+			void c.output.setSink(id).catch(() => undefined);
+			if (c.state !== 'ringing_in') c.tone?.setSink?.(id);
+		}
+	}
+
+	private useRinger(id: string) {
+		this.ringerId = id;
+		for (const c of this.calls.values()) if (c.state === 'ringing_in') c.tone?.setSink?.(id);
+	}
+
+	/** The person's choice of an earlier visit. */
+	setChosenDevices(chosen: ChosenDevices): void {
+		this.chosen = chosen;
+		this.micId = chosen.microphone?.id ?? '';
+		this.speakerId = chosen.speaker?.id ?? '';
+		this.ringerId = chosen.ringer?.id ?? '';
+		this.emit();
+	}
+
+	/** What the person chose, to keep over a reload. */
+	get chosenDevices(): ChosenDevices {
+		return this.chosen;
+	}
+
+	private choose(use: keyof ChosenDevices, id: string) {
+		const list = use === 'microphone' ? this.microphones : this.speakers;
+		const label = list.find((d) => d.id === id)?.label ?? '';
+		this.chosen = { ...this.chosen, [use]: id ? { id, label } : null };
+	}
+
+	/** Opens one microphone, '' for the default. */
+	private oneMicrophone(id: string, again: boolean): Promise<MediaStream> {
+		return this.deps.media.microphone(id, this.noise, again);
+	}
+
+	/**
+	 * Opens the microphone in use, and whatever works when it does not: the
+	 * default, then each other one there is. A device that neither opens nor
+	 * fails is given up after a moment, so no call waits for it. What the
+	 * browser or the person refuses is refused for every one.
+	 */
+	private async anyMicrophone(again: boolean): Promise<MediaStream> {
+		const ids = [...new Set([this.micId, '', ...this.microphones.map((d) => d.id)])];
+		let first: unknown;
+		for (const [i, id] of ids.entries()) {
+			try {
+				const opening = this.oneMicrophone(id, again);
+				// The default may ask the person first: that takes the time it takes
+				const stream = await (id === '' ? opening : inTime(opening, DEVICE_WAIT_MS));
+				if (i > 0) this.micId = id;
+				return stream;
+			} catch (err) {
+				first ??= err;
+				if (microphoneState(err) === 'denied') throw err;
+			}
+		}
+		throw first;
+	}
+
 	/** Takes another microphone, also during calls. */
 	async selectMicrophone(id: string): Promise<void> {
 		const prev = this.micId;
+		const chosen = this.chosen;
+		this.choose('microphone', id);
 		this.micId = id;
 		this.emit();
 		try {
 			await this.reopenMicrophone(false);
+			this.followDevices();
+			this.emit();
 		} catch (err) {
+			this.chosen = chosen;
 			this.micId = prev;
 			this.emit();
 			throw err;
@@ -1135,14 +1260,22 @@ export class Softphone {
 
 	/** Plays calls on another speaker, also during calls. */
 	async selectSpeaker(id: string): Promise<void> {
-		this.speakerId = id;
+		this.choose('speaker', id);
+		this.useSpeaker(id);
+		this.followDevices();
 		this.emit();
-		await Promise.all([...this.calls.values()].map((c) => c.output.setSink(id).catch(() => undefined)));
 	}
 
 	/** Rings on another speaker from the next ring on. */
 	selectRinger(id: string): void {
-		this.ringerId = id;
+		this.choose('ringer', id);
+		this.useRinger(id);
+		this.emit();
+	}
+
+	/** Rings this loud from the next ring on, 0 to 1. */
+	setRingVolume(volume: number): void {
+		this.ringVolume = Math.min(1, Math.max(0, volume));
 		this.emit();
 	}
 
@@ -1497,7 +1630,7 @@ export class Softphone {
 		if (c.waits) this.stopTone(c);
 		c.waits = false;
 		if (this.ringMuted || c.answers) this.stopTone(c);
-		else c.tone ??= this.deps.media.tone('ring', this.ringerId);
+		else c.tone ??= this.deps.media.tone('ring', this.ringerId, this.ringVolume);
 	}
 
 	/**

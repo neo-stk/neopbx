@@ -16,6 +16,7 @@
 	import { signOut } from '#lib/shell/sign-out.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
+	import AudioDevices from './AudioDevices.svelte';
 	import Btn from './Btn.svelte';
 	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
@@ -109,15 +110,6 @@
 						: ''
 	);
 
-	function deviceName(
-		list: { id: string; label: string }[],
-		i: number,
-		d: { label: string },
-		unnamed: string
-	) {
-		return d.label || t(unnamed, { n: formatNumber(i + 1) });
-	}
-
 	async function chooseStatus(s: (typeof STATUSES)[number]) {
 		const ext = caller.profile?.extension;
 		if (!ext) return;
@@ -157,7 +149,9 @@
 			? moveFoot
 			: kind === 'reply'
 				? replyFoot
-				: done}
+				: kind === 'audio'
+					? undefined
+					: done}
 >
 	{#if kind === 'more'}
 		<!-- What the bar of a phone has no room for -->
@@ -266,36 +260,14 @@
 			/>
 		{/if}
 	{:else if kind === 'audio' && snap && phone}
-		{#if snap.can_choose_speaker}
-			<Rows label={t('webcaller.settings.speaker')} role="radiogroup">
-				<Option
-					title={t('webcaller.settings.default_device')}
-					checked={snap.speaker_id === ''}
-					onpick={() => void phone.phone.selectSpeaker('')}
-				/>
-				{#each snap.speakers as d, i (d.id)}
-					<Option
-						title={deviceName(snap.speakers, i, d, 'webcaller.settings.speaker_n')}
-						checked={snap.speaker_id === d.id}
-						onpick={() => void phone.phone.selectSpeaker(d.id)}
-					/>
-				{/each}
-			</Rows>
-		{/if}
-		<Rows label={t('webcaller.settings.microphone')} role="radiogroup">
-			<Option
-				title={t('webcaller.settings.default_device')}
-				checked={snap.microphone_id === ''}
-				onpick={() => void phone.phone.selectMicrophone('').catch((err) => ui.say(ui.errorText(err)))}
-			/>
-			{#each snap.microphones as d, i (d.id)}
-				<Option
-					title={deviceName(snap.microphones, i, d, 'webcaller.settings.microphone_n')}
-					checked={snap.microphone_id === d.id}
-					onpick={() => void phone.phone.selectMicrophone(d.id).catch((err) => ui.say(ui.errorText(err)))}
-				/>
-			{/each}
-		</Rows>
+		<AudioDevices
+			microphones={snap.microphones}
+			speakers={snap.can_choose_speaker ? snap.speakers : null}
+			microphone={snap.microphone_id}
+			speaker={snap.speaker_id}
+			onmicrophone={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
+			onspeaker={(id) => void phone.phone.selectSpeaker(id)}
+		/>
 		<LineRow
 			label={t('caller.call.noise')}
 			glyph="noise"

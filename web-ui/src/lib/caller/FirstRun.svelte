@@ -11,6 +11,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
 	import DeviceSelect from './DeviceSelect.svelte';
+	import IconBtn from './IconBtn.svelte';
 	import LevelMeter from './LevelMeter.svelte';
 	import { ui } from './ui.svelte.ts';
 
@@ -31,6 +32,15 @@
 	<h1 class="title" id="np-setup-title" tabindex="-1">{t('caller.setup.title')}</h1>
 	<p class="quiet">{t('caller.setup.text')}</p>
 	{#if snap && phone}
+		<DeviceSelect
+			label={t('webcaller.settings.microphone')}
+			devices={snap.microphones}
+			value={snap.microphone_id}
+			unnamed="webcaller.settings.microphone_n"
+			onchange={(id) => void phone.phone.selectMicrophone(id)}
+		>
+			<LevelMeter deviceId={snap.microphone_id} />
+		</DeviceSelect>
 		{#if snap.can_choose_speaker}
 			<DeviceSelect
 				label={t('webcaller.settings.speaker')}
@@ -38,20 +48,11 @@
 				value={snap.speaker_id}
 				unnamed="webcaller.settings.speaker_n"
 				onchange={(id) => void phone.phone.selectSpeaker(id)}
-			/>
+			>
+				<IconBtn label={t('webcaller.settings.test_speaker')} glyph="play" onclick={testSound} />
+			</DeviceSelect>
 		{/if}
-		<DeviceSelect
-			label={t('webcaller.settings.microphone')}
-			devices={snap.microphones}
-			value={snap.microphone_id}
-			unnamed="webcaller.settings.microphone_n"
-			onchange={(id) => void phone.phone.selectMicrophone(id)}
-		/>
-		<LevelMeter deviceId={snap.microphone_id} />
 	{/if}
-	<div class="actions">
-		<Btn variant="text" glyph="audio" onclick={testSound}>{t('caller.setup.test_sound')}</Btn>
-	</div>
 	<div class="foot">
 		<Btn variant="primary" onclick={() => ui.finishFirstRun()}>{t('caller.setup.start')}</Btn>
 	</div>

@@ -991,8 +991,8 @@ test.describe('on a desktop', () => {
 		await large.getByRole('button', { name: 'Audio' }).click();
 		const audio = dialog(page, 'Audio');
 		await expect(audio).toHaveClass(/popover/);
-		await audio.getByRole('radio', { name: 'Headset microphone' }).click();
-		await expect(audio.getByRole('radio', { name: 'Headset microphone' })).toHaveAttribute(
+		await audio.getByRole('radio', { name: 'Jabra Evolve2 65' }).click();
+		await expect(audio.getByRole('radio', { name: 'Jabra Evolve2 65' })).toHaveAttribute(
 			'aria-checked',
 			'true'
 		);

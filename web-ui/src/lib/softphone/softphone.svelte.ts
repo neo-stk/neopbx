@@ -29,6 +29,8 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 	microphone_id: '',
 	speaker_id: '',
 	ringer_id: '',
+	device_gone: '',
+	ring_volume: 1,
 	noise_suppression: true,
 	can_choose_speaker: false,
 	notice: null,

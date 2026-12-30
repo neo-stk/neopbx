@@ -12526,6 +12526,7 @@
       "ringing_in": "Innkommende samtale",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} er ikke lenger tilkoblet. Samtalen fortsetter på systemets standardenhet.",
     "end": {
       "answered_elsewhere": "Besvart på en annen enhet.",
       "busy": "Linjen var opptatt.",
@@ -14266,13 +14267,13 @@
       "installed": "Telefonen kjører som installert app.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Denne nettleseren spiller samtaler i systemets høyttaler. Velg en annen i systemets lydinnstillinger.",
       "notifications": "Varsler",
       "notifications_unsupported": "Denne nettleseren kan ikke vise varsler.",
       "notify_hidden_tab": "Vis et varsel om innkommende samtaler mens denne fanen er i bakgrunnen",
       "permission_denied_hint": "Tillat varsler for dette nettstedet i nettleserens nettstedsinnstillinger.",
       "play_tone": "Spill av ringetonen",
       "ring_tone": "Ringetone",
+      "ring_volume": "Ringevolum",
       "ringer": "Ringeenhet",
       "save_failed": "Innstillingen kunne ikke lagres.",
       "saved": "Lagret.",

@@ -12526,6 +12526,7 @@
       "ringing_in": "Incoming call",
       "ringing_out": "Ringing"
     },
+    "device_gone": "{device} is gone. The call goes on with the system's default.",
     "end": {
       "answered_elsewhere": "Answered on another device.",
       "busy": "The line was busy.",
@@ -14266,13 +14267,13 @@
       "installed": "The phone runs as an installed app.",
       "microphone": "Microphone",
       "microphone_n": "Microphone {n}",
-      "no_speaker_choice": "This browser plays calls on the system's speaker. Choose another one in the system's sound settings.",
       "notifications": "Notifications",
       "notifications_unsupported": "This browser cannot show notifications.",
       "notify_hidden_tab": "Show a notification for incoming calls while this tab is in the background",
       "permission_denied_hint": "Allow notifications for this site in the browser's site settings.",
       "play_tone": "Play the ring tone",
       "ring_tone": "Ring tone",
+      "ring_volume": "Ringing volume",
       "ringer": "Ringing device",
       "save_failed": "The setting could not be saved.",
       "saved": "Saved.",

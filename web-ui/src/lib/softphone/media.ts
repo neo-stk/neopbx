@@ -5,6 +5,7 @@
  * the real one; the unit tests use a fake.
  */
 
+import { forCalls } from './devices.ts';
 import type { AudioDevice, MicrophoneProblem, MicrophoneState } from './types.ts';
 
 export interface AudioOutput {
@@ -19,6 +20,12 @@ export interface AudioOutput {
 
 export type ToneKind = 'ring' | 'ringback' | 'waiting' | 'test';
 
+export interface Tone {
+	stop(): void;
+	/** Moves it to another speaker, '' for the default */
+	setSink?(deviceId: string): void;
+}
+
 export interface Media {
 	/** What the browser says about the microphone before anyone asks. */
 	permission(): Promise<MicrophoneState>;
@@ -31,14 +38,15 @@ export interface Media {
 	 * it is asked for exactly (#2580).
 	 */
 	microphone(deviceId: string, noiseSuppression?: boolean, again?: boolean): Promise<MediaStream>;
-	devices(): Promise<{ microphones: AudioDevice[]; speakers: AudioDevice[] }>;
+	/** The devices for calls; `defaults` changes when the system's default does, where the browser says it. */
+	devices(): Promise<{ microphones: AudioDevice[]; speakers: AudioDevice[]; defaults?: string }>;
 	/** Calls fn when devices come or go. Returns the unsubscribe. */
 	onDeviceChange(fn: () => void): () => void;
 	/** Whether audio elements take setSinkId here. */
 	canChooseSpeaker(): boolean;
 	output(): AudioOutput;
-	/** Plays a tone on a speaker until stop() is called. */
-	tone(kind: ToneKind, deviceId: string): { stop(): void };
+	/** Plays a tone on a speaker until stop() is called, a ring as loud as volume says (0 to 1). */
+	tone(kind: ToneKind, deviceId: string, volume?: number): Tone;
 	/**
 	 * A stream with one silent audio track that sends packets, which an
 	 * emergency call sends while the microphone is off (P84, P84a): the
@@ -221,7 +229,15 @@ export function browserMedia(): Media {
 		},
 		async devices() {
 			const all = await navigator.mediaDevices.enumerateDevices();
-			return { microphones: audioDevices(all, 'audioinput'), speakers: audioDevices(all, 'audiooutput') };
+			return {
+				microphones: forCalls(audioDevices(all, 'audioinput')),
+				speakers: forCalls(audioDevices(all, 'audiooutput')),
+				// Chromium names the device behind its entry for the default
+				defaults: all
+					.filter((d) => d.deviceId === 'default')
+					.map((d) => `${d.kind} ${d.groupId} ${d.label}`)
+					.join('\n')
+			};
 		},
 		onDeviceChange(fn) {
 			navigator.mediaDevices?.addEventListener('devicechange', fn);
@@ -250,7 +266,7 @@ export function browserMedia(): Media {
 				}
 			};
 		},
-		tone(kind, deviceId) {
+		tone(kind, deviceId, volume = 1) {
 			const ctx = audioContext();
 			void ctx.resume().catch(() => undefined);
 			const spec = TONES[kind];
@@ -269,7 +285,9 @@ export function browserMedia(): Media {
 			el.srcObject = dest.stream;
 			if (deviceId && el.setSinkId) void el.setSinkId(deviceId).catch(() => undefined);
 			void el.play().catch(() => undefined);
-			const level = (kind === 'waiting' ? 0.05 : 0.2) / spec.hz.length;
+			// Loudness is heard as a power of the signal, so half the way sounds half as loud
+			const loud = kind === 'ring' ? volume ** 2 : 1;
+			const level = ((kind === 'waiting' ? 0.05 : 0.2) * loud) / spec.hz.length;
 			let step = 0;
 			let timer: ReturnType<typeof setTimeout> | null = null;
 			const next = () => {
@@ -287,6 +305,9 @@ export function browserMedia(): Media {
 					gain.disconnect();
 					el.pause();
 					el.srcObject = null;
+				},
+				setSink(id) {
+					void el.setSinkId?.(id).catch(() => undefined);
 				}
 			};
 		}

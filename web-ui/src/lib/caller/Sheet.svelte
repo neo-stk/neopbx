@@ -65,7 +65,7 @@
 		(pick ?? el).focus({ preventScroll: true });
 	}
 
-	/** The popover's place: under or over its control */
+	/** The popover's place: under or over its control, beside it when it is higher than both leave room for */
 	function measure(el: HTMLElement, a: HTMLElement | null) {
 		const margin = 12;
 		const vw = window.innerWidth;
@@ -79,6 +79,12 @@
 		const below = vh - box.bottom - margin - 8;
 		const above = box.top - margin - 8;
 		const h = el.scrollHeight;
+		const beside = box.right + 8;
+		if (h > Math.max(below, above) && beside + w + margin <= vw) {
+			const top = Math.max(margin, Math.min(box.top + box.height / 2 - h / 2, vh - margin - h));
+			place = { left: beside, top, maxHeight: vh - 2 * margin, side: 'beside' };
+			return;
+		}
 		const goBelow = below >= h || below >= above;
 		const room = goBelow ? below : above;
 		const height = Math.min(h, room);

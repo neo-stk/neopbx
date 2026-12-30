@@ -12526,6 +12526,7 @@
       "ringing_in": "來電",
       "ringing_out": "正在響鈴"
     },
+    "device_gone": "{device} 已中斷連線。通話會在系統預設裝置上繼續。",
     "end": {
       "answered_elsewhere": "已在其他裝置上接聽。",
       "busy": "線路忙碌。",
@@ -14266,13 +14267,13 @@
       "installed": "電話正以已安裝的應用程式執行。",
       "microphone": "麥克風",
       "microphone_n": "麥克風 {n}",
-      "no_speaker_choice": "此瀏覽器透過系統喇叭播放通話。請在系統音效設定中選擇其他喇叭。",
       "notifications": "通知",
       "notifications_unsupported": "此瀏覽器無法顯示通知。",
       "notify_hidden_tab": "此分頁在背景時顯示來電通知",
       "permission_denied_hint": "請在瀏覽器的網站設定中允許此網站的通知。",
       "play_tone": "播放鈴聲",
       "ring_tone": "鈴聲",
+      "ring_volume": "響鈴音量",
       "ringer": "響鈴裝置",
       "save_failed": "無法儲存設定。",
       "saved": "已儲存。",

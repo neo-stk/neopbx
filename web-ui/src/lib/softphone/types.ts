@@ -290,10 +290,14 @@ export interface Snapshot {
 	current: string | null;
 	microphones: AudioDevice[];
 	speakers: AudioDevice[];
-	/** The chosen devices, '' for the browser's default. */
+	/** The devices in use, '' for the system's default: the chosen ones, while they are there. */
 	microphone_id: string;
 	speaker_id: string;
 	ringer_id: string;
+	/** The name of a chosen device that went away during a call, which goes on with the default; '' once it is back. */
+	device_gone: string;
+	/** How loud it rings, 0 to 1. */
+	ring_volume: number;
 	/** The browser's noise suppression on the microphone; on unless the person turned it off (#671). */
 	noise_suppression: boolean;
 	/** The browser can choose the speaker (setSinkId). */

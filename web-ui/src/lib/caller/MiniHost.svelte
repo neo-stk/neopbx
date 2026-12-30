@@ -6,8 +6,10 @@
   the pop-out phone, which shows its dial pad then (#402).
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
+	import AudioDevices from './AudioDevices.svelte';
 	import EmergencyQuestion from './EmergencyQuestion.svelte';
 	import { keyAction } from './keyboard.ts';
 	import { microphoneView } from './microphone.ts';
@@ -19,6 +21,21 @@
 	import { callView, conferenceName, faxCallView, parkedView, ringingView, withFarParty } from './views.ts';
 
 	let { win }: { win: Window } = $props();
+
+	let choosing = $state(false);
+
+	/** How much higher the window is while the list of devices is open */
+	const LIST_HEIGHT = 260;
+
+	function choose(open: boolean) {
+		if (open === choosing) return;
+		choosing = open;
+		try {
+			if (!mini.dialer) win.resizeBy(0, open ? LIST_HEIGHT : -LIST_HEIGHT);
+		} catch {
+			// A window that keeps its size scrolls the list
+		}
+	}
 
 	const phone = $derived(caller.phone);
 	const snap = $derived(phone?.snapshot ?? null);
@@ -46,6 +63,12 @@
 
 	// A fax call has Hang up only, as on the call screen
 	const faxView = $derived(faxCallView(current ? caller.ownCallOf(current) : null, () => ''));
+
+	// The list belongs to the call it was opened in
+	$effect(() => {
+		void current?.id;
+		untrack(() => choose(false));
+	});
 
 	// The window goes once nothing is up or ringing any more; the pop-out phone stays
 	$effect(() => {
@@ -114,12 +137,27 @@
 				hold: () => current && ui.toggleHold(current),
 				hangup: () => current && ui.hangup(current),
 				answer: () => ringing[0] && void ui.answer(ringing[0]),
-				decline: () => ringing[0] && ui.decline(ringing[0])
+				decline: () => ringing[0] && ui.decline(ringing[0]),
+				audio: () => choose(!choosing)
 			}}
+			devices={choosing && current ? devices : null}
 		/>
 		{#if ui.question}{#key ui.question}<EmergencyQuestion small />{/key}{/if}
 	</div>
 {/if}
+
+{#snippet devices()}
+	{#if snap && phone}
+		<AudioDevices
+			microphones={snap.microphones}
+			speakers={snap.can_choose_speaker ? snap.speakers : null}
+			microphone={snap.microphone_id}
+			speaker={snap.speaker_id}
+			onmicrophone={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
+			onspeaker={(id) => void phone.phone.selectSpeaker(id)}
+		/>
+	{/if}
+{/snippet}
 
 <style>
 	.call {

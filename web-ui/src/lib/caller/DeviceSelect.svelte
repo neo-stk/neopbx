@@ -4,6 +4,7 @@
   is the system's default.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Glyph from './Glyph.svelte';
@@ -18,9 +19,11 @@
 		/** Plain choices instead of devices */
 		options?: readonly { value: string; label: string }[];
 		onchange: (value: string) => void;
+		/** Stands before the choice: a button that tries it */
+		children?: Snippet;
 	}
 
-	let { label, value, devices, unnamed = '', options, onchange }: Props = $props();
+	let { label, value, devices, unnamed = '', options, onchange, children }: Props = $props();
 	const uid = `np-select-${Math.random().toString(36).slice(2, 8)}`;
 
 	const choices = $derived(
@@ -36,6 +39,7 @@
 
 <div class="np-setting">
 	<label for={uid}>{label}</label>
+	{@render children?.()}
 	<span class="select">
 		<select id={uid} {value} onchange={(e) => onchange((e.currentTarget as HTMLSelectElement).value)}>
 			{#each choices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
@@ -48,11 +52,15 @@
 	.np-setting {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--np-space-4);
+		position: relative;
+		gap: var(--np-space-1);
 		min-height: 60px;
 		border-bottom: 1px solid var(--np-line);
 		font-size: 15px;
+	}
+	label {
+		flex: 1;
+		min-width: 0;
 	}
 	.select {
 		position: relative;

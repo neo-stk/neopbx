@@ -8,6 +8,7 @@
   on top (mini.ts), and in the kit.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { formatClock, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Glyph from './Glyph.svelte';
@@ -29,10 +30,22 @@
 			hangup: () => void;
 			answer: () => void;
 			decline: () => void;
+			/** Opens the list of microphones and speakers, and closes it again */
+			audio?: () => void;
 		};
+		/** The list, in the place of the call's name and time while it is open */
+		devices?: Snippet | null;
 	}
 
-	let { call, ringing, parkedName = '', brief = false, microphone = null, on }: Props = $props();
+	let {
+		call,
+		ringing,
+		parkedName = '',
+		brief = false,
+		microphone = null,
+		on,
+		devices = null
+	}: Props = $props();
 
 	const clock = (s: number) => formatClock(s, { pad: true });
 	const state = $derived.by(() => {
@@ -66,10 +79,11 @@
 	</div>
 {:else if call}
 	<div
-		class={['np-mini', brief ? 'brief' : microphone?.off && 'unheard']}
+		class={['np-mini', brief ? 'brief' : microphone?.off && 'unheard', devices && 'choosing']}
 		role="group"
 		aria-label={t('caller.call.label', { name: call.name })}
 	>
+		{#if devices}<div class="devices">{@render devices()}</div>{/if}
 		<div class="copy">
 			<strong>{call.name}</strong><span
 				>{parkedName ? t('caller.mini.with_parked', { state, name: parkedName }) : state}</span
@@ -114,7 +128,15 @@
 						label={t('caller.call.hold')}
 						keys={['H']}
 					/></button
-				>{/if}
+				>{#if on.audio}<button
+						type="button"
+						class="key"
+						aria-label={t('caller.call.audio')}
+						title={t('caller.call.audio')}
+						aria-expanded={!!devices}
+						disabled={call.reconnectingSeconds !== null}
+						onclick={on.audio}><Glyph name={devices ? 'close' : 'audio'} /></button
+					>{/if}{/if}
 			<button
 				type="button"
 				class={['hangup', (brief || microphone?.missing) && 'small']}
@@ -147,6 +169,16 @@
 	.unheard {
 		grid-template-rows: auto auto 1fr;
 		padding-block: 6px;
+	}
+	/* The list over the call, in a window made higher for it */
+	.choosing {
+		grid-template-rows: minmax(0, 1fr) auto auto;
+		gap: var(--np-space-2);
+	}
+	.devices {
+		overflow-y: auto;
+		margin-inline: calc(-1 * var(--np-space-4));
+		padding-inline: var(--np-space-4);
 	}
 	.mic {
 		margin: 0;
