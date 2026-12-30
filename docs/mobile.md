@@ -714,7 +714,9 @@ PushKit and Android self-managed `ConnectionService`).
   `mobileCallServiceProvider`) keeps one `CallEngine` running for every signed-in phone system.
   Each system obtains short-lived SIP credentials for its app-session-linked calling device from
   `POST /api/app/sip-credentials` (`client_kind` `"mobile"`, `devices.kind` `"app"`) and ICE servers
-  from `GET /api/media/ice-servers`, then registers over `/ws/sip` authenticated with a fresh DPoP
+  from `GET /api/media/ice-servers`, both at once and the ICE servers for two seconds at most (they count
+  when they come later; a call dialled or answered before their first answer waits for it, two seconds
+  at most, and rings meanwhile), then registers over `/ws/sip` authenticated with a fresh DPoP
   proof per upgrade through `ServerConnection.openSipSocket`. Outgoing calls use the active system;
   incoming calls ring on every signed-in system, signing out or removing a system unregisters and
   ends its calls, and `/ws/sip` close codes `4401` (checked against `POST /api/app/refresh` so IP
