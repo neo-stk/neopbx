@@ -1106,6 +1106,25 @@ func TestRolesFollowTheGroupsOnlyWhenTheProviderNamesThem(t *testing.T) {
 
 		// Another set of scopes: what the provider sends has to be seen anew
 		want("the groups once more", "manager", true, nil)
+		// An owner gets in, keeps the roles and is named
+		var benID string
+		if err := db.QueryRow(t.Context(), `SELECT id FROM accounts WHERE username = ?`, ben.Username).Scan(&benID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(t.Context(), `DELETE FROM audit_log WHERE action = 'account.roles_kept'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PUT", "/api/users/"+benID+"/system-role", map[string]any{"role": "owner"}).want(t, 200, "owner")
+		synced := auditCount(t, db, "account.roles_synced")
+		p.Granted = "openid profile email"
+		want("an owner, less granted, no groups", "manager", true, none)
+		if n := auditCount(t, db, "account.roles_synced") - synced; n != 0 {
+			t.Errorf("%d entries about roles that changed", n)
+		}
+		if n := auditCount(t, db, "account.roles_kept"); n != 1 {
+			t.Errorf("%d entries about the owner's roles that stayed", n)
+		}
+		owner.do("PUT", "/api/users/"+benID+"/system-role", map[string]any{"role": ""}).want(t, 200, "no system role")
 		owner.do("PATCH", "/api/settings/oidc/providers/"+id, map[string]any{"scopes": "openid profile email groups phone"}).want(t, 200, "scopes")
 		p.Granted = "openid profile email"
 		want("after a change of the scopes", "user", true, none)
