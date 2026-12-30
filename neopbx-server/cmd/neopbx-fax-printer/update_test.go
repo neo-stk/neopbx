@@ -35,6 +35,14 @@ type fakeUpdate struct {
 	openErr    error
 	// folders: what was done to folders, in order ("private <path>", "readable <path>", "open <path>")
 	folders []string
+	// held: starts of the app are held back; never while the update itself starts it, always while the
+	// account's installer runs
+	held bool
+}
+
+func (f *fakeUpdate) holdStarts() func() {
+	f.held = true
+	return func() { f.held = false }
 }
 
 func (f *fakeUpdate) alive(pid int) bool {
@@ -85,11 +93,17 @@ func (f *fakeUpdate) start(exe string, args []string) (int, error) {
 }
 
 func (f *fakeUpdate) startGUI(exe string, args []string) (int, error) {
+	if f.held {
+		panic("the app is started while its starts are held back")
+	}
 	f.startedGUI = append(f.startedGUI, append([]string{exe}, args...))
 	return 4243, f.startErr
 }
 
 func (f *fakeUpdate) run(exe string, args []string) (int, error) {
+	if slices.Equal(args, []string{"/S"}) && !f.held {
+		panic("the installer runs while the app may start")
+	}
 	f.ran = append(f.ran, append([]string{exe}, args...))
 	return f.runCode, nil
 }

@@ -72,7 +72,15 @@ type updateSystem interface {
 	startGUI(exe string, args []string) (int, error)
 	run(exe string, args []string) (int, error)
 	msiexec() string
+	// holdStarts makes a start of the app end at once, until release or
+	// holdStartsFor: its program would be in use when the installer comes, which
+	// starts the app itself.
+	holdStarts() (release func())
 }
+
+// holdStartsFor is the longest that starts are held back: an installer that
+// hangs must not keep the person from their phone.
+const holdStartsFor = 5 * time.Minute
 
 var errPromptDeclined = errors.New("the system's prompt was declined")
 
@@ -252,12 +260,15 @@ func updateHelper(args []string, sys updateSystem) int {
 	}
 	switch a.kind {
 	case "exe":
+		release := sys.holdStarts()
+		defer release()
 		writeText(a.status, "ready")
 		if !waitForApp(sys, a.app, a.cancel) {
 			return 0
 		}
 		if !waitForFaxPrinters(sys, a.dir) {
 			writeText(a.result, "failed fax_printer "+a.version)
+			release()
 			startApp(sys, a)
 			return 1
 		}
@@ -267,6 +278,7 @@ func updateHelper(args []string, sys updateSystem) int {
 		} else {
 			writeText(a.result, "ok "+a.version)
 		}
+		release()
 		startApp(sys, a)
 		return 0
 	case "msi":
@@ -326,6 +338,8 @@ func updateWait(args []string, sys updateSystem) int {
 	if a.work == "" || a.dir == "" || a.version == "" {
 		usage()
 	}
+	release := sys.holdStarts()
+	defer release()
 	if !waitForApp(sys, a.app, a.cancel) {
 		return 0
 	}
@@ -338,6 +352,7 @@ func updateWait(args []string, sys updateSystem) int {
 			time.Sleep(pollEvery)
 			if !exists(result) {
 				writeText(a.result, "failed no_result "+a.version)
+				release()
 				startApp(sys, a)
 				return 1
 			}
@@ -348,6 +363,7 @@ func updateWait(args []string, sys updateSystem) int {
 	if b, err := os.ReadFile(result); err == nil && strings.HasPrefix(strings.TrimSpace(string(b)), "failed") {
 		writeText(a.result, strings.TrimSpace(string(b)))
 	}
+	release()
 	startApp(sys, a)
 	return 0
 }

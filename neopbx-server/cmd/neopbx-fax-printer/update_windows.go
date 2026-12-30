@@ -5,10 +5,13 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -27,6 +30,26 @@ func (winUpdate) alive(pid int) bool {
 	defer windows.CloseHandle(h)
 	ev, _ := windows.WaitForSingleObject(h, 0)
 	return ev == uint32(windows.WAIT_TIMEOUT)
+}
+
+// updateUnderWay is the event a start of the app looks for
+// (apps/mobile/windows/runner/single_instance.cpp).
+const updateUnderWay = `Local\org.neopbx.app.update`
+
+func (winUpdate) holdStarts() func() {
+	name, err := windows.UTF16PtrFromString(updateUnderWay)
+	if err != nil {
+		return func() {}
+	}
+	h, err := windows.CreateEvent(nil, 1, 0, name)
+	if h == 0 {
+		fmt.Fprintln(os.Stderr, "update: starts are not held back:", err)
+		return func() {}
+	}
+	var once sync.Once
+	release := func() { once.Do(func() { _ = windows.CloseHandle(h) }) }
+	time.AfterFunc(holdStartsFor, release)
+	return release
 }
 
 // imagePath is a process's program, or "" when it cannot be read.

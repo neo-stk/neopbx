@@ -18,6 +18,8 @@ using flutter::EncodableValue;
 // "NP": marks the WM_COPYDATA of a second NeoPBX start.
 constexpr ULONG_PTR kCopyDataTag = 0x4E50;
 constexpr wchar_t kMutexName[] = L"Local\\org.neopbx.app";
+// Stands while the new version is installed (neopbx-server/cmd/neopbx-fax-printer/update_windows.go).
+constexpr wchar_t kUpdateName[] = L"Local\\org.neopbx.app.update";
 constexpr wchar_t kWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kWindowTitle[] = L"NeoPBX";
 
@@ -83,6 +85,15 @@ void Deliver(const std::vector<std::string>& arguments) {
                           std::make_unique<EncodableValue>(std::move(links)));
 }
 
+// The app has ended for its update: a start would keep the program in use, and
+// the installer starts the app.
+bool UpdateUnderWay() {
+  HANDLE update = OpenEventW(SYNCHRONIZE, FALSE, kUpdateName);
+  if (!update) return GetLastError() == ERROR_ACCESS_DENIED;
+  CloseHandle(update);
+  return true;
+}
+
 }  // namespace
 
 bool ForwardToRunningInstance(const std::vector<std::string>& arguments) {
@@ -100,7 +111,7 @@ bool ForwardToRunningInstance(const std::vector<std::string>& arguments) {
   while (true) {
     // The name is free once the process that holds it has ended.
     g_mutex = CreateMutexW(nullptr, FALSE, kMutexName);
-    if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    if (GetLastError() != ERROR_ALREADY_EXISTS) return UpdateUnderWay();
     HWND running = FindWindowW(kWindowClass, kWindowTitle);
     if (running) {
       DWORD pid = 0;

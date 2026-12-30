@@ -22,3 +22,4 @@ func (noUpdate) start(string, []string) (int, error)      { return 0, errWindows
 func (noUpdate) startGUI(string, []string) (int, error)   { return 0, errWindowsOnly }
 func (noUpdate) run(string, []string) (int, error)        { return 0, errWindowsOnly }
 func (noUpdate) msiexec() string                          { return "" }
+func (noUpdate) holdStarts() func()                       { return func() {} }

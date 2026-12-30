@@ -193,7 +193,7 @@ func serve(dir, packages, version string) {
 			proxy.ServeHTTP(w, r)
 		}
 	})
-	s := &http.Server{Addr: ":443", Handler: h, TLSConfig: &tls.Config{NextProtos: []string{"http/1.1"}}}
+	s := &http.Server{Addr: os.Getenv("LISTEN"), Handler: h, TLSConfig: &tls.Config{NextProtos: []string{"http/1.1"}}}
 	say("serving")
 	log.Fatal(s.ListenAndServeTLS(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")))
 }
