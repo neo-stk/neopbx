@@ -54,8 +54,10 @@ type ownLine struct {
 	calls []*ownCall
 	test  *deviceCall
 	state *sbc.LineState
-	again context.CancelFunc // ends the checks of the line
-	told  []toldCall
+	// answered is when the device last answered a check, zero for never.
+	answered time.Time
+	again    context.CancelFunc // ends the checks of the line
+	told     []toldCall
 	// confirms, gone and lost override phoneWaits, phoneGone and phoneLost (tests).
 	confirms, gone, lost time.Duration
 }
@@ -133,7 +135,7 @@ func (o *ownLine) stop() {
 			time.AfterFunc(4*time.Hour, old.close) // its calls go on
 		}
 	}
-	o.dev, o.state = nil, nil
+	o.dev, o.state, o.answered = nil, nil, time.Time{}
 }
 
 // open opens the socket toward the device. o.mu is held.
@@ -180,7 +182,7 @@ func (o *ownLine) checks(ctx context.Context) {
 		}
 		o.mu.Lock()
 		old := o.state
-		o.state = &st
+		o.saw(st)
 		if st.State == sbc.LineSilent && len(o.calls) == 0 && o.test == nil && o.dev == dev && !o.g.Bind.IsValid() {
 			// The machine may have another address by now
 			if a, err := routeTo(ctx, dev.peer.String()); err == nil && a != dev.local.Addr() {
@@ -216,6 +218,28 @@ func (o *ownLine) close() {
 func lineFrame(m sbc.LineMessage) sbc.Frame {
 	b, _ := json.Marshal(m)
 	return sbc.Frame{Type: sbc.FrameLine, Body: b}
+}
+
+// saw notes how a check of the device went. o.mu is held.
+func (o *ownLine) saw(st sbc.LineState) {
+	if o.state = &st; st.State != sbc.LineSilent {
+		o.answered = time.Now()
+	}
+}
+
+// answersChecks reports whether the device is one that answers checks. It may have said
+// nothing to the last one, as while it stands still.
+func (o *ownLine) answersChecks() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return !o.answered.IsZero()
+}
+
+// wasThere reports whether the device answered one of the last checks.
+func (o *ownLine) wasThere() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return !o.answered.IsZero() && time.Since(o.answered) < 3*lineCheck
 }
 
 func (o *ownLine) sendState() {
@@ -388,9 +412,9 @@ func (c *ownCall) replace() bool {
 	return true
 }
 
-// begin tries a call that waits at the line. invite is the phone's, as it came. refused
-// is a call the server refused after it had taken it from the line's first try.
-func (o *ownLine) begin(flow string, invite *sbc.Message, number string, refused bool) (*ownCall, error) {
+// begin tries a call that waits at the line. invite is the phone's, as it came. again
+// says why the line dials it once more, "" for the first try.
+func (o *ownLine) begin(flow string, invite *sbc.Message, number, again string) (*ownCall, error) {
 	phone, tcp, _ := sbc.ParseFlow(flow)
 	at := o.g.toward(phone.Addr().Unmap())
 	ports, sipPort := o.s.ports()
@@ -434,15 +458,15 @@ func (o *ownLine) begin(flow string, invite *sbc.Message, number string, refused
 		o.test.hangUp()
 		late = true
 	}
-	if late || refused || from != nil {
+	if late || again != "" || from != nil {
 		c.again = c.dial
 	}
 	why := "the server is away"
-	if refused {
-		why, c.until = "the server refused it", time.Now().Add(lineFree)
+	if again != "" {
+		why, c.until = again, time.Now().Add(lineFree)
 	}
 	if from == nil {
-		c.dev = c.dial()
+		c.dials(c.dial)
 	}
 	o.calls = append(o.calls, c)
 	o.g.log().Errorf("%s: an emergency call from %s goes out over the site's own line", why, flow)
@@ -450,6 +474,21 @@ func (o *ownLine) begin(flow string, invite *sbc.Message, number string, refused
 }
 
 func clipText(s string) string { return s[:min(len(s), 64)] }
+
+// dials places the call at the device.
+func (c *ownCall) dials(dial func() *deviceCall) {
+	dev := dial()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.dev = dev
+}
+
+// device is the call at the device, nil before there is one.
+func (c *ownCall) device() *deviceCall {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.dev
+}
 
 // giveUp ends the try at the line: the server has the call, or its phone hung up.
 func (c *ownCall) giveUp(server bool) {
@@ -577,7 +616,7 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 		return
 	}
 	if c.dev == nil {
-		c.dev = c.dial()
+		c.dials(c.dial)
 	}
 	defer func() {
 		c.free() // the next call need not wait until the device answered
@@ -683,7 +722,7 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 						return
 					case <-time.After(afterTest):
 					}
-					if c.dev = c.again(); c.until.IsZero() {
+					if c.dials(c.again); c.until.IsZero() {
 						c.again = nil
 					}
 					continue

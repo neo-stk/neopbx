@@ -285,6 +285,16 @@ func (d *device) check(ctx context.Context) sbc.LineState {
 	return st
 }
 
+// answers asks the device until it answers anything, or ctx ends.
+func (d *device) answers(ctx context.Context) bool {
+	for ctx.Err() == nil {
+		if d.check(ctx).State != sbc.LineSilent {
+			return true
+		}
+	}
+	return false
+}
+
 // deviceCall is a call the gateway places at the device. Its events come on out:
 // provisional answers that say something, one final answer, and the end.
 type deviceCall struct {
@@ -301,6 +311,7 @@ type deviceCall struct {
 	out      chan deviceEvent
 	left     bool          // out is closed; only the call's own goroutine looks at it
 	done     chan struct{} // closed when the call is over
+	word     chan struct{} // closed at the device's first word
 	// answerSDP answers an offer the device makes during the call.
 	answerSDP func(offer []byte) []byte
 }
@@ -323,7 +334,7 @@ const (
 // wait until it is closed: the device was told by then, or has not said a word.
 func (d *device) dial(number string, offer []byte, answerSDP func([]byte) []byte) *deviceCall {
 	c := &deviceCall{d: d, number: number, offer: offer, callID: randomID(), in: make(chan *sbc.Message, 32),
-		stop: make(chan struct{}), out: make(chan deviceEvent, 8), done: make(chan struct{}), answerSDP: answerSDP}
+		stop: make(chan struct{}), out: make(chan deviceEvent, 8), done: make(chan struct{}), word: make(chan struct{}), answerSDP: answerSDP}
 	d.mu.Lock()
 	name := ""
 	if d.callerID != "" {
@@ -335,6 +346,25 @@ func (d *device) dial(number string, offer []byte, answerSDP func([]byte) []byte
 	c.from = fmt.Sprintf("%s<sip:%s@%s>;tag=%s", name, d.user(), d.host(), randomID())
 	go c.run()
 	return c
+}
+
+// spoke notes the device's first word, which may come to the second INVITE, too.
+func (c *deviceCall) spoke() {
+	select {
+	case <-c.word:
+	default:
+		close(c.word)
+	}
+}
+
+// silent reports whether the device has not said a word yet.
+func (c *deviceCall) silent() bool {
+	select {
+	case <-c.word:
+		return false
+	default:
+		return true
+	}
 }
 
 // hangUp ends the call, whatever its state.
@@ -519,6 +549,7 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 			}
 			if !heard {
 				heard = true
+				c.spoke()
 				if stopping && m.Status < 200 { // a final answer leaves nothing to cancel
 					over = time.After(hangUpFor)
 					cancel()

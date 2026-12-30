@@ -282,9 +282,9 @@ dial again, and that call goes over the line.
 When the server took a call from the line's try and then refuses it, because none of its own lines took it, the
 site's line dials it once more, and the phone hears nothing of the refusal. The line does not go on beside the
 server from the `100` on, because the server may dial then and the emergency services would get two calls. The new
-try waits until the device has confirmed the end of the first one, 3 seconds at most, and a device that is still
-busy after that is tried again for up to 3 seconds. If the line does not take the call either, the phone hears
-`503`. A call that somebody refused (`486`, `600`, `603`) or that the phone hung up is not dialled again.
+try waits until the device has confirmed the end of the first one, as long as the gateway sends the `CANCEL` again (8
+seconds), and a device that is still busy after that is tried again for up to 3 seconds. If the line does not take the
+call either, the phone hears `503`. A call that somebody refused (`486`, `600`, `603`) or that the phone hung up is not dialled again.
 
 A silent server may have got the call as well, so the emergency services can get a second call that
 nobody speaks on; the gateway cancels it as soon as it reaches the server.
@@ -293,6 +293,12 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   the call waits for the server as at a site without a line, and hears `503` when that is over. So does
   a call when all calls the line takes at once are in use (`calls`, 1 unless set). When a silent device says its first word
   later, within 32 seconds after the call was given up, the gateway takes the call back there at once.
+- **A device that answered one of the last checks and says nothing to a call** may only be slow, or its line may just be back. While
+  nobody else has the call, it waits up to 5 seconds more for the device, and a call the server refused up to 10. Meanwhile
+  the gateway asks the device again whether it is there. If the device says its first word to the old `INVITE`, the line
+  dials once more when that call has ended. If it answers the question without such a word, it never got the `INVITE`, and
+  the line dials at once. So the device never has two calls. A device that answers no checks at all is not waited for: the
+  call goes on after 4 seconds, and one the server refused is dialled again after 3.
 - **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
   look for its network first. The call does not wait for it alone: a server that is back gets it at once,
   and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand

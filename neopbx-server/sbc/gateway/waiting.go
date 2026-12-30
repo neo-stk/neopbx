@@ -54,7 +54,9 @@ type waitingCall struct {
 	// after before, its first try, is over at the device.
 	server, refused bool
 	before          *lineTry
-	other           string
+	// woke is a call the line dials once more, since its device was only late.
+	woke  bool
+	other string
 }
 
 // lineTry is a call the site's own line dials. waiting.mu guards it.
@@ -71,9 +73,8 @@ type lineTry struct {
 	// rings and waits for it.
 	moved chan struct{}
 	rings bool
-	// over is closed once the device has confirmed the end of the try, or was asked
-	// for it long enough.
-	over chan struct{}
+	// device is the try's call at the device, nil when it dialled none.
+	device func() *deviceCall
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -421,6 +422,37 @@ func (w *waiting) untried(t *lineTry, later bool) {
 		return // the server has it meanwhile
 	}
 	w.waits(t.key, later)
+}
+
+// why says what has the line dial a call again, "" for its first try.
+func (c *waitingCall) why() string {
+	switch {
+	case c.before != nil:
+		return "the server refused it"
+	case c.woke:
+		return "the line's device is there again"
+	}
+	return ""
+}
+
+// wakes keeps a call waiting for a device that said nothing to its try. nil when the call
+// is over, somebody has it, or it waited once already.
+func (w *waiting) wakes(t *lineTry) (string, *waitingCall) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	c := w.calls[t.key]
+	if c == nil || c.refusal != nil || c.try != t || c.woke {
+		return "", nil
+	}
+	c.try, c.woke, c.due = nil, true, true
+	return t.key, c
+}
+
+// still reports whether a call that waits for the device waits yet, and nobody has it.
+func (w *waiting) still(key string, c *waitingCall) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.calls[key] == c && c.refusal == nil && !c.server
 }
 
 // unbegun is untried for a call the line did not even begin.
