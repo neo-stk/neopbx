@@ -56,8 +56,9 @@ type ownLine struct {
 	state *sbc.LineState
 	again context.CancelFunc // ends the checks of the line
 	told  []toldCall
-	// confirms, gone and lost override phoneWaits, phoneGone and phoneLost (tests).
-	confirms, gone, lost time.Duration
+	// confirms, gone, lost and rings override phoneWaits, phoneGone, phoneLost and
+	// lineRings (tests).
+	confirms, gone, lost, rings time.Duration
 }
 
 const (
@@ -73,6 +74,10 @@ const (
 	// asked whether it is there, which it is before its call ends for that: one on
 	// hold, or one that leaves out silence, sends nothing either.
 	phoneAnswers = 2 * time.Second
+	// lineRings is how long a call rings on the line until it ends, as long as the
+	// server lets a last line ring: a phone may wait an hour by itself, and nobody
+	// else could use the line for as long.
+	lineRings = 2 * time.Minute
 )
 
 // apply takes the line from the state or the server; nil takes it away. Calls
@@ -586,6 +591,7 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 		resend <-chan time.Time
 		pause  time.Duration
 		until  time.Time
+		nobody <-chan time.Time // answered the call that rings
 	)
 	// A phone that sent nothing for long is asked beside the loop, and the call
 	// ends only when it does not answer
@@ -630,6 +636,12 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 				end()
 				return
 			}
+		case <-nobody:
+			outcome = sbc.LineFailed
+			o.g.log().Errorf("nobody answered an emergency call on the site's own line; the call ends")
+			c.free() // before the phone hears of it and dials again
+			c.toPhone(sbc.Response(c.invite, 480, "Temporarily Unavailable"))
+			return
 		case <-resend:
 			if time.Now().After(until) {
 				// The phone never confirmed the answer. While it sends or answers
@@ -651,8 +663,12 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 			}
 			switch ev.kind {
 			case deviceRings:
+				if nobody == nil {
+					nobody = time.After(cmp.Or(o.rings, lineRings))
+				}
 				respond(ev.msg.Status, ev.msg.Reason, ev.msg)
 			case deviceAnswered:
+				nobody = nil
 				outcome, c.report.answered = sbc.LineAnswered, time.Now()
 				c.mu.Lock()
 				c.up, c.heard = true, time.Now()

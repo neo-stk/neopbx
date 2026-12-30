@@ -288,7 +288,7 @@
     {"id": "snom-pa1p", "name": "PA1+", "family": "PA", "user_agent_model": "PA1P", "lines": 1, "line_keys": 1,
      "expansion": null,
      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"], "tls_versions": ["1.2", "1.3"], "srtp": true,
-     "vars": {"phone_type": "snomPA1P", "web_login": "http", "button": "pa1", "ends_calls": "yes"}, "firmware": "10.1"},
+     "vars": {"phone_type": "snomPA1P", "web_login": "http", "button": "pa1"}, "firmware": "10.1"},
     {"id": "snom-sp800", "name": "SP800", "family": "SP", "user_agent_model": "SP800", "lines": 8, "line_keys": 0,
      "expansion": null,
      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"], "tls_versions": ["1.2", "1.3"], "srtp": true,

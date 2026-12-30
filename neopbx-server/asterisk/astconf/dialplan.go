@@ -929,6 +929,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		if ring == 0 {
 			ring = DefaultEmergencyRingSeconds
 		}
+		ringTime := fmt.Sprintf(`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?%d:%d)})`, LastEmergencyRingSeconds, ring)
 		var ppiTrunks []Trunk
 		for _, t := range cfg.Trunks {
 			if t.SendPPI {
@@ -963,7 +964,8 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			}
 			w.dialplan(fmt.Sprintf(" same => %s,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", first, EmergencyTrunkVar))
 			w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?none)`)
-			w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s2}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
+			w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_LAST=${IF($["${%s2}" = ""]?1:0)})`, EmergencyTrunkVar))
+			w.dialplan(" same => n," + ringTime)
 			w.dialplan(fmt.Sprintf(` same => n(hop),GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
@@ -1005,8 +1007,9 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			"since the Dial began (NPBX_START). One that refused or failed, also with",
 			"NOANSWER (a 480, a hang-up before the answer), is not tried again. Once",
 			"the route is through the call goes back to the trunks left, in their",
-			"order, the last one without a ring time; a round over them leaves the",
-			"ones that rang again for the next round.",
+			"order; a round over them leaves the ones that rang again for the next",
+			fmt.Sprintf("round. The last one (NPBX_LAST) rings for %d seconds, and the call ends", LastEmergencyRingSeconds),
+			"when nobody answers there.",
 		)
 		// Each empty variable reads as 0 or "", so the expression stays
 		// valid; should it still fail, GotoIf falls through to next and
@@ -1016,7 +1019,8 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 		w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
 		w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?again)`)
-		w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
+		w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_LAST=${IF($["${%s$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?1:0)})`, EmergencyTrunkVar))
+		w.dialplan(" same => n," + ringTime)
 		w.dialplan(" same => n,Return()")
 		w.dialplan(` same => n(again),GotoIf($["${NPBX_AGAIN}" != ""]?shift)`)
 		w.dialplan(` same => n,GotoIf($["${NPBX_LEFT}" = ""]?end)`)
@@ -1025,11 +1029,13 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n,Set(NPBX_PASS=1)")
 		w.dialplan(" same => n(shift),Set(NPBX_HOP=${SHIFT(NPBX_AGAIN)})")
 		w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
-		w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${NPBX_AGAIN}" = ""]?:%d)})`, ring))
+		w.dialplan(` same => n,Set(NPBX_LAST=${IF($["${NPBX_AGAIN}" = ""]?1:0)})`)
+		w.dialplan(" same => n," + ringTime)
 		w.dialplan(" same => n,Return()")
 		w.dialplan(" same => n(end),Set(NPBX_TRUNK=)")
 		w.dialplan(" same => n,Return()")
-		w.dialplan(" same => n(left),Set(PUSH(NPBX_LEFT)=${NPBX_HOP})")
+		w.dialplan(` same => n(left),GotoIf($["${NPBX_LAST}" = "1"]?end)`)
+		w.dialplan(" same => n,Set(PUSH(NPBX_LEFT)=${NPBX_HOP})")
 		w.dialplan(" same => n,Goto(next)")
 		if ppi {
 			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",

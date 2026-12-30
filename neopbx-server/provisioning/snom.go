@@ -174,7 +174,8 @@ type snomData struct {
 	PhonebookSeconds int
 	// QuickTransfer is quick_transfer, "" to leave it out
 	QuickTransfer string
-	// EndsCalls: the unit ends every call after a time of its own (pa1_call_timeout)
+	// EndsCalls: the unit ends every call after a time of its own (pa1_call_timeout), and people
+	// dial on it. The PA1+ has that too and keeps it: it ends a page somebody forgot
 	EndsCalls bool
 	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
 	PA1Dial string

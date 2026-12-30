@@ -349,8 +349,10 @@ where the dialplan sends it.
   line (`Emergency.RingSeconds`, 30 s by default) on a trunk that rings without an answer (#2264).
   The subroutine `neopbx-failsafe-emergency-next` picks the next trunk: a trunk whose `Dial` ended
   `NOANSWER` with a ring time is remembered in `NPBX_LEFT`, a failed one is not; once the route is
-  through it goes back to the trunks in `NPBX_LEFT`, in their order, and the last of them rings
-  without a timeout, as the last trunk of the route does. Each trunk of the route has the caller
+  through it goes back to the trunks in `NPBX_LEFT`, in their order. The last of them rings for two
+  minutes, as the last trunk of the route does (`LastEmergencyRingSeconds`, the engine's time for an
+  outside number), and the call ends when nobody answers there (#3476): a phone may wait an hour by
+  itself. Each trunk of the route has the caller
   ID that goes out on it, in that trunk's format, made visible. A device with a route of its own
   (`Device.EmergencyRoute`: its department's emergency trunk first, in multi-company mode its
   company's own trunks before other companies', or its own emergency caller ID) names it on its

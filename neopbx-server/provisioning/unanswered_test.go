@@ -18,16 +18,16 @@ func TestThePhoneLeavesAnUnansweredCallToTheServer(t *testing.T) {
 		"yealink":     "phone_setting.ringback_timeout = 3600\n",
 		"mitel":       "ringback timeout: 3600\n",
 		"cisco":       `<INVITE_Expires ua="na">3600</INVITE_Expires>`,
-		"ale":         `<setting id="RingingTimeout" value="3600" override="true"/>`,
 		"audiocodes":  "voip/dialing/unanswered_call_timeout=300\n",
 		"avaya":       "SET WAIT_FOR_INVITE_RESPONSE_TIMEOUT \"180\"\n",
 		"algo":        "",
+		"ale":         "", // the guide names RingingTimeout without its meaning or range
 		"auerswald":   "",
 		"fanvil":      "",
 		"mediatrix":   "",
 		"panasonic":   "",
-		"grandstream": "", "grandstream GDS37xx": "<P14847>90</P14847>", "grandstream GDS372x": "<P95025>300</P95025>",
-		"snom": "", "snom PA": `<pa1_call_timeout perm="R">0</pa1_call_timeout>`, "snom SP": `<pa1_call_timeout perm="R">0</pa1_call_timeout>`,
+		"grandstream": "", // nor do door stations dial 112
+		"snom":        "", "snom SP": `<pa1_call_timeout perm="R">0</pa1_call_timeout>`,
 	}
 	for _, v := range c.Vendors() {
 		for _, m := range v.Models {

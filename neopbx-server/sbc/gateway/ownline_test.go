@@ -23,6 +23,7 @@ type lineDevice struct {
 	busy bool
 	mute bool          // it answers nothing
 	wait time.Duration // from 100 Trying to the answer
+	ring bool          // it says 180 Ringing meanwhile
 }
 
 func newLineDevice(t *testing.T) *lineDevice {
@@ -46,7 +47,7 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			status, sdp := 200, []byte(nil)
 			d.mu.Lock()
-			mute, wait := d.mute, d.wait
+			mute, wait, ring := d.mute, d.wait, d.ring
 			switch m.Method {
 			case "INVITE":
 				if status, sdp = 486, nil; !d.busy {
@@ -56,6 +57,8 @@ func newLineDevice(t *testing.T) *lineDevice {
 			case "BYE":
 				d.got = append(d.got, "BYE")
 				time.AfterFunc(200*time.Millisecond, func() { d.mu.Lock(); d.busy = false; d.mu.Unlock() })
+			case "CANCEL":
+				d.got = append(d.got, "CANCEL")
 			}
 			d.mu.Unlock()
 			if mute {
@@ -66,6 +69,9 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			if m.Method == "INVITE" && wait > 0 {
 				conn.WriteToUDPAddrPort(sbc.Response(m, 100, "Trying"), from)
+				if ring {
+					conn.WriteToUDPAddrPort(sbc.Response(m, 180, "Ringing"), from)
+				}
 				time.AfterFunc(wait, say)
 				continue
 			}
@@ -576,6 +582,26 @@ func TestTheLineIsFreeAfterAHangUp(t *testing.T) {
 				t.Errorf("the device got %s", got)
 			}
 		})
+	}
+}
+
+// A call nobody answers ends, although the phone goes on waiting: the line has only one
+// call, and somebody else may need it (#3476). One that was answered in time goes on.
+func TestACallNobodyAnswersGivesTheLineUp(t *testing.T) {
+	d := newLineDevice(t)
+	d.set(func() { d.wait, d.ring = time.Hour, true })
+	o := d.line(t)
+	o.rings = 500 * time.Millisecond
+	p := newAPhone(t, o.opens(t))
+	p.sends("INVITE", "first", 1, to112)
+	eventually(t, "the call rings on without end", func() bool { return p.said("first") == "100 180 480" })
+	eventually(t, "the device was not told", func() bool { return strings.Contains(d.heard(), "CANCEL") })
+	d.set(func() { d.wait, d.busy = 100*time.Millisecond, false })
+	p.sends("INVITE", "again", 1, to112)
+	eventually(t, "the next call does not get the line", func() bool { return p.said("again") == "100 180 200" })
+	time.Sleep(time.Second)
+	if got := p.said("again"); got != "100 180 200" {
+		t.Errorf("an answered call hears %s", got)
 	}
 }
 

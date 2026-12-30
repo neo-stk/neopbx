@@ -30,11 +30,6 @@
       "title": "Snom Service Hub: quick_transfer (from 10.1: new_call, blind, attended)",
       "version": "page of 2024-02-16",
       "url": "https://service.snom.com/display/wiki/quick_transfer"
-    },
-    {
-      "title": "Snom Service Hub: pa1_call_timeout (PA1, PA1+, SP800: the unit ends every call after so many seconds, 300 by default, 0 never)",
-      "version": "page read on 2026-12-30",
-      "url": "https://service.snom.com/display/wiki/pa1_call_timeout"
     }
   ],
   "settings": [
@@ -56,7 +51,6 @@
     "lldp_enable",
     "ntp_refresh_timer",
     "ntp_server",
-    "pa1_call_timeout",
     "pa1_nr_to_dial",
     "quick_transfer",
     "setting_server",
