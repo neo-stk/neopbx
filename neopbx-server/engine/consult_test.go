@@ -111,7 +111,7 @@ func TestTheCallerComesBackFromATransferWithTheCode(t *testing.T) {
 		"busy":                            {keys: "#203#", carol: fake.Behaviour{FailCause: asterisk.CauseBusy}, wait: 3 * time.Second},
 		"a number nobody has":             {keys: "#299#", wait: 3 * time.Second},
 		"their own number":                {keys: "#202#", wait: 3 * time.Second},
-		"the caller's number":             {keys: "#201#", wait: 25 * time.Second},
+		"the caller's number":             {keys: "#201#", wait: 3 * time.Second},
 		"the key back while the two talk": {keys: "#203#", carol: fake.Behaviour{AnswerAfter: time.Second}, wait: 2 * time.Second, after: func(s *threeUsers) { s.press(s.b1, "*") }},
 		"the colleague hangs up":          {keys: "#203#", carol: fake.Behaviour{AnswerAfter: time.Second}, wait: 2 * time.Second, after: func(s *threeUsers) { s.c1.HangUp() }},
 	} {
