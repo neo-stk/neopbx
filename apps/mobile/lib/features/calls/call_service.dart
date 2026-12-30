@@ -2916,6 +2916,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (!meta.everAnswered && !meta.emergency) _backToConversation(meta.leftForIt);
     }
 
+    // The person hung up: "Still trying" is no longer so
+    if (slot.doubtedCall == snap.id && reason == ce.CallEndReason.localHangup) _emergencyIsOut(slot);
+
     // An emergency call whose phone system could not be reached before it
     // was answered, as when a server does not come back from a restart:
     // the person must use another phone (#2324)

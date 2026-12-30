@@ -2103,6 +2103,18 @@ void main() {
       expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut, CallNoticeKind.emergencyBack]);
     });
 
+    test('the notice that an emergency call may not have gone out goes when the person hangs up', () async {
+      await ringingEmergencyInRestart();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut]);
+      service.hangUp();
+      await _pumpMicrotasks(12);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut, CallNoticeKind.emergencyBack]);
+      uas['fernhill']!.simulateSocketBack();
+      await _pumpMicrotasks(12);
+      expect(notices, hasLength(2));
+    });
+
     test('a socket back within the few seconds says nothing about the emergency call', () async {
       await ringingEmergencyInRestart();
       uas['fernhill']!.simulateSocketBack();
