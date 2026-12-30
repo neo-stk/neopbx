@@ -12523,6 +12523,7 @@
       "ringing_in": "Panggilan masuk",
       "ringing_out": "Berdering"
     },
+    "device_gone": "{device} tidak tersambung lagi. Panggilan berlanjut di perangkat bawaan sistem.",
     "end": {
       "answered_elsewhere": "Dijawab di perangkat lain.",
       "busy": "Saluran sedang sibuk.",
@@ -14263,13 +14264,13 @@
       "installed": "Telepon berjalan sebagai aplikasi terpasang.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Peramban ini memutar panggilan di speaker sistem. Pilih yang lain di pengaturan suara sistem.",
       "notifications": "Notifikasi",
       "notifications_unsupported": "Peramban ini tidak dapat menampilkan notifikasi.",
       "notify_hidden_tab": "Tampilkan notifikasi untuk panggilan masuk saat tab ini di latar belakang",
       "permission_denied_hint": "Izinkan notifikasi untuk situs ini di pengaturan situs peramban.",
       "play_tone": "Putar nada dering",
       "ring_tone": "Nada dering",
+      "ring_volume": "Volume dering",
       "ringer": "Perangkat dering",
       "save_failed": "Pengaturan tidak dapat disimpan.",
       "saved": "Disimpan.",

@@ -112,6 +112,11 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callControls => 'Samtaleknapper';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device er ikke lenger tilkoblet. Samtalen fortsetter på systemets standardenhet.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera for $name';
   }
@@ -2271,6 +2276,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopWindowRestore => 'Gjenopprett';
 
   @override
+  String get deviceDefault => 'Systemets standard';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Ring $name igjen, $number';
   }
@@ -3716,6 +3724,12 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get retry => 'Prøv igjen';
+
+  @override
+  String get ringDevice => 'Ringeenhet';
+
+  @override
+  String get ringVolume => 'Ringevolum';
 
   @override
   String get save => 'Lagre';

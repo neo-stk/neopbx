@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/desktop_platform.dart';
@@ -560,8 +562,11 @@ class _Key {
     this.labelWidget,
     this.whyOff,
     this.semanticLabel,
+    this.key,
   });
 
+  /// Finds the key again, for a sheet that its press closes too.
+  final GlobalKey? key;
   final IconData icon;
   final String label;
   final String? semanticLabel;
@@ -579,19 +584,63 @@ class _Key {
   final Widget? labelWidget;
 }
 
+/// Asks the call screen for its list of microphones and speakers: the strip
+/// on the screen edge, which has no room for one, opens the call with it.
+final callDevicesAskedProvider = NotifierProvider<CallDevicesAsked, bool>(CallDevicesAsked.new);
+
+class CallDevicesAsked extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void ask() => state = true;
+  void done() => state = false;
+}
+
 /// The call: ringing out, in a call, on hold, two calls, a second call
 /// ringing, weak connection, reconnecting and call moved, all from [state].
-class ActiveCallScreen extends StatefulWidget {
+class ActiveCallScreen extends ConsumerStatefulWidget {
   const ActiveCallScreen({required this.state, required this.actions, super.key});
 
   final CallViewState state;
   final CallActions actions;
 
   @override
-  State<ActiveCallScreen> createState() => _ActiveCallScreenState();
+  ConsumerState<ActiveCallScreen> createState() => _ActiveCallScreenState();
 }
 
-class _ActiveCallScreenState extends State<ActiveCallScreen> {
+class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
+  // What the list of microphones and speakers leaves free
+  final _page = GlobalKey();
+  final _keyGrid = GlobalKey();
+  final _hangUp = GlobalKey();
+  final _audioKey = GlobalKey();
+  bool _devicesOpen = false;
+
+  KeptFree? _keptFree() {
+    Rect? place(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      return box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+    }
+
+    final page = place(_page);
+    final keys = place(_keyGrid);
+    final hangUp = place(_hangUp);
+    if (page == null || keys == null || hangUp == null) return null;
+    return (page: page, keys: keys.expandToInclude(hangUp), hangUp: hangUp);
+  }
+
+  Future<void> _toggleDevices() async {
+    final anchor = _audioKey.currentContext;
+    if (_devicesOpen) {
+      await Navigator.of(context).maybePop();
+      return;
+    }
+    if (anchor == null) return;
+    _devicesOpen = true;
+    await showCallDevices(context, live: _live, actions: widget.actions, anchor: anchor, free: _keptFree);
+    _devicesOpen = false;
+  }
+
   /// The call as it is now, for sheets that stay open while it changes
   /// (Audio follows a headset that is plugged in or a route the car takes).
   late final ValueNotifier<CallViewState> _live = ValueNotifier(widget.state);
@@ -605,6 +654,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       if (mounted) _live.value = widget.state;
     });
   }
+
+  /// Once the page has its size: the column may still be opening.
+  void _openAsked() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !ref.read(callDevicesAskedProvider)) return;
+    ref.read(callDevicesAskedProvider.notifier).done();
+    if (!_devicesOpen) unawaited(_toggleDevices());
+  });
 
   @override
   void dispose() {
@@ -623,10 +679,6 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
     final two = state.onHoldCall != null;
     final route = audioKeyFor(l10n, state);
     final otherDevices = state.devices.any((d) => !d.current);
-    // A computer plays the call where the system plays sound: with one
-    // output there is nothing to switch, and the key is left out.
-    final routeCount = math.max(state.audioRouteItems.length, state.audioRoutes.length);
-    final audioKey = !isDesktopPlatform || routeCount >= 2;
     // Why a key is dimmed now. [needsTalking] keys wait while the call is
     // on hold too.
     String? why({bool needsTalking = false}) => switch (phase) {
@@ -666,7 +718,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         whyOff: whyTalking,
         onPressed: (anchor) => showKeypadSheet(context, id: state.id, actions: actions, anchor: anchor),
       ),
-      if (audioKey)
+      if (isDesktopPlatform)
+        _Key(
+          key: _audioKey,
+          icon: NeoIcons.audio,
+          label: l10n.audio,
+          enabled: true,
+          onPressed: (_) => unawaited(_toggleDevices()),
+        )
+      else
         _Key(
           icon: route.icon,
           label: route.label,
@@ -734,14 +794,16 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
           whyOff: why() ?? l10n.callMoveNone,
           onPressed: (anchor) => showMoveSheet(context, state: state, actions: actions, anchor: anchor),
         ),
-      _Key(
-        icon: NeoIcons.noise,
-        label: l10n.callNoise,
-        on: state.noiseSuppression,
-        enabled: !reconnecting,
-        whyOff: l10n.callKeyOffReconnecting,
-        onPressed: (_) => actions.setNoiseSuppression(!state.noiseSuppression),
-      ),
+      // On a computer it stands with the microphones, under Audio
+      if (!isDesktopPlatform)
+        _Key(
+          icon: NeoIcons.noise,
+          label: l10n.callNoise,
+          on: state.noiseSuppression,
+          enabled: !reconnecting,
+          whyOff: l10n.callKeyOffReconnecting,
+          onPressed: (_) => actions.setNoiseSuppression(!state.noiseSuppression),
+        ),
       if (state.videoAllowed)
         _Key(
           icon: NeoIcons.video,
@@ -818,7 +880,9 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       if (state.notice != null && state.notice!.isNotEmpty) (state.notice!, c.ink2),
     ];
 
+    if (ref.watch(callDevicesAskedProvider)) _openAsked();
     return LayoutBuilder(
+      key: _page,
       builder: (context, box) {
         final scale = MediaQuery.textScalerOf(context).scale(1);
         final desktop = isDesktopPlatform;
@@ -963,6 +1027,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             // In the place of the keys: who calls and Hang up stay in sight
             ? _BesideEmergency(actions: actions)
             : _Keys(
+                key: _keyGrid,
                 keys: keys,
                 columns: layout.columns,
                 size: layout.keySize,
@@ -972,7 +1037,12 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
               );
         // Hang up stays where it is in every state, also while the call
         // reconnects.
-        final hangUp = HangUpButton(label: l10n.callHangUp, height: layout.hangUpHeight, onPressed: actions.hangUp);
+        final hangUp = HangUpButton(
+          key: _hangUp,
+          label: l10n.callHangUp,
+          height: layout.hangUpHeight,
+          onPressed: actions.hangUp,
+        );
 
         if (layout.landscape) {
           return Semantics(
@@ -1116,6 +1186,7 @@ String? speakerToggleTarget(CallViewState state) {
 /// that is dimmed for a moment does not move the others.
 class _Keys extends StatelessWidget {
   const _Keys({
+    super.key,
     required this.keys,
     required this.columns,
     required this.size,
@@ -1153,6 +1224,7 @@ class _Keys extends StatelessWidget {
                               final k = keys[i];
                               return Center(
                                 child: CallControl(
+                                  key: k.key,
                                   icon: k.icon,
                                   label: k.label,
                                   semanticLabel: k.semanticLabel,

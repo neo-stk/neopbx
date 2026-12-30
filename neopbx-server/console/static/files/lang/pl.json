@@ -12527,6 +12527,7 @@
       "ringing_in": "Połączenie przychodzące",
       "ringing_out": "Dzwoni"
     },
+    "device_gone": "Urządzenie {device} nie jest już podłączone. Rozmowa trwa na domyślnym urządzeniu systemu.",
     "end": {
       "answered_elsewhere": "Odebrano na innym urządzeniu.",
       "busy": "Linia była zajęta.",
@@ -14269,13 +14270,13 @@
       "installed": "Telefon działa jako zainstalowana aplikacja.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Ta przeglądarka odtwarza połączenia przez głośnik systemu. Wybierz inny w ustawieniach dźwięku systemu.",
       "notifications": "Powiadomienia",
       "notifications_unsupported": "Ta przeglądarka nie może wyświetlać powiadomień.",
       "notify_hidden_tab": "Pokazuj powiadomienie o połączeniach przychodzących, gdy ta karta jest w tle",
       "permission_denied_hint": "Zezwól na powiadomienia z tej witryny w ustawieniach witryny przeglądarki.",
       "play_tone": "Odtwórz dzwonek",
       "ring_tone": "Dzwonek",
+      "ring_volume": "Głośność dzwonka",
       "ringer": "Urządzenie dzwonka",
       "save_failed": "Nie udało się zapisać ustawienia.",
       "saved": "Zapisano.",

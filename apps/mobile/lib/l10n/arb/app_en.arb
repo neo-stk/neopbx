@@ -154,6 +154,15 @@
   "@callControls": {
     "description": "Product key caller.call.controls"
   },
+  "callDeviceGone": "{device} is gone. The call goes on with the system's default.",
+  "@callDeviceGone": {
+    "description": "Product key softphone.device_gone",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
   "callDoorCamera": "Camera of {name}",
   "@callDoorCamera": {
     "description": "Product key caller.door.camera",
@@ -3273,6 +3282,10 @@
   "@desktopWindowRestore": {
     "description": "Product key mobile.desktop.window_restore"
   },
+  "deviceDefault": "The system's default",
+  "@deviceDefault": {
+    "description": "Product key webcaller.settings.default_device"
+  },
   "dialCallAgain": "Call {name} again, {number}",
   "@dialCallAgain": {
     "description": "Product key mobile.dial.call_again",
@@ -5377,6 +5390,14 @@
   "retry": "Retry",
   "@retry": {
     "description": "Product key actions.retry"
+  },
+  "ringDevice": "Ringing device",
+  "@ringDevice": {
+    "description": "Product key webcaller.settings.ringer"
+  },
+  "ringVolume": "Ringing volume",
+  "@ringVolume": {
+    "description": "Product key webcaller.settings.ring_volume"
   },
   "save": "Save",
   "@save": {

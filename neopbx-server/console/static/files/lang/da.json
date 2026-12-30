@@ -12523,6 +12523,7 @@
       "ringing_in": "Indgående opkald",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} er ikke længere tilsluttet. Opkaldet fortsætter på systemets standardenhed.",
     "end": {
       "answered_elsewhere": "Besvaret på en anden enhed.",
       "busy": "Linjen var optaget.",
@@ -14263,13 +14264,13 @@
       "installed": "Telefonen kører som en installeret app.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Denne browser afspiller opkald i systemets højttaler. Vælg en anden i systemets lydindstillinger.",
       "notifications": "Notifikationer",
       "notifications_unsupported": "Denne browser kan ikke vise notifikationer.",
       "notify_hidden_tab": "Vis en notifikation om indgående opkald, mens denne fane er i baggrunden",
       "permission_denied_hint": "Tillad notifikationer for dette websted i browserens webstedsindstillinger.",
       "play_tone": "Afspil ringetonen",
       "ring_tone": "Ringetone",
+      "ring_volume": "Ringelydstyrke",
       "ringer": "Ringeenhed",
       "save_failed": "Indstillingen kunne ikke gemmes.",
       "saved": "Gemt.",

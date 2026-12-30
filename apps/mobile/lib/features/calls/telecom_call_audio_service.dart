@@ -6,10 +6,14 @@ import 'package:telecom/telecom.dart' as tc;
 
 import '../settings/call_audio_service.dart';
 import '../voicemail/wav_encoder.dart';
+import 'call_devices.dart';
 import 'call_tones.dart';
 
 /// Opens a live 16 kHz mono PCM16 microphone stream for level metering.
-typedef MicPcmStreamOpener = Future<({Stream<Uint8List> stream, Future<void> Function() stop})> Function();
+/// [on] is the chosen microphone, null for the system's default.
+typedef MicPcmStreamOpener = Future<({Stream<Uint8List> stream, Future<void> Function() stop})> Function(
+  CallDevice? on,
+);
 
 /// Production [CallAudioService] backed by [tc.Telecom] audio routes,
 /// [CallTonePlayer] WAV tone synthesis and real microphone PCM level metering
@@ -30,9 +34,19 @@ class TelecomCallAudioService implements CallAudioService {
   int _micRun = 0;
   bool _disposed = false;
 
-  static Future<({Stream<Uint8List> stream, Future<void> Function() stop})> _defaultOpenMicStream() async {
+  static Future<({Stream<Uint8List> stream, Future<void> Function() stop})> _defaultOpenMicStream(
+    CallDevice? on,
+  ) async {
     final recorder = AudioRecorder();
-    const config = RecordConfig(encoder: AudioEncoder.pcm16bits, sampleRate: greetingSampleRate, numChannels: 1);
+    final inputs = on == null ? const <InputDevice>[] : await recorder.listInputDevices();
+    // The call engine and the recorder can name a microphone differently
+    final found = findDevice([for (final d in inputs) CallDevice(d.id, d.label)], on);
+    final config = RecordConfig(
+      encoder: AudioEncoder.pcm16bits,
+      sampleRate: greetingSampleRate,
+      numChannels: 1,
+      device: inputs.where((d) => d.id == found?.id).firstOrNull,
+    );
     final stream = await recorder.startStream(config);
     return (
       stream: stream,
@@ -91,16 +105,16 @@ class TelecomCallAudioService implements CallAudioService {
   Future<void> stopRingTone() => _tonePlayer.stopRingtonePreview();
 
   @override
-  Future<void> playTestTone() async {
+  Future<void> playTestTone({CallDevice? on}) async {
     if (_disposed) return;
-    await _tonePlayer.playTestTone();
+    await _tonePlayer.playTestTone(on: on);
   }
 
   @override
   Future<void> stopTestTone() => _tonePlayer.stopTestTone();
 
   @override
-  Stream<double> microphoneLevel() {
+  Stream<double> microphoneLevel({CallDevice? on}) {
     unawaited(_stopMicStream());
     final previous = _levelController;
     _levelController = null;
@@ -108,17 +122,17 @@ class TelecomCallAudioService implements CallAudioService {
       unawaited(previous.close());
     }
     _levelController = StreamController<double>.broadcast(
-      onListen: () => unawaited(_startMicStream()),
+      onListen: () => unawaited(_startMicStream(on)),
       onCancel: () => unawaited(_stopMicStream()),
     );
     return _levelController!.stream;
   }
 
-  Future<void> _startMicStream() async {
+  Future<void> _startMicStream(CallDevice? on) async {
     if (_disposed) return;
     final run = ++_micRun;
     try {
-      final opened = await _openMicStream();
+      final opened = await _openMicStream(on);
       if (run != _micRun || _levelController == null || _levelController!.isClosed) {
         await opened.stop();
         return;

@@ -111,6 +111,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callControls => '通話の操作';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device が接続されていません。通話はシステムの既定のデバイスで続いています。';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name のカメラ';
   }
@@ -2234,6 +2239,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopWindowRestore => '元に戻す';
 
   @override
+  String get deviceDefault => 'システムの既定';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name に再発信、$number';
   }
@@ -3655,6 +3663,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get retry => '再試行';
+
+  @override
+  String get ringDevice => '着信音の出力先';
+
+  @override
+  String get ringVolume => '着信音の音量';
 
   @override
   String get save => '保存';

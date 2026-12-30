@@ -111,6 +111,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callControls => '통화 조작';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device 연결이 끊겼습니다. 통화는 시스템 기본 장치로 계속됩니다.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name 카메라';
   }
@@ -2234,6 +2239,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopWindowRestore => '이전 크기로 복원';
 
   @override
+  String get deviceDefault => '시스템 기본값';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name에게 다시 전화, $number';
   }
@@ -3656,6 +3664,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get retry => '다시 시도';
+
+  @override
+  String get ringDevice => '벨소리 장치';
+
+  @override
+  String get ringVolume => '벨소리 크기';
 
   @override
   String get save => '저장';

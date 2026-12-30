@@ -130,6 +130,7 @@ DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
       return ref.read(callSettingsProvider).value?.ringDevice;
     }
   },
+  ringVolume: () => ref.read(callSettingsProvider).value?.ringVolume ?? 1,
 );
 
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {

@@ -222,18 +222,19 @@ class NeoRow extends StatelessWidget {
 /// call", "Noise suppression".
 class LineRow extends StatelessWidget {
   const LineRow({
-    required this.icon,
     required this.label,
     super.key,
+    this.icon,
     this.subtitle,
     this.onPressed,
     this.switchValue,
     this.opens = true,
     this.subtitleWidget,
     this.trailing,
+    this.compact = false,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final String? subtitle;
 
@@ -251,17 +252,25 @@ class LineRow extends StatelessWidget {
   /// its thing at once (Copy number).
   final bool opens;
 
+  /// Under compact [OptionRow]s, as one of them.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
-    final title = Text(label, style: NeoText.body.copyWith(color: c.ink));
+    final title = Text(
+      label,
+      style: compact
+          ? NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w500)
+          : NeoText.body.copyWith(color: c.ink),
+    );
     return NeoPressable(
       onPressed: onPressed,
       toggled: switchValue,
       builder: (context, state) => Opacity(
         opacity: state.enabled || subtitle != null || subtitleWidget != null ? 1 : 0.38,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: compact ? NeoSize.touch : 48),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s1),
           decoration: BoxDecoration(
             color: state.pressed ? c.pressed : null,
@@ -269,8 +278,7 @@ class LineRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 24, color: c.ink2),
-              const SizedBox(width: NeoSpace.s3),
+              if (icon != null) ...[Icon(icon, size: 24, color: c.ink2), const SizedBox(width: NeoSpace.s3)],
               Expanded(
                 child: subtitle == null && subtitleWidget == null
                     ? title
@@ -355,6 +363,7 @@ class OptionRow extends StatelessWidget {
     this.end,
     this.onPressed,
     this.disabled = false,
+    this.compact = false,
   });
 
   final String title;
@@ -370,6 +379,9 @@ class OptionRow extends StatelessWidget {
   /// Shown at 45 % and not choosable, such as a colleague on do not disturb.
   final bool disabled;
 
+  /// As high as a finger needs and no higher.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
@@ -380,7 +392,7 @@ class OptionRow extends StatelessWidget {
       builder: (context, state) => Opacity(
         opacity: disabled ? 0.45 : 1,
         child: Container(
-          constraints: const BoxConstraints(minHeight: NeoSize.row),
+          constraints: BoxConstraints(minHeight: compact ? NeoSize.touch : NeoSize.row),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s1, vertical: NeoSpace.s2),
           decoration: BoxDecoration(
             color: state.pressed ? c.pressed : null,

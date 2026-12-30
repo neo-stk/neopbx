@@ -13,6 +13,7 @@ import '../../core/phone_systems/connection.dart';
 import '../../core/platform/app_permissions.dart';
 import '../../core/platform/app_security.dart';
 import '../../core/platform/desktop_platform.dart';
+import '../calls/call_devices.dart';
 import '../sign_in/sign_in_controller.dart' show signInActiveCountProvider;
 import 'app_lock_guard.dart';
 import 'call_audio_service.dart';
@@ -117,6 +118,9 @@ class CallSettings {
     this.noiseSuppressionDefault = true,
     this.smartPaste = true,
     this.ringDevice,
+    this.ringVolume = 1,
+    this.microphone,
+    this.speaker,
   });
 
   factory CallSettings.fromJson(Map<String, Object?> json) => CallSettings(
@@ -133,6 +137,9 @@ class CallSettings {
     ringDevice: json['ring_device'] is String && (json['ring_device']! as String).isNotEmpty
         ? json['ring_device']! as String
         : null,
+    ringVolume: json['ring_volume'] is num ? (json['ring_volume']! as num).toDouble().clamp(0.0, 1.0) : 1,
+    microphone: CallDevice.fromJson(json['microphone']),
+    speaker: CallDevice.fromJson(json['speaker']),
   );
 
   final RingToneChoice ringTone;
@@ -146,6 +153,13 @@ class CallSettings {
   /// The output a computer rings on (#1291); null is the system's own.
   final String? ringDevice;
 
+  /// How loud it rings, 0 to 1.
+  final double ringVolume;
+
+  /// What a computer's calls use; null is the system's default.
+  final CallDevice? microphone;
+  final CallDevice? speaker;
+
   CallSettings copyWith({
     RingToneChoice? ringTone,
     bool? vibration,
@@ -155,6 +169,9 @@ class CallSettings {
     bool? noiseSuppressionDefault,
     bool? smartPaste,
     String? Function()? ringDevice,
+    double? ringVolume,
+    CallDevice? Function()? microphone,
+    CallDevice? Function()? speaker,
   }) => CallSettings(
     ringTone: ringTone ?? this.ringTone,
     vibration: vibration ?? this.vibration,
@@ -164,6 +181,9 @@ class CallSettings {
     noiseSuppressionDefault: noiseSuppressionDefault ?? this.noiseSuppressionDefault,
     smartPaste: smartPaste ?? this.smartPaste,
     ringDevice: ringDevice != null ? ringDevice() : this.ringDevice,
+    ringVolume: ringVolume ?? this.ringVolume,
+    microphone: microphone != null ? microphone() : this.microphone,
+    speaker: speaker != null ? speaker() : this.speaker,
   );
 
   Map<String, Object?> toJson() => {
@@ -175,6 +195,9 @@ class CallSettings {
     'noise_suppression_default': noiseSuppressionDefault,
     'smart_paste': smartPaste,
     'ring_device': ?ringDevice,
+    'ring_volume': ringVolume,
+    'microphone': ?microphone?.toJson(),
+    'speaker': ?speaker?.toJson(),
   };
 }
 

@@ -114,6 +114,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callControls => 'Anrufsteuerung';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device ist nicht mehr da. Der Anruf läuft auf dem Standardgerät des Systems weiter.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera von $name';
   }
@@ -2287,6 +2292,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopWindowRestore => 'Wiederherstellen';
 
   @override
+  String get deviceDefault => 'Standard des Systems';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name noch einmal anrufen, $number';
   }
@@ -3745,6 +3753,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get retry => 'Erneut versuchen';
+
+  @override
+  String get ringDevice => 'Klingelgerät';
+
+  @override
+  String get ringVolume => 'Klingellautstärke';
 
   @override
   String get save => 'Speichern';

@@ -111,6 +111,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callControls => 'عناصر التحكم في المكالمة';
 
   @override
+  String callDeviceGone(String device) {
+    return 'لم يعد $device متصلاً. تستمر المكالمة على الجهاز الافتراضي في النظام.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'كاميرا $name';
   }
@@ -2255,6 +2260,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopWindowRestore => 'استعادة';
 
   @override
+  String get deviceDefault => 'الافتراضي في النظام';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'الاتصال بـ $name مرة أخرى، $number';
   }
@@ -3690,6 +3698,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get retry => 'إعادة المحاولة';
+
+  @override
+  String get ringDevice => 'جهاز الرنين';
+
+  @override
+  String get ringVolume => 'مستوى صوت الرنين';
 
   @override
   String get save => 'حفظ';

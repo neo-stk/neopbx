@@ -111,6 +111,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callControls => '通话控制';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device 已断开。通话在系统默认设备上继续。';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name 的摄像头';
   }
@@ -2231,6 +2236,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopWindowRestore => '还原';
 
   @override
+  String get deviceDefault => '系统默认';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '再次呼叫 $name，$number';
   }
@@ -3652,6 +3660,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get retry => '重试';
+
+  @override
+  String get ringDevice => '响铃设备';
+
+  @override
+  String get ringVolume => '响铃音量';
 
   @override
   String get save => '保存';
@@ -5111,6 +5125,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callControls => '通話控制';
+
+  @override
+  String callDeviceGone(String device) {
+    return '$device 已中斷連線。通話會在系統預設裝置上繼續。';
+  }
 
   @override
   String callDoorCamera(String name) {
@@ -7233,6 +7252,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopWindowRestore => '還原';
 
   @override
+  String get deviceDefault => '系統預設';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '再次撥打給 $name，$number';
   }
@@ -8654,6 +8676,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get retry => '重試';
+
+  @override
+  String get ringDevice => '響鈴裝置';
+
+  @override
+  String get ringVolume => '響鈴音量';
 
   @override
   String get save => '儲存';

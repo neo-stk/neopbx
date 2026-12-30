@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/logging/app_log.dart';
 import '../../core/platform/app_permissions.dart';
+import '../calls/call_devices.dart';
 import '../calls/call_tones.dart';
 import '../settings/call_audio_service.dart';
 
@@ -298,15 +299,33 @@ List<SoundDevice> parsePactlSinks(String json) {
 /// The tones are the phone app's (`CallToneGenerator`), written once to the
 /// app's temporary folder.
 class DesktopTonePlayer implements CallTonePlayer {
-  DesktopTonePlayer(this._player, {Future<Directory> Function()? folder, FutureOr<String?> Function()? ringDevice})
-    : _folder = folder ?? (() => Directory.systemTemp.createTemp('neopbx-tones-')),
-      _ringDevice = ringDevice ?? (() => null);
+  DesktopTonePlayer(
+    this._player, {
+    Future<Directory> Function()? folder,
+    FutureOr<String?> Function()? ringDevice,
+    double Function()? ringVolume,
+  }) : _folder = folder ?? (() => Directory.systemTemp.createTemp('neopbx-tones-')),
+       _ringDevice = ringDevice ?? (() => null),
+       _ringVolume = ringVolume ?? (() => 1);
 
   final SoundPlayer _player;
 
-  /// The output the ringer and the test tone play on (#1291); ring-back and
-  /// the call-waiting tone belong to the call and play where it plays.
+  /// The output it rings on (#1291); ring-back and the call-waiting tone
+  /// belong to the call and play where it plays.
   final FutureOr<String?> Function() _ringDevice;
+
+  /// How loud it rings, 0 to 1. Read once [_ringDevice] answered.
+  final double Function() _ringVolume;
+
+  _Wanted _ringTone(RingToneChoice tone, String? device, {required bool loop}) {
+    final volume = _ringVolume();
+    return _Wanted(
+      volume >= 1 ? 'ring_${tone.name}' : 'ring_${tone.name}_${(volume * 100).round()}',
+      () => CallToneGenerator.atVolume(CallToneGenerator.ringToneWav(tone), volume),
+      loop: loop,
+      device: device,
+    );
+  }
 
   /// Counts the asks for the ringer, the preview and the test tone, each on
   /// its own: one stopped while its output was looked up does not start
@@ -413,19 +432,15 @@ class DesktopTonePlayer implements CallTonePlayer {
   Future<void> stopEndTone() async {}
 
   @override
-  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) => _wantOnRingDevice(
-    'ring',
-    (device) => _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: loop, device: device),
-  );
+  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) =>
+      _wantOnRingDevice('ring', (device) => _ringTone(tone, device, loop: loop));
 
   @override
   Future<void> stopRingtone() => _stopOnRingDevice('ring');
 
   @override
-  Future<void> playRingtonePreview(RingToneChoice tone) => _wantOnRingDevice(
-    'preview',
-    (device) => _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: false, device: device),
-  );
+  Future<void> playRingtonePreview(RingToneChoice tone) =>
+      _wantOnRingDevice('preview', (device) => _ringTone(tone, device, loop: false));
 
   @override
   Future<void> stopRingtonePreview() => _stopOnRingDevice('preview');
@@ -438,10 +453,15 @@ class DesktopTonePlayer implements CallTonePlayer {
   Future<void> stopCallWaiting() => _unwant('call_waiting');
 
   @override
-  Future<void> playTestTone() => _wantOnRingDevice(
-    'test',
-    (device) => _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: device),
-  );
+  Future<void> playTestTone({CallDevice? on}) async {
+    final ask = _asks['test'] = (_asks['test'] ?? 0) + 1;
+    // The call engine and the system's player can name an output differently
+    final device = on == null
+        ? null
+        : findDevice([for (final d in await _player.devices()) CallDevice(d.id, d.name)], on)?.id;
+    if (ask != _asks['test']) return;
+    await _want('test', _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: device));
+  }
 
   @override
   Future<void> stopTestTone() => _stopOnRingDevice('test');

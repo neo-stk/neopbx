@@ -12523,6 +12523,7 @@
       "ringing_in": "Chamada recebida",
       "ringing_out": "A tocar"
     },
+    "device_gone": "{device} já não está ligado. A chamada continua no dispositivo predefinido do sistema.",
     "end": {
       "answered_elsewhere": "Atendida noutro dispositivo.",
       "busy": "A linha estava ocupada.",
@@ -14263,13 +14264,13 @@
       "installed": "O telefone funciona como aplicação instalada.",
       "microphone": "Microfone",
       "microphone_n": "Microfone {n}",
-      "no_speaker_choice": "Este navegador reproduz as chamadas no altifalante do sistema. Escolha outro nas definições de som do sistema.",
       "notifications": "Notificações",
       "notifications_unsupported": "Este navegador não pode mostrar notificações.",
       "notify_hidden_tab": "Mostrar uma notificação das chamadas recebidas enquanto este separador está em segundo plano",
       "permission_denied_hint": "Permita as notificações deste site nas definições do site do navegador.",
       "play_tone": "Reproduzir o toque",
       "ring_tone": "Toque",
+      "ring_volume": "Volume do toque",
       "ringer": "Dispositivo de toque",
       "save_failed": "Não foi possível guardar a definição.",
       "saved": "Guardado.",

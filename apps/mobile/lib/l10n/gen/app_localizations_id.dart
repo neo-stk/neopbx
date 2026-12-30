@@ -112,6 +112,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get callControls => 'Kontrol panggilan';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device tidak tersambung lagi. Panggilan berlanjut di perangkat bawaan sistem.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera $name';
   }
@@ -2273,6 +2278,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWindowRestore => 'Pulihkan';
 
   @override
+  String get deviceDefault => 'Bawaan sistem';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Panggil $name lagi, $number';
   }
@@ -3722,6 +3730,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get retry => 'Coba lagi';
+
+  @override
+  String get ringDevice => 'Perangkat dering';
+
+  @override
+  String get ringVolume => 'Volume dering';
 
   @override
   String get save => 'Simpan';

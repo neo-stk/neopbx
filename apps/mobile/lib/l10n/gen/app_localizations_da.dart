@@ -112,6 +112,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callControls => 'Opkaldsknapper';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device er ikke længere tilsluttet. Opkaldet fortsætter på systemets standardenhed.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera for $name';
   }
@@ -2271,6 +2276,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopWindowRestore => 'Gendan';
 
   @override
+  String get deviceDefault => 'Systemets standard';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Ring til $name igen, $number';
   }
@@ -3715,6 +3723,12 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get retry => 'Prøv igen';
+
+  @override
+  String get ringDevice => 'Ringeenhed';
+
+  @override
+  String get ringVolume => 'Ringelydstyrke';
 
   @override
   String get save => 'Gem';

@@ -111,6 +111,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callControls => 'Arama denetimleri';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device artık bağlı değil. Görüşme sistemin varsayılan cihazıyla sürüyor.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name kamerası';
   }
@@ -2269,6 +2274,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopWindowRestore => 'Önceki boyuta getir';
 
   @override
+  String get deviceDefault => 'Sistemin varsayılanı';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name yeniden ara, $number';
   }
@@ -3716,6 +3724,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get retry => 'Yeniden dene';
+
+  @override
+  String get ringDevice => 'Zil cihazı';
+
+  @override
+  String get ringVolume => 'Zil sesi düzeyi';
 
   @override
   String get save => 'Kaydet';

@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:telecom/telecom.dart' as tc;
 
 import '../settings/call_audio_service.dart';
+import 'call_devices.dart';
 
 /// Synthesizes PCM16 WAV tones for ringback, ringtones and speaker test without
 /// shipping binary audio assets.
@@ -58,6 +59,17 @@ class CallToneGenerator {
       }
       return 0.0;
     });
+  }
+
+  /// The [wav] of this class at [volume], 0 to 1.
+  static Uint8List atVolume(Uint8List wav, double volume) {
+    if (volume >= 1) return wav;
+    final out = Uint8List.fromList(wav);
+    final samples = ByteData.sublistView(out, 44);
+    for (var i = 0; i < samples.lengthInBytes; i += 2) {
+      samples.setInt16(i, (samples.getInt16(i, Endian.little) * volume).round(), Endian.little);
+    }
+    return out;
   }
 
   /// Synthesizes one of NeoPBX's ring tones (`chord`, `classic`, `bright`, `soft`,
@@ -185,7 +197,9 @@ abstract interface class CallTonePlayer {
   /// an emergency call.
   Future<void> playCallWaiting({bool once = false});
   Future<void> stopCallWaiting();
-  Future<void> playTestTone();
+
+  /// The test tone, on the speaker [on]; null is the system's default.
+  Future<void> playTestTone({CallDevice? on});
   Future<void> stopTestTone();
   Future<void> dispose();
 }
@@ -298,7 +312,7 @@ class TelecomCallTonePlayer implements CallTonePlayer {
   }
 
   @override
-  Future<void> playTestTone() => _fallback.playTestTone();
+  Future<void> playTestTone({CallDevice? on}) => _fallback.playTestTone(on: on);
 
   @override
   Future<void> stopTestTone() => _fallback.stopTestTone();
@@ -453,7 +467,7 @@ class JustAudioCallTonePlayer implements CallTonePlayer {
   }
 
   @override
-  Future<void> playTestTone() async {
+  Future<void> playTestTone({CallDevice? on}) async {
     if (_disposed) return;
     try {
       final player = _testPlayer ??= _createPlayer();
@@ -573,7 +587,7 @@ class FakeCallTonePlayer implements CallTonePlayer {
   }
 
   @override
-  Future<void> playTestTone() async {
+  Future<void> playTestTone({CallDevice? on}) async {
     testTonePlaying = true;
     testToneStarts++;
   }

@@ -21,6 +21,7 @@ class NeoSheet extends StatelessWidget {
     this.actions = const [],
     this.bottom = true,
     this.scrollable = true,
+    this.flat = false,
   });
 
   final String title;
@@ -34,6 +35,9 @@ class NeoSheet extends StatelessWidget {
 
   /// The body scrolls inside the sheet (false for a body with its own list).
   final bool scrollable;
+
+  /// A line around it and no shadow.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +53,7 @@ class NeoSheet extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: c.raised,
-            boxShadow: [c.shadow],
+            boxShadow: flat ? null : [c.shadow],
             borderRadius: bottom
                 ? const BorderRadius.vertical(top: Radius.circular(NeoRadius.l))
                 : BorderRadius.circular(NeoRadius.l),
@@ -130,11 +134,13 @@ class NeoSheet extends StatelessWidget {
 }
 
 /// Opens a sheet: a bottom sheet on a phone, a popover next to [anchor] on a
-/// tablet. [builder] gets whether it is a bottom sheet.
+/// tablet, [below] it and ending with it for a choice at the end of a row.
+/// [builder] gets whether it is a bottom sheet.
 Future<T?> showNeoSheet<T>({
   required BuildContext context,
   required Widget Function(BuildContext context, bool bottom) builder,
   BuildContext? anchor,
+  bool below = false,
 }) {
   final c = context.neo;
   final reduce = context.reduceMotion;
@@ -170,7 +176,7 @@ Future<T?> showNeoSheet<T>({
     barrierColor: Colors.transparent,
     transitionDuration: duration,
     pageBuilder: (context, animation, secondary) =>
-        _Popover(anchor: anchorRect, area: overlay.size, child: builder(context, false)),
+        _Popover(anchor: anchorRect, below: below, area: overlay.size, child: builder(context, false)),
     transitionBuilder: (context, animation, secondary, child) => FadeTransition(
       opacity: CurvedAnimation(parent: animation, curve: NeoMotion.easeOut),
       child: ScaleTransition(
@@ -181,11 +187,149 @@ Future<T?> showNeoSheet<T>({
   );
 }
 
+/// What a popover over a running call leaves free: it stands beside [keys],
+/// or over the upper part of [page] and never under the top of [hangUp].
+typedef KeptFree = ({Rect page, Rect keys, Rect hangUp});
+
+/// Opens a popover beside a running call. The call under it stays in use:
+/// Hang up works with the first click, which also closes the popover. A press
+/// on [anchor] is its own, so the control that opened it can close it.
+Future<void> showNeoSheetBesideCall({
+  required BuildContext context,
+  required BuildContext anchor,
+  required KeptFree? Function() free,
+  required WidgetBuilder builder,
+}) => Navigator.of(context).push(_BesideCallRoute(anchor: anchor, free: free, builder: builder));
+
+class _BesideCallRoute extends PopupRoute<void> {
+  _BesideCallRoute({required this.anchor, required this.free, required this.builder});
+
+  final BuildContext anchor;
+  final KeptFree? Function() free;
+  final WidgetBuilder builder;
+
+  @override
+  Color? get barrierColor => null;
+
+  /// Escape closes it.
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Widget buildModalBarrier() => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (event) {
+      final box = anchor.mounted ? anchor.findRenderObject() : null;
+      if (box is RenderBox && box.hasSize && (Offset.zero & box.size).contains(box.globalToLocal(event.position))) {
+        return;
+      }
+      if (isCurrent) navigator?.pop();
+    },
+  );
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) => _BesideCall(
+    free: free,
+    child: Builder(builder: builder),
+  );
+}
+
+class _BesideCall extends StatefulWidget {
+  const _BesideCall({required this.free, required this.child});
+
+  final KeptFree? Function() free;
+  final Widget child;
+
+  @override
+  State<_BesideCall> createState() => _BesideCallState();
+}
+
+class _BesideCallState extends State<_BesideCall> {
+  late KeptFree? _free = widget.free();
+  Size? _size;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (_size != null && _size != size) {
+      // The window changed: the call under it is laid out in this frame
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _free = widget.free());
+      });
+    }
+    _size = size;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomSingleChildLayout(delegate: _BesideCallLayout(_free, MediaQuery.paddingOf(context)), child: widget.child);
+}
+
+class _BesideCallLayout extends SingleChildLayoutDelegate {
+  const _BesideCallLayout(this.free, this.padding);
+
+  final KeptFree? free;
+  final EdgeInsets padding;
+
+  static const _margin = NeoSpace.s3;
+  static const _width = 360.0;
+
+  /// The narrowest it stands beside the keys before it goes over the page.
+  static const _narrowest = 256.0;
+
+  /// Where it may be, and whether that is beside the keys.
+  (Rect, bool) _room(Size size) {
+    final whole = padding.deflateRect(Offset.zero & size).deflate(_margin);
+    final free = this.free;
+    if (free == null) return (whole, false);
+    final left = free.keys.right + NeoSpace.s4;
+    final right = math.min(whole.right, free.page.right - _margin);
+    if (right - left >= _narrowest) return (Rect.fromLTRB(left, whole.top, right, whole.bottom), true);
+    return (
+      Rect.fromLTRB(
+        math.max(whole.left, free.page.left + _margin),
+        math.max(whole.top, free.page.top + _margin),
+        right,
+        free.hangUp.top - NeoSpace.s2,
+      ),
+      false,
+    );
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final (room, _) = _room(constraints.biggest);
+    return BoxConstraints(
+      minWidth: math.max(0, math.min(_width, room.width)),
+      maxWidth: math.max(0, math.min(_width, room.width)),
+      maxHeight: math.max(0, room.height),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final (room, beside) = _room(size);
+    if (!beside) return Offset(room.left + (room.width - childSize.width) / 2, room.top);
+    return Offset(room.left, free!.keys.top.clamp(room.top, math.max(room.top, room.bottom - childSize.height)));
+  }
+
+  @override
+  bool shouldRelayout(_BesideCallLayout old) => old.free != free || old.padding != padding;
+}
+
 /// A 360 px popover beside its anchor, kept inside the screen.
 class _Popover extends StatelessWidget {
-  const _Popover({required this.anchor, required this.area, required this.child});
+  const _Popover({required this.anchor, required this.below, required this.area, required this.child});
 
   final Rect? anchor;
+  final bool below;
   final Size area;
   final Widget child;
 
@@ -200,6 +344,9 @@ class _Popover extends StatelessWidget {
     if (a == null) {
       left = (area.width - width) / 2;
       top = area.height * 0.2;
+    } else if (below) {
+      left = Directionality.of(context) == TextDirection.rtl ? a.left : a.right - width;
+      top = a.bottom + NeoSpace.s3;
     } else if (a.left - width - NeoSpace.s2 >= margin) {
       // Beside the control, on its start side: controls in the call column
       // open to its left.

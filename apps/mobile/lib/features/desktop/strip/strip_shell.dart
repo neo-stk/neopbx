@@ -343,6 +343,10 @@ class _Strip extends ConsumerWidget {
               expanded: expanded,
               actions: source.actions,
               onOpen: () => controller.show(StripSection.call),
+              onAudio: () {
+                ref.read(callDevicesAskedProvider.notifier).ask();
+                controller.show(StripSection.call);
+              },
             )
           else
             _StripButton(
@@ -717,12 +721,21 @@ Future<bool> _confirmCall(BuildContext context, String title) async {
 /// The call on the strip: who, and the time; Answer and Decline while it
 /// rings with the column folded, Hang up while it runs folded.
 class _LiveCall extends StatelessWidget {
-  const _LiveCall({required this.call, required this.expanded, required this.actions, required this.onOpen});
+  const _LiveCall({
+    required this.call,
+    required this.expanded,
+    required this.actions,
+    required this.onOpen,
+    required this.onAudio,
+  });
 
   final CallViewState call;
   final bool expanded;
   final CallActions actions;
   final VoidCallback onOpen;
+
+  /// Opens the call with its microphones and speakers.
+  final VoidCallback onAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -782,6 +795,10 @@ class _LiveCall extends StatelessWidget {
               _SmallCallAction(label: l10n.decline, tone: CallTone.red, onPressed: actions.decline),
             ] else if (!expanded) ...[
               const SizedBox(height: NeoSpace.s2),
+              if (call.fax == null && !call.waitsForConnection && call.phase != CallPhase.moved) ...[
+                _SmallCallAction(label: l10n.audio, onPressed: onAudio),
+                const SizedBox(height: NeoSpace.s2),
+              ],
               _SmallCallAction(label: l10n.callHangUp, tone: CallTone.red, onPressed: actions.hangUp),
             ],
           ],
@@ -1198,10 +1215,12 @@ class _Results extends ConsumerWidget {
 /// Answer, Decline and Hang up on the 76 px strip: a 44 px round key with a
 /// small word under it.
 class _SmallCallAction extends StatelessWidget {
-  const _SmallCallAction({required this.label, required this.tone, required this.onPressed});
+  const _SmallCallAction({required this.label, required this.onPressed, this.tone});
 
   final String label;
-  final CallTone tone;
+
+  /// Answer or Decline and Hang up; null is Audio.
+  final CallTone? tone;
   final VoidCallback onPressed;
 
   @override
@@ -1219,7 +1238,12 @@ class _SmallCallAction extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: lime ? (state.pressed ? c.limePressed : c.lime) : (state.pressed ? c.redPressed : c.red),
+              color: switch (tone) {
+                null => state.pressed ? c.pressed : null,
+                _ when lime => state.pressed ? c.limePressed : c.lime,
+                _ => state.pressed ? c.redPressed : c.red,
+              },
+              border: tone == null ? Border.all(color: c.lineStrong) : null,
             ),
             foregroundDecoration: state.focused
                 ? BoxDecoration(
@@ -1227,7 +1251,11 @@ class _SmallCallAction extends StatelessWidget {
                     border: Border.all(color: c.focus, width: 2),
                   )
                 : null,
-            child: Icon(lime ? NeoIcons.call : NeoIcons.end, size: 22, color: lime ? c.onLime : c.onRed),
+            child: switch (tone) {
+              null => Icon(NeoIcons.audio, size: 22, color: c.ink),
+              _ when lime => Icon(NeoIcons.call, size: 22, color: c.onLime),
+              _ => Icon(NeoIcons.end, size: 22, color: c.onRed),
+            },
           ),
           const SizedBox(height: 2),
           Text(

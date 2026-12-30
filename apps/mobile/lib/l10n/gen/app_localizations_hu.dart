@@ -113,6 +113,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callControls => 'Hívásvezérlők';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device már nincs csatlakoztatva. A hívás a rendszer alapértelmezett eszközén folytatódik.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name kamerája';
   }
@@ -2277,6 +2282,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopWindowRestore => 'Előző méret';
 
   @override
+  String get deviceDefault => 'A rendszer alapértelmezése';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name újrahívása, $number';
   }
@@ -3730,6 +3738,12 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get retry => 'Újra';
+
+  @override
+  String get ringDevice => 'Csengő eszköz';
+
+  @override
+  String get ringVolume => 'Csengés hangereje';
 
   @override
   String get save => 'Mentés';

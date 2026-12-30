@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../calls/call_devices.dart';
 import '../calls/call_providers.dart';
 import '../calls/telecom_call_audio_service.dart';
 
@@ -21,11 +22,14 @@ abstract interface class CallAudioService {
   Future<List<AudioRouteChoice>> availableRoutes();
   Future<void> playRingTone(RingToneChoice tone);
   Future<void> stopRingTone();
-  Future<void> playTestTone();
+
+  /// The test tone on the speaker for calls [on], null for the default.
+  Future<void> playTestTone({CallDevice? on});
   Future<void> stopTestTone();
 
-  /// Normalized microphone input level (`0.0` to `1.0`) while the test runs.
-  Stream<double> microphoneLevel();
+  /// Normalized input level (`0.0` to `1.0`) of the microphone [on], null for
+  /// the default, while the test runs.
+  Stream<double> microphoneLevel({CallDevice? on});
   void dispose();
 }
 
@@ -42,6 +46,8 @@ class FakeCallAudioService implements CallAudioService {
   RingToneChoice? playingRingTone;
   bool playingTestTone = false;
   bool micTestActive = false;
+  CallDevice? testedMicrophone;
+  CallDevice? testedSpeaker;
   int playToneCalls = 0;
   int stopToneCalls = 0;
   final List<RingToneChoice> previewedRingTones = [];
@@ -65,7 +71,8 @@ class FakeCallAudioService implements CallAudioService {
   }
 
   @override
-  Future<void> playTestTone() async {
+  Future<void> playTestTone({CallDevice? on}) async {
+    testedSpeaker = on;
     playingTestTone = true;
     playToneCalls++;
   }
@@ -83,7 +90,8 @@ class FakeCallAudioService implements CallAudioService {
   }
 
   @override
-  Stream<double> microphoneLevel() {
+  Stream<double> microphoneLevel({CallDevice? on}) {
+    testedMicrophone = on;
     _stopMicStream();
     _levelController = StreamController<double>.broadcast(
       onListen: () {

@@ -113,6 +113,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callControls => 'Controles de la llamada';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device ya no está conectado. La llamada sigue con el dispositivo predeterminado del sistema.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Cámara de $name';
   }
@@ -2279,6 +2284,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopWindowRestore => 'Restaurar';
 
   @override
+  String get deviceDefault => 'El predeterminado del sistema';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Volver a llamar a $name, $number';
   }
@@ -3732,6 +3740,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get retry => 'Reintentar';
+
+  @override
+  String get ringDevice => 'Dispositivo de timbre';
+
+  @override
+  String get ringVolume => 'Volumen del timbre';
 
   @override
   String get save => 'Guardar';

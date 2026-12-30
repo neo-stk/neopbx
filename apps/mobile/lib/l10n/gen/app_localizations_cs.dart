@@ -111,6 +111,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callControls => 'Ovládání hovoru';
 
   @override
+  String callDeviceGone(String device) {
+    return 'Zařízení $device už není připojené. Hovor pokračuje na výchozím zařízení systému.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera: $name';
   }
@@ -2268,6 +2273,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopWindowRestore => 'Obnovit';
 
   @override
+  String get deviceDefault => 'Výchozí v systému';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Znovu zavolat $name, $number';
   }
@@ -3713,6 +3721,12 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get retry => 'Zkusit znovu';
+
+  @override
+  String get ringDevice => 'Zařízení pro vyzvánění';
+
+  @override
+  String get ringVolume => 'Hlasitost vyzvánění';
 
   @override
   String get save => 'Uložit';

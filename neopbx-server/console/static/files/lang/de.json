@@ -12523,6 +12523,7 @@
       "ringing_in": "Eingehender Anruf",
       "ringing_out": "Klingelt"
     },
+    "device_gone": "{device} ist nicht mehr da. Der Anruf läuft auf dem Standardgerät des Systems weiter.",
     "end": {
       "answered_elsewhere": "Auf einem anderen Gerät angenommen.",
       "busy": "Die Leitung war besetzt.",
@@ -14263,13 +14264,13 @@
       "installed": "Das Telefon läuft als installierte App.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Dieser Browser spielt Anrufe über den Lautsprecher des Systems ab. Wähle einen anderen in den Toneinstellungen des Systems.",
       "notifications": "Benachrichtigungen",
       "notifications_unsupported": "Dieser Browser kann keine Benachrichtigungen zeigen.",
       "notify_hidden_tab": "Für eingehende Anrufe eine Benachrichtigung zeigen, während dieser Tab im Hintergrund ist",
       "permission_denied_hint": "Erlaube Benachrichtigungen für diese Seite in den Website-Einstellungen des Browsers.",
       "play_tone": "Klingelton abspielen",
       "ring_tone": "Klingelton",
+      "ring_volume": "Klingellautstärke",
       "ringer": "Klingelgerät",
       "save_failed": "Die Einstellung konnte nicht gespeichert werden.",
       "saved": "Gespeichert.",

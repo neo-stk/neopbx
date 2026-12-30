@@ -12525,6 +12525,7 @@
       "ringing_in": "Příchozí hovor",
       "ringing_out": "Vyzvání"
     },
+    "device_gone": "Zařízení {device} už není připojené. Hovor pokračuje na výchozím zařízení systému.",
     "end": {
       "answered_elsewhere": "Přijato na jiném zařízení.",
       "busy": "Linka byla obsazená.",
@@ -14266,13 +14267,13 @@
       "installed": "Telefon běží jako nainstalovaná aplikace.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Tento prohlížeč přehrává hovory reproduktorem systému. Jiný vyberte v nastavení zvuku systému.",
       "notifications": "Oznámení",
       "notifications_unsupported": "Tento prohlížeč neumí zobrazovat oznámení.",
       "notify_hidden_tab": "Zobrazit oznámení o příchozích hovorech, když je tato karta na pozadí",
       "permission_denied_hint": "Povolte oznámení pro tento web v nastavení webu v prohlížeči.",
       "play_tone": "Přehrát vyzvánění",
       "ring_tone": "Vyzvánění",
+      "ring_volume": "Hlasitost vyzvánění",
       "ringer": "Zařízení pro vyzvánění",
       "save_failed": "Nastavení se nepodařilo uložit.",
       "saved": "Uloženo.",
