@@ -1079,6 +1079,9 @@ func renderRTP(cfg Config) *confWriter {
 	w.setInt("rtpend", s.RTPPortEnd)
 	w.setBool("strictrtp", true)
 	w.setBool("icesupport", true)
+	for _, ip := range s.notOffered() {
+		w.set("ice_deny", netip.PrefixFrom(ip, ip.BitLen()).String())
+	}
 	if s.STUNServer != "" {
 		w.set("stunaddr", s.STUNServer)
 	}
@@ -1100,6 +1103,21 @@ func renderRTP(cfg Config) *confWriter {
 		}
 	}
 	return w
+}
+
+// notOffered are the closed addresses that no setting names. Asterisk checks a
+// pair of ICEHostCandidates by its public address.
+func (s System) notOffered() []netip.Addr {
+	named := []string{s.MediaAddress, s.ExternalAddress}
+	for _, h := range s.ICEHostCandidates {
+		named = append(named, h.Local, h.Public)
+	}
+	return slices.DeleteFunc(slices.Clone(s.ClosedAddresses), func(ip netip.Addr) bool {
+		return ip == s.PublicAddress || ip == s.ExternalIP || slices.ContainsFunc(named, func(n string) bool {
+			a, err := netip.ParseAddr(n)
+			return err == nil && a.Unmap() == ip
+		})
+	})
 }
 
 // renderACL writes the address list of every SIP request. Asterisk reads

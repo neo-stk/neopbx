@@ -347,6 +347,10 @@ type System struct {
 	// Asterisk offers with a public one, for an Asterisk behind a NAT
 	// with a fixed public address (rtp.conf's ice_host_candidates).
 	ICEHostCandidates []ICEHostCandidate
+	// ClosedAddresses are the machine's addresses in networks nobody outside
+	// comes in by, such as Docker's: Asterisk leaves them out of its ICE
+	// candidates. One the settings name is offered all the same.
+	ClosedAddresses []netip.Addr
 
 	// NAT. ExternalAddress is the public IP address or host name phones
 	// outside LocalNetworks reach the server on. LocalNetworks are CIDR
