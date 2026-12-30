@@ -489,7 +489,7 @@ called from the meeting or joined by their own phone (`meetings/notice.go`):
 - A call with the emergency service or a help line on it is left alone: nobody in it is muted,
   hears a notice or is hung up on, and whoever was muted before can be heard again. The recording ends
   instead, and none starts while they are in the room. One leg cannot be left out of it, because
-  Egress records the whole room.
+  Egress records the whole room. Its file can hold the first moment of that call, until Egress has stopped.
 - It goes on over a restart of the server. No recording starts while a caller is in the room whom a server
   from before this put there, as this one cannot tell them.
 - After a step back to a server from before this, a caller who was muted at that moment stays muted:
