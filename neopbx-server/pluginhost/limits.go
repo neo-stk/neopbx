@@ -49,6 +49,9 @@ const (
 	DefaultBackoffMax        = 5 * time.Second
 	DefaultIdleTimeout       = 5 * time.Minute
 	DefaultMaxHoldDuration   = 15 * time.Minute
+	DefaultMaxHoldsPerPlugin = 32
+	DefaultMaxQueuedCalls    = 100
+	DefaultFaultWindow       = time.Hour
 	DefaultLookupTimeout     = 750 * time.Millisecond
 	DefaultMaxHelpersCap     = 8
 )
@@ -308,6 +311,15 @@ type Limits struct {
 	// MaxHoldDuration caps how long a single keep-alive hold on a plugin helper
 	// stays active before expiring automatically.
 	MaxHoldDuration time.Duration `json:"max_hold_duration"`
+	// MaxHoldsPerPlugin caps how many concurrent holds may be tracked on a
+	// single plugin at once.
+	MaxHoldsPerPlugin int `json:"max_holds_per_plugin"`
+	// MaxQueuedCalls caps how many invocations may wait for an execution slot
+	// on one plugin before excess callers get concurrency_limit immediately.
+	MaxQueuedCalls int `json:"max_queued_calls"`
+	// FaultWindow is the sliding time window over which runtime and bridge
+	// faults accumulate toward a plugin's auto-disable threshold.
+	FaultWindow time.Duration `json:"fault_window"`
 	// CompileTimeout bounds Wasm compilation before execution starts.
 	CompileTimeout time.Duration `json:"compile_timeout"`
 	// CompileSlots bounds concurrent Wasm compilations in the helper.
@@ -429,6 +441,15 @@ func (l Limits) Normalize() Limits {
 	}
 	if l.MaxHoldDuration <= 0 {
 		l.MaxHoldDuration = DefaultMaxHoldDuration
+	}
+	if l.MaxHoldsPerPlugin <= 0 {
+		l.MaxHoldsPerPlugin = DefaultMaxHoldsPerPlugin
+	}
+	if l.MaxQueuedCalls <= 0 {
+		l.MaxQueuedCalls = DefaultMaxQueuedCalls
+	}
+	if l.FaultWindow <= 0 {
+		l.FaultWindow = DefaultFaultWindow
 	}
 	return l
 }

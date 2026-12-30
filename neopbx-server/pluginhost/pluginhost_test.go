@@ -281,7 +281,8 @@ func TestEndlessLoopTimesOutAndConcurrencyIsBounded(t *testing.T) {
 	sup := startTestSupervisor(t, SupervisorOptions{
 		ConfigEnabled: true,
 		Limits: Limits{
-			Concurrency:        2,
+			// 2 general slots + 1 reserved lookup slot = 3 total.
+			Concurrency:        3,
 			DefaultCallTimeout: 250 * time.Millisecond,
 			MaxCallTimeout:     2 * time.Second,
 		},

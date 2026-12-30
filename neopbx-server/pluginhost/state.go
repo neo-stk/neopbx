@@ -36,16 +36,32 @@ const (
 	ReasonSandbox      = "sandbox"
 )
 
-// PluginFailureState tracks consecutive failed helper starts, bridge faults,
-// and runtime faults for one plugin.
+// PluginFailureState tracks consecutive failed helper starts, sliding-window
+// bridge faults, and sliding-window runtime faults for one plugin.
 type PluginFailureState struct {
-	Disabled      bool       `json:"disabled"`
-	Reason        string     `json:"reason,omitempty"`
-	LastFault     string     `json:"last_fault,omitempty"`
-	DisabledAt    *time.Time `json:"disabled_at,omitempty"`
-	FailedStarts  int        `json:"failed_starts"`
-	BridgeFaults  int        `json:"bridge_faults,omitempty"`
-	RuntimeFaults int        `json:"runtime_faults,omitempty"`
+	Disabled          bool        `json:"disabled"`
+	Reason            string      `json:"reason,omitempty"`
+	LastFault         string      `json:"last_fault,omitempty"`
+	DisabledAt        *time.Time  `json:"disabled_at,omitempty"`
+	FailedStarts      int         `json:"failed_starts"`
+	BridgeFaults      int         `json:"bridge_faults,omitempty"`
+	BridgeFaultTimes  []time.Time `json:"bridge_fault_times,omitempty"`
+	RuntimeFaults     int         `json:"runtime_faults,omitempty"`
+	RuntimeFaultTimes []time.Time `json:"runtime_fault_times,omitempty"`
+}
+
+func pruneFaultTimes(times []time.Time, now time.Time, window time.Duration) []time.Time {
+	if window <= 0 {
+		window = DefaultFaultWindow
+	}
+	cutoff := now.Add(-window)
+	var out []time.Time
+	for _, t := range times {
+		if t.After(cutoff) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // State is the persistent switch and startup-crash tracker stored in
@@ -398,10 +414,10 @@ func MarkPluginReady(dataDir, pluginKey string) error {
 	return WriteState(dataDir, st)
 }
 
-// RecordPluginBridgeFault increments the bridge-fault counter for pluginKey in
-// state.json and latches only that plugin off with ReasonBridgeFault once it
-// reaches MaxBridgeFaults.
-func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time) (pstate PluginFailureState, latched bool, err error) {
+// RecordPluginBridgeFault records a bridge fault timestamp for pluginKey in
+// state.json within window and latches only that plugin off with
+// ReasonBridgeFault once it reaches MaxBridgeFaults inside the window.
+func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time, window time.Duration) (pstate PluginFailureState, latched bool, err error) {
 	if dataDir == "" {
 		return PluginFailureState{}, false, nil
 	}
@@ -413,7 +429,8 @@ func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time) (pstate P
 		st.Plugins = make(map[string]PluginFailureState)
 	}
 	ps := st.Plugins[pluginKey]
-	ps.BridgeFaults++
+	ps.BridgeFaultTimes = append(pruneFaultTimes(ps.BridgeFaultTimes, now, window), now.UTC())
+	ps.BridgeFaults = len(ps.BridgeFaultTimes)
 	if ps.BridgeFaults >= MaxBridgeFaults && !ps.Disabled {
 		ts := now.UTC()
 		ps.Disabled = true
@@ -428,10 +445,11 @@ func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time) (pstate P
 	return ps, latched, nil
 }
 
-// RecordPluginRuntimeFault increments the runtime-fault counter for pluginKey
-// in state.json (for crashes, hangs, or memory-ceiling kills) and latches only
-// that plugin off with ReasonRuntimeFault once it reaches MaxRuntimeFaults.
-func RecordPluginRuntimeFault(dataDir, pluginKey, detail string, now time.Time) (pstate PluginFailureState, latched bool, err error) {
+// RecordPluginRuntimeFault records a runtime fault timestamp for pluginKey in
+// state.json (for crashes, hangs, or memory-ceiling kills) within window and
+// latches only that plugin off with ReasonRuntimeFault once it reaches
+// MaxRuntimeFaults inside the window.
+func RecordPluginRuntimeFault(dataDir, pluginKey, detail string, now time.Time, window time.Duration) (pstate PluginFailureState, latched bool, err error) {
 	if dataDir == "" {
 		return PluginFailureState{}, false, nil
 	}
@@ -443,7 +461,8 @@ func RecordPluginRuntimeFault(dataDir, pluginKey, detail string, now time.Time) 
 		st.Plugins = make(map[string]PluginFailureState)
 	}
 	ps := st.Plugins[pluginKey]
-	ps.RuntimeFaults++
+	ps.RuntimeFaultTimes = append(pruneFaultTimes(ps.RuntimeFaultTimes, now, window), now.UTC())
+	ps.RuntimeFaults = len(ps.RuntimeFaultTimes)
 	if detail != "" {
 		ps.LastFault = detail
 	}
@@ -461,9 +480,9 @@ func RecordPluginRuntimeFault(dataDir, pluginKey, detail string, now time.Time) 
 	return ps, latched, nil
 }
 
-// ResetPluginRuntimeFaults clears runtime faults for pluginKey in state.json
-// after the helper has run cleanly past the stability window.
-func ResetPluginRuntimeFaults(dataDir, pluginKey string) error {
+// ClearPluginFaults resets runtime and bridge fault history for pluginKey in
+// state.json after a clean idle shutdown.
+func ClearPluginFaults(dataDir, pluginKey string) error {
 	if dataDir == "" {
 		return nil
 	}
@@ -472,12 +491,15 @@ func ResetPluginRuntimeFaults(dataDir, pluginKey string) error {
 		return err
 	}
 	ps, ok := st.Plugins[pluginKey]
-	if !ok || ps.RuntimeFaults == 0 {
+	if !ok || (ps.RuntimeFaults == 0 && len(ps.RuntimeFaultTimes) == 0 && ps.BridgeFaults == 0 && len(ps.BridgeFaultTimes) == 0) {
 		return nil
 	}
 	ps.RuntimeFaults = 0
+	ps.RuntimeFaultTimes = nil
+	ps.BridgeFaults = 0
+	ps.BridgeFaultTimes = nil
 	ps.LastFault = ""
-	if !ps.Disabled && ps.FailedStarts == 0 && ps.BridgeFaults == 0 {
+	if !ps.Disabled && ps.FailedStarts == 0 {
 		delete(st.Plugins, pluginKey)
 	} else {
 		st.Plugins[pluginKey] = ps

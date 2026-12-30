@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -157,35 +158,39 @@ type pluginHold struct {
 // host-call bridge, concurrency semaphore, idle timer, keep-alive holds, and
 // fault latches for a single plugin.
 type pluginWorker struct {
-	pluginKey string
-	execSem   chan struct{}
+	pluginKey   string
+	generalSem  chan struct{}
+	lookupSem   chan struct{}
+	queuedCalls atomic.Int32
 
 	// All fields below are protected by Supervisor.mu.
-	gen            int
-	proc           *helperProc
-	spawning       bool
-	spawnDone      chan struct{}
-	spawnCancel    context.CancelFunc
-	lastSpawnErr   error
-	stopping       bool
-	stopDone       chan struct{}
-	everStarted    bool
-	activeCalls    int
-	holds          []pluginHold
-	nextHoldID     uint64
-	lastUsed       time.Time
-	restarts       int
-	backoff        time.Duration
-	nextStartAfter time.Time
-	failedStarts   int
-	bridgeFaults   int
-	runtimeFaults  int
-	lastFault      string
-	disabled       bool
-	reason         string
-	disabledAt     *time.Time
-	restartDue     time.Time
-	wantRestart    bool
+	gen               int
+	proc              *helperProc
+	spawning          bool
+	spawnDone         chan struct{}
+	spawnCancel       context.CancelFunc
+	lastSpawnErr      error
+	stopping          bool
+	stopDone          chan struct{}
+	everStarted       bool
+	activeCalls       int
+	holds             []pluginHold
+	nextHoldID        uint64
+	lastUsed          time.Time
+	restarts          int
+	backoff           time.Duration
+	nextStartAfter    time.Time
+	failedStarts      int
+	bridgeFaults      int
+	bridgeFaultTimes  []time.Time
+	runtimeFaults     int
+	runtimeFaultTimes []time.Time
+	lastFault         string
+	disabled          bool
+	reason            string
+	disabledAt        *time.Time
+	restartDue        time.Time
+	wantRestart       bool
 }
 
 // Supervisor owns the pool of per-plugin isolated helper processes, enforces
@@ -300,6 +305,7 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 			s.reason = st.Reason
 			s.disabledAt = st.DisabledAt
 			s.failedStarts = st.FailedStarts
+			now := s.now()
 			for k, ps := range st.Plugins {
 				w := s.getOrCreateWorkerLocked(k)
 				w.disabled = ps.Disabled
@@ -307,8 +313,16 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 				w.lastFault = ps.LastFault
 				w.disabledAt = ps.DisabledAt
 				w.failedStarts = ps.FailedStarts
-				w.bridgeFaults = ps.BridgeFaults
-				w.runtimeFaults = ps.RuntimeFaults
+				w.bridgeFaultTimes = pruneFaultTimes(ps.BridgeFaultTimes, now, s.limits.FaultWindow)
+				w.bridgeFaults = len(w.bridgeFaultTimes)
+				if w.bridgeFaults == 0 && ps.Disabled && ps.Reason == ReasonBridgeFault {
+					w.bridgeFaults = ps.BridgeFaults
+				}
+				w.runtimeFaultTimes = pruneFaultTimes(ps.RuntimeFaultTimes, now, s.limits.FaultWindow)
+				w.runtimeFaults = len(w.runtimeFaultTimes)
+				if w.runtimeFaults == 0 && ps.Disabled && ps.Reason == ReasonRuntimeFault {
+					w.runtimeFaults = ps.RuntimeFaults
+				}
 			}
 		}
 	}
@@ -366,11 +380,20 @@ func (s *Supervisor) getOrCreateWorkerLocked(pluginKey string) *pluginWorker {
 	if w, ok := s.workers[k]; ok {
 		return w
 	}
+	generalSlots := s.limits.Concurrency
+	var lookupSem chan struct{}
+	if generalSlots >= 2 {
+		// Reserve one execution slot for caller lookups so busy non-lookup
+		// calls cannot starve caller identification.
+		generalSlots--
+		lookupSem = make(chan struct{}, 1)
+	}
 	w := &pluginWorker{
-		pluginKey: k,
-		execSem:   make(chan struct{}, s.limits.Concurrency),
-		backoff:   s.limits.BackoffMin,
-		lastUsed:  s.now(),
+		pluginKey:  k,
+		generalSem: make(chan struct{}, generalSlots),
+		lookupSem:  lookupSem,
+		backoff:    s.limits.BackoffMin,
+		lastUsed:   s.now(),
 	}
 	s.workers[k] = w
 	return w
@@ -539,8 +562,12 @@ func (s *Supervisor) TryHoldPlugin(pluginKey string) (release func(), ok bool) {
 	s.mu.Lock()
 	now := s.now()
 	w := s.getOrCreateWorkerLocked(pluginKey)
-	alreadyHeld := s.pruneHoldsLocked(w, now) > 0
-	if !alreadyHeld && s.countHeldPluginsLocked(now) >= s.maxHeldPluginsLocked() {
+	activeHolds := s.pruneHoldsLocked(w, now)
+	if activeHolds >= s.limits.MaxHoldsPerPlugin {
+		s.mu.Unlock()
+		return func() {}, false
+	}
+	if activeHolds == 0 && s.countHeldPluginsLocked(now) >= s.maxHeldPluginsLocked() {
 		s.mu.Unlock()
 		return func() {}, false
 	}
@@ -596,7 +623,9 @@ func (s *Supervisor) EnablePlugin(pluginKey string) error {
 	w.disabledAt = nil
 	w.failedStarts = 0
 	w.bridgeFaults = 0
+	w.bridgeFaultTimes = nil
 	w.runtimeFaults = 0
+	w.runtimeFaultTimes = nil
 	w.backoff = s.limits.BackoffMin
 	w.nextStartAfter = time.Time{}
 	w.wantRestart = false
@@ -605,23 +634,26 @@ func (s *Supervisor) EnablePlugin(pluginKey string) error {
 	return nil
 }
 
-// recordBridgeFault records a host-call bridge violation against pluginKey and
-// latches only that plugin off with ReasonBridgeFault after MaxBridgeFaults.
+// recordBridgeFault records a host-call bridge violation against pluginKey
+// inside Limits.FaultWindow and latches only that plugin off with
+// ReasonBridgeFault after MaxBridgeFaults within the window.
 func (s *Supervisor) recordBridgeFault(pluginKey, detail string) {
 	k := normalizePluginKey(pluginKey)
 	now := s.now()
+	window := s.limits.FaultWindow
 	var (
 		latched bool
 		faults  int
 	)
 	if s.dataDir != "" {
-		ps, l, err := RecordPluginBridgeFault(s.dataDir, k, now)
+		ps, l, err := RecordPluginBridgeFault(s.dataDir, k, now, window)
 		if err != nil {
 			s.logf("[plugins] WARN: record bridge fault for %s: %v", k, err)
 		}
 		s.mu.Lock()
 		w := s.getOrCreateWorkerLocked(k)
 		if err == nil {
+			w.bridgeFaultTimes = ps.BridgeFaultTimes
 			w.bridgeFaults = ps.BridgeFaults
 			faults = ps.BridgeFaults
 			if ps.Disabled {
@@ -632,7 +664,8 @@ func (s *Supervisor) recordBridgeFault(pluginKey, detail string) {
 				latched = l
 			}
 		} else {
-			w.bridgeFaults++
+			w.bridgeFaultTimes = append(pruneFaultTimes(w.bridgeFaultTimes, now, window), now.UTC())
+			w.bridgeFaults = len(w.bridgeFaultTimes)
 			faults = w.bridgeFaults
 			if w.bridgeFaults >= MaxBridgeFaults && !w.disabled {
 				ts := now.UTC()
@@ -647,7 +680,8 @@ func (s *Supervisor) recordBridgeFault(pluginKey, detail string) {
 	} else {
 		s.mu.Lock()
 		w := s.getOrCreateWorkerLocked(k)
-		w.bridgeFaults++
+		w.bridgeFaultTimes = append(pruneFaultTimes(w.bridgeFaultTimes, now, window), now.UTC())
+		w.bridgeFaults = len(w.bridgeFaultTimes)
 		faults = w.bridgeFaults
 		if w.bridgeFaults >= MaxBridgeFaults && !w.disabled {
 			ts := now.UTC()
@@ -664,19 +698,18 @@ func (s *Supervisor) recordBridgeFault(pluginKey, detail string) {
 	}
 }
 
-// applyRuntimeFaultLocked updates w's runtime-fault counter, backoff, and
-// auto-disable latch atomically under s.mu. Persistence to state.json is
-// performed before taking s.mu and passed via hasPS/ps/persistedLatch.
+// applyRuntimeFaultLocked updates w's sliding-window runtime fault history,
+// backoff, and auto-disable latch atomically under s.mu. Persistence to
+// state.json is performed before taking s.mu and passed via hasPS/ps/persistedLatch.
 func (s *Supervisor) applyRuntimeFaultLocked(w *pluginWorker, detail string, stable bool, hasPS bool, ps PluginFailureState, persistedLatch bool, now time.Time) (latched bool, faults int, backoffWait time.Duration) {
 	if stable {
-		w.runtimeFaults = 0
-		w.lastFault = ""
 		w.backoff = s.limits.BackoffMin
 	}
 	if detail != "" {
 		w.lastFault = detail
 	}
 	if hasPS {
+		w.runtimeFaultTimes = ps.RuntimeFaultTimes
 		w.runtimeFaults = ps.RuntimeFaults
 		faults = ps.RuntimeFaults
 		if ps.Disabled {
@@ -687,7 +720,8 @@ func (s *Supervisor) applyRuntimeFaultLocked(w *pluginWorker, detail string, sta
 			latched = persistedLatch
 		}
 	} else {
-		w.runtimeFaults++
+		w.runtimeFaultTimes = append(pruneFaultTimes(w.runtimeFaultTimes, now, s.limits.FaultWindow), now.UTC())
+		w.runtimeFaults = len(w.runtimeFaultTimes)
 		faults = w.runtimeFaults
 		// Track in-memory latching for named plugins even when DataDir is empty.
 		if w.pluginKey != defaultPluginKey && w.runtimeFaults >= MaxRuntimeFaults && !w.disabled {
@@ -1367,11 +1401,8 @@ func (s *Supervisor) onHelperExit(w *pluginWorker, proc *helperProc, waitErr err
 		persistedLatch bool
 	)
 	if killKind != "bridge_fault" && s.dataDir != "" {
-		if stable {
-			_ = ResetPluginRuntimeFaults(s.dataDir, w.pluginKey)
-		}
 		var err error
-		ps, persistedLatch, err = RecordPluginRuntimeFault(s.dataDir, w.pluginKey, detail, now)
+		ps, persistedLatch, err = RecordPluginRuntimeFault(s.dataDir, w.pluginKey, detail, now, s.limits.FaultWindow)
 		if err != nil {
 			s.logf("[plugins] WARN: record runtime fault for %s: %v", w.pluginKey, err)
 		} else {
@@ -1444,27 +1475,55 @@ func (s *Supervisor) finishStopProc(w *pluginWorker, proc *helperProc, reason st
 		return
 	}
 
+	cleanExit := false
 	if forceKill {
 		killProcessGroup(proc.pid, syscall.SIGKILL)
 		<-proc.exited
 	} else {
-		shutCtx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		shutCtx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		req, _ := http.NewRequestWithContext(shutCtx, http.MethodPost, "http://plugin-helper/shutdown", nil)
 		if req != nil {
 			if resp, err := proc.client.Do(req); err == nil {
+				_, _ = io.Copy(io.Discard, resp.Body)
 				_ = resp.Body.Close()
 			}
 		}
 		cancel()
+		// Close supervisor keep-alive connections so the helper's HTTP server
+		// exits immediately during graceful Shutdown instead of waiting on them.
+		if proc.transport != nil {
+			proc.transport.CloseIdleConnections()
+		}
+		grace := 200 * time.Millisecond
+		if reason == "idle" {
+			grace = 1500 * time.Millisecond
+		}
 		select {
 		case <-proc.exited:
-		case <-time.After(200 * time.Millisecond):
+			cleanExit = true
+		case <-time.After(grace):
 			killProcessGroup(proc.pid, syscall.SIGKILL)
 			<-proc.exited
 		}
 	}
 	if proc.socketDir != "" {
 		_ = os.RemoveAll(proc.socketDir)
+	}
+	if reason == "idle" && cleanExit {
+		// A clean idle end proves the helper finished its work cleanly, so clear
+		// accumulated runtime and bridge fault history for this plugin.
+		if s.dataDir != "" {
+			_ = ClearPluginFaults(s.dataDir, w.pluginKey)
+		}
+		s.mu.Lock()
+		w.runtimeFaults = 0
+		w.runtimeFaultTimes = nil
+		w.bridgeFaults = 0
+		w.bridgeFaultTimes = nil
+		w.lastFault = ""
+		w.backoff = s.limits.BackoffMin
+		w.nextStartAfter = time.Time{}
+		s.mu.Unlock()
 	}
 	s.logf("[plugins] stopped helper for %s (pid %d, reason: %s)", w.pluginKey, proc.pid, reason)
 }
@@ -1659,11 +1718,70 @@ func (s *Supervisor) checkAllHelpers() {
 	}
 }
 
+func (s *Supervisor) acquireExecSlot(ctx context.Context, w *pluginWorker, isLookup bool) (func(), error) {
+	// Fast path: acquire an available slot without entering the wait queue.
+	if isLookup && w.lookupSem != nil {
+		select {
+		case w.lookupSem <- struct{}{}:
+			return func() { <-w.lookupSem }, nil
+		case w.generalSem <- struct{}{}:
+			return func() { <-w.generalSem }, nil
+		default:
+		}
+	} else {
+		select {
+		case w.generalSem <- struct{}{}:
+			return func() { <-w.generalSem }, nil
+		default:
+		}
+	}
+
+	// Bounded wait queue: reject immediately once MaxQueuedCalls waiters are queued.
+	if w.queuedCalls.Add(1) > int32(s.limits.MaxQueuedCalls) {
+		w.queuedCalls.Add(-1)
+		return nil, &Error{
+			Code:    CodeConcurrencyLimit,
+			Message: fmt.Sprintf("queue limit %d reached for %s", s.limits.MaxQueuedCalls, w.pluginKey),
+			Cause:   ErrConcurrencyLimit,
+		}
+	}
+	defer w.queuedCalls.Add(-1)
+
+	if isLookup && w.lookupSem != nil {
+		select {
+		case w.lookupSem <- struct{}{}:
+			return func() { <-w.lookupSem }, nil
+		case w.generalSem <- struct{}{}:
+			return func() { <-w.generalSem }, nil
+		case <-ctx.Done():
+			return nil, &Error{
+				Code:    CodeConcurrencyLimit,
+				Message: fmt.Sprintf("concurrency limit %d reached for %s", s.limits.Concurrency, w.pluginKey),
+				Cause:   ErrConcurrencyLimit,
+			}
+		}
+	}
+	select {
+	case w.generalSem <- struct{}{}:
+		return func() { <-w.generalSem }, nil
+	case <-ctx.Done():
+		return nil, &Error{
+			Code:    CodeConcurrencyLimit,
+			Message: fmt.Sprintf("concurrency limit %d reached for %s", s.limits.Concurrency, w.pluginKey),
+			Cause:   ErrConcurrencyLimit,
+		}
+	}
+}
+
 // Invoke runs a WebAssembly module in the isolated helper process belonging to
 // req.PluginKey (starting it lazily if needed). When plugins are disabled, the
 // plugin is disabled after repeated failed starts, or capacity is exhausted,
 // Invoke returns a typed error immediately so callers can take their fallback.
 func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, error) {
+	return s.invokeInternal(ctx, req, false)
+}
+
+func (s *Supervisor) invokeInternal(ctx context.Context, req InvokeRequest, isLookup bool) (InvokeResult, error) {
 	if len(req.Wasm) > s.limits.MaxModuleBytes {
 		return InvokeResult{}, &Error{
 			Code:    CodeModuleTooLarge,
@@ -1728,21 +1846,16 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 	}
 	req.Timeout = timeout
 
-	// Queue on the per-plugin concurrency semaphore up to the caller's deadline
-	// (or timeout) so bursts of lookups succeed instead of refusing immediately.
+	// Queue on the per-plugin execution slots up to the caller's deadline
+	// (capped at MaxQueuedCalls waiters). Lookups may also use the reserved
+	// lookup slot so busy non-lookup calls cannot starve caller lookups.
 	semCtx, semCancel := context.WithTimeout(ctx, timeout)
-	select {
-	case w.execSem <- struct{}{}:
-		semCancel()
-		defer func() { <-w.execSem }()
-	case <-semCtx.Done():
-		semCancel()
-		return InvokeResult{}, &Error{
-			Code:    CodeConcurrencyLimit,
-			Message: fmt.Sprintf("concurrency limit %d reached for %s", s.limits.Concurrency, pluginKey),
-			Cause:   ErrConcurrencyLimit,
-		}
+	releaseSlot, err := s.acquireExecSlot(semCtx, w, isLookup)
+	semCancel()
+	if err != nil {
+		return InvokeResult{}, err
 	}
+	defer releaseSlot()
 
 	s.mu.Lock()
 	w.activeCalls++
@@ -1783,9 +1896,13 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 // process of req.PluginKey while binding an unforgeable per-invocation
 // HostCallHandler strictly to that plugin's helper bridge.
 func (s *Supervisor) InvokeWithHost(ctx context.Context, req InvokeRequest, handler HostCallHandler) (InvokeResult, error) {
+	return s.invokeWithHostInternal(ctx, req, handler, false)
+}
+
+func (s *Supervisor) invokeWithHostInternal(ctx context.Context, req InvokeRequest, handler HostCallHandler, isLookup bool) (InvokeResult, error) {
 	if handler == nil {
 		req.InvokeID = ""
-		return s.Invoke(ctx, req)
+		return s.invokeInternal(ctx, req, isLookup)
 	}
 	invokeID, err := newInvokeID()
 	if err != nil {
@@ -1818,7 +1935,7 @@ func (s *Supervisor) InvokeWithHost(ctx context.Context, req InvokeRequest, hand
 	}()
 
 	req.InvokeID = invokeID
-	return s.Invoke(callCtx, req)
+	return s.invokeInternal(callCtx, req, isLookup)
 }
 
 // InvokeLookup executes a caller-lookup plugin within a strict time budget
@@ -1841,7 +1958,7 @@ func (s *Supervisor) InvokeLookup(ctx context.Context, req InvokeRequest, handle
 	lctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	req.Timeout = budget
-	return s.InvokeWithHost(lctx, req, handler)
+	return s.invokeWithHostInternal(lctx, req, handler, true)
 }
 
 func (s *Supervisor) doInvoke(ctx context.Context, proc *helperProc, req InvokeRequest) (InvokeResult, bool, error) {
@@ -2006,7 +2123,9 @@ func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 		w.disabledAt = nil
 		w.failedStarts = 0
 		w.bridgeFaults = 0
+		w.bridgeFaultTimes = nil
 		w.runtimeFaults = 0
+		w.runtimeFaultTimes = nil
 		w.backoff = s.limits.BackoffMin
 		w.nextStartAfter = time.Time{}
 		w.wantRestart = false
@@ -2089,6 +2208,12 @@ func (s *Supervisor) Status() StatusSnapshot {
 	wsnaps := make([]workerSnap, 0, len(s.workers))
 	for _, w := range s.workers {
 		holds := s.pruneHoldsLocked(w, now)
+		if !w.disabled {
+			w.bridgeFaultTimes = pruneFaultTimes(w.bridgeFaultTimes, now, s.limits.FaultWindow)
+			w.bridgeFaults = len(w.bridgeFaultTimes)
+			w.runtimeFaultTimes = pruneFaultTimes(w.runtimeFaultTimes, now, s.limits.FaultWindow)
+			w.runtimeFaults = len(w.runtimeFaultTimes)
+		}
 		if w.proc == nil && !w.disabled && w.failedStarts == 0 && w.bridgeFaults == 0 && w.runtimeFaults == 0 {
 			continue
 		}

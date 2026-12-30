@@ -982,3 +982,332 @@ func TestAssertHandlerRespectsCancelHelper(t *testing.T) {
 		return []byte(`{"ok":true}`), nil
 	}, "kv.get", []byte(`{"key":"k"}`))
 }
+
+func TestFaultWindowExpiresAcrossRestartsAndClearsOnCleanIdleEnd(t *testing.T) {
+	wasm := wasmReturn42()
+
+	t.Run("spread_over_window_stays_enabled", func(t *testing.T) {
+		dataDir := t.TempDir()
+		sup, err := NewSupervisor(SupervisorOptions{
+			DataDir:       dataDir,
+			ConfigEnabled: true,
+			LazyStart:     true,
+			Limits: Limits{
+				Concurrency: 2,
+				BackoffMin:  20 * time.Millisecond,
+				BackoffMax:  50 * time.Millisecond,
+				FaultWindow: 350 * time.Millisecond,
+				IdleTimeout: time.Minute,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = sup.Close() })
+
+		// Three crashes spread beyond the fault window with clean calls between leave the plugin ON.
+		for round := 1; round <= 3; round++ {
+			for range 3 {
+				if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.windowed", Wasm: wasm, Function: "run"}); err != nil {
+					t.Fatalf("clean call round %d failed: %v", round, err)
+				}
+			}
+			pid := sup.HelperPIDFor("org.example.windowed")
+			killProcessGroup(pid, syscall.SIGKILL)
+			waitUntil(t, 2*time.Second, "helper exited", func() bool {
+				return sup.HelperPIDFor("org.example.windowed") == 0
+			})
+			if round < 3 {
+				// Wait past FaultWindow before the next crash so older timestamps age out.
+				time.Sleep(420 * time.Millisecond)
+			}
+		}
+		if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.windowed", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatalf("plugin with 3 crashes spread past window must stay enabled, got %v", err)
+		}
+	})
+
+	t.Run("window_persists_across_server_restart", func(t *testing.T) {
+		dataDir := t.TempDir()
+		newSup := func() *Supervisor {
+			s, err := NewSupervisor(SupervisorOptions{
+				DataDir:       dataDir,
+				ConfigEnabled: true,
+				LazyStart:     true,
+				Limits: Limits{
+					Concurrency: 2,
+					BackoffMin:  20 * time.Millisecond,
+					BackoffMax:  50 * time.Millisecond,
+					FaultWindow: 5 * time.Second,
+					IdleTimeout: time.Minute,
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+
+		// Two crashes before restart.
+		sup1 := newSup()
+		for range 2 {
+			if _, err := sup1.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.persist-win", Wasm: wasm, Function: "run"}); err != nil {
+				t.Fatal(err)
+			}
+			killProcessGroup(sup1.HelperPIDFor("org.example.persist-win"), syscall.SIGKILL)
+			waitUntil(t, 2*time.Second, "helper exited", func() bool {
+				return sup1.HelperPIDFor("org.example.persist-win") == 0
+			})
+		}
+		_ = sup1.Close()
+
+		// After restart, the third crash within the persisted window disables the plugin.
+		sup2 := newSup()
+		t.Cleanup(func() { _ = sup2.Close() })
+		if _, err := sup2.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.persist-win", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatalf("post-restart invoke before 3rd crash failed: %v", err)
+		}
+		killProcessGroup(sup2.HelperPIDFor("org.example.persist-win"), syscall.SIGKILL)
+		waitUntil(t, 2*time.Second, "helper exited on 3rd crash", func() bool {
+			return sup2.HelperPIDFor("org.example.persist-win") == 0
+		})
+		_, err := sup2.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.persist-win", Wasm: wasm, Function: "run"})
+		if !errors.Is(err, ErrPluginDisabled) {
+			t.Fatalf("expected ErrPluginDisabled after 3rd crash across restart within window, got %v", err)
+		}
+	})
+
+	t.Run("clean_idle_end_clears_fault_count", func(t *testing.T) {
+		dataDir := t.TempDir()
+		sup, err := NewSupervisor(SupervisorOptions{
+			DataDir:       dataDir,
+			ConfigEnabled: true,
+			LazyStart:     true,
+			Limits: Limits{
+				Concurrency:    2,
+				BackoffMin:     20 * time.Millisecond,
+				BackoffMax:     50 * time.Millisecond,
+				HealthInterval: 40 * time.Millisecond,
+				IdleTimeout:    150 * time.Millisecond,
+				FaultWindow:    time.Hour,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = sup.Close() })
+
+		// Two crashes inside the 1-hour window.
+		for range 2 {
+			if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.idle-reset", Wasm: wasm, Function: "run"}); err != nil {
+				t.Fatal(err)
+			}
+			killProcessGroup(sup.HelperPIDFor("org.example.idle-reset"), syscall.SIGKILL)
+			waitUntil(t, 2*time.Second, "helper exited", func() bool {
+				return sup.HelperPIDFor("org.example.idle-reset") == 0
+			})
+		}
+
+		// One clean run followed by a clean idle shutdown resets the fault history.
+		if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.idle-reset", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, 2*time.Second, "clean idle shutdown clears faults", func() bool {
+			if sup.HelperPIDFor("org.example.idle-reset") != 0 {
+				return false
+			}
+			for _, h := range sup.Status().Helpers {
+				if h.PluginKey == "org.example.idle-reset" && h.RuntimeFaults > 0 {
+					return false
+				}
+			}
+			return true
+		})
+		st, err := ReadState(dataDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ps := st.Plugins["org.example.idle-reset"]; ps.RuntimeFaults != 0 || len(ps.RuntimeFaultTimes) != 0 {
+			t.Fatalf("expected clean idle end to clear fault count, got %+v", ps)
+		}
+
+		// A subsequent crash is now fault #1, so the plugin stays enabled.
+		if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.idle-reset", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatal(err)
+		}
+		killProcessGroup(sup.HelperPIDFor("org.example.idle-reset"), syscall.SIGKILL)
+		waitUntil(t, 2*time.Second, "post-reset crash exited", func() bool {
+			return sup.HelperPIDFor("org.example.idle-reset") == 0
+		})
+		if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.idle-reset", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatalf("plugin should remain enabled after clean idle reset + 1 crash, got %v", err)
+		}
+	})
+
+	t.Run("bridge_faults_use_same_sliding_window", func(t *testing.T) {
+		dataDir := t.TempDir()
+		sup, err := NewSupervisor(SupervisorOptions{
+			DataDir:       dataDir,
+			ConfigEnabled: true,
+			LazyStart:     true,
+			Limits: Limits{
+				Concurrency: 2,
+				FaultWindow: 250 * time.Millisecond,
+				IdleTimeout: time.Minute,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = sup.Close() })
+
+		sup.recordBridgeFault("org.example.bf", "broken 1")
+		sup.recordBridgeFault("org.example.bf", "broken 2")
+		time.Sleep(320 * time.Millisecond)
+		sup.recordBridgeFault("org.example.bf", "broken 3")
+		if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.bf", Wasm: wasm, Function: "run"}); err != nil {
+			t.Fatalf("bridge faults spread past window must not disable plugin, got %v", err)
+		}
+	})
+}
+
+func TestHoldsPerPluginAreBounded(t *testing.T) {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Limits: Limits{
+			Concurrency: 2,
+			MaxHelpers:  2,
+			IdleTimeout: time.Minute,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sup.Close() })
+
+	granted := 0
+	for range 1000 {
+		if _, ok := sup.TryHoldPlugin("org.example.many-holds"); ok {
+			granted++
+		}
+	}
+	if granted != DefaultMaxHoldsPerPlugin {
+		t.Fatalf("expected exactly %d holds granted out of 1000 without release, got %d", DefaultMaxHoldsPerPlugin, granted)
+	}
+}
+
+func TestWaitQueueCapRejectsExcessCallsImmediately(t *testing.T) {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Limits: Limits{
+			Concurrency:        2, // 1 general + 1 lookup
+			MaxQueuedCalls:     10,
+			DefaultCallTimeout: 600 * time.Millisecond,
+			MaxCallTimeout:     2 * time.Second,
+			IdleTimeout:        time.Minute,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sup.Close() })
+
+	// Warm up and occupy the single general slot with an endless loop.
+	if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.qcap", Wasm: wasmReturn42(), Function: "run"}); err != nil {
+		t.Fatal(err)
+	}
+	loopDone := make(chan struct{})
+	go func() {
+		defer close(loopDone)
+		_, _ = sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.qcap", Wasm: wasmEndlessLoop(), Timeout: 600 * time.Millisecond})
+	}()
+	waitUntil(t, 2*time.Second, "general slot occupied", func() bool {
+		return sup.Status().ActiveCalls == 1
+	})
+
+	// Launch 40 extra general callers: at most 10 may queue; the rest must fail immediately.
+	const total = 40
+	var (
+		wg          sync.WaitGroup
+		mu          sync.Mutex
+		fastRejects int
+	)
+	for range total {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			t0 := time.Now()
+			_, err := sup.Invoke(context.Background(), InvokeRequest{
+				PluginKey: "org.example.qcap",
+				Wasm:      wasmReturn42(),
+				Timeout:   500 * time.Millisecond,
+			})
+			if errors.Is(err, ErrConcurrencyLimit) && time.Since(t0) < 200*time.Millisecond {
+				mu.Lock()
+				fastRejects++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	<-loopDone
+	if fastRejects < 20 {
+		t.Fatalf("expected excess callers above MaxQueuedCalls=10 to fail immediately, got only %d fast rejects out of %d", fastRejects, total)
+	}
+}
+
+func TestLookupReservedSlotSucceedsWhileGeneralSlotsAreBusy(t *testing.T) {
+	sup, err := NewSupervisor(SupervisorOptions{
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Limits: Limits{
+			Concurrency:        3, // 2 general + 1 reserved lookup
+			DefaultCallTimeout: 600 * time.Millisecond,
+			MaxCallTimeout:     2 * time.Second,
+			IdleTimeout:        time.Minute,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sup.Close() })
+
+	// Warm up helper and saturate all general slots with endless loops.
+	if _, err := sup.Invoke(context.Background(), InvokeRequest{PluginKey: "org.example.busy-lookup", Wasm: wasmReturn42(), Function: "run"}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = sup.Invoke(context.Background(), InvokeRequest{
+				PluginKey: "org.example.busy-lookup",
+				Wasm:      wasmEndlessLoop(),
+				Timeout:   600 * time.Millisecond,
+			})
+		}()
+	}
+	waitUntil(t, 2*time.Second, "both general slots busy", func() bool {
+		return sup.Status().ActiveCalls == 2
+	})
+
+	// Lookup uses the reserved slot and succeeds immediately without waiting for the 600ms loops.
+	start := time.Now()
+	res, err := sup.InvokeLookup(context.Background(), InvokeRequest{
+		PluginKey: "org.example.busy-lookup",
+		Wasm:      wasmReturn42(),
+		Function:  "run",
+	}, nil)
+	elapsed := time.Since(start)
+	wg.Wait()
+
+	if err != nil || res.ExitCode != 42 {
+		t.Fatalf("InvokeLookup failed while general slots were busy: res=%+v err=%v", res, err)
+	}
+	if elapsed > 250*time.Millisecond {
+		t.Fatalf("InvokeLookup waited too long (%v) instead of using reserved slot", elapsed)
+	}
+}
