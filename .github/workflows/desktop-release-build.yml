@@ -1,4 +1,5 @@
-# One system's packages of the desktop app's release (desktop-release.yml, #1519): built at the run's
+# One system's packages of the desktop app's release, on Windows the programs that go into them
+# (desktop-release.yml, #1519): built at the run's
 # commit with its version, kept as the artifact desktop-release-<part>, and their SHA-256 sums printed as
 # this job's output `sums`, which the sign job compares with what it downloads. Called once per system,
 # so no system's job can set another's sums. No secret reaches it.
@@ -81,15 +82,6 @@ jobs:
             echo "APPIMAGETOOL=$bin/appimagetool"
             echo "APPIMAGE_RUNTIME=$bin/runtime"
           } >> "$GITHUB_ENV"
-
-      - name: NSIS and WiX
-        if: startsWith(inputs.part, 'windows')
-        run: |
-          if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
-            choco install nsis --version=3.11 --no-progress -y
-          fi
-          dotnet tool install --global wix --version 5.0.2
-          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Packages
         working-directory: apps/mobile

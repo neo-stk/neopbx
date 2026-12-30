@@ -669,6 +669,12 @@ def _workflow_jobs(text):
     return {name: "\n".join(lines) for name, lines in jobs.items()}
 
 
+def in_job(text, job, old, new):
+    """The workflow text with old replaced by new, once, in that job."""
+    at = text.index("\n  %s:\n" % job)
+    return text[:at] + text[at:].replace(old, new, 1)
+
+
 def _steps(job):
     """A job's steps, each as its text."""
     return [part for part in re.split(r"\n(?=      - )", job) if part.startswith("      - ")]
@@ -711,7 +717,8 @@ class DesktopRelease(unittest.TestCase):
         if "pattern:" in jobs.get("sign", "") or "merge-multiple" in jobs.get("sign", ""):
             broken.append("artifacts merged by a pattern")
         for part in DESKTOP_PARTS:
-            name = "macos-signed" if part == "macos" else part
+            # Linux is not signed; the others come from the job that signs them
+            name = part if part == "linux" else part + "-signed"
             if not any(f"name: desktop-release-{name}\n" in step and f"path: parts/{part}\n" in step + "\n" for step in sign):
                 broken.append(f"the {part} artifact not taken by its name into its own folder")
 
@@ -719,7 +726,8 @@ class DesktopRelease(unittest.TestCase):
             return next((i for i, step in enumerate(sign) if pred(step)), None)
 
         check = first(lambda step: "desktop_release_check.sh" in step
-                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "windows-arm64", "macos-sign")))
+                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "macos-sign"))
+                      and all(f"needs.windows-sign.outputs.{a}" in step for a in ("x64", "arm64")))
         signs = [i for i, step in enumerate(sign) if re.search(r"releasesign\"? desktop -dir", step)]
         if check is None or not signs or min(signs) < check:
             broken.append("no compare with the build jobs' sums before the sign")
@@ -795,12 +803,90 @@ class DesktopRelease(unittest.TestCase):
             "Apple's keys in a step that runs without a tag push": text.replace(on_a_tag, "        env:\n          MACOS_P12_BASE64", 1),
             "no compare with the build job's image before Apple's keys":
                 text.replace("bash apps/mobile/tool/desktop_release_check.sh unsigned macos", "true", 1),
-            "macos-sign runs something other than the tag's commit": text.replace("          persist-credentials: false\n", "", 1),
+            "macos-sign runs something other than the tag's commit": in_job(text, "macos-sign", "          persist-credentials: false\n", ""),
             "the signed image not checked": text.replace("          bash apps/mobile/tool/mac_sign.sh verify", "          true", 1),
         }.items():
             with self.subTest(reason):
                 self.assertNotEqual(changed, text, "the mutation changed nothing")
                 self.assertIn(reason, self.mac_rules(changed))
+
+    def windows_rules(self, text):
+        """What breaks about the Windows publisher's keys (Azure Artifact Signing): one job reads them, in the
+        environment of a tag, in the two signing steps of a tag alone, after the programs were compared with
+        the ones their build jobs made."""
+        broken = []
+        jobs = _workflow_jobs(text)
+        if [job for job, body in jobs.items() if "secrets.AZURE_" in body] != ["windows-sign"]:
+            broken.append("Azure's keys outside the job that signs with them")
+        job = jobs.get("windows-sign", "")
+        head, steps = job.split("steps:", 1)[0], _steps(job)
+        if "environment: ${{ github.event_name == 'push' && 'release' || '' }}" not in head:
+            broken.append("Azure's keys outside the environment release")
+        if "secrets." in head:
+            broken.append("Azure's keys outside the steps that need them")
+        keyed = [i for i, step in enumerate(steps) if "secrets." in step]
+        if any("uses: ./.github/actions/sign-windows" not in steps[i] for i in keyed) or len(keyed) != 2:
+            broken.append("Azure's keys in a step that does something else")
+        if any("if: needs.check.outputs.publish == 'true'" not in steps[i] for i in keyed):
+            broken.append("Azure's keys in a step that runs without a tag push")
+
+        def first(*texts):
+            return next((i for i, step in enumerate(steps) if all(t in step for t in texts)), None)
+
+        check = first("desktop_release_check.sh", "needs.windows.outputs.sums", "needs.windows-arm64.outputs.sums")
+        if check is None or not keyed or min(keyed) < check:
+            broken.append("no compare with the build jobs' programs before Azure's keys")
+        tools = first("dotnet tool install")
+        if tools is None or not keyed or min(keyed) < tools:
+            broken.append("tools fetched after Azure's keys were read")
+        if "persist-credentials: false" not in job or "ref: ${{ needs.check.outputs.commit }}" not in job:
+            broken.append("windows-sign runs something other than the tag's commit")
+        packed, proven, sums = first("package_windows.sh pack"), first("windows_signed.ps1", "Rath & Blume GbR"), first("id: sums")
+        if None in (packed, proven, sums) or len(keyed) != 2 or not keyed[0] < packed < keyed[1] < proven < sums:
+            broken.append("the programs not signed before they are packed, or the packages not checked after it")
+        return broken
+
+    def test_the_signing_account_stays_out_of_the_log(self):
+        folder = os.path.join(ROOT, ".github", "actions", "sign-windows")
+        with open(os.path.join(folder, "account.json"), encoding="utf-8") as f:
+            names = json.load(f)
+        with open(os.path.join(folder, "action.yml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(set(names), {"account", "profile"})
+        for name in names.values():
+            self.assertNotIn(name, text)
+        self.assertLess(text.index("::add-mask::"), text.index("signing-account-name: ${{ steps.account.outputs.account }}"))
+        # The tool that reads the keys comes from no cache
+        self.assertIn("cache-dependencies: 'false'", text)
+
+    def test_azures_keys_keep_their_rules(self):
+        text = self.read(self.WORKFLOW)
+        self.assertEqual(self.windows_rules(text), [])
+        env = "    timeout-minutes: 45\n    environment: ${{ github.event_name == 'push' && 'release' || '' }}\n"
+        signs = "        if: needs.check.outputs.publish == 'true'\n        uses: ./.github/actions/sign-windows\n"
+        packs = text[text.index("      - name: Packed\n"):text.index("      - name: The packages, signed\n")]
+        for reason, changed in {
+            "Azure's keys outside the job that signs with them":
+                text.replace("          COMMIT: ${{ needs", "          K: ${{ secrets.AZURE_CLIENT_SECRET }}\n          COMMIT: ${{ needs", 1),
+            "Azure's keys outside the environment release":
+                text.replace(env, "    timeout-minutes: 45\n    environment: release\n", 1),
+            "Azure's keys outside the steps that need them":
+                text.replace(env, env + "    env:\n      K: ${{ secrets.AZURE_CLIENT_SECRET }}\n", 1),
+            "Azure's keys in a step that does something else":
+                text.replace("      - name: Packed\n        env:\n", "      - name: Packed\n        env:\n          K: ${{ secrets.AZURE_CLIENT_SECRET }}\n", 1),
+            "Azure's keys in a step that runs without a tag push":
+                text.replace(signs, "        uses: ./.github/actions/sign-windows\n", 1),
+            "no compare with the build jobs' programs before Azure's keys":
+                text.replace("needs.windows-arm64.outputs.sums", "needs.windows.outputs.sums", 1),
+            "windows-sign runs something other than the tag's commit":
+                in_job(text, "windows-sign", "          persist-credentials: false\n", ""),
+            "tools fetched after Azure's keys were read": text.replace("dotnet tool install", "true", 1),
+            "the programs not signed before they are packed, or the packages not checked after it":
+                text.replace(packs, "", 1),
+        }.items():
+            with self.subTest(reason):
+                self.assertNotEqual(changed, text, "the mutation changed nothing")
+                self.assertIn(reason, self.windows_rules(changed))
 
     def android_rules(self, text):
         """What breaks about the Android app's key in the workflow text: it is read by one job alone, on
