@@ -987,7 +987,11 @@ test.describe('on a desktop', () => {
 			.getByRole('navigation', { name: 'Sections' })
 			.getByRole('link', { name: /^People/ })
 			.click();
-		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		await expect(page).toHaveURL(/\/phone\/team/);
+		const jonas = page.locator('.np-row', { hasText: 'Jonas Weber' });
+		// The calls went with their list: there he may stand under two days
+		await expect(jonas).toHaveCount(1);
+		await jonas.click();
 		const person = page.getByRole('article');
 		// Transfer beside Call, and it asks how
 		await expect(person.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
@@ -1000,7 +1004,7 @@ test.describe('on a desktop', () => {
 		await bar.getByRole('button', { name: /^Nordlicht Bäckerei/ }).click();
 		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Bäckerei' })).toBeVisible();
 		await expect(person.getByRole('button', { name: /^Transfer/ })).toHaveCount(0);
-		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		await jonas.click();
 		await bar.getByRole('button', { name: 'Show the call large' }).click();
 		const large = page.locator('.np-call');
 		await large.getByRole('button', { name: 'Audio' }).click();
