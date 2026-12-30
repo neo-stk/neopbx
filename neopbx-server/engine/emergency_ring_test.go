@@ -354,7 +354,11 @@ func TestAnEmergencyCallLeavesARingingLineAfterARestart(t *testing.T) {
 // endsAtTwoMinutes has the last line of an emergency call ring for the outbound ring time and no
 // longer (Config.EmergencyStays), for a test about what happens at its end.
 func endsAtTwoMinutes(h *routingHarness) {
-	h.cfg.EmergencyStays, h.eng.cfg.EmergencyStays = time.Second, time.Second
+	h.t.Helper()
+	h.cfg.EmergencyStays = time.Second // for a server that starts later
+	if err := h.eng.Exec(h.t.Context(), func() { h.eng.cfg.EmergencyStays = time.Second }); err != nil {
+		h.t.Fatal(err)
+	}
 }
 
 // hungUp waits until a line has no call any more: Asterisk is asked beside the loop.
