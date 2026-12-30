@@ -154,7 +154,7 @@ func (r *ringer) Enter(c *engine.Call) {
 		}
 	}
 	for _, x := range r.st.Exceptions {
-		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
+		if !r.rebounded && !callBack && x.matches(plan, number, rec.Anonymous, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
 				c.AddRebound(r.self, &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st}, r.ringFor)
 			}
@@ -637,10 +637,17 @@ func (r *ringer) send(c *engine.Call, t Target, reason, closing string) bool {
 }
 
 // matches reports whether an exception takes a call from a caller (an
-// E.164 number, an extension number or "" for anonymous) to a DID. The
-// caller pattern reads in any form, as a block's does (plan.MatchAnyForm).
-func (x Exception) matches(plan *numbering.Plan, caller, did string) bool {
-	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
+// E.164 number, an extension number or "") to a DID. The caller pattern
+// reads in any form, as a block's does (plan.MatchAnyForm). A caller from
+// outside without a number who did not hide it sent one that is somebody
+// else's here (engine.Call.takeSentNumber): only the pattern for every caller
+// means them.
+func (x Exception) matches(plan *numbering.Plan, caller string, hidden bool, did string) bool {
+	if caller == "" && !hidden {
+		if x.CallerPattern != "" && x.CallerPattern != "*" {
+			return false
+		}
+	} else if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
 	}
 	return x.DID == "" || x.DID == did

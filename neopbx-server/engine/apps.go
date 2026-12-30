@@ -103,6 +103,9 @@ type LineParty struct {
 	ExtensionID string
 	// Original: the one who started the call, no transfer since.
 	Original bool
+	// NoCallBack: Number is one a line sent that is no full number (#3580);
+	// calling it reaches nobody.
+	NoCallBack bool
 }
 
 // LineCaller is who is on the line now as the caller: after a transfer
@@ -115,7 +118,8 @@ func (c *Call) LineCaller() LineParty {
 		if c.rec.Anonymous {
 			name = ""
 		}
-		return LineParty{Number: c.CallerNumber(), Name: name, ExtensionID: c.rec.From.ExtensionID, Original: true}
+		return LineParty{Number: c.CallerNumber(), Name: name, ExtensionID: c.rec.From.ExtensionID, Original: true,
+			NoCallBack: c.nobodyHas(l)}
 	}
 	switch {
 	case l.anonymous:
@@ -130,7 +134,11 @@ func (c *Call) LineCaller() LineParty {
 	if l.e164 != "" {
 		p.Number = l.e164
 	}
-	return LineParty{Number: p.Number, Name: p.Name}
+	if p.Number == "anonymous" {
+		// Their name says the number (takeSentNumber)
+		p.Number = ""
+	}
+	return LineParty{Number: p.Number, Name: p.Name, NoCallBack: c.nobodyHas(l)}
 }
 
 // startedBy reports whether l is the leg the call started with. After a

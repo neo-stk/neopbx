@@ -412,6 +412,9 @@ func (r *Routing) numberBlocked(withheld string, as numbering.Format, department
 	if !ok {
 		caller, ok = r.Plan.Received(numbering.DropSeparators(numbering.LeadingNumber(withheld)), as)
 	}
+	if sent, isSent := numbering.SentNumber(withheld); !ok && isSent {
+		return r.sentBlocked(sent, department)
+	}
 	return ok && caller != "" && r.callerBlocked(withheld, caller, as, department)
 }
 

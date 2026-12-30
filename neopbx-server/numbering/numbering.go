@@ -977,6 +977,28 @@ func (p *Plan) Received(s string, as Format) (string, bool) {
 	return e, true
 }
 
+// maxSentDigits is far more than any phone system uses for a number.
+const maxSentDigits = 32
+
+// hiddenWords are what some phone companies send in the place of a withheld
+// number: ANONYMOUS, RESTRICTED, BLOCKED, UNKNOWN and UNAVAILABLE on the
+// letters of a phone's keys.
+var hiddenWords = []string{"266696687", "7378742833", "2562533", "8656696", "86282452253"}
+
+// SentNumber is a caller's number as a line sent it, without the characters
+// people write numbers with, when it is a number: digits with an optional plus
+// in front. For one Received cannot read. Zeros alone and the words phone
+// companies write in digits (hiddenWords) say that the caller hides it, and
+// are none.
+func SentNumber(s string) (string, bool) {
+	d := clean(s)
+	digits := strings.TrimPrefix(d, "+")
+	if len(digits) > maxSentDigits || !reDigits.MatchString(digits) || strings.Trim(digits, "0") == "" || slices.Contains(hiddenWords, digits) {
+		return "", false
+	}
+	return d, true
+}
+
 // Domestic reports whether an E.164 number belongs to the plan's country.
 func (p *Plan) Domestic(e164 string) bool {
 	return strings.HasPrefix(e164, "+"+p.CountryCode)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // CallerNames names the outside party of a call: the phonebooks and the
@@ -42,6 +43,11 @@ func (c *Call) lookUpName(number string, inbound bool) {
 	// The number of the emergency service calling back leaves the server for
 	// nobody, and no incoming call can be told apart from that one (#2852)
 	dept, onServer := c.rec.DepartmentID, inbound && c.MayBeCallBack()
+	if !numbering.ValidE164(number) {
+		// An internal number of another phone system (#3580) says nothing to
+		// a provider; the phonebook here may have it
+		onServer = true
+	}
 	var name string
 	c.Background(timeout, func(ctx context.Context) error {
 		name = names.CallerName(ctx, dept, number, onServer)

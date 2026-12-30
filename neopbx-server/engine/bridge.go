@@ -176,20 +176,33 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, from outsideCalle
 			shown, e164 = routing.Plan.Display(n), n
 		}
 	}
-	c.rec.Anonymous = shown == "anonymous"
+	// sent is an outside caller's number the other side passed on that is no
+	// full number
+	sent, isSent := "", false
+	// The number of an emergency service shows as before, hidden: it may be
+	// the service calling back
+	service := false
+	if n, ok := numbering.SentNumber(from.Number); shown == "anonymous" && routing != nil && routing.Plan != nil && ok {
+		if service = routing.emergencySent(n); !service {
+			sent, isSent = c.takeSentNumber(from, t, routing)
+		}
+	}
+	c.rec.Anonymous = shown == "anonymous" && !isSent
 	if c.rec.Anonymous && caller != "" && caller != "anonymous" {
 		// What the other side sent is no number this server can read
 		c.hideUnreadableCaller()
 	}
-	c.rec.From = Party{Number: shown, Name: from.Name, TrunkID: t.ID}
-	if c.rec.Anonymous {
-		c.rec.From.Number = ""
+	if !isSent {
+		c.rec.From = Party{Number: shown, Name: from.Name, TrunkID: t.ID}
+		if c.rec.Anonymous {
+			c.rec.From.Number = ""
+		}
+		c.caller.Number = c.rec.From.Number
+		c.caller.anonymous = c.rec.Anonymous
+		c.caller.e164 = e164
+		c.shownNumber = shown
 	}
-	c.caller.Number = c.rec.From.Number
-	c.caller.anonymous = c.rec.Anonymous
-	c.caller.e164 = e164
-	c.shownNumber = shown
-	if !c.rec.Anonymous {
+	if !c.rec.Anonymous && !isSent {
 		c.Do("set caller id", func(ctx context.Context, p asterisk.Port) error {
 			return p.SetVariable(ctx, ch.ID, "CALLERID(num)", shown)
 		})
@@ -286,8 +299,9 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, from outsideCalle
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
 	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
-	mayBeEmergency := (from.Hidden || from.Number == "") && c.emergencyCallBack()
-	if !mayBeEmergency && (!from.Unsure && routing.bridgeCallerBlocked(caller, dept) || routing.withheldBlockedOverBridge(from.Withheld, dept)) {
+	mayBeEmergency := (from.Hidden || from.Number == "" || service) && c.emergencyCallBack()
+	blocked := isSent && routing.sentBlocked(sent, dept) || !isSent && !from.Unsure && routing.bridgeCallerBlocked(caller, dept)
+	if !mayBeEmergency && (blocked || routing.withheldBlockedOverBridge(from.Withheld, dept)) {
 		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return

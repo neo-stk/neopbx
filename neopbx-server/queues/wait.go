@@ -78,7 +78,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 	m.seq++
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: now,
-		number: number, internal: internal, name: name,
+		number: number, internal: internal, noCallBack: c.LineCaller().NoCallBack, name: name,
 		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))),
 	}
@@ -175,6 +175,9 @@ func onTheLine(c *engine.Call) (number, name string, internal bool) {
 
 // callable reports whether the caller has a number a callback can dial.
 func (cl *caller) callable() bool {
+	if cl.noCallBack {
+		return false
+	}
 	digits := 0
 	for i, r := range cl.number {
 		switch {
