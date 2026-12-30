@@ -86,11 +86,19 @@ func sentName(name, number, line string) string {
 // area code or a rule that takes digits off can make of it. A directory that
 // does not answer counts as yes.
 func (e *Engine) reachesSomebodyElse(r *Routing, number string) bool {
-	ctx, cancel := e.command()
-	_, err := e.cfg.Directory.ResolveNumber(ctx, number)
-	cancel()
-	if !errors.Is(err, ErrUnknown) || r == nil || r.Plan == nil {
+	if r == nil || r.Plan == nil {
 		return true
+	}
+	// The apps compare numbers without the zeros and the plus in front: 0200
+	// would show there as our 200
+	bare := strings.TrimPrefix(number, "+")
+	for _, n := range []string{number, bare, strings.TrimPrefix(bare, "0"), strings.TrimPrefix(bare, "00")} {
+		ctx, cancel := e.command()
+		_, err := e.cfg.Directory.ResolveNumber(ctx, n)
+		cancel()
+		if !errors.Is(err, ErrUnknown) {
+			return true
+		}
 	}
 	lines := AllOutsideLines(r.Outbound)
 	for _, p := range r.plansInUse() {

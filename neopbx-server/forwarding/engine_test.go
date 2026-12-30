@@ -475,6 +475,32 @@ func TestAnExceptionReadsTheCallerPatternInAnyForm(t *testing.T) {
 	}
 }
 
+// An outside caller whose line sends the number of an extension is not that
+// person, and not hidden either: only the exception for every caller takes
+// them. A number nobody has here is matched as it came (#3580).
+func TestAnExceptionForAnExtensionDoesNotTakeAnOutsideCallerWithItsNumber(t *testing.T) {
+	for _, tc := range []struct {
+		sent, pattern string
+		taken         bool
+	}{{"202", "202", false}, {"202", "20*", false}, {"202", "anonymous", false}, {"202", "*", true}, {"4502", "45*", true}, {"4502", "anonymous", false}} {
+		t.Run(tc.sent+" "+tc.pattern, func(t *testing.T) {
+			h := newHarness(t)
+			h.state("alice", func(st *forwarding.State) {
+				st.Location = time.UTC
+				st.Exceptions = []forwarding.Exception{{ID: 1, CallerPattern: tc.pattern, Destination: forwarding.Target{Kind: "extension", ID: "bob"}}}
+			})
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: tc.sent}, nil)
+			h.settle()
+			if h.b1.Ringing() != tc.taken || h.a1.Ringing() == tc.taken {
+				t.Errorf("a1 %v b1 %v", h.a1.Ringing(), h.b1.Ringing())
+			}
+			h.carrier.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
+
 func TestExceptionsByCallerAndHours(t *testing.T) {
 	h := newHarness(t)
 	h.state("alice", func(st *forwarding.State) {

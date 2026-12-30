@@ -356,3 +356,25 @@ func mobileGoesOn(t *testing.T, refused bool) {
 		t.Errorf("line 3 was dialled %d times while line 2 rings", n)
 	}
 }
+
+// Nobody is promised a callback at a number that reaches nobody from here, or
+// somebody else: an internal number of another phone system (#3580).
+func TestACallerWithAnotherSystemsNumberIsNotOfferedACallback(t *testing.T) {
+	for sent, want := range map[string]bool{"04066969123": true, "4502": false, "112": false} {
+		t.Run(sent, func(t *testing.T) {
+			h, carrier, _ := mobileHarness(t, func(r *engine.Routing, _ *engine.Config) {
+				r.DIDs = map[string]engine.DID{"+493023125000": {Number: "+493023125000", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "q1"}}}
+			})
+			h.m.opts.Announcer = &heard{}
+			h.load(h.queue("q1", "801", Hunt, 0, func(q *Queue) { q.MaxWait, q.CallbackOnTimeout = 5*time.Second, true }))
+			carrier.CallIn("03023125000", asterisk.Party{Number: sent}, nil)
+			h.advance(7 * time.Second)
+			if l := h.live("q1"); (l.Waiting == 1 && l.Callers[0].Callback) != want {
+				t.Errorf("waiting %d, want a callback: %v", l.Waiting, want)
+			}
+			if !want {
+				h.assertClean()
+			}
+		})
+	}
+}

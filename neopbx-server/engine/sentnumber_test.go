@@ -29,7 +29,8 @@ func TestANumberThatWasSentIsNotAnonymous(t *testing.T) {
 		// Alice has 201
 		{sent: "201", shown: "anonymous", shownName: "201 (Carrier A)", received: "201"},
 		{sent: "201", name: `Max "M"`, shown: "anonymous", shownName: "Max 'M' 201 (Carrier A)", received: "201"},
-		// Emergency numbers and a help line
+		{sent: "0201", shown: "anonymous", shownName: "0201 (Carrier A)", received: "0201"},
+		// Emergency numbers
 		{sent: "112", shown: "anonymous", shownName: "112 (Carrier A)", received: "112"},
 		{sent: "110", shown: "anonymous", shownName: "110 (Carrier A)", received: "110"},
 		{sent: "+49112", shown: "anonymous", shownName: "+49112 (Carrier A)", received: "+49112"},
