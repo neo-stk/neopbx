@@ -114,19 +114,32 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 						h.PluginKey, h.PID, h.EngineMode, h.Sandbox.Seccomp, h.Sandbox.Landlock,
 						h.RSSBytes>>20, h.PrivateBytes>>20, h.ActiveCalls, h.Holds, h.Restarts)
 				} else if h.Disabled {
-					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
-						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					if h.LastFault != "" {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s: %s, runtime faults %d/%d)\n",
+							h.PluginKey, h.Reason, h.LastFault, h.RuntimeFaults, pluginhost.MaxRuntimeFaults)
+					} else {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+							h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					}
 				}
 			}
 			if snap.EngineNote != "" {
 				fmt.Fprintf(stdout, "Note: %s\n", snap.EngineNote)
 			}
+			if snap.MaxHelpers > 0 && snap.RunningHelpers >= snap.MaxHelpers {
+				fmt.Fprintln(stdout, "Capacity: This server reached its limit of running plugins. Close another plugin page or disable an unused plugin, then try again.")
+			}
 		} else if live {
 			fmt.Fprintln(stdout, "Helpers: 0 running (server running)")
 			for _, h := range snap.Helpers {
 				if h.Disabled {
-					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
-						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					if h.LastFault != "" {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s: %s, runtime faults %d/%d)\n",
+							h.PluginKey, h.Reason, h.LastFault, h.RuntimeFaults, pluginhost.MaxRuntimeFaults)
+					} else {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+							h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					}
 				}
 			}
 			if snap.SandboxError != "" {
@@ -136,8 +149,13 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "Helpers: stopped (server not running)")
 			for _, h := range snap.Helpers {
 				if h.Disabled {
-					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
-						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					if h.LastFault != "" {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s: %s, runtime faults %d/%d)\n",
+							h.PluginKey, h.Reason, h.LastFault, h.RuntimeFaults, pluginhost.MaxRuntimeFaults)
+					} else {
+						fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+							h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+					}
 				}
 			}
 		}

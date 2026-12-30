@@ -3,6 +3,7 @@ package pluginhost
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -47,16 +48,18 @@ type SupervisorOptions struct {
 }
 
 // HelperStatus describes one per-plugin helper process (running or disabled
-// after repeated failed starts).
+// after repeated failed starts, bridge faults, or runtime faults).
 type HelperStatus struct {
 	PluginKey        string        `json:"plugin_key"`
 	Running          bool          `json:"running"`
 	PID              int           `json:"pid,omitempty"`
 	Disabled         bool          `json:"disabled,omitempty"`
 	Reason           string        `json:"reason,omitempty"`
+	LastFault        string        `json:"last_fault,omitempty"`
 	DisabledAt       *time.Time    `json:"disabled_at,omitempty"`
 	FailedStarts     int           `json:"failed_starts,omitempty"`
 	BridgeFaults     int           `json:"bridge_faults,omitempty"`
+	RuntimeFaults    int           `json:"runtime_faults,omitempty"`
 	Nice             int           `json:"nice,omitempty"`
 	RSSBytes         uint64        `json:"rss_bytes,omitempty"`
 	PrivateBytes     uint64        `json:"private_bytes,omitempty"`
@@ -119,36 +122,70 @@ type helperProc struct {
 	exited     chan struct{}
 	waitErr    error
 	killOnce   sync.Once
+	killMu     sync.Mutex
+	killKind   string
+	killDetail string
+}
+
+func (p *helperProc) setKillReason(kind, detail string) {
+	if p == nil {
+		return
+	}
+	p.killMu.Lock()
+	if p.killKind == "" {
+		p.killKind = kind
+		p.killDetail = detail
+	}
+	p.killMu.Unlock()
+}
+
+func (p *helperProc) getKillReason() (string, string) {
+	if p == nil {
+		return "", ""
+	}
+	p.killMu.Lock()
+	defer p.killMu.Unlock()
+	return p.killKind, p.killDetail
+}
+
+type pluginHold struct {
+	id        uint64
+	expiresAt time.Time
 }
 
 // pluginWorker owns the isolated helper process, private socket directory,
 // host-call bridge, concurrency semaphore, idle timer, keep-alive holds, and
-// failed-start latch for a single plugin.
+// fault latches for a single plugin.
 type pluginWorker struct {
 	pluginKey string
-	startMu   sync.Mutex
 	execSem   chan struct{}
 
 	// All fields below are protected by Supervisor.mu.
-	gen          int
-	proc         *helperProc
-	spawning     bool
-	spawnDone    chan struct{}
-	spawnCancel  context.CancelFunc
-	stopping     bool
-	everStarted  bool
-	activeCalls  int
-	holds        int
-	lastUsed     time.Time
-	restarts     int
-	backoff      time.Duration
-	failedStarts int
-	bridgeFaults int
-	disabled     bool
-	reason       string
-	disabledAt   *time.Time
-	restartDue   time.Time
-	wantRestart  bool
+	gen            int
+	proc           *helperProc
+	spawning       bool
+	spawnDone      chan struct{}
+	spawnCancel    context.CancelFunc
+	lastSpawnErr   error
+	stopping       bool
+	stopDone       chan struct{}
+	everStarted    bool
+	activeCalls    int
+	holds          []pluginHold
+	nextHoldID     uint64
+	lastUsed       time.Time
+	restarts       int
+	backoff        time.Duration
+	nextStartAfter time.Time
+	failedStarts   int
+	bridgeFaults   int
+	runtimeFaults  int
+	lastFault      string
+	disabled       bool
+	reason         string
+	disabledAt     *time.Time
+	restartDue     time.Time
+	wantRestart    bool
 }
 
 // Supervisor owns the pool of per-plugin isolated helper processes, enforces
@@ -168,9 +205,6 @@ type Supervisor struct {
 	now              func() time.Time
 	lifeCtx          context.Context
 	lifeCancel       context.CancelFunc
-
-	// Lock ordering: poolMu -> worker.startMu -> mu. Never invert.
-	poolMu sync.Mutex
 
 	mu           sync.Mutex
 	socketDir    string
@@ -192,14 +226,15 @@ type Supervisor struct {
 	watchdogDone chan struct{}
 	wakeWatchCh  chan struct{}
 
-	invokesMu         sync.RWMutex
-	activeInvokes     map[string]*activeInvoke
-	hostRateLimiter   *hostCallRateLimiter
-	pluginPanics      *pluginPanicTracker
-	maxInFlightCalls  int
-	maxFramesPerSec   int
-	hostWriteTimeout  time.Duration
-	bridgeTerminateCb func(reason string)
+	invokesMu            sync.RWMutex
+	activeInvokes        map[string]*activeInvoke
+	hostRateLimiter      *hostCallRateLimiter
+	pluginPanics         *pluginPanicTracker
+	maxInFlightCalls     int
+	maxFramesPerSec      int
+	maxFloodFramesPerSec int
+	hostWriteTimeout     time.Duration
+	bridgeTerminateCb    func(reason string)
 
 	controlLn      *net.UnixListener
 	controlSrv     *http.Server
@@ -232,27 +267,28 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 
 	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	s := &Supervisor{
-		binary:           bin,
-		dataDir:          opts.DataDir,
-		configEnabled:    opts.ConfigEnabled,
-		lazyStart:        opts.LazyStart,
-		engineMode:       opts.EngineMode,
-		limits:           limits,
-		logf:             logf,
-		now:              time.Now,
-		lifeCtx:          lifeCtx,
-		lifeCancel:       lifeCancel,
-		socketDir:        sockDir,
-		workers:          make(map[string]*pluginWorker),
-		stopCh:           make(chan struct{}),
-		watchdogDone:     make(chan struct{}),
-		wakeWatchCh:      make(chan struct{}, 1),
-		activeInvokes:    make(map[string]*activeInvoke),
-		hostRateLimiter:  newHostCallRateLimiter(MaxHostCallsPerPluginPerSecond),
-		pluginPanics:     newPluginPanicTracker(MaxHostCallPanicsPerPlugin, time.Minute),
-		maxInFlightCalls: MaxInFlightHostCalls,
-		maxFramesPerSec:  MaxHostCallFramesPerSecond,
-		hostWriteTimeout: HostCallWriteTimeout,
+		binary:               bin,
+		dataDir:              opts.DataDir,
+		configEnabled:        opts.ConfigEnabled,
+		lazyStart:            opts.LazyStart,
+		engineMode:           opts.EngineMode,
+		limits:               limits,
+		logf:                 logf,
+		now:                  time.Now,
+		lifeCtx:              lifeCtx,
+		lifeCancel:           lifeCancel,
+		socketDir:            sockDir,
+		workers:              make(map[string]*pluginWorker),
+		stopCh:               make(chan struct{}),
+		watchdogDone:         make(chan struct{}),
+		wakeWatchCh:          make(chan struct{}, 1),
+		activeInvokes:        make(map[string]*activeInvoke),
+		hostRateLimiter:      newHostCallRateLimiter(MaxHostCallsPerPluginPerSecond),
+		pluginPanics:         newPluginPanicTracker(MaxHostCallPanicsPerPlugin, time.Minute),
+		maxInFlightCalls:     MaxInFlightHostCalls,
+		maxFramesPerSec:      MaxHostCallFramesPerSecond,
+		maxFloodFramesPerSec: MaxHostCallFloodFramesPerSecond,
+		hostWriteTimeout:     HostCallWriteTimeout,
 	}
 	if opts.DataDir != "" {
 		st, err := ReadState(opts.DataDir)
@@ -268,9 +304,11 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 				w := s.getOrCreateWorkerLocked(k)
 				w.disabled = ps.Disabled
 				w.reason = ps.Reason
+				w.lastFault = ps.LastFault
 				w.disabledAt = ps.DisabledAt
 				w.failedStarts = ps.FailedStarts
 				w.bridgeFaults = ps.BridgeFaults
+				w.runtimeFaults = ps.RuntimeFaults
 			}
 		}
 	}
@@ -292,9 +330,35 @@ func normalizePluginKey(key string) string {
 	return k
 }
 
-func workerDirName(pluginKey string) string {
-	sum := sha256.Sum256([]byte(pluginKey))
-	return "p-" + hex.EncodeToString(sum[:4])
+func createWorkerSocketDir(parentDir string) (string, error) {
+	for range 16 {
+		var raw [8]byte
+		if _, err := rand.Read(raw[:]); err != nil {
+			return "", err
+		}
+		dir := filepath.Join(parentDir, "w-"+hex.EncodeToString(raw[:]))
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				continue
+			}
+			return "", err
+		}
+		_ = os.Chmod(dir, 0o700)
+		return dir, nil
+	}
+	return "", errors.New("could not allocate unique helper socket directory")
+}
+
+// HelperSocketDirFor returns the private socket directory of pluginKey's
+// currently running helper, or "" if stopped.
+func (s *Supervisor) HelperSocketDirFor(pluginKey string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := normalizePluginKey(pluginKey)
+	if w, ok := s.workers[k]; ok && w.proc != nil {
+		return w.proc.socketDir
+	}
+	return ""
 }
 
 func (s *Supervisor) getOrCreateWorkerLocked(pluginKey string) *pluginWorker {
@@ -347,8 +411,8 @@ func probeUnixSocketDir(dir string) bool {
 
 func createHelperSocketDir(dataDir string) (string, error) {
 	if rt := firstRuntimeDir(); rt != "" {
-		// Reserve ~40 chars for "/ph-<pid>-xxx/p-12345678/h-123.sock".
-		if len(rt)+42 <= maxUnixSocketPathLen {
+		// Reserve ~48 chars for "/ph-<pid>-xxx/w-<16hex>/h.sock".
+		if len(rt)+48 <= maxUnixSocketPathLen {
 			if err := os.MkdirAll(rt, 0o700); err == nil {
 				dir, err := os.MkdirTemp(rt, fmt.Sprintf("ph-%d-", os.Getpid()))
 				if err == nil {
@@ -363,8 +427,8 @@ func createHelperSocketDir(dataDir string) (string, error) {
 	}
 	if dataDir != "" {
 		runDir := HelperRunDir(dataDir)
-		// Reserve ~42 chars for "/srv-<pid>-xxx/p-12345678/h-123.sock".
-		if len(runDir)+42 <= maxUnixSocketPathLen {
+		// Reserve ~48 chars for "/srv-<pid>-xxx/w-<16hex>/h.sock".
+		if len(runDir)+48 <= maxUnixSocketPathLen {
 			if err := os.MkdirAll(runDir, 0o700); err == nil {
 				_ = os.Chmod(runDir, 0o700)
 				dir, err := os.MkdirTemp(runDir, fmt.Sprintf("srv-%d-", os.Getpid()))
@@ -431,30 +495,91 @@ func (s *Supervisor) TouchPlugin(pluginKey string) {
 	s.mu.Unlock()
 }
 
-// HoldPlugin keeps pluginKey's helper exempt from idle shutdown and LRU
-// eviction while the returned release function has not been called (for example
-// while a user has the plugin's UI page open or a timer is due).
-func (s *Supervisor) HoldPlugin(pluginKey string) (release func()) {
+// maxHeldPluginsLocked returns how many distinct plugins may hold keep-alive
+// leases at once, always reserving at least one helper slot so open pages or
+// timers cannot starve other plugins or caller lookups.
+func (s *Supervisor) maxHeldPluginsLocked() int {
+	if s.limits.MaxHelpers <= 1 {
+		return 0
+	}
+	return s.limits.MaxHelpers - 1
+}
+
+// pruneHoldsLocked drops expired keep-alive holds from w and returns the active count.
+func (s *Supervisor) pruneHoldsLocked(w *pluginWorker, now time.Time) int {
+	if len(w.holds) == 0 {
+		return 0
+	}
+	keep := w.holds[:0]
+	for _, h := range w.holds {
+		if h.expiresAt.After(now) {
+			keep = append(keep, h)
+		}
+	}
+	w.holds = keep
+	return len(keep)
+}
+
+func (s *Supervisor) countHeldPluginsLocked(now time.Time) int {
+	n := 0
+	for _, w := range s.workers {
+		if s.pruneHoldsLocked(w, now) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// TryHoldPlugin requests a bounded keep-alive lease on pluginKey's helper so it
+// stays exempt from idle shutdown and LRU eviction until released or until
+// Limits.MaxHoldDuration elapses. At least one helper slot is always reserved
+// for unheld plugins and lookups; when all holdable slots are taken by other
+// plugins, TryHoldPlugin returns a no-op release function and ok=false.
+func (s *Supervisor) TryHoldPlugin(pluginKey string) (release func(), ok bool) {
 	s.mu.Lock()
+	now := s.now()
 	w := s.getOrCreateWorkerLocked(pluginKey)
-	w.holds++
-	w.lastUsed = s.now()
+	alreadyHeld := s.pruneHoldsLocked(w, now) > 0
+	if !alreadyHeld && s.countHeldPluginsLocked(now) >= s.maxHeldPluginsLocked() {
+		s.mu.Unlock()
+		return func() {}, false
+	}
+	w.nextHoldID++
+	holdID := w.nextHoldID
+	w.holds = append(w.holds, pluginHold{
+		id:        holdID,
+		expiresAt: now.Add(s.limits.MaxHoldDuration),
+	})
+	w.lastUsed = now
 	s.mu.Unlock()
 
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			s.mu.Lock()
-			if w.holds > 0 {
-				w.holds--
+			keep := w.holds[:0]
+			for _, h := range w.holds {
+				if h.id != holdID {
+					keep = append(keep, h)
+				}
 			}
+			w.holds = keep
 			w.lastUsed = s.now()
 			s.mu.Unlock()
 		})
-	}
+	}, true
 }
 
-// EnablePlugin clears a single plugin's failed-start latch so it can start
+// HoldPlugin keeps pluginKey's helper exempt from idle shutdown and LRU
+// eviction while the returned release function has not been called and before
+// Limits.MaxHoldDuration elapses, subject to reserving at least one unheld
+// helper slot on the server.
+func (s *Supervisor) HoldPlugin(pluginKey string) (release func()) {
+	rel, _ := s.TryHoldPlugin(pluginKey)
+	return rel
+}
+
+// EnablePlugin clears a single plugin's fault latch and backoff so it can start
 // again without affecting other plugins.
 func (s *Supervisor) EnablePlugin(pluginKey string) error {
 	k := normalizePluginKey(pluginKey)
@@ -467,10 +592,13 @@ func (s *Supervisor) EnablePlugin(pluginKey string) error {
 	w := s.getOrCreateWorkerLocked(k)
 	w.disabled = false
 	w.reason = ""
+	w.lastFault = ""
 	w.disabledAt = nil
 	w.failedStarts = 0
 	w.bridgeFaults = 0
+	w.runtimeFaults = 0
 	w.backoff = s.limits.BackoffMin
+	w.nextStartAfter = time.Time{}
 	w.wantRestart = false
 	w.restartDue = time.Time{}
 	s.mu.Unlock()
@@ -536,64 +664,147 @@ func (s *Supervisor) recordBridgeFault(pluginKey, detail string) {
 	}
 }
 
+// applyRuntimeFaultLocked updates w's runtime-fault counter, backoff, and
+// auto-disable latch atomically under s.mu. Persistence to state.json is
+// performed before taking s.mu and passed via hasPS/ps/persistedLatch.
+func (s *Supervisor) applyRuntimeFaultLocked(w *pluginWorker, detail string, stable bool, hasPS bool, ps PluginFailureState, persistedLatch bool, now time.Time) (latched bool, faults int, backoffWait time.Duration) {
+	if stable {
+		w.runtimeFaults = 0
+		w.lastFault = ""
+		w.backoff = s.limits.BackoffMin
+	}
+	if detail != "" {
+		w.lastFault = detail
+	}
+	if hasPS {
+		w.runtimeFaults = ps.RuntimeFaults
+		faults = ps.RuntimeFaults
+		if ps.Disabled {
+			w.disabled = true
+			w.reason = ps.Reason
+			w.disabledAt = ps.DisabledAt
+			w.wantRestart = false
+			latched = persistedLatch
+		}
+	} else {
+		w.runtimeFaults++
+		faults = w.runtimeFaults
+		// Track in-memory latching for named plugins even when DataDir is empty.
+		if w.pluginKey != defaultPluginKey && w.runtimeFaults >= MaxRuntimeFaults && !w.disabled {
+			ts := now.UTC()
+			w.disabled = true
+			w.reason = ReasonRuntimeFault
+			w.disabledAt = &ts
+			w.wantRestart = false
+			latched = true
+		}
+	}
+
+	wait := w.backoff
+	if wait <= 0 {
+		wait = s.limits.BackoffMin
+	}
+	w.backoff = wait * 2
+	if w.backoff > s.limits.BackoffMax {
+		w.backoff = s.limits.BackoffMax
+	}
+	if !w.disabled {
+		w.nextStartAfter = now.Add(wait)
+	}
+	return latched, faults, wait
+}
+
+func pluginDisabledError(w *pluginWorker) error {
+	reason := w.reason
+	if reason == "" {
+		reason = ReasonFailedStarts
+	}
+	msg := fmt.Sprintf("plugin %s is disabled (%s)", w.pluginKey, reason)
+	if w.lastFault != "" {
+		msg = fmt.Sprintf("plugin %s is disabled (%s: %s)", w.pluginKey, reason, w.lastFault)
+	}
+	return &Error{
+		Code:    CodePluginDisabled,
+		Message: msg,
+		Cause:   ErrPluginDisabled,
+	}
+}
+
 // ensureWorkerStarted returns a running helperProc for w, lazily starting it
 // and evicting the longest-idle unheld helper if the global helper budget is
-// full. Returns ErrHelperCapacity when all running helpers are busy or held.
+// full. Starts and evictions run in the background without holding blocking
+// locks across I/O so callers always return at ctx.Done().
 func (s *Supervisor) ensureWorkerStarted(ctx context.Context, w *pluginWorker) (*helperProc, error) {
 	for {
-		s.mu.Lock()
-		if s.closed {
-			s.mu.Unlock()
-			return nil, ErrHelperUnavailable
+		if ctx != nil && ctx.Err() != nil {
+			return nil, &Error{Code: CodeTimeout, Message: "plugin helper start exceeded caller deadline", Cause: ErrTimeout}
 		}
-		if !s.configEnabled || s.disabled {
-			s.mu.Unlock()
-			return nil, ErrDisabled
-		}
-		if w.disabled {
-			s.mu.Unlock()
-			return nil, ErrPluginDisabled
-		}
-		if w.proc != nil {
-			w.lastUsed = s.now()
-			proc := w.proc
-			s.mu.Unlock()
-			return proc, nil
-		}
-		s.mu.Unlock()
 
-		// Reserve capacity under poolMu (evicting longest-idle unheld helpers
-		// if needed) before releasing poolMu to spawn the child process.
-		s.poolMu.Lock()
 		s.mu.Lock()
 		if s.closed {
 			s.mu.Unlock()
-			s.poolMu.Unlock()
 			return nil, ErrHelperUnavailable
 		}
 		if !s.configEnabled || s.disabled {
 			s.mu.Unlock()
-			s.poolMu.Unlock()
 			return nil, ErrDisabled
 		}
 		if w.disabled {
+			err := pluginDisabledError(w)
 			s.mu.Unlock()
-			s.poolMu.Unlock()
-			return nil, ErrPluginDisabled
+			return nil, err
 		}
 		if w.proc != nil {
 			w.lastUsed = s.now()
 			proc := w.proc
 			s.mu.Unlock()
-			s.poolMu.Unlock()
 			return proc, nil
 		}
-		if w.spawning {
-			waitCh := w.spawnDone
+
+		// Respect runtime-fault backoff without holding any lock.
+		if !w.nextStartAfter.IsZero() {
+			if wait := w.nextStartAfter.Sub(s.now()); wait > 0 {
+				s.mu.Unlock()
+				timer := time.NewTimer(wait)
+				select {
+				case <-timer.C:
+					continue
+				case <-s.lifeCtx.Done():
+					timer.Stop()
+					return nil, ErrHelperUnavailable
+				case <-ctx.Done():
+					timer.Stop()
+					return nil, &Error{Code: CodeTimeout, Message: "plugin helper is in restart backoff", Cause: ErrTimeout}
+				}
+			}
+		}
+
+		if w.stopping && w.stopDone != nil {
+			waitCh := w.stopDone
 			s.mu.Unlock()
-			s.poolMu.Unlock()
 			select {
 			case <-waitCh:
+				continue
+			case <-ctx.Done():
+				return nil, &Error{Code: CodeTimeout, Message: "waiting for plugin helper stop timed out", Cause: ErrTimeout}
+			}
+		}
+
+		if w.spawning && w.spawnDone != nil {
+			waitCh := w.spawnDone
+			s.mu.Unlock()
+			select {
+			case <-waitCh:
+				s.mu.Lock()
+				proc := w.proc
+				lastErr := w.lastSpawnErr
+				s.mu.Unlock()
+				if proc != nil {
+					return proc, nil
+				}
+				if lastErr != nil {
+					return nil, lastErr
+				}
 				continue
 			case <-ctx.Done():
 				return nil, &Error{Code: CodeTimeout, Message: "waiting for plugin helper start timed out", Cause: ErrTimeout}
@@ -601,79 +812,128 @@ func (s *Supervisor) ensureWorkerStarted(ctx context.Context, w *pluginWorker) (
 		}
 
 		// Enforce global helper count and combined memory ceiling.
-		for !s.hasCapacityLocked(w) {
+		if !s.hasCapacityLocked(w) {
 			victim := s.pickLRUVictimLocked(w.pluginKey)
-			if victim == nil {
+			if victim != nil {
+				vProc := victim.proc
+				victim.proc = nil
+				if victim.pluginKey == defaultPluginKey {
+					s.proc = nil
+				}
+				victim.stopping = true
+				victim.wantRestart = false
+				victim.restartDue = time.Time{}
+				stopCh := make(chan struct{})
+				victim.stopDone = stopCh
 				s.mu.Unlock()
-				s.poolMu.Unlock()
-				return nil, &Error{
-					Code:    CodeHelperCapacity,
-					Message: ErrHelperCapacity.Error(),
-					Cause:   ErrHelperCapacity,
+
+				go s.finishStopProc(victim, vProc, "evicted_lru", stopCh, false)
+
+				select {
+				case <-stopCh:
+					continue
+				case <-ctx.Done():
+					return nil, &Error{Code: CodeTimeout, Message: "evicting idle plugin helper timed out", Cause: ErrTimeout}
 				}
 			}
-			victim.stopping = true
-			victim.wantRestart = false
-			s.mu.Unlock()
-			s.stopWorkerUnderPoolMu(victim, "evicted_lru")
-			s.mu.Lock()
-			if s.closed {
+			// Wait if another worker is already being evicted in the background.
+			if stopCh := s.anyStoppingChanLocked(w.pluginKey); stopCh != nil {
 				s.mu.Unlock()
-				s.poolMu.Unlock()
-				return nil, ErrHelperUnavailable
+				select {
+				case <-stopCh:
+					continue
+				case <-ctx.Done():
+					return nil, &Error{Code: CodeTimeout, Message: "waiting for plugin helper eviction timed out", Cause: ErrTimeout}
+				}
 			}
-			if !s.configEnabled || s.disabled {
-				s.mu.Unlock()
-				s.poolMu.Unlock()
-				return nil, ErrDisabled
+			s.mu.Unlock()
+			return nil, &Error{
+				Code:    CodeHelperCapacity,
+				Message: ErrHelperCapacity.Error(),
+				Cause:   ErrHelperCapacity,
 			}
 		}
 
+		// Reserve this worker's slot and run startup in the background so a
+		// short caller deadline returns immediately while startup finishes cleanly.
 		doneCh := make(chan struct{})
 		w.spawning = true
 		w.spawnDone = doneCh
-		w.stopping = false
+		w.lastSpawnErr = nil
 		w.wantRestart = false
 		w.restartDue = time.Time{}
 		s.mu.Unlock()
-		s.poolMu.Unlock()
 
-		proc, err := s.spawnAndVerifyWorker(ctx, w)
+		go s.runWorkerSpawn(w, doneCh)
 
-		s.mu.Lock()
-		w.spawning = false
-		w.spawnDone = nil
-		close(doneCh)
-		s.mu.Unlock()
-
-		return proc, err
+		select {
+		case <-doneCh:
+			s.mu.Lock()
+			proc := w.proc
+			lastErr := w.lastSpawnErr
+			s.mu.Unlock()
+			if proc != nil {
+				return proc, nil
+			}
+			if lastErr != nil {
+				return nil, lastErr
+			}
+			return nil, ErrHelperUnavailable
+		case <-ctx.Done():
+			return nil, &Error{Code: CodeTimeout, Message: "plugin helper start exceeded caller deadline", Cause: ErrTimeout}
+		}
 	}
 }
 
+func (s *Supervisor) runWorkerSpawn(w *pluginWorker, doneCh chan struct{}) {
+	_, err := s.spawnAndVerifyWorker(w)
+	s.mu.Lock()
+	w.lastSpawnErr = err
+	w.spawning = false
+	if w.spawnDone == doneCh {
+		w.spawnDone = nil
+	}
+	close(doneCh)
+	s.mu.Unlock()
+}
+
 func (s *Supervisor) hasCapacityLocked(target *pluginWorker) bool {
-	runningOrSpawning := 0
+	runningOrBusy := 0
 	for _, w := range s.workers {
 		if w == target {
 			continue
 		}
-		if w.proc != nil || w.spawning {
-			runningOrSpawning++
+		if w.proc != nil || w.spawning || w.stopping {
+			runningOrBusy++
 		}
 	}
-	if runningOrSpawning >= s.limits.MaxHelpers {
+	if runningOrBusy >= s.limits.MaxHelpers {
 		return false
 	}
-	usedBudget := uint64(runningOrSpawning) * s.limits.HelperMemoryBytes
+	usedBudget := uint64(runningOrBusy) * s.limits.HelperMemoryBytes
 	return usedBudget+s.limits.HelperMemoryBytes <= s.limits.TotalMemoryBytes
 }
 
+func (s *Supervisor) anyStoppingChanLocked(excludeKey string) chan struct{} {
+	for _, w := range s.workers {
+		if w.pluginKey == excludeKey {
+			continue
+		}
+		if w.stopping && w.stopDone != nil {
+			return w.stopDone
+		}
+	}
+	return nil
+}
+
 func (s *Supervisor) pickLRUVictimLocked(excludeKey string) *pluginWorker {
+	now := s.now()
 	var best *pluginWorker
 	for _, w := range s.workers {
 		if w.pluginKey == excludeKey {
 			continue
 		}
-		if w.proc == nil || w.spawning || w.stopping || w.activeCalls > 0 || w.holds > 0 {
+		if w.proc == nil || w.spawning || w.stopping || w.activeCalls > 0 || s.pruneHoldsLocked(w, now) > 0 {
 			continue
 		}
 		if best == nil || w.lastUsed.Before(best.lastUsed) {
@@ -683,10 +943,7 @@ func (s *Supervisor) pickLRUVictimLocked(excludeKey string) *pluginWorker {
 	return best
 }
 
-func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) (*helperProc, error) {
-	w.startMu.Lock()
-	defer w.startMu.Unlock()
-
+func (s *Supervisor) spawnAndVerifyWorker(w *pluginWorker) (*helperProc, error) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -697,8 +954,9 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		return nil, ErrDisabled
 	}
 	if w.disabled {
+		err := pluginDisabledError(w)
 		s.mu.Unlock()
-		return nil, ErrPluginDisabled
+		return nil, err
 	}
 	if w.proc != nil {
 		w.lastUsed = s.now()
@@ -707,9 +965,7 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		return proc, nil
 	}
 	w.gen++
-	gen := w.gen
-	workerDir := filepath.Join(s.socketDir, workerDirName(w.pluginKey))
-	sockPath := filepath.Join(workerDir, fmt.Sprintf("h-%d.sock", gen))
+	baseSockDir := s.socketDir
 	spawnCtx, spawnCancel := context.WithCancel(s.lifeCtx)
 	w.spawnCancel = spawnCancel
 	s.mu.Unlock()
@@ -720,11 +976,6 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		w.spawnCancel = nil
 		s.mu.Unlock()
 	}()
-
-	if ctx != nil && ctx.Done() != nil {
-		stopLink := context.AfterFunc(ctx, spawnCancel)
-		defer stopLink()
-	}
 
 	// Count startup attempts per plugin toward its 3-failed-starts latch.
 	counted := false
@@ -813,14 +1064,16 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		}
 	}
 
-	if err := os.MkdirAll(workerDir, 0o700); err != nil {
+	workerDir, err := createWorkerSocketDir(baseSockDir)
+	if err != nil {
 		cancelCount()
 		return nil, fmt.Errorf("create plugin helper dir for %s: %w", w.pluginKey, err)
 	}
-	_ = os.Chmod(workerDir, 0o700)
+	sockPath := filepath.Join(workerDir, "h.sock")
 
 	pipeR, pipeW, err := os.Pipe()
 	if err != nil {
+		_ = os.RemoveAll(workerDir)
 		cancelCount()
 		return nil, fmt.Errorf("create helper death pipe: %w", err)
 	}
@@ -829,6 +1082,7 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 	if err != nil {
 		_ = pipeR.Close()
 		_ = pipeW.Close()
+		_ = os.RemoveAll(workerDir)
 		cancelCount()
 		return nil, fmt.Errorf("create helper callback socketpair: %w", err)
 	}
@@ -901,6 +1155,7 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		if cbParent != nil {
 			_ = cbParent.Close()
 		}
+		_ = os.RemoveAll(workerDir)
 		s.logf("[plugins] ERROR: failed to start helper for %s: %v", w.pluginKey, err)
 		return nil, fmt.Errorf("start plugin helper (%s): %w", w.pluginKey, err)
 	}
@@ -955,17 +1210,13 @@ func (s *Supervisor) spawnAndVerifyWorker(ctx context.Context, w *pluginWorker) 
 		<-proc.exited
 		detail := strings.TrimSpace(stderrBuf.String())
 
-		// If the server is shutting down, plugins were disabled mid-start, or a
-		// short caller context (e.g. a caller lookup) timed out before startup
-		// finished, do not count this as a plugin crash.
+		// If the server is shutting down or plugins were disabled mid-start,
+		// do not count this as a plugin failure.
 		s.mu.Lock()
-		canceledCleanly := s.closed || s.disabled || (ctx != nil && ctx.Err() != nil)
+		canceledCleanly := s.closed || s.disabled
 		s.mu.Unlock()
 		if canceledCleanly {
 			cancelCount()
-			if ctx != nil && ctx.Err() != nil {
-				return nil, &Error{Code: CodeTimeout, Message: "plugin helper start exceeded caller deadline", Cause: ErrTimeout}
-			}
 			return nil, ErrHelperUnavailable
 		}
 
@@ -1078,94 +1329,144 @@ func (s *Supervisor) scheduleWorkerRestartLocked(w *pluginWorker) {
 }
 
 func (s *Supervisor) onHelperExit(w *pluginWorker, proc *helperProc, waitErr error, stderr string) {
+	now := s.now()
 	s.mu.Lock()
 	isCurrent := w.proc == proc
-	if isCurrent {
+	deliberate := w.stopping || s.closed || !s.configEnabled || s.disabled || w.disabled || s.sandboxError != ""
+	if !isCurrent || deliberate {
+		if isCurrent {
+			w.proc = nil
+			if w.pluginKey == defaultPluginKey {
+				s.proc = nil
+			}
+		}
+		s.mu.Unlock()
+		if proc.socketDir != "" {
+			_ = os.RemoveAll(proc.socketDir)
+		}
+		return
+	}
+	s.mu.Unlock()
+
+	// Persist runtime fault state before clearing w.proc so any caller observing
+	// HelperPIDFor == 0 immediately sees the updated backoff and disabled latch.
+	killKind, killDetail := proc.getKillReason()
+	stable := now.Sub(proc.startedAt) >= 30*time.Second
+	detail := killDetail
+	if detail == "" {
+		if waitErr != nil {
+			detail = fmt.Sprintf("helper exited unexpectedly (%v)", waitErr)
+		} else {
+			detail = "helper exited unexpectedly"
+		}
+	}
+
+	var (
+		hasPS          bool
+		ps             PluginFailureState
+		persistedLatch bool
+	)
+	if killKind != "bridge_fault" && s.dataDir != "" {
+		if stable {
+			_ = ResetPluginRuntimeFaults(s.dataDir, w.pluginKey)
+		}
+		var err error
+		ps, persistedLatch, err = RecordPluginRuntimeFault(s.dataDir, w.pluginKey, detail, now)
+		if err != nil {
+			s.logf("[plugins] WARN: record runtime fault for %s: %v", w.pluginKey, err)
+		} else {
+			hasPS = true
+		}
+	}
+
+	var (
+		shouldRestart bool
+		latched       bool
+		faults        int
+	)
+	s.mu.Lock()
+	if w.proc == proc {
 		w.proc = nil
 		if w.pluginKey == defaultPluginKey {
 			s.proc = nil
 		}
 	}
-	deliberate := w.stopping || s.closed || !s.configEnabled || s.disabled || w.disabled || s.sandboxError != ""
-	// Restart automatically when the helper was eager (default worker with
-	// LazyStart=false) or has active keep-alive holds (open page / due timer).
-	// Lazy idle workers that crash stay stopped until next use, avoiding
-	// runaway restarts of idle plugins while still counting restarts cleanly.
-	shouldRestart := isCurrent && !deliberate && ((w.pluginKey == defaultPluginKey && !s.lazyStart) || w.holds > 0)
-	if isCurrent && !deliberate {
-		w.restarts++
-		s.restarts++
-		if s.now().Sub(proc.startedAt) >= 30*time.Second {
-			w.backoff = s.limits.BackoffMin
-		}
-		if shouldRestart {
+	w.restarts++
+	s.restarts++
+	hasHolds := s.pruneHoldsLocked(w, now) > 0
+	eager := w.pluginKey == defaultPluginKey && !s.lazyStart
+	if killKind == "bridge_fault" {
+		if !w.disabled && !s.closed && s.configEnabled && !s.disabled && s.sandboxError == "" && (eager || hasHolds) {
 			s.scheduleWorkerRestartLocked(w)
+			shouldRestart = true
+		}
+	} else {
+		var backoffWait time.Duration
+		latched, faults, backoffWait = s.applyRuntimeFaultLocked(w, detail, stable, hasPS, ps, persistedLatch, now)
+		if !latched && !w.disabled && !s.closed && s.configEnabled && !s.disabled && s.sandboxError == "" && (eager || hasHolds) {
+			w.wantRestart = true
+			w.restartDue = now.Add(backoffWait)
+			shouldRestart = true
 		}
 	}
 	s.mu.Unlock()
 
-	// Remove the per-plugin socket directory when no helper is active for it.
-	s.mu.Lock()
-	noReplacement := w.proc == nil && !w.spawning
-	s.mu.Unlock()
-	if noReplacement && proc.socketDir != "" {
+	// Every helperProc owns a unique random socket directory, so removal is always safe.
+	if proc.socketDir != "" {
 		_ = os.RemoveAll(proc.socketDir)
 	}
 
-	if isCurrent && !deliberate {
-		if stderr != "" {
-			s.logf("[plugins] WARN: helper for %s (pid %d) exited unexpectedly (%v; stderr: %s)", w.pluginKey, proc.pid, waitErr, stderr)
-		} else {
-			s.logf("[plugins] WARN: helper for %s (pid %d) exited unexpectedly (%v)", w.pluginKey, proc.pid, waitErr)
-		}
-		if shouldRestart {
-			s.wakeWatch()
-		}
+	if latched {
+		s.logf("[plugins] WARN: plugin %s switched off automatically after %d runtime faults (last: %s)", w.pluginKey, faults, detail)
+	}
+	if stderr != "" {
+		s.logf("[plugins] WARN: helper for %s (pid %d) exited unexpectedly (%v; stderr: %s)", w.pluginKey, proc.pid, waitErr, stderr)
+	} else {
+		s.logf("[plugins] WARN: helper for %s (pid %d) exited unexpectedly (%v)", w.pluginKey, proc.pid, waitErr)
+	}
+	if shouldRestart {
+		s.wakeWatch()
 	}
 }
 
-func (s *Supervisor) stopWorkerUnderPoolMu(w *pluginWorker, reason string) bool {
-	w.startMu.Lock()
-	defer w.startMu.Unlock()
-
-	s.mu.Lock()
-	proc := w.proc
-	w.proc = nil
-	w.stopping = true
-	w.wantRestart = false
-	w.restartDue = time.Time{}
-	if w.pluginKey == defaultPluginKey {
-		s.proc = nil
-	}
-	s.mu.Unlock()
+func (s *Supervisor) finishStopProc(w *pluginWorker, proc *helperProc, reason string, stopCh chan struct{}, forceKill bool) {
+	defer func() {
+		s.mu.Lock()
+		w.stopping = false
+		if w.stopDone == stopCh {
+			w.stopDone = nil
+		}
+		close(stopCh)
+		s.mu.Unlock()
+	}()
 
 	if proc == nil {
-		return false
+		return
 	}
 
-	shutCtx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	req, _ := http.NewRequestWithContext(shutCtx, http.MethodPost, "http://plugin-helper/shutdown", nil)
-	if req != nil {
-		if resp, err := proc.client.Do(req); err == nil {
-			_ = resp.Body.Close()
-		}
-	}
-	cancel()
-	select {
-	case <-proc.exited:
-	case <-time.After(500 * time.Millisecond):
+	if forceKill {
 		killProcessGroup(proc.pid, syscall.SIGKILL)
 		<-proc.exited
+	} else {
+		shutCtx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		req, _ := http.NewRequestWithContext(shutCtx, http.MethodPost, "http://plugin-helper/shutdown", nil)
+		if req != nil {
+			if resp, err := proc.client.Do(req); err == nil {
+				_ = resp.Body.Close()
+			}
+		}
+		cancel()
+		select {
+		case <-proc.exited:
+		case <-time.After(200 * time.Millisecond):
+			killProcessGroup(proc.pid, syscall.SIGKILL)
+			<-proc.exited
+		}
 	}
 	if proc.socketDir != "" {
 		_ = os.RemoveAll(proc.socketDir)
 	}
 	s.logf("[plugins] stopped helper for %s (pid %d, reason: %s)", w.pluginKey, proc.pid, reason)
-
-	s.mu.Lock()
-	w.stopping = false
-	s.mu.Unlock()
-	return true
 }
 
 func (s *Supervisor) watchLoop() {
@@ -1305,28 +1606,37 @@ func (s *Supervisor) checkAllHelpers() {
 		if w.proc == nil || w.stopping {
 			continue
 		}
-		idleReap := s.limits.IdleTimeout > 0 && w.activeCalls == 0 && w.holds == 0 && now.Sub(w.lastUsed) >= s.limits.IdleTimeout
+		idleReap := s.limits.IdleTimeout > 0 && w.activeCalls == 0 && s.pruneHoldsLocked(w, now) == 0 && now.Sub(w.lastUsed) >= s.limits.IdleTimeout
 		list = append(list, snapshot{w: w, proc: w.proc, idleReap: idleReap})
 	}
 	s.mu.Unlock()
 
 	for _, item := range list {
 		if item.idleReap {
-			s.poolMu.Lock()
 			s.mu.Lock()
-			stillIdle := item.w.proc == item.proc && item.w.activeCalls == 0 && item.w.holds == 0 && s.now().Sub(item.w.lastUsed) >= s.limits.IdleTimeout
+			stillIdle := item.w.proc == item.proc && !item.w.stopping && item.w.activeCalls == 0 && s.pruneHoldsLocked(item.w, s.now()) == 0 && s.now().Sub(item.w.lastUsed) >= s.limits.IdleTimeout
+			var stopCh chan struct{}
 			if stillIdle {
+				item.w.proc = nil
+				if item.w.pluginKey == defaultPluginKey {
+					s.proc = nil
+				}
 				item.w.stopping = true
+				item.w.wantRestart = false
+				item.w.restartDue = time.Time{}
+				stopCh = make(chan struct{})
+				item.w.stopDone = stopCh
 			}
 			s.mu.Unlock()
 			if stillIdle {
-				s.stopWorkerUnderPoolMu(item.w, "idle")
+				go s.finishStopProc(item.w, item.proc, "idle", stopCh, false)
 			}
-			s.poolMu.Unlock()
 			continue
 		}
 
 		if stats, ok := ReadProcessStats(item.proc.pid); ok && stats.RSSBytes > s.limits.HelperMemoryBytes {
+			detail := fmt.Sprintf("memory limit exceeded (%d MiB > %d MiB)", stats.RSSBytes>>20, s.limits.HelperMemoryBytes>>20)
+			item.proc.setKillReason("memory_limit", detail)
 			s.logf("[plugins] WARN: helper for %s (pid %d) RSS %d MiB exceeded ceiling %d MiB; killing",
 				item.w.pluginKey, item.proc.pid, stats.RSSBytes>>20, s.limits.HelperMemoryBytes>>20)
 			killProcessGroup(item.proc.pid, syscall.SIGKILL)
@@ -1341,6 +1651,7 @@ func (s *Supervisor) checkAllHelpers() {
 			stillCurrent := item.w.proc == item.proc && !s.closed && !s.disabled && !item.w.stopping
 			s.mu.Unlock()
 			if stillCurrent {
+				item.proc.setKillReason("health_timeout", fmt.Sprintf("health probe failed (%v)", err))
 				s.logf("[plugins] WARN: helper for %s (pid %d) failed health probe (%v); killing", item.w.pluginKey, item.proc.pid, err)
 				killProcessGroup(item.proc.pid, syscall.SIGKILL)
 			}
@@ -1380,16 +1691,9 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 	}
 	w := s.getOrCreateWorkerLocked(pluginKey)
 	if w.disabled {
-		reason := w.reason
-		if reason == "" {
-			reason = ReasonFailedStarts
-		}
+		err := pluginDisabledError(w)
 		s.mu.Unlock()
-		return InvokeResult{}, &Error{
-			Code:    CodePluginDisabled,
-			Message: fmt.Sprintf("plugin %s is disabled (%s)", pluginKey, reason),
-			Cause:   ErrPluginDisabled,
-		}
+		return InvokeResult{}, err
 	}
 	proc := w.proc
 	// For eager default helpers (LazyStart=false) that are mid-restart after a
@@ -1415,10 +1719,24 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 		}
 	}
 
+	timeout := req.Timeout
+	if timeout <= 0 {
+		timeout = s.limits.DefaultCallTimeout
+	}
+	if timeout > s.limits.MaxCallTimeout {
+		timeout = s.limits.MaxCallTimeout
+	}
+	req.Timeout = timeout
+
+	// Queue on the per-plugin concurrency semaphore up to the caller's deadline
+	// (or timeout) so bursts of lookups succeed instead of refusing immediately.
+	semCtx, semCancel := context.WithTimeout(ctx, timeout)
 	select {
 	case w.execSem <- struct{}{}:
+		semCancel()
 		defer func() { <-w.execSem }()
-	default:
+	case <-semCtx.Done():
+		semCancel()
 		return InvokeResult{}, &Error{
 			Code:    CodeConcurrencyLimit,
 			Message: fmt.Sprintf("concurrency limit %d reached for %s", s.limits.Concurrency, pluginKey),
@@ -1438,15 +1756,6 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 		s.activeCalls--
 		s.mu.Unlock()
 	}()
-
-	timeout := req.Timeout
-	if timeout <= 0 {
-		timeout = s.limits.DefaultCallTimeout
-	}
-	if timeout > s.limits.MaxCallTimeout {
-		timeout = s.limits.MaxCallTimeout
-	}
-	req.Timeout = timeout
 
 	httpDeadline := timeout + s.limits.CompileTimeout + 500*time.Millisecond
 	httpCtx, cancel := context.WithTimeout(ctx, httpDeadline)
@@ -1601,41 +1910,62 @@ func (s *Supervisor) Disable(reason string) (StatusSnapshot, error) {
 	s.reason = st.Reason
 	s.disabledAt = st.DisabledAt
 	s.failedStarts = st.FailedStarts
-	var workers []*pluginWorker
+	var (
+		spawnWaits []chan struct{}
+		stopWaits  []chan struct{}
+		toKill     []struct {
+			w      *pluginWorker
+			proc   *helperProc
+			stopCh chan struct{}
+		}
+	)
 	for _, w := range s.workers {
 		w.wantRestart = false
 		w.restartDue = time.Time{}
 		if w.spawnCancel != nil {
 			w.spawnCancel()
 		}
-		workers = append(workers, w)
+		if w.spawning && w.spawnDone != nil {
+			spawnWaits = append(spawnWaits, w.spawnDone)
+		}
+		if w.stopping && w.stopDone != nil {
+			stopWaits = append(stopWaits, w.stopDone)
+		}
+		if w.proc != nil {
+			proc := w.proc
+			w.proc = nil
+			if w.pluginKey == defaultPluginKey {
+				s.proc = nil
+			}
+			w.stopping = true
+			stopCh := make(chan struct{})
+			w.stopDone = stopCh
+			toKill = append(toKill, struct {
+				w      *pluginWorker
+				proc   *helperProc
+				stopCh chan struct{}
+			}{w: w, proc: proc, stopCh: stopCh})
+		}
 	}
 	s.mu.Unlock()
 	s.wakeWatch()
 
-	s.poolMu.Lock()
-	stoppedAny := false
-	for _, w := range workers {
-		w.startMu.Lock()
-		s.mu.Lock()
-		proc := w.proc
-		w.proc = nil
-		if w.pluginKey == defaultPluginKey {
-			s.proc = nil
-		}
-		s.mu.Unlock()
-		if proc != nil {
-			stoppedAny = true
-			killProcessGroup(proc.pid, syscall.SIGKILL)
-			<-proc.exited
-			if proc.socketDir != "" {
-				_ = os.RemoveAll(proc.socketDir)
-			}
-			s.logf("[plugins] disabled (%s): stopped helper for %s (pid %d)", reason, w.pluginKey, proc.pid)
-		}
-		w.startMu.Unlock()
+	stoppedAny := len(toKill) > 0
+	var wg sync.WaitGroup
+	for _, item := range toKill {
+		wg.Add(1)
+		go func(w *pluginWorker, proc *helperProc, stopCh chan struct{}) {
+			defer wg.Done()
+			s.finishStopProc(w, proc, "disabled ("+reason+")", stopCh, true)
+		}(item.w, item.proc, item.stopCh)
 	}
-	s.poolMu.Unlock()
+	wg.Wait()
+	for _, ch := range spawnWaits {
+		<-ch
+	}
+	for _, ch := range stopWaits {
+		<-ch
+	}
 
 	if !stoppedAny {
 		s.logf("[plugins] disabled (%s): no plugin helper was running", reason)
@@ -1646,7 +1976,7 @@ func (s *Supervisor) Disable(reason string) (StatusSnapshot, error) {
 	return snap, persistErr
 }
 
-// Enable clears the persistent disabled switch and failed-start counters across
+// Enable clears the persistent disabled switch and fault counters across
 // plugins and restarts the eager default helper when LazyStart is false.
 func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 	if s.dataDir != "" {
@@ -1672,10 +2002,13 @@ func (s *Supervisor) Enable(ctx context.Context) (StatusSnapshot, error) {
 	for _, w := range s.workers {
 		w.disabled = false
 		w.reason = ""
+		w.lastFault = ""
 		w.disabledAt = nil
 		w.failedStarts = 0
 		w.bridgeFaults = 0
+		w.runtimeFaults = 0
 		w.backoff = s.limits.BackoffMin
+		w.nextStartAfter = time.Time{}
 		w.wantRestart = false
 		w.restartDue = time.Time{}
 	}
@@ -1720,19 +2053,22 @@ func (s *Supervisor) HelperPIDFor(pluginKey string) int {
 // process with its memory and active state.
 func (s *Supervisor) Status() StatusSnapshot {
 	type workerSnap struct {
-		key          string
-		proc         *helperProc
-		disabled     bool
-		reason       string
-		disabledAt   *time.Time
-		failedStarts int
-		bridgeFaults int
-		restarts     int
-		activeCalls  int
-		holds        int
-		lastUsed     time.Time
+		key           string
+		proc          *helperProc
+		disabled      bool
+		reason        string
+		lastFault     string
+		disabledAt    *time.Time
+		failedStarts  int
+		bridgeFaults  int
+		runtimeFaults int
+		restarts      int
+		activeCalls   int
+		holds         int
+		lastUsed      time.Time
 	}
 
+	now := s.now()
 	s.mu.Lock()
 	snap := StatusSnapshot{
 		ConfigEnabled:         s.configEnabled,
@@ -1752,21 +2088,24 @@ func (s *Supervisor) Status() StatusSnapshot {
 	}
 	wsnaps := make([]workerSnap, 0, len(s.workers))
 	for _, w := range s.workers {
-		if w.proc == nil && !w.disabled && w.failedStarts == 0 && w.bridgeFaults == 0 {
+		holds := s.pruneHoldsLocked(w, now)
+		if w.proc == nil && !w.disabled && w.failedStarts == 0 && w.bridgeFaults == 0 && w.runtimeFaults == 0 {
 			continue
 		}
 		wsnaps = append(wsnaps, workerSnap{
-			key:          w.pluginKey,
-			proc:         w.proc,
-			disabled:     w.disabled,
-			reason:       w.reason,
-			disabledAt:   w.disabledAt,
-			failedStarts: w.failedStarts,
-			bridgeFaults: w.bridgeFaults,
-			restarts:     w.restarts,
-			activeCalls:  w.activeCalls,
-			holds:        w.holds,
-			lastUsed:     w.lastUsed,
+			key:           w.pluginKey,
+			proc:          w.proc,
+			disabled:      w.disabled,
+			reason:        w.reason,
+			lastFault:     w.lastFault,
+			disabledAt:    w.disabledAt,
+			failedStarts:  w.failedStarts,
+			bridgeFaults:  w.bridgeFaults,
+			runtimeFaults: w.runtimeFaults,
+			restarts:      w.restarts,
+			activeCalls:   w.activeCalls,
+			holds:         holds,
+			lastUsed:      w.lastUsed,
 		})
 	}
 	s.mu.Unlock()
@@ -1779,9 +2118,11 @@ func (s *Supervisor) Status() StatusSnapshot {
 			Running:          ws.proc != nil,
 			Disabled:         ws.disabled,
 			Reason:           ws.reason,
+			LastFault:        ws.lastFault,
 			DisabledAt:       ws.disabledAt,
 			FailedStarts:     ws.failedStarts,
 			BridgeFaults:     ws.bridgeFaults,
+			RuntimeFaults:    ws.runtimeFaults,
 			MemoryLimitBytes: s.limits.HelperMemoryBytes,
 			Restarts:         ws.restarts,
 			ActiveCalls:      ws.activeCalls,
@@ -1835,14 +2176,41 @@ func (s *Supervisor) Close() error {
 		return nil
 	}
 	s.closed = true
-	var workers []*pluginWorker
+	var (
+		spawnWaits []chan struct{}
+		stopWaits  []chan struct{}
+		toStop     []struct {
+			w      *pluginWorker
+			proc   *helperProc
+			stopCh chan struct{}
+		}
+	)
 	for _, w := range s.workers {
-		w.stopping = true
 		w.wantRestart = false
 		if w.spawnCancel != nil {
 			w.spawnCancel()
 		}
-		workers = append(workers, w)
+		if w.spawning && w.spawnDone != nil {
+			spawnWaits = append(spawnWaits, w.spawnDone)
+		}
+		if w.stopping && w.stopDone != nil {
+			stopWaits = append(stopWaits, w.stopDone)
+		}
+		if w.proc != nil {
+			proc := w.proc
+			w.proc = nil
+			if w.pluginKey == defaultPluginKey {
+				s.proc = nil
+			}
+			w.stopping = true
+			stopCh := make(chan struct{})
+			w.stopDone = stopCh
+			toStop = append(toStop, struct {
+				w      *pluginWorker
+				proc   *helperProc
+				stopCh chan struct{}
+			}{w: w, proc: proc, stopCh: stopCh})
+		}
 	}
 	ctrlSrv := s.controlSrv
 	ctrlSock := s.controlSock
@@ -1869,11 +2237,21 @@ func (s *Supervisor) Close() error {
 		RemoveControlEndpoint(s.dataDir, os.Getpid())
 	}
 
-	s.poolMu.Lock()
-	for _, w := range workers {
-		s.stopWorkerUnderPoolMu(w, "shutdown")
+	var wg sync.WaitGroup
+	for _, item := range toStop {
+		wg.Add(1)
+		go func(w *pluginWorker, proc *helperProc, stopCh chan struct{}) {
+			defer wg.Done()
+			s.finishStopProc(w, proc, "shutdown", stopCh, false)
+		}(item.w, item.proc, item.stopCh)
 	}
-	s.poolMu.Unlock()
+	wg.Wait()
+	for _, ch := range spawnWaits {
+		<-ch
+	}
+	for _, ch := range stopWaits {
+		<-ch
+	}
 
 	if sockDir != "" {
 		_ = os.RemoveAll(sockDir)

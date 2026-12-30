@@ -48,6 +48,7 @@ const (
 	DefaultBackoffMin        = 100 * time.Millisecond
 	DefaultBackoffMax        = 5 * time.Second
 	DefaultIdleTimeout       = 5 * time.Minute
+	DefaultMaxHoldDuration   = 15 * time.Minute
 	DefaultLookupTimeout     = 750 * time.Millisecond
 	DefaultMaxHelpersCap     = 8
 )
@@ -304,6 +305,9 @@ type Limits struct {
 	// IdleTimeout stops an idle plugin helper after this duration with no
 	// active calls or open keep-alive holds.
 	IdleTimeout time.Duration `json:"idle_timeout"`
+	// MaxHoldDuration caps how long a single keep-alive hold on a plugin helper
+	// stays active before expiring automatically.
+	MaxHoldDuration time.Duration `json:"max_hold_duration"`
 	// CompileTimeout bounds Wasm compilation before execution starts.
 	CompileTimeout time.Duration `json:"compile_timeout"`
 	// CompileSlots bounds concurrent Wasm compilations in the helper.
@@ -422,6 +426,9 @@ func (l Limits) Normalize() Limits {
 	}
 	if l.IdleTimeout == 0 {
 		l.IdleTimeout = DefaultIdleTimeout
+	}
+	if l.MaxHoldDuration <= 0 {
+		l.MaxHoldDuration = DefaultMaxHoldDuration
 	}
 	return l
 }

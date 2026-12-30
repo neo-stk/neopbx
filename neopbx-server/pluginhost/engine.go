@@ -316,11 +316,15 @@ func (e *Engine) Invoke(ctx context.Context, req InvokeRequest) (InvokeResult, e
 		timeout = e.limits.MaxCallTimeout
 	}
 
-	// Enforce concurrency limit without unbounded queueing so callers fall back immediately.
+	// Queue up to the invocation's deadline when all concurrency slots are busy
+	// so bursts of short calls complete instead of failing immediately.
+	semCtx, semCancel := context.WithTimeout(ctx, timeout)
 	select {
 	case e.execSem <- struct{}{}:
+		semCancel()
 		defer func() { <-e.execSem }()
-	default:
+	case <-semCtx.Done():
+		semCancel()
 		return InvokeResult{}, &Error{
 			Code:    CodeConcurrencyLimit,
 			Message: fmt.Sprintf("concurrency limit %d reached", e.limits.Concurrency),

@@ -304,12 +304,13 @@ func TestEndlessLoopTimesOutAndConcurrencyIsBounded(t *testing.T) {
 		}(i)
 	}
 
-	// Wait until both slots are active, then attempt a 3rd invocation.
+	// Wait until both slots are active, then attempt a 3rd invocation with a
+	// shorter deadline than the running loops so queueing expires cleanly.
 	deadline := time.Now().Add(2 * time.Second)
 	var rejected error
 	for time.Now().Before(deadline) {
 		if sup.Status().ActiveCalls == 2 {
-			_, rejected = sup.Invoke(ctx, InvokeRequest{Wasm: wasmReturn42()})
+			_, rejected = sup.Invoke(ctx, InvokeRequest{Wasm: wasmReturn42(), Timeout: 100 * time.Millisecond})
 			break
 		}
 		time.Sleep(10 * time.Millisecond)

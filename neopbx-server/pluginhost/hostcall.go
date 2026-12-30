@@ -39,10 +39,14 @@ const (
 	// MaxHostCallsPerPluginPerSecond caps total host calls per plugin across
 	// all concurrent and sequential invocations in any 1-second window.
 	MaxHostCallsPerPluginPerSecond = 200
-	// MaxHostCallFramesPerSecond caps raw IPC frames read per helper per second
-	// before dispatch, so a helper reading all responses cannot burn server CPU
-	// by flooding invalid or rejected frames.
+	// MaxHostCallFramesPerSecond is the soft raw IPC frame rate cap per helper
+	// per second. Valid frames above this rate receive a rate_limited response
+	// without terminating the helper or counting a bridge fault.
 	MaxHostCallFramesPerSecond = 500
+	// MaxHostCallFloodFramesPerSecond is the hard flood ceiling per helper per
+	// second. A helper that keeps flooding past this rate even after receiving
+	// rate_limited responses is terminated and counted as a bridge fault.
+	MaxHostCallFloodFramesPerSecond = 4000
 	// MaxHostCallPanicsPerPlugin caps recovered host-handler panics per plugin
 	// within one minute before further host calls from that plugin are refused.
 	MaxHostCallPanicsPerPlugin = 5
@@ -279,11 +283,20 @@ func (s *Supervisor) SetHostCallRateLimit(perSecond int) {
 	}
 }
 
-// SetHostCallFrameRateLimit sets the raw per-helper frames-per-second ceiling
-// enforced by serveHostCalls before dispatch.
+// SetHostCallFrameRateLimit sets the soft raw per-helper frames-per-second
+// ceiling enforced by serveHostCalls (answers rate_limited without ending the
+// helper).
 func (s *Supervisor) SetHostCallFrameRateLimit(perSecond int) {
 	s.mu.Lock()
 	s.maxFramesPerSec = perSecond
+	s.mu.Unlock()
+}
+
+// SetHostCallFloodRateLimit sets the hard raw per-helper flood frames-per-second
+// ceiling that terminates a continuously flooding helper and counts a bridge fault.
+func (s *Supervisor) SetHostCallFloodRateLimit(perSecond int) {
+	s.mu.Lock()
+	s.maxFloodFramesPerSec = perSecond
 	s.mu.Unlock()
 }
 
@@ -531,6 +544,7 @@ func (s *Supervisor) terminateBridgeHelper(proc *helperProc, rw io.ReadWriteClos
 				return
 			}
 			if countFault {
+				proc.setKillReason("bridge_fault", reason)
 				s.recordBridgeFault(proc.pluginKey, reason)
 			}
 			s.logf("[plugins] WARN: terminating helper for %s (pid %d, %s)", proc.pluginKey, proc.pid, reason)
@@ -564,11 +578,19 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 	}
 	s.mu.Lock()
 	maxFramesPerSec := s.maxFramesPerSec
+	maxFloodFramesPerSec := s.maxFloodFramesPerSec
 	s.mu.Unlock()
 	if maxFramesPerSec <= 0 {
 		maxFramesPerSec = MaxHostCallFramesPerSecond
 	}
+	if maxFloodFramesPerSec <= 0 {
+		maxFloodFramesPerSec = MaxHostCallFloodFramesPerSecond
+	}
+	if maxFloodFramesPerSec < maxFramesPerSec {
+		maxFloodFramesPerSec = maxFramesPerSec
+	}
 	frameLimiter := newHostCallRateLimiter(maxFramesPerSec)
+	floodLimiter := newHostCallRateLimiter(maxFloodFramesPerSec)
 
 	sem := make(chan struct{}, maxInFlight)
 	var termOnce sync.Once
@@ -623,16 +645,14 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 		if err != nil {
 			// When a helper dies (killed, OOM, crash, shutdown), the OS closes
 			// FD 4 slightly before cmd.Wait() closes proc.exited. Wait briefly
-			// so onHelperExit logs the real exit reason instead of falsely
-			// reporting "broken host call frame: EOF".
-			if proc != nil {
-				wait := 50 * time.Millisecond
-				if isBridgeCloseErr(err) {
-					wait = 150 * time.Millisecond
-				}
-				if waitForProcExit(proc, wait) {
+			// on EOF/close so onHelperExit logs the real exit reason instead of
+			// falsely reporting "broken host call frame: EOF".
+			if proc != nil && isBridgeCloseErr(err) {
+				if waitForProcExit(proc, 150*time.Millisecond) {
 					return
 				}
+			} else if proc != nil && procHasExited(proc) {
+				return
 			}
 			s.mu.Lock()
 			stopping := s.closed || s.disabled
@@ -646,13 +666,14 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 			}
 			return
 		}
-		if !frameLimiter.Allow(bridgePluginKey, time.Now()) {
-			terminate(fmt.Sprintf("host call frame rate limit (%d/s) exceeded", maxFramesPerSec), true)
-			return
-		}
 		var req hostCallReq
 		if err := json.Unmarshal(raw, &req); err != nil {
 			terminate("malformed host call JSON", true)
+			return
+		}
+		now := time.Now()
+		if !floodLimiter.Allow(bridgePluginKey, now) {
+			terminate(fmt.Sprintf("host call flood rate limit (%d/s) exceeded", maxFloodFramesPerSec), true)
 			return
 		}
 		select {
@@ -660,6 +681,18 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 		default:
 			terminate(fmt.Sprintf("host call in-flight limit (%d) exceeded", maxInFlight), true)
 			return
+		}
+		if !frameLimiter.Allow(bridgePluginKey, now) {
+			go func(callID uint64) {
+				defer func() { <-sem }()
+				send(hostCallResp{
+					CallID: callID,
+					OK:     false,
+					Code:   "rate_limited",
+					Error:  "plugin host call rate limit exceeded",
+				})
+			}(req.CallID)
+			continue
 		}
 		go func(r hostCallReq) {
 			defer func() { <-sem }()

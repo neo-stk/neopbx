@@ -21,23 +21,31 @@ const MaxFailedStarts = 3
 // is switched off automatically.
 const MaxBridgeFaults = 3
 
+// MaxRuntimeFaults is how many unexpected runtime exits (crashes, health-probe
+// hangs, or memory-ceiling kills) a single plugin may hit before only that
+// plugin is switched off automatically with a notice.
+const MaxRuntimeFaults = 3
+
 // Reasons stored in State.Reason or PluginFailureState.Reason when disabled.
 const (
 	ReasonOperator     = "operator"
 	ReasonFailedStarts = "failed_starts"
 	ReasonBridgeFault  = "bridge_fault"
+	ReasonRuntimeFault = "repeated_faults"
 	ReasonConfig       = "config"
 	ReasonSandbox      = "sandbox"
 )
 
-// PluginFailureState tracks consecutive failed helper starts and bridge faults
-// for one plugin.
+// PluginFailureState tracks consecutive failed helper starts, bridge faults,
+// and runtime faults for one plugin.
 type PluginFailureState struct {
-	Disabled     bool       `json:"disabled"`
-	Reason       string     `json:"reason,omitempty"`
-	DisabledAt   *time.Time `json:"disabled_at,omitempty"`
-	FailedStarts int        `json:"failed_starts"`
-	BridgeFaults int        `json:"bridge_faults,omitempty"`
+	Disabled      bool       `json:"disabled"`
+	Reason        string     `json:"reason,omitempty"`
+	LastFault     string     `json:"last_fault,omitempty"`
+	DisabledAt    *time.Time `json:"disabled_at,omitempty"`
+	FailedStarts  int        `json:"failed_starts"`
+	BridgeFaults  int        `json:"bridge_faults,omitempty"`
+	RuntimeFaults int        `json:"runtime_faults,omitempty"`
 }
 
 // State is the persistent switch and startup-crash tracker stored in
@@ -382,7 +390,7 @@ func MarkPluginReady(dataDir, pluginKey string) error {
 		return nil
 	}
 	ps.FailedStarts = 0
-	if !ps.Disabled && ps.BridgeFaults == 0 {
+	if !ps.Disabled && ps.BridgeFaults == 0 && ps.RuntimeFaults == 0 {
 		delete(st.Plugins, pluginKey)
 	} else {
 		st.Plugins[pluginKey] = ps
@@ -418,6 +426,63 @@ func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time) (pstate P
 		return ps, latched, werr
 	}
 	return ps, latched, nil
+}
+
+// RecordPluginRuntimeFault increments the runtime-fault counter for pluginKey
+// in state.json (for crashes, hangs, or memory-ceiling kills) and latches only
+// that plugin off with ReasonRuntimeFault once it reaches MaxRuntimeFaults.
+func RecordPluginRuntimeFault(dataDir, pluginKey, detail string, now time.Time) (pstate PluginFailureState, latched bool, err error) {
+	if dataDir == "" {
+		return PluginFailureState{}, false, nil
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return PluginFailureState{}, false, err
+	}
+	if st.Plugins == nil {
+		st.Plugins = make(map[string]PluginFailureState)
+	}
+	ps := st.Plugins[pluginKey]
+	ps.RuntimeFaults++
+	if detail != "" {
+		ps.LastFault = detail
+	}
+	if ps.RuntimeFaults >= MaxRuntimeFaults && !ps.Disabled {
+		ts := now.UTC()
+		ps.Disabled = true
+		ps.Reason = ReasonRuntimeFault
+		ps.DisabledAt = &ts
+		latched = true
+	}
+	st.Plugins[pluginKey] = ps
+	if werr := WriteState(dataDir, st); werr != nil {
+		return ps, latched, werr
+	}
+	return ps, latched, nil
+}
+
+// ResetPluginRuntimeFaults clears runtime faults for pluginKey in state.json
+// after the helper has run cleanly past the stability window.
+func ResetPluginRuntimeFaults(dataDir, pluginKey string) error {
+	if dataDir == "" {
+		return nil
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return err
+	}
+	ps, ok := st.Plugins[pluginKey]
+	if !ok || ps.RuntimeFaults == 0 {
+		return nil
+	}
+	ps.RuntimeFaults = 0
+	ps.LastFault = ""
+	if !ps.Disabled && ps.FailedStarts == 0 && ps.BridgeFaults == 0 {
+		delete(st.Plugins, pluginKey)
+	} else {
+		st.Plugins[pluginKey] = ps
+	}
+	return WriteState(dataDir, st)
 }
 
 // CancelPluginStart rolls back an in-flight start increment for pluginKey when
