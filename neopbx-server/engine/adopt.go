@@ -913,6 +913,12 @@ func (e *Engine) adopt(about ...*doubt) bool {
 		untold := !has && slices.ContainsFunc(ids, func(id asterisk.ChannelID) bool { return slices.Contains(unread, id) })
 		if ok && (!untold || e.waited(call) || slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return l.State == LegUp })) {
 			s.untold, s.unsaved = untold, !has && !untold && s.neverSaved()
+			if s.unsaved && s.Legs[1].Trunk != "" && !slices.ContainsFunc(s.Legs[1:], func(l adoptLeg) bool { return l.State != LegNew }) {
+				// Its server stopped as it dialled the first line, maybe before Asterisk
+				// was asked to: the call goes on as a dial, which leaves a line that
+				// says nothing (#3216)
+				s.paired, s.Dial = false, &adoptDial{EmergencyDial: true}
+			}
 			switch why := e.adoptCall(s, app); why {
 			case "":
 			case whyNoAnswer:
@@ -969,7 +975,12 @@ func (e *Engine) adopt(about ...*doubt) bool {
 	var later []adoptSnapshot
 	from := len(found)
 	for _, id := range others {
+		n, silent := len(found), len(unread)
 		snapshotOf(id)
+		// Without a call to the emergency service that may be this caller's
+		if len(found) == n && len(unread) == silent && len(unpaired) == 0 && len(e.doubts) == 0 && !e.theirs {
+			e.enterAgain(id)
+		}
 	}
 	later = append(later, found[from:]...)
 	slices.SortStableFunc(later, func(a, b adoptSnapshot) int { return a.Head.StartedAt.Compare(b.Head.StartedAt) })
@@ -1023,6 +1034,37 @@ func (e *Engine) adopt(about ...*doubt) bool {
 		})
 	}
 	return true
+}
+
+// enterAgain has a caller nobody marked or saved anything of enter once more when they
+// dialled an emergency number: their server stopped before it had marked the call, and it
+// marks the caller before it dials, so nobody dialled for them (#3216). Any other call the
+// orphan clean-up ends. It asks beside the loop.
+func (e *Engine) enterAgain(id asterisk.ChannelID) {
+	var ch asterisk.Channel
+	e.beside(func(ctx context.Context, p asterisk.Port) (err error) {
+		ch, err = p.Channel(ctx, id)
+		return err
+	}, func(err error) {
+		resource, device := strings.CutPrefix(ch.Endpoint(), "PJSIP/"+EndpointPrefix)
+		if err != nil || !device || ch.State != asterisk.StateRing || !e.unknownChannel(id) || e.isLeaving() {
+			return
+		}
+		ctx, cancel := e.command()
+		defer cancel()
+		resource = EndpointPrefix + resource
+		dev, err := e.cfg.Directory.DeviceByResource(ctx, resource)
+		caller := dev.ExtensionID
+		if errors.Is(err, ErrUnknown) {
+			dev, caller, _ = e.emergencyOnly(resource)
+		}
+		from, _ := e.cfg.Directory.Extension(ctx, caller)
+		if !e.emergencyNumber(ctx, ch.Dialplan.Extension, from.DepartmentID, dev) {
+			return
+		}
+		e.log.Warn("placing an emergency call that came in as the server before stopped", "channel", id)
+		e.newCall(asterisk.StasisStart{At: asterisk.At{At: e.now()}, Channel: ch, Args: []string{"device"}})
+	})
 }
 
 // whyNoAnswer is adoptCall's answer when Asterisk said nothing to one of its
@@ -1677,8 +1719,14 @@ func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, roles map[
 			s.Seq = n
 		}
 		l := adoptLeg{Channel: string(id), Role: role, Index: len(s.Legs), State: LegRinging, Started: e.now(), Emergency: role == RoleCallee}
-		if ch.State == asterisk.StateUp || err != nil && e.answeredHeld[id] {
+		if at := ch.CreatedAt; !at.IsZero() && at.Before(l.Started) {
+			l.Started = at
+		}
+		switch {
+		case ch.State == asterisk.StateUp || err != nil && e.answeredHeld[id]:
 			l.State, l.Answered = LegUp, e.now()
+		case err == nil && ch.State == asterisk.StateDown:
+			l.State = LegNew // nothing rings there, and maybe nobody dialled it
 		}
 		ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
 		if trunk := trunkOfEndpoint(ep); trunk != "" {

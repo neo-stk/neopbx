@@ -104,6 +104,9 @@ type OutboundDial struct {
 	looked            bool      // for the last time, before the call ends
 	lookedLast        bool      // the same while the last line rings (endRing)
 	looks             bool      // that look is on: the call ends once every check failed
+	// undialled is the leg of a call that was taken over which Asterisk may never have
+	// been asked to dial.
+	undialled *Leg
 	// sooner is the hop whose provider answers a check while the ringing line says
 	// nothing: that line is hung up, and this one dialled at once. soon are those that had
 	// that: once in a call each, since a provider may answer checks and no calls.
@@ -748,7 +751,7 @@ func (o *OutboundDial) waitsForRoute(c *Call) {
 // is gone: an ordinary call one it can use now, without the place leg holds on its line.
 func (o *OutboundDial) elsewhere(c *Call, leg *Leg) bool {
 	if o.emergency {
-		return o.choice.atLast || o.hopUntried() || o.unanswered()
+		return o.choice.atLast || o.hopUntried() || o.unanswered() || o.undialled == leg
 	}
 	on := leg.onTrunk
 	leg.onTrunk = false

@@ -503,3 +503,42 @@ func TestAnOldHangupOfAnotherLineDoesNotGoOnWithTheCall(t *testing.T) {
 		})
 	}
 }
+
+// Somebody dials an emergency number as the server stops, before it marked their call: the
+// next one places it (#3216). With a line on its way that may be theirs it does not, nor for
+// any other number.
+func TestACallTheServerBeforeNeverMarkedIsPlaced(t *testing.T) {
+	for name, tc := range map[string]struct {
+		number string
+		stray  bool
+		calls  int
+	}{
+		"an emergency number":             {number: "112", calls: 1},
+		"beside a line of nobody's":       {number: "112", stray: true},
+		"a number that is no emergency's": {number: "030123456"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newRoutingHarness(t)
+			onlyLines(h, "1", "2")
+			h.carrierA.SetNumber(tc.number, answers)
+			h.carrierB.SetNumber("112", rings)
+			h.restart(func() {
+				h.a1.Dial(tc.number)
+				for h.ast.Pending() > 0 {
+					<-h.ast.Events()
+				}
+				if tc.stray {
+					strayOn(t, h, "c1-9", "112@trk-2")
+				}
+			})
+			h.advance(time.Second)
+			if n := h.carrierA.Calls(); n != tc.calls {
+				t.Fatalf("line 1 has %d calls, want %d", n, tc.calls)
+			}
+			if tc.calls == 1 {
+				wantTalk(t, h, h.carrierA, "after the restart")
+				h.overAndClean()
+			}
+		})
+	}
+}

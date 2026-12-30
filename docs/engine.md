@@ -721,6 +721,18 @@ did not tell while the two talked, for half a minute. There the end of the line 
 Without the mark, as from an older server, a caller who is up counts as connected when nothing is saved, and as one
 who waits when the saved state had them up already.
 
+**A server that is killed while it dials.** Until the first snapshot is written, Asterisk alone knows about the
+call, and there are three places the former server can have stopped at (#3216):
+
+- The caller is marked and there is no line leg: the route begins.
+- There is a line leg, and Asterisk may never have been asked to dial it. A leg that Asterisk has as `Down` is
+  taken over as new, not as ringing. When nothing came back from the provider within the time for the first word
+  since the leg was made, the call leaves it and goes to the next line, or to the same one again when there is no other.
+- The caller is not marked yet. The engine marks a caller before it dials, so nobody dialled for them: the call
+  comes in once more (`Engine.enterAgain`). This is done only for a phone whose call is unanswered and went to an
+  emergency number, and only while no marked channel is unpaired or in doubt, which could be this caller's line.
+  Any other unmarked call is ended by the clean-up, as before.
+
 The caller's phone stays unanswered with its own ringing tone throughout; no audio reaches it
 before an answer (measured in the farm test
 `TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails`). When no line leg
