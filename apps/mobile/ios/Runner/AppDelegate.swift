@@ -1188,8 +1188,11 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
   /// without showing it: starting a second one beside it would register the phone
   /// twice (#861). Without a screen Dart runs as for a VoIP push.
   static func wakeDart() {
-    if UIApplication.shared.connectedScenes.contains(where: { $0 is UIWindowScene }) { return }
-    TelecomRuntime.shared.ensureDartRunning()
+    // The telecom package takes this on the main actor only
+    DispatchQueue.main.async {
+      if UIApplication.shared.connectedScenes.contains(where: { $0 is UIWindowScene }) { return }
+      TelecomRuntime.shared.ensureDartRunning()
+    }
   }
 
   static func holdApp(_ expired: @escaping () -> Void) -> () -> Void {
