@@ -459,6 +459,12 @@ func (c *ownCall) moves(flow string, raw []byte) {
 	if err != nil {
 		return
 	}
+	for _, l := range sbc.MediaLines(invite.Body) {
+		if l.Index == c.b.index && l.Kind == "audio" && l.Port != 0 {
+			c.b.phone.wants(l)
+			break
+		}
+	}
 	c.o.mu.Lock()
 	c.invite = invite
 	c.o.mu.Unlock()
@@ -992,10 +998,13 @@ func (o *ownLine) registers(flow string, msg *sbc.Message, answer func([]byte)) 
 			continue
 		}
 		e := expires
-		if _, p, ok := strings.Cut(strings.ToLower(v[strings.LastIndexByte(v, '>')+1:]), "expires="); ok {
-			p, _, _ = strings.Cut(p, ";")
-			if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil && n >= 0 {
-				e = min(int(localRegistration/time.Second), n)
+		_, params, _ := strings.Cut(v, uri)
+		for _, p := range strings.Split(strings.TrimPrefix(params, ">"), ";") {
+			if raw, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(p)), "expires="); ok {
+				if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 0 {
+					e = min(int(localRegistration/time.Second), n)
+				}
+				break
 			}
 		}
 		if e > 0 {

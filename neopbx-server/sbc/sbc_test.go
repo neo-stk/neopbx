@@ -189,3 +189,19 @@ func TestAMessageChangesItsTransportForAPhoneOnTCP(t *testing.T) {
 		}
 	}
 }
+
+func TestURIReadsContactsWithInstanceParam(t *testing.T) {
+	for in, want := range map[string]string{
+		`<sip:dev-1@192.0.2.10:5060>`:                                  "sip:dev-1@192.0.2.10:5060",
+		`"Alice" <sip:dev-1@192.0.2.10:5060;transport=udp>;expires=60`: "sip:dev-1@192.0.2.10:5060;transport=udp",
+		`sip:dev-1@192.0.2.10:5060;expires=60`:                         "sip:dev-1@192.0.2.10:5060",
+		`<sip:dev-1@192.0.2.10:5060;transport=tcp>;+sip.instance="<urn:uuid:11111111-1111-1111-1111-111111111111>";reg-id=1`: "sip:dev-1@192.0.2.10:5060;transport=tcp",
+		`"Alice <x>" <sip:dev-1@192.0.2.10:5060>;+sip.instance="<urn:uuid:11111111-1111-1111-1111-111111111111>"`:            "sip:dev-1@192.0.2.10:5060",
+		`sips:dev-1@192.0.2.10:5061;expires=60`: "sips:dev-1@192.0.2.10:5061",
+		`<tel:+49112>`:                          "",
+	} {
+		if got := URI(in); got != want {
+			t.Errorf("URI(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
