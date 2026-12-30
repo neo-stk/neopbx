@@ -143,7 +143,6 @@ func writePicture(w http.ResponseWriter, r *http.Request, i widget.Icon) {
 	hd := w.Header()
 	hd.Set("Content-Type", i.ContentType)
 	hd.Set("Content-Length", strconv.Itoa(len(i.Data)))
-	hd.Set("X-Content-Type-Options", "nosniff")
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(i.Data)
 	}
@@ -171,7 +170,6 @@ func (p *public) font(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Access-Control-Allow-Origin", "*")
 	hd.Set("Cache-Control", "public, max-age=604800")
 	hd.Set("Content-Type", "font/woff2")
-	hd.Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 }
 

@@ -74,8 +74,9 @@ and `chat.message_received`, without the text, files or who the visitor said the
 - **The agent's picture.** Beside the name over an answer: of agents who agreed (`agreed`, what new
   widgets do), of every agent (`all`), or none (`off`). An agent agrees under Your account
   (`picture_on_websites` of `PATCH /api/me`); nobody has until they say so, and an admin signed in as
-  somebody cannot say it for them. Taking it back counts at once: the picture is served no more, and
-  their next answer takes it off the earlier ones in a widget that is open. With one name for everyone the widget shows no picture. A message
+  somebody cannot say it for them. Taking it back counts at once: the picture is served no more.
+  A widget that is open keeps the picture it has loaded until that agent writes again, which takes it off the
+  earlier answers too. With one name for everyone the widget shows no picture. A message
   names the picture (`picture`), and `POST w/{key}/picture` with the session's token answers it only
   when an agent of that very chat has it and the widget may show it now, so nobody reads a company's
   pictures through its widget. The widget shows it as a `blob:` image; a page whose policy forbids

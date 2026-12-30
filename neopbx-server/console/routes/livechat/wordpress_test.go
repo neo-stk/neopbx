@@ -4,15 +4,15 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
 
-// The WordPress plugin (apps/wordpress) takes the embed code as the console
-// shows it, puts the same tag on the site except where the chat is hidden, and
-// takes nothing else.
-func TestTheWordPressPluginTakesTheEmbedCodeAndNothingElse(t *testing.T) {
+func findPHP(t *testing.T) string {
+	t.Helper()
 	php, err := exec.LookPath("php")
 	if err != nil {
 		if os.Getenv("CI") != "" {
@@ -20,6 +20,30 @@ func TestTheWordPressPluginTakesTheEmbedCodeAndNothingElse(t *testing.T) {
 		}
 		t.Skip("no php here")
 	}
+	return php
+}
+
+// Deleting the plugin leaves nothing behind, in a network on no site of it.
+func TestDeletingTheWordPressPluginTakesTheSettingsOfEverySite(t *testing.T) {
+	php := findPHP(t)
+	for sites, want := range map[int]int{0: 1, 3: 3, 150: 150} {
+		out, err := exec.Command(php, "../../../../apps/wordpress/check.php", "uninstall", strconv.Itoa(sites)).CombinedOutput()
+		var gone []string
+		if err != nil || json.Unmarshal(out, &gone) != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		slices.Sort(gone)
+		if gone = slices.Compact(gone); len(gone) != want || !slices.Contains(gone, "1 neopbx_live_chat") {
+			t.Errorf("a network of %d sites: gone are %v", sites, gone)
+		}
+	}
+}
+
+// The WordPress plugin (apps/wordpress) takes the embed code as the console
+// shows it, puts the same tag on the site except where the chat is hidden, and
+// takes nothing else.
+func TestTheWordPressPluginTakesTheEmbedCodeAndNothingElse(t *testing.T) {
+	php := findPHP(t)
 	type result struct {
 		Kept struct {
 			Src string `json:"src"`

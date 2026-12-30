@@ -2,9 +2,12 @@ package console
 
 import (
 	"bytes"
+	"image"
 	"image/color"
+	_ "image/png"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -71,7 +74,7 @@ func TestLiveChatShowsAnAgentsPictureOnlyWithTheirConsent(t *testing.T) {
 			t.Fatalf("after ben agreed the visitor is told %q, want %q", p, version)
 		}
 		pic := fetch(v, token, version).want(t, 200, "ben's picture")
-		if pic.header.Get("Content-Type") != "image/jpeg" || pic.header.Get("Access-Control-Allow-Origin") != sitePage || len(pic.raw) == 0 {
+		if pic.header.Get("Content-Type") != "image/jpeg" || pic.header.Get("X-Content-Type-Options") != "nosniff" || pic.header.Get("Access-Control-Allow-Origin") != sitePage || len(pic.raw) == 0 {
 			t.Errorf("the picture's answer: %v, %d bytes", pic.header, len(pic.raw))
 		}
 		// Another visitor of the same widget, whom Ben did not answer
@@ -131,7 +134,10 @@ func TestLiveChatWidgetsHaveAnIconOfTheirOwn(t *testing.T) {
 			t.Fatalf("the icon's version %q, in the config %q", version, cfg())
 		}
 		got := v.do("GET", "/widget/v1/w/"+key+"/icon?v="+version, nil).want(t, 200, "the icon")
-		if got.header.Get("Content-Type") != "image/png" || bytes.Equal(got.raw, picture) || got.header.Get("Access-Control-Allow-Origin") != sitePage {
+		if small, _, err := image.DecodeConfig(bytes.NewReader(got.raw)); err != nil || small.Width != pictures.SmallSide || small.Height != pictures.SmallSide {
+			t.Errorf("the icon is not the small copy: %dx%d, %v", small.Width, small.Height, err)
+		}
+		if got.header.Get("X-Content-Type-Options") != "nosniff" || got.header.Get("Content-Type") != "image/png" || bytes.Equal(got.raw, picture) || got.header.Get("Access-Control-Allow-Origin") != sitePage {
 			t.Errorf("the icon's answer %v", got.header)
 		}
 		v.headers["Origin"] = "https://elsewhere.example"

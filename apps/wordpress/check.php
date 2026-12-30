@@ -1,8 +1,25 @@
 <?php
 // Runs the plugin without WordPress: php check.php <settings page's code>.
 // Prints what the plugin keeps of the code and the tag it puts on a page, as
-// JSON. console/routes/livechat/wordpress_test.go calls it.
+// JSON. php check.php uninstall <sites> prints the sites of a network whose
+// settings go with the plugin; 0 sites is a WordPress without a network.
+// console/routes/livechat/wordpress_test.go calls it.
 define( 'ABSPATH', '/' );
+if ( 'uninstall' === $argv[1] ) {
+	define( 'WP_UNINSTALL_PLUGIN', 'neopbx-live-chat' );
+	$sites = (int) $argv[2];
+	$site  = 1;
+	$gone  = array();
+	function is_multisite() { return $GLOBALS['sites'] > 0; }
+	// WordPress answers 100 sites unless it is asked for all
+	function get_sites( $q ) { return array_slice( range( 1, $GLOBALS['sites'] ), 0, ( $q['number'] ?? 100 ) ?: null ); }
+	function switch_to_blog( $id ) { $GLOBALS['site'] = $id; }
+	function restore_current_blog() { $GLOBALS['site'] = 1; }
+	function delete_option( $name ) { $GLOBALS['gone'][] = $GLOBALS['site'] . ' ' . $name; }
+	require __DIR__ . '/neopbx-live-chat/uninstall.php';
+	echo json_encode( $gone );
+	exit;
+}
 $option = false;
 $hooks  = array();
 $script = array();
