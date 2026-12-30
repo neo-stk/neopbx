@@ -259,14 +259,12 @@ const installerInUse = 6
 // installTries is how often the installer runs when files are in use.
 const installTries = 10
 
-// installOnceFree runs the per-account installer, again while files of the app
-// are in use: a start that holdStarts ends has them open for a moment.
+// installOnceFree runs the per-account installer, again while the app or
+// another program has a file of the app in a way that it can't take its place.
 func installOnceFree(sys updateSystem, a updateArgs) (code int, err error) {
 	for range installTries {
-		if here, _, err := sys.running(a.dir, "neopbx.exe"); err != nil || here == 0 {
-			if code, err := sys.run(a.pkg, []string{"/S"}); err != nil || code != installerInUse {
-				return code, err
-			}
+		if code, err := sys.run(a.pkg, []string{"/S"}); err != nil || code != installerInUse {
+			return code, err
 		}
 		time.Sleep(pollEvery)
 	}

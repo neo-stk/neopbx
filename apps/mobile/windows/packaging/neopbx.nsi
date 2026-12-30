@@ -25,6 +25,12 @@ ${UnStrStr}
   DeleteRegKey HKCU "Software\Classes\${SCHEME}"
 !macroend
 
+; A file or folder of the installed version goes out of the way of the new one.
+!macro MoveAside FILE
+  IfFileExists "$INSTDIR\${FILE}" 0 +2
+    Rename "$INSTDIR\${FILE}" "$9\${FILE}"
+!macroend
+
 Name "NeoPBX"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\NeoPBX"
@@ -61,9 +67,15 @@ Function .onInit
 FunctionEnd
 
 Section "NeoPBX"
+  ; The app may still run: its files can be renamed, but it would miss them. Without anybody to ask, exit code 6
+  app_runs:
+  FindWindow $0 "FLUTTER_RUNNER_WIN32_WINDOW" "NeoPBX"
+  StrCmp $0 0 app_ended
+    IfSilent in_use
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "NeoPBX is still running. Quit it in the tray first, then choose Retry." IDRETRY app_runs
+    Quit
+  app_ended:
   SetOutPath "$INSTDIR"
-  ; A new version replaces the old files: nothing of an older one stays.
-  RMDir /r "$INSTDIR\data"
   ; The fax printer at sign-in runs from here: an idle one ends, one that holds printouts goes on from its
   ; renamed file. 1.0.0 ran it from a copy in the person's data, which the app replaces at its next start
   Delete "$INSTDIR\neopbx-fax-printer.old"
@@ -75,15 +87,59 @@ Section "NeoPBX"
     IfFileExists "$INSTDIR\neopbx-fax-printer.exe" 0 printer_free
       Rename "$INSTDIR\neopbx-fax-printer.exe" "$INSTDIR\neopbx-fax-printer.old"
   printer_free:
+  ; The new files come beside the old ones first and take their places by renaming, which is done in a moment
+  ; and works for a program and its libraries in use. A start while they are written over would load half of each:
+  ; Windows then shows an error and keeps the files. neopbx.exe goes first and comes last, so nothing starts meanwhile
+  RMDir /r "$INSTDIR\new-files"
+  RMDir /r "$INSTDIR\old-files"
+  SetOutPath "$INSTDIR\new-files"
   ClearErrors
   ; The runner's own test program stays out
   File /r /x desktop_sound_test.exe "${BUILD}\*.*"
-  ; Without anybody to ask, a file in use is skipped: a start of the app holds its files for a moment even when
-  ; it ends at once. Exit code 6 says so, and the update's helper runs this installer again
-  IfErrors 0 files_there
-    IfSilent 0 files_there
-      SetErrorLevel 6
-      Quit
+  SetOutPath "$INSTDIR"
+  IfErrors in_use
+  ; A folder of its own: one of an earlier update may hold a file in use still
+  CreateDirectory "$INSTDIR\old-files"
+  GetTempFileName $9 "$INSTDIR\old-files"
+  Delete "$9"
+  CreateDirectory "$9"
+  ClearErrors
+  !insertmacro MoveAside "neopbx.exe"
+  FindFirst $0 $1 "$INSTDIR\new-files\*.*"
+  swap_next:
+    StrCmp $1 "" swap_done
+    StrCmp $1 "." swap_skip
+    StrCmp $1 ".." swap_skip
+    StrCmp $1 "neopbx.exe" swap_skip
+    !insertmacro MoveAside "$1"
+    Rename "$INSTDIR\new-files\$1" "$INSTDIR\$1"
+  swap_skip:
+    ; The end of the list is an error too
+    StrCpy $2 0
+    IfErrors 0 +2
+      StrCpy $2 1
+    FindNext $0 $1
+    ClearErrors
+    StrCmp $2 0 swap_next
+      SetErrors
+      StrCmp $1 "" swap_done swap_next
+  swap_done:
+  FindClose $0
+  IfErrors swap_failed
+  Rename "$INSTDIR\new-files\neopbx.exe" "$INSTDIR\neopbx.exe"
+  IfErrors swap_failed
+  RMDir /r "$INSTDIR\new-files"
+  RMDir /r "$INSTDIR\old-files"
+  Goto files_there
+  swap_failed:
+    ; Not without a program: the next try goes on from here
+    IfFileExists "$INSTDIR\neopbx.exe" in_use
+      Rename "$9\neopbx.exe" "$INSTDIR\neopbx.exe"
+  in_use:
+    SetErrorLevel 6
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONSTOP "Some files of NeoPBX are in use, so it was not installed. Close NeoPBX and run this installer again."
+    Quit
   files_there:
   ; Which package this is, for the updater.
   FileOpen $0 "$INSTDIR\package-kind" w
