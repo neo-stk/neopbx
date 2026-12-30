@@ -18,6 +18,7 @@ class _TestHarness {
     Duration recoveryTimeout = const Duration(seconds: 30),
     int maxIceRestartAttempts = 3,
     FakeMicrophoneWatch? microphoneWatch,
+    CallDevices? devices,
     void Function(SipCallSession session)? onSession,
     bool Function(String callId, {String? after})? mayComeBack,
   })  : server = FakeSipServer(digestAlgorithm: digestAlgorithm),
@@ -27,6 +28,7 @@ class _TestHarness {
         noiseSuppression = FakeNoiseSuppressionController(),
         credentials = FakeCredentialProvider(clock: clock) {
     media.watch = microphoneWatch;
+    media.devices = devices;
     engine = CallEngine(
       CallEngineConfig(
         socketBase: Uri.parse('wss://pbx.example.com'),
@@ -4694,6 +4696,156 @@ void main() {
         async.flushMicrotasks();
       });
     });
+  });
+
+  group('the chosen microphone and speaker', () {
+    const own = CallDevice('own', 'Built-in microphone');
+    const headset = CallDevice('headset', 'Jabra Evolve2 65');
+    const webcam = CallDevice('webcam', 'Logitech C920');
+    const speakers = CallDevice('speakers', 'Built-in speakers');
+    const headphones = CallDevice('headphones', 'Jabra Evolve2 65');
+
+    ({_TestHarness h, String id, FakePeerConnection pc, FakeSystemDevices system, CallDevices devices}) call(
+      FakeAsync async, {
+      CallDevice? microphone,
+      CallDevice? speaker,
+      void Function(FakeSystemDevices system)? before,
+      String number = '201',
+    }) {
+      final system = FakeSystemDevices([own, headset, webcam], [speakers, headphones]);
+      final devices = CallDevices(system)..choose(microphone: microphone, speaker: speaker);
+      before?.call(system);
+      final h = _TestHarness(
+        clock: () => async.getClock(DateTime.utc(2026, 12, 12, 10, 0)).now(),
+        devices: devices,
+      );
+      unawaited(h.engine.start());
+      async.flushMicrotasks();
+      h.server.outgoingInviteStatus = 200;
+      h.server.outgoingInviteReason = 'OK';
+      late String id;
+      unawaited(h.engine.dial(number, microphoneOptional: number == '112').then((v) => id = v));
+      async.elapse(const Duration(seconds: 1));
+      expect(h.engine.state.callById(id)!.state, CallState.answered);
+      return (h: h, id: id, pc: h.media.createdPeers.last, system: system, devices: devices);
+    }
+
+    RtcStatEntry capture(LocalAudioTrack track, double seconds) => RtcStatEntry(
+          id: 'source',
+          type: 'media-source',
+          values: <String, Object?>{'kind': 'audio', 'trackIdentifier': track.id, 'totalSamplesDuration': seconds},
+        );
+
+    void ends(FakeAsync async, _TestHarness h) {
+      expect(h.server.byeCount, 0);
+      unawaited(h.dispose());
+      async.flushMicrotasks();
+    }
+
+    test('one picked during a call is used at once, with the same track and no hold', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async);
+        final track = pc.attachedTrack;
+        expect(track!.deviceId, 'own');
+        devices.choose(microphone: headset, speaker: headphones);
+        async.flushMicrotasks();
+        expect(system.used, containsAll(<String>['headset', 'headphones']));
+        expect(pc.attachedTrack, same(track));
+        expect(track.deviceId, 'headset');
+        final snap = h.engine.state.callById(id)!;
+        expect(snap.localHold, isFalse);
+        expect(snap.microphoneChangedTo, isNull);
+        ends(async, h);
+      });
+    });
+
+    test('a chosen headset that goes leaves the call on the default, and comes back by itself', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async, microphone: headset, speaker: headphones);
+        expect(pc.attachedTrack!.deviceId, 'headset');
+        system
+          ..microphones = [own, webcam]
+          ..speakers = [speakers]
+          ..changed();
+        async.flushMicrotasks();
+        expect(pc.attachedTrack!.deviceId, 'own');
+        expect(system.used.last, 'speakers');
+        expect(h.engine.state.callById(id)!.microphoneMissing, isFalse);
+        system
+          ..microphones = [own, webcam, const CallDevice('another id', 'Jabra Evolve2 65')]
+          ..speakers = [speakers, headphones]
+          ..changed();
+        async.flushMicrotasks();
+        expect(pc.attachedTrack!.deviceId, 'another id');
+        expect(system.used, contains('headphones'));
+        expect(h.engine.state.callById(id)!.microphoneChangedTo, isNull);
+        ends(async, h);
+      });
+    });
+
+    test('without a choice the call follows the system to its new default', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async);
+        system
+          ..microphone = 'webcam'
+          ..speaker = 'headphones'
+          ..changed();
+        async.flushMicrotasks();
+        expect(pc.attachedTrack!.deviceId, 'webcam');
+        expect(system.used, containsAll(<String>['webcam', 'headphones']));
+        ends(async, h);
+      });
+    });
+
+    test('a chosen microphone that delivers nothing gives way to another one, and is tried again at the next call', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async, microphone: headset);
+        pc.nextStats = <RtcStatEntry>[capture(pc.attachedTrack!, 1)];
+        async.elapse(const Duration(seconds: 12));
+        expect(pc.attachedTrack!.deviceId, 'own');
+        pc.nextStats = <RtcStatEntry>[capture(pc.attachedTrack!, 1)];
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.callById(id)!.microphoneMissing, isFalse);
+        unawaited(h.engine.hangup(id));
+        async.elapse(const Duration(seconds: 6));
+        unawaited(h.engine.dial('202'));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.media.createdPeers.last.attachedTrack!.deviceId, 'headset');
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('one that cannot be taken leaves the call on what works', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async);
+        system.refused = {'headset', 'headphones'};
+        devices.choose(microphone: headset, speaker: headphones);
+        async.flushMicrotasks();
+        expect(pc.attachedTrack!.deviceId, 'own');
+        expect(system.used.last, 'speakers');
+        ends(async, h);
+      });
+    });
+
+    test('an emergency call does not wait for a system that lists no devices', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) =
+            call(async, microphone: headset, number: '112', before: (system) => system.hangs = true);
+        expect(pc.attachedTrack, isNotNull);
+        ends(async, h);
+      });
+    });
+  });
+
+  test('of a Bluetooth headset that Windows lists twice only the one for calls, under its own name', () {
+    const music = CallDevice('music', 'Headphones (Jabra Evolve2 65 Stereo)');
+    const calls = CallDevice('calls', 'Headset (Jabra Evolve2 65 Hands-Free AG Audio)');
+    const other = CallDevice('usb', 'Speakers (USB Stereo Adapter)');
+    expect(forCalls([music, calls, other]), const [CallDevice('calls', 'Jabra Evolve2 65'), other]);
+    expect(forCalls([music]), const [CallDevice('music', 'Jabra Evolve2 65')]);
+    expect(findDevice([music, other], const CallDevice('old', 'Speakers (USB Stereo Adapter)')), other);
+    expect(findDevice([music], other), isNull);
   });
 
   group('a microphone lost during a call (#1259)', () {

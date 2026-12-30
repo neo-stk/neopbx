@@ -10,6 +10,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../fax/fax_widgets.dart';
 import '../team/pictures.dart';
+import 'call_devices.dart';
 import 'call_quality.dart';
 import 'call_sheets.dart';
 import 'call_state.dart';
@@ -860,6 +861,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
       timeText = formatClock(state.elapsed);
     }
     final emergencyWait = state.emergencyWait;
+    final gone = ref.watch(goneDeviceProvider);
     final notes = [
       if (emergencyWait != null) ...[
         if (!state.waitsForConnection)
@@ -868,7 +870,9 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
       ],
       if (state.signInAfterCall && !moved) (l10n.signInSessionAfterCall, c.amber),
       if (state.microphoneMissing && !moved) (l10n.callMicMissing, c.amber),
-      if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
+      if (gone != null && !moved)
+        (l10n.callDeviceGone(gone.name), c.ink2)
+      else if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
         (
           state.microphoneChangedTo!.isEmpty
               ? l10n.callMicChangedUnnamed

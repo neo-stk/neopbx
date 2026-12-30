@@ -98,7 +98,7 @@ void main() {
       final service = TelecomCallAudioService(
         telecom: telecom,
         tonePlayer: tonePlayer,
-        openMicStream: () async => (
+        openMicStream: (_) async => (
           stream: pcmController.stream,
           stop: () async {
             stopCalls++;
@@ -135,7 +135,7 @@ void main() {
     final service = TelecomCallAudioService(
       telecom: telecom,
       tonePlayer: FakeCallTonePlayer(),
-      openMicStream: () async {
+      openMicStream: (_) async {
         await opening.future;
         return (stream: const Stream<Uint8List>.empty(), stop: () async => closed.complete());
       },

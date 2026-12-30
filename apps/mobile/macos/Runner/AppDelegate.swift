@@ -1006,6 +1006,9 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       result(nil)
     case "devices":
       result(Self.devices().map { ["id": $0.uid, "name": $0.name, "input": Self.hasInput($0.id)] })
+    case "defaults":
+      result(["microphone": Self.defaultUID(kAudioHardwarePropertyDefaultInputDevice),
+              "speaker": Self.defaultUID(kAudioHardwarePropertyDefaultOutputDevice)])
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -1169,6 +1172,16 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       guard let uid = string(id, kAudioDevicePropertyDeviceUID), let name = string(id, kAudioObjectPropertyName) else { return nil }
       return (id, uid, name)
     }
+  }
+
+  /// The UID of the system's default input or output, nil without one.
+  private static func defaultUID(_ selector: AudioObjectPropertySelector) -> String? {
+    var property = address(selector)
+    var id = AudioDeviceID(0)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &id) == noErr,
+          id != kAudioObjectUnknown else { return nil }
+    return string(id, kAudioDevicePropertyDeviceUID)
   }
 
   private static func string(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {

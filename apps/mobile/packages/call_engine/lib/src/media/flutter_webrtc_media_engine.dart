@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../models/errors.dart';
 import '../models/ice_server.dart';
+import 'call_devices.dart';
 import 'media_engine.dart';
 import 'quality_stats.dart';
 import 'sdp.dart';
@@ -33,10 +34,14 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
   FlutterWebRtcLocalAudioTrack({
     required this.nativeStream,
     required this.nativeTrack,
+    this.devices,
   }) : _enabled = nativeTrack.enabled;
 
   final rtc.MediaStream nativeStream;
   final rtc.MediaStreamTrack nativeTrack;
+
+  /// The computer has one microphone in use, whichever track hears it.
+  final CallDevices? devices;
   bool _enabled;
   bool _disposed = false;
 
@@ -45,6 +50,9 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
 
   @override
   String? get deviceId {
+    if (devices?.microphoneInUse case final id?) {
+      return id;
+    }
     try {
       final id = nativeTrack.getSettings()['deviceId'];
       return id is String && id.isNotEmpty ? id : null;
@@ -709,16 +717,19 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
   const FlutterWebRtcMediaEngine({
     this.defaultIceGatheringTimeout = const Duration(seconds: 3),
     this.disableHardwareAudioProcessing = false,
+    this.devices,
   });
+
+  /// The computer's microphones and speakers: they come and go during a call,
+  /// and the person picks one. Null on a phone, whose microphone stays and
+  /// whose routes have their own hooks.
+  final CallDevices? devices;
 
   final Duration defaultIceGatheringTimeout;
   final bool disableHardwareAudioProcessing;
 
-  /// On a computer the microphones come and go during a call (a headset
-  /// unplugged); a phone's own stays, and its routes have their own hooks.
   @override
-  MicrophoneWatch? get microphoneWatch =>
-      rtc.WebRTC.platformIsDesktop ? FlutterWebRtcMicrophoneWatch.instance : null;
+  MicrophoneWatch? get microphoneWatch => devices;
 
   Future<void> _ensureInitialized({required bool disableHardware}) async {
     if (!disableHardware || rtc.WebRTC.initialized) {
@@ -742,6 +753,15 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
               !config.noiseSuppression &&
               !config.autoGainControl),
     );
+    final device = await devices?.wantedMicrophone();
+    if (device != null && rtc.WebRTC.platformIsMacOS) {
+      // There it does not take the id below
+      try {
+        await devices!.use(device);
+      } catch (_) {
+        // Gone meanwhile: the calls hear of it as of an unplugged one
+      }
+    }
     try {
       final stream = await rtc.navigator.mediaDevices.getUserMedia(<
         String,
@@ -752,6 +772,9 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
           'noiseSuppression': config.noiseSuppression,
           'autoGainControl': config.autoGainControl,
           'optional': <Map<String, Object?>>[
+            // Without an id: the first of the list, which is the default on Linux
+            if (device != null && device != SystemDevices.followed)
+              <String, Object?>{'sourceId': device},
             <String, Object?>{'echoCancellation': config.echoCancellation},
             <String, Object?>{'googEchoCancellation': config.echoCancellation},
             <String, Object?>{'noiseSuppression': config.noiseSuppression},
@@ -770,9 +793,14 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
           'No audio track returned by microphone',
         );
       }
+      if (device != null) {
+        devices!.microphoneInUse = device;
+        unawaited(devices!.followSpeaker());
+      }
       return FlutterWebRtcLocalAudioTrack(
         nativeStream: stream,
         nativeTrack: tracks.first,
+        devices: device == null ? null : devices,
       );
     } on CallEngineException {
       rethrow;
@@ -803,52 +831,5 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
       iceServers: iceServers,
       iceGatheringTimeout: iceGatheringTimeout ?? defaultIceGatheringTimeout,
     );
-  }
-}
-
-/// [MicrophoneWatch] over `flutter_webrtc`'s device list and its
-/// `ondevicechange`, which the desktop plugin fires from the audio device
-/// module.
-class FlutterWebRtcMicrophoneWatch implements MicrophoneWatch {
-  FlutterWebRtcMicrophoneWatch._();
-
-  static final FlutterWebRtcMicrophoneWatch instance =
-      FlutterWebRtcMicrophoneWatch._();
-
-  StreamController<void>? _changes;
-
-  @override
-  Stream<void> get changes {
-    // Lives as long as the app: one watch for every engine.
-    // ignore: close_sinks
-    final controller = _changes ??= StreamController<void>.broadcast(
-      onListen: () {
-        rtc.navigator.mediaDevices.ondevicechange = (_) => _changes?.add(null);
-      },
-      onCancel: () {
-        rtc.navigator.mediaDevices.ondevicechange = null;
-      },
-    );
-    return controller.stream;
-  }
-
-  @override
-  Future<List<String>> microphones() async {
-    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
-    return <String>[
-      for (final d in devices)
-        if (d.kind == 'audioinput' && d.deviceId.isNotEmpty) d.deviceId,
-    ];
-  }
-
-  @override
-  Future<String?> nameOf(String deviceId) async {
-    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
-    for (final d in devices) {
-      if (d.kind == 'audioinput' && d.deviceId == deviceId) {
-        return d.label.isEmpty ? null : d.label;
-      }
-    }
-    return null;
   }
 }

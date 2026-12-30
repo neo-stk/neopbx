@@ -304,15 +304,20 @@ class DesktopTonePlayer implements CallTonePlayer {
     Future<Directory> Function()? folder,
     FutureOr<String?> Function()? ringDevice,
     double Function()? ringVolume,
+    CallDevice? Function()? speaker,
   }) : _folder = folder ?? (() => Directory.systemTemp.createTemp('neopbx-tones-')),
        _ringDevice = ringDevice ?? (() => null),
-       _ringVolume = ringVolume ?? (() => 1);
+       _ringVolume = ringVolume ?? (() => 1),
+       _speaker = speaker ?? (() => null);
 
   final SoundPlayer _player;
 
-  /// The output it rings on (#1291); ring-back and the call-waiting tone
-  /// belong to the call and play where it plays.
+  /// The output it rings on (#1291).
   final FutureOr<String?> Function() _ringDevice;
+
+  /// The speaker for calls: ring-back and the call-waiting tone play where the
+  /// call does.
+  final CallDevice? Function() _speaker;
 
   /// How loud it rings, 0 to 1. Read once [_ringDevice] answered.
   final double Function() _ringVolume;
@@ -321,7 +326,8 @@ class DesktopTonePlayer implements CallTonePlayer {
     final volume = _ringVolume();
     return _Wanted(
       volume >= 1 ? 'ring_${tone.name}' : 'ring_${tone.name}_${(volume * 100).round()}',
-      () => CallToneGenerator.atVolume(CallToneGenerator.ringToneWav(tone), volume),
+      // Loudness is heard as a power of the signal: half the way sounds half as loud
+      () => CallToneGenerator.atVolume(CallToneGenerator.ringToneWav(tone), volume * volume),
       loop: loop,
       device: device,
     );
@@ -332,15 +338,20 @@ class DesktopTonePlayer implements CallTonePlayer {
   /// after.
   final Map<String, int> _asks = {};
 
-  /// [kind] with [tone] on the output picked in Settings, once it is known.
-  Future<void> _wantOnRingDevice(String kind, _Wanted Function(String? device) tone) async {
+  /// The id of the speaker [on] for the system's player, which can name it
+  /// otherwise than the call engine; null is the default.
+  Future<String?> _speakerId(CallDevice? on) async =>
+      on == null ? null : findDevice([for (final d in await _player.devices()) CallDevice(d.id, d.name)], on)?.id;
+
+  /// [kind] with [tone] on the output [on], once it is known.
+  Future<void> _wantOn(String kind, FutureOr<String?> on, _Wanted Function(String? device) tone) async {
     final ask = _asks[kind] = (_asks[kind] ?? 0) + 1;
-    final device = await _ringDevice();
+    final device = await on;
     if (ask != _asks[kind]) return;
     await _want(kind, tone(device));
   }
 
-  Future<void> _stopOnRingDevice(String kind) {
+  Future<void> _stopOn(String kind) {
     _asks[kind] = (_asks[kind] ?? 0) + 1;
     return _unwant(kind);
   }
@@ -418,10 +429,14 @@ class DesktopTonePlayer implements CallTonePlayer {
   String? get playing => _playing;
 
   @override
-  Future<void> playRingback() => _want('ringback', _Wanted('ringback', CallToneGenerator.ringbackWav, loop: true));
+  Future<void> playRingback() => _wantOn(
+    'ringback',
+    _speakerId(_speaker()),
+    (device) => _Wanted('ringback', CallToneGenerator.ringbackWav, loop: true, device: device),
+  );
 
   @override
-  Future<void> stopRingback() => _unwant('ringback');
+  Future<void> stopRingback() => _stopOn('ringback');
 
   // The phones' system plays the busy and ended tones; the call engine's
   // audio carries what the phone system sends meanwhile.
@@ -433,38 +448,37 @@ class DesktopTonePlayer implements CallTonePlayer {
 
   @override
   Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) =>
-      _wantOnRingDevice('ring', (device) => _ringTone(tone, device, loop: loop));
+      _wantOn('ring', _ringDevice(), (device) => _ringTone(tone, device, loop: loop));
 
   @override
-  Future<void> stopRingtone() => _stopOnRingDevice('ring');
+  Future<void> stopRingtone() => _stopOn('ring');
 
   @override
   Future<void> playRingtonePreview(RingToneChoice tone) =>
-      _wantOnRingDevice('preview', (device) => _ringTone(tone, device, loop: false));
+      _wantOn('preview', _ringDevice(), (device) => _ringTone(tone, device, loop: false));
 
   @override
-  Future<void> stopRingtonePreview() => _stopOnRingDevice('preview');
+  Future<void> stopRingtonePreview() => _stopOn('preview');
 
   @override
-  Future<void> playCallWaiting({bool once = false}) =>
-      _want('call_waiting', _Wanted('call_waiting', CallToneGenerator.callWaitingWav, loop: !once));
+  Future<void> playCallWaiting({bool once = false}) => _wantOn(
+    'call_waiting',
+    _speakerId(_speaker()),
+    (device) => _Wanted('call_waiting', CallToneGenerator.callWaitingWav, loop: !once, device: device),
+  );
 
   @override
-  Future<void> stopCallWaiting() => _unwant('call_waiting');
+  Future<void> stopCallWaiting() => _stopOn('call_waiting');
 
   @override
-  Future<void> playTestTone({CallDevice? on}) async {
-    final ask = _asks['test'] = (_asks['test'] ?? 0) + 1;
-    // The call engine and the system's player can name an output differently
-    final device = on == null
-        ? null
-        : findDevice([for (final d in await _player.devices()) CallDevice(d.id, d.name)], on)?.id;
-    if (ask != _asks['test']) return;
-    await _want('test', _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: device));
-  }
+  Future<void> playTestTone({CallDevice? on}) => _wantOn(
+    'test',
+    _speakerId(on),
+    (device) => _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: device),
+  );
 
   @override
-  Future<void> stopTestTone() => _stopOnRingDevice('test');
+  Future<void> stopTestTone() => _stopOn('test');
 
   @override
   Future<void> dispose() async {

@@ -22,6 +22,8 @@ export 'src/media/audio_hooks.dart'
         DefaultNoiseSuppressionController,
         NoiseSuppressionController,
         NoopAudioRouteController;
+export 'src/media/call_devices.dart'
+    show CallDevice, CallDeviceList, CallDevices, SystemDevices, findDevice, forCalls;
 export 'src/media/media_engine.dart'
     show
         AudioCaptureConfig,
