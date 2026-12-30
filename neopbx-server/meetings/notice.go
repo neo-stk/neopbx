@@ -370,11 +370,12 @@ func (r *roomCall) muteUntold(c *engine.Call) error {
 // muted now: next has muted whoever may not be heard. One nobody knows the meeting of is as a call of an older server: its
 // people are heard, and no recording starts with them (callersOut).
 func (r *roomCall) clear(c *engine.Call) {
-	if !r.adopted {
-		return
+	room := func(l *engine.Leg) bool { return l.ToEndpoint() && !l.Gone }
+	if !r.adopted || !slices.ContainsFunc(c.Parties(), room) {
+		return // no call into a room is none of a meeting's
 	}
 	for _, l := range c.Parties() {
-		if l.Gone || r.cleared[l.Channel] || r.Muted[l.Channel] || r.Closed[l.Channel] {
+		if l.Gone || r.cleared[l.Channel] || r.Muted[l.Channel] {
 			continue
 		}
 		way := asterisk.DirectionIn

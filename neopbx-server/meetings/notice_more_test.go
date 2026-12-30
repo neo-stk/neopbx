@@ -296,6 +296,61 @@ func TestNobodyStaysSilentAfterACrash(t *testing.T) {
 	if h.bob.Muted() != asterisk.DirectionIn {
 		t.Fatalf("bob is heard in the recording before he was told: muted %q", h.bob.Muted())
 	}
+	before := len(h.ast.Actions())
 	h.restart()
 	h.until("bob to be heard after the notice", func() bool { h.advance(time.Second); return h.notices() >= 2 && h.sfu.TalksTo(h.bob) })
+	since := h.ast.Actions()[before:]
+	told := slices.IndexFunc(since, func(a string) bool { return strings.HasPrefix(a, "play ") })
+	heard := slices.IndexFunc(since, func(a string) bool { return strings.HasPrefix(a, "unmute ") && strings.HasSuffix(a, " in") })
+	if told < 0 || heard < told {
+		t.Errorf("bob was heard at step %d and told at %d", heard, told)
+	}
+}
+
+// A call the next server takes over that leads into no room is none of ours.
+func TestACallWithoutARoomIsLeftAloneAfterATakeover(t *testing.T) {
+	h := newDialHarness(t, func(c *engine.Config, _ *engine.Routing) {
+		dir := c.Directory.(*engine.MemoryDirectory)
+		dir.AddExtension(engine.Extension{ID: "eve", Number: "203", Name: "Eve", DepartmentID: "1"})
+		dir.AddDevice(engine.Device{ID: "e1", ExtensionID: "eve"})
+	})
+	eve := h.ast.AddPhone("dev-e1", asterisk.Party{Name: "Eve", Number: "203"}, fake.Behaviour{AnswerAfter: time.Second})
+	h.bob.Dial("203")
+	h.until("bob talks to eve", func() bool { h.advance(time.Second); return h.bob.TalksTo(eve) })
+	before := len(h.ast.Actions())
+	h.restart()
+	if !h.bob.TalksTo(eve) {
+		t.Fatal("the call was not taken over")
+	}
+	for _, a := range h.ast.Actions()[before:] {
+		if strings.Contains(a, "mute ") {
+			t.Errorf("done to it: %s", a)
+		}
+	}
+}
+
+// Nobody in an emergency call is muted, also not as somebody answers in it for
+// the first time.
+func TestTheFirstAnswerInAnEmergencyCallIsNotMuted(t *testing.T) {
+	h := newDialHarness(t)
+	anna, m := h.live()
+	h.bobIn(anna, m)
+	meeting, emergency := h.bobDials112()
+	if err := h.eng.Merge(h.ctx, meeting, emergency, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	before := len(h.ast.Actions())
+	h.inCall(func(c *engine.Call, r *roomCall) {
+		if !c.Record().Emergency {
+			t.Fatal("no emergency call")
+		}
+		r.known, r.Muted = false, nil
+		for _, l := range c.Parties() {
+			r.beforeAnswer(c, l)
+		}
+	})
+	if got := h.touched(before); len(got) != 0 {
+		t.Errorf("done to the emergency call: %v", got)
+	}
 }
