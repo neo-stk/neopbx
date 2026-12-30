@@ -62,6 +62,9 @@ const (
 	maxSilences   = 3
 	greetingLimit = 2 * time.Minute
 	greetingQuiet = 5 * time.Second
+	// lateHash is how long after a greeting the # that ended it may still come: Asterisk tells of
+	// both, in either order.
+	lateHash = time.Second
 	// maxDialled is the longest number the menu takes.
 	maxDialled = 32
 )
@@ -95,12 +98,16 @@ type menu struct {
 	list      []Message
 	idx       int
 	// announced is the message the caller was told about last (typedFor).
-	announced  int64
-	newPIN     string
-	rec        string
-	n          int
-	greetKind  string
-	recording  bool
+	announced int64
+	newPIN    string
+	rec       string
+	n         int
+	greetKind string
+	recording bool
+	// hashed says that the # that ends the greeting came while it was recorded, and hashUntil until
+	// when one still belongs to it.
+	hashed     bool
+	hashUntil  time.Time
 	plan       *numbering.Plan
 	loggedInAt time.Time
 }
@@ -858,6 +865,7 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 
 func (m *menu) recordGreeting(c *engine.Call) {
 	m.ahead = nil // a greeting is not recorded for keys that wait
+	m.hashed, m.hashUntil = false, time.Time{}
 	m.n++
 	m.rec = m.s.byPhone(fmt.Sprintf("%s%s-%d", greetingPrefix, c.ID, m.n))
 	err := c.StartRecording(c.Caller(), asterisk.RecordRequest{Name: m.rec, Format: RecordFormat, IfExists: "overwrite",
@@ -872,7 +880,9 @@ func (m *menu) recordGreeting(c *engine.Call) {
 
 func (m *menu) greetingRecorded(c *engine.Call) {
 	m.recording = false
-	m.full = true // the # that ended it may still come
+	if !m.hashed {
+		m.hashUntil = c.Now().Add(lateHash)
+	}
 	box, kind, name := m.box, m.greetKind, m.rec
 	m.s.background(c, m.s.o.FetchTimeout+10*time.Second, func(ctx context.Context) error {
 		return m.s.saveGreetingRecording(ctx, box, kind, name, 0)
@@ -1080,8 +1090,15 @@ func (m *menu) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		return
 	}
-	if _, ok := ev.(asterisk.ChannelDTMF); ok && m.recording {
-		return
+	if key, ok := ev.(asterisk.ChannelDTMF); ok && leg == c.Caller() {
+		ends := key.Digit == "#" && c.Now().Before(m.hashUntil)
+		if m.hashUntil = (time.Time{}); ends {
+			return
+		}
+		if m.recording {
+			m.hashed = m.hashed || key.Digit == "#"
+			return
+		}
 	}
 	m.event(c, leg, ev)
 }

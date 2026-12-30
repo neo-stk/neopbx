@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // types presses keys at once, faster than the menu asks for them.
@@ -206,20 +208,162 @@ func TestAKeyDuringAMessageStillEndsIt(t *testing.T) {
 	}
 }
 
-// The # that ends a greeting, and keys pressed while it is recorded, are no choices.
+// The # that ends a greeting is no choice, whether it comes before or after the end, and neither
+// are the keys pressed while it is recorded. After a greeting that ended by itself the caller's
+// next # is a choice like any other.
 func TestKeysDuringAGreetingAreNoChoices(t *testing.T) {
-	h, _, b1, _ := aheadHarness(t, 0)
-	b1.Dial("*97")
+	for name, c := range map[string]struct {
+		during string
+		wait   time.Duration
+		choice bool
+	}{
+		"# before the end":            {keyBack + "0#", 0, true}, // the second one is a choice
+		"# a moment after the end":    {keyBack + "0", 0, false},
+		"# later, it ended by itself": {"", 2 * lateHash, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, b1, _ := aheadHarness(t, 0)
+			b1.Dial("*97")
+			h.sync()
+			h.types(b1, keyGreetings+keyGreetUnavailable)
+			h.advance(3 * time.Second) // the prompt and the tone
+			if !h.ast.Did("record " + greetingPrefix) {
+				t.Fatalf("no greeting is recorded: %v", h.ast.Actions())
+			}
+			if c.during != "" {
+				h.types(b1, c.during)
+			}
+			for began := h.clk.Now(); !h.played("voicemail/greeting_saved") && h.clk.Now().Sub(began) < 2*greetingLimit; {
+				h.advance(100 * time.Millisecond) // the fake ends a recording by its length only
+			}
+			h.advance(c.wait)
+			if h.played("general/invalid_choice") {
+				t.Fatalf("a key of the recording is a choice: %v", h.ast.Actions())
+			}
+			if h.types(b1, "#"); h.played("general/invalid_choice") != c.choice {
+				t.Errorf("the next # is a choice: %v, want %v: %v", !c.choice, c.choice, h.ast.Actions())
+			}
+		})
+	}
+}
+
+// 112 typed ahead at a phone of this system goes out as that phone's own emergency call, before
+// the menu asked anything. From outside it is refused, and the caller hears why.
+func TestAnEmergencyNumberTypedAhead(t *testing.T) {
+	t.Run("at a phone here", func(t *testing.T) {
+		o := newDialOutOffice(t, "4826")
+		o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+		o.allow()
+		o.b1.Dial("*97")
+		o.types(o.b1, keyDialOut+"112#")
+		o.advance(2 * time.Second)
+		if d := o.dialled(); !slices.Equal(d, []string{"112"}) {
+			t.Fatalf("the line was asked to call %v: %v", d, o.ast.Actions())
+		}
+		recs, err := o.eng.Calls(t.Context())
+		if err != nil || len(recs) != 1 || recs[0].Direction != engine.DirectionEmergency || recs[0].From.ExtensionID != idText(o.bob.id) {
+			t.Fatalf("it is not Bob's emergency call: %+v %v", recs, err)
+		}
+		if !o.b1.TalksTo(o.carrier) {
+			t.Error("Bob does not talk to the emergency service")
+		}
+	})
+	t.Run("from outside", func(t *testing.T) {
+		o := newDialOutOffice(t, "482615")
+		o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+		o.allow()
+		o.carrier.CallIn("03023125002", asterisk.Party{Number: "03023125017"}, nil)
+		o.types(o.carrier, "202#482615#"+keyDialOut+"112#")
+		o.until("the refusal", func() bool { return o.played("voicemail/dial_emergency") })
+		o.advance(2 * time.Second)
+		if d := o.dialled(); len(d) != 0 {
+			t.Fatalf("the line was asked to call %v", d)
+		}
+	})
+}
+
+// keysWait has Bob at his own phone hear that a message was saved, and types keys meanwhile.
+func keysWait(t *testing.T, keys string) *dialOutOffice {
+	t.Helper()
+	o := newDialOutOffice(t, "4826")
+	o.allow()
+	for i := range 2 {
+		o.putMessage(o.box(o.bob), "+493023125017", start.Add(time.Duration(i-2)*time.Hour), false)
+	}
+	o.b1.Dial("*97")
+	o.sync()
+	o.dtmf(o.b1, keyNew)
+	o.dtmf(o.b1, keySave)
+	if !strings.Contains(lastPlay(o.harness), "voicemail/message_saved") {
+		t.Fatalf("the menu does not say that the message was saved: %v", o.ast.Actions())
+	}
+	o.types(o.b1, keys)
+	return o
+}
+
+// 64 keys wait at most, and what comes after them is not carried out.
+func TestOnlySoManyKeysWait(t *testing.T) {
+	call := keyDialOut + dialledOut + "#"
+	// In and out of the greetings, which changes nothing
+	round := keyGreetings + keyBack
+	for _, c := range []struct {
+		name, keys string
+		dials      int
+	}{
+		{"as many as wait", keyBack + strings.Repeat(round, (mostAhead-1-len(call))/2) + call, 1},
+		{"more", keyBack + strings.Repeat(round, (mostAhead-1)/2) + keyGreetings + keyBack + call, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if (len(c.keys) <= mostAhead) != (c.dials > 0) {
+				t.Fatalf("%d keys", len(c.keys))
+			}
+			o := keysWait(t, c.keys)
+			o.advance(5 * time.Second)
+			if d := o.dialled(); len(d) != c.dials {
+				t.Errorf("%d keys, the line was asked to call %v", len(c.keys), d)
+			}
+		})
+	}
+}
+
+// The next server carries out nothing of what waited, and ends the call that was in the menu.
+func TestAfterARestartNoKeyThatWaitedIsCarriedOut(t *testing.T) {
+	for name, restarts := range map[string]bool{"without a restart": false, "with one": true} {
+		t.Run(name, func(t *testing.T) {
+			o := keysWait(t, keyBack+keyDialOut+dialledOut+"#")
+			if restarts {
+				o.restart()
+			}
+			o.advance(10 * time.Second)
+			if ended := o.b1.Calls() == 0; restarts && !ended {
+				t.Error("the menu's call is still up: the next server did not take over")
+			}
+			if d := o.dialled(); (len(d) == 0) != restarts {
+				t.Errorf("the line was asked to call %v", d)
+			}
+		})
+	}
+}
+
+// Whoever leaves a message chooses only after it: keys pressed during the greeting and the
+// recording do not wait for the choice.
+func TestNoKeyWaitsForWhoeverLeavesAMessage(t *testing.T) {
+	h := newHarness(t)
+	_, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	h.setSettings(func(s *Settings) { s.MaxMessageSeconds = 30 })
+	a1.Dial("*4202")
 	h.sync()
-	h.types(b1, keyGreetings+keyGreetUnavailable)
-	h.advance(3 * time.Second) // the prompt and the tone
-	if !h.ast.Did("record " + greetingPrefix) {
-		t.Fatalf("no greeting is recorded: %v", h.ast.Actions())
+	h.types(a1, keyAgain+keyListen)
+	h.advance(6 * time.Second)
+	if !h.recordingStarted("c1") {
+		t.Fatalf("nothing is recorded: %v", h.ast.Actions())
 	}
-	h.types(b1, keyBack+"0#")
-	h.advance(greetingLimit) // the fake ends a recording by its length only
-	h.until("the greeting saved", func() bool { return h.played("voicemail/greeting_saved") })
-	if h.types(b1, "#"); h.played("general/invalid_choice") {
-		t.Errorf("the keys of the recording count in the menu: %v", h.ast.Actions())
+	h.types(a1, keyAgain+keyListen)
+	h.advance(30 * time.Second) // the longest message
+	if !strings.Contains(lastPlay(h), "voicemail/after_recording") || h.ast.Count("record neopbx-vm-c1-1") != 1 {
+		t.Fatalf("a key from before the question was the choice: %v", h.ast.Actions())
 	}
+	h.types(a1, keySend)
+	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
 }
