@@ -747,12 +747,8 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 // public address either.
 func TestALineWithoutTLSStaysInTheAllowedNetworks(t *testing.T) {
 	t.Parallel()
-	p, err := policy(Settings{AllowedNetworks: []string{"192.0.2.0/24"}}, Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	for at, good := range map[string]bool{"192.0.2.7": true, "::ffff:192.0.2.7": true, "198.51.100.7": false, "2001:db8::7": false} {
-		if err := openLine(p, &net.TCPAddr{IP: net.ParseIP(at), Port: 21}); (err == nil) != good {
+		if err := inTheClear([]string{"192.0.2.0/24"}, &net.TCPAddr{IP: net.ParseIP(at), Port: 21}); (err == nil) != good {
 			t.Errorf("%s: %v", at, err)
 		}
 	}

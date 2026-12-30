@@ -27,6 +27,8 @@ type remote interface {
 	rename(from, to string) error
 	// remove deletes a file or an empty folder.
 	remove(name string) error
+	// openLine: the files can be read on the way
+	openLine() bool
 	close() error
 }
 
@@ -240,6 +242,8 @@ func (t *remoteTarget) Mark(ctx context.Context) error {
 		return err
 	})
 }
+
+func (t *remoteTarget) OpenLine() bool { return t.r.openLine() }
 
 func (t *remoteTarget) Holds(ctx context.Context) (bool, error) {
 	list, err := t.entries(ctx)

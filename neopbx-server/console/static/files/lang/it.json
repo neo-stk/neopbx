@@ -2055,6 +2055,7 @@
     "target_name_required": "Inserisci un nome.",
     "target_off": "Disattiva",
     "target_ok": "Copiato",
+    "target_open_line": "I backup passano leggibili sulla rete. Un backup con passphrase resta cifrato.",
     "target_other_server": "La usa un altro server con lo stesso id. Qui non viene rimosso nulla finché non dici quale continua.",
     "target_own_disk": "Sul disco del server. Monta la sua unità, oppure conferma nel menu che i backup vanno lì.",
     "target_remove": "Rimuovi",

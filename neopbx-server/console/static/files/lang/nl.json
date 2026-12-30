@@ -2055,6 +2055,7 @@
     "target_name_required": "Voer een naam in.",
     "target_off": "Uit",
     "target_ok": "Gekopieerd",
+    "target_open_line": "De back-ups gaan leesbaar over het netwerk. Een back-up met wachtwoordzin blijft versleuteld.",
     "target_other_server": "Een andere server met dezelfde id gebruikt het. Hier wordt niets verwijderd tot je zegt welke doorgaat.",
     "target_own_disk": "Op de eigen schijf van de server. Koppel de andere schijf, of bevestig in het menu dat back-ups daar horen.",
     "target_remove": "Verwijderen",

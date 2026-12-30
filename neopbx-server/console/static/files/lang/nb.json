@@ -2055,6 +2055,7 @@
     "target_name_required": "Skriv inn et navn.",
     "target_off": "Av",
     "target_ok": "Kopiert",
+    "target_open_line": "Sikkerhetskopiene går lesbart over nettverket. En sikkerhetskopi med passordfrase forblir forseglet.",
     "target_other_server": "En annen server med samme id bruker det. Ingenting fjernes her før du sier hvilken som fortsetter.",
     "target_own_disk": "På serverens egen disk. Monter stasjonen, eller bekreft i menyen at sikkerhetskopier hører til der.",
     "target_remove": "Fjern",

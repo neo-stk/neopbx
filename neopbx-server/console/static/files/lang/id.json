@@ -2055,6 +2055,7 @@
     "target_name_required": "Masukkan nama.",
     "target_off": "Nonaktif",
     "target_ok": "Tersalin",
+    "target_open_line": "Cadangan melewati jaringan dalam keadaan terbaca. Cadangan dengan frasa sandi tetap terenkripsi.",
     "target_other_server": "Server lain dengan id yang sama memakainya. Tidak ada yang dihapus di sini sampai Anda menentukan mana yang melanjutkan.",
     "target_own_disk": "Di disk server sendiri. Pasang drive-nya, atau konfirmasi di menu bahwa cadangan memang di sana.",
     "target_remove": "Hapus",

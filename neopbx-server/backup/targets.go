@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -238,7 +239,8 @@ func (s *Service) saved(ctx context.Context, id int64) (TargetRow, error) {
 // UpdateTarget changes a target: its name, whether it is on, and its
 // settings. A secret left empty in st keeps the stored one while it would
 // still go to the same place: the same kind, and for SFTP, SMB and FTP the
-// same host, port and user, for FTP also encrypted the same way, for S3 the same endpoint and access key. Otherwise the
+// same host, port and user, a password only while the host keys or certificates
+// that are trusted stay, for FTP also encrypted the same way, for S3 the same endpoint and access key. Otherwise the
 // secret has to be given again, so nobody can send a stored password to
 // a server of their own.
 //
@@ -257,7 +259,12 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 	}
 	if samePlace(have.Settings, st) {
 		old := target.SecretsOf(have.Settings)
-		if st.Password == "" {
+		if st.Password == "" && old.Password != "" {
+			// As for another server: whoever trusts something new shows that
+			// they know the password it will get
+			if have.Settings.HostKey != "" && !sameTrust(have.Settings, st) {
+				return TargetRow{}, &target.SettingsError{Field: "password", Reason: "another host key or certificate is trusted, so the password is needed again"}
+			}
 			st.Password = old.Password
 		}
 		if st.PrivateKey == "" {
@@ -294,6 +301,15 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 		return TargetRow{}, err
 	}
 	return s.saved(ctx, id)
+}
+
+// sameTrust reports whether two settings trust the same host keys or
+// certificates, however they are written.
+func sameTrust(a, b target.Settings) bool {
+	x, y := a.HostKeyFingerprints(), b.HostKeyFingerprints()
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
 }
 
 // samePlace reports whether the stored secrets of have would go to the

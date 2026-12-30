@@ -331,6 +331,8 @@ func (t *sftpTarget) Mark(ctx context.Context) error {
 	return errors.Join(err, f.Close())
 }
 
+func (t *sftpTarget) OpenLine() bool { return false }
+
 func (t *sftpTarget) Holds(ctx context.Context) (bool, error) {
 	defer t.endWith(ctx)()
 	entries, err := t.client.ReadDir(t.dir)

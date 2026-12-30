@@ -126,6 +126,8 @@ type ftpRemote struct {
 	c     *ftp.ServerConn
 	conns *ftpConns
 	home  string
+	// open: without TLS
+	open bool
 }
 
 // ftpConns are the open connections of an ftpRemote: the commands' and that of
@@ -274,7 +276,7 @@ func openFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 			return nil, err
 		}
 		if s.TLS == TLSNone {
-			if err := openLine(pol, raw.RemoteAddr()); err != nil {
+			if err := inTheClear(s.AllowedNetworks, raw.RemoteAddr()); err != nil {
 				raw.Close()
 				return nil, err
 			}
@@ -312,14 +314,18 @@ func openFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if err != nil {
 		return fail(err)
 	}
-	return openRemote(&ftpRemote{c: c, conns: conns, home: home}, g, s.Folder), nil
+	return openRemote(&ftpRemote{c: c, conns: conns, home: home, open: s.TLS == TLSNone}, g, s.Folder), nil
 }
 
-// openLine refuses a connection without TLS to an address outside the networks
-// the admin allowed.
-func openLine(p ssrfguard.Policy, addr net.Addr) error {
+// inTheClear refuses a connection without TLS to an address outside the networks
+// the admin entered for the target.
+func inTheClear(networks []string, addr net.Addr) error {
+	allowed, err := ssrfguard.ParseNetworks(networks)
+	if err != nil {
+		return err
+	}
 	a, err := netip.ParseAddrPort(addr.String())
-	if err == nil && slices.ContainsFunc(p.Allowed, func(n netip.Prefix) bool { return n.Contains(a.Addr().Unmap()) }) {
+	if err == nil && slices.ContainsFunc(allowed, func(n netip.Prefix) bool { return n.Contains(a.Addr().Unmap()) }) {
 		return nil
 	}
 	return &ssrfguard.BlockedError{Address: addr.String(), Reason: "not in an allowed network, and the connection has no TLS"}
@@ -475,6 +481,8 @@ func (r *ftpRemote) remove(name string) error {
 	}
 	return err
 }
+
+func (r *ftpRemote) openLine() bool { return r.open }
 
 // close says goodbye without waiting for the answer.
 func (r *ftpRemote) close() error { return r.conns.Close() }

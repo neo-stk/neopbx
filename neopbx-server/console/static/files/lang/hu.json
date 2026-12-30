@@ -2055,6 +2055,7 @@
     "target_name_required": "Adj meg egy nevet.",
     "target_off": "Ki",
     "target_ok": "Másolva",
+    "target_open_line": "A mentések olvashatóan mennek át a hálózaton. A jelmondattal készült mentés titkosítva marad.",
     "target_other_server": "Egy másik, azonos azonosítójú szerver használja. Itt semmi sem törlődik, amíg meg nem mondod, melyik folytatja.",
     "target_own_disk": "A szerver saját lemezén. Csatold a meghajtót, vagy erősítsd meg a menüben, hogy a mentések oda tartoznak.",
     "target_remove": "Eltávolítás",

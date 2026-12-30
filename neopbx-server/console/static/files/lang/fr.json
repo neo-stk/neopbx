@@ -2055,6 +2055,7 @@
     "target_name_required": "Saisissez un nom.",
     "target_off": "Désactivée",
     "target_ok": "Copiée",
+    "target_open_line": "Les sauvegardes passent lisibles sur le réseau. Une sauvegarde avec phrase secrète reste chiffrée.",
     "target_other_server": "Un autre serveur avec le même identifiant l'utilise. Rien n'est retiré ici tant que vous n'avez pas dit lequel continue.",
     "target_own_disk": "Sur le disque du serveur. Montez le disque prévu, ou confirmez dans le menu que les sauvegardes doivent s'y trouver.",
     "target_remove": "Retirer",

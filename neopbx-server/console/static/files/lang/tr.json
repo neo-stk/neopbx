@@ -2055,6 +2055,7 @@
     "target_name_required": "Bir ad gir.",
     "target_off": "Kapalı",
     "target_ok": "Kopyalandı",
+    "target_open_line": "Yedekler ağdan okunabilir olarak geçer. Parola cümlesi olan bir yedek şifreli kalır.",
     "target_other_server": "Aynı kimliğe sahip başka bir sunucu bunu kullanıyor. Hangisinin devam edeceğini söyleyene kadar burada hiçbir şey kaldırılmaz.",
     "target_own_disk": "Sunucunun kendi diskinde. Sürücüsünü bağla ya da yedeklerin oraya ait olduğunu menüden onayla.",
     "target_remove": "Kaldır",

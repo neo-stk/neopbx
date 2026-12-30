@@ -344,6 +344,12 @@ func (s Settings) Place() string {
 	return path.Clean(s.Path)
 }
 
+// InTheClear reports whether the settings themselves leave the files readable on
+// the way.
+func (s Settings) InTheClear() bool {
+	return s.Kind == KindFTP && s.TLS == TLSNone || s.Kind == KindS3 && strings.HasPrefix(s.Endpoint, "http://")
+}
+
 // server is the host with its port, usual when none is set.
 func (s Settings) server(usual int) string {
 	if s.Port != 0 {
@@ -413,6 +419,8 @@ type Files interface {
 	Mark(ctx context.Context) error
 	// Holds reports whether anything is in the folder or below the prefix.
 	Holds(ctx context.Context) (bool, error)
+	// OpenLine reports whether the files can be read on the way there.
+	OpenLine() bool
 }
 
 // Open makes the target of checked settings.

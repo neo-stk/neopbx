@@ -230,6 +230,11 @@ func sessionSetup(ctx context.Context, conn *conn, i Initiator) (*session, error
 		}
 	}
 
+	if conn.requireSigning && (status != erref.STATUS_MORE_PROCESSING_REQUIRED || s.verifier == nil) {
+		// NeoPBX: a sign-in that ended before the password was used
+		return nil, ErrNotSigned
+	}
+
 	if status == erref.STATUS_MORE_PROCESSING_REQUIRED {
 		pkt, err = s.recv(rr)
 		if err != nil {
@@ -253,6 +258,22 @@ func sessionSetup(ctx context.Context, conn *conn, i Initiator) (*session, error
 
 	s.sessionFlags = r.SessionFlags()
 
+	// NeoPBX: the last answer of the sign-in shows by its signature that the
+	// server has a key from this person's password. A server that lets somebody
+	// it does not know in as a guest has none, with or without the flag for it.
+	if conn.requireSigning {
+		if s.sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 ||
+			smb2.PacketCodec(pkt).Flags()&smb2.SMB2_FLAGS_SIGNED == 0 || !s.verify(pkt) {
+			return nil, ErrNotSigned
+		}
+	}
+
+	// NeoPBX: from SMB 3 on everything is encrypted when the server can, also
+	// when it does not ask for it.
+	if s.canEncrypt() {
+		s.sessionFlags |= smb2.SMB2_SESSION_FLAG_ENCRYPT_DATA
+	}
+
 	// now, allow access from receiver
 	s.useSession.Store(true)
 
@@ -273,6 +294,17 @@ type session struct {
 	encryptBuf []byte // reusable ciphertext buffer; safe because conn.m serializes access
 
 	// applicationKey []byte
+}
+
+// canEncrypt reports whether both sides can encrypt.
+func (s *session) canEncrypt() bool {
+	switch s.dialect {
+	case smb2.SMB300, smb2.SMB302:
+		return s.capabilities&smb2.SMB2_GLOBAL_CAP_ENCRYPTION != 0 && s.encrypter != nil
+	case smb2.SMB311:
+		return s.encrypter != nil && s.decrypter != nil
+	}
+	return false
 }
 
 func (s *session) logoff(ctx context.Context) error {

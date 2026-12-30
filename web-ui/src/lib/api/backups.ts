@@ -160,7 +160,9 @@ export const BackupTarget = v.object({
 	other_server_since: TimeOrNull,
 	/** The folder is on the server's own disk, and an admin said that it may be */
 	on_own_disk: v.boolean(),
-	own_disk: v.boolean()
+	own_disk: v.boolean(),
+	/** The files can be read on the way there */
+	open_line: v.boolean()
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];

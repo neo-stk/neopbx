@@ -78,6 +78,8 @@
 
 	/** The target in the sheet: null adds one, undefined is no sheet */
 	let editing = $state<BackupTarget | null | undefined>(undefined);
+	/** What the sheet trusts from the start, after a test that showed something new */
+	let trusting = $state('');
 
 	/** The target whose backups are listed, and the one picked there */
 	let listing = $state.raw<BackupTarget | null>(null);
@@ -107,6 +109,12 @@
 				});
 				if (!trust) return;
 				const key = r.host_key.presented;
+				if (tg.host_key && tg.password_set) {
+					// Another one than before gets the password only from somebody who knows it
+					trusting = key;
+					editing = tg;
+					return;
+				}
 				await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: key }));
 				toast.success(t(words.trusted));
 				void load();
@@ -213,6 +221,7 @@
 									>{t('backups.target_same_place', { names: tg.same_place_as.join(', ') })}</span
 								>{/if}
 							{#if asksDisk(tg)}<span class="own-disk">{t('backups.target_own_disk')}</span>{/if}
+							{#if tg.open_line}<span class="open-line">{t('backups.target_open_line')}</span>{/if}
 							{#if tg.other_server_since}<span class="other-server">{t('backups.target_other_server')}</span
 								>{/if}{/snippet}
 						{#snippet end()}<Status
@@ -288,7 +297,11 @@
 {#if editing !== undefined}
 	<TargetSheet
 		target={editing}
-		onclose={() => (editing = undefined)}
+		trust={trusting}
+		onclose={() => {
+			editing = undefined;
+			trusting = '';
+		}}
 		onsaved={(tg) => {
 			toast.success(t('backups.target_saved', { name: tg.name }));
 			void load();
@@ -299,6 +312,7 @@
 <style>
 	.same-place,
 	.own-disk,
+	.open-line,
 	.other-server {
 		display: block;
 		color: var(--warning);

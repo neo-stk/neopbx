@@ -161,6 +161,11 @@ func (c *Session) WithContext(ctx context.Context) *Session {
 	return &Session{s: c.s, ctx: ctx, addr: c.addr, host: c.host}
 }
 
+// Encrypted reports whether everything in this session is encrypted (NeoPBX).
+func (c *Session) Encrypted() bool {
+	return c.s.sessionFlags&smb2.SMB2_SESSION_FLAG_ENCRYPT_DATA != 0
+}
+
 // Logoff invalidates the current SMB session.
 func (c *Session) Logoff() error {
 	return c.s.logoff(c.ctx)

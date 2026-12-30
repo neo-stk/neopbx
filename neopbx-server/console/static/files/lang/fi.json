@@ -2055,6 +2055,7 @@
     "target_name_required": "Anna nimi.",
     "target_off": "Pois",
     "target_ok": "Kopioitu",
+    "target_open_line": "Varmuuskopiot kulkevat verkossa luettavina. Tunnuslauseella suojattu varmuuskopio pysyy salattuna.",
     "target_other_server": "Toinen palvelin, jolla on sama tunniste, käyttää sitä. Täältä ei poisteta mitään, ennen kuin kerrot, kumpi jatkaa.",
     "target_own_disk": "Palvelimen omalla levyllä. Liitä asema tai vahvista valikossa, että varmuuskopiot kuuluvat sinne.",
     "target_remove": "Poista",

@@ -2055,6 +2055,7 @@
     "target_name_required": "請輸入名稱。",
     "target_off": "關閉",
     "target_ok": "已複製",
+    "target_open_line": "備份以可讀形式經過網路。設有通關密語的備份仍保持加密。",
     "target_other_server": "另一台具有相同 ID 的伺服器正在使用它。在你指明由哪台繼續之前，這裡不會移除任何內容。",
     "target_own_disk": "位於伺服器自己的磁碟上。請掛載磁碟機，或在選單中確認備份應放在那裡。",
     "target_remove": "移除",

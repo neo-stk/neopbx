@@ -54,6 +54,7 @@
       "last_upload_at": null,
       "name": "Chat archive spare",
       "on_own_disk": true,
+      "open_line": false,
       "other_server_since": null,
       "own_disk": true,
       "password_set": false,

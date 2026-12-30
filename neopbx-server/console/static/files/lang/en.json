@@ -2055,6 +2055,7 @@
     "target_name_required": "Enter a name.",
     "target_off": "Off",
     "target_ok": "Copied",
+    "target_open_line": "The backups go over the network readable. A backup with a passphrase stays sealed.",
     "target_other_server": "Another server with the same id uses it. Nothing is removed here until you say which one goes on.",
     "target_own_disk": "On the server's own disk. Mount its drive, or confirm in the menu that backups belong there.",
     "target_remove": "Remove",

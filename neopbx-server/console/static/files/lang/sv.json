@@ -2055,6 +2055,7 @@
     "target_name_required": "Ange ett namn.",
     "target_off": "Av",
     "target_ok": "Kopierad",
+    "target_open_line": "Säkerhetskopiorna går läsbara över nätverket. En säkerhetskopia med lösenfras förblir förseglad.",
     "target_other_server": "En annan server med samma id använder det. Inget tas bort här förrän du säger vilken som fortsätter.",
     "target_own_disk": "På serverns egen disk. Montera enheten, eller bekräfta i menyn att säkerhetskopior hör hemma där.",
     "target_remove": "Ta bort",

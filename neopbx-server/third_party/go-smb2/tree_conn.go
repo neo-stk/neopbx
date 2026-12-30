@@ -235,6 +235,10 @@ func treeConnect(ctx context.Context, s *session, path string, flags uint16, mc 
 		// maximalAccess: r.MaximalAccess(),
 	}
 
+	if err := tc.validateNegotiation(ctx); err != nil {
+		return nil, err
+	}
+
 	return tc, nil
 }
 

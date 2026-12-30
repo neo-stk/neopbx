@@ -46,6 +46,13 @@ func TestAnFTPTargetThroughTheConsole(t *testing.T) {
 			t.Errorf("the audit entry: %s %v", details, err)
 		}
 
+		// Another certificate than the trusted one, or none
+		for _, other := range []string{strings.Repeat("ab", 32), ""} {
+			body["host_key"] = other
+			owner.do("PATCH", at, body).want(t, 400, "another certificate with the stored password")
+		}
+		body["host_key"] = shown["presented"]
+
 		for what, change := range map[string][2]any{"another host": {"host", "192.0.2.7"}, "another user": {"user", "other"}, "no encryption": {"tls", "none"}} {
 			was, had := body[change[0].(string)]
 			body[change[0].(string)] = change[1]

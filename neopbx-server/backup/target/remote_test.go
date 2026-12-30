@@ -192,7 +192,8 @@ func TestFTPKeepsThePasswordFromAnOpenLine(t *testing.T) {
 		t.Errorf("no TLS and no network: %v", err)
 	}
 	s.AllowedNetworks = []string{"192.0.2.0/24"}
-	if _, err := target.Open(t.Context(), s, target.Options{}); !errors.Is(err, ssrfguard.ErrBlocked) || signIns.Load() != 0 {
+	// The server may reach the address, as it may a public one
+	if _, err := target.Open(t.Context(), s, target.Options{AllowLoopback: true}); !errors.Is(err, ssrfguard.ErrBlocked) || signIns.Load() != 0 {
 		t.Errorf("outside the allowed network: %v", err)
 	}
 }

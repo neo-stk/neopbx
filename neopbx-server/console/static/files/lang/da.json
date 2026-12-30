@@ -2055,6 +2055,7 @@
     "target_name_required": "Indtast et navn.",
     "target_off": "Fra",
     "target_ok": "Kopieret",
+    "target_open_line": "Sikkerhedskopierne sendes læsbart over netværket. En sikkerhedskopi med adgangsfrase forbliver forseglet.",
     "target_other_server": "En anden server med samme id bruger det. Intet fjernes her, før du siger, hvilken der fortsætter.",
     "target_own_disk": "På serverens egen disk. Tilslut drevet, eller bekræft i menuen, at sikkerhedskopier hører til dér.",
     "target_remove": "Fjern",

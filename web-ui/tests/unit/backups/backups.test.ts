@@ -180,6 +180,13 @@ describe('a target', () => {
 			password: 'backups.password_needed',
 			tls: 'backups.tls_needs_network'
 		});
+		// Nor to one that shows another key or certificate than the trusted one
+		const trusting = { ...stored, host_key: 'ssh-ed25519 AAAA' };
+		expect(targetProblems({ ...sftp, host_key: 'ssh-ed25519 AAAA' }, trusting)).toEqual({});
+		expect(targetProblems({ ...sftp, host_key: 'ssh-ed25519 BBBB' }, trusting)).toEqual({
+			password: 'backups.password_needed'
+		});
+		expect(targetProblems({ ...sftp, host_key: 'ssh-ed25519 BBBB' }, stored)).toEqual({});
 		// Nor in the clear to where it went encrypted before
 		const encrypted = { ...stored, kind: 'ftp' as const, port: 21, tls: 'explicit' as const };
 		expect(targetProblems({ ...ftp, tls: 'explicit' }, encrypted)).toEqual({});

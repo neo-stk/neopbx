@@ -332,6 +332,15 @@ export function secretsStay(v: TargetValues, stored: BackupTarget | null): store
 	return true;
 }
 
+/**
+ * Whether the stored password stays: not when another host key or certificate
+ * is trusted than before, as for another server.
+ */
+export function passwordStays(v: TargetValues, stored: BackupTarget | null): boolean {
+	if (!secretsStay(v, stored) || !stored.password_set) return false;
+	return !['sftp', 'ftp'].includes(v.kind) || !stored.host_key || v.host_key.trim() === stored.host_key;
+}
+
 export function targetProblems(v: TargetValues, stored: BackupTarget | null): Record<string, string> {
 	const out: Record<string, string> = {};
 	if (!v.name.trim()) out.name = 'backups.target_name_required';
@@ -351,9 +360,11 @@ export function targetProblems(v: TargetValues, stored: BackupTarget | null): Re
 				const hasSecret =
 					v.password || v.private_key.trim() || (same && (stored.password_set || stored.private_key_set));
 				if (!hasSecret) out.password = 'backups.password_or_key';
+				else if (same && stored.password_set && !v.password && !passwordStays(v, stored))
+					out.password = 'backups.password_needed';
 				break;
 			}
-			if (!v.password && !(same && stored.password_set)) out.password = 'backups.password_needed';
+			if (!v.password && !passwordStays(v, stored)) out.password = 'backups.password_needed';
 			if (v.kind === 'smb' && !v.share.trim()) out.share = 'backups.share_required';
 			if (v.kind === 'ftp' && v.tls === 'none' && !v.allowed_networks.some((n) => n.trim()))
 				out.tls = 'backups.tls_needs_network';

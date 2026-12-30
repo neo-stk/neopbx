@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -62,6 +63,8 @@ type smbAnswer struct {
 	Entries []smbEntryOut
 	Data    []byte
 	Last    bool
+	// Open, after the sign-in: the files can be read on the way
+	Open bool
 }
 
 type smbEntryOut struct {
@@ -139,6 +142,7 @@ func smbMain(stdin io.Reader, stdout io.Writer) int {
 	_ = os.WriteFile("/proc/self/oom_score_adj", []byte("1000"), 0)
 	debug.SetMemoryLimit(256 << 20)
 	debug.SetTraceback("none")
+	go endWithParent(os.Getppid())
 	file := os.NewFile(smbConn, "connection")
 	conn, err := net.FileConn(file)
 	file.Close()
@@ -149,6 +153,47 @@ func smbMain(stdin io.Reader, stdout io.Writer) int {
 	return 0
 }
 
+// endWithParent ends this process when the server that started it is gone, also
+// while it waits for a file server. A signal of the system for that goes by the
+// thread that started it, which may end before the server does.
+func endWithParent(parent int) {
+	for os.Getppid() == parent {
+		time.Sleep(time.Second)
+	}
+	os.Exit(1)
+}
+
+// smbLimit is how long the process waits for a file server that says nothing.
+// The target gives up before (maxSilence).
+const smbLimit = maxSilence + time.Minute
+
+// smbWork is what the process does, for its own limit.
+type smbWork struct {
+	limit time.Duration
+	// busy: it waits for the file server, not for orders or for who takes a file
+	busy atomic.Bool
+	// heard is when the server last sent something or the work began
+	heard atomic.Int64
+}
+
+func (w *smbWork) begin() {
+	w.heard.Store(time.Now().UnixNano())
+	w.busy.Store(true)
+}
+
+// over reports whether the server has been silent for too long.
+func (w *smbWork) over(now time.Time) bool {
+	return w.busy.Load() && now.Sub(time.Unix(0, w.heard.Load())) > w.limit
+}
+
+func (w *smbWork) watch() {
+	for !w.over(time.Now()) {
+		time.Sleep(time.Second)
+	}
+	fmt.Fprintf(os.Stderr, "no answer for %s\n", w.limit)
+	os.Exit(1)
+}
+
 // serveSMB does what it is told until there are no more orders.
 func serveSMB(conn net.Conn, stdin io.Reader, stdout io.Writer) {
 	defer conn.Close()
@@ -157,17 +202,26 @@ func serveSMB(conn net.Conn, stdin io.Reader, stdout io.Writer) {
 	if in.Decode(&first) != nil {
 		return
 	}
+	at := &smbWork{limit: smbLimit}
+	go at.watch()
+	at.begin()
 	ctx, cancel := context.WithTimeout(context.Background(), first.Timeout)
-	r, err := signIn(ctx, conn, first)
+	r, err := signIn(ctx, heardConn{conn, &at.heard}, first)
 	cancel()
-	if out.Encode(answerOf(err)) != nil || err != nil {
+	signedIn := answerOf(err)
+	if err == nil {
+		signedIn.Open = r.open
+	}
+	if out.Encode(signedIn) != nil || err != nil {
 		return
 	}
 	for {
 		var o smbOrder
+		at.busy.Store(false)
 		if in.Decode(&o) != nil {
 			return
 		}
+		at.begin()
 		a := smbAnswer{Last: true}
 		switch o.Op {
 		case "info":
@@ -187,11 +241,11 @@ func serveSMB(conn net.Conn, stdin io.Reader, stdout io.Writer) {
 		case "remove":
 			err = r.remove(o.Name)
 		case "put":
-			if err = putParts(r, o.Name, in, out); errors.Is(err, errNoOrders) {
+			if err = putParts(r, o.Name, in, out, at); errors.Is(err, errNoOrders) {
 				return
 			}
 		case "get":
-			err = r.get(o.Name, partWriter{out})
+			err = r.get(o.Name, partWriter{out, at})
 		default:
 			err = errors.New("no such order")
 		}
@@ -216,7 +270,7 @@ var errNoOrders = errors.New("the program that gave the orders is gone")
 
 // putParts writes a file from the parts that follow, and answers each once it
 // is taken. One that is not says with Last that no more are wanted.
-func putParts(r *smbRemote, name string, in *gob.Decoder, out *gob.Encoder) error {
+func putParts(r *smbRemote, name string, in *gob.Decoder, out *gob.Encoder, at *smbWork) error {
 	from, to := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
@@ -226,7 +280,10 @@ func putParts(r *smbRemote, name string, in *gob.Decoder, out *gob.Encoder) erro
 	}()
 	for {
 		var p smbOrder
-		if in.Decode(&p) != nil {
+		at.busy.Store(false)
+		err := in.Decode(&p)
+		at.begin()
+		if err != nil {
 			_ = to.CloseWithError(errNoOrders)
 			return errNoOrders
 		}
@@ -238,7 +295,7 @@ func putParts(r *smbRemote, name string, in *gob.Decoder, out *gob.Encoder) erro
 			}
 			return <-done
 		}
-		_, err := to.Write(p.Data)
+		_, err = to.Write(p.Data)
 		if out.Encode(smbAnswer{Last: err != nil}) != nil {
 			return errNoOrders
 		}
@@ -246,9 +303,15 @@ func putParts(r *smbRemote, name string, in *gob.Decoder, out *gob.Encoder) erro
 }
 
 // partWriter sends a file's parts as answers.
-type partWriter struct{ out *gob.Encoder }
+type partWriter struct {
+	out *gob.Encoder
+	at  *smbWork
+}
 
 func (w partWriter) Write(p []byte) (int, error) {
+	// Whoever takes the file may be slow
+	w.at.busy.Store(false)
+	defer w.at.begin()
 	for at := 0; at < len(p); at += part {
 		if err := w.out.Encode(smbAnswer{Data: p[at:min(len(p), at+part)]}); err != nil {
 			return at, err
@@ -269,6 +332,8 @@ type smbProcess struct {
 	// ended is closed once the process is
 	ended chan struct{}
 	once  sync.Once
+	// open: the files can be read on the way
+	open bool
 }
 
 func openSMB(ctx context.Context, s Settings, o Options) (Target, error) {
@@ -290,7 +355,7 @@ func openSMB(ctx context.Context, s Settings, o Options) (Target, error) {
 	}
 	stop := context.AfterFunc(dctx, func() { p.close() })
 	defer stop()
-	_, err = p.order(smbOrder{Op: "open", Address: addr, Share: s.Share, User: s.User, Password: s.Password, Domain: s.Domain, Timeout: o.Timeout})
+	a, err := p.order(smbOrder{Op: "open", Address: addr, Share: s.Share, User: s.User, Password: s.Password, Domain: s.Domain, Timeout: o.Timeout})
 	if err != nil {
 		p.close()
 		if dctx.Err() != nil {
@@ -298,6 +363,7 @@ func openSMB(ctx context.Context, s Settings, o Options) (Target, error) {
 		}
 		return nil, err
 	}
+	p.open = a.Open
 	return openRemote(p, g, strings.Trim(strings.ReplaceAll(s.Folder, `\`, "/"), "/")), nil
 }
 
@@ -435,6 +501,8 @@ func (p *smbProcess) entries(op, name string) ([]entry, error) {
 	}
 	return out, nil
 }
+
+func (p *smbProcess) openLine() bool { return p.open }
 
 func (p *smbProcess) list(dir string) ([]entry, error) { return p.entries("list", dir) }
 

@@ -33,6 +33,7 @@
 	import { askOwnDisk } from './own-disk.ts';
 	import { askOpenLine } from './open-line.ts';
 	import {
+		passwordStays,
 		TARGET_KIND_KEY,
 		usualPort,
 		fieldOfTargetCode,
@@ -45,15 +46,18 @@
 	interface Props {
 		/** The target to change; null adds one */
 		target: BackupTarget | null;
+		/** A host key or certificate to trust from now on, which a test showed */
+		trust?: string;
 		onclose: () => void;
 		onsaved: (t: BackupTarget) => void;
 	}
 
-	let { target, onclose, onsaved }: Props = $props();
+	let { target, trust = '', onclose, onsaved }: Props = $props();
 	const editing = untrack(() => target);
+	const trusted = untrack(() => trust);
 
 	const form = createForm({
-		initial: targetValues(editing),
+		initial: { ...targetValues(editing), ...(trusted && { host_key: trusted }) },
 		validate: (v) => {
 			const out: Record<string, string> = {};
 			for (const [field, key] of Object.entries(targetProblems(v, editing))) out[field] = t(key);
@@ -109,6 +113,7 @@
 		}))
 	);
 	const same = $derived(secretsStay(form.values, editing));
+	const keepsPassword = $derived(passwordStays(form.values, editing));
 </script>
 
 <Sheet
@@ -215,13 +220,13 @@
 				</Field>
 				<Field
 					label={t('backups.password')}
-					hint={same && editing?.password_set
+					hint={keepsPassword
 						? t('backups.secret_kept')
 						: kind === 'sftp'
 							? t('backups.password_hint')
 							: undefined}
 					error={form.errors.password}
-					required={kind !== 'sftp' && !(same && editing?.password_set)}
+					required={!keepsPassword && (kind !== 'sftp' || (same && !!editing?.password_set))}
 				>
 					{#snippet children(f)}<Input
 							{...f}

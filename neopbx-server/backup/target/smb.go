@@ -19,10 +19,19 @@ import (
 type smbRemote struct {
 	conn  net.Conn
 	share *smb2.Share
+	// open: the files can be read on the way, as in SMB 2 or with a server that
+	// can't encrypt
+	open bool
 }
 
 // errOldServer is a server that hangs up instead of an answer.
 var errOldServer = errors.New("the file server ended the connection before the sign-in. One that knows only SMB 1 does that: turn on SMB 2 or 3 there")
+
+// notAs is a server that opened a session, but not for the person: a guest's,
+// where anybody could answer in the server's place.
+func notAs(user string) error {
+	return fmt.Errorf("the file server did not accept the sign-in as %s. It opened a session for a guest instead, which NeoPBX does not use: check the user name and the password", user)
+}
 
 // signIn opens a share over a connection that is there.
 func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) {
@@ -36,6 +45,9 @@ func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) 
 		// So does a server that finds no version it knows in the first message
 		return nil, errOldServer
 	}
+	if errors.Is(err, smb2.ErrNotSigned) {
+		return nil, notAs(s.User)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("sign in: %w", err)
 	}
@@ -43,7 +55,7 @@ func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) 
 	if err != nil {
 		return nil, fmt.Errorf("open the share %q: %w", s.Share, err)
 	}
-	return &smbRemote{conn, share}, nil
+	return &smbRemote{conn, share, !session.Encrypted()}, nil
 }
 
 func (r *smbRemote) info(name string) (entry, error) {

@@ -46,6 +46,7 @@
       "last_upload_at": null,
       "name": "Offsite S3",
       "on_own_disk": false,
+      "open_line": false,
       "other_server_since": null,
       "own_disk": false,
       "password_set": false,

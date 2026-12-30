@@ -2055,6 +2055,7 @@
     "target_name_required": "Zadejte název.",
     "target_off": "Vypnuto",
     "target_ok": "Zkopírováno",
+    "target_open_line": "Zálohy jdou sítí čitelně. Záloha s heslovou frází zůstává zašifrovaná.",
     "target_other_server": "Používá ho jiný server se stejným ID. Nic se tu neodstraní, dokud neřeknete, který bude pokračovat.",
     "target_own_disk": "Na vlastním disku serveru. Připojte příslušný disk, nebo v nabídce potvrďte, že tam zálohy patří.",
     "target_remove": "Odebrat",

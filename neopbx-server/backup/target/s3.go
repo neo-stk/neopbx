@@ -346,6 +346,8 @@ func (t *s3Target) Has(ctx context.Context, name string) (int64, bool, error) {
 
 // Holds does not count the object of the folder itself, which the consoles of
 // storages make with an empty folder.
+func (t *s3Target) OpenLine() bool { return t.base.Scheme != "https" }
+
 func (t *s3Target) Holds(ctx context.Context) (bool, error) {
 	prefix := t.key("")
 	c, err := t.first(ctx, prefix, 2)

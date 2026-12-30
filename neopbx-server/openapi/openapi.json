@@ -18191,7 +18191,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set needs the password again."
                   },
                   "share": { "type": "string", "description": "smb: the name of the share." },
                   "domain": {
@@ -18353,7 +18353,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set needs the password again."
                   },
                   "share": { "type": "string", "description": "smb: the name of the share." },
                   "domain": {
@@ -79874,7 +79874,8 @@
           "same_place_as",
           "other_server_since",
           "on_own_disk",
-          "own_disk"
+          "own_disk",
+          "open_line"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79931,6 +79932,10 @@
           "own_disk": {
             "type": "boolean",
             "description": "An administrator said that the folder may be there. While `on_own_disk` is true and this is false, a target that never took a backup gets none and Admin home asks."
+          },
+          "open_line": {
+            "type": "boolean",
+            "description": "The files can be read on the way there: FTP without TLS, S3 over http, or a file server that did not encrypt at the last test or copy. A backup with a passphrase is sealed all the same."
           }
         }
       },

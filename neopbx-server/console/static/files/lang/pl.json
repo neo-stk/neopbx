@@ -2055,6 +2055,7 @@
     "target_name_required": "Podaj nazwę.",
     "target_off": "Wyłączony",
     "target_ok": "Skopiowano",
+    "target_open_line": "Kopie zapasowe idą przez sieć w czytelnej postaci. Kopia z hasłem szyfrującym pozostaje zaszyfrowana.",
     "target_other_server": "Używa go inny serwer o tym samym identyfikatorze. Nic nie jest tu usuwane, dopóki nie wskażesz, który działa dalej.",
     "target_own_disk": "Na własnym dysku serwera. Zamontuj właściwy dysk albo potwierdź w menu, że kopie zapasowe mają tam być.",
     "target_remove": "Usuń",

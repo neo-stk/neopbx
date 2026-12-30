@@ -143,6 +143,8 @@ retry:
 
 	conn.requireSigning = n.RequireMessageSigning || r.SecurityMode()&smb2.SMB2_NEGOTIATE_SIGNING_REQUIRED != 0
 	conn.capabilities = clientCapabilities & r.Capabilities()
+	conn.offered = negotiation{req.Capabilities, req.ClientGuid, req.SecurityMode, req.Dialects}
+	conn.answered = negotiation{r.Capabilities(), [16]byte(r.ServerGuid()), r.SecurityMode(), []uint16{r.DialectRevision()}}
 	conn.dialect = r.DialectRevision()
 	conn.maxTransactSize = r.MaxTransactSize()
 	conn.maxReadSize = r.MaxReadSize()
@@ -324,6 +326,7 @@ type conn struct {
 	preauthIntegrityHashId    uint16
 	preauthIntegrityHashValue [64]byte
 	cipherId                  uint16
+	offered, answered         negotiation // validate.go
 
 	account *account
 
@@ -376,7 +379,8 @@ https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/973630a8-8
 */
 func (conn *conn) mustSign(sessionFlags uint16, req smb2.Packet) bool {
 	// a 'guest' user or a session without a key can't sign requests
-	if sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 {
+	// (NeoPBX: with required signing there is no such session)
+	if !conn.requireSigning && sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 {
 		return false
 	}
 
@@ -1115,8 +1119,13 @@ func (conn *conn) tryVerify(pkt []byte, isEncrypted bool) error {
 		return &InvalidResponseError{"packet for unknown session"}
 	}
 
+	// NeoPBX: in an encrypted session the server has no reason to answer in the clear
+	if s.sessionFlags&smb2.SMB2_SESSION_FLAG_ENCRYPT_DATA != 0 {
+		return &InvalidResponseError{"unencrypted answer in an encrypted session"}
+	}
+
 	// guest and null sessions can't produce signatures, so they don't need to be verified
-	if s.sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 {
+	if !conn.requireSigning && s.sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 {
 		return nil
 	}
 

@@ -2055,6 +2055,7 @@
     "target_name_required": "Introduce un nombre.",
     "target_off": "Desactivado",
     "target_ok": "Copiado",
+    "target_open_line": "Las copias de seguridad van por la red legibles. Una copia con frase de contraseña sigue cifrada.",
     "target_other_server": "Lo usa otro servidor con el mismo id. Aquí no se quita nada hasta que digas cuál sigue.",
     "target_own_disk": "En el disco del servidor. Monta su unidad o confirma en el menú que las copias van ahí.",
     "target_remove": "Quitar",

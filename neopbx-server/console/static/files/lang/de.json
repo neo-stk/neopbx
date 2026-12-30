@@ -2055,6 +2055,7 @@
     "target_name_required": "Gib einen Namen ein.",
     "target_off": "Aus",
     "target_ok": "Kopiert",
+    "target_open_line": "Die Sicherungen gehen lesbar durchs Netz. Eine Sicherung mit Passphrase bleibt versiegelt.",
     "target_other_server": "Ein anderer Server mit derselben ID nutzt es. Hier wird nichts entfernt, bis du sagst, welcher weitermacht.",
     "target_own_disk": "Auf der eigenen Platte des Servers. Häng das Laufwerk ein, oder bestätige im Menü, dass Sicherungen dorthin gehören.",
     "target_remove": "Entfernen",

@@ -117,6 +117,7 @@ func (s *FTPServer) serve(conn net.Conn, cfg *tls.Config, mode string) {
 			return
 		}
 		say("150 Here it comes.")
+		_ = data.(*net.TCPListener).SetDeadline(time.Now().Add(10 * time.Second))
 		c, err := data.Accept()
 		data.Close()
 		data = nil
@@ -126,7 +127,14 @@ func (s *FTPServer) serve(conn net.Conn, cfg *tls.Config, mode string) {
 		}
 		if private {
 			t := tls.Server(c, cfg)
-			if t.Handshake() == nil && t.ConnectionState().DidResume {
+			_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+			if err := t.Handshake(); err != nil {
+				c.Close()
+				say("522 The connection for the file has no TLS.")
+				return
+			}
+			_ = c.SetDeadline(time.Time{})
+			if t.ConnectionState().DidResume {
 				s.Resumed.Add(1)
 			}
 			c = t

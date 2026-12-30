@@ -13,6 +13,10 @@ import (
 // ErrRequestNotAccepted happens when the host cannot accept more connections.
 var ErrRequestNotAccepted = errors.New(erref.STATUS_REQUEST_NOT_ACCEPTED.Error())
 
+// ErrNotSigned is a session the server opened without a key from this person's
+// password, such as one for a guest (NeoPBX).
+var ErrNotSigned = errors.New("the server did not accept the sign-in as this person: the session is not signed")
+
 // TransportError represents a error come from net.Conn layer.
 type TransportError struct {
 	Err error

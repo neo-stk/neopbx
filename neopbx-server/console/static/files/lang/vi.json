@@ -2055,6 +2055,7 @@
     "target_name_required": "Nhập tên.",
     "target_off": "Tắt",
     "target_ok": "Đã sao chép",
+    "target_open_line": "Các bản sao lưu đi qua mạng ở dạng đọc được. Bản sao lưu có cụm mật khẩu vẫn được mã hóa.",
     "target_other_server": "Một máy chủ khác có cùng id đang dùng đích này. Không có gì bị xóa ở đây cho đến khi bạn cho biết máy chủ nào tiếp tục.",
     "target_own_disk": "Trên ổ đĩa của chính máy chủ. Hãy gắn ổ, hoặc xác nhận trong menu rằng bản sao lưu nằm ở đó.",
     "target_remove": "Gỡ",

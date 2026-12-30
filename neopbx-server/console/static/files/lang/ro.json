@@ -2055,6 +2055,7 @@
     "target_name_required": "Introdu un nume.",
     "target_off": "Oprit",
     "target_ok": "Copiat",
+    "target_open_line": "Copiile de rezervă trec prin rețea lizibile. O copie cu frază de acces rămâne criptată.",
     "target_other_server": "O folosește alt server cu același id. Aici nu se șterge nimic până nu spui care continuă.",
     "target_own_disk": "Pe discul serverului. Montează unitatea sau confirmă în meniu că locul copiilor de rezervă este acolo.",
     "target_remove": "Elimină",

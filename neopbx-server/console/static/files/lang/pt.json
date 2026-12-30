@@ -2055,6 +2055,7 @@
     "target_name_required": "Introduza um nome.",
     "target_off": "Desligado",
     "target_ok": "Copiado",
+    "target_open_line": "As cópias de segurança passam pela rede legíveis. Uma cópia com frase-passe continua encriptada.",
     "target_other_server": "Outro servidor com o mesmo id está a usá-lo. Nada é removido aqui até dizer qual continua.",
     "target_own_disk": "No disco do servidor. Monte a unidade ou confirme no menu que as cópias devem ficar ali.",
     "target_remove": "Remover",

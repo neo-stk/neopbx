@@ -950,6 +950,8 @@ type Target struct {
 	// OwnDisk: an admin said that this is meant so.
 	OnOwnDisk bool `json:"on_own_disk"`
 	OwnDisk   bool `json:"own_disk"`
+	// OpenLine: the files can be read on the way there.
+	OpenLine bool `json:"open_line"`
 }
 
 // targetOut is a target as the API answers it.
@@ -969,10 +971,15 @@ func (h *handlers) targetOut(w http.ResponseWriter, r *http.Request, t backup.Ta
 		routeutil.Internal(w, r, "disks of targets", err)
 		return Target{}, false
 	}
-	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID], own[t.ID]), true
+	open, err := backup.OpenLines(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "open lines of targets", err)
+		return Target{}, false
+	}
+	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID], own[t.ID], open[t.ID]), true
 }
 
-func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk bool) Target {
+func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk, openLine bool) Target {
 	s := t.Settings
 	out := Target{ID: routeutil.IDText(t.ID), Name: t.Name, Kind: s.Kind, Enabled: t.Enabled, Path: s.Path, Host: s.Host,
 		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Share: s.Share, Domain: s.Domain, TLS: s.TLS,
@@ -982,7 +989,7 @@ func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk bool
 		PrivateKeySet: s.PrivateKey != "", SecretAccessKeySet: s.SecretAccessKey != "",
 		CreatedAt: httpx.TimeOf(t.CreatedAt), UpdatedAt: httpx.TimeOf(t.UpdatedAt), LastUploadAt: routeutil.TimeOrNil(t.LastUploadAt),
 		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...),
-		OtherServerSince: routeutil.TimeOrNil(other), OnOwnDisk: onOwnDisk, OwnDisk: s.OwnDisk}
+		OtherServerSince: routeutil.TimeOrNil(other), OnOwnDisk: onOwnDisk, OwnDisk: s.OwnDisk, OpenLine: openLine}
 	return out
 }
 
@@ -1007,9 +1014,14 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "disks of targets", err)
 		return
 	}
+	open, err := backup.OpenLines(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "open lines of targets", err)
+		return
+	}
 	items, same := []Target{}, backup.SamePlaces(all)
 	for i := offset; i < len(all) && i < offset+limit; i++ {
-		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID], own[all[i].ID]))
+		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID], own[all[i].ID], open[all[i].ID]))
 	}
 	kit.OK(w, r, kit.Page[Target]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
