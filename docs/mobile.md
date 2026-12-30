@@ -1331,7 +1331,8 @@ Who else can use the install key and the session on the same computer:
   watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
   the `media-source` statistics). When the one in use is unplugged and another is left, the call
   goes on with the system's own and says so in the call strip ("Microphone changed to" with its
-  name); when none is left, or no sound arrives for three samples (6 s), the call says the
+  name). One that delivers no sound gives way to another one until the next call. When none is
+  left, or no sound arrives for three samples (6 s), the call says the
   microphone is off and offers no Mute, and the engine opens it again when the devices change and
   every 2 s for 2 minutes, until the call is heard capturing sound again: a sample without a
   capture report changes nothing. Nothing is sampled while the call is muted, on hold or held by
@@ -1403,12 +1404,29 @@ Who else can use the install key and the session on the same computer:
   A call that rings during a call plays the call-waiting tone instead (425 Hz, twice 0.2 s, then
   5 s quiet, low under the call; `CallToneGenerator.callWaitingWav`), silent under do not disturb
   like the ringer (#1289). A phone's call system plays its own.
-- **Ring on** (Settings, Calls; #1291, on macOS #1502): the output the ringer and the test tone
-  play on, "Same as the computer" by default, so a loudspeaker can ring while the headset talks.
-  Ring-back and the call-waiting tone belong to the call and play where it plays. The list is read
-  again each time the picker opens, so an output plugged in since Settings opened is in it. A call
-  that rings right after the start waits for the saved settings (at most a second), so it rings on
-  the chosen output too.
+- **Microphone and speaker** (a computer; Settings, Sound, and Audio during a call): one design with
+  the web caller ([web-caller.md](web-caller.md)). The lists hold the devices' own names, the system's
+  default first. Settings also tries each one: the microphone's level runs along the line under its
+  row, the test tone plays on the speaker for calls.
+  - `CallDevices` (`packages/call_engine`) decides which device the calls use: the chosen one while it
+    is there and works, else the system's default, else any other. A device is found by its id, or by
+    its name when the system gave it another id. A call takes a change at once and keeps its track, so
+    nothing is held. No call waits for a list of devices longer than 0.7 seconds.
+  - While a chosen device is away the call page says so, and the call has it again when it is back.
+  - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
+  - Changes come from `pactl subscribe` on Linux. On Windows and macOS, and on Linux without `pactl`,
+    the devices are looked at every 2 seconds while a call is up or a list is open.
+  - WebRTC knows the system's default on Linux and macOS. On Windows the runner asks for the default
+    for calls (`defaults` on the `desktop_sound` channel).
+  - During a call the list stands beside the keys, or over the upper part of the page where there is no
+    room. Hang up stays in sight and works with the first click. Docked to a screen edge, Audio opens
+    the call with the list.
+- **Ringing device** (Settings, Sound; #1291, on macOS #1502): the output the ringer plays on, the
+  system's default first, so a loudspeaker can ring while the headset talks. The ringing volume is
+  in the sound that is played. Ring-back, the call-waiting tone and the test tone play on the speaker
+  for calls. The list is read again each time it opens, so an output plugged in since Settings opened
+  is in it. A call that rings right after the start waits for the saved settings (at most a second),
+  so it rings on the chosen output too.
   - Linux lists PulseAudio's sinks (`pactl -f json list sinks`, also PipeWire's) and passes the
     sink to `paplay --device` or `pw-play --target`. `aplay` can't name a sink: with an output
     chosen it rings on the default and the row says so. A player that fails on the chosen sink
@@ -1433,7 +1451,7 @@ Who else can use the install key and the session on the same computer:
     plays: an AVAudioEngine or AVAudioPlayer opens the input side too on a device that has one (a
     headset), and macOS asks for the microphone. A ring never makes macOS ask for it (P160): while the
     app does not have the microphone permission (not asked, or denied), a ring on an output that also
-    takes sound in plays on the computer's own output, and Settings says under Ring on that ringing on
+    takes sound in plays on the computer's own output, and Settings says under Ringing device that ringing on
     a headset needs the microphone permission, with the one action that gets it. With the permission
     the chosen output rings; an output without an input side rings either way. A ring's rounds lie back to back in what
     the player plays (an `AVMutableComposition`), so no round ends in a pause (#2702). The app only reads the
