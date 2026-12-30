@@ -102,6 +102,8 @@ async function playing([callId, tones]: readonly [string, readonly number[]]): P
 interface Count {
 	t: number;
 	what: string;
+	/** What the browser's microphone had delivered by then, and when it was counted, in ms */
+	microphone?: { ms: number; at: number };
 }
 
 /**
@@ -117,18 +119,18 @@ async function watchPath(page: Page, callId: string): Promise<() => Promise<Coun
 		};
 		w.__sent = [];
 		const pc = w.neopbxWebCaller.phone.connection(id);
-		let last = Date.now();
 		setInterval(() => {
-			const late = Date.now() - last - 100;
-			last = Date.now();
 			void pc?.getStats().then((all) => {
-				let what = late > 50 ? `page late ${late} ms, ` : '';
+				let what = '';
+				let microphone: Count['microphone'];
 				all.forEach((s: Record<string, unknown>) => {
 					if (s.type === 'outbound-rtp' && s.kind === 'audio') what += `sent ${String(s.packetsSent)} `;
-					if (s.type === 'media-source' && s.kind === 'audio')
-						what += `microphone ${Number(s.totalSamplesDuration ?? 0).toFixed(2)} s, energy ${Number(s.totalAudioEnergy ?? 0).toFixed(3)}`;
+					if (s.type !== 'media-source' || s.kind !== 'audio') return;
+					what += `microphone ${String(s.totalSamplesDuration)} s, energy ${String(s.totalAudioEnergy)}`;
+					if (typeof s.totalSamplesDuration === 'number')
+						microphone = { ms: s.totalSamplesDuration * 1000, at: Number(s.timestamp) };
 				});
-				w.__sent.push({ t: Date.now(), what: `browser: ${what}` });
+				w.__sent.push({ t: Date.now(), what: `browser: ${what}`, ...(microphone && { microphone }) });
 			});
 		}, 100);
 	}, callId);
@@ -151,6 +153,24 @@ async function watchPath(page: Page, callId: string): Promise<() => Promise<Coun
 		const sent = await page.evaluate(() => (window as unknown as { __sent: Count[] }).__sent);
 		return [...counts, ...sent].sort((a, b) => a.t - b.t);
 	};
+}
+
+/**
+ * How much the browser's own microphone fell behind in the longest gap: on a
+ * machine without CPU for it, it delivers nothing, whatever the app does. On
+ * hold, muted or without its track, the call sends nothing though the
+ * microphone goes on. Firefox does not count it, so nothing is let through there.
+ */
+function microphoneBehind(all: Heard, counts: Count[]): number {
+	const from = all.start + all.gap_at * 1000;
+	const to = from + all.gap_ms + 300;
+	const deliveries = counts.flatMap((c) => c.microphone ?? []);
+	const before = deliveries.filter((m) => m.at <= from).at(-1);
+	if (!before) return 0;
+	const behind = deliveries
+		.filter((m) => m.at > from && m.at <= to)
+		.map((m) => m.at - before.at - (m.ms - before.ms));
+	return Math.max(0, ...behind);
 }
 
 async function heard(call: PhoneCall): Promise<Heard> {
@@ -243,7 +263,8 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	const all = await heard(service);
 	const counts = await path();
 	await plays(page, emergency, operatorTone);
-	console.warn(info.project.name, JSON.stringify({ service: all, other: beside, at }));
+	const behind = Math.round(microphoneBehind(all, counts));
+	console.warn(info.project.name, JSON.stringify({ service: all, other: beside, behind, at }));
 	if (all.gap_ms > LONGEST_GAP_MS / 2) {
 		const [from, to] = [all.gap_at * 1000 - 1000, all.gap_at * 1000 + all.gap_ms + 1000];
 		for (const c of counts)
@@ -252,7 +273,7 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	}
 
 	expect(all.others, 'other tones at the emergency service').toEqual({});
-	expect(all.gap_ms, `the longest gap at the emergency service: ${at.join(', ')}`).toBeLessThan(
+	expect(all.gap_ms - behind, `the longest gap at the emergency service: ${at.join(', ')}`).toBeLessThan(
 		LONGEST_GAP_MS
 	);
 	expect(beside.others, 'other tones at the other caller').toEqual({});
