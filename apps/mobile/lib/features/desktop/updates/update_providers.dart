@@ -1184,7 +1184,7 @@ class Updates extends Notifier<UpdateState> {
         await _endWhenOver(gate, unasked: unasked);
         return InstallOutcome.started;
       }
-      await ref.read(desktopWindowProvider).quit();
+      await ref.read(desktopWindowProvider).quit(updating: true);
       return InstallOutcome.started;
     } finally {
       _installing = false;

@@ -35,6 +35,11 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
 // (#1978). Anything else: nullopt.
 std::optional<LRESULT> HandleDesktopCloseToTray(HWND window, UINT message);
 
+// Whether the app is on its way out ("closing"): it takes no second start any
+// more. kForUpdate when an installer starts it again.
+enum class DesktopClosing { kNo, kYes, kForUpdate };
+DesktopClosing DesktopWindowClosing();
+
 std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 #endif  // RUNNER_DESKTOP_WINDOW_H_

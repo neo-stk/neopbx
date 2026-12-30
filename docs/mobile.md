@@ -1155,9 +1155,9 @@ Who else can use the install key and the session on the same computer:
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
-  uniqueness on the session bus (`linux/runner/my_application.cc`), where a start that finds the
-  running app closing waits for its end, up to 30 seconds, and then opens the app with its own link
-  (`main.cc`; not while an update installs, which starts the app itself); on macOS LaunchServices runs
+  uniqueness on the session bus (`linux/runner/my_application.cc`, `main.cc`). On both a start that
+  finds the running app closing waits for its end, up to 30 seconds, and then opens the app with its
+  own link; not while an update installs, which starts the app itself. On macOS LaunchServices runs
   one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:

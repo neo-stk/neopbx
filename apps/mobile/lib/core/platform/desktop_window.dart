@@ -143,12 +143,14 @@ abstract interface class DesktopWindow {
   /// back and to quit.
   Future<void> setCloseToTray(bool on);
 
-  /// The app is on its way out, or stays after all: on Linux a start that
-  /// comes meanwhile waits for its end and then opens the app.
+  /// The app is on its way out, or stays after all: on Linux and Windows a
+  /// start that comes meanwhile waits for its end and then opens the app.
   Future<void> setClosing(bool on);
 
-  /// Ends the app, giving back the screen edge first.
-  Future<void> quit();
+  /// Ends the app, giving back the screen edge first. With [updating] an
+  /// installer starts the app again: on Windows a start that comes meanwhile
+  /// ends, since a program in use cannot be replaced.
+  Future<void> quit({bool updating = false});
 
   /// The person closed the window while [setCloseToTray] is on: the app
   /// decides whether it keeps running in the tray or quits.
@@ -245,8 +247,8 @@ class PlatformDesktopWindow implements DesktopWindow {
   Future<void> setClosing(bool on) => _call('closing', on);
 
   @override
-  Future<void> quit() async {
-    await setClosing(true);
+  Future<void> quit({bool updating = false}) async {
+    await (updating && defaultTargetPlatform == TargetPlatform.windows ? _call('closing', 'update') : setClosing(true));
     // What the log still holds goes to its file first, briefly.
     await appLog?.close();
     await _call('quit');
@@ -418,11 +420,17 @@ class FixedDesktopWindow implements DesktopWindow {
 
   bool closing = false;
 
+  /// The last [quit] was for an update.
+  bool updating = false;
+
   @override
   Future<void> setClosing(bool on) async => closing = on;
 
   @override
-  Future<void> quit() async => events.add('quit');
+  Future<void> quit({bool updating = false}) async {
+    events.add('quit');
+    this.updating = updating;
+  }
 
   /// Whether the window is on the screen: hide takes it off, show and
   /// popup put it on.
