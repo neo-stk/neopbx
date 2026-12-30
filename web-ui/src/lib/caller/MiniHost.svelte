@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
+	import EmergencyQuestion from './EmergencyQuestion.svelte';
 	import { keyAction } from './keyboard.ts';
 	import { microphoneView } from './microphone.ts';
 	import MiniCall from './MiniCall.svelte';
@@ -55,7 +56,7 @@
 	$effect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const a = keyAction(
-				{ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey },
+				{ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, handled: e.defaultPrevented },
 				{
 					desktop: false,
 					layer: false,
@@ -84,7 +85,9 @@
 	});
 </script>
 
-{#if mini.dialer && !current && !ringing.length}
+{#if ui.question}
+	{#key ui.question}<EmergencyQuestion small />{/key}
+{:else if mini.dialer && !current && !ringing.length}
 	<MiniDialer {win} />
 {:else}
 	<!-- In the taller pop-out phone the call keeps its own height, in the middle -->

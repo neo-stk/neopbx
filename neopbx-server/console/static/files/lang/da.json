@@ -2300,6 +2300,11 @@
       "open": "Åbn døren",
       "opened": "Døren er åbnet"
     },
+    "emergency_other": {
+      "stay": "Bliv i nødopkaldet",
+      "take": "Tag det andet opkald",
+      "text": "Vil du tage et andet opkald under nødopkaldet? Alarmcentralen kan stadig høre dig."
+    },
     "fax": {
       "add_files": "Tilføj en PDF eller billeder",
       "add_more": "Tilføj flere",

@@ -2300,6 +2300,11 @@
       "open": "Åpne døren",
       "opened": "Døren er åpnet"
     },
+    "emergency_other": {
+      "stay": "Bli i nødanropet",
+      "take": "Ta den andre samtalen",
+      "text": "Vil du ta en annen samtale under nødanropet? Nødsentralen hører deg fortsatt."
+    },
     "fax": {
       "add_files": "Legg til en PDF eller bilder",
       "add_more": "Legg til flere",

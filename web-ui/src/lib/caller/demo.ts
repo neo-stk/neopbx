@@ -244,7 +244,7 @@ class DemoMedia implements Media {
 		return true;
 	}
 	output() {
-		return { play() {}, async setSink() {}, stop() {} };
+		return { play() {}, async setSink() {}, mute() {}, stop() {} };
 	}
 	tone(_kind: ToneKind) {
 		return { stop() {} };

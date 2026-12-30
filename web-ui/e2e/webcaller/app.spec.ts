@@ -1131,6 +1131,66 @@ test.describe('on a desktop', () => {
 		}
 	});
 
+	test('another call beside an emergency call asks first, rings on until then, and never puts it on hold', async ({
+		page
+	}) => {
+		await openDemo(page, 'idle');
+		type Line = {
+			neopbxDemo: { play(s: string, p: unknown): Promise<void> };
+			neopbxWebCaller: {
+				phone: { call(n: string): Promise<string> };
+				snapshot: { calls: { remote: { number: string }; state: string }[] };
+			};
+		};
+		const states = () =>
+			page.evaluate(() =>
+				(window as unknown as Line).neopbxWebCaller.snapshot.calls
+					.filter((c) => c.state !== 'ended')
+					.map((c) => (c.remote.number === '112' ? '112 ' : 'other ') + c.state)
+			);
+		await page.evaluate(() => (window as unknown as Line).neopbxWebCaller.phone.call('112'));
+		await expect.poll(states).toEqual(['112 active']);
+		await page.evaluate(() => {
+			const w = window as unknown as Line;
+			return w.neopbxDemo.play('incoming', w.neopbxWebCaller.phone);
+		});
+		const answer = page
+			.getByRole('group', { name: 'Second call' })
+			.getByRole('button', { name: 'Answer', exact: true });
+		const question = page.getByRole('alertdialog', { name: 'Emergency call' });
+		const stay = question.getByRole('button', { name: 'Stay in the emergency call' });
+		const take = question.getByRole('button', { name: 'Take the other call' });
+		// Enter and Escape both stay, and Escape does not decline the call
+		for (const k of ['Enter', 'Escape']) {
+			await answer.click();
+			await expect(stay).toBeFocused();
+			if (k === 'Enter') {
+				await expectNoAxeViolations(page);
+				// Nothing lies over the emergency call's Hang up
+				await page.getByRole('button', { name: 'Hang up' }).click({ trial: true });
+			}
+			await page.keyboard.press(k);
+			await expect(question).toHaveCount(0);
+			expect(await states()).toEqual(['112 active', 'other ringing_in']);
+		}
+		await answer.click();
+		await take.click();
+		await expect.poll(states).toEqual(['112 active', 'other active']);
+		// Back to it without a question, away from it with one
+		const swap = page.getByRole('button', { name: 'Swap', exact: true });
+		await swap.click();
+		await expect.poll(states).toEqual(['112 active', 'other held']);
+		await expect(question).toHaveCount(0);
+		await swap.click();
+		await stay.click();
+		expect(await states()).toEqual(['112 active', 'other held']);
+		// Its own Hold is one click
+		await page.getByRole('button', { name: 'Hold', exact: true }).click();
+		await expect.poll(states).toEqual(['112 held', 'other held']);
+		await expect(question).toHaveCount(0);
+		expect((await demoSessions(page))?.[0]?.did.filter((d) => d === 'hold')).toHaveLength(1);
+	});
+
 	test('incoming call offers Send to voicemail and Reply with a message', async ({ page }) => {
 		// Reply with a message: preset + custom reply + Send and decline
 		await openDemo(page, 'incoming');

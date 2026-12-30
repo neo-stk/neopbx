@@ -1,0 +1,123 @@
+/**
+ * Another call beside an emergency call: the question, whose default is to
+ * stay. When it is asked is in the softphone's tests.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import en from '../../../../neopbx-server/console/static/files/lang/en.json';
+import CallHost from '../../../src/lib/caller/CallHost.svelte';
+import { ui } from '../../../src/lib/caller/ui.svelte.ts';
+import { viewport } from '../../../src/lib/caller/viewport.svelte.ts';
+import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
+import type { Snapshot } from '../../../src/lib/softphone/types.ts';
+import { caller } from '../../../src/lib/webcaller/caller.svelte.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/state', () => ({ page: { url: new URL('http://pbx.example/phone/recent') } }));
+
+const text = en.caller.emergency_other;
+const hangup = vi.fn();
+const call = (id: string, number: string, state: string) => ({
+	id,
+	state,
+	direction: number === '112' ? 'outgoing' : 'incoming',
+	remote: { number, name: '' },
+	answered_at: state === 'active' ? Date.now() - 5000 : null,
+	quality: null
+});
+const calls = (...list: ReturnType<typeof call>[]) =>
+	({ calls: list, notice: null, emergency_notice: null }) as unknown as Snapshot;
+
+beforeEach(() => {
+	setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
+	viewport.layout = 'wide';
+	hangup.mockClear();
+	const both = [call('a', '112', 'active'), call('b', '+493023125417', 'ringing_in')];
+	caller.phone = {
+		snapshot: { registration: 'registered', device_id: 'd1', muted: false, calls: both },
+		currentCall: both[0],
+		phone: { hangup, videoOf: () => null, emergencyNumberOf: (n: string) => (n === '112' ? n : null) }
+	} as unknown as SoftphoneState;
+});
+afterEach(() => {
+	cleanup();
+	caller.phone = null;
+});
+
+/** Asks beside the emergency call a, and gives the answer once there is one */
+function ask(other: string | null = 'b', emergencyNumber = false) {
+	const answer = ui.askBeside('a', other, emergencyNumber);
+	flushSync();
+	return answer;
+}
+const question = () => screen.queryByRole('alertdialog', { name: 'Emergency call' });
+
+test('focus is on staying, Escape stays, and only the other button takes the call', async () => {
+	render(CallHost);
+	const stays = ask();
+	expect(question()).toHaveAccessibleDescription(text.text);
+	expect(document.activeElement).toBe(screen.getByRole('button', { name: text.stay }));
+	await fireEvent.click(document.activeElement!);
+	expect(await stays).toBe('stay');
+	expect(question()).toBeNull();
+	const page = vi.fn((e: KeyboardEvent) => e.defaultPrevented);
+	window.addEventListener('keydown', page);
+	const escaped = ask();
+	await fireEvent.keyDown(document.body, { key: 'Escape' });
+	window.removeEventListener('keydown', page);
+	expect(await escaped).toBe('stay');
+	// The page's own Escape would decline the call that rings
+	expect(page).toHaveReturnedWith(true);
+	const goes = ask();
+	await fireEvent.click(screen.getByRole('button', { name: text.take }));
+	expect(await goes).toBe('take');
+});
+
+test('it covers nothing: the emergency call can be hung up while it is open', async () => {
+	render(CallHost);
+	const answer = ask();
+	const button = screen.getByRole('button', { name: 'Hang up' });
+	expect(button.closest('[inert]')).toBeNull();
+	expect(document.querySelector('[aria-modal]')).toBeNull();
+	await fireEvent.click(button);
+	expect(hangup).toHaveBeenCalledWith('a');
+	ui.follow(calls(call('b', '+493023125417', 'ringing_in')));
+	expect(await answer).toBe('over');
+	flushSync();
+	expect(question()).toBeNull();
+});
+
+test('it goes when the other call is over, and stays while both are up', async () => {
+	render(CallHost);
+	const asked = ask();
+	ui.follow(calls(call('a', '112', 'active'), call('b', '+493023125417', 'ringing_in')));
+	flushSync();
+	expect(question()).toBeVisible();
+	ui.follow(calls(call('a', '112', 'active')));
+	expect(await asked).toBe('stay');
+});
+
+test('a newer question takes the place, but an emergency number gives way only to another one', async () => {
+	render(CallHost);
+	const first = ask();
+	const number = ask(null, true);
+	expect(await first).toBe('stay');
+	expect(await ask('b')).toBe('stay');
+	expect(question()).toBeVisible();
+	await fireEvent.click(screen.getByRole('button', { name: text.take }));
+	expect(await number).toBe('take');
+});
+
+test('when its screen goes away nobody waits for the answer, and the next one is asked again', async () => {
+	const { unmount } = render(CallHost);
+	const asked = ask(null, true);
+	unmount();
+	expect(await asked).toBe('stay');
+	render(CallHost);
+	const next = ask();
+	expect(question()).toBeVisible();
+	await fireEvent.click(screen.getByRole('button', { name: text.take }));
+	expect(await next).toBe('take');
+});

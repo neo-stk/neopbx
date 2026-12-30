@@ -2300,6 +2300,11 @@
       "open": "Otwórz drzwi",
       "opened": "Drzwi otwarte"
     },
+    "emergency_other": {
+      "stay": "Zostań w połączeniu alarmowym",
+      "take": "Przejdź do innej rozmowy",
+      "text": "Prowadzić inną rozmowę podczas połączenia alarmowego? Służby ratunkowe nadal Cię słyszą."
+    },
     "fax": {
       "add_files": "Dodaj PDF lub obrazy",
       "add_more": "Dodaj więcej",

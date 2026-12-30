@@ -2300,6 +2300,11 @@
       "open": "Kapıyı aç",
       "opened": "Kapı açıldı"
     },
+    "emergency_other": {
+      "stay": "Acil aramada kal",
+      "take": "Diğer görüşmeyi yap",
+      "text": "Acil arama sırasında başka bir görüşme yapılsın mı? Acil servis sizi duymaya devam eder."
+    },
     "fax": {
       "add_files": "PDF ya da resim ekle",
       "add_more": "Daha fazla ekle",

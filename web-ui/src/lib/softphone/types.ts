@@ -132,6 +132,9 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Why a microphone the browser allows still could not open. */
 export type MicrophoneProblem = 'missing' | 'busy';
 
+/** The person stays in their emergency call: nothing was dialled, answered or switched (Softphone.askBeside). */
+export class StayedInCall extends Error {}
+
 export class SoftphoneError extends Error {
 	readonly code: ErrorCode;
 	/** For microphone_unavailable: no microphone, or another program holds it. */

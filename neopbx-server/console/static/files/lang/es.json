@@ -2300,6 +2300,11 @@
       "open": "Abrir la puerta",
       "opened": "Puerta abierta"
     },
+    "emergency_other": {
+      "stay": "Seguir en la llamada de emergencia",
+      "take": "Atender la otra llamada",
+      "text": "¿Atender otra llamada durante la llamada de emergencia? El servicio de emergencias te sigue oyendo."
+    },
     "fax": {
       "add_files": "Añadir un PDF o imágenes",
       "add_more": "Añadir más",

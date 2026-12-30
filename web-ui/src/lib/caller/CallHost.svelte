@@ -21,6 +21,7 @@
 	import CallBar from './CallBar.svelte';
 	import CallRow from './CallRow.svelte';
 	import { findChatPeer } from './chat-peer.ts';
+	import EmergencyQuestion from './EmergencyQuestion.svelte';
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
@@ -345,6 +346,7 @@
 			}}
 		/>
 	{/if}
+	{#if ui.question}{#key ui.question}<EmergencyQuestion />{/key}{/if}
 	{#if ring && ringView && !ringLarge}
 		<CallRow
 			label={current
@@ -358,7 +360,9 @@
 			<Pill
 				tone="lime"
 				glyph="call"
-				label={current ? t('caller.call.hold_and_answer') : t('webcaller.incoming.answer')}
+				label={current && !isEmergency(current)
+					? t('caller.call.hold_and_answer')
+					: t('webcaller.incoming.answer')}
 				onclick={() => void ui.answer(ring)}
 			/>
 			<Pill

@@ -2300,6 +2300,11 @@
       "open": "Buka pintu",
       "opened": "Pintu dibuka"
     },
+    "emergency_other": {
+      "stay": "Tetap di panggilan darurat",
+      "take": "Ambil panggilan lain",
+      "text": "Ambil panggilan lain selama panggilan darurat? Layanan darurat tetap mendengar Anda."
+    },
     "fax": {
       "add_files": "Tambahkan PDF atau gambar",
       "add_more": "Tambah lagi",

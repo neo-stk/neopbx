@@ -2300,6 +2300,11 @@
       "open": "Deur openen",
       "opened": "Deur geopend"
     },
+    "emergency_other": {
+      "stay": "In de noodoproep blijven",
+      "take": "Ander gesprek voeren",
+      "text": "Een ander gesprek voeren tijdens de noodoproep? De hulpdienst blijft je horen."
+    },
     "fax": {
       "add_files": "Pdf of afbeeldingen toevoegen",
       "add_more": "Meer toevoegen",

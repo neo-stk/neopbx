@@ -16,7 +16,14 @@ import type { Message } from '#lib/api/voicemail.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { formatClock } from '#lib/i18n/format.ts';
 import { END_KEY, ERROR_KEY, NOTICE_KEY } from '#lib/softphone/labels.ts';
-import { SoftphoneError, type CallSnapshot, type EndReason, type Snapshot } from '#lib/softphone/types.ts';
+import type { BesideAnswer } from '#lib/softphone/softphone.ts';
+import {
+	SoftphoneError,
+	StayedInCall,
+	type CallSnapshot,
+	type EndReason,
+	type Snapshot
+} from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
 import { isEmergency } from './emergency-call.ts';
@@ -63,6 +70,14 @@ function without<T>(rec: Record<string, T>, ...ids: string[]): Record<string, T>
 /** The per-browser mark that the first run (the audio test) is done */
 export const FIRST_RUN_PREF = 'neopbx_caller_first_run';
 
+/** The open question of askBeside; `other` is the call it is about, null for one the person dials */
+interface Question {
+	emergency: string;
+	other: string | null;
+	emergencyNumber: boolean;
+	answer: (a: BesideAnswer) => void;
+}
+
 class CallerUi {
 	/** What is typed in the field (on a phone on the keypad): a number or a name */
 	number = $state('');
@@ -102,6 +117,8 @@ class CallerUi {
 	wasRegistered = $state(false);
 	emergencyDownShown = $state(false);
 	firstRun = $state(false);
+	/** The person turned to another call beside their emergency call: do they take it? */
+	question = $state.raw<Question | null>(null);
 	/** A second Escape within 2 seconds hangs up */
 	escapeAt = $state(0);
 	/** Calls on other devices being taken here right now, by engine call id */
@@ -120,6 +137,7 @@ class CallerUi {
 
 	/** Shows the short notice near the bottom, gone after 2.8 seconds */
 	say(text: string): void {
+		if (!text) return;
 		// An emergency notice stays until closed; the last other one waits behind it
 		if (this.emergencyShown) {
 			this.noticeBehind = text;
@@ -132,6 +150,7 @@ class CallerUi {
 
 	/** The words of a softphone or server error */
 	errorText(err: unknown): string {
+		if (err instanceof StayedInCall) return '';
 		if (err instanceof SoftphoneError) {
 			// Say which it is: no microphone, or another program holds it
 			if (err.microphone === 'missing') return t('softphone.error.microphone_missing');
@@ -218,6 +237,33 @@ class CallerUi {
 	}
 
 	/* Calls */
+
+	/**
+	 * Asks whether the person takes another call beside their emergency call
+	 * (Softphone.askBeside). One question is open at a time, the newest. Only
+	 * an emergency number does not give way to another call.
+	 */
+	askBeside(emergency: string, other: string | null, emergencyNumber: boolean): Promise<BesideAnswer> {
+		if (this.question?.emergencyNumber && !emergencyNumber) return Promise.resolve('stay');
+		this.question?.answer('stay');
+		// A sheet would keep the question and the emergency call's Hang up out of reach
+		this.closeSheet();
+		return new Promise((resolve) => {
+			let answered = false;
+			this.question = {
+				emergency,
+				other,
+				emergencyNumber,
+				// Once: the screen of an answered question goes later, and must not take the next one with it
+				answer: (a) => {
+					if (answered) return;
+					answered = true;
+					this.question = null;
+					resolve(a);
+				}
+			};
+		});
+	}
 
 	tone(key: string): void {
 		const c = caller.phone?.currentCall;
@@ -542,6 +588,10 @@ class CallerUi {
 		}
 		if (held !== this.heldSince) this.heldSince = held;
 		if (recovering !== this.recoveringSince) this.recoveringSince = recovering;
+		const q = this.question;
+		const over = (id: string) => !s.calls.some((c) => c.id === id && c.state !== 'ended');
+		if (q && q.other !== null && over(q.other)) q.answer('stay');
+		else if (q && over(q.emergency)) q.answer('over');
 		const up = upCalls(s);
 		if (!up.length) {
 			this.dtmf = '';

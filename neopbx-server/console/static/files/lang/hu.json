@@ -2300,6 +2300,11 @@
       "open": "Ajtó nyitása",
       "opened": "Ajtó kinyitva"
     },
+    "emergency_other": {
+      "stay": "Maradok a segélyhívásban",
+      "take": "Másik hívás felvétele",
+      "text": "Felveszel egy másik hívást a segélyhívás közben? A segélyszolgálat továbbra is hall téged."
+    },
     "fax": {
       "add_files": "PDF vagy képek hozzáadása",
       "add_more": "Továbbiak hozzáadása",

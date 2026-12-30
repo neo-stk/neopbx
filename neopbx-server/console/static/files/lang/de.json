@@ -2300,6 +2300,11 @@
       "open": "Tür öffnen",
       "opened": "Tür geöffnet"
     },
+    "emergency_other": {
+      "stay": "Im Notruf bleiben",
+      "take": "Anderen Anruf führen",
+      "text": "Während des Notrufs noch einen Anruf führen? Die Notrufstelle hört dich weiter."
+    },
     "fax": {
       "add_files": "PDF oder Bilder hinzufügen",
       "add_more": "Weitere hinzufügen",

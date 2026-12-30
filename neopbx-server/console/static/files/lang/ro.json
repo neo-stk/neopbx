@@ -2300,6 +2300,11 @@
       "open": "Deschide ușa",
       "opened": "Ușă deschisă"
     },
+    "emergency_other": {
+      "stay": "Rămân în apelul de urgență",
+      "take": "Preiau celălalt apel",
+      "text": "Preiei alt apel în timpul apelului de urgență? Serviciul de urgență te aude în continuare."
+    },
     "fax": {
       "add_files": "Adaugă un PDF sau imagini",
       "add_more": "Adaugă mai multe",

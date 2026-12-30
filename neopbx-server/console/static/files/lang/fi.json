@@ -2300,6 +2300,11 @@
       "open": "Avaa ovi",
       "opened": "Ovi avattu"
     },
+    "emergency_other": {
+      "stay": "Pysy hätäpuhelussa",
+      "take": "Ota toinen puhelu",
+      "text": "Otetaanko toinen puhelu hätäpuhelun aikana? Hätäkeskus kuulee sinut edelleen."
+    },
     "fax": {
       "add_files": "Lisää PDF tai kuvia",
       "add_more": "Lisää muita",

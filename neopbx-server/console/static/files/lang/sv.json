@@ -2300,6 +2300,11 @@
       "open": "Öppna dörren",
       "opened": "Dörren öppnad"
     },
+    "emergency_other": {
+      "stay": "Stanna i nödsamtalet",
+      "take": "Ta det andra samtalet",
+      "text": "Vill du ta ett annat samtal under nödsamtalet? Larmcentralen fortsätter att höra dig."
+    },
     "fax": {
       "add_files": "Lägg till en PDF eller bilder",
       "add_more": "Lägg till fler",
