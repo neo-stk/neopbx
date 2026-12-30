@@ -912,6 +912,7 @@ go_back() { # STUBS: rollback --with-database with these functions replaced
 }
 updated 0.0.8 0.0.9 "$SETTLED"
 : >"$units"
+# shellcheck disable=SC2016 # go_back expands them
 with_asterisk='asterisk_goes_back() { return 0; }
 	rollback_calls_check() { :; }
 	active() { true; }
@@ -933,7 +934,8 @@ updated 0.0.8 0.0.9 "$SETTLED"
 out=$(go_back "$with_asterisk; active_calls() { return 1; }; CALLS_WAIT=0")
 check "calls that cannot be counted count as calls up" "stop reset-failed start keeper: the binary from before the update" "$(xargs <"$units")"
 updated 0.0.8 0.0.9 "$SETTLED"
-: >"$units" >"$work/asked"
+: >"$units"
+: >"$work/asked"
 out=$(go_back "$with_asterisk; active_calls() { echo x >>$work/asked; [ \$(wc -l <$work/asked) -gt 2 ] && echo 0 || echo 1; }")
 check "a call that ends in time: Asterisk goes back after it" "stop reset-failed start asterisk keeper: the binary from before the update" "$(xargs <"$units")"
 updated 0.0.8 0.0.9 "$SETTLED"
