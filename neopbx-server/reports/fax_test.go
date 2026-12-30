@@ -144,55 +144,57 @@ func TestAFaxMachineInAQueueIsNoQueueCaller(t *testing.T) {
 	})
 }
 
-// A fax machine that rang a ring group before fax detection took it counts
-// in neither ring_groups nor ring_group_members, and a call still up does not
-// count in ring_group_members either.
-func TestAFaxMachineInARingGroupIsNoMemberCall(t *testing.T) {
+// A fax machine that rang a ring group before the detection took it is no call
+// of a member, and neither a member's call nor a menu counts a call still up.
+func TestAFaxMachineAndACallStillUpAreNoCallsOfAMemberOrAMenu(t *testing.T) {
 	p := play(t)
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, p)
-		ctx := context.Background()
+		now := store.TimeValue(p.end)
+		if _, err := db.Exec(t.Context(), `INSERT INTO ivr_menus (id, number, department_id, name, created_at, updated_at) VALUES (1, '650', 2, 'Welcome', ?, ?)`, now, now); err != nil {
+			t.Fatal(err)
+		}
 		var member engine.Segment
 		for _, r := range p.records {
 			for _, s := range r.Segments {
-				if s.Kind == "ring_group_member" && member.Kind == "" {
+				if s.Kind == "ring_group_member" {
 					member = s
 				}
 			}
 		}
-		if member.Kind == "" {
-			t.Fatal("no ring_group_member segment in the played calls")
-		}
-		before := report(t, db, "ring_group_members", all, p.end)
-		wantRung := int64(0)
-		for _, row := range before.Rows {
-			if row["extension_id"] == member.ExtensionID && row["ring_group_id"] == member.Target.ID {
-				wantRung = row["rung"].(int64)
-			}
-		}
 		at := member.StartedAt
+		if at.IsZero() {
+			t.Fatal("no played call rang a ring group")
+		}
+		menu := engine.Segment{Kind: "ivr", Target: engine.Ref{Kind: "ivr_menu", ID: "1"}, StartedAt: at, EndedAt: at.Add(3 * time.Second), Result: "option", Detail: "1"}
+		count := func(id, column string) (n int64) {
+			for _, row := range report(t, db, id, all, p.end).Rows {
+				n += row[column].(int64)
+			}
+			return n
+		}
+		rung := count("ring_group_members", "rung")
+		member.EndedAt, member.Result = at.Add(3*time.Second), "cancelled"
 		box := engine.Ref{Kind: engine.DestinationFax, ID: "4"}
-		member.StartedAt, member.EndedAt, member.Result = at, at.Add(3*time.Second), "cancelled"
-		faxCall := engine.CallRecord{ID: "fax-in-rg", Direction: engine.DirectionInbound, DepartmentID: "2", TrunkID: "1", DID: "+493023125002",
-			From: engine.Party{Number: "+493023125950"}, To: engine.Party{Number: "+493023125002"},
-			StartedAt: at, AnsweredAt: at.Add(3 * time.Second), EndedAt: at.Add(30 * time.Second), Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller,
-			Segments: []engine.Segment{
-				{Kind: engine.SegmentFaxDetect, Target: box, StartedAt: at, EndedAt: at.Add(3 * time.Second), Result: engine.FaxHeard, Detail: engine.FaxMissed},
-				member,
-				{Kind: engine.SegmentFax, Target: box, StartedAt: at.Add(3 * time.Second), EndedAt: at.Add(30 * time.Second), Result: "fax_failed"}}}
-		liveCall := engine.CallRecord{ID: "live-in-rg", Direction: engine.DirectionInbound, DepartmentID: "2", TrunkID: "1", DID: "+493023125002",
-			From: engine.Party{Number: "+493023125951"}, To: engine.Party{Number: "+493023125002"},
-			StartedAt: at, Segments: []engine.Segment{member}}
-		if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, []engine.CallRecord{faxCall, liveCall}) }); err != nil {
+		call := func(id string, segments ...engine.Segment) engine.CallRecord {
+			return engine.CallRecord{ID: id, Direction: engine.DirectionInbound, DepartmentID: "2", TrunkID: "1", DID: "+493023125002",
+				From: engine.Party{Number: "+493023125950"}, To: engine.Party{Number: "+493023125002"}, StartedAt: at, Segments: segments}
+		}
+		faxed := call("a-fax", engine.Segment{Kind: engine.SegmentFaxDetect, Target: box, StartedAt: at, EndedAt: at.Add(3 * time.Second), Result: engine.FaxHeard, Detail: engine.FaxMissed},
+			member, engine.Segment{Kind: engine.SegmentFax, Target: box, StartedAt: at.Add(3 * time.Second), EndedAt: at.Add(30 * time.Second), Result: "fax_failed"})
+		faxed.AnsweredAt, faxed.EndedAt, faxed.Outcome, faxed.EndedBy = at.Add(3*time.Second), at.Add(30*time.Second), engine.OutcomeAnswered, engine.EndedByCaller
+		over := call("over", menu)
+		over.EndedAt, over.Outcome = at.Add(30*time.Second), engine.OutcomeAnswered
+		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+			return calling.WriteCalls(t.Context(), tx, []engine.CallRecord{faxed, over, call("still-up", member, menu)})
+		}); err != nil {
 			t.Fatal(err)
 		}
-		after := report(t, db, "ring_group_members", all, p.end)
-		for _, row := range after.Rows {
-			if row["extension_id"] == member.ExtensionID && row["ring_group_id"] == member.Target.ID {
-				if got := row["rung"].(int64); got != wantRung {
-					t.Errorf("ring_group_members rung = %d, want %d (counted fax or active call)", got, wantRung)
-				}
-			}
+		if n := count("ring_group_members", "rung"); n != rung {
+			t.Errorf("the members were rung %d times, want %d", n, rung)
+		}
+		if n := count("ivr_paths", "calls"); n != 1 {
+			t.Errorf("the menu had %d calls, want 1", n)
 		}
 	})
 }

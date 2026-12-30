@@ -14,7 +14,6 @@ import (
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // mailKind is the kind of the mails about the recording storage.
@@ -70,12 +69,7 @@ func mailStorage(ctx context.Context, d *kit.Deps, full bool, st recording.Stora
 		if full {
 			subject, lead = t("server.mail.recording_storage.subject_full"), t("server.mail.recording_storage.lead_full")
 		}
-		zone := serverzone.Location()
-		if r.zone != "" {
-			if z, err := time.LoadLocation(r.zone); err == nil {
-				zone = z
-			}
-		}
+		zone := humanize.AccountZone(r.zone)
 		c := brandmail.Content{Lang: lang, RTL: lang == "ar",
 			Greeting:   d.I18n.T(lang, "server.mail.greeting", i18n.Vars{"name": name}),
 			Footer:     []string{t("server.mail.footer_auto")},
