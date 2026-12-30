@@ -205,7 +205,7 @@ func (c *controlServer) verifyOnHold(w http.ResponseWriter, r *http.Request) {
 		is   func(context.Context) error
 	}{
 		{"phone B told of the hold", func(ctx context.Context) error { return callB.WaitRemoteHold(ctx, true) }},
-		{"phone B hears nothing", func(ctx context.Context) error { return callB.StopsHearing(ctx, engineToneHz) }},
+		{"phone B hears nothing", callB.HearsSilence},
 		{"the app plays nothing", c.speaker.HearsSilence},
 	} {
 		if err := step.is(ctx); err != nil {

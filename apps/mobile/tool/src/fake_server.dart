@@ -165,12 +165,17 @@ class FakeNeoPbx {
       {'id': '1', 'name': 'Fernhill Login', 'icon_url': ''},
     ],
     this.returnUrls = const ['org.neopbx.app:/sign-in'],
+    this.sipSocket,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
        _dpop = DpopVerifier(clock: clock);
 
   /// The folder of the contract goldens' cases.
   final String goldenDir;
+
+  /// Where the app's SIP socket (`/ws/sip`) goes: the stand-in for the phone
+  /// system of the calling harness. Null: nothing answers there.
+  final Uri? sipSocket;
 
   /// The one password every account has.
   final String password;
@@ -1272,6 +1277,8 @@ class FakeNeoPbx {
         return _send(r, 200, {'success': true}, cookies: [_startSession(accounts.first)]);
       case ('GET', '/ws/console-events'):
         return _socket(r, who, isDpop: isDpop, appSession: appSession);
+      case ('GET', '/ws/sip') when sipSocket != null:
+        return _sip(r);
     }
 
     final removeAppSession = RegExp(r'^/api/me/app-sessions/([^/]+)$').firstMatch(path);
@@ -1327,6 +1334,13 @@ class FakeNeoPbx {
     final data = (body! as Map<String, Object?>)['data']! as Map<String, Object?>;
     data['user'] = {'id': '1', 'username': account.username, 'display_name': account.displayName};
     _send(r, status, body, cookies: [_startSession(account), 'neopbx_csrf=; Path=/; Max-Age=0']);
+  }
+
+  Future<void> _sip(HttpRequest r) async {
+    final there = await WebSocket.connect('$sipSocket', protocols: const ['sip']);
+    final here = await WebSocketTransformer.upgrade(r, protocolSelector: (_) => 'sip');
+    here.listen(there.add, onDone: there.close, onError: (_) => there.close());
+    there.listen(here.add, onDone: here.close, onError: (_) => here.close());
   }
 
   Future<void> _socket(HttpRequest r, FakeAccount? who, {required bool isDpop, _FakeAppSession? appSession}) async {
