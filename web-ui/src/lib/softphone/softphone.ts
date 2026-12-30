@@ -1718,8 +1718,6 @@ export class Softphone {
 		}
 		if (!c.remote.number) c.remote.number = target;
 		this.turnTo(c);
-		// The track was made before the call was there to say whether it is muted
-		this.syncMic(c);
 		this.emit();
 		return c.id;
 	}

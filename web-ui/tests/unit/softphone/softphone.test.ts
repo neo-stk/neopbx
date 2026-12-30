@@ -2097,6 +2097,21 @@ describe('another call beside an emergency call', () => {
 		expect([phone.snapshot().calls.at(-1)!.muted, mic(2).enabled]).toEqual([true, false]);
 	});
 
+	test('one that rang meanwhile is not muted any more when the person ended their mute', async () => {
+		await registered();
+		const first = await phone.call('202');
+		r.ua().sessions[0]!.emit('confirmed');
+		phone.setMuted(true);
+		await phone.call('112');
+		const s = r.ua().sessions[1]!;
+		s.emit('confirmed');
+		const b = r.ua().ring('203');
+		phone.setMuted(false, first);
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		await phone.answer(b.id);
+		expect([phone.snapshot().calls.at(-1)!.muted, mic(2).enabled]).toEqual([false, true]);
+	});
+
 	test('its own mute goes with it: the next call is not muted', async () => {
 		const { s } = await inEmergencyCall();
 		phone.setMuted(true);
