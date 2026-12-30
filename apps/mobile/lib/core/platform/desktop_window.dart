@@ -420,11 +420,17 @@ class FixedDesktopWindow implements DesktopWindow {
 
   bool closing = false;
 
+  /// Every [setClosing], in order.
+  final closings = <bool>[];
+
   /// The last [quit] was for an update.
   bool updating = false;
 
   @override
-  Future<void> setClosing(bool on) async => closing = on;
+  Future<void> setClosing(bool on) async {
+    closing = on;
+    closings.add(on);
+  }
 
   @override
   Future<void> quit({bool updating = false}) async {

@@ -140,6 +140,14 @@ void main() {
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
   }, variant: _desktop);
 
+  testWidgets('Quit with nothing to ask never says in between that the app stays (#3343)', (tester) async {
+    final (container, window, _) = await _pump(tester);
+    final quit = container.read(desktopQuitProvider)();
+    await _settle(tester);
+    expect(await quit, isTrue);
+    expect(window.closings, [true], reason: 'a start that waits would go to the app that ends');
+  }, variant: _desktop);
+
   testWidgets('Quit never ends the app during an emergency call, also one dialled while the app closes', (
     tester,
   ) async {

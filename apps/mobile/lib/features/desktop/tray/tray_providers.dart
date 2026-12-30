@@ -247,7 +247,7 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
       }
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
-          .confirmQuit((count) => asking(() => askAboutWaitingPrintouts(ref, window, count)));
+          .confirmQuit((count) async => count == 0 || await asking(() => askAboutWaitingPrintouts(ref, window, count)));
       // One dialled while the app was closing. The log is written first: what follows takes no time
       if (confirmed) await appLog?.settle();
       if (confirmed && await _staysForEmergency(ref, window)) {
