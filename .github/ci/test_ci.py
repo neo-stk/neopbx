@@ -308,6 +308,16 @@ class FlutterSums(unittest.TestCase):
                 self.assertRegex(archive["archive"], "^stable/%s/flutter_[A-Za-z0-9._-]+$" % system.split("-")[0])
         self.assertEqual(len({a["sha256"] for a in pins["archives"].values()}), len(pins["archives"]))
 
+    def test_dart_for_windows_on_arm_is_the_engine_s_and_compared(self):
+        pins = self.pins()
+        dart, = pins["dart"].values()
+        self.assertEqual(dart["archive"], "flutter/%s/dart-sdk-windows-arm64.zip" % pins["engine"])
+        self.assertRegex(dart["sha256"], "^[0-9a-f]{64}$")
+        with open(os.path.join(self.ACTION, "action.yml"), encoding="utf-8") as f:
+            step, = [s for s in re.split(r"^    - ", f.read(), flags=re.M) if "dart-sdk-windows-arm64.zip\"" in s]
+        self.assertTrue(0 < step.index("curl.exe") < step.index("$got -cne $dart.sha256") < step.index("7z x"),
+                        "compared before anything is unpacked")
+
     def test_android_s_engine_is_the_sdk_s_and_compared(self):
         import xml.etree.ElementTree as ET
         ns = {"v": "https://schema.gradle.org/dependency-verification"}
