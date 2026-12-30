@@ -110616,7 +110616,12 @@
             "type": "object"
           },
           "caller": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string"
+              }
+            }
           },
           "mail": {
             "type": "object"
