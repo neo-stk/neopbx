@@ -308,18 +308,17 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
 
   /// Runs [change] while no connection sends, so WebRTC records nothing.
   /// macOS needs that for another microphone: changed while it records, it
-  /// delivers no sound any more, not even after changing back.
+  /// delivers no sound any more, not even after changing back. A call on hold
+  /// counts too: WebRTC records for it, though it sends no track.
   static Future<void> whileNoneSends(Future<void> Function() change) async {
     final sending = <FlutterWebRtcPeerConnection>[
       for (final pc in _open)
-        if (pc._local?.enabled ?? false) pc,
+        if (pc._active) pc,
     ];
     for (final pc in sending) {
       pc._again?.cancel();
       try {
-        final sender = await pc._findAudioSender();
-        await sender?.replaceTrack(null);
-        await pc._setActive(sender, false);
+        await pc._stopSending();
       } catch (_) {
         // A closing connection.
       }
@@ -328,11 +327,66 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       await change();
     } finally {
       for (final pc in sending) {
-        // Muted meanwhile, it waits for the unmute instead
-        if (pc._local case final local?) {
-          await pc._attachUnmuted(local);
+        await pc._sendAsBefore(active: true);
+      }
+    }
+  }
+
+  /// Runs [change] while WebRTC records, also when every call is muted or on
+  /// hold: they send silence meanwhile.
+  static Future<void> whileOneSends(Future<void> Function() change) async {
+    final calls = _open.toList();
+    if (calls.any((pc) => pc._local?.enabled ?? false)) {
+      return change();
+    }
+    final active = <FlutterWebRtcPeerConnection, bool>{
+      for (final pc in calls) pc: pc._active,
+    };
+    _silence = true;
+    try {
+      for (final pc in calls) {
+        try {
+          await pc._stopSending();
+          await pc._setActive(await pc._findAudioSender(), true);
+        } catch (_) {
+          // A closing connection.
         }
       }
+      await change();
+    } finally {
+      _silence = false;
+      for (final MapEntry(key: pc, value: was) in active.entries) {
+        await pc._sendAsBefore(active: was);
+      }
+    }
+  }
+
+  static bool _silence = false;
+
+  Future<void> _stopSending() async {
+    final sender = await _findAudioSender();
+    // Without a track nothing of the microphone reaches the other side
+    await sender?.replaceTrack(null);
+    await _setActive(sender, false);
+  }
+
+  /// The microphone again, which can be muted, unmuted or gone meanwhile.
+  /// Without one the call sends silence if it did, [active].
+  Future<void> _sendAsBefore({required bool active}) async {
+    if (_closed) {
+      return;
+    }
+    try {
+      final local = _local;
+      if (local != null && local.enabled) {
+        await _attachUnmuted(local);
+      } else if (local != null && !_silence) {
+        await _keepSilent();
+      } else {
+        await _setActive(await _findAudioSender(), active);
+      }
+    } catch (_) {
+      // A closing connection.
     }
   }
 

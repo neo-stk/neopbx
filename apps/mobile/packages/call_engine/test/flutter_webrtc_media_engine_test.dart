@@ -634,6 +634,48 @@ void main() {
       expect(senderActive, isTrue);
     });
 
+    test('on a Mac a muted call sends silence while the speaker changes, and nothing after', () async {
+      await pc.attachLocalTrack(mic);
+      mic.enabled = false;
+      final devices = FlutterWebRtcSystemDevices(macOS: true);
+      calls.clear();
+      await devices.useSpeaker('headset');
+      expect(selected, <Object?>[('headset', true), ('default', false)]);
+      expect(sent(), everyElement(''), reason: 'nobody hears a muted microphone');
+      expect(senderActive, isFalse);
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+      expect(sent().last, 'mic-native');
+
+      // Unmuted meanwhile
+      mic.enabled = false;
+      final change = devices.useSpeaker('built-in');
+      mic.enabled = true;
+      await change;
+      await settle();
+      expect(senderActive, isTrue);
+      expect(sent().last, 'mic-native');
+    });
+
+    test('on a Mac a call on hold sends nothing either while a device changes', () async {
+      await pc.attachLocalTrack(mic);
+      await pc.attachLocalTrack(null);
+      expect(senderActive, isTrue, reason: 'WebRTC records for it');
+      final devices = FlutterWebRtcSystemDevices(macOS: true);
+      await devices.useMicrophone('headset-mic');
+      await devices.useSpeaker('headset');
+      expect(selected, <Object?>[
+        ('headset-mic', false),
+        ('headset', true),
+        ('headset-mic', false),
+      ]);
+      expect(sent().last, '', reason: 'on hold it has no microphone');
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue);
+      expect(sent().last, 'mic-native');
+    });
+
     test('tries on when WebRTC refuses to switch it on', () async {
       mic.enabled = false;
       await pc.attachLocalTrack(mic);

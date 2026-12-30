@@ -64,17 +64,20 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   }
 
   @override
-  Future<void> useSpeaker(String id) => _oneByOne(() async {
-    await _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
-    if (!_macOS) return;
-    // Another speaker stops both directions there until the microphone is
-    // taken again
-    try {
-      await _useMicrophone(_microphone);
-    } on Object {
-      await _useMicrophone(SystemDevices.followed);
-    }
-  });
+  Future<void> useSpeaker(String id) => _oneByOne(() => _macOS ? _useMacSpeaker(id) : _useSpeaker(id));
+
+  Future<void> _useSpeaker(String id) => _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
+
+  /// Another speaker stops both directions of a call on macOS until the
+  /// microphone is taken again while WebRTC records.
+  Future<void> _useMacSpeaker(String id) => FlutterWebRtcPeerConnection.whileOneSends(() async {
+        await _useSpeaker(id);
+        try {
+          await _useMicrophone(_microphone);
+        } on Object {
+          await _useMicrophone(SystemDevices.followed);
+        }
+      });
 
   /// The microphone taken last.
   String _microphone = SystemDevices.followed;
