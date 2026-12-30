@@ -88,11 +88,11 @@
 	var CSS = [
 		':host{all:initial}',
 		'*{box-sizing:border-box}',
-		'.w{--c:#1f5fbf;--bg:var(--bg-l,#fff);--fg:var(--fg-l,#1d2433);--mu:#5b6475;--bd:#d5d9e0;--in:#f3f5f8;--r:4px;position:fixed;inset-block-end:16px;inset-inline-end:16px;z-index:2147483000;',
+		'.w{--c:#1f5fbf;--bg:var(--bg-l,#fff);--fg:var(--fg-l,#1d2433);--mu:var(--mu-l,#5b6475);--bd:var(--bd-l,#d5d9e0);--in:var(--in-l,#f3f5f8);--err:var(--err-l,#b3261e);--r:4px;position:fixed;inset-block-end:16px;inset-inline-end:16px;z-index:2147483000;',
 		'font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg)}',
 		'.w.start{inset-inline-end:auto;inset-inline-start:16px}',
-		'.w.dark{--bg:var(--bg-d,#1b2230);--fg:var(--fg-d,#e8ebf1);--mu:#a9b1c1;--bd:#3a4458;--in:#252e3f}',
-		'@media (prefers-color-scheme:dark){.w.auto{--bg:var(--bg-d,#1b2230);--fg:var(--fg-d,#e8ebf1);--mu:#a9b1c1;--bd:#3a4458;--in:#252e3f}}',
+		'.w.dark{--bg:var(--bg-d,#1b2230);--fg:var(--fg-d,#e8ebf1);--mu:var(--mu-d,#a9b1c1);--bd:var(--bd-d,#3a4458);--in:var(--in-d,#252e3f);--err:var(--err-d,#f2b8b5)}',
+		'@media (prefers-color-scheme:dark){.w.auto{--bg:var(--bg-d,#1b2230);--fg:var(--fg-d,#e8ebf1);--mu:var(--mu-d,#a9b1c1);--bd:var(--bd-d,#3a4458);--in:var(--in-d,#252e3f);--err:var(--err-d,#f2b8b5)}}',
 		'@media (max-width:480px){.w.nomobile{display:none}}',
 		'button{font:inherit;cursor:pointer;min-height:44px;border-radius:var(--r)}',
 		'button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--c);outline-offset:2px}',
@@ -131,9 +131,7 @@
 		'.mf{display:block;font-size:13px}',
 		'.mf svg{width:14px;height:14px;fill:currentColor;vertical-align:-2px;margin-inline-end:4px}',
 		'.m.in .fs{color:#e8eefb}',
-		'.e{color:#b3261e;font-size:13px}',
-		'.dark .e,.auto .e{color:#f2b8b5}',
-		'@media (prefers-color-scheme:light){.auto .e{color:#b3261e}}',
+		'.e{color:var(--err);font-size:13px}',
 		'.cb{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--bd)}',
 		'.cb .st{flex:1}',
 		'.o{margin:0;color:var(--mu);font-size:13px}',
@@ -284,11 +282,47 @@
 		var th = cfg.theme;
 		if (th && typeof th === 'object') {
 			var hx = /^#[0-9a-f]{6}$/i;
+			var toRGB = function (c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; };
+			var toHex = function (rgb) {
+				return '#' + rgb.map(function (v) {
+					var s = Math.max(0, Math.min(255, Math.round(v))).toString(16);
+					return s.length < 2 ? '0' + s : s;
+				}).join('');
+			};
+			var mix = function (a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+			var lum = function (rgb) {
+				var c = rgb.map(function (v) { var n = v / 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); });
+				return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+			};
+			var ratio = function (a, b) { var la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+			var applySurface = function (suf, bgHex, fgHex) {
+				var bg = toRGB(bgHex), fg = toRGB(fgHex);
+				var bubble = mix(bg, fg, 0.07);
+				if (ratio(fg, bubble) < 4.5) bubble = bg;
+				var muted = fg;
+				for (var i = 0, ts = [0.72, 0.78, 0.85, 0.92, 1]; i < ts.length; i++) {
+					var cand = mix(bg, fg, ts[i]);
+					if (ratio(cand, bg) >= 4.5 && ratio(cand, bubble) >= 4.5) { muted = cand; break; }
+				}
+				var bd = mix(bg, fg, 0.24);
+				var err = fg;
+				var errLight = toRGB('#b3261e'), errDark = toRGB('#f2b8b5');
+				if (ratio(errLight, bg) >= 4.5) err = errLight;
+				else if (ratio(errDark, bg) >= 4.5) err = errDark;
+				w.style.setProperty('--bg-' + suf, bgHex);
+				w.style.setProperty('--fg-' + suf, fgHex);
+				w.style.setProperty('--in-' + suf, toHex(bubble));
+				w.style.setProperty('--mu-' + suf, toHex(muted));
+				w.style.setProperty('--bd-' + suf, toHex(bd));
+				w.style.setProperty('--err-' + suf, toHex(err));
+			};
 			if (hx.test(th.accent) && (!look.color || look.color.toLowerCase() === '#1f5fbf')) w.style.setProperty('--c', th.accent);
-			if (hx.test(th.surface_light)) w.style.setProperty('--bg-l', th.surface_light);
-			if (hx.test(th.text_light)) w.style.setProperty('--fg-l', th.text_light);
-			if (hx.test(th.surface_dark)) w.style.setProperty('--bg-d', th.surface_dark);
-			if (hx.test(th.text_dark)) w.style.setProperty('--fg-d', th.text_dark);
+			if (hx.test(th.surface_light) || hx.test(th.text_light)) {
+				applySurface('l', hx.test(th.surface_light) ? th.surface_light : '#ffffff', hx.test(th.text_light) ? th.text_light : '#1d2433');
+			}
+			if (hx.test(th.surface_dark) || hx.test(th.text_dark)) {
+				applySurface('d', hx.test(th.surface_dark) ? th.surface_dark : '#1b2230', hx.test(th.text_dark) ? th.text_dark : '#e8ebf1');
+			}
 			if (/^(?:0|[0-9]{1,2}px)$/.test(th.radius)) w.style.setProperty('--r', th.radius);
 		}
 		w.setAttribute('dir', RTL[cfg.language] ? 'rtl' : 'ltr');
