@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../settings/settings_providers.dart';
 
-export 'package:call_engine/call_engine.dart' show CallDevice, CallDeviceList, findDevice;
+export 'package:call_engine/call_engine.dart' show CallDevice, CallDeviceList, findDevice, forCalls;
 
 /// The system's default microphone and speaker, which the runner reads where
 /// the call audio does not say.

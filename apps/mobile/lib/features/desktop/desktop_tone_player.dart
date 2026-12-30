@@ -340,8 +340,9 @@ class DesktopTonePlayer implements CallTonePlayer {
 
   /// The id of the speaker [on] for the system's player, which can name it
   /// otherwise than the call engine; null is the default.
-  Future<String?> _speakerId(CallDevice? on) async =>
-      on == null ? null : findDevice([for (final d in await _player.devices()) CallDevice(d.id, d.name)], on)?.id;
+  Future<String?> _speakerId(CallDevice? on) async => on == null
+      ? null
+      : findDevice(forCalls([for (final d in await _player.devices()) CallDevice(d.id, d.name)]), on)?.id;
 
   /// [kind] with [tone] on the output [on], once it is known.
   Future<void> _wantOn(String kind, FutureOr<String?> on, _Wanted Function(String? device) tone) async {

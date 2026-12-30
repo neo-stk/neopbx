@@ -40,7 +40,7 @@ class TelecomCallAudioService implements CallAudioService {
     final recorder = AudioRecorder();
     final inputs = on == null ? const <InputDevice>[] : await recorder.listInputDevices();
     // The call engine and the recorder can name a microphone differently
-    final found = findDevice([for (final d in inputs) CallDevice(d.id, d.label)], on);
+    final found = findDevice(forCalls([for (final d in inputs) CallDevice(d.id, d.label)]), on);
     final config = RecordConfig(
       encoder: AudioEncoder.pcm16bits,
       sampleRate: greetingSampleRate,
