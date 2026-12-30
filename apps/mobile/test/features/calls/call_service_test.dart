@@ -2857,11 +2857,12 @@ void main() {
               await reply(take: yes);
               expect((sound(held), sound(emergency)), (yes ? on : off, on));
               if (!yes) return;
-              // And back on hold, which needs no question
-              service.swap();
-              await _pumpMicrotasks(12);
-              expect((sound(held), sound(emergency)), (off, on));
-              expect(asks(), isFalse);
+              // And back on hold, and again, which needs no question
+              for (final talks in [off, on, off]) {
+                service.swap();
+                await _pumpMicrotasks(12);
+                expect((asks(), sound(held), sound(emergency)), (false, talks, on));
+              }
             });
 
             test(
@@ -2917,6 +2918,42 @@ void main() {
           expect(back.answered, isFalse);
           await reply(take: true);
           expect((back.answered, sound(emergency)), (true, on));
+        });
+
+        test('the same call comes back without a question, another call and a new emergency call ask again', () async {
+          final held = (await emergencyBeside('fernhill', talked: true))!;
+          // From the phone's call screen, too
+          final id = telecom.calls.entries.firstWhere((c) => c.value.displayName == '301').key;
+          telecom.simulateSystemHold(id, held: false);
+          await _pumpMicrotasks(12);
+          await reply(take: true);
+          expect(sound(held), on);
+          telecom
+            ..simulateSystemHold(id, held: true)
+            ..simulateSystemHold(id, held: false);
+          await _pumpMicrotasks(20);
+          expect((asks(), sound(held)), (false, on));
+
+          final other = uas['branch']!.simulateIncoming(number: '302', displayName: 'Mira');
+          await _pumpMicrotasks();
+          service.holdAndAnswer();
+          await _pumpMicrotasks(12);
+          expect((asks(), other.answered), (true, false));
+          await reply(take: false);
+          other.simulateRemoteEnd();
+          await _pumpMicrotasks(12);
+
+          // The next emergency call is another one, and the same call waits for it
+          uas['fernhill']!.sessions.last.simulateRemoteEnd();
+          await _pumpMicrotasks(12);
+          await service.call('112');
+          await _pumpMicrotasks(12);
+          await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+          await _pumpMicrotasks(12);
+          expect(sound(held), off);
+          service.swap();
+          await _pumpMicrotasks(12);
+          expect((asks(), sound(held)), (true, off));
         });
 
         for (final answered in [true, false]) {
