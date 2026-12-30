@@ -227,6 +227,34 @@ export async function accountsAnswer(
 		send(res, 200, emptyPage);
 		return true;
 	}
+	if (
+		method === 'GET' &&
+		(p === '/api/themes' ||
+			p === '/api/packages/directories' ||
+			p === '/api/packages/keys' ||
+			p === '/api/packages/signers')
+	) {
+		send(res, 200, { success: true, data: { items: [], total: 0 } });
+		return true;
+	}
+	if (method === 'GET' && p === '/api/packages/policy') {
+		send(res, 200, { success: true, data: { require_signed_packages: false } });
+		return true;
+	}
+	const deptThemeMatch = /^\/api\/departments\/(\d+)\/theme$/.exec(p);
+	if (method === 'GET' && deptThemeMatch) {
+		send(res, 200, {
+			success: true,
+			data: {
+				department_id: deptThemeMatch[1],
+				theme_package_id: null,
+				theme_mode: 'auto',
+				accent_light: '',
+				accent_dark: ''
+			}
+		});
+		return true;
+	}
 	if (method === 'GET' && p === '/api/clicktocall/me') {
 		send(res, 200, {
 			success: true,
