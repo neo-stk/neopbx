@@ -24,7 +24,7 @@ import {
 	parseInvitees,
 	toFields
 } from '../../../src/lib/meetings/meetings.ts';
-import type { EndReason, Peer, RoomPort } from '../../../src/lib/meetings/room.ts';
+import type { BlurState, EndReason, Peer, RoomPort } from '../../../src/lib/meetings/room.ts';
 import {
 	UPDATE_TOPIC,
 	participantIdOf,
@@ -266,6 +266,11 @@ class FakeRoom implements RoomPort {
 	}
 	async setMedia(prefs: MediaPrefs) {
 		this.media = prefs;
+	}
+	blur: (state: BlurState) => void = () => undefined;
+	onBlur(fn: (state: BlurState) => void) {
+		this.blur = fn;
+		return () => undefined;
 	}
 	async stats() {
 		return { sent_audio: null, sent_video: null, received_audio: null, received_video: null };
@@ -526,6 +531,24 @@ describe('a meeting session', () => {
 		const promise = new Promise<T>((done) => (resolve = done));
 		return { promise, resolve };
 	}
+
+	test('says how the blur of the camera is, and pressing the button again meanwhile cancels it', async () => {
+		const f = deps();
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		await s.join('Kai', '', { mic: false, camera: false });
+		f.admit();
+		await f.tick();
+		await new Promise((r) => setTimeout(r, 0));
+		f.room.blur('starting');
+		expect(s.blur).toBe('starting');
+		await s.toggle('camera');
+		f.room.blur('failed');
+		await s.toggle('camera');
+		expect(f.room.sources).toEqual(['camera:false', 'camera:true']);
+		s.close();
+		expect(s.blur).toBeNull();
+	});
 
 	test('asks before it turns the camera on for an organiser, and not where it is on or not allowed', async () => {
 		const f = deps({

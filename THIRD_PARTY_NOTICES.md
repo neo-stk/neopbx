@@ -108,6 +108,15 @@ License 2.0 unless named otherwise:
 - typed-emitter (MIT), copyright Andy Wermke
 - tslib (0BSD), copyright Microsoft Corp.
 
+The blurred background of a meeting uses MediaPipe, copyright The MediaPipe Authors, Apache License 2.0:
+
+- `@mediapipe/tasks-vision` 1.5.0. The build changes its script: what it reports to Google about its use is taken
+  out (`web-ui/vite-plugins/mediapipe.ts`). Its NOTICE, with the licenses of the parts in its WebAssembly file,
+  is served as `mediapipe-notice.txt` next to `licenses.txt`; what it says about metrics does not apply to this build.
+- The model Selfie Segmenter (`web-ui/src/lib/meetings/selfie_segmenter.tflite`, unchanged), copyright Google LLC.
+  Its [model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf)
+  names the license.
+
 Each build writes the full license text of every bundled package to `licenses.txt` next to the
 code, and the build fails when a bundled package is under a license other than MIT, ISC, 0BSD,
 BSD-2-Clause, BSD-3-Clause or Apache-2.0 (`web-ui/vite-plugins/licenses.ts`). Keep this list in

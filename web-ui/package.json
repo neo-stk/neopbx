@@ -70,6 +70,7 @@
 		"e2e": "playwright test"
 	},
 	"dependencies": {
+		"@mediapipe/tasks-vision": "1.5.0",
 		"jssip": "3.14.0",
 		"livekit-client": "2.24.1",
 		"qrcode-generator": "2.0.4",

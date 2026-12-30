@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Adapter, Builder } from '@sveltejs/kit';
-import { withRoutesList } from '../../vite-plugins/routes.ts';
+import { onlyPacked, withRoutesList } from '../../vite-plugins/routes.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -58,4 +58,19 @@ describe('routes.json', () => {
 		expect(wrapped.name).toBe('fake');
 		expect(wrapped.supports?.read).toBeTypeOf('function');
 	});
+});
+
+test('of a large WebAssembly file only the compressed one stays', () => {
+	const files = {
+		'a.wasm': 2 << 20,
+		'a.wasm.gz': 9,
+		'a.wasm.br': 9,
+		'small.wasm': 9,
+		'small.wasm.gz': 9,
+		'b.wasm': 2 << 20
+	};
+	for (const [name, size] of Object.entries(files))
+		fs.writeFileSync(path.join(dir, name), Buffer.alloc(size));
+	expect(onlyPacked(dir)).toEqual(['a.wasm']);
+	expect(fs.readdirSync(dir).sort()).toEqual(['a.wasm.gz', 'b.wasm', 'small.wasm', 'small.wasm.gz']);
 });

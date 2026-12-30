@@ -12,6 +12,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import { canBlur } from './blur.ts';
 	import { QUALITIES, type MediaPrefs } from './media.ts';
 
 	interface Props {
@@ -85,6 +86,14 @@
 						set({ quality: (e.currentTarget as HTMLSelectElement).value as MediaPrefs['quality'] })}
 				/>{/snippet}
 		</Field>
+		{#if canBlur()}
+			<Switch
+				class="media-blur"
+				label={t('meet.blur')}
+				checked={media.blur}
+				onchange={(e: Event) => set({ blur: (e.currentTarget as HTMLInputElement).checked })}
+			/>
+		{/if}
 		<Switch
 			class="media-echo"
 			label={t('meet.echo')}

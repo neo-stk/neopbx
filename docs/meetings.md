@@ -693,6 +693,27 @@ suppression and automatic gain, all on at first. Save data sends 360p and gets t
 small, Standard sends 720p, Full HD 1080p; a camera that has less sends what it has. A change counts
 at once, also in the meeting.
 
+**The blurred background** (`blur.ts`, `blur.worker.ts`) is a switch there, off at first and kept in the browser
+like the rest. MediaPipe's Selfie Segmenter finds the person in a worker on the person's own device, and only
+they stay sharp; the rest goes through a picture 48 pixels wide, so nothing on a wall or a screen can be read.
+
+- The camera's own picture never goes out while the blur is on. The blur takes the camera itself, and
+  LiveKit gets only the track it gives, which exists once the first blurred picture does. The preview and
+  the connection test have the same track. While the blur loads, and when it cannot run, no picture is sent and
+  the page says why. Turning it on in a meeting takes the camera away until it runs.
+- It needs WebGL 2, and Firefox also a real graphics chip: MediaPipe refuses the software one there. Elsewhere, without a graphics chip it runs on the processor: at half the picture's size when ten pictures a
+  second are too many for the device, and when that is too much as well, blur and camera go off with one
+  sentence. The camera goes too, since the room behind the person would show otherwise. The person can turn it on
+  again without the blur; the next meeting tries the blur again.
+- `@mediapipe/tasks-vision` and the model (`selfie_segmenter.tflite`) come with the server. The build checks
+  the script, the WebAssembly file and the model against the SHA-256 in `web-ui/vite-plugins/mediapipe.ts`.
+  The library reports its use to Google and has no setting against it: the build cuts that out, and
+  fails when a new version looks different.
+- The worker's script has a Content-Security-Policy of its own (`BlurWorkerPolicy` in `console/webui`): WebAssembly
+  may run there (`'wasm-unsafe-eval'`) and on no page, and it reaches only this server.
+- The WebAssembly file is in the package only compressed, 3.8 MB instead of 13.8. The server unpacks it for
+  a browser that does not take gzip. A browser loads it when somebody turns the blur on.
+
 **The connection's quality** (`stats.ts`) is what the browser counts of its own connections, read
 every two seconds while the dialog is open: rate, loss, jitter, round trip and the picture's size,
 each way. Poor is more than 8% lost, 800 ms of round trip or 100 ms of jitter, fair more than 2%,
@@ -772,6 +793,6 @@ Each has an issue:
 - Recordings in the native install (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
-- Whiteboard, PDF and image sharing, live streaming, background blur and the talk link for queues and
+- Whiteboard, PDF and image sharing, live streaming and the talk link for queues and
   ring groups (#508).
 - TURN for browsers whose networks block UDP and TCP to the media ports (#509).

@@ -8,7 +8,8 @@
 //     build are cached for an hour. Every file carries Last-Modified and an
 //     ETag made of its size and time, and a request that names them gets
 //     304. A .gz file next to a file is sent instead when the client takes
-//     gzip.
+//     gzip. A large file may be in the build as its .gz alone: it is
+//     unpacked for a client that does not.
 //   - Every other address without a file extension gets the app's page,
 //     index.html, never cached. The page's Content-Security-Policy comes
 //     from the <meta> tag SvelteKit writes, plus what a tag cannot set.
@@ -26,6 +27,7 @@
 package webui
 
 import (
+	"compress/gzip"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -223,6 +225,10 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 			h.sendFile(w, r, rel, info)
 			return true
 		}
+		if info, err := fs.Stat(h.files, rel+".gz"); err == nil && !info.IsDir() {
+			h.sendPacked(w, r, rel, info)
+			return true
+		}
 	}
 	if path.Ext(rel) != "" {
 		return false
@@ -237,6 +243,14 @@ const (
 	ServiceWorkerPolicy = "default-src 'none'; connect-src 'self'"
 )
 
+// blurWorker is the script that blurs the background of a camera in a
+// meeting (docs/meetings.md), and BlurWorkerPolicy what it runs under: a
+// worker has the policy of its own script, not the page's. So WebAssembly
+// runs there and on no page, and what the worker loads or sends stays here.
+var blurWorker = regexp.MustCompile(`^_[^/]+/immutable/workers/blur\.worker-[^/]+\.js$`)
+
+const BlurWorkerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+
 // immutable reports a file whose name holds its hash: <_dir>/immutable/...
 func immutable(rel string) bool {
 	first, rest, ok := strings.Cut(rel, "/")
@@ -249,8 +263,8 @@ func fileETag(size int64, mod time.Time) string {
 	return `W/"` + strconv.FormatInt(size, 16) + "-" + strconv.FormatInt(mod.UnixMilli(), 16) + `"`
 }
 
-func (h *Host) sendFile(w http.ResponseWriter, r *http.Request, rel string, info fs.FileInfo) {
-	head := w.Header()
+// fileHead sets what a file is answered with whichever way it is sent.
+func fileHead(head http.Header, rel string, info fs.FileInfo) {
 	switch {
 	case immutable(rel):
 		head.Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -266,13 +280,50 @@ func (h *Host) sendFile(w http.ResponseWriter, r *http.Request, rel string, info
 	default:
 		head.Set("Cache-Control", "public, max-age=3600")
 	}
+	if blurWorker.MatchString(rel) {
+		head.Set("Content-Security-Policy", BlurWorkerPolicy)
+	}
 	if ctype := contentType(rel); ctype != "" {
 		head.Set("Content-Type", ctype)
 	}
 	head.Set("ETag", fileETag(info.Size(), info.ModTime()))
 	httpx.AddVary(head, "Accept-Encoding")
+}
+
+func acceptsGzip(r *http.Request) bool {
+	return httpx.AcceptsGzip(strings.Join(r.Header.Values("Accept-Encoding"), ", "))
+}
+
+// sendPacked sends a file the build has as its .gz alone.
+func (h *Host) sendPacked(w http.ResponseWriter, r *http.Request, rel string, info fs.FileInfo) {
+	f, err := h.files.Open(rel + ".gz")
+	if err != nil {
+		http.Error(w, "file not readable", http.StatusInternalServerError)
+		return
+	}
+	defer f.Close()
+	head := w.Header()
+	fileHead(head, rel, info)
+	if rs, ok := f.(io.ReadSeeker); ok && acceptsGzip(r) {
+		head.Set("Content-Encoding", "gzip")
+		http.ServeContent(w, r, "", info.ModTime(), rs)
+		return
+	}
+	plain, err := gzip.NewReader(f)
+	if err != nil {
+		http.Error(w, "file not readable", http.StatusInternalServerError)
+		return
+	}
+	if r.Method != http.MethodHead {
+		_, _ = io.Copy(w, plain)
+	}
+}
+
+func (h *Host) sendFile(w http.ResponseWriter, r *http.Request, rel string, info fs.FileInfo) {
+	head := w.Header()
+	fileHead(head, rel, info)
 	name := rel
-	if httpx.AcceptsGzip(strings.Join(r.Header.Values("Accept-Encoding"), ", ")) {
+	if acceptsGzip(r) {
 		if gz, err := fs.Stat(h.files, rel+".gz"); err == nil && !gz.IsDir() {
 			head.Set("Content-Encoding", "gzip")
 			name = rel + ".gz"
@@ -312,6 +363,8 @@ var types = map[string]string{
 	".wav":         "audio/wav",
 	".mp3":         "audio/mpeg",
 	".ogg":         "audio/ogg",
+	".wasm":        "application/wasm",
+	".tflite":      "application/octet-stream",
 }
 
 func contentType(name string) string {

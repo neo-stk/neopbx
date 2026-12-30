@@ -17,6 +17,9 @@ export function allowedLicense(license: string): boolean {
 	return parts.every((p) => ALLOWED.has(p.trim()));
 }
 
+/** Packages in the browser's workers, which are bundles of their own that generateBundle does not see */
+const IN_WORKERS = ['@mediapipe/tasks-vision'];
+
 /**
  * Packages whose package.json names no license, with the license their
  * own license file grants (none today)
@@ -81,7 +84,7 @@ export function licenses(): Plugin {
 		apply: 'build',
 		generateBundle(_options, bundle) {
 			if (this.environment.name !== 'client') return;
-			const ids = new Set<string>();
+			const ids = new Set<string>(IN_WORKERS.map((p) => path.resolve('node_modules', p, 'package.json')));
 			for (const chunk of Object.values(bundle)) {
 				if (chunk.type === 'chunk') for (const id of chunk.moduleIds) ids.add(id);
 			}

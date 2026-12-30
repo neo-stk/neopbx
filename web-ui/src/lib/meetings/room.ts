@@ -40,6 +40,9 @@ export interface DeviceChoice {
 	label: string;
 }
 
+/** starting: the camera waits for it; failed, slow: the camera is off for it; null: nothing to say */
+export type BlurState = 'starting' | 'failed' | 'slow' | null;
+
 export interface RoomPort {
 	connect(url: string, token: string): Promise<void>;
 	disconnect(): Promise<void>;
@@ -54,6 +57,8 @@ export interface RoomPort {
 	/** Data the server sends into the room, by topic */
 	onData(fn: (topic: string, payload: Uint8Array) => void): () => void;
 	onEnded(fn: (reason: EndReason) => void): () => void;
+	/** How the blur of the own camera is; no picture is sent unless it is null */
+	onBlur(fn: (state: BlurState) => void): () => void;
 	/** Shows a peer's camera or screen in a video element; returns the undo */
 	attach(identity: string, source: 'camera' | 'screen_share', el: HTMLVideoElement): () => void;
 	/** A peer's media track of a source, for tests and level meters */

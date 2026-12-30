@@ -27,7 +27,7 @@ import { ApiError } from '#lib/api/client.ts';
 import { poll } from '#lib/state/live.ts';
 import { writeMedia, type MediaPrefs } from './media.ts';
 import type { Reading } from './stats.ts';
-import type { EndReason, Layout, Peer, RoomPort, Source } from './room.ts';
+import type { BlurState, EndReason, Layout, Peer, RoomPort, Source } from './room.ts';
 import { SharedView, type ShownDeps } from './shown.svelte.ts';
 import { UPDATE_TOPIC, readUpdate, tileOrder } from './room.ts';
 
@@ -124,6 +124,8 @@ export class MeetingSession {
 	busy = $state(false);
 	/** Who asks this person to turn their camera on; only they turn it on */
 	askedBy = $state<string | null>(null);
+	/** What to say about the blur of the own camera */
+	blur = $state<BlurState>(null);
 
 	readonly link: string;
 	/** The document or whiteboard everybody looks at */
@@ -271,7 +273,8 @@ export class MeetingSession {
 		this.offs.push(
 			room.onChange(() => this.syncPeers()),
 			room.onData((topic, payload) => this.onData(topic, payload)),
-			room.onEnded((reason) => this.finish(reason))
+			room.onEnded((reason) => this.finish(reason)),
+			room.onBlur((state) => (this.blur = state))
 		);
 		try {
 			await room.connect(conn.url, conn.token);
@@ -522,7 +525,12 @@ export class MeetingSession {
 	}
 
 	toggle(source: Source): Promise<void> {
-		const on = source === 'microphone' ? this.mic : source === 'camera' ? this.camera : this.screen;
+		const on =
+			source === 'microphone'
+				? this.mic
+				: source === 'camera'
+					? this.camera || this.blur === 'starting'
+					: this.screen;
 		return this.setSource(source, !on);
 	}
 
@@ -622,6 +630,7 @@ export class MeetingSession {
 		this.stopRoster = null;
 		for (const off of this.offs) off();
 		this.offs = [];
+		this.blur = null;
 		this.shared.close();
 		const room = this.room;
 		this.room = null;
