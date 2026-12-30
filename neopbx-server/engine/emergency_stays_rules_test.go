@@ -80,6 +80,28 @@ func TestALineThatRingsAtItsAddressGetsTheCallBack(t *testing.T) {
 	}
 }
 
+// The last line had its whole long time, and only then another one has a try by address left: the
+// call goes there and ends, and does not go back for another long time.
+func TestALineThatHadItsLongTimeDoesNotGetTheCallBack(t *testing.T) {
+	h := atTheEnd(t, rings, func(h *routingHarness, c *Call, o *OutboundDial, one, two TrunkChoice) {
+		o.began, o.rangLong = h.clk.Now().Add(-h.eng.cfg.EmergencyStays), true
+		o.leg.StartedAt = h.clk.Now().Add(-h.eng.lineStays())
+		o.resting = []TrunkChoice{two}
+		o.ends = h.clk.Now()
+		c.After("outbound", 0)
+	})
+	h.carrierB.SetNumber("112", saysNothing)
+	for began := h.clk.Now(); h.a1.Calls() == 1; h.advance(5 * time.Second) {
+		if h.clk.Now().Sub(began) > time.Minute {
+			t.Fatalf("the call goes on: %q", lineDials(h))
+		}
+	}
+	if len(byAddress(h)) != 1 || len(h.carrierA.Dials()) != 1 {
+		t.Errorf("by address %q, line 1 was dialled %d times", byAddress(h), len(h.carrierA.Dials()))
+	}
+	h.assertClean()
+}
+
 // A line rang, and refuses the call as it is dialled again: it is not called once more before the
 // call ends.
 func TestALineThatRangAndRefusesIsNotTheLastOne(t *testing.T) {

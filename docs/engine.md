@@ -667,7 +667,7 @@ When none rings then, the hop that rang last is dialled once more (`ringsLast`),
 line that rings at its try by address counts too: then it stays, and the call does not go back to the other one. It happens once in
 a call, and not for a line that refused the call since. Asterisk's own limit for each dial is as long, since any line may turn out to
 be the last one. A line that rings at its try by address while another address is still to try is left for that one and has the call
-back after it, also when a line had the time already. When nobody answers, the caller hears the announcement. A server that
+back after it, also when another line had the time already. One that had it itself does not. When nobody answers, the caller hears the announcement. A server that
 takes the call over during it plays it from the start once more and then ends the call, and a third one ends it at once
 (`refusesOn`). The snapshot has the hop and whether one had the time
 (`RangLast`, `RangLong`), and for how long the call goes on (`Lasts`).

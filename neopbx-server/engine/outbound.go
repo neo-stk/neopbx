@@ -2029,6 +2029,11 @@ func (o *OutboundDial) staysUntilLast(c *Call, then time.Time) time.Time {
 // lineStays is how long the last line of an emergency call has from its own dial at least.
 func (e *Engine) lineStays() time.Duration { return e.cfg.EmergencyStays / 2 }
 
+// stayed reports whether the line that rings has been there for as long as the last one stays.
+func (o *OutboundDial) stayed(c *Call, legs []*Leg) bool {
+	return !c.e.now().Before(o.staysUntilLast(c, legs[len(legs)-1].StartedAt))
+}
+
 // staysLast has the line that rings when nothing else is left go on for as long as
 // staysUntilLast says. It reports false once that is over.
 func (o *OutboundDial) staysLast(c *Call) bool {
@@ -2328,9 +2333,9 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 			// without it
 			left.Location, left.noLocation = "", true
 		}
-		if left.rang = rang; rang && o.emergency && (!o.rangLong || o.hasAddress(c)) {
-			// Also when a line had the time before: a try by address still to come is no reason
-			// to leave this one for good. Each hop has one, so this ends
+		if left.rang = rang; rang && o.emergency && (!o.rangLong || o.hasAddress(c) && !o.stayed(c, a.legs)) {
+			// Also when another line had the time before: a try by address still to come is no
+			// reason to leave this one for good. Each hop has one, so this ends
 			o.longRing = &left
 		}
 		o.comesBack(left)
