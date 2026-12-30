@@ -110,6 +110,11 @@
 		try {
 			const r = await listWidgets({ limit: PAGE_SIZE, offset: (pageNo - 1) * PAGE_SIZE });
 			if (gen !== widgetGen) return;
+			const last = Math.max(1, Math.ceil(r.total / PAGE_SIZE));
+			if (!r.items.length && pageNo > last) {
+				show({ page: last });
+				return;
+			}
 			widgets = r.items;
 			widgetTotal = r.total;
 			widgetsError = null;
@@ -140,6 +145,11 @@
 				offset: (pageNo - 1) * PAGE_SIZE
 			});
 			if (gen !== visitorGen) return;
+			const last = Math.max(1, Math.ceil(r.total / PAGE_SIZE));
+			if (!r.items.length && pageNo > last) {
+				show({ page: last });
+				return;
+			}
 			visitors = r.items;
 			visitorTotal = r.total;
 			blockedMissed = r.blocked_missed;
@@ -166,6 +176,11 @@
 		try {
 			const r = await listBlocks({ limit: PAGE_SIZE, offset: (pageNo - 1) * PAGE_SIZE });
 			if (gen !== blockGen) return;
+			const last = Math.max(1, Math.ceil(r.total / PAGE_SIZE));
+			if (!r.items.length && pageNo > last) {
+				show({ page: last });
+				return;
+			}
 			blocks = r.items;
 			blockTotal = r.total;
 			blocksError = null;
