@@ -602,9 +602,20 @@ What it does:
 - Noise suppression: the browser's, on by default. The switch under the microphones in the call's
   Audio sheet opens the microphone again with it off or on, also during calls, and the browser
   keeps the choice ([#671](https://github.com/neo-stk/neopbx/issues/671)).
-- Audio devices: the microphone can change during a call (the track is replaced, no re-INVITE);
-  the speaker and the ring tone's device change with `setSinkId` where the browser has it
-  (`can_choose_speaker`).
+- Audio devices (`devices.ts`): the microphone, the speaker and where it rings are chosen in
+  Settings, Sound, and under Audio during a call, also in the mini window and in a meeting. The
+  choice counts at once: the microphone's track is replaced without a re-INVITE, the speaker and the
+  ringing device change with `setSinkId` where the browser has it (`can_choose_speaker`). The browser
+  keeps the choice for the next calls and meetings.
+  - The first entry is the system's default. It follows when the system gets another one.
+  - A chosen device is found by its id, or by its name when the browser gave it another id. While it
+    is away the call goes on with the default and the page says so (`device_gone`). It comes back by
+    itself.
+  - A chosen microphone that fails to open, or takes longer than 0.7 seconds, is replaced by the
+    default and then by any other one, so no call waits for it, an emergency call least of all. It is
+    tried again with the next call.
+  - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
+  - The ringing volume counts from the next ring on.
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - Only the current call is heard and hears the person, and beside it an emergency call, always. The
