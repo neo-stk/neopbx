@@ -71,7 +71,7 @@ void main() {
       const only = int.fromEnvironment('WAY');
       var i = 0;
       Future<void> speaker() async {
-        devices.choose(microphone: null, speaker: i++.isEven ? other : null);
+        devices.choose(microphone: null, speaker: (i++).isEven ? other : null);
         await devices.followSpeaker();
       }
 
