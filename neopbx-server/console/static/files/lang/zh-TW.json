@@ -4357,6 +4357,13 @@
     "question": "這是你的瀏覽器嗎？",
     "started": "開始於"
   },
+  "combobox": {
+    "failed": "無法載入清單。",
+    "found": "找到 {count} 項",
+    "none": "找不到任何內容",
+    "options": "選項",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "取消",
     "close": "關閉",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "在自己的號碼上接收傳真",
     "switch_person_label_other": "在自己的號碼上接收傳真",
     "unknown_number": "未知號碼"
+  },
+  "file_picker": {
+    "choose": "選擇檔案",
+    "choose_several": "選擇檔案",
+    "none": "未選擇檔案",
+    "several": "檔案：{count}"
   },
   "forwarding": {
     "action_failed": "操作沒有成功，請再試一次。",

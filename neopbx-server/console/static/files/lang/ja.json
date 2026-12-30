@@ -4357,6 +4357,13 @@
     "question": "これはあなたのブラウザーですか?",
     "started": "開始"
   },
+  "combobox": {
+    "failed": "一覧を読み込めませんでした。",
+    "found": "{count} 件見つかりました",
+    "none": "見つかりませんでした",
+    "options": "選択肢",
+    "shown": "{total} 件中 {shown} 件"
+  },
   "common": {
     "cancel": "キャンセル",
     "close": "閉じる",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "自分の番号でファクスを受信",
     "switch_person_label_other": "自分の番号でファクスを受信",
     "unknown_number": "不明な番号"
+  },
+  "file_picker": {
+    "choose": "ファイルを選択",
+    "choose_several": "ファイルを選択",
+    "none": "ファイルが選択されていません",
+    "several": "ファイル: {count}"
   },
   "forwarding": {
     "action_failed": "うまくいきませんでした。もう一度お試しください。",

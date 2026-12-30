@@ -12,7 +12,7 @@
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI, authFile, e2ePassword } from '../roles.ts';
 import { keptSession, signInApi, uniqueName, write } from '../stack.ts';
-import { areaLinks, areaRail, entryList } from './frame.ts';
+import { areaWords, areaRail, entryList } from './frame.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // Without Asterisk the web caller's SIP socket is refused when a test visits /phone
@@ -38,7 +38,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		expect(Math.round(railBox?.width ?? 0)).toBe(76);
 		// The logo leads home, then the areas
 		await expect(rail.getByRole('link').first()).toHaveAccessibleName('NeoPBX');
-		await expect(areaLinks(rail)).toHaveText(['Phone', 'Supervisor', 'Admin']);
+		await expect(areaWords(rail)).toHaveText(['Phone', 'Supervisor', 'Admin']);
 		await expect(rail.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'true');
 
 		// 196 px flat entry list: no collapsible groups, no chevrons, no "show more"
@@ -419,7 +419,7 @@ test.describe('department supervisor (Phone + Supervisor, no Admin)', () => {
 
 			// Area rail shows Phone and Supervisor only (no Admin)
 			const rail = areaRail(page);
-			await expect(areaLinks(rail)).toHaveText(['Phone', 'Supervisor']);
+			await expect(areaWords(rail)).toHaveText(['Phone', 'Supervisor']);
 			await expect(rail.getByRole('link', { name: 'Admin' })).toHaveCount(0);
 			await expect(rail.getByRole('link', { name: 'Supervisor' })).toHaveAttribute('aria-current', 'true');
 

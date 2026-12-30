@@ -4357,6 +4357,13 @@
     "question": "هل هذا متصفحك؟",
     "started": "بدأ"
   },
+  "combobox": {
+    "failed": "تعذر تحميل القائمة.",
+    "found": "النتائج: {count}",
+    "none": "لم يتم العثور على شيء",
+    "options": "الخيارات",
+    "shown": "{shown} من {total}"
+  },
   "common": {
     "cancel": "يلغي",
     "close": "يغلق",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "يستقبل الفاكسات على رقمه",
     "switch_person_label_other": "يستقبل الفاكسات على أرقامه",
     "unknown_number": "رقم غير معروف"
+  },
+  "file_picker": {
+    "choose": "اختيار ملف",
+    "choose_several": "اختيار ملفات",
+    "none": "لم يتم اختيار ملف",
+    "several": "الملفات: {count}"
   },
   "forwarding": {
     "action_failed": "لم ينجح ذلك. حاول مرة أخرى.",

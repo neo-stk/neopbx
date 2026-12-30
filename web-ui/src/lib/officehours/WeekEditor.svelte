@@ -15,6 +15,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { ICONS } from '#lib/util/display.ts';
 	import {
 		DAY_KEY,
@@ -180,17 +181,13 @@
 						{t(DAY_KEY[day])}{#if today}<span class="today">{t('officehours.today_mark')}</span>{/if}
 					</th>
 					<td class="col-open">
-						<button
-							type="button"
-							class="toggle"
+						<Switch
+							class="day-switch"
 							role="switch"
-							aria-checked={open}
-							aria-label={t('officehours.day_open', { day: t(DAY_KEY[day]) })}
+							label={t('officehours.day_open', { day: t(DAY_KEY[day]) })}
 							{disabled}
-							onclick={() => toggle(day)}
-						>
-							<span class="track" aria-hidden="true"></span>
-						</button>
+							bind:checked={() => open, () => toggle(day)}
+						/>
 					</td>
 					<td class="col-hours">
 						{#if open}
@@ -284,55 +281,14 @@
 		color: var(--np-ink-2);
 		font-size: 14px;
 	}
-	.toggle {
-		display: inline-flex;
-		align-items: center;
-		min-height: 32px;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: pointer;
-	}
-	.toggle:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
-	.toggle:focus-visible {
-		outline: 2px solid var(--np-focus);
-		outline-offset: 2px;
-		border-radius: var(--np-radius-round);
-	}
-	.track {
-		display: flex;
-		flex: none;
-		width: 40px;
-		height: 24px;
-		padding: 2px;
-		border: 1px solid var(--np-line-strong);
-		border-radius: var(--np-radius-round);
-		background: var(--np-bg);
-		transition:
-			background-color var(--np-motion-fill),
-			border-color var(--np-motion-fill);
-	}
-	.track::before {
-		content: '';
-		width: 18px;
-		height: 18px;
-		border-radius: 50%;
-		background: var(--np-ink-2);
-		transition: transform var(--np-motion-fill) var(--np-ease-out);
-	}
-	.toggle[aria-checked='true'] .track {
-		border-color: var(--np-ink);
-		background: var(--np-ink);
-	}
-	.toggle[aria-checked='true'] .track::before {
-		transform: translateX(16px);
-		background: var(--np-inverse);
-	}
-	:global([dir='rtl']) .toggle[aria-checked='true'] .track::before {
-		transform: translateX(-16px);
+	/* The row's head names the day; the switch says it to a screen reader */
+	.col-open :global(.day-switch .check-label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.col-bar {
 		min-width: 12rem;

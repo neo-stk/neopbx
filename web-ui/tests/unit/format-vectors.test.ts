@@ -16,7 +16,6 @@ import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import {
 	formatBitRate,
-	formatByteRate,
 	formatBytes,
 	formatClock,
 	formatDate,
@@ -65,7 +64,6 @@ const formatters: Record<string, (a: unknown[]) => string> = {
 	money: ([minor, code, digits]) => formatMoney(minor as number, code as string, digits as number),
 	bytes: ([v]) => formatBytes(v),
 	bitRate: ([v]) => formatBitRate(v),
-	byteRate: ([v]) => formatByteRate(v),
 	duration: ([v]) => formatDuration(v),
 	clock: ([v]) => formatClock(v),
 	list: ([items]) => formatList(items as string[])
@@ -78,9 +76,9 @@ afterAll(() => {
 
 describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 	// The long date is for mails and PDF heads only, millis (a duration
-	// under a second in milliseconds) for the command line only; the
-	// console has neither
-	const serverOnly = ['longDate', 'millis'];
+	// under a second in milliseconds) for the command line only, and byteRate
+	// (a file's transfer) is nowhere in the console: it has none of them
+	const serverOnly = ['longDate', 'millis', 'byteRate'];
 	const kinds = [...new Set(vectors.map((v) => v.f))].filter((f) => !serverOnly.includes(f));
 
 	test('every formatter of the vectors has its function', () => {

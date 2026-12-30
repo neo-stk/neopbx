@@ -4357,6 +4357,13 @@
     "question": "Acesta este browserul tău?",
     "started": "Pornit"
   },
+  "combobox": {
+    "failed": "Lista nu a putut fi încărcată.",
+    "found": "Rezultate: {count}",
+    "none": "Nu s-a găsit nimic",
+    "options": "Opțiuni",
+    "shown": "{shown} din {total}"
+  },
   "common": {
     "cancel": "Anulează",
     "close": "Închide",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Primește faxuri pe numărul său",
     "switch_person_label_other": "Primește faxuri pe numerele sale",
     "unknown_number": "Număr necunoscut"
+  },
+  "file_picker": {
+    "choose": "Alege fișierul",
+    "choose_several": "Alege fișierele",
+    "none": "Niciun fișier ales",
+    "several": "Fișiere: {count}"
   },
   "forwarding": {
     "action_failed": "Nu a mers. Încearcă din nou.",

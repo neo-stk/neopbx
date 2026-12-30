@@ -4357,6 +4357,13 @@
     "question": "Is this your browser?",
     "started": "Started"
   },
+  "combobox": {
+    "failed": "The list could not be loaded.",
+    "found": "{count} found",
+    "none": "Nothing found",
+    "options": "Choices",
+    "shown": "{shown} of {total}"
+  },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Takes faxes on their number",
     "switch_person_label_other": "Takes faxes on their numbers",
     "unknown_number": "Unknown number"
+  },
+  "file_picker": {
+    "choose": "Choose file",
+    "choose_several": "Choose files",
+    "none": "No file chosen",
+    "several": "Files: {count}"
   },
   "forwarding": {
     "action_failed": "That did not work. Try again.",

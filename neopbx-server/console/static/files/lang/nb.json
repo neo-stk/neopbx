@@ -4357,6 +4357,13 @@
     "question": "Er dette nettleseren din?",
     "started": "Startet"
   },
+  "combobox": {
+    "failed": "Listen kunne ikke lastes.",
+    "found": "{count} funnet",
+    "none": "Ingenting funnet",
+    "options": "Valg",
+    "shown": "{shown} av {total}"
+  },
   "common": {
     "cancel": "Avbryt",
     "close": "Lukk",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Tar imot faks på nummeret sitt",
     "switch_person_label_other": "Tar imot faks på numrene sine",
     "unknown_number": "Ukjent nummer"
+  },
+  "file_picker": {
+    "choose": "Velg fil",
+    "choose_several": "Velg filer",
+    "none": "Ingen fil valgt",
+    "several": "Filer: {count}"
   },
   "forwarding": {
     "action_failed": "Det gikk ikke. Prøv igjen.",

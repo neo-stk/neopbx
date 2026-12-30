@@ -245,8 +245,8 @@ test('Rail --np-ink-3 reaches 4.5:1 on every Rail surface in light and dark and 
 			.map((b) => b.body)
 			.join('\n')
 	);
-	expect(designLight['--np-ink-3']).toBe(rootTokens['--np-ink-3']);
-	expect(designDark['--np-ink-3']).toBe(darkTokens['--np-ink-3']);
+	expect(designLight['--np-ink-3']).toBe(rootTokens['--ui-ink-3']);
+	expect(designDark['--np-ink-3']).toBe(darkTokens['--ui-ink-3']);
 
 	for (const mode of ['light', 'dark'] as const) {
 		const p = all.find((x) => x.name === mode)!;

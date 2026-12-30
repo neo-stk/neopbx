@@ -199,7 +199,7 @@
 		display: grid;
 		gap: 2px;
 		/* Under the label, past the switch */
-		padding-inline-start: calc(var(--check-size) + var(--check-gap));
+		padding-inline-start: calc(var(--switch-w) + var(--check-gap));
 	}
 	.fax-switch-lines p {
 		margin: 0;

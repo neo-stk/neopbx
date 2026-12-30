@@ -60,7 +60,7 @@ test.describe('Office hours as the owner', () => {
 		await openSeeded(page);
 		// Firefox runs after Chromium on the same server: start from a closed Saturday
 		const saturday = page.getByRole('switch', { name: 'Saturday open' });
-		if ((await saturday.getAttribute('aria-checked')) === 'true') await saturday.click();
+		if (await saturday.isChecked()) await saturday.click();
 		await saturday.click();
 		await page.getByLabel('Saturday, open from').fill('10:00');
 		await page.getByLabel('Saturday, open until').fill('09:00');

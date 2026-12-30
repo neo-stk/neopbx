@@ -4357,6 +4357,13 @@
     "question": "Est-ce votre navigateur ?",
     "started": "Lancé"
   },
+  "combobox": {
+    "failed": "La liste n’a pas pu être chargée.",
+    "found": "Résultats : {count}",
+    "none": "Aucun résultat",
+    "options": "Choix",
+    "shown": "{shown} sur {total}"
+  },
   "common": {
     "cancel": "Annuler",
     "close": "Fermer",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Reçoit les fax sur son numéro",
     "switch_person_label_other": "Reçoit les fax sur ses numéros",
     "unknown_number": "Numéro inconnu"
+  },
+  "file_picker": {
+    "choose": "Choisir un fichier",
+    "choose_several": "Choisir des fichiers",
+    "none": "Aucun fichier choisi",
+    "several": "Fichiers : {count}"
   },
   "forwarding": {
     "action_failed": "Cela n'a pas fonctionné. Réessayez.",

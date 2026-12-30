@@ -85,6 +85,15 @@
 	.settings-unified .setting-row.is-wide {
 		grid-template-columns: minmax(0, 1fr);
 	}
+	/* An on/off row has no control on the right: its text takes the row, and
+	   "Changed" and Reset stand at the end */
+	.settings-unified .group-rows .setting-row.is-switch {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	/* A readable line that leaves room for "Changed", so the text does not wrap anew when it shows */
+	.settings-unified .setting-row.is-switch :is(.form-hint, .setting-notes p) {
+		max-width: 28rem;
+	}
 	.settings-unified .setting-control {
 		max-width: none;
 	}

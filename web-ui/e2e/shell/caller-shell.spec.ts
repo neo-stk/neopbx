@@ -15,7 +15,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, SW_INTERCEPT_FAILED } from '../fixtures.ts';
 import { UI, authFile, e2ePassword } from '../roles.ts';
 import { csrfOf, keptSession, signInApi, uniqueName, write } from '../stack.ts';
-import { areaLinks, areaRail } from './frame.ts';
+import { areaWords, areaRail } from './frame.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // Each test walks 17 full navigations across the caller, 10 personal pages and the rail
@@ -242,7 +242,7 @@ async function runCallerShellFlow(
 		await expect(page).toHaveURL(url, NAV_TIMEOUT);
 		await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(NAV_TIMEOUT);
 		await expectNoErrorScreen(page);
-		await expect(areaLinks(railOf())).toHaveText([...opts.areas]);
+		await expect(areaWords(railOf())).toHaveText([...opts.areas]);
 		await railOf().getByRole('link', { name: 'Phone', exact: true }).click();
 		await expect(page).toHaveURL(/\/phone$/, NAV_TIMEOUT);
 		await expect(page.locator('.np-app')).toBeVisible(NAV_TIMEOUT);

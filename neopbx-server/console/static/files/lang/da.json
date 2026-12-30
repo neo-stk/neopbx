@@ -4357,6 +4357,13 @@
     "question": "Er det din browser?",
     "started": "Startet"
   },
+  "combobox": {
+    "failed": "Listen kunne ikke indlæses.",
+    "found": "{count} fundet",
+    "none": "Intet fundet",
+    "options": "Valgmuligheder",
+    "shown": "{shown} af {total}"
+  },
   "common": {
     "cancel": "Annuller",
     "close": "Luk",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Modtager faxer på sit nummer",
     "switch_person_label_other": "Modtager faxer på sine numre",
     "unknown_number": "Ukendt nummer"
+  },
+  "file_picker": {
+    "choose": "Vælg fil",
+    "choose_several": "Vælg filer",
+    "none": "Ingen fil valgt",
+    "several": "Filer: {count}"
   },
   "forwarding": {
     "action_failed": "Det lykkedes ikke. Prøv igen.",

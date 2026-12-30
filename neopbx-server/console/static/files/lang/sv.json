@@ -4357,6 +4357,13 @@
     "question": "Är det här din webbläsare?",
     "started": "Startad"
   },
+  "combobox": {
+    "failed": "Listan kunde inte läsas in.",
+    "found": "{count} hittades",
+    "none": "Inget hittades",
+    "options": "Val",
+    "shown": "{shown} av {total}"
+  },
   "common": {
     "cancel": "Avbryt",
     "close": "Stäng",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Tar emot fax på sitt nummer",
     "switch_person_label_other": "Tar emot fax på sina nummer",
     "unknown_number": "Okänt nummer"
+  },
+  "file_picker": {
+    "choose": "Välj fil",
+    "choose_several": "Välj filer",
+    "none": "Ingen fil vald",
+    "several": "Filer: {count}"
   },
   "forwarding": {
     "action_failed": "Det gick inte. Försök igen.",

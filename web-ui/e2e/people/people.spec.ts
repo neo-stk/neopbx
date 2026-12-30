@@ -177,7 +177,7 @@ test.describe('The row menu of People (#1244)', () => {
 		await rowMenu(page, 'Actions for Noah Wolf', 'Delete…');
 		await confirm(page, 'Delete this account?', 'Delete account');
 		await deleted;
-		await expect(page.getByText('Noah Wolf deleted.')).toBeVisible();
+		await expect(page.getByText('Noah Wolf deleted.').first()).toBeVisible();
 
 		// The signed-in person cannot delete themselves from the list
 		await page.getByRole('button', { name: 'Actions for Erika Mustermann' }).click();

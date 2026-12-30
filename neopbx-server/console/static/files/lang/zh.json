@@ -4357,6 +4357,13 @@
     "question": "这是你的浏览器吗？",
     "started": "开始于"
   },
+  "combobox": {
+    "failed": "无法加载列表。",
+    "found": "找到 {count} 项",
+    "none": "未找到任何内容",
+    "options": "选项",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "取消",
     "close": "关闭",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "在自己的号码上接收传真",
     "switch_person_label_other": "在自己的号码上接收传真",
     "unknown_number": "未知号码"
+  },
+  "file_picker": {
+    "choose": "选择文件",
+    "choose_several": "选择文件",
+    "none": "未选择文件",
+    "several": "文件：{count}"
   },
   "forwarding": {
     "action_failed": "操作未成功，请重试。",

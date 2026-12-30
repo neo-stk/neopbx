@@ -11,7 +11,7 @@ hand. The folders under `src/lib` have their own UPSTREAM.md with what changed t
 
 Kept with the same versions: `package.json` (minus the remote viewer's packages `@xterm/*`,
 `jmuxer`, `protobufjs` and `tweetnacl`), the SvelteKit, Vite, TypeScript, ESLint and Prettier
-configuration, the ESLint rules in `eslint-rules`, `vite-plugins/routes.ts` and `licenses.ts`, the
+configuration, `vite-plugins/routes.ts` and `licenses.ts`, the
 icon font tools in `scripts`, the fonts and the language flags in `static`, and the Playwright
 harness (`e2e/fixtures.ts`, `roles.ts`, `global-setup.ts`, `local-origin.ts`, `sinks.ts`).
 
