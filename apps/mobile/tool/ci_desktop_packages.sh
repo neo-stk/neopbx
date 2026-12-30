@@ -676,7 +676,7 @@ macos_update() {
   echo "disk image: an app that is not NeoPBX was refused, the running one stayed"
 
   # The one from before comes back, says why, and runs on
-  local broken what from
+  local broken what from why
   for broken in 90.0.4 90.0.2; do
     what=crashes
     [ "$broken" = 90.0.4 ] || what=hangs
@@ -697,8 +697,8 @@ macos_update() {
     done
     [ -n "$pid" ] || lost_app "the version from before did not start again after one that $what"
     [ ! -e "$result" ] || fail "the version from before did not read why: $(cat "$result")"
-    grep -rhs '"install_failed"' "$(dirname "$result")/logs" | grep "\"$broken\"" | grep -q '"start"' ||
-      fail "the version from before does not say that $broken did not start"
+    why="$(grep -rhs '"install_failed"' "$(dirname "$result")/logs" | grep "\"$broken\"" || true)"
+    grep -q '"start"' <<<"$why" || fail "the version from before does not say that $broken did not start: $why"
     codesign --verify --deep "$app" || fail "the signature of the app that came back does not hold"
     nothing_left "the version that $what"
     echo "disk image: a version that $what at its start went, the one from before runs again $((SECONDS - from)) seconds after Quit"
