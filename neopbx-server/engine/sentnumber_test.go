@@ -186,6 +186,47 @@ func TestTheCallerOnTheLineSaysWhetherACallBackReachesThem(t *testing.T) {
 	}
 }
 
+// Only the server's own phonebook is asked who has a number of another phone
+// system.
+func TestASentNumberIsLookedUpOnTheServerOnly(t *testing.T) {
+	h := newRoutingHarness(t)
+	names := newSlowNames("Lab")
+	close(names.release)
+	withNames(h, names, time.Minute)
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "4502"}, nil)
+	h.settle()
+	names.wait(t)
+	names.mu.Lock()
+	defer names.mu.Unlock()
+	if got := names.asked; len(got) != 1 || got[0] != "d1 4502 on the server" {
+		t.Errorf("asked %q", got)
+	}
+	h.carrierA.HangUp()
+	h.settle()
+}
+
+// Over a bridge the other side passes on what its line sent. An emergency
+// number stays hidden there, as it may be the service calling back.
+func TestASentNumberOverABridge(t *testing.T) {
+	for _, tc := range []struct{ sent, shown, name string }{{"+49302312515099999999", "+49302312515099999999", ""}, {"+49112", "anonymous", ""}, {"+0201", "anonymous", "+0201 (Berlin office)"}} {
+		t.Run(tc.sent, func(t *testing.T) {
+			h := newRoutingHarness(t, withBridge())
+			other := h.ast.AddPhone("trk-b7", asterisk.Party{}, fake.Behaviour{})
+			other.CallIn("202", asterisk.Party{Number: tc.sent}, nil)
+			h.settle()
+			if got := h.b1.ShownCaller(); got.Number != tc.shown || got.Name != tc.name {
+				t.Errorf("b1 shows %+v", got)
+			}
+			other.HangUp()
+			h.settle()
+			if rec := h.call("c1"); rec.Anonymous != (tc.sent == "+49112") {
+				t.Errorf("record %+v", rec)
+			}
+			h.assertClean()
+		})
+	}
+}
+
 // lineCaller is who is on the line of a running call.
 func (h *harness) lineCaller(id string) (p LineParty) {
 	h.t.Helper()
