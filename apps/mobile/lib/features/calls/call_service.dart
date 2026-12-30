@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kDebugMode, setEquals, visibleForTesting;
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, listEquals, setEquals, visibleForTesting;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -372,6 +372,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   CallSettings _settings = const CallSettings();
   bool _telecomConfigured = false;
   List<String>? _pushServerIds;
+  List<String>? _leftPushServerIds;
   bool _microphoneAllowed = true;
   int _endToneSeq = 0;
   bool _disposed = false;
@@ -642,6 +643,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           ringtoneSound: ringToneSoundFile(_settings.ringTone),
           provisionalCallerName: _provisionalCallerName,
           pushServerIds: _pushServerIds,
+          leftPushServerIds: _leftPushServerIds,
         ),
       );
     } on Object {
@@ -685,11 +687,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// next push that starts the app.
   /// The relay's ids of the phone systems signed in here (#869): the phone
   /// rings for no call push of another id, a phone system it left.
-  Future<void> setPushServerIds(Iterable<String> ids) async {
+  /// [left], while the app can't tell whether those the phone knows still
+  /// count: they come to them, and only these leave.
+  Future<void> setPushServerIds(Iterable<String> ids, {Iterable<String>? left}) async {
     final sorted = ids.toSet().toList()..sort();
-    final previous = _pushServerIds;
-    if (_disposed || (previous != null && previous.join('\n') == sorted.join('\n'))) return;
+    final gone = left == null ? null : (left.toSet().toList()..sort());
+    if (_disposed || (listEquals(gone, _leftPushServerIds) && listEquals(_pushServerIds, sorted))) return;
     _pushServerIds = List.unmodifiable(sorted);
+    _leftPushServerIds = gone;
     if (_telecomConfigured) await _configureTelecom();
   }
 

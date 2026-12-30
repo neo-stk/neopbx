@@ -995,6 +995,28 @@ class TelecomCoordinatorTest {
     }
 
     @Test
+    fun aPhoneWithoutAListStaysWithoutOneWhileDartCannotTellThemAll() {
+        val store = MemoryConfigStore()
+        val coordinator = TelecomCoordinator(
+            telecomPort = FakeTelecomPort(),
+            notificationPort = FakeNotificationPort(),
+            audioRouterPort = FakeAudioRouterPort(),
+            proximityPort = FakeProximityPort(),
+            permissionsPort = FakePermissionsPort(),
+            pushBackend = FakePushBackend(true, "t"),
+            configStore = store,
+        )
+        fun configure(left: List<String>?) = coordinator.configure(
+            WireTelecomConfig("NeoPBX", 2L, 2L, false, true, null, null, "NeoPBX call", true, listOf("srv-new"), left),
+        )
+        configure(left = emptyList())
+        assertNotNull(store.stored)
+        assertNull(store.stored?.pushServerIds, "it rings for every push")
+        configure(left = null)
+        assertEquals(listOf("srv-new"), store.stored?.pushServerIds)
+    }
+
+    @Test
     fun aPushForAPhoneSystemThePhoneLeftRingsNothing() {
         val store = MemoryConfigStore(
             WireTelecomConfig("NeoPBX", 2L, 2L, false, true, null, null, "NeoPBX call", true, listOf("srv-office")),
@@ -1032,6 +1054,11 @@ class TelecomCoordinatorTest {
         )
         assertTrue(push("srv-left", "h-4"))
         assertEquals(2, telecomPort.incomingCalls.size)
+        // One that Dart can't read yet stays beside a new one, and who signed out leaves.
+        coordinator.configure(
+            WireTelecomConfig("NeoPBX", 2L, 2L, false, true, null, null, "NeoPBX call", true, listOf("srv-new"), listOf("srv-left")),
+        )
+        assertEquals(listOf("srv-office", "srv-new"), store.stored?.pushServerIds)
     }
 
     @Test

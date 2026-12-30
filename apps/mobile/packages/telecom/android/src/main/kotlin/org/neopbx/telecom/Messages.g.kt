@@ -279,7 +279,12 @@ data class WireTelecomConfig (
    * The relay's ids of the phone systems signed in on this phone; null
    * keeps the last list. Android rings no call push for another id.
    */
-  val pushServerIds: List<String>? = null
+  val pushServerIds: List<String>? = null,
+  /**
+   * Not null: [pushServerIds] come to the last list instead of replacing it,
+   * and these leave it. A phone without a list stays without one.
+   */
+  val leftPushServerIds: List<String>? = null
 )
  {
   companion object {
@@ -294,7 +299,8 @@ data class WireTelecomConfig (
       val provisionalCallerName = pigeonVar_list[7] as String
       val carSupportEnabled = pigeonVar_list[8] as Boolean
       val pushServerIds = pigeonVar_list[9] as List<String>?
-      return WireTelecomConfig(appName, maxCallGroups, maxCallsPerCallGroup, supportsVideo, includesCallsInRecents, ringtoneSound, iconAssetName, provisionalCallerName, carSupportEnabled, pushServerIds)
+      val leftPushServerIds = pigeonVar_list[10] as List<String>?
+      return WireTelecomConfig(appName, maxCallGroups, maxCallsPerCallGroup, supportsVideo, includesCallsInRecents, ringtoneSound, iconAssetName, provisionalCallerName, carSupportEnabled, pushServerIds, leftPushServerIds)
     }
   }
   fun toList(): List<Any?> {
@@ -309,6 +315,7 @@ data class WireTelecomConfig (
       provisionalCallerName,
       carSupportEnabled,
       pushServerIds,
+      leftPushServerIds,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -319,7 +326,7 @@ data class WireTelecomConfig (
       return true
     }
     val other = other as WireTelecomConfig
-    return MessagesPigeonUtils.deepEquals(this.appName, other.appName) && MessagesPigeonUtils.deepEquals(this.maxCallGroups, other.maxCallGroups) && MessagesPigeonUtils.deepEquals(this.maxCallsPerCallGroup, other.maxCallsPerCallGroup) && MessagesPigeonUtils.deepEquals(this.supportsVideo, other.supportsVideo) && MessagesPigeonUtils.deepEquals(this.includesCallsInRecents, other.includesCallsInRecents) && MessagesPigeonUtils.deepEquals(this.ringtoneSound, other.ringtoneSound) && MessagesPigeonUtils.deepEquals(this.iconAssetName, other.iconAssetName) && MessagesPigeonUtils.deepEquals(this.provisionalCallerName, other.provisionalCallerName) && MessagesPigeonUtils.deepEquals(this.carSupportEnabled, other.carSupportEnabled) && MessagesPigeonUtils.deepEquals(this.pushServerIds, other.pushServerIds)
+    return MessagesPigeonUtils.deepEquals(this.appName, other.appName) && MessagesPigeonUtils.deepEquals(this.maxCallGroups, other.maxCallGroups) && MessagesPigeonUtils.deepEquals(this.maxCallsPerCallGroup, other.maxCallsPerCallGroup) && MessagesPigeonUtils.deepEquals(this.supportsVideo, other.supportsVideo) && MessagesPigeonUtils.deepEquals(this.includesCallsInRecents, other.includesCallsInRecents) && MessagesPigeonUtils.deepEquals(this.ringtoneSound, other.ringtoneSound) && MessagesPigeonUtils.deepEquals(this.iconAssetName, other.iconAssetName) && MessagesPigeonUtils.deepEquals(this.provisionalCallerName, other.provisionalCallerName) && MessagesPigeonUtils.deepEquals(this.carSupportEnabled, other.carSupportEnabled) && MessagesPigeonUtils.deepEquals(this.pushServerIds, other.pushServerIds) && MessagesPigeonUtils.deepEquals(this.leftPushServerIds, other.leftPushServerIds)
   }
 
   override fun hashCode(): Int {
@@ -334,10 +341,11 @@ data class WireTelecomConfig (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.provisionalCallerName)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.carSupportEnabled)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.pushServerIds)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.leftPushServerIds)
     return result
   }
   override fun toString(): String {
-    return "WireTelecomConfig(appName=$appName, maxCallGroups=$maxCallGroups, maxCallsPerCallGroup=$maxCallsPerCallGroup, supportsVideo=$supportsVideo, includesCallsInRecents=$includesCallsInRecents, ringtoneSound=$ringtoneSound, iconAssetName=$iconAssetName, provisionalCallerName=$provisionalCallerName, carSupportEnabled=$carSupportEnabled, pushServerIds=$pushServerIds)"
+    return "WireTelecomConfig(appName=$appName, maxCallGroups=$maxCallGroups, maxCallsPerCallGroup=$maxCallsPerCallGroup, supportsVideo=$supportsVideo, includesCallsInRecents=$includesCallsInRecents, ringtoneSound=$ringtoneSound, iconAssetName=$iconAssetName, provisionalCallerName=$provisionalCallerName, carSupportEnabled=$carSupportEnabled, pushServerIds=$pushServerIds, leftPushServerIds=$leftPushServerIds)"
   }
 }
 

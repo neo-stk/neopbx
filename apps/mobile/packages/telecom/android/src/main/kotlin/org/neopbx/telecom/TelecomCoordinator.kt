@@ -221,8 +221,16 @@ class TelecomCoordinator(
     fun configure(newConfig: WireTelecomConfig) {
         val merged = synchronized(lock) {
             // A config without the list of phone systems keeps the last one: Dart
-            // configures before it has read which systems are signed in.
-            val kept = if (newConfig.pushServerIds == null) newConfig.copy(pushServerIds = config.pushServerIds) else newConfig
+            // configures before it has read which systems are signed in. One that
+            // names who left changes it, and leaves a phone without a list without one.
+            val before = config.pushServerIds
+            val ids = newConfig.pushServerIds
+            val left = newConfig.leftPushServerIds
+            val kept = when {
+                ids == null -> newConfig.copy(pushServerIds = before)
+                left != null -> newConfig.copy(pushServerIds = before?.let { (it - left.toSet() + ids).distinct() })
+                else -> newConfig
+            }.copy(leftPushServerIds = null)
             config = kept
             configuredInProcess = true
             kept

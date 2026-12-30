@@ -1974,7 +1974,10 @@ the call of such a wake ends in the moment it is reported. The iPhone starts Dar
 same: the id may be a new one of a phone system it knows, which changes when an admin turns the
 relay off and on, so the app asks its phone systems for theirs, every ten minutes at most.
 
-In doubt the phone rings. A phone that was never given a list rings for every wake. Between an
+In doubt the phone rings. A phone that was never given a list rings for every wake. While the app can't
+read one phone system's sign-in and never wrote its id down (the first start after an update), the ids
+of the others come to the list the phone has instead of replacing it, and only the ids of the ones
+signed out leave it (`leftPushServerIds`). A phone without a list stays without one. Between an
 iPhone's start and its first unlock the app can read neither its list of phone systems nor their
 states: Dart hands over no list then, and the iPhone would not take one. A phone system whose state
 can't be read later stays in the list with the id it had (`push.server_ids`), and its state is read

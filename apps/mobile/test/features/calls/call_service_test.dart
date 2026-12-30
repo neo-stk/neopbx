@@ -6234,16 +6234,50 @@ void main() {
         secrets.locked = {'fernhill'};
         await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false);
         expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        // One signed in meanwhile rings too
+        stored('annex', 'srv-annex');
+        push.syncSystems(const {'fernhill', 'harbour', 'annex'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour', 'srv-annex']);
+        // Whoever signs out leaves the list, also the last one that can be read
+        push.syncSystems(const {'fernhill', 'annex'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-annex']);
+        push.syncSystems(const {'fernhill'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
         secrets.locked = {};
         push.syncSystems(const {'fernhill', 'harbour'});
         await _pumpMicrotasks(12);
-        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        expect(telecom.config.pushServerIds, [
+          'srv-fernhill',
+          'srv-harbour',
+        ], reason: 'all can be read: the list is whole');
         // Written down now: another one that can't be read holds nothing back
         secrets.locked = {'branch'};
         stored('dock', 'srv-dock');
         push.syncSystems(const {'fernhill', 'harbour', 'branch', 'dock'});
         await _pumpMicrotasks(12);
         expect(telecom.config.pushServerIds, ['srv-dock', 'srv-fernhill', 'srv-harbour']);
+      });
+
+      test('a phone without a list, which rings for all, gets none while one phone system can\'t be read', () async {
+        stored('harbour', 'srv-harbour');
+        secrets.locked = {'fernhill'};
+        await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false);
+        expect(telecom.config.pushServerIds, isNull);
+        // The same ids, now for sure: sent although only that has changed
+        secrets.locked = {};
+        push.syncSystems(const {'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-harbour']);
+      });
+
+      test('no list is given while no phone system can be read', () async {
+        await service.setPushServerIds(const ['srv-fernhill']);
+        secrets.locked = {'fernhill', 'harbour'};
+        await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false);
+        expect(telecom.config.pushServerIds, ['srv-fernhill']);
       });
 
       test('a state that stays unreadable is replaced by a new registration', () async {

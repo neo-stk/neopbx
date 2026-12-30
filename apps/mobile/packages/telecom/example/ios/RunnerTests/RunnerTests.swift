@@ -743,7 +743,7 @@ struct RunnerTests {
   }
 
   @Test func onlyASignedInPhoneSystemRingsAlsoAfterANewStart() async throws {
-    func configuration(_ ids: [String]?) -> WireTelecomConfig {
+    func configuration(_ ids: [String]?, left: [String]? = nil) -> WireTelecomConfig {
       WireTelecomConfig(
         appName: "NeoPBX",
         maxCallGroups: 2,
@@ -754,7 +754,8 @@ struct RunnerTests {
         iconAssetName: nil,
         provisionalCallerName: "NeoPBX call",
         carSupportEnabled: true,
-        pushServerIds: ids
+        pushServerIds: ids,
+        leftPushServerIds: left
       )
     }
     func wake(_ handle: String, of serverId: String) -> WirePushWakePayload {
@@ -766,6 +767,10 @@ struct RunnerTests {
     // Before the app ever gave a list every wake rings
     first.push.deliverVoipPush(wake("h0", of: "srv-office")) {}
     #expect(first.manager.activeCallIds.count == 1)
+    // Also while Dart can't tell whether the ids it has are all
+    first.manager.configure(configuration(["srv-new"], left: []))
+    #expect(kept.ids == nil)
+    #expect(first.manager.currentConfig.pushServerIds == nil)
     first.manager.configure(configuration(["srv-office"]))
     first.manager.configure(configuration(nil))
     #expect(kept.ids == ["srv-office"])
@@ -797,6 +802,11 @@ struct RunnerTests {
     #expect(kept.ids == ["srv-office"])
     #expect(h.manager.currentConfig.pushServerIds == ["srv-office"])
     kept.isReadable = true
+    // One that Dart can't read yet stays beside a new one, and who signed out leaves
+    h.manager.configure(configuration(["srv-new"], left: []))
+    #expect(kept.ids == ["srv-office", "srv-new"])
+    h.manager.configure(configuration([], left: ["srv-new"]))
+    #expect(kept.ids == ["srv-office"])
     h.manager.configure(configuration([]))
     #expect(kept.ids == [])
   }

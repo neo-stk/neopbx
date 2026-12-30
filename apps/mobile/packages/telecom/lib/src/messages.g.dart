@@ -150,6 +150,7 @@ class WireTelecomConfig {
     required this.provisionalCallerName,
     required this.carSupportEnabled,
     this.pushServerIds,
+    this.leftPushServerIds,
   });
 
   String appName;
@@ -174,6 +175,10 @@ class WireTelecomConfig {
   /// keeps the last list. Android rings no call push for another id.
   List<String>? pushServerIds;
 
+  /// Not null: [pushServerIds] come to the last list instead of replacing it,
+  /// and these leave it. A phone without a list stays without one.
+  List<String>? leftPushServerIds;
+
   List<Object?> _toList() {
     return <Object?>[
       appName,
@@ -186,6 +191,7 @@ class WireTelecomConfig {
       provisionalCallerName,
       carSupportEnabled,
       pushServerIds,
+      leftPushServerIds,
     ];
   }
 
@@ -205,6 +211,7 @@ class WireTelecomConfig {
       provisionalCallerName: result[7]! as String,
       carSupportEnabled: result[8]! as bool,
       pushServerIds: (result[9] as List<Object?>?)?.cast<String>(),
+      leftPushServerIds: (result[10] as List<Object?>?)?.cast<String>(),
     );
   }
 
@@ -217,7 +224,7 @@ class WireTelecomConfig {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(appName, other.appName) && _deepEquals(maxCallGroups, other.maxCallGroups) && _deepEquals(maxCallsPerCallGroup, other.maxCallsPerCallGroup) && _deepEquals(supportsVideo, other.supportsVideo) && _deepEquals(includesCallsInRecents, other.includesCallsInRecents) && _deepEquals(ringtoneSound, other.ringtoneSound) && _deepEquals(iconAssetName, other.iconAssetName) && _deepEquals(provisionalCallerName, other.provisionalCallerName) && _deepEquals(carSupportEnabled, other.carSupportEnabled) && _deepEquals(pushServerIds, other.pushServerIds);
+    return _deepEquals(appName, other.appName) && _deepEquals(maxCallGroups, other.maxCallGroups) && _deepEquals(maxCallsPerCallGroup, other.maxCallsPerCallGroup) && _deepEquals(supportsVideo, other.supportsVideo) && _deepEquals(includesCallsInRecents, other.includesCallsInRecents) && _deepEquals(ringtoneSound, other.ringtoneSound) && _deepEquals(iconAssetName, other.iconAssetName) && _deepEquals(provisionalCallerName, other.provisionalCallerName) && _deepEquals(carSupportEnabled, other.carSupportEnabled) && _deepEquals(pushServerIds, other.pushServerIds) && _deepEquals(leftPushServerIds, other.leftPushServerIds);
   }
 
   @override
@@ -226,7 +233,7 @@ class WireTelecomConfig {
 
   @override
   String toString() {
-    return 'WireTelecomConfig(appName: $appName, maxCallGroups: $maxCallGroups, maxCallsPerCallGroup: $maxCallsPerCallGroup, supportsVideo: $supportsVideo, includesCallsInRecents: $includesCallsInRecents, ringtoneSound: $ringtoneSound, iconAssetName: $iconAssetName, provisionalCallerName: $provisionalCallerName, carSupportEnabled: $carSupportEnabled, pushServerIds: $pushServerIds)';
+    return 'WireTelecomConfig(appName: $appName, maxCallGroups: $maxCallGroups, maxCallsPerCallGroup: $maxCallsPerCallGroup, supportsVideo: $supportsVideo, includesCallsInRecents: $includesCallsInRecents, ringtoneSound: $ringtoneSound, iconAssetName: $iconAssetName, provisionalCallerName: $provisionalCallerName, carSupportEnabled: $carSupportEnabled, pushServerIds: $pushServerIds, leftPushServerIds: $leftPushServerIds)';
   }
 }
 
