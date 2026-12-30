@@ -96,34 +96,36 @@ func (s *Service) SetKept(kept func() map[string]json.RawMessage) {
 }
 
 // keptRegistrations are the registrations a wake may use now: of a device
-// that is gone or switched off, while the sign-in on the phone goes on.
-func (s *Service) keptRegistrations(ctx context.Context) (map[int64]*keptRegistration, error) {
+// that is gone or switched off, while the sign-in on the phone goes on. on are
+// the devices left out as they are there and on.
+func (s *Service) keptRegistrations(ctx context.Context) (out map[int64]*keptRegistration, on []int64, err error) {
 	f := s.kept.Load()
 	if f == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
-	out := map[int64]*keptRegistration{}
+	out = map[int64]*keptRegistration{}
 	for id, text := range (*f)() {
 		var reg keptRegistration
 		device, err := strconv.ParseInt(id, 10, 64)
 		if err != nil || json.Unmarshal(text, &reg) != nil || len(reg.Tokens) == 0 {
 			continue
 		}
-		var on int
+		var there int
 		if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM devices d JOIN extensions e ON e.id = d.extension_id
-			WHERE d.id = ? AND d.enabled = 1 AND e.enabled = 1`, device).Scan(&on); err != nil {
-			return nil, err
+			WHERE d.id = ? AND d.enabled = 1 AND e.enabled = 1`, device).Scan(&there); err != nil {
+			return nil, nil, err
 		}
-		if on > 0 {
+		if there > 0 {
+			on = append(on, device)
 			continue
 		}
 		if ok, err := s.keptSignIn(ctx, &reg); err != nil {
-			return nil, err
+			return nil, nil, err
 		} else if ok {
 			out[device] = &reg
 		}
 	}
-	return out, nil
+	return out, on, nil
 }
 
 // keptSignIn reports whether the sign-in of the registration goes on.
@@ -139,7 +141,7 @@ func (s *Service) keptSignIn(ctx context.Context, reg *keptRegistration) (bool, 
 
 // keptTokens are the tokens a call's wakes use for the kept ones of ids.
 func (s *Service) keptTokens(ctx context.Context, ids []any, kind protocol.Kind) ([]token, error) {
-	kept, err := s.keptRegistrations(ctx)
+	kept, _, err := s.keptRegistrations(ctx)
 	if err != nil || len(kept) == 0 {
 		return nil, err
 	}

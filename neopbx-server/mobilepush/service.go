@@ -322,34 +322,46 @@ func (s *Service) Refresh(ctx context.Context) error {
 	}
 	devices := make(map[string]bool)
 	if st.Mode != Off && st.ServerID != "" {
-		now := store.TimeValue(s.now())
-		rows, err := s.db.Query(ctx, `SELECT p.device_id`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
-			WHERE `+deviceActive+` AND t.platform IN ('ios_voip', 'android')`, now, now)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
+		// A device that is switched on between the two reads is in neither: it is
+		// off for the first one and on for the second. It would be woken by no call
+		// until the next reload, so both are read again.
+		for range 3 {
+			if err := s.readWakeable(ctx, devices); err != nil {
 				return err
 			}
-			devices[strconv.FormatInt(id, 10)] = true
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		_ = rows.Close()
-		kept, err := s.keptRegistrations(ctx)
-		if err != nil {
-			return err
-		}
-		for id := range kept {
-			devices[strconv.FormatInt(id, 10)] = true
+			kept, on, err := s.keptRegistrations(ctx)
+			if err != nil {
+				return err
+			}
+			for id := range kept {
+				devices[strconv.FormatInt(id, 10)] = true
+			}
+			if !slices.ContainsFunc(on, func(id int64) bool { return !devices[strconv.FormatInt(id, 10)] }) {
+				break
+			}
 		}
 	}
 	s.wakeable.Store(&devices)
 	return nil
+}
+
+// readWakeable adds the devices that are on and have a call token to devices.
+func (s *Service) readWakeable(ctx context.Context, devices map[string]bool) error {
+	now := store.TimeValue(s.now())
+	rows, err := s.db.Query(ctx, `SELECT p.device_id`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
+		WHERE `+deviceActive+` AND t.platform IN ('ios_voip', 'android')`, now, now)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		devices[strconv.FormatInt(id, 10)] = true
+	}
+	return rows.Err()
 }
 
 // TriggerRefresh requests an immediate reload of the wakeable device snapshot
