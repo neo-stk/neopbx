@@ -34,12 +34,22 @@
 		shows.map((value) => ({ value, label: t(SHOW_KEY[value] ?? 'chat.show.all') }))
 	);
 
-	let query = $derived(chat.search);
+	let query = $state(untrack(() => chat.search));
 	let searching = $state(untrack(() => chat.search !== ''));
 	let searchField = $state<HTMLInputElement | null>(null);
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let newOpen = $state(false);
 	let newAnchor = $state<HTMLElement | null>(null);
+
+	$effect(() => {
+		const word = chat.search;
+		untrack(() => {
+			if (word !== query.trim()) query = word;
+		});
+	});
+	$effect(() => () => {
+		if (timer) clearTimeout(timer);
+	});
 
 	function onSearchInput(val: string) {
 		query = val;

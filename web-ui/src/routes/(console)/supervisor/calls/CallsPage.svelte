@@ -59,13 +59,13 @@
 	import { allBoxes } from '#lib/api/fax.ts';
 	import { FAX_CALL_KEY, faxCallBox, isFaxCall } from '#lib/fax/calls.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 
 	const PAGE_SIZE = 50;
 
 	/* ── The view, from the address ── */
 
 	const view = $derived(callLogViewFromParams(page.url.searchParams));
-	let numberInput = $state(untrack(() => view.number));
 
 	function show(next: CallLogView, push = true) {
 		const base = appPath(page.url.pathname);
@@ -73,19 +73,10 @@
 		void goto(link(`${base}${callLogViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	// Typing stays instant; the list follows a moment later, on page 1
-	$effect(() => {
-		const n = numberInput.trim();
-		if (n === untrack(() => view.number)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), number: n, page: 1 }, false), 300);
-		return () => clearTimeout(timer);
-	});
-	$effect(() => {
-		const n = view.number;
-		untrack(() => {
-			if (numberInput.trim() !== n) numberInput = n;
-		});
-	});
+	const typed = searchWord(
+		() => view.number,
+		(word) => show({ ...view, number: word, page: 1 }, false)
+	);
 
 	/* ── Data ── */
 
@@ -280,7 +271,7 @@
 		<h2 id="calls-title" class="sr-only">{t('server.nav.call_log')}</h2>
 		<Toolbar class="call-filters">
 			{#snippet search()}
-				<SearchField label={t('calls.search_number')} bind:value={numberInput} small />
+				<SearchField label={t('calls.search_number')} bind:value={typed.text} small />
 			{/snippet}
 			<Select
 				aria-label={t('calls.col_direction')}
@@ -346,7 +337,7 @@
 					size="sm"
 					variant="ghost"
 					onclick={() => {
-						numberInput = '';
+						typed.text = '';
 						show({ ...EMPTY_VIEW });
 					}}>{t('calls.filters_clear')}</Button
 				>
