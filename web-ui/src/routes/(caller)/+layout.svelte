@@ -42,7 +42,7 @@
 	import SheetHost from '#lib/caller/SheetHost.svelte';
 	import SideMenu from '#lib/caller/SideMenu.svelte';
 	import { markHandled } from '#lib/caller/clipboard.ts';
-	import { pastedNumber } from '#lib/caller/smartpaste.ts';
+	import { pastedNumbers } from '#lib/caller/smartpaste.ts';
 	import { myStatus } from '#lib/caller/status.svelte.ts';
 	import TopField from '#lib/caller/TopField.svelte';
 	import '#lib/caller/tokens.css';
@@ -230,6 +230,19 @@
 				caller.prefill = n;
 				// eslint-disable-next-line svelte/no-navigation-without-resolve
 				void goto(link('/phone'));
+			},
+			choose: (numbers) => {
+				if (sessionOver.shown) return;
+				ui.pasteNumbers(numbers);
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				void goto(link('/phone')).then(() => search?.focus());
+			},
+			fill: (text) => {
+				if (sessionOver.shown) return;
+				ui.choice = [];
+				ui.number = text.replace(/\s+/g, ' ').slice(0, 60);
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				void goto(link('/phone')).then(() => search?.focus());
 			},
 			nameOf: (n, f) => caller.nameOf(n, f),
 			extras: desktopExtras,
@@ -610,11 +623,11 @@
 		const target = e.target as HTMLElement | null;
 		if (target?.closest('input, textarea, [contenteditable="true"]') || up.length) return;
 		// The same rules as Paste and the phone app (lib/caller/smartpaste.ts)
-		const n = pastedNumber(e.clipboardData?.getData('text') ?? '');
-		if (!n) return;
+		const found = pastedNumbers(e.clipboardData?.getData('text') ?? '');
+		if (!found.length) return;
 		e.preventDefault();
-		markHandled(n);
-		ui.paste(n);
+		markHandled(...found.map((n) => n.number));
+		ui.pasteNumbers(found);
 		search?.focus();
 	}
 

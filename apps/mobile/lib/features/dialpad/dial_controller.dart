@@ -102,12 +102,15 @@ void invalidateDialContacts(WidgetRef ref) {
 /// What is typed on the dial pad.
 @immutable
 class DialState {
-  const DialState({this.typed = '', this.pasteRejected = false});
+  const DialState({this.typed = '', this.pasteRejected = false, this.choice = const []});
 
   final String typed;
 
   /// True after an explicit paste whose clipboard text held no phone number.
   final bool pasteRejected;
+
+  /// The numbers of a pasted text that holds several, to pick one from.
+  final List<Pasted> choice;
 
   bool get isEmpty => typed.isEmpty;
 
@@ -155,15 +158,18 @@ class DialController extends Notifier<DialState> {
     state = DialState(typed: normalized.characters.take(maxLength).toString());
   }
 
-  /// Extracts a phone number from clipboard text, keeping already-typed digits
-  /// untouched and marking [DialState.pasteRejected] when none is found.
+  /// Extracts a phone number from clipboard text, or shows several to pick
+  /// from. Already-typed digits stay untouched and [DialState.pasteRejected]
+  /// is marked when none is found.
   bool tryPasteNumber(String raw) {
-    final extracted = extractPastedPhoneNumber(raw);
-    if (extracted == null) {
+    final found = pastedNumbers(raw, country: ref.read(systemCountryProvider).value);
+    if (found.isEmpty) {
       state = DialState(typed: state.typed, pasteRejected: true);
       return false;
     }
-    state = DialState(typed: extracted.characters.take(maxLength).toString());
+    state = found.length > 1
+        ? DialState(choice: found)
+        : DialState(typed: found.single.number.characters.take(maxLength).toString());
     return true;
   }
 

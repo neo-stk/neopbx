@@ -143,7 +143,10 @@ export function numberOfLink(link: string): string | null {
 	} catch {
 		return null;
 	}
-	return cleanNumber(raw);
+	const number = cleanNumber(raw);
+	// Two numbers, or a date with the digits of an emergency number ("1.12")
+	const digits = raw.replace(/\D/g, '');
+	return digits.length > 18 || (EMERGENCY_NUMBERS.has(digits) && mayBeTwo(raw)) ? null : number;
 }
 
 /**
@@ -324,9 +327,57 @@ function holdsSeparateHelpNumber(text: string): boolean {
 	return /\s\/|\/\s/.test(text) && [parts[0]!, parts.at(-1)!].some((p) => help(p) && p.length > 2);
 }
 
+/** An emergency number or help line, also behind a country code or the digit for an outside line */
+function isHelpNumber(cleaned: string): boolean {
+	const plain = cleaned.replace(/^(?:#31#|\*31#|\*67|\*82)+/, '');
+	const digits = plain.replace(/\D/g, '');
+	if (EMERGENCY_NUMBERS.has(digits)) return true;
+	if (plain.startsWith('+')) return [1, 2, 3].some((n) => EMERGENCY_NUMBERS.has(digits.slice(n)));
+	return digits.length > 3 && EMERGENCY_NUMBERS.has(digits.slice(1));
+}
+
+/**
+ * Whether a number, as it is written, may be two numbers or a date: "202 203",
+ * "030 23125 417 112", "1.12". The web caller's rule (`mayBeTwo` and
+ * `helpNumberAlone` in web-ui/src/lib/caller/smartpaste.ts), held to the same
+ * cases (web-ui/tests/fixtures/smart-paste.json). `home`: the country's own
+ * emergency numbers and help lines, where they are known.
+ */
+export function mayBeTwo(run: string, home: readonly string[] = []): boolean {
+	const t = run.trim();
+	const all = t.replace(/\D/g, '');
+	const m = /^(?:(?:#31#|\*31#|\*67|\*82)\s*)?(?:\+\d{1,3}\s*(?:\(0\))?\s*)?(\d[\d .-]*)$/.exec(t);
+	const written = m?.[1] ?? '';
+	if (
+		/^(?:\d{2,6}|\d(?:([ .-])\d(?:\1\d)*)|\d{3} \d{3})$/.test(written) &&
+		EMERGENCY_NUMBERS.has(written.replace(/\D/g, ''))
+	)
+		return false;
+	// Digit by digit: "1 4 1 1 1 2"
+	if (/^[+*#\s]*\d(?:[ .-]+(?:[+*#]\s*)?\d)+$/.test(t)) return false;
+	if (t.includes('\n') || all.length > 18) return true;
+	if (all.length < 7)
+		return /\d[\s.()-]+\d/.test(t) && (EMERGENCY_NUMBERS.has(all) || (!isHelpNumber(all) && !/^[+0(#*]/.test(t)));
+	const groups = t.split(/\s+/);
+	if (groups.length < 2) return false;
+	const first = groups[0]!;
+	const last = groups.at(-1)!;
+	const before = all.slice(0, -last.length).replace(t.startsWith('+') ? /^$/ : /^00?/, '');
+	if (/^\d{3,}$/.test(last) && EMERGENCY_NUMBERS.has(last) && before.length >= 10) return true;
+	const rest = all.length - first.length;
+	return (
+		/^\d+$/.test(first) &&
+		((home.includes(first) && rest >= 7) || (EMERGENCY_NUMBERS.has(first) && all.length >= 12))
+	);
+}
+
+/** Emergency numbers no ordinary number begins with, for a selection whose country is not known */
+const WELL_KNOWN = ['110', '112', '911', '988', '999'];
+
 /**
  * The number in a selected text: the whole selection when it is a number,
- * else the first run in it that reads as one (at least three digits).
+ * else the first run in it that reads as one (at least three digits). Never
+ * an emergency number out of a text, and never what may be two numbers.
  */
 export function numberInText(text: string): string | null {
 	const t = text.trim();
@@ -334,10 +385,10 @@ export function numberInText(text: string): string | null {
 	const link = LINK_SCHEME.test(t);
 	const whole = link ? numberOfLink(t) : cleanNumber(t);
 	const noNumber = (s: string) => isFraction(s) || holdsSeparateHelpNumber(s);
-	if (whole) return !link && noNumber(t) ? null : whole;
-	for (const m of t.matchAll(/\+?\(?\d[\d\s\u00a0()./-]{1,30}\d/g)) {
-		const n = noNumber(m[0]) ? null : cleanNumber(m[0]);
-		if (n && n.replace(/\D/g, '').length >= 3) return n;
+	if (whole && (link || !t.includes('\n'))) return !link && (noNumber(t) || mayBeTwo(t, WELL_KNOWN)) ? null : whole;
+	for (const m of t.matchAll(/\+?\(?\d[\d \t\u00a0()./-]{1,30}\d/g)) {
+		const n = noNumber(m[0]) || mayBeTwo(m[0], WELL_KNOWN) ? null : cleanNumber(m[0]);
+		if (n && n.replace(/\D/g, '').length >= 3 && !isHelpNumber(n)) return n;
 	}
 	return null;
 }

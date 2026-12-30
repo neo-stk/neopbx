@@ -15,7 +15,7 @@ import { caller } from '#lib/webcaller/caller.svelte.ts';
 import { cleanNumber } from '#lib/webcaller/dial.ts';
 import type { HistoryRow } from '#lib/webcaller/history.ts';
 import { LookupSearch, lookupProviders } from '#lib/webcaller/lookupsearch.svelte.ts';
-import { findHits, namedNumber, type Hit } from './find.ts';
+import { findHits, namedNumber, pastedHits, type Hit } from './find.ts';
 import { recent } from './recent.svelte.ts';
 import { ui } from './ui.svelte.ts';
 
@@ -45,13 +45,19 @@ export class Finder {
 		cleanNumber(ui.number) ?? (caller.phone?.phone.emergencyNumberOf?.(ui.number.trim()) || '')
 	);
 	readonly hits: Hit[] = $derived(
-		findHits(ui.number, {
-			colleagues: caller.others,
-			favourites: caller.favourites,
-			entries: this.entries,
-			recents: this.rows.map((r) => ({ name: r.name, number: r.callback, extensionId: r.extension_id })),
-			contacts: this.found.results.flatMap((r) => r.contacts)
-		})
+		ui.choice.length && !ui.number
+			? pastedHits(ui.choice)
+			: findHits(ui.number, {
+					colleagues: caller.others,
+					favourites: caller.favourites,
+					entries: this.entries,
+					recents: this.rows.map((r) => ({
+						name: r.name,
+						number: r.callback,
+						extensionId: r.extension_id
+					})),
+					contacts: this.found.results.flatMap((r) => r.contacts)
+				})
 	);
 	/** Who the typed number belongs to */
 	readonly named = $derived(this.number ? namedNumber(this.number, this.hits) : null);

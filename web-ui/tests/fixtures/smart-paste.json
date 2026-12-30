@@ -1,6 +1,793 @@
 {
-	"_about": "The rules of smart paste, shared by the phone app (apps/mobile/lib/features/dialpad/number_format.dart) and the web caller (web-ui/src/lib/caller/smartpaste.ts). Both test suites read this file. paste: what Paste takes from the clipboard; offer: what the dial pad offers by itself.",
+	"_about": "The rules of smart paste, shared by the phone app (apps/mobile/lib/features/dialpad/number_format.dart), the web caller (web-ui/src/lib/caller/smartpaste.ts), the Electron app (apps/desktop/src/numbers.ts) and the browser extension (apps/browser-extension/src/detect.ts). Their test suites read this file. paste: what Paste takes from the clipboard; offer: what the dial pad offers by itself; several: the numbers to pick from when a text holds more than one, with true for a fax. reads: one text in every place, on a phone system in the country home: paste; shortcut, what the desktop app's dial shortcut does with it as a selected text (call this number, or fill this into the field and call nobody); tel, the number of a tel: link with this text, where it can be one; selection, what the browser extension calls, which takes only a text that is one number.",
+	"reads": [
+		{
+			"home": "DE",
+			"text": "030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"tel": "03023125417",
+			"selection": "03023125417"
+		},
+		{
+			"home": "DE",
+			"text": "+49 (0)30 / 23125-417",
+			"paste": "+493023125417",
+			"shortcut": {
+				"call": "+493023125417"
+			},
+			"selection": "+493023125417"
+		},
+		{
+			"home": "DE",
+			"text": "202",
+			"paste": "202",
+			"shortcut": {
+				"call": "202"
+			},
+			"tel": "202",
+			"selection": "202"
+		},
+		{
+			"home": "DE",
+			"text": "(0221) 4710 123",
+			"paste": "02214710123",
+			"shortcut": {
+				"call": "02214710123"
+			},
+			"tel": "02214710123",
+			"selection": "02214710123"
+		},
+		{
+			"home": "US",
+			"text": "984 555 0142",
+			"paste": "9845550142",
+			"shortcut": {
+				"call": "9845550142"
+			},
+			"tel": "9845550142",
+			"selection": "9845550142"
+		},
+		{
+			"home": "DE",
+			"text": "984 555 0142",
+			"paste": "9845550142",
+			"shortcut": {
+				"call": "9845550142"
+			},
+			"tel": "9845550142",
+			"selection": "9845550142"
+		},
+		{
+			"home": "DE",
+			"text": "(089) 911 23456 78",
+			"paste": "0899112345678",
+			"shortcut": {
+				"call": "0899112345678"
+			},
+			"tel": "0899112345678",
+			"selection": "0899112345678"
+		},
+		{
+			"home": "DE",
+			"text": "089 - 110 2345678",
+			"paste": "0891102345678",
+			"shortcut": {
+				"call": "0891102345678"
+			},
+			"tel": "0891102345678",
+			"selection": "0891102345678"
+		},
+		{
+			"home": "DE",
+			"text": "100 2345678",
+			"paste": "1002345678",
+			"shortcut": {
+				"call": "1002345678"
+			},
+			"tel": "1002345678",
+			"selection": "1002345678"
+		},
+		{
+			"home": "DE",
+			"text": "110 2345678",
+			"paste": "1102345678",
+			"shortcut": {
+				"fill": "110 2345678"
+			},
+			"tel": "1102345678",
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "988 555 0142",
+			"paste": "9885550142",
+			"shortcut": {
+				"fill": "988 555 0142"
+			},
+			"tel": "9885550142",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "112",
+			"paste": "112",
+			"shortcut": {
+				"call": "112"
+			},
+			"tel": "112",
+			"selection": "112"
+		},
+		{
+			"home": "DE",
+			"text": " 1 1 2 ",
+			"paste": "112",
+			"shortcut": {
+				"call": "112"
+			},
+			"tel": "112",
+			"selection": "112"
+		},
+		{
+			"home": "DE",
+			"text": "1.1.2",
+			"paste": "112",
+			"shortcut": {
+				"call": "112"
+			},
+			"tel": "112",
+			"selection": "112"
+		},
+		{
+			"home": "DE",
+			"text": "+49 112",
+			"paste": "+49112",
+			"shortcut": {
+				"call": "+49112"
+			},
+			"tel": "+49112",
+			"selection": "+49112"
+		},
+		{
+			"home": "DE",
+			"text": "+49 (0) 112",
+			"paste": "+49112",
+			"shortcut": {
+				"call": "+49112"
+			},
+			"tel": "+49112",
+			"selection": "+49112"
+		},
+		{
+			"home": "DE",
+			"text": "*67 112",
+			"paste": "#31#112",
+			"shortcut": {
+				"call": "#31#112"
+			},
+			"tel": "#31#112",
+			"selection": "*67112"
+		},
+		{
+			"home": "DE",
+			"text": "#31#112",
+			"paste": "#31#112",
+			"shortcut": {
+				"call": "#31#112"
+			},
+			"tel": "#31#112",
+			"selection": "#31#112"
+		},
+		{
+			"home": "DE",
+			"text": "116 117",
+			"paste": "116117",
+			"shortcut": {
+				"call": "116117"
+			},
+			"tel": "116117",
+			"selection": "116117"
+		},
+		{
+			"home": "US",
+			"text": "911",
+			"paste": "911",
+			"shortcut": {
+				"call": "911"
+			},
+			"tel": "911",
+			"selection": "911"
+		},
+		{
+			"home": "DE",
+			"text": "0 112",
+			"paste": "0112",
+			"shortcut": {
+				"call": "0112"
+			},
+			"tel": "0112",
+			"selection": "0112"
+		},
+		{
+			"home": "US",
+			"text": "9 911",
+			"paste": "9911",
+			"shortcut": {
+				"call": "9911"
+			},
+			"tel": "9911",
+			"selection": "9911"
+		},
+		{
+			"home": "DE",
+			"text": "0112",
+			"paste": "0112",
+			"shortcut": {
+				"call": "0112"
+			},
+			"tel": "0112",
+			"selection": "0112"
+		},
+		{
+			"home": "DE",
+			"text": "1.12",
+			"paste": null,
+			"shortcut": {
+				"fill": "1.12"
+			},
+			"tel": null,
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "11.2",
+			"paste": null,
+			"shortcut": {
+				"fill": "11.2"
+			},
+			"tel": null,
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "1/12",
+			"paste": null,
+			"shortcut": {
+				"fill": "1/12"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Notruf 112, Büro 030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "112, Büro 030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Büro 030 23125 417, Notruf 112",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Pforte, bei Feuer 112, Büro 030 23125 417, Mo bis Fr",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "0 112, Büro 030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "9 911, office (212) 555-0142",
+			"paste": "2125550142",
+			"shortcut": {
+				"call": "2125550142"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "Emergency 911, office (212) 555-0142",
+			"paste": "2125550142",
+			"shortcut": {
+				"call": "2125550142"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "Call 911 or 212 555 0142",
+			"paste": "2125550142",
+			"shortcut": {
+				"call": "2125550142"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Tel 116117, Büro 030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Emergency: 112",
+			"paste": "112",
+			"shortcut": {
+				"fill": "112"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "dial 911 now",
+			"paste": "911",
+			"shortcut": {
+				"fill": "911"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Notruf +49 112",
+			"paste": null,
+			"shortcut": {
+				"fill": "Notruf +49 112"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Tel. 0 110",
+			"paste": "0110",
+			"shortcut": {
+				"fill": "0110"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "dial 0 110 now",
+			"paste": null,
+			"shortcut": {
+				"fill": "dial 0 110 now"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "Tel. 9 911",
+			"paste": "9911",
+			"shortcut": {
+				"fill": "9911"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Tel. 0 116117",
+			"paste": "0116117",
+			"shortcut": {
+				"fill": "0116117"
+			},
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "911 (212) 555-0142",
+			"paste": "2125550142",
+			"shortcut": {
+				"call": "2125550142"
+			},
+			"tel": "9112125550142",
+			"selection": null
+		},
+		{
+			"home": "US",
+			"text": "911 212 555 0142",
+			"paste": "2125550142",
+			"shortcut": {
+				"call": "2125550142"
+			},
+			"tel": "9112125550142",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "911 (212) 555-0142",
+			"paste": "9112125550142",
+			"shortcut": {
+				"fill": "911 (212) 555-0142"
+			},
+			"tel": "9112125550142",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "112 030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"tel": "11203023125417",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "110 +49 30 23125 417",
+			"paste": "+493023125417",
+			"shortcut": {
+				"call": "+493023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "112 23125417",
+			"paste": "11223125417",
+			"shortcut": {
+				"fill": "112 23125417"
+			},
+			"tel": "11223125417",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125 417 112",
+			"paste": "03023125417112",
+			"shortcut": {
+				"fill": "030 23125 417 112"
+			},
+			"tel": "03023125417112",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Büro 030 23125 417 112",
+			"paste": "03023125417112",
+			"shortcut": {
+				"fill": "Büro 030 23125 417 112"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125 112",
+			"paste": "03023125112",
+			"shortcut": {
+				"call": "03023125112"
+			},
+			"tel": "03023125112",
+			"selection": "03023125112"
+		},
+		{
+			"home": "DE",
+			"text": "112 110",
+			"paste": "112110",
+			"shortcut": {
+				"fill": "112 110"
+			},
+			"tel": "112110",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "202 203",
+			"paste": "202203",
+			"shortcut": {
+				"fill": "202 203"
+			},
+			"tel": "202203",
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125 417 030 23125 418",
+			"paste": null,
+			"shortcut": {
+				"fill": "030 23125 417 030 23125 418"
+			},
+			"tel": null,
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125 417 / 112",
+			"paste": null,
+			"shortcut": {
+				"fill": "030 23125 417 / 112"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Zimmer 12\n030 23125 417",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Zimmer 12\n23125417",
+			"paste": "1223125417",
+			"shortcut": {
+				"fill": "Zimmer 12 23125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "202\n203",
+			"paste": "202203",
+			"shortcut": {
+				"fill": "202 203"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125\n417",
+			"paste": "03023125417",
+			"shortcut": {
+				"fill": "030 23125 417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Call Greta on 030 23125 417 tomorrow",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Call Lena on 202",
+			"paste": null,
+			"shortcut": {
+				"fill": "Call Lena on 202"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "Meeting in 2026",
+			"paste": null,
+			"shortcut": {
+				"fill": "Meeting in 2026"
+			},
+			"selection": null
+		},
+		{
+			"home": "DE",
+			"text": "030 23125 417 ext. 9",
+			"paste": "03023125417",
+			"shortcut": {
+				"call": "03023125417"
+			},
+			"selection": null
+		}
+	],
+	"several": [
+		[
+			"030 23125 417\n030 23125 419",
+			[
+				["03023125417", false],
+				["03023125419", false]
+			]
+		],
+		[
+			"Tel 116117, Tel 030 23125 417, Fax 030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", true]
+			]
+		],
+		[
+			"+49 30 23125 417 / +49 30 23125 999",
+			[
+				["+493023125417", false],
+				["+493023125999", false]
+			]
+		],
+		[
+			"Fax 030 23125 418, Tel 030 23125 417",
+			[
+				["03023125418", true],
+				["03023125417", false]
+			]
+		],
+		[
+			"030 23125 417 or 030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"030 23125 417 / 030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"030 23125 417 - 030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"030 23125 417  030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"030 23125 417\n030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"030 23125 417,030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"Greta Lind\nTel. +49 (0)30 / 23125-417\nFax-Nr.: +49 (0)30 / 23125-418\nMobil 0171 / 3920042",
+			[
+				["+493023125417", false],
+				["+493023125418", true],
+				["01713920042", false]
+			]
+		],
+		[
+			"Telefon\n030 23125 417\nTelefax\n030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", true]
+			]
+		],
+		[
+			"T 030 23125 417 F 030 23125 418",
+			[
+				["03023125417", false],
+				["03023125418", true]
+			]
+		],
+		[
+			"030 23125 418 (Fax), 030 23125 417",
+			[
+				["03023125418", true],
+				["03023125417", false]
+			]
+		],
+		[
+			"030 23125 418 Fax\n030 23125 417",
+			[
+				["03023125418", true],
+				["03023125417", false]
+			]
+		],
+		[
+			"Tel/Fax: 030 23125 417, Mobil: 0171 3920042",
+			[
+				["03023125417", false],
+				["01713920042", false]
+			]
+		],
+		[
+			"Факс: +49 30 23125 417, тел. +49 30 23125 418",
+			[
+				["+493023125417", true],
+				["+493023125418", false]
+			]
+		],
+		[
+			"Télécopie : 01 99 00 17 18 / Tél : 01 99 00 17 19",
+			[
+				["0199001718", true],
+				["0199001719", false]
+			]
+		],
+		[
+			"電話 030-23125-417 ファックス 030-23125-418",
+			[
+				["03023125417", false],
+				["03023125418", true]
+			]
+		],
+		[
+			"Phone (555) 123-4567, Fax (555) 123-4568",
+			[
+				["5551234567", false],
+				["5551234568", true]
+			]
+		],
+		[
+			"(555) 123-4567 / (555) 123-4568",
+			[
+				["5551234567", false],
+				["5551234568", false]
+			]
+		],
+		[
+			"Tel 23125417, Fax 23125418",
+			[
+				["23125417", false],
+				["23125418", true]
+			]
+		],
+		[
+			"#31#030 23125 417 or 030 23125 418",
+			[
+				["#31#03023125417", false],
+				["03023125418", false]
+			]
+		],
+		[
+			"+49 30 23125 417 (030 23125 417), Fax 030 23125 418",
+			[
+				["+493023125417", false],
+				["03023125418", true]
+			]
+		]
+	],
+	"notSeveral": [
+		["+49 30 23125 417, 030 23125 417", "+493023125417"],
+		["0049 (0)30 / 23125 417", "+493023125417"],
+		["0049 (0)221 / 4710123", "+492214710123"],
+		["030 23125 417 / 112, 030 23125 418", "03023125418"],
+		["Emergency 112, office 030 23125 417", "03023125417"],
+		["030 23125 417,,0123456#", "03023125417"],
+		["Order 1234567890, call 030 23125 417", "03023125417"],
+		["Tel. 030 23125417\n04109 Leipzig", "03023125417"],
+		["Fax 030 23125 418", "03023125418"],
+		["Call 030 23125 417 on 17.04.2026 at 14:30, code 482913", "03023125417"]
+	],
 	"paste": [
+		["112, Büro 030 23125 417", "03023125417"],
 		["+49 (0)30 23125-417", "+493023125417"],
 		["0049 (0)30 / 23125 417", "+493023125417"],
 		["+39 (0)6 1234 5678", "+390612345678"],
@@ -21,7 +808,6 @@
 		["sips:+493023125417@pbx.fernhill.example", "+493023125417"],
 		["Your code is 482 913", "482913"],
 		["4829-1374", "48291374"],
-		["030 23125 417 or 030 23125 418", "03023125417"],
 		["112", "112"],
 		["000", "000"],
 		["+49 112", "+49112"],

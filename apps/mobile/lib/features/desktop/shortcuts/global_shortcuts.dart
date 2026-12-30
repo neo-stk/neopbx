@@ -199,17 +199,23 @@ Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) asy
       ref.read(stripProvider.notifier).dial();
     case ShortcutAction.callSelection:
       var text = await shortcuts.selection() ?? '';
-      // Two numbers were selected: neither they nor an older copy is dialled
-      if (extractPastedPhoneNumber(text) == null && !holdsSeparateHelpNumber(text)) {
+      // Without a number in it an older copy may be meant, but not for one that cannot be read, such as two
+      // numbers with only a blank between them
+      final country = ref.read(systemCountryProvider).value;
+      if (pastedNumbers(text, country: country).isEmpty &&
+          text.replaceAll(RegExp(r'\D'), '').length < 7 &&
+          !holdsSeparateHelpNumber(text)) {
         text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
       }
-      final number = extractPastedPhoneNumber(text);
-      if (number != null) {
+      final selected = selectedNumber(text, country: country);
+      if (selected.call case final number?) {
         await ref.read(callStarterProvider).call(number);
       } else {
-        // Nothing to call: the field, ready for the number.
+        // Several numbers show to pick from; a text without a clear one waits in the field
         await window.show();
-        ref.read(stripProvider.notifier).dial();
+        final strip = ref.read(stripProvider.notifier)..dial();
+        final field = selected.choose.isNotEmpty ? text : selected.fill;
+        if (field.contains(RegExp(r'\d'))) strip.type(onOneLine(field, country: country));
       }
     case ShortcutAction.answer:
       if (call?.phase == CallPhase.incoming) source.actions.answer();

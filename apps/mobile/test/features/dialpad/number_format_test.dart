@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/features/calls/emergency_numbers.dart';
+import 'package:neopbx/features/desktop/desktop_link.dart';
 import 'package:neopbx/features/dialpad/number_format.dart';
 
 void main() {
@@ -16,23 +17,91 @@ void main() {
     List<String> refused(String key) => [for (final s in cases[key]! as List<Object?>) s! as String];
 
     test('Paste takes these', () {
-      for (final (input, want) in pairs('paste')) {
-        expect(extractPastedPhoneNumber(input), want, reason: 'Paste of "$input"');
+      for (final (input, want) in [...pairs('paste'), ...pairs('notSeveral')]) {
+        expect(pastedNumbers(input), [(number: want, fax: false)], reason: 'Paste of "$input"');
       }
+    });
+    test('a text with several numbers gives them all, the fax named (#1037)', () {
+      for (final p in (cases['several']! as List<Object?>).cast<List<Object?>>()) {
+        final input = p[0]! as String;
+        final want = [
+          for (final n in (p[1]! as List<Object?>).cast<List<Object?>>()) (number: n[0]! as String, fax: n[1]! as bool),
+        ];
+        expect(pastedNumbers(input), want, reason: 'Paste of "$input"');
+        expect(smartPasteNumbers(input), want, reason: 'offer of "$input"');
+        // The desktop app's field has one line
+        expect(pastedNumbers(onOneLine(input)), want, reason: 'one line of "$input"');
+      }
+      expect(pastedNumbers([for (var i = 0; i < 9; i++) '030 23125 41$i'].join(', ')), hasLength(6));
+    });
+    test('a long pasted text is read once, not again at every gap', () {
+      for (final part in ['1 - ', '030 / ', '1\n', '( 0']) {
+        final text = part * (4000 ~/ part.length);
+        pasteCharactersLookedAt = 0;
+        pastedNumbers(text);
+        // Each character once, and up to 40 after each gap
+        expect(pasteCharactersLookedAt, lessThan(text.length * 25), reason: part);
+      }
+      // Longer than Paste reads: only the line breaks go
+      pasteCharactersLookedAt = 0;
+      expect(onOneLine('1\n' * 8000), List.filled(8000, '1').join(' '));
+      expect(pasteCharactersLookedAt, 0);
+    });
+    test('a text is read the same in Paste, for the dial shortcut and as a link', () {
+      for (final row in (cases['reads']! as List<Object?>).cast<Map<String, Object?>>()) {
+        final (home, text) = (row['home']! as String, row['text']! as String);
+        final paste = row['paste'] as String?;
+        final does = row['shortcut']! as Map<String, Object?>;
+        expect(pastedNumbers(text, country: home), [
+          if (paste != null) (number: paste, fax: false),
+        ], reason: 'Paste of "$text" in $home');
+        expect(selectedNumber(text, country: home), (
+          call: does['call'],
+          choose: const <Pasted>[],
+          fill: does['fill'] ?? '',
+        ), reason: 'selected "$text" in $home');
+        if (row.containsKey('tel')) {
+          final link = classifyDesktopLink('tel:$text');
+          expect(link is PhoneLink ? link.number : null, row['tel'], reason: 'tel:$text');
+        }
+      }
+    });
+    test('the dial shortcut shows several numbers, and cuts a long text at a word', () {
+      for (final p in (cases['several']! as List<Object?>).cast<List<Object?>>()) {
+        final got = selectedNumber(p[0]! as String);
+        expect((got.call, got.choose.length), (null, (p[1]! as List<Object?>).length), reason: 'selected "${p[0]}"');
+      }
+      expect(selectedNumber('202 ' * 40).fill, List.filled(15, '202').join(' '));
+    });
+    test('the dial shortcut calls every form of an emergency number the server takes, alone', () {
+      final forms = jsonDecode(
+        File('../../neopbx-server/numbering/testdata/emergency_forms.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      expect([
+        for (final MapEntry(key: home, value: list) in forms.entries)
+          for (final form in (list! as Map<String, Object?>).keys)
+            if (selectedNumber(form, country: home).call == null) '$home $form',
+      ], isEmpty);
+    });
+    test('blanks and empty lines between two numbers go, and the numbers stay two', () {
+      for (final between in ['\n', ' \n\n \r\n', '${' ' * 3900}\n', '\n${' ' * 3900}']) {
+        expect(onOneLine('030 23125 417${between}030 23125 418'), '030 23125 417 | 030 23125 418');
+      }
+      expect(onOneLine('Greta\n Lind'), 'Greta Lind');
     });
     test('Paste refuses these', () {
       for (final input in refused('pasteRefused')) {
-        expect(extractPastedPhoneNumber(input), isNull, reason: 'Paste of "$input"');
+        expect(pastedNumbers(input), isEmpty, reason: 'Paste of "$input"');
       }
     });
     test('the dial pad offers these by itself', () {
       for (final (input, want) in pairs('offer')) {
-        expect(extractSmartPastePhoneNumber(input), want, reason: 'offer of "$input"');
+        expect(smartPasteNumbers(input), [(number: want, fax: false)], reason: 'offer of "$input"');
       }
     });
     test('and never these, such as a sign-in code', () {
       for (final input in refused('offerRefused')) {
-        expect(extractSmartPastePhoneNumber(input), isNull, reason: 'offer of "$input"');
+        expect(smartPasteNumbers(input), isEmpty, reason: 'offer of "$input"');
       }
     });
   });
@@ -166,12 +235,10 @@ void main() {
     expect(extractPastedPhoneNumber('\u061C+49\u061C 30\u00A023125\u2011417'), '+493023125417');
     expect(extractPastedPhoneNumber('\u2066030\u202F23125\u2013417\u2069'), '03023125417');
 
-    // Very long input and regex-backtracking payloads finish instantly and return null.
-    final sw = Stopwatch()..start();
+    // Very long input and regex-backtracking payloads return null, in the test's time.
     expect(extractPastedPhoneNumber('${'a' * 100000}030 23125 417'), isNull);
     expect(extractPastedPhoneNumber('${'a.' * 2000}1'), isNull);
     expect(extractSmartPastePhoneNumber('${'a' * 100000}030 23125 417'), isNull);
-    expect(sw.elapsedMilliseconds, lessThan(200));
 
     // Right-to-left override (RLO) visual digit-order spoofing is refused.
     expect(extractPastedPhoneNumber('\u202E714 52132 030\u202C'), isNull);

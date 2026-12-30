@@ -14,6 +14,7 @@ import type { PhonebookEntry } from '#lib/api/phonebook.ts';
 import type { PresenceEntry } from '#lib/api/presence.ts';
 import { firstNumber } from '#lib/webcaller/contacts.ts';
 import { matchDigits } from '#lib/webcaller/dial.ts';
+import type { Pasted } from './smartpaste.ts';
 import { colleagueParty, entryParty, numberParty, sameOutside, type Party } from './party.ts';
 
 export interface RecentParty {
@@ -34,6 +35,8 @@ export interface Hit {
 	party: Party | null;
 	/** A lookup provider's contact */
 	contact?: LookupContact;
+	/** One of several numbers in a pasted text, and whether it is a fax */
+	pasted?: Pasted;
 	score: number;
 }
 
@@ -117,6 +120,19 @@ function recentHit(r: RecentParty, score: number): Hit {
 		party: { ...party, extensionId: r.extensionId ?? '' },
 		score
 	};
+}
+
+/** The numbers of a pasted text to pick from */
+export function pastedHits(numbers: readonly Pasted[]): Hit[] {
+	return numbers.map((p) => ({
+		key: 'c' + p.number,
+		name: '',
+		number: p.number,
+		colleague: null,
+		party: null,
+		pasted: p,
+		score: 0
+	}));
 }
 
 /** The hits of what was typed, best first, at most `limit`; the providers' contacts come last */
