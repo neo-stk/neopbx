@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Kezdés",
-      "test_sound": "Teszthang lejátszása",
       "text": "Mondj valamit. A sáv megmozdul, ha a mikrofon hall téged.",
       "title": "Hang tesztelése"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "Bejövő hívás",
       "ringing_out": "Kicseng"
     },
+    "device_gone": "{device} már nincs csatlakoztatva. A hívás a rendszer alapértelmezett eszközén folytatódik.",
     "end": {
       "answered_elsewhere": "Egy másik eszközön fogadták.",
       "busy": "A vonal foglalt volt.",
@@ -14266,13 +14266,13 @@
       "installed": "A telefon telepített alkalmazásként fut.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Ez a böngésző a rendszer hangszóróján játssza le a hívásokat. Másikat a rendszer hangbeállításaiban választhatsz.",
       "notifications": "Értesítések",
       "notifications_unsupported": "Ez a böngésző nem tud értesítéseket megjeleníteni.",
       "notify_hidden_tab": "Értesítés megjelenítése bejövő hívásról, amíg ez a lap a háttérben van",
       "permission_denied_hint": "Engedélyezd az értesítéseket ennél a webhelynél a böngésző webhelybeállításaiban.",
       "play_tone": "Csengőhang lejátszása",
       "ring_tone": "Csengőhang",
+      "ring_volume": "Csengés hangereje",
       "ringer": "Csengő eszköz",
       "save_failed": "A beállítást nem sikerült menteni.",
       "saved": "Mentve.",

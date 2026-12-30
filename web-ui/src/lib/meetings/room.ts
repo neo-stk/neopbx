@@ -38,6 +38,8 @@ export interface RoomPort {
 	connect(url: string, token: string): Promise<void>;
 	disconnect(): Promise<void>;
 	setSource(source: Source, on: boolean, deviceId?: string): Promise<void>;
+	/** Another microphone or speaker, '' for the system's default; one that does not open throws */
+	setDevice(use: 'microphone' | 'speaker', deviceId: string): Promise<void>;
 	peers(): Peer[];
 	/** Called after any change of who is there and what they send */
 	onChange(fn: () => void): () => void;

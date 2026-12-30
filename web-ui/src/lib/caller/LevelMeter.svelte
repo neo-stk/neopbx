@@ -1,17 +1,17 @@
 <!--
-  The input level of the chosen microphone as a thin bar, for the audio
-  test: Test the microphone opens it, Stop closes it again so the
-  browser's recording mark goes away. Another microphone chosen meanwhile
-  takes over the running test. The meter is a role meter with its
-  value, 0 to 100.
+  The test of the chosen microphone, for its row in the settings: a button
+  that opens it and closes it again, so the browser's recording mark goes
+  away, and its level as a thin bar on the line under the row. Another
+  microphone chosen meanwhile takes over the running test. The meter is a
+  role meter with its value, 0 to 100. `auto` starts it at once.
 -->
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { untrack } from 'svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { levelOf } from '#lib/webcaller/audio.ts';
-	import Btn from './Btn.svelte';
+	import IconBtn from './IconBtn.svelte';
 
-	let { deviceId, children }: { deviceId: string; children?: Snippet } = $props();
+	let { deviceId, auto = false }: { deviceId: string; auto?: boolean } = $props();
 
 	let running = $state(false);
 	let level = $state(0);
@@ -78,14 +78,22 @@
 		});
 	});
 
+	$effect(() => {
+		if (untrack(() => auto)) untrack(() => void start());
+	});
+
 	$effect(() => () => {
 		gone = true;
 		stop?.();
 	});
 </script>
 
-<div class="np-setting">
-	<span>{t('caller.settings.input_level')}</span>
+<IconBtn
+	label={t(running ? 'webcaller.settings.stop_test' : 'webcaller.settings.test_mic')}
+	glyph={running ? 'pause' : 'mic'}
+	onclick={() => (stop ? stop() : void start())}
+/>
+{#if running}
 	<span
 		class="meter"
 		role="meter"
@@ -94,50 +102,30 @@
 		aria-valuemax="100"
 		aria-valuenow={level}><i style:width={`${level}%`}></i></span
 	>
-</div>
-<div class="actions">
-	{#if running}
-		<Btn variant="plain" glyph="pause" onclick={() => stop?.()}>{t('webcaller.settings.stop_test')}</Btn>
-	{:else}
-		<Btn variant="plain" glyph="mic" onclick={() => void start()}>{t('webcaller.settings.test_mic')}</Btn>
-	{/if}
-	{@render children?.()}
-</div>
+{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>
-	.np-setting {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--np-space-3);
-		min-height: 60px;
-		border-bottom: 1px solid var(--np-line);
-		font-size: 15px;
-	}
+	/* On the line under the row it stands in */
 	.meter {
-		display: block;
+		position: absolute;
+		inset: auto 0 -2px;
 		overflow: hidden;
-		width: 220px;
-		max-width: 45%;
-		height: 6px;
-		border-radius: 3px;
-		background: var(--np-face-hover);
+		height: 3px;
+		border-radius: 2px;
 	}
 	.meter i {
 		display: block;
 		height: 100%;
+		border-radius: inherit;
 		background: var(--np-ink);
 		transition: width 80ms linear;
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		padding-top: 26px;
-	}
 	.error {
-		margin: var(--np-space-2) 0 0;
+		position: absolute;
+		inset: auto 0 -26px;
+		margin: 0;
 		color: var(--np-red-ink);
+		font-size: var(--np-size-1);
 	}
 </style>

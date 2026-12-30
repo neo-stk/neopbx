@@ -135,6 +135,7 @@ class CallerUi {
 	private pressTimer: ReturnType<typeof setTimeout> | null = null;
 	private seen = new Map<string, string>();
 	/** The softphone's last notice this screen saw, null before the first snapshot. */
+	private deviceGone = '';
 	private noticeSeq: number | null = null;
 	/** The softphone shows an emergency notice, and what was said meanwhile. */
 	private emergencyShown = false;
@@ -601,6 +602,9 @@ class CallerUi {
 		this.noteTakenPlace(s);
 		// A notice of the softphone (#2356) shows once; one from before
 		// this screen followed stays unsaid
+		if (s.device_gone && s.device_gone !== this.deviceGone)
+			this.say(t('softphone.device_gone', { device: s.device_gone }));
+		this.deviceGone = s.device_gone;
 		const seq = s.notice?.seq ?? 0;
 		if (this.noticeSeq !== null && seq > this.noticeSeq && s.notice) this.say(t(NOTICE_KEY[s.notice.code]));
 		this.noticeSeq = seq;

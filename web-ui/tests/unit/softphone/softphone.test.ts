@@ -1219,8 +1219,10 @@ describe('calls', () => {
 			throw new Error('InvalidModificationError');
 		};
 		await expect(phone.selectMicrophone('mic-2')).rejects.toThrow();
-		// The call that took it sends the new microphone; the other keeps its own
-		expect(a!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		// The pick is taken back, on the call that took it too
+		await settle();
+		expect(a!.tracks).toEqual([1, 2].map((n) => r.media.opened[n]!.stream.tracks[0]!.clones[0]));
+		expect(phone.snapshot().microphone_id).toBe('');
 		expect(b!.tracks).toEqual([]);
 		for (const s of r.ua().sessions) s.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
 		await settle();
@@ -1323,6 +1325,8 @@ describe('calls', () => {
 
 	test('an unplugged chosen microphone falls back to the default on the next call and Ask again', async () => {
 		await registered();
+		r.media.plug({ microphones: [{ id: 'mic-usb', label: 'USB' }] });
+		await settle();
 		await phone.selectMicrophone('mic-usb');
 		expect(phone.snapshot().microphone_id).toBe('mic-usb');
 

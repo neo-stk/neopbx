@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "시작",
-      "test_sound": "테스트 소리 재생",
       "text": "아무 말이나 해 보세요. 마이크가 들으면 막대가 움직입니다.",
       "title": "오디오 테스트"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "수신 전화",
       "ringing_out": "신호 가는 중"
     },
+    "device_gone": "{device} 연결이 끊겼습니다. 통화는 시스템 기본 장치로 계속됩니다.",
     "end": {
       "answered_elsewhere": "다른 기기에서 받았습니다.",
       "busy": "통화 중이었습니다.",
@@ -14266,13 +14266,13 @@
       "installed": "전화가 설치된 앱으로 실행 중입니다.",
       "microphone": "마이크",
       "microphone_n": "마이크 {n}",
-      "no_speaker_choice": "이 브라우저는 시스템 스피커로 통화를 재생합니다. 다른 스피커는 시스템 사운드 설정에서 고르세요.",
       "notifications": "알림",
       "notifications_unsupported": "이 브라우저는 알림을 표시할 수 없습니다.",
       "notify_hidden_tab": "이 탭이 백그라운드에 있을 때 수신 전화 알림 표시",
       "permission_denied_hint": "브라우저의 사이트 설정에서 이 사이트의 알림을 허용하세요.",
       "play_tone": "벨소리 재생",
       "ring_tone": "벨소리",
+      "ring_volume": "벨소리 크기",
       "ringer": "벨소리 장치",
       "save_failed": "설정을 저장할 수 없습니다.",
       "saved": "저장했습니다.",

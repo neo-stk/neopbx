@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "开始",
-      "test_sound": "播放测试音",
       "text": "说点什么。麦克风听到你时，条形会移动。",
       "title": "测试你的音频"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "来电",
       "ringing_out": "正在振铃"
     },
+    "device_gone": "{device} 已断开。通话在系统默认设备上继续。",
     "end": {
       "answered_elsewhere": "已在其他设备上接听。",
       "busy": "线路忙。",
@@ -14266,13 +14266,13 @@
       "installed": "电话正作为已安装的应用运行。",
       "microphone": "麦克风",
       "microphone_n": "麦克风 {n}",
-      "no_speaker_choice": "此浏览器通过系统扬声器播放通话。请在系统声音设置中选择其他扬声器。",
       "notifications": "通知",
       "notifications_unsupported": "此浏览器无法显示通知。",
       "notify_hidden_tab": "此标签页在后台时显示来电通知",
       "permission_denied_hint": "请在浏览器的网站设置中允许此网站的通知。",
       "play_tone": "播放铃声",
       "ring_tone": "铃声",
+      "ring_volume": "响铃音量",
       "ringer": "响铃设备",
       "save_failed": "无法保存设置。",
       "saved": "已保存。",

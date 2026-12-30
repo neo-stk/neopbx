@@ -16,6 +16,7 @@
 	import { signOut } from '#lib/shell/sign-out.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
+	import AudioDevices from './AudioDevices.svelte';
 	import Btn from './Btn.svelte';
 	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
@@ -109,15 +110,6 @@
 						: ''
 	);
 
-	function deviceName(
-		list: { id: string; label: string }[],
-		i: number,
-		d: { label: string },
-		unnamed: string
-	) {
-		return d.label || t(unnamed, { n: formatNumber(i + 1) });
-	}
-
 	async function chooseStatus(s: (typeof STATUSES)[number]) {
 		const ext = caller.profile?.extension;
 		if (!ext) return;
@@ -138,6 +130,22 @@
 		void goto(link(href));
 	}
 	const systems = $derived(desktopSystems.list.length > 1 || desktopSystems.canManage);
+
+	/** Where a running call's keys begin and end, and where Hang up does: the list of devices leaves them free */
+	function hangupAndKeys(): { top: number; right: number; bottom: number } | null {
+		const call = ui.sheet?.anchor?.closest('.np-call');
+		// What is seen of the keys: their cells are wider
+		const keys = [...(call?.querySelectorAll('.controls .face, .controls .label') ?? [])].map((k) =>
+			k.getBoundingClientRect()
+		);
+		const hangup = call?.querySelector('.np-hangup')?.getBoundingClientRect();
+		if (!keys.length || !hangup) return null;
+		return {
+			top: Math.min(...keys.map((k) => k.top)),
+			right: Math.max(hangup.right, ...keys.map((k) => k.right)),
+			bottom: hangup.top
+		};
+	}
 </script>
 
 {#snippet done()}
@@ -148,7 +156,9 @@
 	open={kind !== null}
 	{title}
 	kind={kind ?? undefined}
-	mode={viewport.sheetMode}
+	mode={kind === 'audio' ? 'popover' : viewport.sheetMode}
+	clear={kind === 'audio' ? hangupAndKeys : undefined}
+	after={() => ui.sheet?.anchor?.closest('.np-call')?.querySelector<HTMLElement>('.np-hangup')}
 	anchor={ui.sheet?.anchor ?? null}
 	onclose={() => ui.closeSheet()}
 	foot={kind === 'transfer' || kind === 'add'
@@ -157,7 +167,9 @@
 			? moveFoot
 			: kind === 'reply'
 				? replyFoot
-				: done}
+				: kind === 'audio'
+					? undefined
+					: done}
 >
 	{#if kind === 'more'}
 		<!-- What the bar of a phone has no room for -->
@@ -266,43 +278,23 @@
 			/>
 		{/if}
 	{:else if kind === 'audio' && snap && phone}
-		{#if snap.can_choose_speaker}
-			<Rows label={t('webcaller.settings.speaker')} role="radiogroup">
-				<Option
-					title={t('webcaller.settings.default_device')}
-					checked={snap.speaker_id === ''}
-					onpick={() => void phone.phone.selectSpeaker('')}
-				/>
-				{#each snap.speakers as d, i (d.id)}
-					<Option
-						title={deviceName(snap.speakers, i, d, 'webcaller.settings.speaker_n')}
-						checked={snap.speaker_id === d.id}
-						onpick={() => void phone.phone.selectSpeaker(d.id)}
-					/>
-				{/each}
-			</Rows>
-		{/if}
-		<Rows label={t('webcaller.settings.microphone')} role="radiogroup">
-			<Option
-				title={t('webcaller.settings.default_device')}
-				checked={snap.microphone_id === ''}
-				onpick={() => void phone.phone.selectMicrophone('').catch((err) => ui.say(ui.errorText(err)))}
-			/>
-			{#each snap.microphones as d, i (d.id)}
-				<Option
-					title={deviceName(snap.microphones, i, d, 'webcaller.settings.microphone_n')}
-					checked={snap.microphone_id === d.id}
-					onpick={() => void phone.phone.selectMicrophone(d.id).catch((err) => ui.say(ui.errorText(err)))}
-				/>
-			{/each}
-		</Rows>
-		<LineRow
-			label={t('caller.call.noise')}
-			glyph="noise"
-			checked={snap.noise_suppression}
-			onclick={() =>
-				void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
+		<AudioDevices
+			microphones={snap.microphones}
+			speakers={snap.can_choose_speaker ? snap.speakers : null}
+			microphone={snap.microphone_id}
+			opening={snap.microphone_opening}
+			speaker={snap.speaker_id}
+			onmicrophone={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
+			onspeaker={(id) => void phone.phone.selectSpeaker(id)}
 		/>
+		<div class="noise">
+			<LineRow
+				label={t('caller.call.noise')}
+				checked={snap.noise_suppression}
+				onclick={() =>
+					void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
+			/>
+		</div>
 	{:else if kind === 'keypad'}
 		<output class="readout" aria-label={t('caller.dial.tones_sent')}>{ui.dtmf}</output>
 		<Keypad label={t('caller.dial.keys')} small pressed={ui.pressed} onkey={(k) => ui.tone(k)} />
@@ -419,6 +411,13 @@
 {/snippet}
 
 <style>
+	/* As the rows of devices above it */
+	.noise :global(.np-line-row) {
+		min-height: var(--np-touch);
+		padding-inline: var(--np-space-1);
+		font-size: var(--np-size-3);
+		font-weight: 500;
+	}
 	.readout {
 		min-height: var(--np-line-4);
 		font: 500 var(--np-size-4) / var(--np-line-4) var(--np-font-display);

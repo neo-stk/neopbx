@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Beginnen",
-      "test_sound": "Testgeluid afspelen",
       "text": "Zeg iets. De balk beweegt als de microfoon je hoort.",
       "title": "Test je geluid"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "Inkomend gesprek",
       "ringing_out": "Gaat over"
     },
+    "device_gone": "{device} is niet meer verbonden. Het gesprek gaat verder op het standaardapparaat van het systeem.",
     "end": {
       "answered_elsewhere": "Op een ander apparaat aangenomen.",
       "busy": "De lijn was bezet.",
@@ -14266,13 +14266,13 @@
       "installed": "De telefoon draait als geïnstalleerde app.",
       "microphone": "Microfoon",
       "microphone_n": "Microfoon {n}",
-      "no_speaker_choice": "Deze browser speelt gesprekken af op de luidspreker van het systeem. Kies een andere in de geluidsinstellingen van het systeem.",
       "notifications": "Meldingen",
       "notifications_unsupported": "Deze browser kan geen meldingen tonen.",
       "notify_hidden_tab": "Een melding tonen voor inkomende gesprekken terwijl dit tabblad op de achtergrond staat",
       "permission_denied_hint": "Sta meldingen voor deze site toe in de site-instellingen van de browser.",
       "play_tone": "Beltoon afspelen",
       "ring_tone": "Beltoon",
+      "ring_volume": "Belvolume",
       "ringer": "Belapparaat",
       "save_failed": "De instelling kon niet worden opgeslagen.",
       "saved": "Opgeslagen.",

@@ -10,6 +10,7 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { Public } from '../../../src/lib/api/meetings.ts';
 import LevelMeter from '../../../src/lib/caller/LevelMeter.svelte';
 import PreJoin from '../../../src/lib/meetings/PreJoin.svelte';
+import { MeetingChoice } from '../../../src/lib/meetings/audio.svelte.ts';
 import { liveKitRoom } from '../../../src/lib/meetings/livekit.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
@@ -75,7 +76,7 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
 const stopped = (tracks: Track[]) => tracks.map((x) => x.stop.mock.calls.length > 0);
 
 test('a preview asked for before the camera was switched off closes when it comes', async () => {
-	render(PreJoin, { info, busy: false, error: null, onjoin: vi.fn() });
+	render(PreJoin, { choice: new MeetingChoice(), info, busy: false, error: null, onjoin: vi.fn() });
 	await fireEvent.click(screen.getByRole('checkbox', { name: en.meet.join_with_mic }));
 	await fireEvent.click(screen.getByRole('checkbox', { name: en.meet.join_with_camera }));
 	const late = asked[0]!.allow();
@@ -86,7 +87,7 @@ test('a preview asked for before the camera was switched off closes when it come
 
 test('a preview that comes after Join or after leaving the page closes', async () => {
 	const onjoin = vi.fn();
-	const joined = render(PreJoin, { info, busy: false, error: null, onjoin });
+	const joined = render(PreJoin, { choice: new MeetingChoice(), info, busy: false, error: null, onjoin });
 	await fireEvent.click(screen.getByRole('button', { name: new RegExp(en.meet.join) }));
 	expect(onjoin).toHaveBeenCalledOnce();
 	const afterJoin = asked[0]!.allow();
@@ -94,7 +95,7 @@ test('a preview that comes after Join or after leaving the page closes', async (
 	expect(stopped(afterJoin)).toEqual([true, true]);
 	joined.unmount();
 
-	const gone = render(PreJoin, { info, busy: false, error: null, onjoin });
+	const gone = render(PreJoin, { choice: new MeetingChoice(), info, busy: false, error: null, onjoin });
 	gone.unmount();
 	const afterLeave = asked[1]!.allow();
 	await settle();

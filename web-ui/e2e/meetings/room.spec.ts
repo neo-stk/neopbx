@@ -237,6 +237,49 @@ test('two browsers: the guest waits in the lobby, then both see and hear each ot
 	await expectHears(kai, 'Anna Organiser', TONES.anna);
 });
 
+// Chromium's fake devices, as in e2e/calls/calls.spec.ts: all play the person's tone
+test('another microphone and speaker in the meeting, unplugged and plugged in again: the others hear the person on', async () => {
+	const menu = kai.getByRole('button', { name: 'Audio', exact: true });
+	const choose = async (group: string, name: string) => {
+		await menu.click();
+		await kai.getByRole('group', { name: group }).getByRole('menuitemradio', { name }).click();
+	};
+	const chosen = async (group: string) => {
+		await menu.click();
+		const name = await kai
+			.getByRole('group', { name: group })
+			.getByRole('menuitemradio', { checked: true })
+			.innerText();
+		await kai.keyboard.press('Escape');
+		return name;
+	};
+	expect(await chosen('Microphone')).toContain("The system's default");
+	await menu.click();
+	await expectNoAxeViolations(kai);
+	await kai.keyboard.press('Escape');
+	await choose('Microphone', 'Fake Audio Input 2');
+	await choose('Speaker', 'Fake Audio Output 2');
+	expect(await chosen('Microphone')).toContain('Fake Audio Input 2');
+	expect(await chosen('Speaker')).toContain('Fake Audio Output 2');
+	await expectHears(anna, 'Kai Guest', TONES.kai);
+	await expectHears(kai, 'Anna Organiser', TONES.anna);
+	const plugged = (on: boolean) =>
+		kai.evaluate((there) => {
+			const media = navigator.mediaDevices as MediaDevices & { all?: MediaDevices['enumerateDevices'] };
+			const all = (media.all ??= media.enumerateDevices.bind(media));
+			media.enumerateDevices = async () =>
+				(await all()).filter((d) => there || d.label !== 'Fake Audio Input 2');
+			media.dispatchEvent(new Event('devicechange'));
+		}, on);
+	await plugged(false);
+	await expect(kai.getByText('Fake Audio Input 2 is gone').first()).toBeVisible();
+	expect(await chosen('Microphone')).toContain("The system's default");
+	await expectHears(anna, 'Kai Guest', TONES.kai);
+	await plugged(true);
+	await expect.poll(() => chosen('Microphone')).toContain('Fake Audio Input 2');
+	await expectHears(anna, 'Kai Guest', TONES.kai);
+});
+
 test('the chat and a raised hand reach the others', async () => {
 	await kai.getByRole('button', { name: 'Chat' }).click();
 	await kai.getByLabel('Message').fill('Hello from the lobby side');

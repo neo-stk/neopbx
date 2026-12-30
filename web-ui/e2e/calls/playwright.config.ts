@@ -14,8 +14,8 @@ import { defineConfig } from '@playwright/test';
  *
  * The projects: chromium runs the specs on the network Asterisk is on;
  * autoplay runs autoplay.spec.ts there with Chromium's own autoplay
- * policy, which the other specs turn off; firefox runs beside.spec.ts in
- * Firefox; relay runs relay.spec.ts on a
+ * policy, which the other specs turn off; firefox runs beside.spec.ts and
+ * sound.spec.ts in Firefox; relay runs relay.spec.ts on a
  * network of its own, where only the TURN relay reaches Asterisk. The
  * harness runs chromium, autoplay and firefox first, then relay.
  *
@@ -62,11 +62,11 @@ export default defineConfig({
 			testMatch: /autoplay\.spec\.ts/,
 			use: { browserName: 'chromium', launchOptions: { args: ownPolicyArgs } }
 		},
-		// Two calls with sound at once, in the other browser too. Its microphone
+		// Two calls with sound at once, and the microphone, in the other browser too. Its microphone
 		// plays the same tone; it knows no permission of that name
 		{
 			name: 'firefox',
-			testMatch: /beside\.spec\.ts/,
+			testMatch: /(beside|sound)\.spec\.ts/,
 			use: {
 				browserName: 'firefox',
 				permissions: [],

@@ -602,9 +602,36 @@ What it does:
 - Noise suppression: the browser's, on by default. The switch under the microphones in the call's
   Audio sheet opens the microphone again with it off or on, also during calls, and the browser
   keeps the choice ([#671](https://github.com/neo-stk/neopbx/issues/671)).
-- Audio devices: the microphone can change during a call (the track is replaced, no re-INVITE);
-  the speaker and the ring tone's device change with `setSinkId` where the browser has it
-  (`can_choose_speaker`).
+- Audio devices (`devices.ts`): the microphone, the speaker and where it rings are chosen in
+  Settings, Sound, and under Audio during a call, also in the mini window and in a meeting. The
+  choice counts at once: the microphone's track is replaced without a re-INVITE, the speaker and the
+  ringing device change with `setSinkId` where the browser has it and lists speakers
+  (`can_choose_speaker`). The browser keeps each person's choice for their next calls and meetings;
+  a guest's in a meeting ends with the page.
+  - The first entry is the system's default. It follows when the system gets another one.
+  - A chosen device is found by its id, or by its name when the browser gave it another id. While it
+    is away the call goes on with the default and the page says so (`device_gone`). It comes back by
+    itself.
+  - A microphone that fails to open is replaced by the system's default and then by any other one. It
+    is tried again with the next call.
+  - Once the browser may use the microphone, a call goes out, or is answered, after 0.3 seconds with
+    silence and gets its microphone when it opens. The chosen one has 1.5 seconds before the next one
+    is asked too, 0.3 on an emergency call, which has one within its second. The first to open is taken,
+    and the chosen one when it comes later.
+  - Firefox says that it may use the microphone from the first answer on, and still asks for every
+    other one, so there its word does not count. It opens a microphone without a question while the
+    page records from it and for an hour after; the page counts on half an hour. Beside one that may
+    still open, an ordinary call asks for none that brings up a question.
+  - Firefox shows one question at a time and holds back every other microphone meanwhile. An emergency
+    call takes one that needs no question first, and asks for the chosen one beside it.
+  - Where a question can be open, an ordinary call waits 10 seconds for the answer and then goes out
+    with the note that no microphone is there. An emergency call goes out within its second and asks
+    for the next microphone every 3 seconds.
+  - A microphone picked during a call has 5 seconds. Until it is open every call, a new one too, has
+    the one before, and the list says which one is opening (`microphone_opening`). It takes the place
+    of one that may never open.
+  - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
+  - The ringing volume counts from the next ring on.
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - Only the current call is heard and hears the person, and beside it an emergency call, always. The
@@ -1048,6 +1075,9 @@ broken, such a call heals itself through the transport stall check and logs its 
 150 times each on one stack (300 answered calls): all heard the tones both ways and none stalled,
 so the cause of #266 is still unknown; the next occurrence leaves its candidate pairs, ICE and DTLS
 states in the test's output.
+
+`sound.spec.ts` changes, unplugs and plugs in the microphone and the speaker of a real call, and holds
+back Firefox's question about the microphone.
 
 `beside.spec.ts` proves with sound that another call beside an emergency call takes nothing from it, in
 Chromium and Firefox. The harness records what the emergency service's phone hears from the first ring of

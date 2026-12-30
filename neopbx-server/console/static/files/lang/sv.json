@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Börja",
-      "test_sound": "Spela ett testljud",
       "text": "Säg något. Stapeln rör sig när mikrofonen hör dig.",
       "title": "Testa ditt ljud"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "Inkommande samtal",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} är inte längre ansluten. Samtalet fortsätter på systemets standardenhet.",
     "end": {
       "answered_elsewhere": "Besvarat på en annan enhet.",
       "busy": "Linjen var upptagen.",
@@ -14266,13 +14266,13 @@
       "installed": "Telefonen körs som installerad app.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
-      "no_speaker_choice": "Den här webbläsaren spelar samtal i systemets högtalare. Välj en annan i systemets ljudinställningar.",
       "notifications": "Aviseringar",
       "notifications_unsupported": "Den här webbläsaren kan inte visa aviseringar.",
       "notify_hidden_tab": "Visa en avisering om inkommande samtal när den här fliken ligger i bakgrunden",
       "permission_denied_hint": "Tillåt aviseringar för den här webbplatsen i webbläsarens webbplatsinställningar.",
       "play_tone": "Spela upp ringsignalen",
       "ring_tone": "Ringsignal",
+      "ring_volume": "Ringvolym",
       "ringer": "Ringenhet",
       "save_failed": "Inställningen kunde inte sparas.",
       "saved": "Sparat.",

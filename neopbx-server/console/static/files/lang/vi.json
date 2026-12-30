@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Bắt đầu",
-      "test_sound": "Phát âm thử",
       "text": "Hãy nói gì đó. Thanh sẽ chuyển động khi micrô nghe thấy bạn.",
       "title": "Kiểm tra âm thanh"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "Cuộc gọi đến",
       "ringing_out": "Đang đổ chuông"
     },
+    "device_gone": "{device} không còn kết nối. Cuộc gọi tiếp tục trên thiết bị mặc định của hệ thống.",
     "end": {
       "answered_elsewhere": "Đã nghe trên thiết bị khác.",
       "busy": "Đường dây bận.",
@@ -14266,13 +14266,13 @@
       "installed": "Điện thoại đang chạy như một ứng dụng đã cài.",
       "microphone": "Micrô",
       "microphone_n": "Micrô {n}",
-      "no_speaker_choice": "Trình duyệt này phát cuộc gọi qua loa của hệ thống. Hãy chọn loa khác trong cài đặt âm thanh của hệ thống.",
       "notifications": "Thông báo",
       "notifications_unsupported": "Trình duyệt này không thể hiển thị thông báo.",
       "notify_hidden_tab": "Hiện thông báo cuộc gọi đến khi tab này ở chế độ nền",
       "permission_denied_hint": "Hãy cho phép thông báo của trang này trong cài đặt trang của trình duyệt.",
       "play_tone": "Phát nhạc chuông",
       "ring_tone": "Nhạc chuông",
+      "ring_volume": "Âm lượng chuông",
       "ringer": "Thiết bị đổ chuông",
       "save_failed": "Không thể lưu cài đặt.",
       "saved": "Đã lưu.",

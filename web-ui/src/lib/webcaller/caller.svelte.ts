@@ -52,6 +52,7 @@ import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.
 import { onSignOut } from '#lib/shell/sign-out.ts';
 import { poll } from '#lib/state/live.ts';
 import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
+import { devicesPref, readChoice, type ChosenDevices } from '#lib/softphone/devices.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
@@ -67,7 +68,9 @@ import { afterProfile } from './profile-gate.ts';
 export const CALLER_PREF = {
 	ringTone: 'neopbx_ring_tone',
 	/** 'off' once the person turned the browser's noise suppression off (#671) */
-	noise: 'neopbx_noise_suppression'
+	noise: 'neopbx_noise_suppression',
+	/** How loud it rings, 0 to 1 */
+	ringVolume: 'neopbx_ring_volume'
 } as const;
 
 /** Why nobody joined a call somebody was added to */
@@ -136,6 +139,24 @@ class Caller {
 	private pending = new Map<string, Promise<void>>();
 	private lastRegistered: string | null = null;
 
+	/** Whose choice of devices it is: the signed-in person */
+	private devicesOf = '';
+	private keptDevices: ChosenDevices | null = null;
+	private keptVolume: number | null = null;
+
+	/** Writes the devices and the volume down once the person changed them. */
+	private keepChoices(s: Snapshot): void {
+		const chosen = this.phone?.phone.chosenDevices ?? null;
+		if (chosen !== this.keptDevices) {
+			if (this.keptDevices && this.devicesOf) writePref(devicesPref(this.devicesOf), JSON.stringify(chosen));
+			this.keptDevices = chosen;
+		}
+		if (s.ring_volume !== this.keptVolume) {
+			if (this.keptVolume !== null) writePref(CALLER_PREF.ringVolume, String(s.ring_volume));
+			this.keptVolume = s.ring_volume;
+		}
+	}
+
 	/** Starts the softphone, the profile and the colleagues. */
 	start(deps?: SoftphoneDeps, hooks: IncomingHooks = {}): void {
 		if (this.phone) return;
@@ -169,7 +190,12 @@ class Caller {
 			})
 		);
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
-		// The person's choice of this browser; no microphone is open yet
+		// The person's choices of this browser; no microphone is open yet
+		this.devicesOf = session.raw?.user.id ?? '';
+		phone.phone.setChosenDevices(readChoice(this.devicesOf ? readPref(devicesPref(this.devicesOf)) : null));
+		const volume = Number.parseFloat(readPref(CALLER_PREF.ringVolume) ?? '');
+		if (volume >= 0) phone.phone.setRingVolume(volume);
+		this.stops.push(phone.phone.subscribe((s) => this.keepChoices(s)));
 		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
 		// A sign-out ends the calls before the server closes the socket (#1834)
 		this.stops.push(onSignOut(() => phone.phone.endCalls()));

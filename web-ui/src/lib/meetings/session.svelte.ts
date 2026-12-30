@@ -342,6 +342,11 @@ export class MeetingSession {
 		this.syncPeers();
 	}
 
+	/** Another microphone or speaker, '' for the system's default */
+	async setDevice(use: 'microphone' | 'speaker', deviceId: string): Promise<void> {
+		await this.room?.setDevice(use, deviceId);
+	}
+
 	toggle(source: Source): Promise<void> {
 		const on = source === 'microphone' ? this.mic : source === 'camera' ? this.camera : this.screen;
 		return this.setSource(source, !on);

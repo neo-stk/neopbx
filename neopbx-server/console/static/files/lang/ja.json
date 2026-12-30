@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "開始",
-      "test_sound": "テスト音を再生",
       "text": "何か話してください。マイクが音を拾うとバーが動きます。",
       "title": "オーディオをテスト"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "着信",
       "ringing_out": "呼び出し中"
     },
+    "device_gone": "{device} が接続されていません。通話はシステムの既定のデバイスで続いています。",
     "end": {
       "answered_elsewhere": "別のデバイスで応答されました。",
       "busy": "話し中でした。",
@@ -14266,13 +14266,13 @@
       "installed": "電話はインストールされたアプリとして動いています。",
       "microphone": "マイク",
       "microphone_n": "マイク {n}",
-      "no_speaker_choice": "このブラウザはシステムのスピーカーで通話を再生します。別のスピーカーはシステムのサウンド設定で選んでください。",
       "notifications": "通知",
       "notifications_unsupported": "このブラウザは通知を表示できません。",
       "notify_hidden_tab": "このタブがバックグラウンドのときに着信の通知を表示する",
       "permission_denied_hint": "ブラウザのサイト設定でこのサイトの通知を許可してください。",
       "play_tone": "着信音を再生",
       "ring_tone": "着信音",
+      "ring_volume": "着信音の音量",
       "ringer": "着信音の出力先",
       "save_failed": "設定を保存できませんでした。",
       "saved": "保存しました。",

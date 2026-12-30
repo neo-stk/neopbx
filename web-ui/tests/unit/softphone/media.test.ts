@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { audioDevices, browserMedia } from '#lib/softphone/media.ts';
 
 const d = (kind: MediaDeviceKind, deviceId: string, label = '') => ({ kind, deviceId, label });
@@ -34,6 +34,21 @@ describe('audioDevices', () => {
 		];
 		expect(audioDevices(all, 'audioinput')).toEqual([{ id: 'mic', label: 'Microphone' }]);
 		expect(audioDevices(all, 'audiooutput')).toEqual([{ id: 'out', label: 'Speakers' }]);
+	});
+});
+
+describe('whether every microphone opens without a question', () => {
+	it.each([
+		[
+			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+			'granted'
+		],
+		// It says so from the first answer on and asks for the next microphone
+		['Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0', 'some']
+	])('%s: %s', async (userAgent, says) => {
+		vi.stubGlobal('navigator', { userAgent, permissions: { query: async () => ({ state: 'granted' }) } });
+		expect(await browserMedia().permission()).toBe(says);
+		vi.unstubAllGlobals();
 	});
 });
 

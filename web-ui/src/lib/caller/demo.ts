@@ -228,12 +228,12 @@ class DemoMedia implements Media {
 	async devices() {
 		return {
 			microphones: [
-				{ id: 'demo-mic-1', label: 'Headset microphone' },
+				{ id: 'demo-mic-1', label: 'Jabra Evolve2 65' },
 				{ id: 'demo-mic-2', label: 'Built-in microphone' }
 			],
 			speakers: [
-				{ id: 'demo-spk-1', label: 'Headset' },
-				{ id: 'demo-spk-2', label: 'Laptop speakers' }
+				{ id: 'demo-spk-1', label: 'Jabra Evolve2 65' },
+				{ id: 'demo-spk-2', label: 'Built-in speakers' }
 			]
 		};
 	}

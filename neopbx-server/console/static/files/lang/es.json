@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Empezar",
-      "test_sound": "Reproducir un sonido de prueba",
       "text": "Di algo. La barra se mueve cuando el micrófono te oye.",
       "title": "Prueba tu audio"
     },
@@ -12526,6 +12525,7 @@
       "ringing_in": "Llamada entrante",
       "ringing_out": "Sonando"
     },
+    "device_gone": "{device} ya no está conectado. La llamada sigue con el dispositivo predeterminado del sistema.",
     "end": {
       "answered_elsewhere": "Contestada en otro dispositivo.",
       "busy": "La línea estaba ocupada.",
@@ -14266,13 +14266,13 @@
       "installed": "El teléfono funciona como aplicación instalada.",
       "microphone": "Micrófono",
       "microphone_n": "Micrófono {n}",
-      "no_speaker_choice": "Este navegador reproduce las llamadas por el altavoz del sistema. Elige otro en los ajustes de sonido del sistema.",
       "notifications": "Notificaciones",
       "notifications_unsupported": "Este navegador no puede mostrar notificaciones.",
       "notify_hidden_tab": "Mostrar una notificación de las llamadas entrantes mientras esta pestaña está en segundo plano",
       "permission_denied_hint": "Permite las notificaciones de este sitio en los ajustes del sitio del navegador.",
       "play_tone": "Reproducir el tono de llamada",
       "ring_tone": "Tono de llamada",
+      "ring_volume": "Volumen del timbre",
       "ringer": "Dispositivo de timbre",
       "save_failed": "No se pudo guardar el ajuste.",
       "saved": "Guardado.",

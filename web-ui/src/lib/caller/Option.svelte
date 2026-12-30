@@ -4,6 +4,8 @@
   when chosen. `start` holds an icon, a mark or initials; `end` a small
   value such as an extension. `unavailable` greys it out and keeps it out
   of reach (aria-disabled), as for a colleague who does not take calls.
+  `opening` turns a ring in the check's place while the choice takes effect,
+  such as a microphone that opens.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -15,6 +17,7 @@
 		checked: boolean;
 		role?: 'radio' | 'checkbox';
 		unavailable?: boolean;
+		opening?: boolean;
 		start?: Snippet;
 		sub?: Snippet;
 		end?: Snippet;
@@ -27,6 +30,7 @@
 		checked,
 		role = 'radio',
 		unavailable = false,
+		opening = false,
 		start,
 		sub,
 		end,
@@ -40,6 +44,7 @@
 	{role}
 	aria-checked={checked}
 	aria-disabled={unavailable ? 'true' : undefined}
+	aria-busy={opening ? 'true' : undefined}
 	onclick={() => !unavailable && onpick()}
 >
 	{#if start}<span class="icon">{@render start()}</span>{/if}
@@ -49,7 +54,7 @@
 	</span>
 	{#if end}<span class="end">{@render end()}</span>{/if}
 	<span class="radio" aria-hidden="true"
-		>{#if checked}<Glyph name="check" />{/if}</span
+		>{#if checked}<Glyph name="check" />{:else if opening}<span class="ring"></span>{/if}</span
 	>
 </button>
 
@@ -106,6 +111,32 @@
 		place-items: center;
 		width: 24px;
 		height: 24px;
+	}
+	/* Only for one that takes its time: most open before it would show */
+	.ring {
+		width: 16px;
+		height: 16px;
+		border: 2px solid var(--np-line-strong);
+		border-top-color: var(--np-ink);
+		border-radius: 50%;
+		animation:
+			ring-in 0s 0.3s both,
+			ring-turn 0.8s linear infinite;
+	}
+	@keyframes ring-in {
+		from {
+			visibility: hidden;
+		}
+	}
+	@keyframes ring-turn {
+		to {
+			transform: rotate(1turn);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ring {
+			animation: ring-in 0s 0.3s both;
+		}
 	}
 	[aria-disabled='true'] {
 		opacity: 0.45;
