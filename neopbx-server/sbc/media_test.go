@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,65 @@ func TestMediaFlowsBothWaysThroughTwoEnds(t *testing.T) {
 	srv.Rewrite(flow, bye)
 	if gw.Sessions() != 0 || srv.Sessions() != 0 {
 		t.Fatal("a BYE left sessions open")
+	}
+}
+
+// The server's end takes sound for a call only from the port Asterisk named for it. An
+// older call may still send to the port the new one got, before Asterisk says anything in
+// the new one (#3496). A phone may send from any of its ports first, so the gateway's end
+// follows it.
+func TestAnOlderCallsSoundStaysOutOfANewOne(t *testing.T) {
+	lo := netip.MustParseAddr("127.0.0.1")
+	for name, m := range map[string]*Media{"the server's end": {Bind: lo, Target: lo}, "the gateway's end": {Phones: true, Bind: lo}} {
+		t.Run(name, func(t *testing.T) {
+			passed := make(chan string, 8)
+			m.Send = func(d []byte) {
+				_, rtcp, packet, _ := ParseDatagram(d)
+				passed <- fmt.Sprintf("%s %t", packet, rtcp)
+			}
+			defer m.Close()
+			named, namedRTCP, err := (&Media{Bind: lo}).listenPair(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer named.Close()
+			defer namedRTCP.Close()
+			older := udp(t)
+			call, answer := sdpMsg(t, true, "127.0.0.1", 4000), sdpMsg(t, false, "127.0.0.1", port(named))
+			if m.Phones { // whose own side starts the call
+				call, answer = sdpMsg(t, true, "127.0.0.1", port(named)), sdpMsg(t, false, "127.0.0.1", 4000)
+				m.Learn(flow, call)
+				m.Rewrite(flow, answer)
+			} else {
+				m.Rewrite(flow, call)
+				m.Learn(flow, answer)
+			}
+			at := MediaLines(call.Body)[0].Port
+			if m.Phones {
+				at = MediaLines(answer.Body)[0].Port
+			}
+			to := func(p int) netip.AddrPort { return netip.AddrPortFrom(lo, uint16(p)) }
+			older.WriteToUDPAddrPort([]byte("older"), to(at))
+			older.WriteToUDPAddrPort([]byte("older"), to(at+1))
+			time.Sleep(100 * time.Millisecond)
+			named.WriteToUDPAddrPort([]byte("own"), to(at))
+			namedRTCP.WriteToUDPAddrPort([]byte("own"), to(at+1))
+			time.Sleep(100 * time.Millisecond)
+			older.WriteToUDPAddrPort([]byte("older"), to(at))
+			time.Sleep(100 * time.Millisecond)
+			var got []string
+			for len(passed) > 0 {
+				got = append(got, <-passed)
+			}
+			slices.Sort(got)
+			want := []string{"own false", "own true"}
+			if m.Phones {
+				want = []string{"older false", "older true", "own false", "own true"}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("into the tunnel go %q, want %q", got, want)
+			}
+		})
 	}
 }
 

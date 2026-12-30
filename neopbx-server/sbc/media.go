@@ -263,7 +263,9 @@ func (m *Media) read(s *session, c *net.UDPConn, rtcp bool) {
 		if rtcp {
 			p = &s.rtcpPeer
 		}
-		ours := p.follow(from)
+		// A phone may send from another port than it names. Asterisk never does: what comes
+		// from another of its ports is of an older call that had this port
+		ours := (!m.Target.IsValid() || from == p.named) && p.follow(from)
 		s.mu.Unlock()
 		if !ours {
 			continue
