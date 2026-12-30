@@ -123,9 +123,9 @@ type Service struct {
 	knockPushed map[int64]time.Time
 	// lobbies is what each meeting told of its lobby in the last second
 	// (lobbyChanged); later runs something after a while (tests replace it).
-	lobbies map[int64]*lobbyNews
-	later   func(d time.Duration, fn func())
-	knockTold   map[int64]bool
+	lobbies   map[int64]*lobbyNews
+	later     func(d time.Duration, fn func())
+	knockTold map[int64]bool
 	// asked is when a participant was last asked for their camera.
 	asked map[int64]time.Time
 	// checks are the self tests of the last minutes by address (selftest.go).
