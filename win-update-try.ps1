@@ -5,6 +5,9 @@ $dir = "$env:LOCALAPPDATA\Programs\NeoPBX"; $app = "$dir\neopbx.exe"
 function Ver { try { (Get-Item $app -ErrorAction Stop).VersionInfo.ProductVersion } catch { '-' } }
 function Apps { @(Get-Process neopbx -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app -and $_.MainWindowTitle -ne 'x' }) }
 $plans = @(@(), @(0), @(0, 400, 800), @(0, 300, 600, 900, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000), @(1000, 3000, 5000, 8000))
+function Tree { Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -ne 'neopbx-fax-printer.old' } | ForEach-Object { "$($_.FullName.Substring($dir.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object }
+Start-Process $new -ArgumentList '/S' -Wait; $want = Tree
+"a clean install has $($want.Count) files"
 $n = 0
 foreach ($plan in $plans) {
   $n++
@@ -25,5 +28,5 @@ foreach ($plan in $plans) {
   $done = $h.WaitForExit(90000); Start-Sleep 5
   "== try $n, starts at [$($plan -join ', ')] ms after the app's end"
   "   $($said -join '; ')"
-  "   helper $(if ($done) { "ended after $($t.ElapsedMilliseconds - 5000) ms" } else { 'still runs' }), said: $(Get-Content "$w\result" -ErrorAction SilentlyContinue), version now: $(Ver), app processes: $((Apps).Count)"
+  "   helper $(if ($done) { "ended after $($t.ElapsedMilliseconds - 5000) ms" } else { 'still runs' }), said: $(Get-Content "$w\result" -ErrorAction SilentlyContinue), version now: $(Ver), files that differ from a clean install: $(@(Compare-Object $want (Tree)).Count)"
 }
