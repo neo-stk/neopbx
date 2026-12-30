@@ -900,6 +900,32 @@ go_back() { # STUBS: rollback --with-database with these functions replaced
 	) 2>&1
 }
 updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+with_asterisk='asterisk_goes_back() { return 0; }
+	rollback_calls_check() { :; }
+	active() { true; }
+	sleep() { :; }
+	systemctl() { case "$1" in show | is-active) ;; *) echo "$1" >>"$units" ;; esac; }
+	rollback_asterisk() { echo asterisk >>"$units"; }
+	renew_keeper() { echo "keeper: $KEEPER_BINARY" >>"$units"; }'
+out=$(go_back "$with_asterisk; active_calls() { echo 0; }")
+check "Asterisk goes back after the server from before wrote its configuration, and the keeper is not called new (#3544)" \
+	"stop reset-failed start asterisk keeper: the binary from before the update" "$(xargs <"$units")"
+# A call that starts while the servers change places is not cut
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+out=$(go_back "$with_asterisk; CALLS_WAIT=0; active_calls() { echo 1; }")
+check "a call that started meanwhile: Asterisk stays, and that is said" "stop reset-failed start keeper: the binary from before the update yes" \
+	"$(xargs <"$units") $(grep -q 'Calls are up (1), so Asterisk keeps the build of 0.0.9' <<<"$out" && echo yes || echo no)"
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+out=$(go_back "$with_asterisk; active_calls() { return 1; }; CALLS_WAIT=0")
+check "calls that cannot be counted count as calls up" "stop reset-failed start keeper: the binary from before the update" "$(xargs <"$units")"
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units" >"$work/asked"
+out=$(go_back "$with_asterisk; active_calls() { echo x >>$work/asked; [ \$(wc -l <$work/asked) -gt 2 ] && echo 0 || echo 1; }")
+check "a call that ends in time: Asterisk goes back after it" "stop reset-failed start asterisk keeper: the binary from before the update" "$(xargs <"$units")"
+updated 0.0.8 0.0.9 "$SETTLED"
 out=$(go_back "")
 check "the rollback puts both back, and the copy is used up" "0.0.8 0.0.9 old none" "$(now_is)"
 check "it names the copy, its version and its time" yes "$(grep -q 'database of 0.0.8, kept at 2026-12-24T12:00:00Z' <<<"$out" && echo yes || echo no)"

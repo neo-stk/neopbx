@@ -1242,6 +1242,38 @@ check "a rollback writes the server's tag without its digest, once" "1 ${PIN_ROL
 check "it is the tag of compose.yml's default" "$(compose_default SERVER_TAG | sed 's/@.*//')" "$(env_get SERVER_TAG)"
 check "and the note says it is the image from before" yes \
 	"$(grep -q "the one from before the last update (rollback)" <<<"$(digest_notes 2>&1)" && echo yes || echo no)"
+# It runs under its own version, so docker ps and status name that one (#3544)
+# back_run KEY SERVICE LABEL: back_to_image with an image that says LABEL
+back_run() {
+	# shellcheck disable=SC2329 # the stubs run inside back_to_image
+	(
+		image_of() {
+			local tag
+			tag=$(env_get "$1_TAG")
+			echo "ghcr.io/x/$1:${tag:-$(compose_default "$1_TAG")}"
+		}
+		docker() {
+			case "$1 $2 ${5:-}" in
+			"image inspect sha256:old") [[ $4 != *"$label_of"* ]] || echo "$label" ;;
+			tag*) echo "$*" ;;
+			esac
+		}
+		label_of=$2 label=$3
+		back_to_image "$1_TAG" "$1" sha256:old sha256:new
+	) | paste -sd'|'
+}
+newer=$(compose_default SERVER_TAG | sed 's/@.*//')
+check "the server from before gets its own version's name, the update's its name back" \
+	"tag sha256:old ghcr.io/x/SERVER:1.0.0|tag sha256:new ghcr.io/x/SERVER:$newer 1.0.0 1" \
+	"$(back_run SERVER image.version 1.0.0) $(env_get SERVER_TAG) $(grep -c '^SERVER_TAG=' "$DIR/.env")"
+newer=$(compose_default ASTERISK_TAG | sed 's/@.*//')
+check "Asterisk's gets its recipe's" \
+	"tag sha256:old ghcr.io/x/ASTERISK:24.0.0-b2ee9753e4bb|tag sha256:new ghcr.io/x/ASTERISK:$newer 24.0.0-b2ee9753e4bb" \
+	"$(back_run ASTERISK recipe-ref 24.0.0-b2ee9753e4bb) $(env_get ASTERISK_TAG)"
+check "an image that names no version keeps the name it has" " 1.0.0" "$(back_run SERVER image.version "<no value>") $(env_get SERVER_TAG)"
+printf 'SERVER_TAG=dev\n' >"$DIR/.env.own" && mv "$DIR/.env" "$DIR/.env.kept" && mv "$DIR/.env.own" "$DIR/.env"
+check "a tag the admin set stays" " dev" "$(back_run SERVER image.version 1.0.0) $(env_get SERVER_TAG)"
+mv "$DIR/.env.kept" "$DIR/.env"
 unpin_tags "$PIN_ROLLBACK"
 check "the next update takes the lines out, and .env is as it was" "$before" "$(cat "$DIR/.env")"
 # The update takes these out before the firewall helper's file names the

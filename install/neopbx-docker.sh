@@ -34,6 +34,8 @@ KEEPER_CONTAINER=neopbx-sip-keeper
 # Its second slot (#2319): an update recreates the free slot with the new
 # image and drains the keeper in the other
 KEEPER_CONTAINER_B=neopbx-sip-keeper-b
+# What renew_keeper says the keeper runs: after a rollback it is not the new one
+KEEPER_IMAGE="the new image"
 KEEPER_WAIT=${KEEPER_WAIT:-60}
 KEEPER_ANSWER=${KEEPER_ANSWER:-15}
 FIRST_PASSWORD_FILE=first-owner-password
@@ -993,13 +995,14 @@ unpin_tags() {
 	mv -f "$tmp" "$DIR/.env"
 }
 
-# pin_tag TAG_KEY MARKER: .env takes the image compose.yml names by its tag
-# alone, as a marked pair of lines, in place of the pair an update before
-# wrote for another version (#3055); a tag the admin set stays as it is
+# pin_tag TAG_KEY MARKER [TAG]: .env takes the image compose.yml names by its
+# tag alone, or by TAG, as a marked pair of lines, in place of the pair an
+# update before wrote for another version (#3055); a tag the admin set stays
+# as it is
 pin_tag() {
 	local by tag
 	by=$(tag_set_by "$1")
-	tag=$(compose_default "$1")
+	tag=${3:-$(compose_default "$1")}
 	tag=${tag%@sha256:*}
 	case "$by:$2" in
 	user:*) return 0 ;;
@@ -1008,7 +1011,7 @@ pin_tag() {
 		unpin_tags "$2" "$1"
 		;;
 	esac
-	pinned_default "$1" || return 0
+	[ -n "${3:-}" ] || pinned_default "$1" || return 0
 	if [ -s "$DIR/.env" ] && [ -n "$(tail -c 1 "$DIR/.env")" ]; then
 		printf '\n' >>"$DIR/.env"
 	fi
@@ -1110,6 +1113,34 @@ image_tag_of() {
 	local ref
 	ref=$(image_of "$1")
 	printf '%s\n' "${ref%@sha256:*}"
+}
+
+# own_tag IMAGE: the tag a build of ours carries, Asterisk's recipe or the
+# server's version; empty when the image does not say
+own_tag() {
+	local ref
+	ref=$(docker image inspect -f '{{index .Config.Labels "io.neopbx.recipe-ref"}}' "$1" 2>/dev/null || true)
+	if [[ $ref =~ ^[0-9][0-9A-Za-z._-]*$ ]]; then
+		printf '%s\n' "$ref"
+	else
+		image_version "$1"
+	fi
+}
+
+# back_to_image TAG_KEY SERVICE IMAGE NEWER: IMAGE, the one from before the
+# update, has the name of the update's by now. It gets the one of its own tag,
+# so docker ps and status name the version that runs (#3544), and the update's
+# image, NEWER, its name back. The name stays for an image that does not say
+# its tag, and with a tag the admin set.
+back_to_image() {
+	local was own
+	was=$(image_tag_of "$2")
+	own=$(own_tag "$3")
+	[ -n "$own" ] || return 0
+	pin_tag "$1" "$PIN_ROLLBACK" "$own"
+	[ "$(image_tag_of "$2")" != "$was" ] || return 0
+	docker tag "$3" "$(image_tag_of "$2")"
+	[ -z "$4" ] || docker tag "$4" "$was"
 }
 
 # ---- Images ----
@@ -1903,11 +1934,11 @@ renew_keeper() {
 		fi
 		keeper_mark "${services[$other]}" "${containers[$other]}"
 		if [ "$n" != 0 ]; then
-			ok "The SIP keeper runs the new image (${containers[$target]}); the one before (${containers[$other]}) waits idle once its $n connection(s) of signed-in apps and web callers are over"
+			ok "The SIP keeper runs $KEEPER_IMAGE (${containers[$target]}); the one before (${containers[$other]}) waits idle once its $n connection(s) of signed-in apps and web callers are over"
 			return
 		fi
 	fi
-	ok "The SIP keeper runs the new image (${containers[$target]})"
+	ok "The SIP keeper runs $KEEPER_IMAGE (${containers[$target]})"
 }
 
 # renew_one_keeper: the keeper of a compose file without the second slot
@@ -2197,6 +2228,7 @@ rollback_asterisk() {
 	[ "$calls" -eq 0 ] || warn "Ending $shown call(s): Asterisk gets its image from before the update (--force)."
 	pin_tag ASTERISK_TAG "$PIN_ROLLBACK"
 	docker tag "$image" "$(image_tag_of asterisk)"
+	back_to_image ASTERISK_TAG asterisk "$image" "$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)"
 	compose up -d --no-deps --force-recreate asterisk
 	WAIT_HINT="Its image is the one from before the update; the next update installs the new one again."
 	wait_healthy "$ASTERISK_CONTAINER"
@@ -2235,6 +2267,7 @@ cmd_rollback() {
 	asterisk=$(rollback_get ROLLBACK_ASTERISK)
 	file=$(rollback_get UPDATE_BACKUP)
 	at=$(rollback_get ROLLBACK_AT)
+	KEEPER_IMAGE="the image from before the update"
 	# The server went back already; Asterisk waited for its calls
 	if [ -z "$server" ] && [ -n "$asterisk" ]; then
 		step "Asterisk's image from before the update"
@@ -2313,6 +2346,7 @@ cmd_rollback() {
 	local kept
 	kept=$(keep_after_update "$at" "$kept_in")
 	[ "$kept" = 0 ] || ok "Kept $kept file(s) of voicemail, faxes and recordings since the update in $kept_in"
+	back_to_image SERVER_TAG server "$server" "$new"
 	step "Starting the server from before the update"
 	compose up -d --no-deps --force-recreate server
 	WAIT_HINT="Its data is the backup's and its image the one from before the update. To go forward again: neopbx-docker.sh update"

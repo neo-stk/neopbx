@@ -534,7 +534,8 @@ hold any the rollback changes nothing and says how many; `--force` goes back any
    housekeeping, which removes files no row names, cannot delete them. On the same disk they take
    no more room. They stay in place as well, since the backup holds what came in while the update
    was starting. Items deleted since the update come back in the lists without their files.
-5. The server's image from before the update starts; then Asterisk's, if the update replaced it.
+5. The server's image from before the update starts, under its own version, so `docker ps` and `status`
+   name the version that runs; then Asterisk's, if the update replaced it.
    That ends Asterisk's calls, so with calls up, or when Asterisk cannot say how many, it keeps its
    image from after the update until `rollback` runs again with none up, or with `--force`.
 
@@ -868,8 +869,11 @@ version before does not come up, either rollback puts everything back and the ne
 After a power cut in the middle, `rollback --undo` takes back the newest database
 ([updates.md](updates.md#ways-through-updates-and-rollbacks)). When
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
-tree from before back in its place too (the two trees change places like the binaries). That ends
-calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.
+tree from before back in its place too (the two trees change places like the binaries), once the
+server from before has written its configuration. That ends calls, so while calls are up the rollback
+changes nothing and says so; `--force` goes back anyway. A call that starts while the servers change
+places is waited for, 2 minutes at most. Then Asterisk keeps the newer build, which the server from
+before works with.
 A rollback gives the SIP keeper the other binary as an update does. Going back to a server from
 before the keeper's second slot (#2319), which dials only the first slot's keeper, restarts the
 first slot's keeper with that binary and stops the second. That cuts the connections the keepers
@@ -956,7 +960,7 @@ pulls exactly the images the signature covers. A tag set in `.env` (`SERVER_TAG`
 - with `--images-from`, for the server, Asterisk and each meetings image a tarball brought, since a
   loaded tarball carries no registry digest; a meetings image no tarball brought keeps its digest;
   the next update from tarballs sets them to its own, and one without `--images-from` removes them;
-- at `rollback`, which runs the image from before the update under its tag; the next update removes
+- at `rollback`, which runs the image from before the update under its own tag; the next update removes
   the lines.
 
 An image taken by tag instead of the release's digest says so in one line at every install, update
