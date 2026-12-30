@@ -36,8 +36,8 @@ type Behaviour struct {
 	// reached it, not even 100 Trying. RespondAfter counts from then.
 	FirstWordAfter time.Duration
 	// Progress makes the phone send a session progress (SIP 183) and never
-	// say that it rings. AnswerAfter counts from then.
-	Progress bool
+	// say that it rings. AnswerAfter counts from then. Its sound arrives, except with NoSound.
+	Progress, NoSound bool
 	// HangUpAfter makes the phone hang up this long after the call is up.
 	HangUpAfter time.Duration
 	// DTMF is sent DTMFAfter after the call is up.

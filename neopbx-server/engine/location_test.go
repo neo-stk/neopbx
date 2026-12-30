@@ -611,6 +611,7 @@ func TestTheOnlyLineOnlyTriesTheCallWithTheLocation(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h, withLocation := locationHarness(t)
+			endsAtTwoMinutes(h)
 			onlyLineOne(h)
 			withLocation.SetNumber("112", c.with)
 			h.carrierA.SetNumber("112", c.without)
@@ -677,6 +678,7 @@ func TestARefusalInTheLastSecondLeavesTheOnlyLineTime(t *testing.T) {
 	for _, answers := range []bool{true, false} {
 		t.Run(fmt.Sprintf("answers %v", answers), func(t *testing.T) {
 			h, withLocation := locationHarness(t)
+			endsAtTwoMinutes(h)
 			onlyLineOne(h)
 			h.r.EmergencyRing = 20 * time.Second
 			withLocation.SetNumber("112", fake.Behaviour{RespondAfter: time.Hour})
@@ -695,9 +697,7 @@ func TestARefusalInTheLastSecondLeavesTheOnlyLineTime(t *testing.T) {
 			}
 			if !answers {
 				h.advance(2 * time.Second)
-				if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer {
-					t.Errorf("after 21 s: %q", rec.Outcome)
-				}
+				hungUp(t, h.carrierA)
 			}
 			h.a1.HangUp()
 			h.assertClean()

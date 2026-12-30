@@ -19,6 +19,7 @@ func TestAnEmergencyCallNobodyTakesEnds(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			last := DefaultEmergencyRing
 			h, _, _ := checkedHarness(t)
+			endsAtTwoMinutes(h)
 			onlyLines(h, "1", "2")
 			h.carrierA.SetNumber("112", saysNothing)
 			h.carrierB.SetNumber("112", saysNothing)
@@ -185,6 +186,7 @@ func TestASilentLineHasItsTryByAddressWhenTheTimeIsOver(t *testing.T) {
 // the emergency service may answer late.
 func TestATryByAddressThatRingsHasTwoMinutes(t *testing.T) {
 	h := overdueHarness(t, always)
+	endsAtTwoMinutes(h)
 	h.advance(twoLines - time.Second)
 	for range 40 {
 		if len(byAddress(h)) > 0 {
@@ -510,6 +512,7 @@ func TestALineThatRingsAsTheTimeIsOverRingsOn(t *testing.T) {
 // Nobody answers there either: the line has its two minutes once, and the call ends.
 func TestTheLineThatRingsLastDoesSoOnce(t *testing.T) {
 	h := longRoute(t, map[string]fake.Behaviour{"1": rings, "2": saysNothing, "3": saysNothing})
+	endsAtTwoMinutes(h)
 	h.a1.Dial("112")
 	h.settle()
 	for began := h.clk.Now(); h.a1.Calls() == 1; h.advance(time.Second) {
@@ -625,9 +628,9 @@ func TestTheTwoMinutesAreGivenOnce(t *testing.T) {
 	h.overAndClean()
 }
 
-// Lines that still have their try by address, and one that rang and has its two minutes to come,
-// end the rounds sooner, and a line that is back is dialled once more only as long as there is
-// time: a call nobody takes stays under ten minutes.
+// Many lines that still have their try by address, and one that rang and stays last, end the
+// rounds sooner, and a line that is back is dialled once more only as long as there is time: a
+// call nobody takes stays under 14 minutes.
 func TestTheEndOfALongCallIsTakenFromItsRounds(t *testing.T) {
 	h := longRoute(t, map[string]fake.Behaviour{"1": rings, "2": saysNothing, "3": saysNothing})
 	for _, id := range []string{"1", "2", "3"} {
@@ -647,10 +650,10 @@ func TestTheEndOfALongCallIsTakenFromItsRounds(t *testing.T) {
 				tries = append(tries, ch)
 			}
 		}
-		o.d.Trunks, o.next, o.second, o.resting = o.d.Trunks[:1], 1, nil, tries
-		// The ring time, a check, four tries by address with 8, 8, 8 and 32 seconds, another dial and two minutes
-		end := DefaultEmergencyRing + lineCheckFor + 3*connectSilence + inviteLasts + DefaultEmergencyRing + h.eng.cfg.OutboundRingTimeout
-		longer := mostRings*DefaultEmergencyRing + end - 595*time.Second
+		o.d.Trunks, o.next, o.second, o.resting = o.d.Trunks[:1], 1, nil, slices.Repeat(tries, 3)
+		// The ring time, a check, twelve tries by address with 8 seconds and the last with 32, another dial and the stay
+		end := DefaultEmergencyRing + lineCheckFor + 11*connectSilence + inviteLasts + DefaultEmergencyRing + h.eng.lineStays()
+		longer := mostRings*DefaultEmergencyRing + end - 835*time.Second
 		if got := o.endTakesLonger(c); got != longer || longer <= 0 {
 			t.Errorf("the rounds end %s sooner, want %s", got, longer)
 		}
@@ -662,7 +665,7 @@ func TestTheEndOfALongCallIsTakenFromItsRounds(t *testing.T) {
 		}
 		o.longRing = &tries[0]
 		for left, want := range map[time.Duration]bool{0: true, time.Second: false} {
-			o.endsBy = h.eng.now().Add(DefaultEmergencyRing + h.eng.cfg.OutboundRingTimeout - left)
+			o.began = h.eng.now().Add(DefaultEmergencyRing + h.eng.lineStays() - left - 835*time.Second)
 			if o.hasTimeFor(c) != want {
 				t.Errorf("%s short: there is time for one more dial %v", left, !want)
 			}

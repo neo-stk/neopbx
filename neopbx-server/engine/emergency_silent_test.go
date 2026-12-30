@@ -230,6 +230,7 @@ func TestAnEmergencyCallGoesOnWhenAsteriskDoesNotTellAboutItsLines(t *testing.T)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, third, port := ringsUntilTheEnd(t, timeout, tc.lines, tc.two)
+			endsAtTwoMinutes(h)
 			n := 1
 			h.ast.FailChannelReads(lineChannel(h, "1"), 1000)
 			if tc.two {
@@ -259,6 +260,7 @@ func TestAnEmergencyCallGoesOnWhenAsteriskDoesNotTellAboutItsLines(t *testing.T)
 	// The route is through: back to the line left first (#2264)
 	t.Run("the route's last line", func(t *testing.T) {
 		h, _, _ := ringsUntilTheEnd(t, timeout, 2, false)
+		endsAtTwoMinutes(h)
 		h.advance(2 * time.Second)
 		h.ast.FailChannelReads(lineChannel(h, "2"), 1000)
 		h.advance(DefaultEmergencyRing + emergencyPairWait)
@@ -500,6 +502,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	stands := func(t *testing.T) (*routingHarness, *heldReads) {
 		t.Helper()
 		h, _, port := ringsUntilTheEnd(t, timeout, 1, false)
+		endsAtTwoMinutes(h)
 		port.hold(1000, true)
 		h.clk.Advance(time.Second)
 		port.waitAsked(t, 1)
@@ -521,6 +524,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	}
 	t.Run("the line answered", func(t *testing.T) {
 		h, port := stands(t)
+		endsAtTwoMinutes(h)
 		line := lineChannel(h, "1")
 		h.ast.HoldEvents(line)
 		h.carrierA.Answer()
@@ -532,6 +536,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	})
 	t.Run("it only rang", func(t *testing.T) {
 		h, port := stands(t)
+		endsAtTwoMinutes(h)
 		line := lineChannel(h, "1")
 		port.goOn()
 		h.advance(time.Minute)
@@ -545,6 +550,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	// event does not come: the connection went meanwhile.
 	t.Run("the answer is read late and its event is lost", func(t *testing.T) {
 		h, port := stands(t)
+		endsAtTwoMinutes(h)
 		line := lineChannel(h, "1")
 		h.ast.HoldEvents(line)
 		port.goOn()
@@ -561,6 +567,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	// for the line's answer to be read.
 	t.Run("it speaks at the end of a question", func(t *testing.T) {
 		h, port := stands(t)
+		endsAtTwoMinutes(h)
 		release := port.held()
 		time.AfterFunc(timeout-60*time.Millisecond, func() {
 			port.mu.Lock()
@@ -576,6 +583,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	})
 	t.Run("it stays silent", func(t *testing.T) {
 		h, _, port := ringsUntilTheEnd(t, 5*time.Millisecond, 1, false)
+		endsAtTwoMinutes(h)
 		port.hold(1000000, true)
 		h.advance(silentFor)
 		if h.call("c1").Ended() {
@@ -590,6 +598,7 @@ func TestAnEmergencyCallsLastLineWaitsForAnAsteriskThatStandsStill(t *testing.T)
 	})
 	t.Run("the line gives up", func(t *testing.T) {
 		h, port := stands(t)
+		endsAtTwoMinutes(h)
 		h.carrierA.HangUp()
 		h.settle()
 		if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer || len(h.carrierA.Dials()) != 1 {
@@ -608,6 +617,7 @@ func TestAnEmergencyCallThatWaitsForAHangUpHoldsUpNoOther(t *testing.T) {
 		for _, what := range []string{"placed", "answered", "its ring time ends"} {
 			t.Run(name+", the other is "+what, func(t *testing.T) {
 				h, third := withLine3(t)
+				endsAtTwoMinutes(h)
 				h.stopEngine()
 				bob := h.bob
 				bob.DepartmentID = "d2"
@@ -674,6 +684,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	leaves := func(t *testing.T, timeout time.Duration, n int, done bool) (*routingHarness, *heldReads) {
 		t.Helper()
 		h, _, port := ringsUntilTheEnd(t, timeout, 2, false)
+		endsAtTwoMinutes(h)
 		port.holdHangups(n, done)
 		h.clk.Advance(time.Second)
 		port.waitHangups(t, 1)
@@ -693,6 +704,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	}
 	t.Run("it answers and is hung up", func(t *testing.T) {
 		h, port := leaves(t, 5*time.Second, 1, false)
+		endsAtTwoMinutes(h)
 		h.carrierA.Answer()
 		h.handled()
 		if h.a1.TalksTo(h.carrierA) {
@@ -706,6 +718,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("it answers and is not hung up", func(t *testing.T) {
 		h, _ := leaves(t, timeout, 1, false)
+		endsAtTwoMinutes(h)
 		h.carrierA.Answer()
 		h.settle()
 		if !h.a1.TalksTo(h.carrierA) {
@@ -718,6 +731,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("the hang-up gets no answer twice", func(t *testing.T) {
 		h, port := leaves(t, timeout, 2, false)
+		endsAtTwoMinutes(h)
 		h.settle()
 		want(t, h, 1, 0, 1, 0)
 		h.advance(dialAgainWait)
@@ -748,6 +762,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("a restart before it is hung up", func(t *testing.T) {
 		h, port := leaves(t, timeout, 1, false)
+		endsAtTwoMinutes(h)
 		h.settle()
 		h.restart(func() { port.holdHangups(0, false) })
 		h.advance(time.Second)
@@ -762,6 +777,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("it is hung up and the answer is lost", func(t *testing.T) {
 		h, _ := leaves(t, time.Second, 1, true)
+		endsAtTwoMinutes(h)
 		want(t, h, 1, 1, 0, 1)
 		h.a1.HangUp()
 		h.settle()
@@ -772,6 +788,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("the caller hangs up", func(t *testing.T) {
 		h, port := leaves(t, 5*time.Second, 1, false)
+		endsAtTwoMinutes(h)
 		h.a1.HangUp()
 		h.handled()
 		port.hangUp()
@@ -781,6 +798,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("one of two lines is not hung up", func(t *testing.T) {
 		h, third, port := ringsUntilTheEnd(t, timeout, 3, true)
+		endsAtTwoMinutes(h)
 		port.holdHangups(1, false)
 		h.advance(time.Second)
 		if n := h.carrierA.Calls() + h.carrierB.Calls(); n != 1 || len(third.Dials()) != 0 {
@@ -801,6 +819,7 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 // it says that there is no such channel, and the engine forgets the call.
 func TestAnEmergencyCallThatEndsIsForgotten(t *testing.T) {
 	h, _, port := ringsUntilTheEnd(t, 50*time.Millisecond, 1, false)
+	endsAtTwoMinutes(h)
 	h.ast.HoldEvents(lineChannel(h, "1"))
 	port.holdHangups(2, true)
 	h.advance(5 * time.Second)
@@ -811,6 +830,7 @@ func TestAnEmergencyCallThatEndsIsForgotten(t *testing.T) {
 // asked until nothing of the call is left, and the record is the same.
 func TestAnEmergencyCallThatEndsLeavesNoChannel(t *testing.T) {
 	h, _, port := ringsUntilTheEnd(t, 50*time.Millisecond, 1, false)
+	endsAtTwoMinutes(h)
 	port.holdHangups(4, false) // of the line and the caller, twice
 	h.advance(time.Second)
 	rec := h.call("c1")

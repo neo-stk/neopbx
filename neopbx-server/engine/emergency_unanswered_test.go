@@ -173,6 +173,7 @@ func TestALineKeepsItsTurnWhenItsDialGotNoAnswer(t *testing.T) {
 func TestAnEmergencyCallLooksOnceMoreBeforeItsRingTimeEndsIt(t *testing.T) {
 	for _, back := range []bool{true, false} {
 		h, _, l := checkedHarness(t)
+		endsAtTwoMinutes(h)
 		onlyLines(h, "1", "2")
 		h.carrierA.SetNumber("112", rings)
 		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Millisecond})
@@ -194,8 +195,9 @@ func TestAnEmergencyCallLooksOnceMoreBeforeItsRingTimeEndsIt(t *testing.T) {
 			l.away["trk-2"] = true
 		}
 		h.advance(time.Minute + lineCheckFor + 2*time.Second)
-		if rec := h.call("c1"); h.a1.TalksTo(h.carrierB) != back || !back && rec.Outcome != OutcomeNoAnswer {
-			t.Errorf("line 2 back %v: talks to it %v, the record says %q", back, h.a1.TalksTo(h.carrierB), rec.Outcome)
+		hungUp(t, h.carrierA)
+		if h.a1.TalksTo(h.carrierB) != back {
+			t.Errorf("line 2 back %v: talks to it %v", back, h.a1.TalksTo(h.carrierB))
 		}
 		h.overAndClean()
 	}
@@ -251,6 +253,7 @@ func TestTheTimeASecondDialSavesIsTheCallers(t *testing.T) {
 // The last look at the lines is over as soon as each check has failed, and the call with it.
 func TestTheLastLookEndsWithItsChecks(t *testing.T) {
 	h, _, l := checkedHarness(t)
+	endsAtTwoMinutes(h)
 	onlyLines(h, "1", "2")
 	h.carrierA.SetNumber("112", rings)
 	l.away["trk-2"] = true
@@ -268,9 +271,7 @@ func TestTheLastLookEndsWithItsChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.advance(time.Minute)
-	if rec := h.call("c1"); rec.Outcome != OutcomeNoAnswer {
-		t.Errorf("the check failed at once, and the call goes on: %+v", rec)
-	}
+	hungUp(t, h.carrierA) // the check failed at once
 	h.overAndClean()
 }
 

@@ -471,6 +471,12 @@ func (f *Fake) Variable(ctx context.Context, id asterisk.ChannelID, name string)
 		}
 		return "", nil
 	}
+	if c := f.channels[id]; c != nil && name == "CHANNEL(rtcp,rxcount)" && f.checkLocked(ctx, "get channel variable") == nil {
+		if c.behaviour != nil && c.behaviour.Progress && !c.behaviour.NoSound {
+			return "1500", nil
+		}
+		return "0", nil
+	}
 	c, err := f.controlLocked(ctx, "get channel variable", id)
 	if err != nil {
 		return "", err

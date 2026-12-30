@@ -264,6 +264,9 @@ type adoptDial struct {
 	// the call ends (ringsLast). RangLong says that one had it already.
 	RangLast *adoptHop `json:"rang_last,omitempty"`
 	RangLong bool      `json:"rang_long,omitempty"`
+	// Lasts is for how many seconds the call goes on already, in steps of timeLeftEvery: its
+	// last line stays until so long after its start (staysUntilLast).
+	Lasts int `json:"lasts,omitempty"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second

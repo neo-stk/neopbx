@@ -87,6 +87,7 @@ func TestAnEmergencyCallLeavesALineWithEarlyMediaOnly(t *testing.T) {
 // for the ring time, then B for the outbound ring time.
 func TestAnEmergencyCallGoesBackToLinesThatOnlyRang(t *testing.T) {
 	h := newRoutingHarness(t)
+	endsAtTwoMinutes(h)
 	h.carrierA.SetNumber("112", fake.Behaviour{})
 	h.carrierB.SetNumber("112", fake.Behaviour{})
 	h.a1.Dial("112")
@@ -348,4 +349,20 @@ func TestAnEmergencyCallLeavesARingingLineAfterARestart(t *testing.T) {
 	}
 	h.a1.HangUp()
 	h.assertClean()
+}
+
+// endsAtTwoMinutes has the last line of an emergency call ring for the outbound ring time and no
+// longer (Config.EmergencyStays), for a test about what happens at its end.
+func endsAtTwoMinutes(h *routingHarness) {
+	h.cfg.EmergencyStays, h.eng.cfg.EmergencyStays = time.Second, time.Second
+}
+
+// hungUp waits until a line has no call any more: Asterisk is asked beside the loop.
+func hungUp(t *testing.T, line *fake.Phone) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); line.Calls() != 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the line still has the call")
+		}
+	}
 }
