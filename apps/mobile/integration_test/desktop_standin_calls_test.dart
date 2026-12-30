@@ -181,7 +181,7 @@ void main() {
 
     // 112
     await step('/step/answer-emergency', const {}, () => dial('112'));
-    expect(calls.current?.phase, CallPhase.active);
+    await phase(CallPhase.active);
     calls.hangUp();
     await over();
   });
