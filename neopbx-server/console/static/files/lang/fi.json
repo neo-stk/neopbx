@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "Ottaa fakseja vastaan omissa numeroissaan",
     "unknown_number": "Tuntematon numero"
   },
+  "file_picker": {
+    "choose": "Valitse tiedosto",
+    "choose_several": "Valitse tiedostot",
+    "none": "Tiedostoa ei ole valittu",
+    "several": "Tiedostoja: {count}"
+  },
   "forwarding": {
     "action_failed": "Se ei onnistunut. Yritä uudelleen.",
     "actions": "Toiminnot",

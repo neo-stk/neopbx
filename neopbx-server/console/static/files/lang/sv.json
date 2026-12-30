@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "Tar emot fax på sina nummer",
     "unknown_number": "Okänt nummer"
   },
+  "file_picker": {
+    "choose": "Välj fil",
+    "choose_several": "Välj filer",
+    "none": "Ingen fil vald",
+    "several": "Filer: {count}"
+  },
   "forwarding": {
     "action_failed": "Det gick inte. Försök igen.",
     "actions": "Åtgärder",

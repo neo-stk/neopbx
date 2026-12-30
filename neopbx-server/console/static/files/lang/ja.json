@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "自分の番号でファクスを受信",
     "unknown_number": "不明な番号"
   },
+  "file_picker": {
+    "choose": "ファイルを選択",
+    "choose_several": "ファイルを選択",
+    "none": "ファイルが選択されていません",
+    "several": "ファイル: {count}"
+  },
   "forwarding": {
     "action_failed": "うまくいきませんでした。もう一度お試しください。",
     "actions": "操作",

@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "在自己的號碼上接收傳真",
     "unknown_number": "未知號碼"
   },
+  "file_picker": {
+    "choose": "選擇檔案",
+    "choose_several": "選擇檔案",
+    "none": "未選擇檔案",
+    "several": "檔案：{count}"
+  },
   "forwarding": {
     "action_failed": "操作沒有成功，請再試一次。",
     "actions": "動作",

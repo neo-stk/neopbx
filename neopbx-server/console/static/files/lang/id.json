@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "Menerima faks di nomor-nomornya",
     "unknown_number": "Nomor tidak dikenal"
   },
+  "file_picker": {
+    "choose": "Pilih file",
+    "choose_several": "Pilih beberapa file",
+    "none": "Tidak ada file yang dipilih",
+    "several": "File: {count}"
+  },
   "forwarding": {
     "action_failed": "Tidak berhasil. Coba lagi.",
     "actions": "Tindakan",

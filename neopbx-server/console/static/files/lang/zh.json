@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "在自己的号码上接收传真",
     "unknown_number": "未知号码"
   },
+  "file_picker": {
+    "choose": "选择文件",
+    "choose_several": "选择文件",
+    "none": "未选择文件",
+    "several": "文件：{count}"
+  },
   "forwarding": {
     "action_failed": "操作未成功，请重试。",
     "actions": "操作",

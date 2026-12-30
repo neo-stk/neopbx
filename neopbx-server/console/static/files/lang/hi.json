@@ -5492,6 +5492,12 @@
     "switch_person_label_other": "अपने नंबरों पर फ़ैक्स लेता है",
     "unknown_number": "अज्ञात नंबर"
   },
+  "file_picker": {
+    "choose": "फ़ाइल चुनें",
+    "choose_several": "फ़ाइलें चुनें",
+    "none": "कोई फ़ाइल नहीं चुनी गई",
+    "several": "फ़ाइलें: {count}"
+  },
   "forwarding": {
     "action_failed": "यह नहीं हो पाया। फिर से कोशिश करें।",
     "actions": "कार्रवाइयाँ",
