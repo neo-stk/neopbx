@@ -343,7 +343,7 @@ func TestAnEmergencyNumberIsNoTransferWithTheCode(t *testing.T) {
 // An outside caller goes on to an outside number: it counts for the person who called it.
 func TestATransferWithTheCodeToAnOutsideNumber(t *testing.T) {
 	h, _ := callerAndBob(t, "#", nil)
-	h.press(h.b1, "#004940123456#")
+	h.press(h.b1, "#00493023125100#")
 	h.advance(2 * time.Second)
 	if lineDials(h) != "1" || h.b1.TalksTo(h.carrierB) {
 		t.Fatalf("dialled %q", lineDials(h))
@@ -351,7 +351,7 @@ func TestATransferWithTheCodeToAnOutsideNumber(t *testing.T) {
 	h.b1.HangUp()
 	h.advance(time.Second)
 	c := h.eng.calls["c1"]
-	if y := c.parties[1]; y.outside == nil || y.outside.For != "bob" || y.outside.Number != "+4940123456" || h.b1.Calls() != 0 || h.carrierA.Calls() != 2 {
+	if y := c.parties[1]; y.outside == nil || y.outside.For != "bob" || y.outside.Number != "+493023125100" || h.b1.Calls() != 0 || h.carrierA.Calls() != 2 {
 		t.Errorf("counts for %+v, Bob has %d calls, the line %d", y.outside, h.b1.Calls(), h.carrierA.Calls())
 	}
 }
