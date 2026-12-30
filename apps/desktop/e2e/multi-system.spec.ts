@@ -934,10 +934,10 @@ test('a page that crashes in an emergency call holds nobody up, and is loaded ag
 	await expect.poll(question, { intervals: [50] }).not.toBeNull();
 	const id = (await question())!.id;
 	await pageA.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id), id);
+	// Killed: a crash would first write a dump on some systems, and take minutes to end
 	await app.evaluate(({ BrowserWindow }, url) => {
-		BrowserWindow.getAllWindows()
-			.find((w) => w.webContents.getURL().startsWith(url))
-			?.webContents.forcefullyCrashRenderer();
+		const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith(url));
+		process.kill(w!.webContents.getOSProcessId(), 'SIGKILL');
 	}, srvA.url);
 	expect(await may).toBe('go');
 	expect(await pageB.evaluate(() => (window as unknown as Win).neopbxDesktop.mayTakeCall(''))).toBe('go');
