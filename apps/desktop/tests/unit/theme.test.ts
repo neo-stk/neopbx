@@ -157,7 +157,7 @@ describe('desktop app native page theme sync', () => {
 				{
 					offline: false,
 					theme: themeB,
-					state: { in_call: false, ringing: [{ call_id: 'c1', number: '+49301234', name: 'Caller B' }] }
+					state: { in_call: false, ringing: [{ call_id: 'c1', number: '+493023125001', name: 'Caller B' }] }
 				}
 			],
 			[
@@ -165,7 +165,7 @@ describe('desktop app native page theme sync', () => {
 				{
 					offline: false,
 					theme: null,
-					state: { in_call: false, ringing: [{ call_id: 'c2', number: '+49305678', name: 'Caller C' }] }
+					state: { in_call: false, ringing: [{ call_id: 'c2', number: '+493023125002', name: 'Caller C' }] }
 				}
 			]
 		]);
