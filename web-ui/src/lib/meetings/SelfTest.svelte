@@ -1,7 +1,7 @@
 <!--
   Tests the connection before joining (MEET-20): sends what the preview
   shows to the server and back, and says in a sentence how a meeting would
-  be, with the figures behind it.
+  be, with the figures behind it when it is not good.
 -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
@@ -55,33 +55,38 @@
 		f ? `${t(key)}: ${figureText(f, t, formatNumber, formatPercent)}` : '';
 </script>
 
-<div class="self-test">
-	<Button
-		class="test-connection"
-		size="sm"
-		icon="network_ping"
-		busy={running}
-		{disabled}
-		onclick={() => void run()}>{t('meet.test')}</Button
-	>
-	<div role="status">
-		{#if running}<p class="note">{t('meet.test_running')}</p>{/if}
-		{#if result}
-			<p class="test-result" data-rating={result.rating}>{t(SAID_KEY[result.rating])}</p>
+<Button
+	class="test-connection"
+	size="sm"
+	icon="network_ping"
+	busy={running}
+	{disabled}
+	onclick={() => void run()}>{t('meet.test')}</Button
+>
+<div class="said" role="status">
+	{#if running}<p class="note">{t('meet.test_running')}</p>{/if}
+	{#if result}
+		<p class="test-result" data-rating={result.rating}>{t(SAID_KEY[result.rating])}</p>
+		{#if result.rating !== 'good'}
 			{#if result.audio}<p class="note">{line('meet.microphone', result.audio)}</p>{/if}
 			{#if result.video}<p class="note">{line('meet.camera', result.video)}</p>{/if}
 		{/if}
-	</div>
-	{#if error}<p class="failed" role="alert">{error}</p>{/if}
+	{/if}
 </div>
+{#if error}<p class="failed" role="alert">{error}</p>{/if}
 
 <style>
-	.self-test {
+	/* The button stands in the row of the page's tools, what it says below that row */
+	.said,
+	.failed {
+		flex-basis: 100%;
+		margin: 0;
+	}
+	.said {
 		display: grid;
 		gap: var(--space-2);
-		justify-items: start;
 	}
-	p {
+	.said p {
 		margin: 0;
 	}
 	.note {

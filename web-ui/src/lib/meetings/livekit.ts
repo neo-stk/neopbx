@@ -77,6 +77,9 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		E.ParticipantDisconnected,
 		E.TrackSubscribed,
 		E.TrackUnsubscribed,
+		// The room still has the track as it reports it unsubscribed; these two come once it is gone
+		E.TrackSubscriptionStatusChanged,
+		E.TrackUnpublished,
 		E.TrackMuted,
 		E.TrackUnmuted,
 		E.LocalTrackPublished,

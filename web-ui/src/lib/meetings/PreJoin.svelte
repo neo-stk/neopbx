@@ -1,17 +1,16 @@
 <!--
   Before joining: the meeting's name and organiser, a preview of the camera
-  with a level meter of the microphone, the devices to use, the rest of the
-  audio and video settings, a test of the connection, whether to come
-  in with the microphone and the camera on, the name to show and the
-  passcode when the meeting has one, and that the meeting is recorded, when
-  it is. The browser asks for the devices only
-  when the preview starts; a refusal is one sentence and joining still
-  works without them.
+  with a level meter of the microphone, the audio and video settings with
+  the devices to use, a test of the connection, whether to come in with the
+  microphone and the camera on, the name to show and the passcode when the
+  meeting has one, and that the meeting is recorded, when it is. The browser
+  asks for the devices only when the preview starts; a refusal is one
+  sentence and joining still works without them.
 -->
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import type { Public } from '#lib/api/meetings.ts';
-	import { formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatPercent } from '#lib/i18n/format.ts';
 	import { levelOf } from '#lib/webcaller/audio.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -20,7 +19,6 @@
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Meter from '#lib/ui/Meter.svelte';
-	import Select from '#lib/ui/Select.svelte';
 	import MediaSettings from './MediaSettings.svelte';
 	import SelfTest from './SelfTest.svelte';
 	import { constraints, readMedia, writeMedia, type MediaPrefs } from './media.ts';
@@ -42,8 +40,6 @@
 	let camera = $state(true);
 	let media = $state.raw<MediaPrefs>(readMedia());
 	let settings = $state(false);
-	let mics = $state.raw<MediaDeviceInfo[]>([]);
-	let cameras = $state.raw<MediaDeviceInfo[]>([]);
 	let deviceError = $state<string | null>(null);
 	let level = $state(0);
 	let nameError = $state<string | undefined>(undefined);
@@ -84,10 +80,6 @@
 			return;
 		}
 		stream = got;
-		const all = await navigator.mediaDevices.enumerateDevices();
-		if (mine !== turn) return;
-		mics = all.filter((d) => d.kind === 'audioinput');
-		cameras = all.filter((d) => d.kind === 'videoinput');
 		if (preview) preview.srcObject = got;
 		const track = got.getAudioTracks()[0];
 		if (track) {
@@ -125,23 +117,6 @@
 		stop();
 		onjoin(name.trim(), passcode.trim(), { mic, camera });
 	}
-
-	/** A device kept from last time that is not there now shows as the browser's choice */
-	const shown = (id: string, list: { value: string }[]) => (list.some((o) => o.value === id) ? id : '');
-	const micOptions = $derived([
-		{ value: '', label: t('meet.device_default') },
-		...mics.map((d, i) => ({
-			value: d.deviceId,
-			label: d.label || t('meet.microphone_n', { n: formatNumber(i + 1) })
-		}))
-	]);
-	const cameraOptions = $derived([
-		{ value: '', label: t('meet.device_default') },
-		...cameras.map((d, i) => ({
-			value: d.deviceId,
-			label: d.label || t('meet.camera_n', { n: formatNumber(i + 1) })
-		}))
-	]);
 </script>
 
 <div class="prejoin">
@@ -190,24 +165,6 @@
 		{/if}
 		<Checkbox class="join-mic" label={t('meet.join_with_mic')} bind:checked={mic} />
 		<Checkbox class="join-camera" label={t('meet.join_with_camera')} bind:checked={camera} />
-		{#if mics.length > 1 && mic}
-			<Field label={t('meet.microphone')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						options={micOptions}
-						bind:value={() => shown(media.mic, micOptions), (v) => change({ ...media, mic: v })}
-					/>{/snippet}
-			</Field>
-		{/if}
-		{#if cameras.length > 1 && camera}
-			<Field label={t('meet.camera')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						options={cameraOptions}
-						bind:value={() => shown(media.camera, cameraOptions), (v) => change({ ...media, camera: v })}
-					/>{/snippet}
-			</Field>
-		{/if}
 		<div class="tools">
 			<Button class="media-settings" size="sm" icon="tune" onclick={() => (settings = true)}
 				>{t('meet.media')}</Button

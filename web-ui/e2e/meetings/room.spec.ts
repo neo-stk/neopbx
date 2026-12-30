@@ -372,9 +372,12 @@ test('the self test before joining measures the way to the server and back', asy
 	const page = await person(TONES.lea);
 	await page.goto(`/meet/${await meeting(true)}`);
 	await page.getByRole('button', { name: 'Test the connection' }).click({ timeout: 30_000 });
-	await expect(page.locator('.test-result')).toBeVisible({ timeout: 60_000 });
-	await expect(page.getByText(/^Microphone: .*bit\/s/)).toBeVisible();
-	await expect(page.getByText(/^Camera: .*bit\/s, .* × /)).toBeVisible();
+	const result = page.locator('.test-result');
+	await expect(result).toBeVisible({ timeout: 60_000 });
+	// The figures come only with a connection that is not good, as on a busy machine
+	const figures = (await result.getAttribute('data-rating')) === 'good' ? 0 : 1;
+	await expect(page.getByText(/^Microphone: .*bit\/s/)).toHaveCount(figures);
+	await expect(page.getByText(/^Camera: .*bit\/s, .* × /)).toHaveCount(figures);
 	await expectNoAxeViolations(page);
 });
 

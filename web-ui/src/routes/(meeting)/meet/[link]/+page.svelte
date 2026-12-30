@@ -489,15 +489,16 @@
 		grid-area: panel;
 		min-height: 0;
 		overflow: auto;
-		padding: var(--space-3);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
+		padding-inline-start: var(--space-3);
+		border-inline-start: 1px solid var(--rule);
 	}
 	@media (max-width: 899px) {
 		.panel {
 			grid-area: stage;
 			background: var(--bg);
 			z-index: 1;
+			padding-inline-start: 0;
+			border-inline-start: 0;
 		}
 	}
 	.captions {

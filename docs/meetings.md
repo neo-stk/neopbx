@@ -570,8 +570,8 @@ the same without the passcode, for the link in the mail.
 `/meet/<link>` is its own part of the web app (`routes/(meeting)`): no console shell, the same page
 for guests and colleagues, who see nothing else of the console.
 
-1. Before joining: the meeting's title and organiser, a camera preview and a microphone meter, the
-   devices, "Audio and video…" and "Test the connection" (below), whether to come in with microphone and camera on, the name to show (a colleague's is
+1. Before joining: the meeting's title and organiser, a camera preview and a microphone meter,
+   "Audio and video…" with the devices and "Test the connection" (below), whether to come in with microphone and camera on, the name to show (a colleague's is
    filled in) and the passcode when needed.
 2. The lobby: one sentence while an organiser decides, and Leave.
 3. The meeting: the grid, or the speaker layout with a shared screen or the one who spoke last
@@ -610,7 +610,8 @@ goes to the server.
 
 **The self test** (`selftest.ts`, `POST /api/meet/{link}/check`) sends the preview's camera and
 microphone into a room of its own and receives them there again over a second connection, on the path
-a meeting takes, and rates what came back over eight seconds with the same bounds. It needs no
+a meeting takes, and rates what came back over eight seconds with the same bounds. The page says it in a
+sentence and shows the figures only when the connection is not good. It needs no
 passcode, since nobody else can come into that room. The room closes after 45 seconds; one address
 gets six tests in ten minutes, and at most 20 run at once (429 `meeting_check_limit`).
 
