@@ -273,3 +273,38 @@ func TestTheLastLookEndsWithItsChecks(t *testing.T) {
 	}
 	h.overAndClean()
 }
+
+// Line 1 rings as the last one, and the call saved time by a second dial before: it rings on for
+// that time after its ring time, and line 2, which is back only then, has the call.
+func TestTheLastLineRingsOnForTheTimeSaved(t *testing.T) {
+	h, _, l := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	h.carrierA.SetNumber("112", rings)
+	h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Millisecond})
+	l.away["trk-2"] = true
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		rests := o.d.Trunks[o.next]
+		o.next, o.pass, o.limited, o.secondDial = len(o.d.Trunks), 1, false, true
+		o.resting, o.addressed = []TrunkChoice{rests}, map[string]bool{hopEndpoint(rests): true}
+		c.Cancel(restTimer)
+		c.After("outbound", time.Minute)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Minute + DefaultEmergencyRing/2)
+	if h.call("c1").Ended() || h.carrierA.Calls() != 1 {
+		t.Fatalf("line 1 does not ring on: %+v", h.call("c1"))
+	}
+	l.mu.Lock()
+	l.away["trk-2"] = false
+	l.mu.Unlock()
+	h.advance(restAgain + 5*time.Second)
+	if !h.a1.TalksTo(h.carrierB) {
+		t.Errorf("line 2 is back and does not have the call: %+v", h.call("c1"))
+	}
+	h.overAndClean()
+}
