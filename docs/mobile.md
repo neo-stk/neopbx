@@ -1697,7 +1697,8 @@ Who else can use the install key and the session on the same computer:
     Where this cannot work, Settings only says that the version is out and who installs it: no
     pkexec, no systemd, a system whose `/usr` is read-only, an app that runs as root, or a session
     polkit does not count as active, such as a remote one (`can-install-update`).
-  - Disk image: installed for the whole computer, with no raised step of the app's (P155a (5)):
+  - Disk image: the app replaces itself where the account may change its folder
+    ([updates.md](updates.md#macos)). Elsewhere there is no raised step of the app's (P155a (5)):
     Settings only says that the version is out and who installs it; nothing is downloaded and no
     installer is offered.
 
@@ -1793,7 +1794,8 @@ Who else can use the install key and the session on the same computer:
   `NEOPBX_DOCK=off` in the environment turns docking off on any Linux desktop.
 - Settings, "Start and phone links" and "Screen edge", show on a computer only; the dock option only where the system can dock.
 - macOS runs without the App Sandbox and with the microphone entitlement, as the Electron app;
-  the builds are unsigned (decision P60).
+  a release is signed and notarised ([updates.md](updates.md#macos)), every other build only for the
+  computer it was made on (decision P60).
 
 Building needs the system's Flutter desktop tools (Visual Studio with C++ on Windows, Xcode on
 macOS; on Linux `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libpulse-dev`),
