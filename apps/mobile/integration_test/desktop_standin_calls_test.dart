@@ -87,8 +87,10 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
-          secretStoreProvider.overrideWithValue(platformSecretStore()),
-          preferencesProvider.overrideWithValue(PlatformPreferencesStore()),
+          // Signed out at its start, whoever used the app on this computer before
+          // (the system's own stores: desktop_smoke_test.dart)
+          secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
         ],
         child: const NeoPbxApp(),
       ),
