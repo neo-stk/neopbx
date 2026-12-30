@@ -248,7 +248,7 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 			return false
 		}
 		if c.Now().Before(v.restUntil) {
-			v.restUntil = c.Now().Add(keysPause)
+			v.restUntil, v.dropped = c.Now().Add(keysPause), true
 			return true
 		}
 		full := v.full
@@ -266,6 +266,7 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 		if v.playback != "" {
 			v.stop(c)
 		}
+		v.dropped = false // this one counts
 		v.press(c, e.Digit)
 		return true
 	}

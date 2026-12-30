@@ -403,6 +403,32 @@ func TestTheCallerHearsThatAKeyTypedAheadDidNotCount(t *testing.T) {
 			t.Errorf("the next question begins without a word about the keys: %s", lastPlay(o.harness))
 		}
 	})
+	t.Run("somebody types on", func(t *testing.T) {
+		o := keysWait(t, strings.Repeat(keyNext, mostAhead+1))
+		repeats := 0
+		for range 300 { // each sound of the question lasts a second here
+			before := lastPlay(o.harness)
+			o.advance(time.Second)
+			if p := lastPlay(o.harness); p != before && strings.Contains(p, "voicemail/message_menu") {
+				if repeats++; !strings.Contains(p, invalid) {
+					t.Fatalf("time %d the question comes without a word about the keys: %s", repeats, p)
+				}
+			}
+			if repeats == 3 {
+				break
+			}
+			o.types(o.b1, keyNext)
+		}
+		if repeats != 3 {
+			t.Fatalf("the question came %d times, want 3", repeats)
+		}
+		// A key that counts after the pause is answered as always
+		o.advance(keysPause)
+		o.types(o.b1, keyBack)
+		if p := lastPlay(o.harness); !strings.Contains(p, "voicemail/main_menu") || strings.Contains(p, invalid) {
+			t.Errorf("a key that counted is called invalid: %s", p)
+		}
+	})
 	t.Run("nothing to say", func(t *testing.T) {
 		h, _, b1, messages := aheadHarness(t, 1)
 		b1.Dial("*97")
