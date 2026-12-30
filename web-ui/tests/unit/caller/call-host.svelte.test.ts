@@ -66,6 +66,7 @@ afterEach(() => {
 	cleanup();
 	caller.phone = null;
 	caller.profile = null;
+	caller.names = {};
 	caller.own = { calls: [], elsewhere: [], moves: {}, failed: false };
 });
 
@@ -228,4 +229,43 @@ test('Join is hidden for emergency and unanswered calls, Transfer survives swapp
 	phone([a, ringingOut]);
 	render(CallHost);
 	expect(within(screen.getByRole('group', { name: 'Call with Ben Kohl' })).queryByRole('button', { name: 'Join' })).toBeNull();
+});
+
+test('Add to contacts on a moved call uses the far party number instead of own extension', async () => {
+	caller.profile = { extension: { id: '1', number: '200' }, features: {} } as never;
+	caller.names = {
+		'+493023125888': {
+			number: '+493023125888',
+			source: '',
+			name: '',
+			company: '',
+			kind: '',
+			entry_id: null,
+			extension_id: null,
+			contact: null
+		}
+	};
+	caller.own = {
+		calls: [
+			{
+				id: 'oc1',
+				device_id: 'd1',
+				state: 'talking',
+				remote: { number: '+493023125888', extension: '', name: '+493023125888' },
+				move: { to_device_id: 'd1', from_device_id: 'd2', state: 'moved' }
+			}
+		],
+		elsewhere: [],
+		moves: {},
+		failed: false
+	} as never;
+	phone([call({ id: 'c1', state: 'active', remote: { number: '200', name: '200' } })]);
+	ui.large = true;
+	render(CallHost);
+	await fireEvent.click(screen.getByRole('button', { name: en.caller.recent.add_contact }));
+	expect(ui.selected).toMatchObject({
+		kind: 'party',
+		editing: true,
+		party: { number: '+493023125888', name: '' }
+	});
 });

@@ -91,12 +91,12 @@
 	const moveNote = $derived(movedTo ? null : moveStatus(currentMove, (id) => caller.deviceName(id)));
 	const moveBusy = $derived(currentMove?.take === false && currentMove.state === 'ringing');
 
+	const currentFar = $derived(current ? named(current).remote : null);
+
 	// A call the phone system knows as a fax (kind fax, call.fax) is drawn as one:
 	// the box, the direction, the page; Take as fax is for answered voice calls from outside
 	const fromOutside = $derived(
-		!!current &&
-			!!current.remote.number &&
-			!caller.colleagues.some((x) => sameNumber(x.number, current.remote.number))
+		!!currentFar?.number && !caller.colleagues.some((x) => sameNumber(x.number, currentFar.number))
 	);
 	const ownCall = $derived(current ? caller.ownCallOf(current) : null);
 
@@ -244,15 +244,17 @@
 
 	/** Nobody knows the number: their page opens with the contact to fill in */
 	function addContact(call: CallSnapshot) {
+		const far = named(call).remote;
+		const label = caller.nameOf(far.number, far.name === far.number ? '' : far.name);
 		ui.large = false;
-		ui.open(numberParty(call.remote.number, caller.nameOf(call.remote.number, call.remote.name)), true);
+		ui.open(numberParty(far.number, label), true);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link('/phone/recent'));
 	}
 
 	/** The page of the other side, over whatever list is shown; the settings and a phone's keypad have none */
 	const canOpenPerson = $derived(
-		!!current?.remote.number && !conference && !movedTo && !isEmergency(current)
+		!!current && !!currentFar?.number && !conference && !movedTo && !isEmergency(current)
 	);
 	function openPerson() {
 		if (!current) return;
@@ -461,7 +463,7 @@
 			here={onPhone ? 'phone' : 'computer'}
 			two={others.length > 0}
 			onshrink={() => (ui.large = false)}
-			contact={contactOf(caller.names[current.remote.number])}
+			contact={currentFar ? contactOf(caller.names[currentFar.number]) : null}
 			{moveBusy}
 			{moveNote}
 			{microphone}
@@ -484,7 +486,7 @@
 				takeFax: () => void takeFax(),
 				openDoor: () => door && void open(door.call),
 				addContact:
-					!conference && !faxView && isUnknown(caller.names[current.remote.number], current.remote.number)
+					!conference && !faxView && currentFar && isUnknown(caller.names[currentFar.number], currentFar.number)
 						? () => addContact(current)
 						: undefined
 			}}
