@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { MAX_FILE } from '#lib/api/meetings.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -21,6 +22,7 @@
 	import MediaSettings from '#lib/meetings/MediaSettings.svelte';
 	import { readMedia, type MediaPrefs } from '#lib/meetings/media.ts';
 	import { canShare, shareLink } from '#lib/meetings/share.ts';
+	import { TILE_GAP, tileWidth } from '#lib/meetings/tiles.ts';
 	import TalkPanel from '#lib/meetings/TalkPanel.svelte';
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
 	import PreJoin from '#lib/meetings/PreJoin.svelte';
@@ -108,6 +110,14 @@
 					: null
 	);
 	const rest = $derived(big ? tiles.filter((p) => p.identity !== big.identity) : tiles);
+
+	// The room the tiles have, which they fill
+	let width = $state(0);
+	let height = $state(0);
+	const tile = $derived(tileWidth(rest.length, width, height));
+	// On a phone an open panel takes the stage's place, and one tile stays above it
+	const narrow = new MediaQuery('(max-width: 899px)');
+	const strip = $derived(narrow.current && session.panel !== 'none' ? session.speaker : null);
 
 	async function share() {
 		const how = await shareLink(session.meeting?.title ?? '', session.meeting?.url ?? '');
@@ -305,16 +315,37 @@
 			</div>
 		</header>
 
-		<section class="stage" class:speaker={!!big || showsPage} aria-label={t('meet.stage')}>
-			{#if showsPage}<SharedPage view={session.shared} {recorded} />{/if}
-			{#if big}
-				<div class="featured"><Tile {session} peer={big} large {hideNames} /></div>
+		<section class="stage" aria-label={t('meet.stage')}>
+			{#if strip}
+				<div class="row above"><div class="small"><Tile {session} peer={strip} {hideNames} /></div></div>
+			{:else}
+				{#if showsPage}<SharedPage view={session.shared} {recorded} />{/if}
+				{#if big}
+					<div class="featured"><Tile {session} peer={big} large {hideNames} /></div>
+				{/if}
+				{#if big || showsPage}
+					{#if rest.length}
+						<div class="row">
+							{#each rest as peer (peer.identity)}
+								<div class="small"><Tile {session} {peer} {hideNames} /></div>
+							{/each}
+						</div>
+					{/if}
+				{:else}
+					<div
+						class="grid"
+						class:scroll={tile.scroll}
+						style:--gap="{TILE_GAP}px"
+						style:--tile="{tile.width}px"
+						bind:clientWidth={width}
+						bind:clientHeight={height}
+					>
+						{#each rest as peer (peer.identity)}
+							<div class="cell"><Tile {session} {peer} {hideNames} /></div>
+						{/each}
+					</div>
+				{/if}
 			{/if}
-			<div class="grid" data-count={rest.length}>
-				{#each rest as peer (peer.identity)}
-					<Tile {session} {peer} {hideNames} />
-				{/each}
-			</div>
 		</section>
 
 		{#if session.panel !== 'none'}
@@ -545,13 +576,40 @@
 		flex: 1;
 		min-height: 12rem;
 	}
+	/* The tiles fill it; it takes no size from them */
 	.grid {
-		display: grid;
-		gap: var(--space-2);
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-content: center;
+		gap: var(--gap);
 	}
-	.stage.speaker .grid {
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+	.grid.scroll {
+		overflow: auto;
+		align-content: start;
+	}
+	.cell {
+		width: var(--tile);
+	}
+	/* One line of small ones beside something large */
+	.row {
+		flex: none;
+		display: flex;
+		gap: var(--space-2);
+		overflow-x: auto;
+	}
+	.row.above {
+		justify-content: center;
+	}
+	.small {
+		flex: none;
+		width: 10rem;
+	}
+	.above .small {
+		width: 13rem;
 	}
 	.panel {
 		grid-area: panel;
@@ -561,10 +619,11 @@
 		border-inline-start: 1px solid var(--rule);
 	}
 	@media (max-width: 899px) {
+		.meeting.with-panel {
+			grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+			grid-template-areas: 'head' 'stage' 'panel' 'captions' 'controls';
+		}
 		.panel {
-			grid-area: stage;
-			background: var(--bg);
-			z-index: 1;
 			padding-inline-start: 0;
 			border-inline-start: 0;
 		}

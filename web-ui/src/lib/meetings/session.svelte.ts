@@ -169,6 +169,12 @@ export class MeetingSession {
 		return tileOrder(this.peers, this.layout, this.lastSpoke);
 	}
 
+	/** The one of the others to look at while there is room for one: a shared screen, or who spoke last */
+	get speaker(): Peer | null {
+		const order = tileOrder(this.peers, 'speaker', this.lastSpoke);
+		return order.find((p) => !p.local) ?? order[0] ?? null;
+	}
+
 	/** Reads the meeting behind the link */
 	async load(): Promise<void> {
 		this.phase = 'loading';

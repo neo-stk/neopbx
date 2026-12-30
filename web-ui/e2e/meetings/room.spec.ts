@@ -548,6 +548,94 @@ test('a second meeting does not see the first one', async () => {
 	expect((await others(anna)).map((p) => p.name)).not.toContain('Ben Elsewhere');
 });
 
+test('the tiles fill the page, with one person as with nine', async () => {
+	const page = await person(TONES.lea);
+	await joinAs(page, await meeting(false), 'Lea Alone');
+	await live(page);
+	/** Puts n people into the room as this page sees it; speaking says who does */
+	const people = (n: number, speaking = -1) =>
+		page.evaluate(
+			([n, speaking]) => {
+				const s = (window as unknown as { neopbxMeeting: Record<string, unknown> })
+					.neopbxMeeting as unknown as {
+					room: { peers(): { identity: string; name: string; local: boolean; speaking: boolean }[] };
+					syncPeers(): void;
+				};
+				const me = { ...s.room.peers().find((p) => p.local), speaking: false };
+				const list = Array.from({ length: n }, (_, i) =>
+					i
+						? {
+								...me,
+								identity: `p${i}`,
+								participantId: '',
+								name: `Guest ${i}`,
+								local: false,
+								speaking: i === speaking
+							}
+						: me
+				);
+				s.room.peers = () => list as never;
+				s.syncPeers();
+			},
+			[n, speaking] as const
+		);
+	const boxes = () =>
+		page.evaluate(() => {
+			const of = (e: Element) => {
+				const { x, y, width, height } = e.getBoundingClientRect();
+				return { x, y, width, height };
+			};
+			return {
+				stage: of(document.querySelector('.grid') ?? document.body),
+				tiles: [...document.querySelectorAll('.grid figure.tile')].map(of)
+			};
+		});
+	const check = async (n: number) => {
+		await people(n);
+		await expect.poll(async () => (await boxes()).tiles.length).toBe(n);
+		// The page measures the room after it drew
+		await expect
+			.poll(async () => {
+				const { stage, tiles } = await boxes();
+				const [one] = tiles;
+				if (!one) return 'no tile';
+				for (const t of tiles) {
+					if (Math.abs(t.width - one.width) > 1 || Math.abs(t.width / t.height - 16 / 9) > 0.02)
+						return `sizes ${JSON.stringify(tiles)}`;
+					if (
+						t.x < stage.x - 1 ||
+						t.y < stage.y - 1 ||
+						t.x + t.width > stage.x + stage.width + 1 ||
+						t.y + t.height > stage.y + stage.height + 1
+					)
+						return `outside ${JSON.stringify({ stage, t })}`;
+				}
+				// 16 to 9 does not fill every shape, but the rows reach from side to side or from top to bottom
+				const wide = Math.max(...tiles.map((t) => t.x + t.width)) - Math.min(...tiles.map((t) => t.x));
+				const high = Math.max(...tiles.map((t) => t.y + t.height)) - Math.min(...tiles.map((t) => t.y));
+				return wide > stage.width - 12 || high > stage.height - 12
+					? 'fills'
+					: `${wide} x ${high} of ${stage.width} x ${stage.height}`;
+			})
+			.toBe('fills');
+	};
+	for (const n of [1, 2, 3, 5, 9]) await check(n);
+	await page.getByRole('button', { name: /^People/ }).click();
+	await expect(page.locator('.panel')).toBeVisible();
+	for (const n of [3, 9]) await check(n);
+	// On a phone whoever speaks stays above the panel
+	await page.setViewportSize({ width: 390, height: 844 });
+	await people(5, 3);
+	const strip = page.locator('.stage figure.tile');
+	await expect(strip).toHaveCount(1);
+	await expect(strip).toContainText('Guest 3');
+	const [tile, panel] = [await strip.boundingBox(), await page.locator('.panel').boundingBox()];
+	expect((tile?.y ?? 0) + (tile?.height ?? 0)).toBeLessThanOrEqual(panel?.y ?? 0);
+	expect(panel?.height ?? 0).toBeGreaterThan(200);
+	await page.getByRole('button', { name: /^People/ }).click();
+	for (const n of [1, 2, 3, 5, 9]) await check(n);
+});
+
 test('the self test before joining measures the way to the server and back', async () => {
 	const page = await person(TONES.lea);
 	await page.goto(`/meet/${await meeting(true)}`);
