@@ -687,6 +687,8 @@ macos_update() {
     from=$SECONDS
     code=0; wait "$helper" || code=$?
     [ "$code" = 1 ] || { cat "$work/helper-$broken.log" >&2; fail "the helper of the version that $what ended with $code"; }
+    # A crash is noticed at once, only an app that hangs takes the whole 90 seconds
+    [ "$what" = hangs ] || [ $((SECONDS - from)) -le 30 ] || fail "the old version waited $((SECONDS - from)) seconds after one that $what"
     [ "$(short_version "$app")" = 90.0.1 ] || fail "the version that $what left version $(short_version "$app")"
     for _ in $(seq 1 60); do
       pid="$(running)"
