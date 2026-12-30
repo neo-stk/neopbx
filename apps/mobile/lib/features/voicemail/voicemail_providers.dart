@@ -441,10 +441,16 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       );
       if (stale()) return;
       final latest = state.value ?? current;
-      final existingIds = {for (final m in latest.messages) m.id};
+      // The server still has the message that waits for Undo
+      final pendingId = latest.pendingDelete?.message.id;
+      final existingIds = {for (final m in latest.messages) m.id, ?pendingId};
       final added = page.items.where((m) => existingIds.add(m.id)).toList();
       state = AsyncData(
-        latest.copyWith(messages: [...latest.messages, ...added], totalMessages: page.total, loadingMore: false),
+        latest.copyWith(
+          messages: [...latest.messages, ...added],
+          totalMessages: pendingId == null ? page.total : page.total - 1,
+          loadingMore: false,
+        ),
       );
     } on Object {
       if (stale()) return;

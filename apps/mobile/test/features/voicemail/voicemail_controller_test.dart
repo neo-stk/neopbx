@@ -51,6 +51,21 @@ void main() {
     });
   }
 
+  test('a next page brings back no message that waits for Undo, nor counts it', () async {
+    final repo = _PagedRepository(await FakeVoicemailRepository.fernhill().listMyBoxes())..next.complete();
+    final c = containerWith(repo);
+    addTearDown(c.dispose);
+    final before = await c.read(voicemailControllerProvider.future);
+    final controller = c.read(voicemailControllerProvider.notifier);
+    final deleted = before.messages.last;
+    await controller.deleteWithUndo(deleted);
+    await controller.loadMore();
+    final after = c.read(voicemailControllerProvider).requireValue;
+    expect(after.messages, hasLength(greaterThanOrEqualTo(before.messages.length - 1)));
+    expect(after.messages.map((m) => m.id), isNot(contains(deleted.id)));
+    expect(after.totalMessages, before.totalMessages - 1);
+  });
+
   test('a refresh leaves a deleted message out of the unread count until Undo', () async {
     final c = containerWith(FakeVoicemailRepository.fernhill());
     addTearDown(c.dispose);

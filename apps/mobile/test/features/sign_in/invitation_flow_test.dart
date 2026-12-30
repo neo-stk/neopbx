@@ -165,9 +165,12 @@ void main() {
     await flow().confirmEnrolment();
     await flow().setupPasskey();
     secrets.refuse = true;
+    final codes = state().recoveryCodes;
+    expect(codes, isNotEmpty);
     await flow().recoveryCodesSaved();
     expect(state().step, SignInStep.setupRecovery);
     expect(state().problem, isNotNull);
+    expect(state().recoveryCodes, codes, reason: 'they are still to be saved');
 
     secrets.refuse = false;
     await flow().recoveryCodesSaved();

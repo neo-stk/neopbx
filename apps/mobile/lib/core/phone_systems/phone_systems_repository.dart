@@ -472,7 +472,18 @@ class PhoneSystemsRepository {
   Future<bool> deleteOwed(String key) async => (await _readMap(pendingSecretsKey)).containsKey(key);
 
   /// A new sign-in is about to write [key]: a delete still owed for it was for the sign-in before.
-  Future<void> keepSecret(String key) => _secretDeletes.run(() => _editSecrets((p) => p.remove(key) != null));
+  Future<void> keepSecret(String key) => _secretDeletes.run(() async {
+    String? id;
+    await _editSecrets((p) => (id = p.remove(key)) != null);
+    if (id case final id?) await _settled(id);
+  });
+
+  /// Settings no longer says that something of [id] is left behind, once nothing is.
+  Future<void> _settled(String id) async {
+    if ((await _endedSessions()).containsKey('session.$id')) return;
+    if ((await _readMap(pendingSecretsKey)).containsValue(id)) return;
+    _setFailed(id, false);
+  }
 
   /// The phone systems with something of an ended session still in the
   /// store, by id.
@@ -580,7 +591,7 @@ class PhoneSystemsRepository {
           await _editPending((p) => p.remove(key) != null);
           if (sessionId.isNotEmpty) await onEndedDeleted?.call(id, sessionId);
         }
-        if (!secretsLeft.containsValue(id)) _setFailed(id, false);
+        await _settled(id);
       } on Object {
         failed = true;
       }
@@ -593,7 +604,7 @@ class PhoneSystemsRepository {
           await _withDeadline(() => secrets.delete(key));
           await _editSecrets((p) => p.remove(key) != null);
         });
-        if (!ended.containsKey('session.$id')) _setFailed(id, false);
+        await _settled(id);
       } on Object {
         failed = true;
       }

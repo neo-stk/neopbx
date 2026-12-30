@@ -36,6 +36,31 @@ void main() {
     expect([for (final f in after.items) f.id], ['43']);
     expect(after.loadingMore, isFalse);
   });
+
+  test('no next page is loaded while another box is on its way, whose faxes may not come', () async {
+    final repo = _PagedRepository()..second = Completer<void>();
+    final c = ProviderContainer(
+      overrides: [
+        faxRepositoryProvider.overrideWithValue(repo),
+        faxLiveChangesProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(faxControllerProvider, (_, _) {});
+    await c.read(faxControllerProvider.future);
+    final controller = c.read(faxControllerProvider.notifier);
+    final switching = controller.selectBox('2');
+    final loading = controller.loadMore();
+    repo.second!.completeError(StateError('offline'));
+    expect(await switching, isFalse);
+    repo.next.complete();
+    await loading;
+    FaxState now() => c.read(faxControllerProvider).requireValue;
+    expect(now().boxId, isNull);
+    expect([for (final f in now().items) f.id], ['41']);
+    await controller.loadMore();
+    expect([for (final f in now().items) f.id], ['41', '42'], reason: 'the list goes on');
+  });
 }
 
 /// One fax a page, and a next page that waits for [next].
@@ -47,7 +72,7 @@ class _PagedRepository extends FakeFaxRepository {
           FaxBoxInfo(id: '2', name: 'Support', faxNumber: '+493023125401'),
         ],
         faxes: [
-          for (final (id, box) in [('41', '1'), ('42', '1'), ('43', '2')])
+          for (final (id, box) in [('41', '1'), ('42', '1'), ('43', '2'), ('44', '2')])
             FaxItem.fromJson({
               'id': id,
               'box_id': box,
@@ -62,9 +87,16 @@ class _PagedRepository extends FakeFaxRepository {
 
   final next = Completer<void>();
 
+  /// What the first page of the second box waits for.
+  Completer<void>? second;
+
   @override
   Future<FaxListPage> list({String? boxId, int limit = 100, int offset = 0}) async {
-    if (offset > 0) await next.future;
+    if (offset > 0) {
+      await next.future;
+    } else if (boxId == '2') {
+      await second?.future;
+    }
     return super.list(boxId: boxId, limit: 1, offset: offset);
   }
 }
