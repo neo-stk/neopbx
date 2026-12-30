@@ -191,6 +191,8 @@ case "$cmd" in
             echo "NEOPBX_PORT=$port"
             echo "NEOPBX_DATA_DIR=$dir/data"
             echo "NEOPBX_TIMESYNC=off"
+            # 443 takes a right the runner does not have, and Admin home would say so
+            echo "NEOPBX_SITES_TUNNEL_PORT=0"
             # The suites send everything from one address
             echo "NEOPBX_RATE_LIMIT_API=1000000"
             echo "NEOPBX_RATE_LIMIT_READ=1000000"

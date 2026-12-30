@@ -892,6 +892,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'sites_port_closed',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/sites',
+				details: { port: '443', code: 'taken', by: 'caddy' }
+			},
+			title: 'The port for remote sites is not open',
+			detail:
+				'caddy has UDP port 443. For now, remote sites connect over HTTPS, and a bad line cuts into the sound sooner. If a reverse proxy has the port, turn HTTP/3 off in it. The server takes the port as soon as it is free.',
+			action: 'Open'
+		},
+		{
+			item: {
 				kind: 'plain_http_open',
 				severity: 'warning',
 				count: 1,

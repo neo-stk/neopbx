@@ -106,21 +106,13 @@ func (p *siteParts) setHandler(m *certs.Manager, handler http.Handler, svc *prov
 	})
 }
 
-// listenQUIC opens the gateways' QUIC tunnel on NEOPBX_SITES_TUNNEL_PORT.
-// A port that cannot be opened is logged: gateways still reach the
-// server over the WebSocket.
-func (p *siteParts) listenQUIC(ctx context.Context, cfg *config.Config, m *certs.Manager) {
+// keepQUIC keeps the gateways' QUIC tunnel on NEOPBX_SITES_TUNNEL_PORT open while there
+// is a remote site.
+func (p *siteParts) keepQUIC(ctx context.Context, cfg *config.Config, m *certs.Manager) {
 	if cfg.SitesTunnelPort == 0 || m == nil {
 		return
 	}
-	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.SitesTunnelPort))
-	at, err := p.svc.ListenQUIC(ctx, addr, certs.ServerTLSConfig(m))
-	if err != nil {
-		log.Printf("WARN: the remote sites' tunnel cannot listen on UDP %s (NEOPBX_SITES_TUNNEL_PORT): %v; gateways use the WebSocket", addr, err)
-		return
-	}
-	p.svc.SetTunnelPort(cfg.SitesTunnelPort)
-	log.Printf("Remote site gateways on udp://%s (QUIC)", at)
+	p.svc.KeepQUIC(ctx, net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.SitesTunnelPort)), cfg.SitesTunnelPort, certs.ServerTLSConfig(m))
 }
 
 // goodbyeAfter is how long a stop may take before the gateways hear of it. The

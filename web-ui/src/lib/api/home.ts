@@ -68,6 +68,7 @@ export const ATTENTION_KINDS = [
 	'sip_requests_limited',
 	'address_blocked',
 	'emergency_line_caller_id',
+	'sites_port_closed',
 	'plain_http_open',
 	'devices_without_tls',
 	'handsets_differ',

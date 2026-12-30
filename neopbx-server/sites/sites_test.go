@@ -490,9 +490,11 @@ func TestTheRelayPassesOnlyItsSitesDevicesToAsterisk(t *testing.T) {
 	if flow != "192.168.1.20:5060" || m.Status != 200 {
 		t.Fatalf("the answer went to %q: %d", flow, m.Status)
 	}
-	if s, err := Get(r.ctx, r.db, hamburg.ID); err != nil || s.GatewayLANAddress != "192.168.1.5" {
-		t.Fatalf("the site does not say where phones connect to: %q %v", s.GatewayLANAddress, err)
-	}
+	// It is written beside the tunnel, which does not wait for the database
+	waitFor(t, "the site says where phones connect to", func() bool {
+		s, err := Get(r.ctx, r.db, hamburg.ID)
+		return err == nil && s.GatewayLANAddress == "192.168.1.5"
+	})
 	// The phone's answer does not wait for the database
 	var phones []Phone
 	waitFor(t, "the phone is written", func() bool {

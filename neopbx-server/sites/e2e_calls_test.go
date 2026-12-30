@@ -49,19 +49,15 @@ var (
 )
 
 // serveGateways is the server's end that gateways dial: the pairing
-// route and the WebSocket over HTTPS, and QUIC on a UDP port.
-func serveGateways(t *testing.T, svc *Service) (url, pin string) {
+// route and the WebSocket over HTTPS, and the UDP port that openPort opens.
+func serveGateways(t *testing.T, svc *Service, openPort func(context.Context, *tls.Config)) (url, pin string) {
 	t.Helper()
 	cert, leaf, _ := testCert(t, "pbx.test", false, nil, nil)
 	pin = sbc.PinOf(leaf)
 	serverTLS := &tls.Config{Certificates: []tls.Certificate{cert}}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	addr, err := svc.ListenQUIC(ctx, "127.0.0.1:0", serverTLS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc.SetTunnelPort(addr.(*net.UDPAddr).Port)
+	openPort(ctx, serverTLS)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/auth/state", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"success": true, "data": map[string]any{"csrf_token": "t0k"}})
@@ -111,7 +107,24 @@ func TestCallsThroughTheGatewayOverTCP(t *testing.T) {
 	callsThroughTheGateway(t, phonefarm.TCP, "websocket")
 }
 
-func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel string) {
+// farmOffice is an office of two phones, Anna (201) and Ben (202), behind a real gateway;
+// Clara (203) is at the server, and Dora (204) belongs to another site.
+type farmOffice struct {
+	*fixture
+	pbx                             *calls.PBX
+	svc                             *Service
+	gw                              *gateway.Gateway
+	farm                            *phonefarm.Farm
+	office                          Site
+	dora                            int64
+	annaPhone, benPhone, claraPhone *phonefarm.Phone
+	phone                           func(dev int64, name string, tone float64) *phonefarm.Phone
+}
+
+// newFarmOffice starts it all. The gateway's tunnel has to come up over tunnel; more
+// adds to the PBX's setup.
+func newFarmOffice(t *testing.T, transport phonefarm.Transport, tunnel, mediaPorts string, openPort func(*Service, context.Context, *tls.Config), more func(*calls.Setup)) *farmOffice {
+	t.Helper()
 	f := newFixture(t, storetest.Migrated(t))
 	anna := f.device("201", calling.DeviceDeskPhone, f.dept)  // office
 	ben := f.device("202", calling.DeviceDeskPhone, f.dept)   // office
@@ -129,7 +142,7 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	ext := func(number, name string, dev int64, offline bool) calls.Extension {
 		return calls.Extension{ID: "e" + number, Number: number, Name: name, Devices: []calls.Device{{ID: id(dev), Offline: offline}}}
 	}
-	pbx := calls.Start(t, calls.Setup{
+	setup := calls.Setup{
 		Extensions: []calls.Extension{
 			ext("201", "Anna", anna, true), ext("202", "Ben", ben, true),
 			ext("203", "Clara", clara, false), ext("204", "Dora", dora, true),
@@ -144,7 +157,11 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 			ApplyToDevices(cfg.Devices, a)
 			return nil
 		},
-	})
+	}
+	if more != nil {
+		more(&setup)
+	}
+	pbx := calls.Start(t, setup)
 	ctx := pbx.Context()
 
 	// The server's end, next to Asterisk on the sandbox network.
@@ -152,15 +169,12 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	astIP := netip.MustParseAddr(pbx.Asterisk.IP)
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
 		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{}})
-	url, pin := serveGateways(t, svc)
-	if tunnel == "websocket" {
-		svc.SetTunnelPort(0) // QUIC is off
-	}
+	url, pin := serveGateways(t, svc, func(ctx context.Context, conf *tls.Config) { openPort(svc, ctx, conf) })
 	svc.o.Pins = func() []string { return []string{pin} }
 
 	// The office: the gateway pairs with a code and starts.
 	sipPort := freePort(t, officeGateway.String())
-	office.Settings = sbc.Settings{SIPPort: sipPort, MediaPorts: map[string]string{"quic": "42000-42199", "websocket": "42200-42399"}[tunnel]}
+	office.Settings = sbc.Settings{SIPPort: sipPort, MediaPorts: mediaPorts}
 	if err := f.tx(func(tx *store.Tx) error { _, err := Update(f.ctx, tx, office); return err }); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +228,26 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	}
 	must(t, pbx.WaitOnline(ctx, id(anna)))
 	must(t, pbx.WaitOnline(ctx, id(ben)))
-	claraPhone := pbx.Phone(id(clara))
+	return &farmOffice{fixture: f, pbx: pbx, svc: svc, gw: gw, farm: farm, office: office, dora: dora,
+		annaPhone: annaPhone, benPhone: benPhone, claraPhone: pbx.Phone(id(clara)), phone: phone}
+}
+
+func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel string) {
+	o := newFarmOffice(t, transport, tunnel, map[string]string{"quic": "42000-42199", "websocket": "42200-42399"}[tunnel],
+		func(svc *Service, ctx context.Context, conf *tls.Config) {
+			if tunnel == "websocket" {
+				return // QUIC is off
+			}
+			addr, err := svc.ListenQUIC(ctx, "127.0.0.1:0", conf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc.SetTunnelPort(addr.(*net.UDPAddr).Port)
+		}, nil)
+	f, pbx, svc, gw, farm, office, dora, phone := o.fixture, o.pbx, o.svc, o.gw, o.farm, o.office, o.dora, o.phone
+	annaPhone, benPhone, claraPhone := o.annaPhone, o.benPhone, o.claraPhone
+	ctx := pbx.Context()
+	id := func(v int64) string { return strconv.FormatInt(v, 10) }
 
 	// call places a call and checks the audio both ways and the end.
 	call := func(name string, from, to *phonefarm.Phone, number, callID string) {

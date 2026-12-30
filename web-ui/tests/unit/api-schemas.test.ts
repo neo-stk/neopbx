@@ -384,6 +384,7 @@ import {
 	SitePhonePage,
 	SiteRefusal,
 	SiteSettings,
+	SitesPortProblem,
 	SiteStatus
 } from '../../src/lib/api/sites.ts';
 import {
@@ -590,6 +591,7 @@ const PAIRS: [string, unknown, string][] = [
 	['SitePage', SitePage, 'SitePage'],
 	['SiteSettings', SiteSettings, 'SiteSettings'],
 	['SiteCode', SiteCode, 'SiteCode'],
+	['SitesPortProblem', SitesPortProblem, 'SitesPortProblem'],
 	['SiteStatus', SiteStatus, 'SiteStatus'],
 	['SiteRefusal', SiteRefusal, 'SiteRefusal'],
 	['SiteEmergencyLine', SiteEmergencyLine, 'SiteEmergencyLine'],

@@ -52,7 +52,7 @@ through Docker's port mapping.
 | 443 | TCP | server | all addresses (`NEOPBX_HOST`) | `NEOPBX_HTTPS_PORT` | Console, API, web caller, provisioning over HTTPS (`NEOPBX_HTTPS`) |
 | 80 | TCP | server | all addresses | `NEOPBX_HTTP_PORT` | Let's Encrypt's HTTP-01 challenges; everything else is sent to HTTPS |
 | 3376 | TCP | server | 127.0.0.1 on a new install (`NEOPBX_PLAIN_HOST`; without it `NEOPBX_HOST`) | `NEOPBX_PORT` | The same over plain HTTP, for a reverse proxy. For a proxy on another machine, set `NEOPBX_PLAIN_HOST` to the address it reaches |
-| 443 | UDP | server | all addresses (`NEOPBX_HOST`) | `NEOPBX_SITES_TUNNEL_PORT` | The remote site gateways' QUIC tunnel ([sbc.md](sbc.md)); with 0, or when UDP is blocked, gateways use the WebSocket |
+| 443 | UDP | server | all addresses (`NEOPBX_HOST`) | `NEOPBX_SITES_TUNNEL_PORT` | The remote site gateways' QUIC tunnel ([sbc.md](sbc.md)), open only while there is a remote site; with 0, or when UDP is blocked, gateways use the WebSocket |
 | 3377 | TCP | server | all addresses | `NEOPBX_PROVISIONING_PORT` | Desk phones only, over HTTPS: the server asks for their device certificates ([provisioning.md](provisioning.md)). The installers set it; the server's default is 0 (off) |
 | off | TCP | server | all addresses | `NEOPBX_PROVISIONING_HTTP_PORT` | Desk phones only, plain HTTP for the files without secrets; 0 (off) by default |
 | 5060 | UDP and TCP | Asterisk | all addresses | `NEOPBX_SIP_PORT` | SIP for phones and trunks |
@@ -291,6 +291,21 @@ pbx.example.net {
 ```
 
 The proxy must pass WebSocket upgrades; Caddy does that by itself.
+
+A server with [remote sites](sbc.md) takes UDP 443 for their tunnel, which a proxy with HTTP/3 on the same
+machine wants too. Caddy does not start when it cannot have that port. Turn HTTP/3 off in it, with this
+block at the top of the file:
+
+```
+{
+	servers {
+		protocols h1 h2
+	}
+}
+```
+
+When the proxy was there first, Admin home says that the port for remote sites is not open. Without a remote
+site the server leaves the port alone.
 
 ## Settings
 

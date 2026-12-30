@@ -89047,6 +89047,7 @@
               "sip_requests_limited",
               "address_blocked",
               "emergency_line_caller_id",
+              "sites_port_closed",
               "plain_http_open",
               "devices_without_tls",
               "handsets_differ",
@@ -101478,7 +101479,8 @@
           "bytes_out",
           "refusals",
           "last_refusal",
-          "emergency_line"
+          "emergency_line",
+          "port_problem"
         ],
         "additionalProperties": false,
         "properties": {
@@ -101566,9 +101568,29 @@
           "emergency_line": {
             "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SiteLineStatus" }],
             "description": "How the site's own emergency line is; null without one."
+          },
+          "port_problem": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/components/schemas/SitesPortProblem" }],
+            "description": "Why the UDP port of the sites' tunnel is not open; null while it is. Gateways use the WebSocket until then."
           }
         },
         "description": "The tunnel of a site, from the server's memory."
+      },
+      "SitesPortProblem": {
+        "type": "object",
+        "required": ["port", "code", "by"],
+        "additionalProperties": false,
+        "properties": {
+          "port": { "type": "integer" },
+          "code": {
+            "enum": ["taken", "refused"],
+            "description": "Another program has the port, or the system does not let the server have it."
+          },
+          "by": {
+            "type": "string",
+            "description": "The program that has the port, or the user it runs as. Empty when the system does not say, and without `trunk.edit` for the whole server."
+          }
+        }
       },
       "SiteRefusal": {
         "type": "object",

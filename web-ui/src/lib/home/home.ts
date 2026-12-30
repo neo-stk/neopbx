@@ -24,6 +24,7 @@ import {
 	formatWords
 } from '#lib/i18n/format.ts';
 import { i18n, t, tn } from '#lib/i18n/i18n.svelte.ts';
+import { portProblemText } from '#lib/sites/sites.ts';
 import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
 import { auditArea } from '#lib/people/people.ts';
@@ -682,6 +683,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_bridge_limit_title'),
 				detail: t('home.att_bridge_limit_detail', { names: d.names ?? '' }),
 				actionLabel: t('home.att_bridge_limit_action')
+			};
+		case 'sites_port_closed':
+			return {
+				title: t('home.att_sites_port_title'),
+				detail: portProblemText({ port: d.port ?? '', code: d.code ?? '', by: d.by ?? '' }),
+				actionLabel: t('sites.open')
 			};
 		case 'plain_http_open':
 			return {

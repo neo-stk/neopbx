@@ -560,7 +560,33 @@ under the site.
 
 | Setting | Default | What |
 |---|---|---|
-| `NEOPBX_SITES_TUNNEL_PORT` | 443 | UDP port of the gateways' QUIC tunnel; 0 turns QUIC off and gateways use the WebSocket. A port that cannot be opened is logged and the WebSocket still works |
+| `NEOPBX_SITES_TUNNEL_PORT` | 443 | UDP port of the gateways' QUIC tunnel; 0 turns QUIC off and gateways use the WebSocket |
+
+### The tunnel's port
+
+The server has the UDP port open while there is a site, whether its gateway is paired or not, so also while a
+setup code waits (`sites/quicport.go`). Without one, another program such as a reverse proxy with HTTP/3 can
+have it.
+
+- A server that has sites opens the port as it starts. It looks into the database for that, and when the
+  database does not answer within five seconds, it opens the port anyway.
+- The first site opens it before the answer to its creation goes out. The server looks again every ten
+  seconds, so a site that came another way counts too.
+- It closes 10 to 20 seconds after the last site is deleted, so the last gateway still hears that it is gone.
+  A database that does not answer closes nothing, and neither does one that knows no site while a gateway is
+  connected.
+- When the port cannot be opened, the log, the site's page and Admin home say so, with the program that has
+  it where the system tells: the server sees the programs of other users only as root, so on a native install
+  it is mostly the user the program runs as, and in a container nothing. The server tries again every ten
+  seconds.
+
+A standby that never was the active server has no site in its own database, so it leaves the port alone until
+it takes over. A former active server that is the standby now still has its sites there, and holds the port as
+long as it does.
+
+A gateway learns the port when it is paired, also while another program has it. It then runs over the
+WebSocket, tries QUIC from time to time and moves over by itself. A gateway keeps the port it learned: after a
+change of `NEOPBX_SITES_TUNNEL_PORT`, pair the gateways again, or they stay on the WebSocket.
 
 ### The store
 

@@ -133,6 +133,7 @@
       "packets_in": 0,
       "packets_out": 0,
       "phones": 0,
+      "port_problem": null,
       "refusals": 0,
       "remote_address": "",
       "rtt_ms": 0,
