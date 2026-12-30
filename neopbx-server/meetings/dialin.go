@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -86,6 +87,8 @@ type DialIn struct {
 	mu sync.Mutex
 	// rooms are the calls into meetings' rooms by participant (notice.go).
 	rooms map[string]*roomSeat
+	// asks numbers what the calls are told of recordings (roomCall.order).
+	asks atomic.Int64
 }
 
 // Endpoint is what Asterisk dials to put a call into a room.

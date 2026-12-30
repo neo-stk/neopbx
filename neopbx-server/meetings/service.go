@@ -120,6 +120,9 @@ type Service struct {
 	dialInAt time.Time
 	// sipCheck asks LiveKit SIP's SIP port; nil dials it (tests replace it)
 	sipCheck func(ctx context.Context) error
+	// running says which recording of a meeting runs; nil is recordingNow
+	// (tests replace it)
+	running func(ctx context.Context, meeting int64) (string, error)
 }
 
 // New returns the service.

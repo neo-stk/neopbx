@@ -46,6 +46,7 @@ func TestARecordingTakesACallerOnlyAfterTheyHeardTheNotice(t *testing.T) {
 		{ID: "org", Number: "201", Name: "Organiser", Devices: []calls.Device{{ID: "o1"}}},
 		{ID: "alice", Number: "202", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
 		{ID: "room", Number: "203", Name: "Room", Devices: []calls.Device{{ID: "r1"}}},
+		{ID: "bob", Number: "204", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
 	}})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -109,7 +110,16 @@ func TestARecordingTakesACallerOnlyAfterTheyHeardTheNotice(t *testing.T) {
 	must(t, room.HearsSilence(ctx))
 	must(t, room.HearsOnly(ctx, aliceTone))
 
-	must(t, alice.Hangup(ctx))
+	// Alice hands the call on to Bob: he is told as well before the room hears
+	// him, and the room opens again after that
+	must(t, alice.Transfer(ctx, "204"))
+	bob := answer("b1")
+	must(t, bob.Hears(ctx, meetingNoticeTone))
+	must(t, room.HearsSilence(ctx))
+	must(t, room.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, bob.HearsOnly(ctx, roomTone))
+
+	must(t, bob.Hangup(ctx))
 	must(t, room.WaitEnded(ctx))
 	pbx.AssertIdle(pbx.Context())
 }

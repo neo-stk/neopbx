@@ -174,9 +174,8 @@ func TestACallerEntersNumberAndPasscodeAndIsBridgedIntoTheRoom(t *testing.T) {
 		t.Fatalf("the room leg does not carry the participant: %v", dial.Variables)
 	}
 	h.advance(time.Second)
-	if !h.trunk.TalksTo(h.sfu) {
-		t.Fatalf("the caller is not bridged with the room; actions %v", h.ast.Actions())
-	}
+	// Heard as soon as the store has said that nothing records the meeting
+	h.until("the caller and the room hear each other", func() bool { return h.trunk.TalksTo(h.sfu) })
 	if !h.world.sfu.HasRoom(RoomName(m.id, 1)) {
 		t.Fatal("the room was not opened")
 	}

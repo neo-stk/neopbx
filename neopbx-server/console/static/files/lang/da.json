@@ -7518,6 +7518,7 @@
     "record_start": "Start optagelse",
     "record_stop": "Stop optagelse",
     "recording_failed": "Dette møde optages ikke længere.",
+    "recording_failed_callers_untold": "En opringer kunne høres, som ikke kunne få det at vide.",
     "recording_failed_disk_full": "Disken til optagelserne er fuld.",
     "recording_failed_drive_away": "Drevet til optagelserne er der ikke.",
     "recording_failed_not_writable": "Optagetjenesten må ikke skrive i mappen til optagelserne.",

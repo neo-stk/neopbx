@@ -7518,6 +7518,7 @@
     "record_start": "Iniciar gravação",
     "record_stop": "Parar gravação",
     "recording_failed": "Esta reunião já não está a ser gravada.",
+    "recording_failed_callers_untold": "Ouvia-se uma pessoa ao telefone que não foi possível avisar.",
     "recording_failed_disk_full": "O disco das gravações está cheio.",
     "recording_failed_drive_away": "A unidade das gravações não está lá.",
     "recording_failed_not_writable": "O serviço de gravação não pode escrever na pasta das gravações.",

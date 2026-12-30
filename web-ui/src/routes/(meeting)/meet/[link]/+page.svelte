@@ -65,6 +65,7 @@
 		disk_full: 'meet.recording_failed_disk_full',
 		not_writable: 'meet.recording_failed_not_writable',
 		drive_away: 'meet.recording_failed_drive_away',
+		callers_untold: 'meet.recording_failed_callers_untold',
 		unknown: 'meet.recording_failed_unknown'
 	} as const;
 	const recordingProblem = $derived(session.meeting?.recording_problem || null);

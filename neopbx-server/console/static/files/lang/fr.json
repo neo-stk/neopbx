@@ -7518,6 +7518,7 @@
     "record_start": "Démarrer l'enregistrement",
     "record_stop": "Arrêter l'enregistrement",
     "recording_failed": "Cette réunion n'est plus enregistrée.",
+    "recording_failed_callers_untold": "Une personne au téléphone pouvait être entendue sans pouvoir être informée de l'enregistrement.",
     "recording_failed_disk_full": "Le disque des enregistrements est plein.",
     "recording_failed_drive_away": "Le disque des enregistrements n'est pas là.",
     "recording_failed_not_writable": "Le service d'enregistrement ne peut pas écrire dans le dossier des enregistrements.",

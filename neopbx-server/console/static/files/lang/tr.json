@@ -7518,6 +7518,7 @@
     "record_start": "Kaydı başlat",
     "record_stop": "Kaydı durdur",
     "recording_failed": "Bu toplantı artık kaydedilmiyor.",
+    "recording_failed_callers_untold": "Telefondaki bir kişi duyuluyordu ve kaydı ona bildirmek mümkün olmadı.",
     "recording_failed_disk_full": "Kayıtların diski dolu.",
     "recording_failed_drive_away": "Kayıtların sürücüsü yerinde değil.",
     "recording_failed_not_writable": "Kayıt hizmeti, kayıtların klasörüne yazamıyor.",

@@ -299,8 +299,8 @@ func (s *Service) egressFailed(ctx context.Context, id int64, e *EgressInfo) err
 	}
 	why := s.whyFailed(ctx, id, e.Error)
 	switch {
-	case r.Error == ErrorDiskFull:
-		why = ErrorDiskFull // the server had ended it for that
+	case r.Error == ErrorDiskFull || r.Error == ErrorUntold:
+		why = r.Error // the server had ended it for that
 	case e.Status == "EGRESS_ABORTED" && !r.EndedAt.IsZero():
 		why = errorStopped
 	}

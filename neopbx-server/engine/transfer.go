@@ -551,6 +551,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		brings = nil
 	}
 	c1.adopt(r2)
+	c1.followLeg(c2, r2)
 	c1.handedOn = true
 	if c2.rec.Emergency && !c1.rec.Emergency {
 		// The first call now talks with the emergency service: it is an

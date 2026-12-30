@@ -7518,6 +7518,7 @@
     "record_start": "เริ่มบันทึก",
     "record_stop": "หยุดบันทึก",
     "recording_failed": "การประชุมนี้ไม่ได้ถูกบันทึกแล้ว",
+    "recording_failed_callers_untold": "ได้ยินเสียงผู้โทรที่ไม่สามารถแจ้งเรื่องการบันทึกได้",
     "recording_failed_disk_full": "ดิสก์สำหรับการบันทึกเต็ม",
     "recording_failed_drive_away": "ไม่พบไดรฟ์สำหรับการบันทึก",
     "recording_failed_not_writable": "บริการบันทึกไม่มีสิทธิ์เขียนลงในโฟลเดอร์การบันทึก",

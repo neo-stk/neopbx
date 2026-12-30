@@ -39,6 +39,9 @@ const (
 	// plays up to there.
 	// With the state failed it is Egress that found the disk full (#2962).
 	ErrorDiskFull = "disk_full"
+	// ErrorUntold: the server ended it, as somebody by phone could be heard who
+	// did not know of it and could not be told (notice.go).
+	ErrorUntold = "callers_untold"
 	// ErrorNotWritable and ErrorDriveAway: Egress could not write the file, as
 	// it may not write into the folder, or as the drive with it is away.
 	ErrorNotWritable = "not_writable"
@@ -123,11 +126,15 @@ func (s *Service) WatchRunning(ctx context.Context) error {
 		}
 		s.openFolder(r.id, dir)
 		stopping := !r.EndedAt.IsZero()
-		if stopping && r.Error != ErrorDiskFull || !stopping && !s.fullWith(ctx, s.folder(r.id), diskReserve) {
+		why := ErrorDiskFull
+		if stopping {
+			why = r.Error
+		}
+		if stopping && why != ErrorDiskFull && why != ErrorUntold || !stopping && !s.fullWith(ctx, s.folder(r.id), diskReserve) {
 			continue
 		}
-		if err := s.stopForDisk(ctx, r, !stopping); err != nil {
-			s.log.Warn("a meeting recording could not be ended before the server's disk is full; it is tried again", "recording", r.ID, "err", err)
+		if err := s.stopFor(ctx, r, why, !stopping); err != nil {
+			s.log.Warn("a meeting recording could not be ended; it is tried again", "recording", r.ID, "why", why, "err", err)
 		}
 	}
 	return nil
@@ -145,14 +152,16 @@ var sameDisk = func(a, b string) bool {
 	return syscall.Stat(a, &x) == nil && syscall.Stat(b, &y) == nil && x.Dev == y.Dev
 }
 
-func (s *Service) stopForDisk(ctx context.Context, r *Recording, first bool) error {
+// stopFor ends a recording for a reason of the server's own, ErrorDiskFull or
+// ErrorUntold. first says that its row does not have it yet.
+func (s *Service) stopFor(ctx context.Context, r *Recording, why string, first bool) error {
 	m, err := MeetingOfRecording(ctx, s.db, r)
 	if err != nil {
 		return err
 	}
 	if first {
 		if err := s.db.InTx(ctx, func(tx *store.Tx) error {
-			res, err := tx.Exec(ctx, `UPDATE meeting_recordings SET ended_at = ?, error = ? WHERE id = ? AND ended_at IS NULL`, store.TimeValue(s.now()), ErrorDiskFull, r.id)
+			res, err := tx.Exec(ctx, `UPDATE meeting_recordings SET ended_at = ?, error = ? WHERE id = ? AND ended_at IS NULL`, store.TimeValue(s.now()), why, r.id)
 			if err != nil {
 				return err
 			}
@@ -160,11 +169,11 @@ func (s *Service) stopForDisk(ctx context.Context, r *Recording, first bool) err
 				return err
 			}
 			return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "meeting.recording_stopped", TargetType: "meeting", TargetID: m.ID,
-				DepartmentID: m.department, Details: map[string]any{"recording_id": r.ID, "reason": ErrorDiskFull}})
+				DepartmentID: m.department, Details: map[string]any{"recording_id": r.ID, "reason": why}})
 		}); err != nil {
 			return err
 		}
-		s.log.Error("a meeting recording ends, because the server's disk is nearly full", "recording", r.ID, "meeting", m.ID)
+		s.log.Error("the server ends a meeting recording", "recording", r.ID, "meeting", m.ID, "why", why)
 	}
 	if s.sfu != nil && r.egressID != "" {
 		if err := s.sfu.StopRecording(ctx, r.egressID); err != nil {
@@ -361,14 +370,14 @@ const ReasonUnknown = "unknown"
 // reason is the error of a recording's row as people are told it.
 func reason(text string) string {
 	switch text {
-	case ErrorDiskFull, ErrorNotWritable, ErrorDriveAway:
+	case ErrorDiskFull, ErrorNotWritable, ErrorDriveAway, ErrorUntold:
 		return text
 	}
 	return ReasonUnknown
 }
 
 // RecordingProblem says why the last recording of the running meeting ended without
-// anybody asking for it: ErrorDiskFull, ErrorNotWritable, ErrorDriveAway or
+// anybody asking for it: ErrorDiskFull, ErrorNotWritable, ErrorDriveAway, ErrorUntold or
 // ReasonUnknown, and "" when it did not.
 func RecordingProblem(ctx context.Context, q store.Querier, m *Meeting) (string, error) {
 	var state, text string
@@ -378,7 +387,7 @@ func RecordingProblem(ctx context.Context, q store.Querier, m *Meeting) (string,
 		return "", nil
 	case err != nil:
 		return "", fmt.Errorf("read the last recording: %w", err)
-	case text == ErrorDiskFull, state == RecordingFailed && text != errorStart && text != errorStopped && text != ErrorNoFile:
+	case text == ErrorDiskFull, text == ErrorUntold, state == RecordingFailed && text != errorStart && text != errorStopped && text != ErrorNoFile:
 		return reason(text), nil
 	}
 	return "", nil

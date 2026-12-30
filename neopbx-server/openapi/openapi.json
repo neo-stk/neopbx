@@ -100701,6 +100701,7 @@
               "disk_full",
               "not_writable",
               "drive_away",
+              "callers_untold",
               "unknown"
             ],
             "description": "Why the last recording of the running meeting ended by itself, for who runs the meeting; empty otherwise and once a new one runs."
