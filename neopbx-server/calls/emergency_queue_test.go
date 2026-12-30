@@ -20,11 +20,13 @@ func TestAnEmergencyCallStaysInTheQueueOfTheEmergencyService(t *testing.T) {
 	t.Parallel()
 	const ring = astconf.MinEmergencyRingSeconds * time.Second
 	for name, tc := range map[string]struct {
-		after time.Duration
-		lines []string
+		after    time.Duration
+		lines    []string
+		restarts bool
 	}{
-		"the only line":      {3 * time.Minute, []string{calls.TrunkAddress}},
-		"another line to go": {ring + 25*time.Second, []string{calls.TrunkAddress, calls.TrunkRegistration}},
+		"the only line":      {3 * time.Minute, []string{calls.TrunkAddress}, false},
+		"another line to go": {ring + 25*time.Second, []string{calls.TrunkAddress, calls.TrunkRegistration}, false},
+		"another line to go, and the server restarts": {ring + 25*time.Second, []string{calls.TrunkAddress, calls.TrunkRegistration}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -47,6 +49,11 @@ func TestAnEmergencyCallStaysInTheQueueOfTheEmergencyService(t *testing.T) {
 			began := time.Now()
 			out, err := p.Phone("a1").Dial(ctx, "112")
 			must(t, err)
+			if tc.restarts {
+				time.Sleep(5 * time.Second)
+				p.StopEngine()
+				p.StartEngine()
+			}
 			must(t, out.WaitAnswered(ctx))
 			if took := time.Since(began); took < tc.after || took > tc.after+5*time.Second {
 				t.Errorf("answered after %s, want %s", took, tc.after)

@@ -34,6 +34,35 @@ func TestALineThatPlaysKeepsTheCallForTwoMinutes(t *testing.T) {
 	}
 }
 
+// The server restarts while the line plays, before and after its ring time: the caller keeps their
+// place in the queue for the rest of the two minutes.
+func TestTheCallStaysWhereALinePlaysOverARestart(t *testing.T) {
+	for _, at := range []time.Duration{5 * time.Second, time.Minute} {
+		for name, answers := range map[string]time.Duration{"it answers": 110 * time.Second, "it does not": 0} {
+			t.Run(at.String()+", "+name, func(t *testing.T) {
+				h, _, _ := checkedHarness(t)
+				onlyLines(h, "1", "2")
+				h.carrierA.SetNumber("112", fake.Behaviour{Progress: true, AnswerAfter: answers})
+				h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+				h.a1.Dial("112")
+				h.advance(at)
+				h.restart(nil)
+				for past := at; past < 2*time.Minute-5*time.Second; past += 5 * time.Second {
+					h.advance(5 * time.Second)
+				}
+				wantDials(t, h, "1")
+				h.advance(10 * time.Second)
+				if answers > 0 {
+					wantTalk(t, h, h.carrierA, "after its queue")
+				} else {
+					wantTalk(t, h, h.carrierB, "after two minutes at line 1")
+				}
+				h.overAndClean()
+			})
+		}
+	}
+}
+
 // noSoundTold is an Asterisk that does not say whether sound arrives.
 type noSoundTold struct{ asterisk.Port }
 
