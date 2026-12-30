@@ -294,15 +294,20 @@ const DEVICE_WAIT_MS = 300;
 const HEADSET_WAIT_MS = 1_500;
 
 /**
- * How long the browser's question to the person may take before the next
- * microphone is asked too, and before an ordinary call goes out without one: a
- * browser that says no more than "prompt" does not tell a question from a
- * microphone that hangs.
+ * How long the browser's question to the person may take before an ordinary
+ * call goes out without a microphone. A browser that says no more than "prompt"
+ * does not tell a question from a microphone that hangs.
  */
 const QUESTION_WAIT_MS = 10_000;
 
-/** The same on an emergency call, which is out by then. */
+/** After this time an emergency call, which is out by then, asks for the next microphone beside the question. */
 const URGENT_QUESTION_WAIT_MS = 3_000;
+
+/**
+ * Firefox opens a microphone without a question while the page records from it
+ * and for an hour after (`privacy.webrtc.deviceGracePeriodTimeoutMs`).
+ */
+const OPENS_AGAIN_MS = 30 * 60_000;
 
 /** When a call that began with silence says that it has no microphone, though one was sure to come. */
 const NOTE_AFTER_MS = 3_000;
@@ -311,6 +316,7 @@ const NOTE_AFTER_MS = 3_000;
 const CHOICE_WAIT_MS = 5_000;
 
 const LATE = Symbol('late');
+const PICKED = Symbol('picked');
 
 /** What a promise gives, or LATE when it takes longer. */
 function within<T>(opening: Promise<T>, ms: number): Promise<T | typeof LATE> {
@@ -323,6 +329,8 @@ function within<T>(opening: Promise<T>, ms: number): Promise<T | typeof LATE> {
 const stopAll = (stream: MediaStream | null) => {
 	for (const t of stream?.getTracks() ?? []) t.stop();
 };
+
+const deviceOf = (stream: MediaStream) => stream.getAudioTracks()[0]?.getSettings?.().deviceId;
 
 /** How long the quiet sign for a call that rings beside an emergency call lasts. */
 const WAITING_TONE_MS = 600;
@@ -569,7 +577,7 @@ export class Softphone {
 		if (this.deps.onPageHide) this.cleanups.push(this.deps.onPageHide(() => this.pageHidden()));
 		void this.loadDevices();
 		void this.deps.media.permission().then((p) => {
-			if (this.microphone === 'unknown') {
+			if (this.microphone === 'unknown' && p !== 'some') {
 				this.microphone = p;
 				this.emit();
 			}
@@ -1039,8 +1047,9 @@ export class Softphone {
 			return Promise.resolve(this.micStream);
 		this.micOpening ??= this.openMicrophoneOnce(again, pick).finally(() => {
 			this.micOpening = null;
-			this.urgent = false;
+			this.hurried = false;
 			this.onUrgent = null;
+			this.askInstead = null;
 		});
 		return this.micOpening;
 	}
@@ -1073,10 +1082,11 @@ export class Softphone {
 	/** Another microphone when this one stops by itself: unplugged, or taken by another program. */
 	private watchMicrophone(stream: MediaStream) {
 		this.microphone = 'granted';
-		this.hadMicrophone = true;
 		for (const t of stream.getAudioTracks()) {
 			t.enabled = !this.muted;
 			t.addEventListener?.('ended', () => {
+				// Firefox ends it so too when the person takes the permission back
+				this.openedAt.clear();
 				if (this.micStream !== stream || this.liveCalls().length === 0) return;
 				this.broken.add(this.micId);
 				void this.reopenMicrophone()
@@ -1098,7 +1108,7 @@ export class Softphone {
 	private releaseMicrophone() {
 		const old = this.micStream;
 		this.micStream = null;
-		stopAll(old);
+		this.close(old);
 	}
 
 	private async loadDevices() {
@@ -1183,7 +1193,18 @@ export class Softphone {
 
 	/** Opens one microphone, '' for the default. */
 	private oneMicrophone(id: string, again: boolean): Promise<MediaStream> {
-		return this.deps.media.microphone(id, this.noise, again);
+		const opening = this.deps.media.microphone(id, this.noise, again);
+		opening.then(
+			(stream) => this.openedAt.set(deviceOf(stream) ?? id, Date.now()),
+			() => undefined
+		);
+		return opening;
+	}
+
+	private close(stream: MediaStream | null) {
+		const id = stream && deviceOf(stream);
+		if (id && this.openedAt.has(id)) this.openedAt.set(id, Date.now());
+		stopAll(stream);
 	}
 
 	/**
@@ -1193,7 +1214,7 @@ export class Softphone {
 	private async microphoneSoon(
 		opening: Promise<MediaStream>
 	): Promise<{ stream: MediaStream | null; sure: boolean }> {
-		const sure = await this.opensAtOnce();
+		const sure = (await this.isGranted()) || this.openedLately(this.micId);
 		const stream = await within(opening, sure ? DEVICE_WAIT_MS : QUESTION_WAIT_MS);
 		return { stream: stream === LATE ? null : stream, sure };
 	}
@@ -1219,33 +1240,63 @@ export class Softphone {
 			});
 	}
 
-	/** A microphone was open on this page: Firefox says "prompt" on, also while it records. */
-	private hadMicrophone = false;
+	/** The browser says when it may use the microphone: what it says counts from then on. */
+	private saysGranted = false;
+	private saysSome = false;
 
-	/** Whether a microphone opens without a question to the person. */
-	private async opensAtOnce(): Promise<boolean> {
-		return this.hadMicrophone || (await this.isGranted());
-	}
-
+	/** Whether the browser says that a microphone opens without a question to the person. */
 	private async isGranted(): Promise<boolean> {
-		return (await this.deps.media.permission().catch(() => 'unknown')) === 'granted';
+		const says = await this.deps.media.permission().catch(() => 'unknown');
+		const granted = says === 'granted';
+		// It said so before: the person took the permission back
+		if (this.saysSome && says !== 'some') this.openedAt.clear();
+		this.saysSome = says === 'some';
+		this.saysGranted ||= granted;
+		return granted;
 	}
 
-	/** An emergency call needs a microphone: the search under way asks the next one sooner, and so does one that starts now. */
-	private urgent = false;
+	/** When each microphone was opened or closed last on this page, by its id. */
+	private openedAt = new Map<string, number>();
+
+	/**
+	 * Whether a microphone opens without a question in a browser that does not
+	 * say so (Firefox). It asks for each one, and for the default it takes one
+	 * that was open.
+	 */
+	private openedLately(id: string): boolean {
+		if (this.saysGranted) return false;
+		const live = this.micStream && deviceOf(this.micStream);
+		if (live && (id === live || id === '')) return true;
+		const times = id === '' ? [...this.openedAt.values()] : [this.openedAt.get(id) ?? -Infinity];
+		return times.some((at) => Date.now() - at < OPENS_AGAIN_MS);
+	}
+
+	/**
+	 * An emergency call needs a microphone: the search under way asks the next
+	 * one sooner, and so does one that starts while the call has none.
+	 */
+	private hurried = false;
+
+	private get urgent(): boolean {
+		return this.hurried || this.liveCalls().some((c) => c.emergency && c.silence !== null);
+	}
+
 	private onUrgent: (() => void) | null = null;
 
 	private hurry() {
-		this.urgent = true;
+		this.hurried = true;
 		this.onUrgent?.();
 	}
 
-	/** Resolves when the next microphone should be asked too. `sure`: this one opens without a question. */
+	/**
+	 * Resolves when the next microphone should be asked too. `sure`: this one
+	 * opens without a question. Beside a question only an emergency call asks.
+	 */
 	private patience(sure: boolean): Promise<typeof LATE> {
 		return new Promise((resolve) => {
 			const soon = () => setTimeout(() => resolve(LATE), sure ? DEVICE_WAIT_MS : URGENT_QUESTION_WAIT_MS);
 			if (this.urgent) return void soon();
-			const timer = setTimeout(() => resolve(LATE), sure ? HEADSET_WAIT_MS : QUESTION_WAIT_MS);
+			const timer = sure ? setTimeout(() => resolve(LATE), HEADSET_WAIT_MS) : undefined;
 			this.onUrgent = () => {
 				clearTimeout(timer);
 				soon();
@@ -1258,7 +1309,9 @@ export class Softphone {
 	 * default, then each other one there is. One that neither opens nor fails
 	 * holds no call up: the next one is asked beside it, the first to open is
 	 * taken, and when the one the person means comes after all, the calls take
-	 * it. What the browser or the person refuses is refused for every one.
+	 * it. Beside one that may still open an ordinary call asks for none that
+	 * brings up a question. What the browser or the person refuses is refused for every one. One
+	 * picked in the list takes the place of a question still open.
 	 */
 	private async anyMicrophone(again: boolean): Promise<MediaStream> {
 		if (!again) {
@@ -1267,37 +1320,61 @@ export class Softphone {
 			const chosen = this.chosen.microphone;
 			this.micId = (this.microphones.length ? findDevice(this.microphones, chosen) : chosen)?.id ?? '';
 		}
-		const sure = await this.opensAtOnce();
+		const granted = await this.isGranted();
 		const all = [...new Set([this.micId, '', ...this.microphones.map((d) => d.id)])];
-		const left = all.filter((id) => !this.broken.has(id) && !this.slow.has(id));
-		const next = (left.length ? left : all)[Symbol.iterator]();
+		const works = all.filter((id) => !this.broken.has(id) && !this.slow.has(id));
+		const left = works.length ? works : all;
+		const sure = (id: string) => granted || this.openedLately(id);
 		const asked = new Map<string, Promise<{ id: string; stream?: MediaStream; err?: unknown }>>();
-		const ask = (): Promise<typeof LATE> | null => {
-			const { value: id, done } = next.next();
-			if (done) return null;
+		const wait = (id: string, opening: Promise<MediaStream>) =>
 			asked.set(
 				id,
-				this.oneMicrophone(id, again).then(
+				opening.then(
 					(stream) => ({ id, stream }),
 					(err: unknown) => ({ id, err })
 				)
 			);
-			return this.patience(sure);
+		const leave = () => {
+			for (const [id, opening] of asked) {
+				this.slow.add(id);
+				void opening.then(({ stream }) => this.lateMicrophone(id, stream ?? null));
+			}
+			asked.clear();
+		};
+		const ask = (): Promise<typeof LATE> | null => {
+			// A question holds back every other microphone in Firefox, so an
+			// emergency call takes one without a question first
+			let at = asked.size === 0 && !this.urgent ? 0 : left.findIndex(sure);
+			if (at < 0 && this.urgent) at = 0;
+			const id = left[at];
+			this.askInstead = id !== undefined && sure(id) ? null : instead;
+			if (id === undefined) return left.length ? this.patience(false) : null;
+			left.splice(at, 1);
+			wait(id, this.oneMicrophone(id, again));
+			return this.patience(sure(id));
+		};
+		let picked: (() => void) | undefined;
+		let pick: Promise<typeof PICKED>;
+		const instead = (id: string) => {
+			leave();
+			const opening = this.pickedMicrophone(id);
+			wait(id, opening);
+			picked?.();
+			return opening;
 		};
 		let late = ask();
 		let first: unknown;
 		while (asked.size > 0) {
-			const got = await Promise.race([...asked.values(), ...(late ? [late] : [])]);
+			pick = new Promise((resolve) => (picked = () => resolve(PICKED)));
+			const got = await Promise.race([...asked.values(), pick, ...(late ? [late] : [])]);
+			if (got === PICKED) continue;
 			if (got === LATE) {
 				late = ask();
 				continue;
 			}
 			asked.delete(got.id);
 			if (got.stream) {
-				for (const [id, opening] of asked) {
-					this.slow.add(id);
-					void opening.then(({ stream }) => this.lateMicrophone(id, stream ?? null));
-				}
+				leave();
 				this.micId = got.id;
 				return got.stream;
 			}
@@ -1312,6 +1389,9 @@ export class Softphone {
 		}
 		throw first ?? new DOMException('no microphone opened', 'NotReadableError');
 	}
+
+	/** Asks for this microphone in place of the one that may never open: the browser asks the person, or no other is left. */
+	private askInstead: ((id: string) => Promise<MediaStream>) | null = null;
 
 	/**
 	 * A microphone came after another one was taken: the calls, and one that
@@ -1395,6 +1475,16 @@ export class Softphone {
 
 	/** Opens the microphone again in place of the one the calls send: the one the person picks now, or as chosen before. */
 	private async reopenMicrophone(pick?: string): Promise<void> {
+		if (pick !== undefined && this.askInstead) {
+			const opening = this.askInstead(pick);
+			try {
+				await opening;
+				await this.micOpening;
+			} catch (err) {
+				throw this.microphoneError(err);
+			}
+			return;
+		}
 		// A request under way opens the microphone chosen before: let it
 		// settle, then open this one in place of it
 		if (this.micOpening) await this.micOpening.catch(() => undefined);
@@ -1421,9 +1511,10 @@ export class Softphone {
 
 	/** The microphone the person picked and no other; one that opens too late is closed. */
 	private async pickedMicrophone(id: string): Promise<MediaStream> {
+		const sure = (await this.isGranted()) || this.openedLately(id);
 		const opening = this.oneMicrophone(id, true);
 		// Firefox asks for each microphone anew
-		const stream = await ((await this.isGranted()) ? within(opening, CHOICE_WAIT_MS) : opening);
+		const stream = await (sure ? within(opening, CHOICE_WAIT_MS) : opening);
 		if (stream !== LATE) return stream;
 		opening.then(stopAll, () => undefined);
 		throw new SoftphoneError('microphone_unavailable');
@@ -1442,7 +1533,7 @@ export class Softphone {
 		// replaced, keeps no new clone.
 		const results = await Promise.allSettled(this.liveCalls().map((c) => this.putMicrophone(c, stream)));
 		// No call sends the old microphone's original track
-		if (old !== stream) stopAll(old);
+		if (old !== stream) this.close(old);
 		if (!this.needsMicrophone()) this.releaseMicrophone();
 		const failed = results.find((r) => r.status === 'rejected');
 		if (failed) throw failed.reason;
@@ -2027,7 +2118,7 @@ export class Softphone {
 			return await this.place(target, callerId, asked);
 		} finally {
 			this.starting--;
-			if (this.starting === 0) this.urgent = false;
+			if (this.starting === 0) this.hurried = false;
 			if (!this.needsMicrophone() && !this.micOpening) this.releaseMicrophone();
 		}
 	}

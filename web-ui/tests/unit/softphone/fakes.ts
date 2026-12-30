@@ -23,6 +23,9 @@ export class FakeTrack {
 	constructor(label = 'mic') {
 		this.label = label;
 	}
+	getSettings() {
+		return { deviceId: this.label === 'default' ? '' : this.label };
+	}
 	stop() {
 		this.readyState = 'ended';
 	}
@@ -310,7 +313,7 @@ export class FakeOutput implements AudioOutput {
 }
 
 export class FakeMedia implements Media {
-	permissionState: MicrophoneState = 'unknown';
+	permissionState: MicrophoneState | 'some' = 'unknown';
 	/** What the next microphone() does: a stream, or an error name. */
 	next: 'ok' | 'NotAllowedError' | 'NotFoundError' | 'pending' = 'ok';
 	/** The microphone() calls left pending (next 'pending'): settle them with allow() or deny() */

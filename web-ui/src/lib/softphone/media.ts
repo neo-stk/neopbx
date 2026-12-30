@@ -27,8 +27,12 @@ export interface Tone {
 }
 
 export interface Media {
-	/** What the browser says about the microphone before anyone asks. */
-	permission(): Promise<MicrophoneState>;
+	/**
+	 * What the browser says about the microphone before anyone asks: 'granted'
+	 * where every one opens without a question, 'some' where only those do that
+	 * were open a while ago (Firefox).
+	 */
+	permission(): Promise<MicrophoneState | 'some'>;
 	/**
 	 * Opens the microphone, with the browser's noise suppression unless
 	 * turned off (#671). Rejects with a DOMException: NotAllowedError
@@ -147,7 +151,8 @@ export function browserMedia(): Media {
 		async permission() {
 			try {
 				const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName });
-				if (status?.state === 'granted') return 'granted';
+				// Firefox says so from the first answer on, and asks for every other microphone
+				if (status?.state === 'granted') return /Firefox\//.test(navigator.userAgent) ? 'some' : 'granted';
 				if (status?.state === 'denied') return 'denied';
 			} catch {
 				// Firefox and Safari do not know "microphone" in every version

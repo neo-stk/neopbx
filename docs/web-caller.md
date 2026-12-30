@@ -618,12 +618,18 @@ What it does:
     silence and gets its microphone when it opens. The chosen one has 1.5 seconds before the next one
     is asked too, 0.3 on an emergency call, which has one within its second. The first to open is taken,
     and the chosen one when it comes later.
-  - Firefox never says that it may use the microphone, so there this holds from the first microphone
-    the page has opened. Before that, and while any browser asks the person, an ordinary call waits
-    for the answer, 10 seconds at most, and then goes out with the note that no microphone is there.
-    An emergency call goes out within its second, and the next microphone is asked after 3 seconds.
+  - Firefox says that it may use the microphone from the first answer on, and still asks for every
+    other one, so there its word does not count. It opens a microphone without a question while the
+    page records from it and for an hour after; the page counts on half an hour. Beside one that may
+    still open, an ordinary call asks for none that brings up a question.
+  - Firefox shows one question at a time and holds back every other microphone meanwhile. An emergency
+    call takes one that needs no question first, and asks for the chosen one beside it.
+  - Where a question can be open, an ordinary call waits 10 seconds for the answer and then goes out
+    with the note that no microphone is there. An emergency call goes out within its second and asks
+    for the next microphone every 3 seconds.
   - A microphone picked during a call has 5 seconds. Until it is open every call, a new one too, has
-    the one before, and the list says which one is opening (`microphone_opening`).
+    the one before, and the list says which one is opening (`microphone_opening`). It takes the place
+    of one that may never open.
   - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
   - The ringing volume counts from the next ring on.
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early

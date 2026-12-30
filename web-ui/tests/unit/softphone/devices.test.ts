@@ -409,6 +409,185 @@ describe('devices during a call', () => {
 		expect(r.media.silences).toHaveLength(0);
 	});
 
+	test('an emergency call that is out goes on looking as fast: the third microphone follows the second', async () => {
+		vi.useFakeTimers();
+		const more = ['a', 'b', 'c'].map((id) => ({ id, label: id }));
+		r.media.list = { microphones: [HEADSET, ...more], speakers: [] };
+		for (const id of ['mic-jabra', '', 'a', 'b']) r.media.hanging.add(id);
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		phone.setEmergencyList(DE);
+		const calling = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1_010);
+		await calling;
+		expect(live()).toEqual([]);
+		await vi.advanceTimersByTimeAsync(200);
+		expect(live()).toEqual(['c']);
+
+		// Where the browser may be asking the person
+		r = rig();
+		r.media.list = { microphones: [HEADSET, BUILT_IN], speakers: [] };
+		r.media.hanging.add('mic-jabra').add('');
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		phone.setEmergencyList(DE);
+		const second = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1_010);
+		await second;
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(r.media.asked).toEqual(['mic-jabra', '']);
+		await vi.advanceTimersByTimeAsync(3_000);
+		expect(live()).toEqual(['mic-own']);
+	});
+
+	test('beside a question of the browser only an emergency call asks for another microphone', async () => {
+		vi.useFakeTimers();
+		r.media.permissionState = 'unknown';
+		r.media.hanging.add('mic-jabra');
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		phone.setEmergencyList(DE);
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(60_000);
+		await calling;
+		expect(r.media.asked).toEqual(['mic-jabra']);
+		const urgent = phone.call('112');
+		await vi.advanceTimersByTimeAsync(3_010);
+		await urgent;
+		expect(r.media.asked).toEqual(['mic-jabra', '']);
+		expect(live()).toEqual(['']);
+	});
+
+	test('a microphone picked while the browser asks for another one is asked for at once', async () => {
+		vi.useFakeTimers();
+		r.media.permissionState = 'unknown';
+		r.media.hanging.add('mic-jabra');
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(10_010);
+		await calling;
+		r.media.broken.add('mic-own');
+		r.media.next = 'pending';
+		const failed = phone.selectMicrophone('mic-own').catch((err: { code: string }) => err.code);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await failed).toBe('microphone_unavailable');
+		expect(phone.chosenDevices.microphone).toEqual(HEADSET);
+		r.media.broken.clear();
+		const pick = phone.selectMicrophone('mic-own');
+		await vi.advanceTimersByTimeAsync(1);
+		r.media.allow();
+		await pick;
+		expect(phone.snapshot()).toMatchObject({ microphone_id: 'mic-own', microphone_opening: null });
+		expect(phone.snapshot().calls[0]).toMatchObject({ microphone_missing: false });
+		expect(live()).toEqual(['mic-own']);
+	});
+
+	describe('a browser that never says whether it asks (Firefox)', () => {
+		/** Whether a call asks for another microphone when the chosen one hangs: only where no question can be open */
+		async function asksOn() {
+			r.media.asked.length = 0;
+			r.media.hanging.add('mic-jabra');
+			const calling = phone.call('202');
+			await vi.advanceTimersByTimeAsync(10_010);
+			await calling;
+			return r.media.asked.length > 1;
+		}
+		async function firstCall() {
+			vi.useFakeTimers();
+			r.media.permissionState = 'unknown';
+			await registered({ microphone: HEADSET, speaker: null, ringer: null });
+			await inCall();
+		}
+		const end = async () => {
+			r.ua().sessions[0]!.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+			await vi.advanceTimersByTimeAsync(1);
+		};
+
+		test('opens the microphone of a call that ended a while ago without a question', async () => {
+			await firstCall();
+			// The time counts from the end of the call
+			await vi.advanceTimersByTimeAsync(3_600_000);
+			await end();
+			await vi.advanceTimersByTimeAsync(29 * 60_000);
+			expect(await asksOn()).toBe(true);
+		});
+
+		test('may ask again after half an hour', async () => {
+			await firstCall();
+			await end();
+			await vi.advanceTimersByTimeAsync(31 * 60_000);
+			expect(await asksOn()).toBe(false);
+		});
+
+		test('asks for each microphone', async () => {
+			await firstCall();
+			await end();
+			phone.setChosenDevices({ microphone: BUILT_IN, speaker: null, ringer: null });
+			r.media.hanging.add('mic-own');
+			expect(await asksOn()).toBe(false);
+		});
+
+		test('a slow headset brings up no question for another one, which can be picked at once', async () => {
+			await firstCall();
+			await end();
+			r.media.list = { microphones: [HEADSET, BUILT_IN], speakers: [] };
+			r.media.hanging.add('mic-jabra').add('');
+			r.media.asked.length = 0;
+			const calling = phone.call('202');
+			await vi.advanceTimersByTimeAsync(60_000);
+			await calling;
+			expect(r.media.asked).toEqual(['mic-jabra', '']);
+			await phone.selectMicrophone('mic-own');
+			expect(live()).toEqual(['mic-own']);
+			expect(phone.snapshot().microphone_id).toBe('mic-own');
+		});
+
+		test('says so when the person takes the permission back between two calls', async () => {
+			await firstCall();
+			await end();
+			// It says "granted" from the first answer on
+			r.media.permissionState = 'some';
+			await phone.requestMicrophone();
+			r.media.permissionState = 'unknown';
+			expect(await asksOn()).toBe(false);
+		});
+
+		test('gives an emergency call a microphone without a question before it asks for the chosen one', async () => {
+			await firstCall();
+			await end();
+			phone.setChosenDevices({ microphone: BUILT_IN, speaker: null, ringer: null });
+			r.media.hanging.add('mic-own');
+			r.media.asked.length = 0;
+			phone.setEmergencyList(DE);
+			const calling = phone.call('112');
+			await vi.advanceTimersByTimeAsync(10);
+			await calling;
+			expect(r.media.silences).toHaveLength(0);
+			// The chosen one is asked for beside it
+			expect(r.media.asked).toEqual(['', 'mic-own']);
+		});
+
+		test('asks again once the person has taken the permission back', async () => {
+			await firstCall();
+			r.media.hanging.add('mic-jabra').add('');
+			r.media.opened[0]!.stream.tracks[0]!.unplug();
+			await end();
+			r.media.asked.length = 0;
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(r.media.asked).toEqual([]);
+		});
+	});
+
+	test('a browser that said when it may use the microphone is believed when it says no more', async () => {
+		vi.useFakeTimers();
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		await inCall();
+		r.ua().sessions[0]!.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		r.media.permissionState = 'unknown';
+		r.media.hanging.add('mic-jabra');
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(10_010);
+		await calling;
+		expect(r.media.asked).toEqual(['mic-jabra', 'mic-jabra']);
+	});
+
 	test('an emergency call does not wait for a microphone picked during another call, and the pick is taken back', async () => {
 		vi.useFakeTimers();
 		await registered();
