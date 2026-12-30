@@ -48,6 +48,8 @@ type control struct {
 	joined map[string]bool
 	// lossy stops the loss a phone's call makes (loss-start), by call.
 	lossy map[string]func()
+	// listening records what a call hears without a break, by call.
+	listening map[string]*listener
 	// relay is the TURN relay's container once the relay run starts.
 	relay string
 	// restore puts Ada's removed browser device back.
@@ -74,6 +76,8 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 		calls:   map[string]*phonefarm.Call{},
 		joined:  map[string]bool{},
 		lossy:   map[string]func(){},
+
+		listening: map[string]*listener{},
 	}
 	if pbx.Carrier != nil {
 		op, err := pbx.Carrier.RegisterPhone(pbx.Context(), pbx.Farm, emergencyOperator)
@@ -385,6 +389,16 @@ func (c *control) act(w http.ResponseWriter, r *http.Request) {
 		err = call.HearsSilence(ctx)
 	case "hears-other":
 		err = call.HearsOtherAudio(ctx)
+	case "listen":
+		c.listen(r.PathValue("call"), call)
+	case "heard":
+		h, err := c.heard(r.PathValue("call"), b.Hz)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		answer(w, h)
+		return
 	case "loss-start":
 		c.startLoss(r.PathValue("call"), call)
 	case "loss-stop":
