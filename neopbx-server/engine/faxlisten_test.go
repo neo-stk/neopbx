@@ -284,6 +284,23 @@ func TestTakingACallAsAFax(t *testing.T) {
 	h.assertClean()
 }
 
+func TestAnEmergencyCallCannotBeTakenAsAFax(t *testing.T) {
+	h := newFaxHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if err := h.eng.TakeAsFax(context.Background(), "c1", "alice", box1); !errors.Is(err, ErrEmergencyCall) {
+		t.Fatalf("an emergency call taken as fax: %v", err)
+	}
+	h.settle()
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Fatal("alice no longer talks to the emergency service")
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 func TestAnInternalCallCannotBeTakenAsAFax(t *testing.T) {
 	h := newFaxHarness(t)
 	h.b1.Dial("201")

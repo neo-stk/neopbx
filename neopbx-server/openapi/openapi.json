@@ -28399,7 +28399,7 @@
           "calls"
         ],
         "summary": "Take a call as a fax",
-        "description": "For a person who answered a call and hears a fax machine: the other party's fax is received into the person's own fax box (their box of the kind user, which the server makes for every person with an extension) and the person's side of the call ends. Only the person on the call does it, for their own call; there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds. 409 fax_own_box_missing when the person has no fax box of their own, call_party_not_found when they take no part in the call, call_not_answered, call_has_three_parties, call_not_faxable when the other party is another extension's device, call_is_fax when the call is a fax already.",
+        "description": "For a person who answered a call and hears a fax machine: the other party's fax is received into the person's own fax box (their box of the kind user, which the server makes for every person with an extension) and the person's side of the call ends. Only the person on the call does it, for their own call; there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds. 409 fax_own_box_missing when the person has no fax box of their own, call_party_not_found when they take no part in the call, call_not_answered, call_has_three_parties, call_not_faxable when the other party is another extension's device, call_is_emergency on an emergency call, call_is_fax when the call is a fax already.",
         "security": [
           {
             "session": []
