@@ -63,6 +63,22 @@ export function withConnectionAddress(sdp: string): string {
 	return sdp.replace(/^c=IN IP4 0\.0\.0\.0(?=\s*$)/gm, `c=IN IP4 ${address}`);
 }
 
+/**
+ * Our offer, naming the browser as the side that opens the encrypted
+ * connection (DTLS). A browser offers either role (actpass), and Asterisk then
+ * takes the opening one: it sends its first packet right behind its answer,
+ * Firefox drops what comes before it has read that answer, and Asterisk
+ * repeats the packet only a second later (#3583). The browser starts once both
+ * sides are ready and repeats its own packets.
+ *
+ * Only the text the server gets says so. The browser's own description keeps
+ * actpass, as the standard asks of an offer. Every later offer of the call
+ * says the same, so the roles never change.
+ */
+export function withOpeningRole(sdp: string): string {
+	return sdp.replace(/^a=setup:actpass(?=\s*$)/gm, 'a=setup:active');
+}
+
 /** RTCConfiguration of a call. */
 export function pcConfig(relay = relayOnly): RTCConfiguration {
 	return {
@@ -168,8 +184,10 @@ class JsSIPSession implements SipSession {
 		rtc.on('progress', (e: { response?: { status_code?: number; body?: string } }) =>
 			this.on_.get('progress')?.(e.response?.status_code === 183 && !!e.response.body)
 		);
-		rtc.on('sdp', (e: { originator: string; sdp: string }) => {
-			if (e.originator === 'local') e.sdp = withConnectionAddress(e.sdp);
+		rtc.on('sdp', (e: { originator: string; type: string; sdp: string }) => {
+			if (e.originator !== 'local') return;
+			e.sdp = withConnectionAddress(e.sdp);
+			if (e.type === 'offer') e.sdp = withOpeningRole(e.sdp);
 		});
 		rtc.on('accepted', () => this.on_.get('accepted')?.());
 		rtc.on('confirmed', () => this.on_.get('confirmed')?.());
