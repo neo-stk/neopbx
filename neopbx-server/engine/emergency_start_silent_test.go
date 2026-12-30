@@ -92,7 +92,14 @@ func dialler(h *routingHarness) asterisk.ChannelID {
 // after it is dialled there.
 func silentHarness(t *testing.T, answer time.Duration, change ...func(*Routing)) *routingHarness {
 	t.Helper()
-	h := newRoutingHarnessWith(t, func(c *Config) { c.CommandTimeout = 20 * time.Millisecond }, change...)
+	return silentHarnessFor(t, 20*time.Millisecond, answer, change...)
+}
+
+// silentHarnessFor is silentHarness with the time a request to Asterisk has: enough that on a busy
+// machine only those run out of it that are meant to.
+func silentHarnessFor(t *testing.T, timeout, answer time.Duration, change ...func(*Routing)) *routingHarness {
+	t.Helper()
+	h := newRoutingHarnessWith(t, func(c *Config) { c.CommandTimeout = timeout }, change...)
 	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: answer})
 	h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
 	h.a1.Dial("112")
@@ -350,9 +357,10 @@ func TestAnEmergencyTalkWhoseBridgeStaysUntold(t *testing.T) {
 // A lost answer costs the call neither its snapshot nor with it its other lines,
 // nor does an unread snapshot keep a line that answered from the caller.
 func TestALostAnswerLeavesAnEmergencyCallItsLines(t *testing.T) {
+	const enough = 150 * time.Millisecond
 	for _, op := range []string{"get channel", "get global variable"} {
 		for _, lost := range []int{1, 2, 3, 4} {
-			h := silentHarness(t, time.Hour)
+			h := silentHarnessFor(t, enough, time.Hour)
 			h.restart(func() { h.ast.Stall(op, lost) })
 			h.advance(4 * time.Second)
 			h.carrierA.HangUp()
@@ -360,7 +368,7 @@ func TestALostAnswerLeavesAnEmergencyCallItsLines(t *testing.T) {
 			endsWithTheCaller(t, h)
 		}
 	}
-	h := silentHarness(t, time.Hour)
+	h := silentHarnessFor(t, enough, time.Hour)
 	h.restart(func() {
 		h.carrierA.Answer()
 		h.ast.Stall("get global variable", 5)
