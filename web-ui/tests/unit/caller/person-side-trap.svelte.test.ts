@@ -4,7 +4,7 @@
  * leaves the person page, and ?fax= URL updates open the named fax even when
  * FaxTab is already mounted.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
@@ -111,4 +111,27 @@ test('navigating to ?fax=f2 while FaxTab is already mounted opens f2', () => {
 	reactiveUrl = new URL('http://pbx.example.org/phone/fax?fax=f2');
 	flushSync();
 	expect(callerFax.openId).toBe('f2');
+});
+
+test('Fax on the page of a person starts a fax to them and closes the page', async () => {
+	callerFax.items = [];
+	callerFax.canSend = true;
+	const compose = vi.spyOn(callerFax, 'compose').mockReturnValue(undefined);
+	const entry = {
+		id: 'e1',
+		name: 'Fernhill Supplies',
+		company: '',
+		email: '',
+		note: '',
+		numbers: [
+			{ kind: 'work', number: '+493023125208' },
+			{ kind: 'fax', number: '+493023125209' }
+		]
+	};
+	ui.open({ ...numberParty('+493023125208', 'Fernhill Supplies'), entry } as never);
+	render(FaxTab);
+	const person = within(screen.getByRole('article', { name: 'Fernhill Supplies' }));
+	await fireEvent.click(person.getByRole('button', { name: en.caller.tabs.fax }));
+	expect(compose).toHaveBeenCalledWith({ number: '+493023125209', name: 'Fernhill Supplies' });
+	expect(ui.selected).toBeNull();
 });

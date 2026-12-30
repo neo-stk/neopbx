@@ -203,10 +203,11 @@
 	}
 
 	function startFax(number: string) {
-		ui.selected = null;
 		callerFax.compose({ number, name: title });
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link('/phone/fax'));
+		// Last: the page has no person any more after it
+		ui.selected = null;
 	}
 
 	/* The favourites of the team */
