@@ -10,14 +10,14 @@ import 'flutter_webrtc_media_engine.dart';
 /// [SystemDevices] of a computer, over `flutter_webrtc`.
 class FlutterWebRtcSystemDevices implements SystemDevices {
   FlutterWebRtcSystemDevices({Future<({String? microphone, String? speaker})> Function()? defaults})
-      : _defaults = defaults;
+    : _defaults = defaults;
 
   /// The system's default devices by their id, which WebRTC does not say on
   /// Windows: the app asks the system there.
   final Future<({String? microphone, String? speaker})> Function()? _defaults;
 
-  /// WebRTC's own entry for the default: "default: <its name>" on Linux,
-  /// "default" on macOS, none on Windows. The sound on it moves along when the
+  /// WebRTC's own entry for the default: `default: ` and its name on Linux,
+  /// `default` on macOS, none on Windows. The sound on it moves along when the
   /// default changes.
   static bool _isDefault(rtc.MediaDeviceInfo d) =>
       Platform.isLinux && d.deviceId.startsWith('default: ') || Platform.isMacOS && d.deviceId == 'default';
@@ -31,9 +31,9 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   Future<CallDeviceList> list() async {
     final all = await _all();
     List<CallDevice> of(String kind) => [
-          for (final d in _of(all, kind))
-            if (!_isDefault(d)) CallDevice(d.deviceId, d.label),
-        ];
+      for (final d in _of(all, kind))
+        if (!_isDefault(d)) CallDevice(d.deviceId, d.label),
+    ];
     return CallDeviceList(microphones: of('audioinput'), speakers: of('audiooutput'));
   }
 
@@ -46,13 +46,45 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   }
 
   @override
-  Future<void> useMicrophone(String id) async {
-    Future<void> select() => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
-    await (Platform.isMacOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());
+  Future<String?> followedMicrophone() async {
+    final d = _of(await _all(), 'audioinput').where(_isDefault).firstOrNull;
+    return d?.label.replaceFirst('default: ', '');
   }
 
   @override
-  Future<void> useSpeaker(String id) => _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
+  Future<void> useMicrophone(String id) => _oneByOne(() => _useMicrophone(id));
+
+  Future<void> _useMicrophone(String id) async {
+    Future<void> select() => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
+    await (Platform.isMacOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());
+    _microphone = id;
+  }
+
+  @override
+  Future<void> useSpeaker(String id) => _oneByOne(() async {
+    await _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
+    if (!Platform.isMacOS) return;
+    // Another speaker stops both directions there until the microphone is
+    // taken again
+    try {
+      await _useMicrophone(_microphone);
+    } on Object {
+      await _useMicrophone(SystemDevices.followed);
+    }
+  });
+
+  /// The microphone taken last.
+  String _microphone = SystemDevices.followed;
+
+  Future<void> _last = Future<void>.value();
+
+  /// A headset that goes changes both: macOS takes no other speaker while the
+  /// microphone changes.
+  Future<void> _oneByOne(Future<void> Function() change) {
+    final mine = _last.then((_) => change());
+    _last = mine.then((_) {}, onError: (Object _) {});
+    return mine;
+  }
 
   static Future<void> _use(String id, String kind, Future<void> Function(String id) select) async {
     if (id != SystemDevices.followed) return select(id);
@@ -74,6 +106,8 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
     Timer? timer;
     Timer? settle;
     String? before;
+    // Closed with its last listener, below
+    // ignore: close_sinks
     late final StreamController<void> out;
 
     Future<void> look() async {
@@ -113,9 +147,11 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
           });
         }, onError: (Object _) {});
         // Ended by itself: no pactl server, or a restart of the sound service
-        unawaited(process.exitCode.then((_) {
-          if (identical(pactl, process)) poll();
-        }));
+        unawaited(
+          process.exitCode.then((_) {
+            if (identical(pactl, process)) poll();
+          }),
+        );
       } on ProcessException {
         poll();
       }

@@ -61,45 +61,43 @@ void main() {
         await wait(ms);
         final t = w.elapsedMilliseconds;
         final (m1, s1) = await heard();
-        say('LOST $name: microphone ${(t - (m1 - m0) * 1000).round()}, speaker ${(t - (s1 - s0) * 1000).round()} of $t ms, on ${mic.deviceId}');
+        say(
+          'LOST $name: microphone ${(t - (m1 - m0) * 1000).round()}, speaker ${(t - (s1 - s0) * 1000).round()} of $t ms, on ${mic.deviceId}',
+        );
       }
 
       await lost('nothing', () async {});
-      final other = l.speakers.first.id;
-      final micId = l.microphones.first.id;
-      Future<void> quiet(Future<void> Function() f) => FlutterWebRtcPeerConnection.whileNoneSends(f);
-      Future<void> revive() async {
-        devices.choose(microphone: l.microphones.first, speaker: null);
-        await wait(3000);
-        devices.choose(microphone: null, speaker: null);
-        await wait(3000);
-        await lost('revived', () async {}, 1000);
+      final other = l.speakers.first;
+      const only = int.fromEnvironment('WAY');
+      // 0 while talking, 1 muted for long, 2 muted a moment before, 3 microphone and speaker at once
+      Future<void> speaker(int i) async {
+        devices.choose(microphone: null, speaker: i.isEven ? other : null);
+        await devices.followSpeaker();
       }
 
-      final ways = <String, Future<void> Function(String id)>{
-        'paused': (id) => quiet(() => rtc.Helper.selectAudioOutput(id)),
-        'paused, then the microphone again': (id) => quiet(() async {
-          await rtc.Helper.selectAudioOutput(id);
-          await rtc.Helper.selectAudioInput('default');
-        }),
-        'plain, then the microphone paused': (id) async {
-          await rtc.Helper.selectAudioOutput(id);
-          await quiet(() => rtc.Helper.selectAudioInput('default'));
-        },
-        'paused and deaf': (id) => quiet(() async {
-          await b.setRemoteAudioEnabled(enabled: false);
-          await rtc.Helper.selectAudioOutput(id);
-          await b.setRemoteAudioEnabled(enabled: true);
-        }),
-      };
-      const only = int.fromEnvironment('WAY');
-      for (final w in [ways.entries.elementAt(only)]) {
-        for (final id in [other, 'default', other, 'default']) {
-          await lost('${w.key}: speaker $id', () => w.value(id));
-          await lost('nothing', () async {}, 1000);
-        }
-        await revive();
+      if (only == 1) {
+        mic.enabled = false;
+        await wait(4000);
       }
+      for (var i = 0; i < 20; i++) {
+        say('change $i');
+        if (only == 2) mic.enabled = false;
+        await lost('way $only change $i', () async {
+          if (only == 3) {
+            final m = i.isEven ? l.microphones.first : null;
+            devices.choose(microphone: m, speaker: i.isEven ? other : null);
+          } else {
+            await speaker(i);
+          }
+        }, only == 3 ? 5000 : 2000);
+        if (only == 2) {
+          mic.enabled = true;
+          await wait(500);
+        }
+      }
+      mic.enabled = true;
+      await wait(3000);
+      await lost('at the end', () async {}, 2000);
       await a.close();
       await b.close();
       await mic.dispose();
