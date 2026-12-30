@@ -7627,6 +7627,7 @@
     "sharing_screen": "Partage son écran",
     "show_board": "Montrer un tableau blanc",
     "show_file": "Montrer un document…",
+    "show_not_recorded": "Ce que vous montrez ici n'est pas dans l'enregistrement. Pour l'enregistrer, partagez votre écran.",
     "show_qr": "Afficher le code QR",
     "show_save": "Enregistrer comme image",
     "show_stop": "Ne plus montrer",

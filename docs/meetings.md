@@ -275,8 +275,8 @@ meeting replaces. Who shows it and who runs the meeting turn the pages and take 
 - A document has at most 5000 lines, a line 1500 points.
 - Files, pages and lines are deleted when somebody shows something else, takes it down or the session ends.
   "Save as a picture" keeps a page with its lines on one's own device.
-- Egress records what LiveKit carries, so a recording holds no shown document and no whiteboard. Share
-  a screen for that.
+- Egress records what LiveKit carries, so a recording holds no shown document and no whiteboard (#3573). The
+  page says so to whoever shows something during a recording; sharing a screen is recorded.
 
 ### Hidden names
 

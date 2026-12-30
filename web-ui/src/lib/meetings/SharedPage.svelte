@@ -30,7 +30,8 @@
 	import { savePage } from './savepage.ts';
 	import type { SharedView } from './shown.svelte.ts';
 
-	let { view }: { view: SharedView } = $props();
+	/** recorded: the meeting is being recorded, which this page is not part of */
+	let { view, recorded = false }: { view: SharedView; recorded?: boolean } = $props();
 
 	const shown = $derived(view.now);
 	/** The document's page as it is, once its picture is there */
@@ -202,6 +203,9 @@
 				{/if}
 			</div>
 		</div>
+		<div role="status">
+			{#if recorded && shown.may_turn}<p class="not-recorded">{t('meet.show_not_recorded')}</p>{/if}
+		</div>
 		<div class="tools">
 			{#if shown.pages > 1}
 				<div class="group">
@@ -316,8 +320,7 @@
 		flex: 1;
 		min-height: 14rem;
 		display: grid;
-		grid-template-rows: minmax(0, 1fr) auto;
-		gap: var(--space-2);
+		grid-template-rows: minmax(0, 1fr) auto auto;
 	}
 	/* The page is as large as fits both ways */
 	.room {
@@ -367,6 +370,14 @@
 	}
 	.failed p {
 		margin: 0;
+	}
+	.tools,
+	.not-recorded {
+		margin: 0;
+		padding-block-start: var(--space-2);
+	}
+	.not-recorded {
+		color: var(--text-muted);
 	}
 	.tools,
 	.group {

@@ -9,7 +9,8 @@ import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 afterEach(cleanup);
 
-test('the eraser stays on while others draw', async () => {
+/** A view of a whiteboard that this person shows, or somebody else */
+async function board(mine: boolean): Promise<SharedView> {
 	setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
 	const answer: ShownAnswer = {
 		pdf: true,
@@ -19,7 +20,7 @@ test('the eraser stays on while others draw', async () => {
 			name: '',
 			pages: 1,
 			page: 1,
-			may_turn: false,
+			may_turn: mine,
 			may_draw: true,
 			strokes: []
 		}
@@ -36,6 +37,11 @@ test('the eraser stays on while others draw', async () => {
 		picture: async () => new Blob()
 	});
 	await view.refresh();
+	return view;
+}
+
+test('the eraser stays on while others draw', async () => {
+	const view = await board(false);
 	render(SharedPage, { view });
 	const eraser = await screen.findByRole('button', { name: en.meet.erase });
 	await fireEvent.click(eraser);
@@ -43,4 +49,14 @@ test('the eraser stays on while others draw', async () => {
 	view.update({ kind: 'stroke', shown: '7', page: 1, stroke });
 	await expect.poll(() => document.querySelectorAll('.lines path').length).toBe(1);
 	expect(eraser.getAttribute('aria-pressed')).toBe('true');
+});
+
+test('whoever shows something during a recording reads that it is not in it', async () => {
+	const said = () => screen.queryByText(en.meet.show_not_recorded) !== null;
+	const { rerender } = render(SharedPage, { view: await board(true), recorded: false });
+	expect(said()).toBe(false);
+	await rerender({ recorded: true });
+	expect(said()).toBe(true);
+	await rerender({ view: await board(false) });
+	expect(said()).toBe(false);
 });

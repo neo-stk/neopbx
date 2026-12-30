@@ -7627,6 +7627,7 @@
     "sharing_screen": "Shares the screen",
     "show_board": "Show a whiteboard",
     "show_file": "Show a document…",
+    "show_not_recorded": "What you show here is not in the recording. To have it recorded, share your screen.",
     "show_qr": "Show QR code",
     "show_save": "Save as a picture",
     "show_stop": "Stop showing",

@@ -7627,6 +7627,7 @@
     "sharing_screen": "画面を共有中",
     "show_board": "ホワイトボードを表示",
     "show_file": "文書を表示…",
+    "show_not_recorded": "ここで表示している内容は録画されません。録画に残すには画面を共有してください。",
     "show_qr": "QRコードを表示",
     "show_save": "画像として保存",
     "show_stop": "表示を終了",

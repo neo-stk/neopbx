@@ -306,7 +306,7 @@
 		</header>
 
 		<section class="stage" class:speaker={!!big || showsPage} aria-label={t('meet.stage')}>
-			{#if showsPage}<SharedPage view={session.shared} />{/if}
+			{#if showsPage}<SharedPage view={session.shared} {recorded} />{/if}
 			{#if big}
 				<div class="featured"><Tile {session} peer={big} large {hideNames} /></div>
 			{/if}

@@ -7627,6 +7627,7 @@
     "sharing_screen": "正在共享屏幕",
     "show_board": "展示白板",
     "show_file": "展示文档…",
+    "show_not_recorded": "您在此展示的内容不会出现在录制中。若要录制，请共享屏幕。",
     "show_qr": "显示二维码",
     "show_save": "保存为图片",
     "show_stop": "停止展示",
