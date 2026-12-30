@@ -7549,7 +7549,7 @@
     "poll_new": "Ny omröstning",
     "poll_option": "Svar {n}",
     "poll_question": "Fråga",
-    "poll_secret": "Servern sparar inte vem som valde vad.",
+    "poll_secret": "Ingen ser vem som valde vad.",
     "poll_several": "Flera svar kan väljas",
     "poll_start": "Starta omröstningen",
     "poll_vote": "Rösta",

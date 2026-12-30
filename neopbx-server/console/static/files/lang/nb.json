@@ -7549,7 +7549,7 @@
     "poll_new": "Ny avstemning",
     "poll_option": "Svar {n}",
     "poll_question": "Spørsmål",
-    "poll_secret": "Serveren lagrer ikke hvem som valgte hva.",
+    "poll_secret": "Ingen ser hvem som valgte hva.",
     "poll_several": "Flere svar kan velges",
     "poll_start": "Start avstemningen",
     "poll_vote": "Stem",

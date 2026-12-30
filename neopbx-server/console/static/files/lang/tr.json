@@ -7549,7 +7549,7 @@
     "poll_new": "Yeni anket",
     "poll_option": "Yanıt {n}",
     "poll_question": "Soru",
-    "poll_secret": "Sunucu kimin neyi seçtiğini saklamaz.",
+    "poll_secret": "Kimin neyi seçtiğini kimse görmez.",
     "poll_several": "Birden fazla yanıt seçilebilir",
     "poll_start": "Anketi başlat",
     "poll_vote": "Oy ver",

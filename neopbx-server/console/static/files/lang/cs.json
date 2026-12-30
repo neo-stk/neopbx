@@ -7549,7 +7549,7 @@
     "poll_new": "Nová anketa",
     "poll_option": "Odpověď {n}",
     "poll_question": "Otázka",
-    "poll_secret": "Server neukládá, kdo co zvolil.",
+    "poll_secret": "Nikdo nevidí, kdo co zvolil.",
     "poll_several": "Lze vybrat více odpovědí",
     "poll_start": "Spustit anketu",
     "poll_vote": "Hlasovat",

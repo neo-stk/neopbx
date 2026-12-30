@@ -7549,7 +7549,7 @@
     "poll_new": "Új szavazás",
     "poll_option": "{n}. válasz",
     "poll_question": "Kérdés",
-    "poll_secret": "A szerver nem tárolja, ki mit választott.",
+    "poll_secret": "Senki sem látja, ki mit választott.",
     "poll_several": "Több válasz is választható",
     "poll_start": "Szavazás indítása",
     "poll_vote": "Szavazás",

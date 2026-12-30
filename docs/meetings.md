@@ -242,6 +242,8 @@ The server keeps who has voted and how many chose each answer, and nothing that 
   rows nor their last change belongs to one vote.
 - While the poll is open nobody sees the counts, only how many have voted. That goes for who runs the
   meeting too, since a count that changes as somebody votes would tell.
+- PostgreSQL keeps old versions of these rows in its files until it vacuums them. Whoever can read
+  those files could tell votes apart until then.
 - A vote cannot be changed, since the server does not know what it was.
 
 With fewer than five people in the meeting the poll says, before the vote, that the result can show

@@ -7549,7 +7549,7 @@
     "poll_new": "Nova sondagem",
     "poll_option": "Resposta {n}",
     "poll_question": "Pergunta",
-    "poll_secret": "O servidor não guarda quem escolheu o quê.",
+    "poll_secret": "Ninguém vê quem escolheu o quê.",
     "poll_several": "Podem ser escolhidas várias respostas",
     "poll_start": "Iniciar a sondagem",
     "poll_vote": "Votar",

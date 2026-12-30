@@ -7549,7 +7549,7 @@
     "poll_new": "Uusi äänestys",
     "poll_option": "Vastaus {n}",
     "poll_question": "Kysymys",
-    "poll_secret": "Palvelin ei tallenna, kuka valitsi mitä.",
+    "poll_secret": "Kukaan ei näe, kuka valitsi mitä.",
     "poll_several": "Useita vastauksia voi valita",
     "poll_start": "Aloita äänestys",
     "poll_vote": "Äänestä",

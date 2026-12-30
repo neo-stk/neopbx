@@ -7549,7 +7549,7 @@
     "poll_new": "새 투표",
     "poll_option": "답변 {n}",
     "poll_question": "질문",
-    "poll_secret": "서버는 누가 무엇을 골랐는지 저장하지 않습니다.",
+    "poll_secret": "누가 무엇을 골랐는지 아무도 볼 수 없습니다.",
     "poll_several": "여러 답변을 선택할 수 있음",
     "poll_start": "투표 시작",
     "poll_vote": "투표하기",

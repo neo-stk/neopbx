@@ -7549,7 +7549,7 @@
     "poll_new": "New poll",
     "poll_option": "Answer {n}",
     "poll_question": "Question",
-    "poll_secret": "The server does not keep who chose what.",
+    "poll_secret": "Nobody sees who chose what.",
     "poll_several": "Several answers may be chosen",
     "poll_start": "Start the poll",
     "poll_vote": "Vote",

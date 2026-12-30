@@ -7549,7 +7549,7 @@
     "poll_new": "Nieuwe peiling",
     "poll_option": "Antwoord {n}",
     "poll_question": "Vraag",
-    "poll_secret": "De server bewaart niet wie wat koos.",
+    "poll_secret": "Niemand ziet wie wat koos.",
     "poll_several": "Meerdere antwoorden mogelijk",
     "poll_start": "Peiling starten",
     "poll_vote": "Stemmen",

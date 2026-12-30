@@ -7549,7 +7549,7 @@
     "poll_new": "新建投票",
     "poll_option": "选项 {n}",
     "poll_question": "问题",
-    "poll_secret": "服务器不保存谁选了什么。",
+    "poll_secret": "没有人能看到谁选了什么。",
     "poll_several": "可以选择多个选项",
     "poll_start": "开始投票",
     "poll_vote": "投票",

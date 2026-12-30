@@ -7549,7 +7549,7 @@
     "poll_new": "Nowa ankieta",
     "poll_option": "Odpowiedź {n}",
     "poll_question": "Pytanie",
-    "poll_secret": "Serwer nie zapisuje, kto co wybrał.",
+    "poll_secret": "Nikt nie widzi, kto co wybrał.",
     "poll_several": "Można wybrać kilka odpowiedzi",
     "poll_start": "Rozpocznij ankietę",
     "poll_vote": "Głosuj",

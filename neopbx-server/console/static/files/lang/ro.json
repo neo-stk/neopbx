@@ -7549,7 +7549,7 @@
     "poll_new": "Sondaj nou",
     "poll_option": "Răspunsul {n}",
     "poll_question": "Întrebare",
-    "poll_secret": "Serverul nu păstrează cine ce a ales.",
+    "poll_secret": "Nimeni nu vede cine ce a ales.",
     "poll_several": "Se pot alege mai multe răspunsuri",
     "poll_start": "Porniți sondajul",
     "poll_vote": "Votați",

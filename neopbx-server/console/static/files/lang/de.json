@@ -7549,7 +7549,7 @@
     "poll_new": "Neue Umfrage",
     "poll_option": "Antwort {n}",
     "poll_question": "Frage",
-    "poll_secret": "Der Server speichert nicht, wer was gewählt hat.",
+    "poll_secret": "Niemand sieht, wer was gewählt hat.",
     "poll_several": "Mehrere Antworten sind möglich",
     "poll_start": "Umfrage starten",
     "poll_vote": "Abstimmen",

@@ -7549,7 +7549,7 @@
     "poll_new": "Polling baru",
     "poll_option": "Jawaban {n}",
     "poll_question": "Pertanyaan",
-    "poll_secret": "Server tidak menyimpan siapa memilih apa.",
+    "poll_secret": "Tidak ada yang melihat siapa memilih apa.",
     "poll_several": "Boleh memilih beberapa jawaban",
     "poll_start": "Mulai polling",
     "poll_vote": "Pilih",

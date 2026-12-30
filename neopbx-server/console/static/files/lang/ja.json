@@ -7549,7 +7549,7 @@
     "poll_new": "新しい投票",
     "poll_option": "回答{n}",
     "poll_question": "質問",
-    "poll_secret": "誰が何を選んだかはサーバーに保存されません。",
+    "poll_secret": "誰が何を選んだかは誰にも見えません。",
     "poll_several": "複数の回答を選べる",
     "poll_start": "投票を開始",
     "poll_vote": "投票する",
