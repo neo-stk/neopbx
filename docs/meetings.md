@@ -14,31 +14,31 @@ have to write the SFU server around it.
 
 Checked on 2026-12-06 against the projects' repositories, release pages and sample configs.
 
-| | LiveKit | Jitsi |
-|---|---|---|
-| Server | livekit-server v1.13.11 (2026-10-25), Go, one static binary, image 41 MB | jitsi-videobridge, stable 11509 (2026-11-16), Java; with Prosody (XMPP, Lua) and Jicofo (Java) |
-| Licence | Apache-2.0 (server, SIP, Egress, JS client) | Apache-2.0 (videobridge, Jicofo, Jigasi, Jibri, lib-jitsi-meet) |
-| Processes for one node | one; no Redis on a single node | three (Prosody, Jicofo, videobridge), plus the web app |
-| Ports | 7880 TCP (API and signalling, here on 127.0.0.1 behind the server), a UDP range for media, 7881 TCP for ICE over TCP | 10000 UDP for media, 4443 TCP, Prosody's 5222/5280 on the host |
-| TURN | built in (`turn:` with UDP 3478 and TLS 5349), or any TURN server with a shared secret | a separate coturn |
-| Tokens | JWT (HS256) with the room and the rights (publish, subscribe, data, sources) in the claims; the server's own key | JWT through a Prosody token module, rights mostly host or not |
-| Moderation from the server | RoomService over HTTP (Twirp, JSON): mute a track, remove a participant, update rights and attributes, send data; removed tokens can be revoked (`token_revocation`) | through XMPP as a moderator, no plain HTTP API |
-| Recording | Egress v1.15.0 (2026-10-06): a separate service, needs Redis; room composite records the meeting through headless Chrome and GStreamer, an audio-only composite runs without Chrome; image 1.25 GB | Jibri: Chrome and ffmpeg, one Jibri per recording at a time, needs the kernel's ALSA loopback module per instance |
-| Phone dial-in | LiveKit SIP v1.25.0 (2026-11-16): Go with libopus, needs Redis; takes SIP calls into rooms by dispatch rules, mixes the room for the caller; image 65 MB | Jigasi (Java): SIP into a conference through XMPP |
-| JavaScript client | livekit-client 2.24.1 (2026-11-14), Apache-2.0, TypeScript; the minified build is 620 kB, 158 kB with gzip; loaded only by the meeting page | lib-jitsi-meet, Apache-2.0, larger and tied to Jitsi's XMPP signalling |
-| Release pace | server and client every one to three weeks | monthly stable tags |
+|                            | LiveKit                                                                                                                                                                                            | Jitsi                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Server                     | livekit-server v1.13.11 (2026-10-25), Go, one static binary, image 41 MB                                                                                                                           | jitsi-videobridge, stable 11509 (2026-11-16), Java; with Prosody (XMPP, Lua) and Jicofo (Java)                    |
+| Licence                    | Apache-2.0 (server, SIP, Egress, JS client)                                                                                                                                                        | Apache-2.0 (videobridge, Jicofo, Jigasi, Jibri, lib-jitsi-meet)                                                   |
+| Processes for one node     | one; no Redis on a single node                                                                                                                                                                     | three (Prosody, Jicofo, videobridge), plus the web app                                                            |
+| Ports                      | 7880 TCP (API and signalling, here on 127.0.0.1 behind the server), a UDP range for media, 7881 TCP for ICE over TCP                                                                               | 10000 UDP for media, 4443 TCP, Prosody's 5222/5280 on the host                                                    |
+| TURN                       | built in (`turn:` with UDP 3478 and TLS 5349), or any TURN server with a shared secret                                                                                                             | a separate coturn                                                                                                 |
+| Tokens                     | JWT (HS256) with the room and the rights (publish, subscribe, data, sources) in the claims; the server's own key                                                                                   | JWT through a Prosody token module, rights mostly host or not                                                     |
+| Moderation from the server | RoomService over HTTP (Twirp, JSON): mute a track, remove a participant, update rights and attributes, send data; removed tokens can be revoked (`token_revocation`)                               | through XMPP as a moderator, no plain HTTP API                                                                    |
+| Recording                  | Egress v1.15.0 (2026-10-06): a separate service, needs Redis; room composite records the meeting through headless Chrome and GStreamer, an audio-only composite runs without Chrome; image 1.25 GB | Jibri: Chrome and ffmpeg, one Jibri per recording at a time, needs the kernel's ALSA loopback module per instance |
+| Phone dial-in              | LiveKit SIP v1.25.0 (2026-11-16): Go with libopus, needs Redis; takes SIP calls into rooms by dispatch rules, mixes the room for the caller; image 65 MB                                           | Jigasi (Java): SIP into a conference through XMPP                                                                 |
+| JavaScript client          | livekit-client 2.24.1 (2026-11-14), Apache-2.0, TypeScript; the minified build is 620 kB, 158 kB with gzip; loaded only by the meeting page                                                        | lib-jitsi-meet, Apache-2.0, larger and tied to Jitsi's XMPP signalling                                            |
+| Release pace               | server and client every one to three weeks                                                                                                                                                         | monthly stable tags                                                                                               |
 
 ### Choice
 
 LiveKit, pinned to:
 
-| Part | Pin | Why it is there |
-|---|---|---|
-| livekit-server | v1.13.11 | The SFU |
-| livekit/sip | v1.25.0 | The room's side of a phone caller (below) |
-| livekit/egress | v1.15.0 | Recording |
-| Valkey | 9.1.4 | The bus LiveKit SIP and Egress need (`redis:` in their configs) |
-| livekit-client | 2.24.1 | The meeting page |
+| Part           | Pin      | Why it is there                                                 |
+| -------------- | -------- | --------------------------------------------------------------- |
+| livekit-server | v1.13.11 | The SFU                                                         |
+| livekit/sip    | v1.25.0  | The room's side of a phone caller (below)                       |
+| livekit/egress | v1.15.0  | Recording                                                       |
+| Valkey         | 9.1.4    | The bus LiveKit SIP and Egress need (`redis:` in their configs) |
+| livekit-client | 2.24.1   | The meeting page                                                |
 
 Each pin is older than two weeks on the day it was chosen. Valkey replaces Redis because Redis 7.4
 and later are not under an open-source licence compatible with shipping it next to AGPL code;
@@ -91,14 +91,14 @@ phones ── SIP/RTP ──▶ Asterisk ── engine: IVR, rules ──▶ SIP
                                                                          Egress (with Valkey) ── MP4 files ──▶ data folder
 ```
 
-| Package | What it is |
-|---|---|
-| `neopbx-server/meetings` | The store, the rules of lobby, roles and rights, the SFU's tokens, its server API client, its configuration files, recordings, invitations, and the engine's dial-in and dial-out |
-| `neopbx-server/meetings/fakesfu` | LiveKit's server API in memory, for tests |
-| `neopbx-server/console/routes/meetings` | The routes: `/api/meetings`, `/api/meet/{link}`, the socket `/sfu/rtc` |
-| `neopbx-server/engine/meetings.go` | What the engine adds for meetings: a leg to an endpoint that is no device, work outside the loop, a call that starts from such a leg |
-| `neopbx-server/asterisk/astconf/meetings.go` | The PJSIP endpoint `meet-sfu` the engine dials to reach LiveKit SIP |
-| `web-ui/src/lib/meetings`, `web-ui/src/routes/(meeting)` | The meeting page; `routes/(console)/meetings` is the console page |
+| Package                                                  | What it is                                                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `neopbx-server/meetings`                                 | The store, the rules of lobby, roles and rights, the SFU's tokens, its server API client, its configuration files, recordings, invitations, and the engine's dial-in and dial-out |
+| `neopbx-server/meetings/fakesfu`                         | LiveKit's server API in memory, for tests                                                                                                                                         |
+| `neopbx-server/console/routes/meetings`                  | The routes: `/api/meetings`, `/api/meet/{link}`, the socket `/sfu/rtc`                                                                                                            |
+| `neopbx-server/engine/meetings.go`                       | What the engine adds for meetings: a leg to an endpoint that is no device, work outside the loop, a call that starts from such a leg                                              |
+| `neopbx-server/asterisk/astconf/meetings.go`             | The PJSIP endpoint `meet-sfu` the engine dials to reach LiveKit SIP                                                                                                               |
+| `web-ui/src/lib/meetings`, `web-ui/src/routes/(meeting)` | The meeting page; `routes/(console)/meetings` is the console page                                                                                                                 |
 
 ## Meetings
 
@@ -117,14 +117,14 @@ organiser and whoever may edit the meeting see it, everybody else sees only `has
 
 Settings of a meeting:
 
-| Setting | Effect |
-|---|---|
-| `lobby` | Participants wait until an organiser admits or denies them |
-| `wait_for_organiser` | Participants wait until an organiser is in the meeting, then come in by themselves |
-| `allow_guests` | People without an account of the meeting's company may join by link; off, only the company's accounts join (in multi-company mode: members of the department) |
-| `locked` | Nobody but the organisers joins now |
-| `profile` | `meeting` or `webinar`; a webinar's participants watch and chat unless its rights say more |
-| `rights` | What participants may send: `audio`, `video`, `screen_share`, `chat` |
+| Setting              | Effect                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lobby`              | Participants wait until an organiser admits or denies them                                                                                                    |
+| `wait_for_organiser` | Participants wait until an organiser is in the meeting, then come in by themselves                                                                            |
+| `allow_guests`       | People without an account of the meeting's company may join by link; off, only the company's accounts join (in multi-company mode: members of the department) |
+| `locked`             | Nobody but the organisers joins now                                                                                                                           |
+| `profile`            | `meeting` or `webinar`; a webinar's participants watch and chat unless its rights say more                                                                    |
+| `rights`             | What participants may send: `audio`, `video`, `screen_share`, `chat`                                                                                          |
 
 A meeting is held in sessions. The first admitted participant opens a room in the SFU (`live_since`);
 when the room empties (LiveKit closes it 20 seconds after the last one left) or an organiser ends
@@ -207,21 +207,21 @@ built yet.
 
 ### Settings
 
-| Variable | Default | What it does |
-|---|---|---|
-| `NEOPBX_MEETINGS` | off | Runs meetings. Off, the console's meetings still work and everything that needs the SFU answers `meetings_off` |
-| `NEOPBX_MEETINGS_SFU_URL` | `http://127.0.0.1:7880` | LiveKit's HTTP address, always a loopback address |
-| `NEOPBX_MEETINGS_EVENTS_PORT` | 3378 | The server's listener on 127.0.0.1 for LiveKit's webhooks |
-| `NEOPBX_MEETINGS_CONFIG_DIR` | `DATA_DIR/meetings` | Where the server writes `livekit.yaml`, `sip.yaml`, `egress.yaml` and `valkey.conf`. In the Docker install it stays `DATA_DIR/meetings`: only that folder is mounted into the other containers |
-| `NEOPBX_MEETINGS_RTC_PORT_START`, `_END` | 50000, 50999 | The UDP media ports; must not overlap Asterisk's RTP ports |
-| `NEOPBX_MEETINGS_RTC_TCP_PORT` | 7881 | ICE over TCP for networks that block UDP |
-| `NEOPBX_MEETINGS_NODE_IP` | (none) | The address browsers reach the media ports by, such as the public one behind NAT |
-| `NEOPBX_MEETINGS_DIAL_IN` | off | Runs LiveKit SIP for dial-in and dial-out |
-| `NEOPBX_MEETINGS_NATIVE_DIAL_IN` | off | Set by `neopbx.sh` in the server's unit when it runs LiveKit SIP and Valkey; a native server refuses dial-in without it |
-| `NEOPBX_MEETINGS_SIP_PORT` | 5070 | LiveKit SIP on 127.0.0.1; its RTP ports follow the media range (200 ports after it) |
-| `NEOPBX_MEETINGS_BUS_ADDRESS` | `127.0.0.1:6390` | Valkey, which LiveKit SIP and Egress need |
-| `NEOPBX_MEETINGS_RECORDING` | off | Runs Egress |
-| `NEOPBX_MEETINGS_RECORDINGS_DIR` | `DATA_DIR/meetings/recordings` | Where Egress writes; the same path for Egress and the server. In the Docker install a folder outside `DATA_DIR/meetings` also has to be mounted into the `egress` service in `compose.yml` |
+| Variable                                 | Default                        | What it does                                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEOPBX_MEETINGS`                        | off                            | Runs meetings. Off, the console's meetings still work and everything that needs the SFU answers `meetings_off`                                                                                 |
+| `NEOPBX_MEETINGS_SFU_URL`                | `http://127.0.0.1:7880`        | LiveKit's HTTP address, always a loopback address                                                                                                                                              |
+| `NEOPBX_MEETINGS_EVENTS_PORT`            | 3378                           | The server's listener on 127.0.0.1 for LiveKit's webhooks                                                                                                                                      |
+| `NEOPBX_MEETINGS_CONFIG_DIR`             | `DATA_DIR/meetings`            | Where the server writes `livekit.yaml`, `sip.yaml`, `egress.yaml` and `valkey.conf`. In the Docker install it stays `DATA_DIR/meetings`: only that folder is mounted into the other containers |
+| `NEOPBX_MEETINGS_RTC_PORT_START`, `_END` | 50000, 50999                   | The UDP media ports; must not overlap Asterisk's RTP ports                                                                                                                                     |
+| `NEOPBX_MEETINGS_RTC_TCP_PORT`           | 7881                           | ICE over TCP for networks that block UDP                                                                                                                                                       |
+| `NEOPBX_MEETINGS_NODE_IP`                | (none)                         | The address browsers reach the media ports by, such as the public one behind NAT                                                                                                               |
+| `NEOPBX_MEETINGS_DIAL_IN`                | off                            | Runs LiveKit SIP for dial-in and dial-out                                                                                                                                                      |
+| `NEOPBX_MEETINGS_NATIVE_DIAL_IN`         | off                            | Set by `neopbx.sh` in the server's unit when it runs LiveKit SIP and Valkey; a native server refuses dial-in without it                                                                        |
+| `NEOPBX_MEETINGS_SIP_PORT`               | 5070                           | LiveKit SIP on 127.0.0.1; its RTP ports follow the media range (200 ports after it)                                                                                                            |
+| `NEOPBX_MEETINGS_BUS_ADDRESS`            | `127.0.0.1:6390`               | Valkey, which LiveKit SIP and Egress need                                                                                                                                                      |
+| `NEOPBX_MEETINGS_RECORDING`              | off                            | Runs Egress                                                                                                                                                                                    |
+| `NEOPBX_MEETINGS_RECORDINGS_DIR`         | `DATA_DIR/meetings/recordings` | Where Egress writes; the same path for Egress and the server. In the Docker install a folder outside `DATA_DIR/meetings` also has to be mounted into the `egress` service in `compose.yml`     |
 
 Settings people change in the console (`PUT /api/meetings/settings`): the most people in one
 meeting (100), how long recordings are kept (90 days, 0 keeps them) and the dial-in number
@@ -383,8 +383,7 @@ do the following:
   can open no network socket at all. Valkey keeps nothing on disk (`save ""`, no append-only file)
   and refuses writes past 64 MB.
 - Valkey's password is made by the server at random, kept sealed in its database, and written only
-  into `valkey.conf`, `livekit.yaml` and `sip.yaml` in `/var/lib/neopbx/meetings` (neopbx:neopbx,
-  0640) and into the units' runtime copies. It appears in no unit file, no command line and not in
+  into `valkey.conf`, `livekit.yaml` and `sip.yaml` in `/var/lib/neopbx/meetings` (neopbx:neopbx, 0640) and into the units' runtime copies. It appears in no unit file, no command line and not in
   the settings. Only LiveKit and LiveKit SIP hold it, and only the three units reach the socket.
 - LiveKit SIP listens on 127.0.0.1:5070 (UDP and TCP, `NEOPBX_MEETINGS_SIP_PORT`). It opens each
   call's RTP socket on every address, on one of the 200 UDP ports after the media range; its unit
@@ -487,7 +486,7 @@ meeting recordings are missing**. Egress writes the file by itself, also below t
 drive that is away. The server takes a recording that ended meanwhile into `meeting-recordings-waiting` in
 the data folder, where it plays and is deleted like any other, and moves it to the drive within a minute
 after that is back, once the copy there was read back with the same size and SHA-256
-(`meetings/waiting.go`, #2888). 
+(`meetings/waiting.go`, #2888).
 While a recording runs, the server keeps the folder open in which Egress writes it (`meetings/running.go`, #2925). So one
 that began while the drive was away and ends once it is back is found below the mount point and moved to the drive, and
 one whose drive goes is taken into the data folder when it ends, as long as the file can still be read. One that starts while
@@ -535,7 +534,8 @@ for guests and colleagues, who see nothing else of the console.
 2. The lobby: one sentence while an organiser decides, and Leave.
 3. The meeting: the grid, or the speaker layout with a shared screen or the one who spoke last
    large; each tile names the person and marks a muted microphone, a raised hand and a caller by
-   phone. The controls: microphone, camera, screen (with the tab's sound in Chromium), raise hand,
+   phone. The controls: microphone, Audio (the microphones and speakers, chosen at once and kept for
+   calls and the next meeting, [web-caller.md](web-caller.md)), camera, screen (with the tab's sound in Chromium), raise hand,
    chat (with the count of new messages), people (with the count waiting), and for organisers a
    menu with lock, recording, calling a phone and ending for everybody; Leave apart. The people
    panel lists the lobby with Admit and Deny and everybody in the meeting with the organiser's
@@ -550,17 +550,17 @@ component kit expose the session as `window.neopbxMeeting` for the browser tests
 
 ## The API and the command line
 
-| Routes | Command | Who |
-|---|---|---|
-| `GET/POST /api/meetings`, `GET/PATCH/DELETE /api/meetings/{id}` | `meetings list`, `create`, `get`, `update`, `delete` | signed in; others' with meeting.view, meeting.edit; a scoped token one's own too |
-| `GET/POST /api/meetings/personal` | `meetings personal`, `personal-setup` | signed in; a scoped token with meeting.view or meeting.edit (making it: meeting.edit) |
-| `GET /api/meetings/status` | `meetings status` | signed in |
-| `GET/PUT /api/meetings/settings` | `meetings settings`, `settings-set` | server.config |
-| `GET /api/meetings/{id}/participants`, `POST .../participants/{pid}/actions`, `POST /api/meetings/{id}/actions` | `meetings participants`, `participant-action`, `action` | the organiser, meeting.edit |
-| `POST /api/meetings/{id}/dial-out` | `meetings dial-out` | the organiser with an extension |
-| `POST /api/meetings/{id}/invitations`, `GET .../invitation.ics` | `meetings invite`, `ics` | the organiser, meeting.edit |
-| `GET /api/meetings/{id}/recordings`, `GET /api/meetings/recordings/{id}/file`, `DELETE /api/meetings/recordings/{id}` | `meetings recordings`, `recording-download`, `recording-delete` | the organiser, recording.view, recording.delete |
-| `/api/meet/{link}`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
+| Routes                                                                                                                                                                   | Command                                                         | Who                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET/POST /api/meetings`, `GET/PATCH/DELETE /api/meetings/{id}`                                                                                                          | `meetings list`, `create`, `get`, `update`, `delete`            | signed in; others' with meeting.view, meeting.edit; a scoped token one's own too      |
+| `GET/POST /api/meetings/personal`                                                                                                                                        | `meetings personal`, `personal-setup`                           | signed in; a scoped token with meeting.view or meeting.edit (making it: meeting.edit) |
+| `GET /api/meetings/status`                                                                                                                                               | `meetings status`                                               | signed in                                                                             |
+| `GET/PUT /api/meetings/settings`                                                                                                                                         | `meetings settings`, `settings-set`                             | server.config                                                                         |
+| `GET /api/meetings/{id}/participants`, `POST .../participants/{pid}/actions`, `POST /api/meetings/{id}/actions`                                                          | `meetings participants`, `participant-action`, `action`         | the organiser, meeting.edit                                                           |
+| `POST /api/meetings/{id}/dial-out`                                                                                                                                       | `meetings dial-out`                                             | the organiser with an extension                                                       |
+| `POST /api/meetings/{id}/invitations`, `GET .../invitation.ics`                                                                                                          | `meetings invite`, `ics`                                        | the organiser, meeting.edit                                                           |
+| `GET /api/meetings/{id}/recordings`, `GET /api/meetings/recordings/{id}/file`, `DELETE /api/meetings/recordings/{id}`                                                    | `meetings recordings`, `recording-download`, `recording-delete` | the organiser, recording.view, recording.delete                                       |
+| `/api/meet/{link}`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page)                                              | no sign-in; the participant's key                                                     |
 
 openapi.json describes every route; the meeting page's routes are excluded from the command line
 because only the page has a participant's key.

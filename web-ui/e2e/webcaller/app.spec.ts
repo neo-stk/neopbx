@@ -992,18 +992,40 @@ test.describe('on a desktop', () => {
 		await large.getByRole('button', { name: 'Audio' }).click();
 		const audio = dialog(page, 'Audio');
 		await expect(audio).toHaveClass(/popover/);
-		await audio.getByRole('radio', { name: 'Jabra Evolve2 65' }).click();
-		await expect(audio.getByRole('radio', { name: 'Jabra Evolve2 65' })).toHaveAttribute(
-			'aria-checked',
-			'true'
-		);
+		// Beside the call's keys and Hang up, which stay free
+		const box = (await audio.boundingBox())!;
+		for (const key of ['Keypad', 'Transfer', 'Hang up']) {
+			const place = (await large.getByRole('button', { name: key, exact: true }).boundingBox())!;
+			expect(place.x + place.width / 2).toBeLessThan(box.x);
+		}
+		const speakers = audio.getByRole('radiogroup', { name: 'Speaker' });
+		const headset = speakers.getByRole('radio', { name: 'Jabra Evolve2 65' });
+		await headset.click();
+		await expect(headset).toHaveAttribute('aria-checked', 'true');
+		// The arrows go through the list, Space takes one
+		await page.keyboard.press('ArrowDown');
+		await expect(speakers.getByRole('radio', { name: 'Built-in speakers' })).toBeFocused();
+		await page.keyboard.press('Space');
+		await expect(headset).toHaveAttribute('aria-checked', 'false');
 		// The browser's noise suppression: on until the person turns it off (#671)
 		const noise = audio.getByRole('switch', { name: 'Noise suppression' });
 		await expect(noise).toHaveAttribute('aria-checked', 'true');
 		await noise.click();
 		await expect(noise).toHaveAttribute('aria-checked', 'false');
-		await audio.getByRole('button', { name: 'Done' }).click();
 		await expectNoAxeViolations(page);
+		await page.keyboard.press('Escape');
+		await expect(audio).toHaveCount(0);
+		await expect(large.getByRole('button', { name: 'Audio' })).toBeFocused();
+		// The list open, the call's keys work with the first click
+		await large.getByRole('button', { name: 'Audio' }).click();
+		await expect(audio).toBeVisible();
+		await large.getByRole('button', { name: 'Hold', exact: true }).click();
+		await expect(large.getByRole('button', { name: 'Hold', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await expect(audio).toHaveCount(0);
+		await large.getByRole('button', { name: 'Hold', exact: true }).click();
 		// Small again, the page is where it was
 		await large.getByRole('button', { name: 'Make the call small' }).click();
 		await expect(person.getByRole('heading', { level: 2, name: 'Jonas Weber' })).toBeVisible();
