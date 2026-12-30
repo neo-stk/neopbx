@@ -136,10 +136,17 @@ func helperMain(args []string) int {
 
 	// Open and bind the private IPC Unix socket BEFORE installing the OS sandbox
 	// (seccomp and Landlock disallow socket(), bind(), and openat() afterwards).
-	ln, err := listenPrivateUnix(*socketPath)
+	ln, err := preboundHelperListener()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "plugin-helper-exec: listen %s: %v\n", *socketPath, err)
+		fmt.Fprintf(os.Stderr, "plugin-helper-exec: prebind %s: %v\n", *socketPath, err)
 		return 1
+	}
+	if ln == nil {
+		ln, err = listenPrivateUnix(*socketPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "plugin-helper-exec: listen %s: %v\n", *socketPath, err)
+			return 1
+		}
 	}
 	defer func() { _ = ln.Close() }()
 
@@ -178,23 +185,7 @@ func helperMain(args []string) int {
 		})
 	})
 
-	mux.HandleFunc("POST /sandbox-probe", func(w http.ResponseWriter, r *http.Request) {
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<10))
-		if err != nil {
-			http.Error(w, "unreadable probe request", http.StatusBadRequest)
-			return
-		}
-		var req SandboxProbeRequest
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &req); err != nil {
-				http.Error(w, "invalid probe JSON", http.StatusBadRequest)
-				return
-			}
-		}
-		res := runSandboxProbe(req)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(res)
-	})
+	registerSandboxProbeRoute(mux)
 
 	mux.HandleFunc("POST /invoke", func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))

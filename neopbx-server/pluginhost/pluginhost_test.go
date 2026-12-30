@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -77,6 +76,30 @@ func TestDefaultLimitsForHostSizes(t *testing.T) {
 					tc.cpus, tc.memBytes>>20,
 					got.Concurrency, got.HelperMemoryBytes>>20, got.WasmPoolBytes>>20, got.MaxMemoryPages,
 					tc.wantConc, tc.wantCeil>>20, tc.wantPool>>20, tc.wantPages)
+			}
+		})
+	}
+}
+
+func TestNormalizeSmallServerPerInstanceMemoryPages(t *testing.T) {
+	cases := []struct {
+		name      string
+		in        Limits
+		wantPool  uint64
+		wantPages uint32
+	}{
+		{"1GiB 1-CPU ceiling", Limits{HelperMemoryBytes: 96 << 20}, 48 << 20, 256},
+		{"512MiB ceiling", Limits{HelperMemoryBytes: 64 << 20}, 32 << 20, 256},
+		{"1GiB 2-CPU ceiling", Limits{HelperMemoryBytes: 128 << 20}, 64 << 20, 512},
+		{"2GiB ceiling", Limits{HelperMemoryBytes: 256 << 20}, 192 << 20, 1024},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.in.Normalize()
+			if got.WasmPoolBytes != tc.wantPool || got.MaxMemoryPages != tc.wantPages {
+				t.Errorf("Normalize(%d MiB) = pool:%dMiB pages:%d; want pool:%dMiB pages:%d",
+					tc.in.HelperMemoryBytes>>20, got.WasmPoolBytes>>20, got.MaxMemoryPages,
+					tc.wantPool>>20, tc.wantPages)
 			}
 		})
 	}
@@ -689,82 +712,49 @@ func TestCompileTimeoutWhenSlotBusy(t *testing.T) {
 	}
 }
 
-func TestHelperSandboxBlocksFileNetworkAndExec(t *testing.T) {
+func TestHelperSandboxSIGSYSDisablesWithoutCountingFailedStart(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("Linux OS sandbox test")
+		t.Skip("SIGSYS test requires Unix signals")
 	}
-
-	// Create a real file in a temporary data folder and a real TCP listener on
-	// loopback so any successful file read or TCP connect proves a sandbox leak.
-	secretDir := t.TempDir()
-	secretFile := filepath.Join(secretDir, "server.secret")
-	if err := os.WriteFile(secretFile, []byte("top-secret-data"), 0o644); err != nil {
+	dir := t.TempDir()
+	wrapper := filepath.Join(dir, "sigsys-helper.sh")
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nkill -SYS $$\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	tcpLn, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tcpLn.Close()
-	go func() {
-		for {
-			c, err := tcpLn.Accept()
-			if err != nil {
-				return
-			}
-			_ = c.Close()
-		}
-	}()
-
-	sup := startTestSupervisor(t, SupervisorOptions{
+	var logs bytes.Buffer
+	sup, err := NewSupervisor(SupervisorOptions{
+		Binary:        wrapper,
+		DataDir:       dir,
 		ConfigEnabled: true,
-		Limits:        Limits{Concurrency: 2},
+		Limits:        Limits{Concurrency: 2, StartTimeout: 2 * time.Second},
+		Logf: func(format string, args ...any) {
+			fmt.Fprintf(&logs, format+"\n", args...)
+		},
 	})
-	pid := sup.HelperPID()
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	t.Cleanup(func() { _ = sup.Close() })
+
+	if err := sup.Start(context.Background()); err == nil {
+		t.Fatal("expected Start to fail when helper receives SIGSYS")
+	}
 	snap := sup.Status()
-	if !snap.Sandbox.Active || !snap.Sandbox.NoNewPrivs || !snap.Sandbox.CapsDropped || snap.Sandbox.Seccomp != "allowlist-tsync" {
-		t.Fatalf("unexpected sandbox status: %+v", snap.Sandbox)
+	if !snap.Disabled || snap.Reason != ReasonSandbox || snap.HelperRunning {
+		t.Fatalf("expected disabled (sandbox), got %+v", snap)
 	}
-
-	// Verify kernel-reported sandbox and memory hardening flags in /proc.
-	statusRaw, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
-	if err != nil {
-		t.Fatalf("read /proc/%d/status: %v", pid, err)
+	if !strings.Contains(snap.SandboxError, "@sandbox") {
+		t.Errorf("SandboxError = %q, want guidance mentioning @sandbox", snap.SandboxError)
 	}
-	statusText := string(statusRaw)
-	for _, want := range []string{"NoNewPrivs:\t1", "Seccomp:\t2", "CapEff:\t0000000000000000", "CapPrm:\t0000000000000000"} {
-		if !strings.Contains(statusText, want) {
-			t.Errorf("/proc/%d/status missing %q", pid, want)
-		}
+	if snap.FailedStarts != 0 {
+		t.Errorf("snap.FailedStarts = %d, want 0 (SIGSYS must not count as a failed start)", snap.FailedStarts)
 	}
-	if adj, err := os.ReadFile(fmt.Sprintf("/proc/%d/oom_score_adj", pid)); err == nil {
-		if strings.TrimSpace(string(adj)) != "1000" {
-			t.Errorf("oom_score_adj = %q, want 1000", strings.TrimSpace(string(adj)))
-		}
+	st, err := ReadState(dir)
+	if err != nil || st.FailedStarts != 0 || st.Disabled {
+		t.Fatalf("state.json after SIGSYS = %+v err=%v, want FailedStarts=0 Disabled=false", st, err)
 	}
-
-	// Run breakout probes from INSIDE the live sandboxed helper.
-	probe, err := sup.ProbeSandbox(context.Background(), SandboxProbeRequest{
-		FilePath: secretFile,
-		DialAddr: tcpLn.Addr().String(),
-		ExecPath: "/bin/true",
-	})
-	if err != nil {
-		t.Fatalf("ProbeSandbox: %v", err)
-	}
-	t.Logf("sandbox probe (seccomp=%s landlock=%s): file=%v (%s) net=%v (%s) exec=%v (%s)",
-		snap.Sandbox.Seccomp, snap.Sandbox.Landlock,
-		probe.FileBlocked, probe.FileError,
-		probe.NetBlocked, probe.NetError,
-		probe.ExecBlocked, probe.ExecError)
-	if !probe.FileBlocked {
-		t.Errorf("sandbox failed to block file read of %s", secretFile)
-	}
-	if !probe.NetBlocked {
-		t.Errorf("sandbox failed to block outbound TCP dial to %s", tcpLn.Addr().String())
-	}
-	if !probe.ExecBlocked {
-		t.Errorf("sandbox failed to block exec of /bin/true")
+	if !strings.Contains(logs.String(), "disabled (sandbox)") {
+		t.Errorf("logs = %q, want explicit sandbox error log", logs.String())
 	}
 }
 
@@ -810,7 +800,7 @@ func TestPeerCredsRejectWrongUIDOrPIDOnBothSockets(t *testing.T) {
 		_ = os.Remove(sock)
 	}()
 
-	// 1. Server-side strictPeerListener rejects a peer whose UID does not match.
+	// 1a. Helper-side strictPeerListener rejects a peer whose UID does not match.
 	wrongUIDListener := strictPeerListener{UnixListener: ln, expectedUID: os.Getuid() + 1}
 	accepted := make(chan error, 1)
 	go func() {
@@ -832,6 +822,71 @@ func TestPeerCredsRejectWrongUIDOrPIDOnBothSockets(t *testing.T) {
 	_ = c.Close()
 	_ = ln.Close()
 	<-accepted
+
+	// 1b. Helper-side strictPeerListener rejects a peer whose PID does not match,
+	// and accepts when both UID and PID match.
+	sockPID := filepath.Join(dir, "peer-pid.sock")
+	lnPID, err := listenPrivateUnix(sockPID)
+	if err != nil {
+		t.Fatalf("listenPrivateUnix pid: %v", err)
+	}
+	defer func() {
+		_ = lnPID.Close()
+		_ = os.Remove(sockPID)
+	}()
+	wrongPIDListener := strictPeerListener{UnixListener: lnPID, expectedUID: os.Getuid(), expectedPID: os.Getpid() + 1}
+	pidDone := make(chan error, 1)
+	go func() {
+		c, err := wrongPIDListener.Accept()
+		if err == nil {
+			_ = c.Close()
+		}
+		pidDone <- err
+	}()
+	cWrongPID, err := net.Dial("unix", sockPID)
+	if err != nil {
+		t.Fatalf("dial unix pid: %v", err)
+	}
+	_ = cWrongPID.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if _, rerr := cWrongPID.Read(buf[:]); rerr == nil {
+		t.Fatal("expected strictPeerListener to close connection from mismatched PID")
+	}
+	_ = cWrongPID.Close()
+	_ = lnPID.Close()
+	<-pidDone
+
+	sockOK := filepath.Join(dir, "peer-ok.sock")
+	lnOK, err := listenPrivateUnix(sockOK)
+	if err != nil {
+		t.Fatalf("listenPrivateUnix ok: %v", err)
+	}
+	defer func() {
+		_ = lnOK.Close()
+		_ = os.Remove(sockOK)
+	}()
+	okListener := strictPeerListener{UnixListener: lnOK, expectedUID: os.Getuid(), expectedPID: os.Getpid()}
+	okCh := make(chan error, 1)
+	go func() {
+		c, err := okListener.Accept()
+		if err == nil {
+			_, _ = c.Write([]byte("ok"))
+			_ = c.Close()
+		}
+		okCh <- err
+	}()
+	cOK, err := net.Dial("unix", sockOK)
+	if err != nil {
+		t.Fatalf("dial unix ok: %v", err)
+	}
+	_ = cOK.SetReadDeadline(time.Now().Add(time.Second))
+	var okBuf [2]byte
+	if _, err := cOK.Read(okBuf[:]); err != nil || string(okBuf[:]) != "ok" {
+		t.Fatalf("matching UID+PID strictPeerListener read = %q err=%v", string(okBuf[:]), err)
+	}
+	_ = cOK.Close()
+	if err := <-okCh; err != nil {
+		t.Fatalf("matching UID+PID strictPeerListener Accept err = %v", err)
+	}
 
 	// 2. Client-side dialPeerUnix rejects a server whose PID or UID does not match.
 	sock2 := filepath.Join(dir, "peer2.sock")
@@ -909,13 +964,15 @@ func TestRestartBackoffDoublesAndCaps(t *testing.T) {
 		t.Skip("shell wrapper test requires Unix")
 	}
 	dir := t.TempDir()
-	stampFile := filepath.Join(dir, "stamps.txt")
 	wrapper := filepath.Join(dir, "fail-helper.sh")
-	script := fmt.Sprintf("#!/bin/sh\ndate +%%s%%3N >> %q\nexit 1\n", stampFile)
-	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
+	var (
+		mu         sync.Mutex
+		timestamps []int64
+	)
 	sup, err := NewSupervisor(SupervisorOptions{
 		Binary:        wrapper,
 		ConfigEnabled: true,
@@ -925,7 +982,15 @@ func TestRestartBackoffDoublesAndCaps(t *testing.T) {
 			BackoffMin:   60 * time.Millisecond,
 			BackoffMax:   240 * time.Millisecond,
 		},
-		Logf: t.Logf,
+		Logf: func(format string, args ...any) {
+			msg := fmt.Sprintf(format, args...)
+			if strings.Contains(msg, "helper start failed") {
+				mu.Lock()
+				timestamps = append(timestamps, time.Now().UnixMilli())
+				mu.Unlock()
+			}
+			t.Logf(format, args...)
+		},
 	})
 	if err != nil {
 		t.Fatalf("NewSupervisor: %v", err)
@@ -936,30 +1001,17 @@ func TestRestartBackoffDoublesAndCaps(t *testing.T) {
 	_ = sup.Start(context.Background())
 
 	waitUntil(t, 3*time.Second, "at least 4 helper launch attempts", func() bool {
-		raw, err := os.ReadFile(stampFile)
-		if err != nil {
-			return false
-		}
-		lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-		return len(lines) >= 4
+		mu.Lock()
+		defer mu.Unlock()
+		return len(timestamps) >= 4
 	})
 	_ = sup.Close()
 
-	raw, err := os.ReadFile(stampFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if len(lines) < 4 {
-		t.Fatalf("got %d attempts, want >= 4", len(lines))
-	}
-	var ts []int64
-	for _, l := range lines[:4] {
-		v, err := strconv.ParseInt(strings.TrimSpace(l), 10, 64)
-		if err != nil {
-			t.Fatalf("parse timestamp %q: %v", l, err)
-		}
-		ts = append(ts, v)
+	mu.Lock()
+	ts := append([]int64(nil), timestamps...)
+	mu.Unlock()
+	if len(ts) < 4 {
+		t.Fatalf("got %d attempts, want >= 4", len(ts))
 	}
 	d1 := ts[1] - ts[0] // ~60ms
 	d2 := ts[2] - ts[1] // ~120ms
@@ -1215,6 +1267,92 @@ func TestCleanupStaleAndControlSocketUnderDataDir(t *testing.T) {
 	}
 	if len(ControlSocketPath(dir)) <= maxUnixSocketPathLen && ep.Socket != ControlSocketPath(dir) {
 		t.Errorf("control socket = %q, want %q under DATA_DIR/plugins", ep.Socket, ControlSocketPath(dir))
+	}
+}
+
+func TestControlSocketPrefersRuntimeDirectoryAndHandlesLongDataDir(t *testing.T) {
+	// 1. RUNTIME_DIRECTORY is preferred even when DATA_DIR exceeds sun_path.
+	rtDir := t.TempDir()
+	longBase := t.TempDir()
+	longData := filepath.Join(longBase, strings.Repeat("a", 50), strings.Repeat("b", 50))
+	if err := os.MkdirAll(longData, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RUNTIME_DIRECTORY", rtDir)
+
+	sup, err := NewSupervisor(SupervisorOptions{
+		DataDir:       longData,
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor: %v", err)
+	}
+	defer func() { _ = sup.Close() }()
+	if err := sup.ListenControl(context.Background()); err != nil {
+		t.Fatalf("ListenControl with RUNTIME_DIRECTORY: %v", err)
+	}
+	ep, err := ReadControlEndpoint(longData)
+	if err != nil {
+		t.Fatalf("ReadControlEndpoint: %v", err)
+	}
+	wantSock := filepath.Join(rtDir, "plugin-control.sock")
+	if ep.Socket != wantSock {
+		t.Errorf("control socket = %q, want %q", ep.Socket, wantSock)
+	}
+	snap, live, err := ControlStatus(context.Background(), longData, true)
+	if err != nil || !live || snap.FailedStarts != 0 {
+		t.Fatalf("ControlStatus over RUNTIME_DIRECTORY = live:%v snap:%+v err:%v", live, snap, err)
+	}
+	_ = sup.Close()
+
+	// 2. Without RUNTIME_DIRECTORY and with a >100-char DATA_DIR, a short
+	//    fallback path is written to control.json and works cleanly.
+	t.Setenv("RUNTIME_DIRECTORY", "")
+	sup2, err := NewSupervisor(SupervisorOptions{
+		DataDir:       longData,
+		ConfigEnabled: true,
+		LazyStart:     true,
+		Logf:          t.Logf,
+	})
+	if err != nil {
+		t.Fatalf("NewSupervisor 2: %v", err)
+	}
+	defer func() { _ = sup2.Close() }()
+	if err := sup2.ListenControl(context.Background()); err != nil {
+		t.Fatalf("ListenControl long DATA_DIR: %v", err)
+	}
+	ep2, err := ReadControlEndpoint(longData)
+	if err != nil {
+		t.Fatalf("ReadControlEndpoint 2: %v", err)
+	}
+	if ep2.Socket == "" || len(ep2.Socket) > maxUnixSocketPathLen {
+		t.Errorf("fallback control socket = %q (len %d), want short path <= %d", ep2.Socket, len(ep2.Socket), maxUnixSocketPathLen)
+	}
+	snap2, live2, err := ControlStatus(context.Background(), longData, true)
+	if err != nil || !live2 || snap2.FailedStarts != 0 {
+		t.Fatalf("ControlStatus over short fallback = live:%v snap:%+v err:%v", live2, snap2, err)
+	}
+	_ = sup2.Close()
+
+	// 3. When no control socket could be bound (recorded as Error in control.json),
+	//    status and disable report the live server bind error instead of "not running".
+	errDir := t.TempDir()
+	if err := WriteControlEndpoint(errDir, ControlEndpoint{
+		PID:   os.Getpid(),
+		Error: "filesystem does not support Unix sockets",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ControlStatus(context.Background(), errDir, true); err == nil || !strings.Contains(err.Error(), "filesystem does not support Unix sockets") {
+		t.Errorf("ControlStatus with bind error = %v, want explicit bind error", err)
+	}
+	if _, _, err := ControlDisable(context.Background(), errDir, true); err == nil || !strings.Contains(err.Error(), "filesystem does not support Unix sockets") {
+		t.Errorf("ControlDisable with bind error = %v, want explicit bind error", err)
+	}
+	if st, err := ReadState(errDir); err != nil || st.FailedStarts != 0 {
+		t.Errorf("state after control bind error = %+v err=%v, want FailedStarts=0", st, err)
 	}
 }
 

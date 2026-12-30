@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
@@ -120,13 +121,36 @@ func killProcessGroup(pid int, sig syscall.Signal) {
 	_ = syscall.Kill(pid, sig)
 }
 
-// processAlive reports whether pid currently exists on this machine.
+// processAlive reports whether pid currently exists and has not exited as a
+// zombie (for example when running under PID 1 inside a container).
 func processAlive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
 	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
+	if err != nil && !errors.Is(err, syscall.EPERM) {
+		return false
+	}
+	if raw, rerr := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)); rerr == nil {
+		s := string(raw)
+		if idx := strings.LastIndexByte(s, ')'); idx >= 0 && idx+2 < len(s) {
+			if st := s[idx+2]; st == 'Z' || st == 'X' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// isSIGSYS reports whether err represents a child process terminated by SIGSYS
+// (for example when a host systemd SystemCallFilter blocks sandbox syscalls).
+func isSIGSYS(err error) bool {
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) {
+		return false
+	}
+	ws, ok := ee.Sys().(syscall.WaitStatus)
+	return ok && ws.Signaled() && ws.Signal() == syscall.SIGSYS
 }
 
 // ProcessStats captures live Linux process memory, CPU time, and nice value.

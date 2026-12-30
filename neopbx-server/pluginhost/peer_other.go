@@ -41,6 +41,10 @@ func processAlive(pid int) bool {
 	return p.Signal(syscall.Signal(0)) == nil
 }
 
+func isSIGSYS(_ error) bool {
+	return false
+}
+
 // ProcessStats captures live process memory, CPU time, and nice value.
 type ProcessStats struct {
 	RSSBytes uint64

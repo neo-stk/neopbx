@@ -80,7 +80,17 @@ func TestPluginsSubcommandOfflineAndLive(t *testing.T) {
 		t.Fatalf("server without plugins must not start a helper: %+v", snap)
 	}
 
-	// Live disable persists and stays off while the server keeps running.
+	// Live disable when no helper is running reports accurately instead of claiming it stopped one.
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"plugins", "disable"}, &out, &errOut); code != exitOK {
+		t.Fatalf("live disable text: code=%d err=%q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "no plugin helper was running") {
+		t.Errorf("live disable output = %q, want message saying no helper was running", out.String())
+	}
+
+	// Live disable --json persists and stays off while the server keeps running.
 	out.Reset()
 	errOut.Reset()
 	if code := run([]string{"plugins", "disable", "--json"}, &out, &errOut); code != exitOK {
@@ -93,8 +103,8 @@ func TestPluginsSubcommandOfflineAndLive(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &snap); err != nil {
 		t.Fatalf("decode live disable: %v", err)
 	}
-	if !snap.Live || !snap.Disabled || snap.HelperRunning {
-		t.Fatalf("expected live disabled state: %+v", snap)
+	if !snap.Live || !snap.Disabled || snap.HelperRunning || snap.StoppedHelper {
+		t.Fatalf("expected live disabled state with StoppedHelper=false: %+v", snap)
 	}
 }
 

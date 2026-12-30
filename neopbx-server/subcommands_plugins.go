@@ -75,8 +75,10 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 
 	switch action {
 	case "disable":
-		if live {
+		if live && snap.StoppedHelper {
 			fmt.Fprintln(stdout, "Plugins disabled; stopped the running plugin helper immediately.")
+		} else if live {
+			fmt.Fprintln(stdout, "Plugins disabled; no plugin helper was running.")
 		} else {
 			fmt.Fprintln(stdout, "Plugins disabled; the server will start without the plugin helper.")
 		}

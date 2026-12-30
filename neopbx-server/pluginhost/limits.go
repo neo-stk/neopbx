@@ -160,6 +160,25 @@ func wasmPoolForHelperCeiling(helperCeiling uint64) (poolBytes, goHeapLimit uint
 	}
 }
 
+// perInstancePagesForPool computes the default per-instance Wasm linear memory
+// ceiling for a given combined pool size: 64 MiB on 2+ GiB hosts, 32 MiB on
+// 1 GiB multi-core hosts, 16 MiB on 1 GiB 1-core and 512 MiB hosts, rounded
+// down to 16 MiB multiples so at least two concurrent instances fit in the pool.
+func perInstancePagesForPool(poolBytes uint64) uint32 {
+	perInstBytes := uint64(DefaultMaxMemoryPages) * WasmPageBytes
+	if halfPool := poolBytes / 2; halfPool < perInstBytes {
+		const step = 16 << 20
+		perInstBytes = (halfPool / step) * step
+		if perInstBytes < MinMaxMemoryPages*WasmPageBytes {
+			perInstBytes = MinMaxMemoryPages * WasmPageBytes
+		}
+	}
+	if perInstBytes > poolBytes && poolBytes >= WasmPageBytes {
+		perInstBytes = poolBytes
+	}
+	return uint32(perInstBytes / WasmPageBytes)
+}
+
 // DefaultLimitsFor returns machine-sized limits for a host or container with
 // cpus processors and totalMemBytes of RAM (0 uses DefaultHelperMemoryBytes).
 //
@@ -188,19 +207,8 @@ func DefaultLimitsFor(cpus int, totalMemBytes uint64) Limits {
 		helperMem = share
 	}
 	poolBytes, _ := wasmPoolForHelperCeiling(helperMem)
-
-	// Per-instance linear memory: 64 MiB on 2+ GiB hosts, 32 MiB on 1 GiB
-	// multi-core hosts, 16 MiB on 1 GiB 1-core and 512 MiB hosts, rounded down
-	// to 16 MiB multiples so two concurrent instances fit inside the pool.
-	perInstBytes := uint64(DefaultMaxMemoryPages) * WasmPageBytes
-	if halfPool := poolBytes / 2; halfPool < perInstBytes {
-		const step = 16 << 20
-		perInstBytes = (halfPool / step) * step
-		if perInstBytes < MinMaxMemoryPages*WasmPageBytes {
-			perInstBytes = MinMaxMemoryPages * WasmPageBytes
-		}
-	}
-	maxPages := uint32(perInstBytes / WasmPageBytes)
+	maxPages := perInstancePagesForPool(poolBytes)
+	perInstBytes := uint64(maxPages) * WasmPageBytes
 
 	conc := DefaultConcurrencyFor(cpus)
 	// On small-RAM hosts keep concurrency bounded by the memory pool as well.
@@ -285,7 +293,7 @@ func (l Limits) Normalize() Limits {
 		l.WasmPoolBytes = l.HelperMemoryBytes
 	}
 	if l.MaxMemoryPages == 0 {
-		l.MaxMemoryPages = DefaultMaxMemoryPages
+		l.MaxMemoryPages = perInstancePagesForPool(l.WasmPoolBytes)
 	}
 	// Never let a single instance exceed the combined pool.
 	if maxPoolPages := uint32(l.WasmPoolBytes / WasmPageBytes); maxPoolPages > 0 && l.MaxMemoryPages > maxPoolPages {

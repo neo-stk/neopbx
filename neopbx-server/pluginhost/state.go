@@ -34,10 +34,12 @@ type State struct {
 
 // ControlEndpoint records the running server's live control socket in
 // DATA_DIR/plugins/control.json so CLI commands can reach it even when the HTTP
-// console does not load.
+// console does not load. Error is set when the running server could not bind a
+// control socket (for example on a filesystem without Unix sockets).
 type ControlEndpoint struct {
-	Socket string `json:"socket"`
+	Socket string `json:"socket,omitempty"`
 	PID    int    `json:"pid"`
+	Error  string `json:"error,omitempty"`
 }
 
 // StateDir returns DATA_DIR/plugins.

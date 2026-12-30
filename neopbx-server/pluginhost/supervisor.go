@@ -50,6 +50,7 @@ type StatusSnapshot struct {
 	DisabledAt    *time.Time    `json:"disabled_at,omitempty"`
 	FailedStarts  int           `json:"failed_starts"`
 	HelperRunning bool          `json:"helper_running"`
+	StoppedHelper bool          `json:"stopped_helper,omitempty"`
 	HelperPID     int           `json:"helper_pid,omitempty"`
 	HelperNice    int           `json:"helper_nice,omitempty"`
 	HelperRSS     uint64        `json:"helper_rss_bytes,omitempty"`
@@ -76,6 +77,7 @@ type helperProc struct {
 	sandbox    SandboxInfo
 	startedAt  time.Time
 	exited     chan struct{}
+	waitErr    error
 }
 
 // Supervisor owns the isolated helper child process, monitors its health and
@@ -190,7 +192,34 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 	return s, nil
 }
 
+func probeUnixSocketDir(dir string) bool {
+	p := filepath.Join(dir, fmt.Sprintf(".probe-%d.sock", os.Getpid()))
+	_ = os.Remove(p)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: p, Net: "unix"})
+	if err != nil {
+		return false
+	}
+	_ = ln.Close()
+	_ = os.Remove(p)
+	return true
+}
+
 func createHelperSocketDir(dataDir string) (string, error) {
+	if rt := firstRuntimeDir(); rt != "" {
+		// Reserve ~24 chars for "/h-<pid>-<gen>.sock".
+		if len(rt)+28 <= maxUnixSocketPathLen {
+			if err := os.MkdirAll(rt, 0o700); err == nil {
+				dir, err := os.MkdirTemp(rt, fmt.Sprintf("ph-%d-", os.Getpid()))
+				if err == nil {
+					_ = os.Chmod(dir, 0o700)
+					if probeUnixSocketDir(dir) {
+						return dir, nil
+					}
+					_ = os.RemoveAll(dir)
+				}
+			}
+		}
+	}
 	if dataDir != "" {
 		runDir := HelperRunDir(dataDir)
 		// Reserve ~24 chars for "/srv-<pid>/h-<gen>.sock".
@@ -200,12 +229,15 @@ func createHelperSocketDir(dataDir string) (string, error) {
 				dir, err := os.MkdirTemp(runDir, fmt.Sprintf("srv-%d-", os.Getpid()))
 				if err == nil {
 					_ = os.Chmod(dir, 0o700)
-					return dir, nil
+					if probeUnixSocketDir(dir) {
+						return dir, nil
+					}
+					_ = os.RemoveAll(dir)
 				}
 			}
 		}
 	}
-	dir, err := os.MkdirTemp("", "neopbx-ph-*")
+	dir, err := os.MkdirTemp("", "np-ph-*")
 	if err != nil {
 		return "", err
 	}
@@ -386,6 +418,7 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 	if err := cmd.Start(); err != nil {
 		_ = pipeR.Close()
 		_ = pipeW.Close()
+		s.logf("[plugins] ERROR: failed to start plugin helper: %v", err)
 		return fmt.Errorf("start plugin helper: %w", err)
 	}
 	_ = pipeR.Close()
@@ -411,6 +444,7 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 
 	go func() {
 		waitErr := cmd.Wait()
+		proc.waitErr = waitErr
 		close(proc.exited)
 		_ = pipeW.Close()
 		tr.CloseIdleConnections()
@@ -434,24 +468,37 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 			cancelCount()
 			return ErrHelperUnavailable
 		}
-		// If the OS sandbox failed to install, fail closed and surface the reason.
+		// Detect host syscall filter denial (SIGSYS, e.g. older systemd unit
+		// with SystemCallFilter=@system-service missing @sandbox) or explicit
+		// helper sandbox installation errors. Do NOT count as a failed start.
+		var sandboxMsg string
 		if idx := strings.Index(detail, sandboxFailurePrefix); idx >= 0 {
-			msg := strings.TrimSpace(detail[idx+len(sandboxFailurePrefix):])
-			if nl := strings.IndexByte(msg, '\n'); nl >= 0 {
-				msg = strings.TrimSpace(msg[:nl])
+			sandboxMsg = strings.TrimSpace(detail[idx+len(sandboxFailurePrefix):])
+			if nl := strings.IndexByte(sandboxMsg, '\n'); nl >= 0 {
+				sandboxMsg = strings.TrimSpace(sandboxMsg[:nl])
 			}
+		} else if isSIGSYS(proc.waitErr) || strings.Contains(strings.ToLower(detail), "bad system call") {
+			sandboxMsg = "host syscall filter blocked sandbox setup (SIGSYS); add @sandbox to SystemCallFilter in the service unit"
+		}
+		if sandboxMsg != "" {
 			cancelCount()
 			s.mu.Lock()
-			s.sandboxError = msg
+			s.sandboxError = sandboxMsg
 			s.disabled = true
 			s.reason = ReasonSandbox
 			s.mu.Unlock()
-			s.logf("[plugins] ERROR: helper OS sandbox could not be installed (%s); plugins will not run", msg)
-			return fmt.Errorf("plugin helper sandbox failed: %s", msg)
+			s.logf("[plugins] ERROR: helper OS sandbox could not be installed (%s); plugins disabled (sandbox)", sandboxMsg)
+			return fmt.Errorf("plugin helper sandbox failed: %s", sandboxMsg)
 		}
 		if detail != "" {
+			s.logf("[plugins] ERROR: helper start failed: %v (stderr: %s)", err, detail)
 			return fmt.Errorf("plugin helper did not become ready: %w (stderr: %s)", err, detail)
 		}
+		if proc.waitErr != nil {
+			s.logf("[plugins] ERROR: helper start failed: %v (exit: %v)", err, proc.waitErr)
+			return fmt.Errorf("plugin helper did not become ready: %w (exit: %v)", err, proc.waitErr)
+		}
+		s.logf("[plugins] ERROR: helper start failed: %v", err)
 		return fmt.Errorf("plugin helper did not become ready: %w", err)
 	}
 	if !health.Sandbox.Active {
@@ -774,46 +821,6 @@ func (s *Supervisor) Invoke(ctx context.Context, req InvokeRequest) (InvokeResul
 	return res, err
 }
 
-// ProbeSandbox asks the running helper process to attempt file read, network
-// dial, and command execution from inside its OS sandbox.
-func (s *Supervisor) ProbeSandbox(ctx context.Context, req SandboxProbeRequest) (SandboxProbeResult, error) {
-	s.mu.Lock()
-	proc := s.proc
-	s.mu.Unlock()
-	if proc == nil {
-		return SandboxProbeResult{}, ErrHelperUnavailable
-	}
-	body, err := json.Marshal(req)
-	if err != nil {
-		return SandboxProbeResult{}, err
-	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://plugin-helper/sandbox-probe", bytes.NewReader(body))
-	if err != nil {
-		return SandboxProbeResult{}, err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	resp, err := proc.client.Do(httpReq)
-	if err != nil {
-		return SandboxProbeResult{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return SandboxProbeResult{}, fmt.Errorf("sandbox probe answered %d", resp.StatusCode)
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxControlRespBytes+1))
-	if err != nil {
-		return SandboxProbeResult{}, err
-	}
-	if len(raw) > maxControlRespBytes {
-		return SandboxProbeResult{}, errors.New("sandbox probe response too large")
-	}
-	var out SandboxProbeResult
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return SandboxProbeResult{}, err
-	}
-	return out, nil
-}
-
 func (s *Supervisor) doInvoke(ctx context.Context, proc *helperProc, req InvokeRequest) (InvokeResult, bool, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -893,14 +900,20 @@ func (s *Supervisor) Disable(reason string) (StatusSnapshot, error) {
 	proc := s.proc
 	s.proc = nil
 	s.mu.Unlock()
+	stoppedHelper := false
 	if proc != nil {
+		stoppedHelper = true
 		killProcessGroup(proc.pid, syscall.SIGKILL)
 		<-proc.exited
 		s.logf("[plugins] disabled (%s): stopped helper pid %d", reason, proc.pid)
+	} else {
+		s.logf("[plugins] disabled (%s): no helper was running", reason)
 	}
 	s.startMu.Unlock()
 
-	return s.Status(), persistErr
+	snap := s.Status()
+	snap.StoppedHelper = stoppedHelper
+	return snap, persistErr
 }
 
 // Enable clears the persistent disabled switch and failed-start counter and

@@ -73,6 +73,7 @@
 #                           web-ui/src/routes/(caller)/phone/fax
 #   sbc                     neopbx-server/sbc, neopbx-server/sites,
 #                           neopbx-server/cmd/neopbx-sbc, install/sbc
+#   pluginhost-arm64        neopbx-server/pluginhost
 #   desktop-calls           apps/desktop, only at night and by hand (#785)
 #   mobile                  apps/mobile,
 #                           neopbx-server/console/contract/testdata/golden/cases,
@@ -4402,8 +4403,46 @@ jobs:
         with:
           name: sip-core-ios
 
+  pluginhost-arm64:
+    needs: [changes, static]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'pluginhost-arm64')
+    concurrency:
+      group: ci-${{ github.run_id }}-${{ fromJSON(needs.changes.outputs.lanes)['pluginhost-arm64'] }}
+      queue: max
+    name: plugin host on arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: ./.github/actions/go
+
+      - name: Native plugin host and sandbox tests (arm64)
+        working-directory: neopbx-server
+        run: |
+          CGO_ENABLED=0 go test -count=1 ./pluginhost
+          CGO_ENABLED=0 go test -tags pluginhost_probe -count=1 -v ./pluginhost
+
+      - name: Hardened container plugin host and sandbox tests (arm64)
+        working-directory: neopbx-server
+        run: |
+          CGO_ENABLED=0 go test -tags pluginhost_probe -c -o "$RUNNER_TEMP/pluginhost.test" ./pluginhost
+          docker run --rm \
+            --read-only \
+            --tmpfs /tmp:exec,rw \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            --user 5061:5061 \
+            -v "$RUNNER_TEMP/pluginhost.test:/pluginhost.test:ro" \
+            alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
+            /pluginhost.test -test.v -test.count=1
+
   passed:
-    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
+    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, pluginhost-arm64, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

@@ -1176,6 +1176,8 @@ SuccessExitStatus=3
 TimeoutStopSec=30
 LimitNOFILE=65536
 UMask=0027
+RuntimeDirectory=neopbx
+RuntimeDirectoryMode=0700
 ReadWritePaths=$DATA $MEDIA $AST_ETC -$AST_SPOOL/fax
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -1195,7 +1197,7 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
+SystemCallFilter=@system-service @sandbox
 $caps
 
 [Install]

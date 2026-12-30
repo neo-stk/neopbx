@@ -2,6 +2,8 @@ package pluginhost
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -19,24 +22,84 @@ const (
 	maxUnixSocketPathLen = 100
 )
 
+func shortDataDirHash(dataDir string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(dataDir)))
+	return hex.EncodeToString(sum[:4])
+}
+
+func firstRuntimeDir() string {
+	raw := strings.TrimSpace(os.Getenv("RUNTIME_DIRECTORY"))
+	if raw == "" {
+		return ""
+	}
+	first, _, _ := strings.Cut(raw, ":")
+	return strings.TrimSpace(first)
+}
+
+func controlSocketCandidates(dataDir string) []string {
+	var out []string
+	add := func(p string) {
+		if p == "" || len(p) > maxUnixSocketPathLen {
+			return
+		}
+		for _, prev := range out {
+			if prev == p {
+				return
+			}
+		}
+		out = append(out, p)
+	}
+	// 1. systemd RuntimeDirectory (e.g. /run/neopbx): short, on tmpfs, visible
+	//    to both the service and local operator CLI even with PrivateTmp=yes.
+	if rt := firstRuntimeDir(); rt != "" {
+		add(filepath.Join(rt, "plugin-control.sock"))
+	}
+	// 2. DATA_DIR/plugins/control.sock when short enough for sun_path.
+	if dataDir != "" {
+		add(ControlSocketPath(dataDir))
+	}
+	// 3. Per-UID runtime directory (/run/user/<uid>/np-<hash>/control.sock)
+	//    when available (not hidden by PrivateTmp=yes).
+	tag := "np-" + shortDataDirHash(dataDir)
+	runUser := fmt.Sprintf("/run/user/%d", os.Getuid())
+	if st, err := os.Stat(runUser); err == nil && st.IsDir() {
+		add(filepath.Join(runUser, tag, "control.sock"))
+	}
+	// 4. Short fallback inside os.TempDir().
+	add(filepath.Join(os.TempDir(), tag, "control.sock"))
+	return out
+}
+
 // ListenControl opens a private Unix control socket so local CLI commands
 // (neopbx-server plugins disable|enable|status) can control the running server
-// even when the HTTP console is unreachable. The socket lives under
-// DATA_DIR/plugins/control.sock so systemd PrivateTmp=yes never hides it from
-// operator CLI commands.
+// even when the HTTP console is unreachable. It prefers systemd's
+// RuntimeDirectory, then DATA_DIR/plugins/control.sock when it fits sun_path,
+// then short local runtime/temp fallbacks, recording the exact path (or error)
+// in DATA_DIR/plugins/control.json so CLI commands always know the truth.
 func (s *Supervisor) ListenControl(ctx context.Context) error {
 	if s.dataDir == "" {
 		return nil
 	}
 	CleanupStale(s.dataDir)
 
-	sockPath := ControlSocketPath(s.dataDir)
-	if len(sockPath) > maxUnixSocketPathLen {
-		sockPath = filepath.Join(s.socketDir, "control.sock")
+	var (
+		ln       *net.UnixListener
+		sockPath string
+		errs     []string
+	)
+	for _, cand := range controlSocketCandidates(s.dataDir) {
+		l, err := listenPrivateUnix(cand)
+		if err == nil {
+			ln = l
+			sockPath = cand
+			break
+		}
+		errs = append(errs, fmt.Sprintf("%s (%v)", cand, err))
 	}
-	ln, err := listenPrivateUnix(sockPath)
-	if err != nil {
-		return fmt.Errorf("listen plugin control socket: %w", err)
+	if ln == nil {
+		msg := fmt.Sprintf("could not bind plugin control socket at any candidate path: %s", strings.Join(errs, "; "))
+		_ = WriteControlEndpoint(s.dataDir, ControlEndpoint{PID: os.Getpid(), Error: msg})
+		return errors.New(msg)
 	}
 
 	mux := http.NewServeMux()
@@ -93,13 +156,17 @@ func (s *Supervisor) ListenControl(ctx context.Context) error {
 // If control.json points at a live PID whose socket cannot be reached, it
 // returns an explicit error instead of reporting that the server is stopped.
 func ControlStatus(ctx context.Context, dataDir string, configEnabled bool) (snap StatusSnapshot, live bool, err error) {
-	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		s, derr := callControl(ctx, ep.Socket, http.MethodGet, "/status")
-		if derr == nil {
-			return s, true, nil
-		}
-		if ep.PID > 0 && processAlive(ep.PID) {
-			return StatusSnapshot{}, false, fmt.Errorf("server (pid %d) appears to be running, but its plugin control socket %s could not be reached: %w", ep.PID, ep.Socket, derr)
+	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil {
+		if ep.Socket != "" {
+			s, derr := callControl(ctx, ep.Socket, http.MethodGet, "/status")
+			if derr == nil {
+				return s, true, nil
+			}
+			if ep.PID > 0 && processAlive(ep.PID) {
+				return StatusSnapshot{}, false, fmt.Errorf("server (pid %d) appears to be running, but its plugin control socket %s could not be reached: %w", ep.PID, ep.Socket, derr)
+			}
+		} else if ep.Error != "" && ep.PID > 0 && processAlive(ep.PID) {
+			return StatusSnapshot{}, false, fmt.Errorf("server (pid %d) is running, but its plugin control socket is unavailable: %s", ep.PID, ep.Error)
 		}
 	}
 	st, err := ReadState(dataDir)
@@ -130,12 +197,23 @@ func ControlDisable(ctx context.Context, dataDir string, configEnabled bool) (sn
 	if err != nil {
 		return StatusSnapshot{}, false, err
 	}
-	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/disable")
-		if derr == nil {
-			return s, true, nil
-		}
-		if ep.PID > 0 && processAlive(ep.PID) {
+	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil {
+		if ep.Socket != "" {
+			s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/disable")
+			if derr == nil {
+				return s, true, nil
+			}
+			if ep.PID > 0 && processAlive(ep.PID) {
+				return StatusSnapshot{
+					ConfigEnabled: configEnabled,
+					Disabled:      st.Disabled,
+					Reason:        st.Reason,
+					DisabledAt:    st.DisabledAt,
+					FailedStarts:  st.FailedStarts,
+					Limits:        DefaultLimits(),
+				}, false, fmt.Errorf("saved disabled switch in state.json, but could not reach running server (pid %d) at %s to stop the live helper: %w", ep.PID, ep.Socket, derr)
+			}
+		} else if ep.Error != "" && ep.PID > 0 && processAlive(ep.PID) {
 			return StatusSnapshot{
 				ConfigEnabled: configEnabled,
 				Disabled:      st.Disabled,
@@ -143,7 +221,7 @@ func ControlDisable(ctx context.Context, dataDir string, configEnabled bool) (sn
 				DisabledAt:    st.DisabledAt,
 				FailedStarts:  st.FailedStarts,
 				Limits:        DefaultLimits(),
-			}, false, fmt.Errorf("saved disabled switch in state.json, but could not reach running server (pid %d) at %s to stop the live helper: %w", ep.PID, ep.Socket, derr)
+			}, false, fmt.Errorf("saved disabled switch in state.json, but running server (pid %d) has no control socket: %s", ep.PID, ep.Error)
 		}
 	}
 	return StatusSnapshot{
@@ -164,13 +242,17 @@ func ControlEnable(ctx context.Context, dataDir string, configEnabled bool) (sna
 	if err != nil {
 		return StatusSnapshot{}, false, err
 	}
-	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil && ep.Socket != "" {
-		s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/enable")
-		if derr == nil {
-			return s, true, nil
-		}
-		if ep.PID > 0 && processAlive(ep.PID) {
-			return StatusSnapshot{}, false, fmt.Errorf("saved enabled state in state.json, but could not reach running server (pid %d) at %s: %w", ep.PID, ep.Socket, derr)
+	if ep, rerr := ReadControlEndpoint(dataDir); rerr == nil {
+		if ep.Socket != "" {
+			s, derr := callControl(ctx, ep.Socket, http.MethodPost, "/enable")
+			if derr == nil {
+				return s, true, nil
+			}
+			if ep.PID > 0 && processAlive(ep.PID) {
+				return StatusSnapshot{}, false, fmt.Errorf("saved enabled state in state.json, but could not reach running server (pid %d) at %s: %w", ep.PID, ep.Socket, derr)
+			}
+		} else if ep.Error != "" && ep.PID > 0 && processAlive(ep.PID) {
+			return StatusSnapshot{}, false, fmt.Errorf("saved enabled state in state.json, but running server (pid %d) has no control socket: %s", ep.PID, ep.Error)
 		}
 	}
 	disabled := !configEnabled
