@@ -181,8 +181,9 @@ abstract interface class CallTonePlayer {
   Future<void> stopRingtonePreview();
 
   /// The call-waiting tone while a second call rings during a call, where
-  /// no call system plays one (a computer).
-  Future<void> playCallWaiting();
+  /// no call system plays one (a computer). [once]: a single time, as beside
+  /// an emergency call.
+  Future<void> playCallWaiting({bool once = false});
   Future<void> stopCallWaiting();
   Future<void> playTestTone();
   Future<void> stopTestTone();
@@ -287,8 +288,8 @@ class TelecomCallTonePlayer implements CallTonePlayer {
   // A phone's call system plays the call-waiting tone itself; a computer's
   // player does.
   @override
-  Future<void> playCallWaiting() async {
-    if (!systemPlaysCallWaiting) await _fallback.playCallWaiting();
+  Future<void> playCallWaiting({bool once = false}) async {
+    if (!systemPlaysCallWaiting) await _fallback.playCallWaiting(once: once);
   }
 
   @override
@@ -429,13 +430,13 @@ class JustAudioCallTonePlayer implements CallTonePlayer {
   }
 
   @override
-  Future<void> playCallWaiting() async {
+  Future<void> playCallWaiting({bool once = false}) async {
     if (_disposed) return;
     try {
       final player = _waitingPlayer ??= _createInCallPlayer();
       final file = await _wavFile('call_waiting', CallToneGenerator.callWaitingWav);
       await player.setFilePath(file.path);
-      await player.setLoopMode(LoopMode.one);
+      await player.setLoopMode(once ? LoopMode.off : LoopMode.one);
       unawaited(player.play());
     } on Object {
       // Non-audio hosts ignore playback errors.
@@ -508,6 +509,7 @@ class FakeCallTonePlayer implements CallTonePlayer {
   RingToneChoice? ringtonePlaying;
   bool testTonePlaying = false;
   bool callWaitingPlaying = false;
+  bool callWaitingOnce = false;
   int callWaitingStarts = 0;
   int ringbackStarts = 0;
   int ringtoneStarts = 0;
@@ -559,8 +561,9 @@ class FakeCallTonePlayer implements CallTonePlayer {
   }
 
   @override
-  Future<void> playCallWaiting() async {
+  Future<void> playCallWaiting({bool once = false}) async {
     callWaitingPlaying = true;
+    callWaitingOnce = once;
     callWaitingStarts++;
   }
 

@@ -2947,20 +2947,6 @@ void main() {
       });
     });
 
-    test('an emergency call keeps its microphone when the server refuses', () {
-      fakeAsync((async) {
-        final (:h, :first, :second, :media) =
-            talkingAndRinging(async, [491], emergency: true);
-        answer(h, second, async);
-        async.elapse(const Duration(seconds: 5));
-        expect(h.engine.state.callById(first)?.state, CallState.answered);
-        expect(media.attachedTrack, isNotNull);
-        expect(media.remoteAudioEnabled, isTrue);
-        expect(h.engine.state.callById(second)?.state, CallState.answered);
-        done(h, async);
-      });
-    });
-
     void expectTalking(
         _TestHarness h, String call, FakePeerConnection media) {
       expect(h.engine.state.callById(call)?.state, CallState.answered);
@@ -2969,22 +2955,46 @@ void main() {
       expect(media.receives, isTrue);
     }
 
-    test(
-        'an emergency call is asked for its hold once: refused, it stays heard '
-        'on both sides and nothing more goes out (#3329)', () {
-      fakeAsync((async) {
-        final (:h, :first, :second, :media) =
-            talkingAndRinging(async, List.filled(100, 488), emergency: true);
-        answer(h, second, async);
-        int asked() =>
-            h.server.clientReInvites.where((r) => r.callId == first).length;
-        expect(asked(), 1);
-        async.elapse(const Duration(seconds: 120));
-        expect(asked(), 1);
-        expectTalking(h, first, media);
-        done(h, async);
-      });
-    });
+    for (final known in [true, false]) {
+      for (final (what, turn)
+          in <(String, Future<void> Function(_TestHarness, String))>[
+        ('answered', (h, second) => h.engine.answer(second)),
+        ('dialled', (h, _) => h.engine.dial('203')),
+        (
+          'another emergency call',
+          (h, _) => h.engine.dial('110', microphoneOptional: true)
+        ),
+      ]) {
+        test(
+            'an emergency call${known ? '' : ' known as one only later'} is '
+            'never put on hold for a call that is $what: both are heard', () {
+          fakeAsync((async) {
+            final (:h, :first, :second, :media) =
+                talkingAndRinging(async, [], emergency: known);
+            if (!known) h.engine.keepUp(first);
+            unawaited(turn(h, second));
+            async.flushMicrotasks();
+            if (what == 'answered') h.server.sendAckForIncoming(second);
+            async.elapse(const Duration(seconds: 5));
+            final other = h.media.createdPeers.last;
+            final otherId = h.engine.state.calls.last.id;
+            expect(h.server.clientReInvites, isEmpty);
+            expectTalking(h, first, media);
+            expectTalking(h, otherId, other);
+
+            // The other one goes on hold and comes back beside it
+            unawaited(h.engine.hold(otherId));
+            async.elapse(const Duration(seconds: 1));
+            expectAside(h, otherId, other);
+            unawaited(h.engine.resume(otherId));
+            async.elapse(const Duration(seconds: 1));
+            expectTalking(h, otherId, other);
+            expectTalking(h, first, media);
+            done(h, async);
+          });
+        });
+      }
+    }
 
     test('comes back also when the server refuses every request', () {
       fakeAsync((async) {
@@ -3395,55 +3405,6 @@ void main() {
             expectTalking(h, emergency, own);
             expectAside(h, first, media);
             expect(h.engine.state.activeCallId, emergency);
-          }
-          done(h, async);
-        });
-      }
-    });
-
-    for (final (what, turn) in <(String, Future<void> Function(_TestHarness, String))>[
-      ('answered', (h, second) => h.engine.answer(second)),
-      ('dialled', (h, _) => h.engine.dial('203')),
-    ]) {
-      test(
-          'an emergency call is heard on both sides until the server has '
-          'taken its hold for a call that is $what', () {
-        fakeAsync((async) {
-          final (:h, :first, :second, :media) =
-              talkingAndRinging(async, [], emergency: true);
-          h.server.reInviteDelay = const Duration(seconds: 5);
-          unawaited(turn(h, second));
-          async.elapse(const Duration(seconds: 4));
-          expect(h.server.clientReInvites.single.direction,
-              SdpDirection.sendonly);
-          expectTalking(h, first, media);
-          async.elapse(const Duration(seconds: 2));
-          expectAside(h, first, media);
-          expect(h.media.createdPeers.last.attachedTrack, isNotNull);
-          h.server.reInviteDelay = Duration.zero;
-          unawaited(h.engine.resume(first));
-          async.elapse(const Duration(seconds: 1));
-          expectTalking(h, first, media);
-          done(h, async);
-        });
-      });
-    }
-
-    test('an emergency call goes on when its hold is never answered, also '
-        'after the person went back to it', () {
-      for (final back in [true, false]) {
-        fakeAsync((async) {
-          final (:h, :first, :second, :media) =
-              talkingAndRinging(async, [], emergency: true);
-          h.server.reInviteDelay = const Duration(hours: 1);
-          unawaited(h.engine.answer(second));
-          async.elapse(const Duration(seconds: 3));
-          if (back) {
-            unawaited(h.engine.resume(first).catchError((Object _) {}));
-          }
-          for (var i = 0; i < 40; i++) {
-            async.elapse(const Duration(seconds: 1));
-            expectTalking(h, first, media);
           }
           done(h, async);
         });

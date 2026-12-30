@@ -671,26 +671,31 @@ class CallEngine {
     await _finishCall(call, CallEndReason.localHangup);
   }
 
+  /// The call [callId] is an emergency call: another one that is dialled,
+  /// answered or resumed no longer puts it on hold.
+  void keepUp(String callId) => _calls[callId]?.keptUp = true;
+
   /// Puts a talking call on hold via an in-dialog re-INVITE (`sendonly`/`inactive`).
   ///
   /// When the server refuses it, the call goes on as before and this throws.
   /// With [forAnotherCall] the person talks in another call now: this one
   /// stays on hold here, without microphone and sound, whatever the server
   /// answers. A refused hold is asked for again until it is taken. One that is
-  /// not up yet goes on hold when it is. An emergency call goes on with
-  /// microphone and sound until the server has taken its hold.
+  /// not up yet goes on hold when it is. An emergency call goes on as it is
+  /// beside another one.
   Future<void> hold(String callId, {bool forAnotherCall = false}) async {
     _ensureNotDisposed();
     final call = _requireLiveCall(callId);
+    if (forAnotherCall && call.staysUp) {
+      return;
+    }
     if (identical(_turnedTo, call)) {
       _turnedTo = null;
     }
     if (!call.localHold &&
         call.state != CallState.answered &&
         call.state != CallState.heldByRemote) {
-      if (forAnotherCall &&
-          !call.microphoneOptional &&
-          call.state != CallState.ringingIn) {
+      if (forAnotherCall && call.state != CallState.ringingIn) {
         await _leave(call);
       }
       return;
@@ -707,24 +712,16 @@ class CallEngine {
     }
     final previousState = call.state;
     call.localHold = true;
-    call.holdAsked = forAnotherCall && call.microphoneOptional;
-    if (!call.holdAsked) {
-      await _silence(call, pc);
-    }
+    await _silence(call, pc);
 
     try {
       await _sendHold(call, pc);
-      if (call.holdAsked && !call.isEnded) {
-        call.holdAsked = false;
-        await _silence(call, pc);
-      }
     } catch (e) {
-      call.holdAsked = false;
       if (!call.isEnded && !call.localHold) {
         // Resumed while the hold was on its way
         return;
       }
-      if (call.putAside && !call.microphoneOptional) {
+      if (call.putAside) {
         _sendHoldAgain(call, pc);
         return;
       }
@@ -754,15 +751,8 @@ class CallEngine {
 
   Future<void> _sendHold(_ManagedCall call, CallPeerConnection pc) {
     final sent = () async {
-      var offer =
+      final offer =
           await pc.createReInviteOffer(direction: _desiredOfferDirection(call));
-      if (call.holdAsked) {
-        // Only the server reads of the hold: the offer decides at once what is
-        // received here
-        offer = offer
-            .replaceAll('a=sendrecv', 'a=sendonly')
-            .replaceAll('a=recvonly', 'a=inactive');
-      }
       final answer = await call.session.sendReInvite(offer);
       call.holdTaken = true;
       // Resumed meanwhile, the call has another offer on its way
@@ -819,8 +809,7 @@ class CallEngine {
   /// Asks for the hold the server refused again after [wait], and on with
   /// longer pauses up to [_holdAgainAtMost], until it is taken or the call is
   /// resumed or ended: until then the other side hears silence instead of music
-  /// (#3329). A call that reconnects asks with that. An emergency call is asked
-  /// for once: it goes on when the server refuses.
+  /// (#3329). A call that reconnects asks with that.
   void _sendHoldAgain(
     _ManagedCall call,
     CallPeerConnection pc, [
@@ -829,7 +818,6 @@ class CallEngine {
     bool over() =>
         _disposed ||
         call.isEnded ||
-        call.microphoneOptional ||
         !call.localHold ||
         call.holdTaken;
     if (over()) {
@@ -900,7 +888,7 @@ class CallEngine {
       await _releaseAudioIfIdle();
       return;
     }
-    if (!identical(_turnedTo, call)) {
+    if (!identical(_turnedTo, call) && !call.staysUp) {
       call.putAside = true;
       _sendHoldAgain(call, pc);
       return;
@@ -910,7 +898,6 @@ class CallEngine {
     }
     call.putAside = false;
     call.localHold = false;
-    call.holdAsked = false;
     final recovering = call.recovering;
     if (!recovering) {
       call.state = _talkingState(call);
@@ -2367,7 +2354,8 @@ class CallEngine {
 
   /// Puts the other calls aside for [turnedTo] and answers with those talked
   /// in until now. It stops when the person turns to yet another call, and
-  /// goes on when that was a dial that fails.
+  /// goes on when that was a dial that fails. An emergency call is never put
+  /// aside.
   Future<List<_ManagedCall>> _holdOthers({
     required String? exceptId,
     required Object turnedTo,
@@ -2378,7 +2366,7 @@ class CallEngine {
         if (!identical(_turnedTo, turnedTo)) {
           break;
         }
-        if (other.id == exceptId) {
+        if (other.id == exceptId || other.staysUp) {
           continue;
         }
         if (other.localHold) {
@@ -2386,10 +2374,9 @@ class CallEngine {
           other.putAside = true;
           continue;
         }
-        if (!other.microphoneOptional &&
-            (other.ringsOut ||
-                other.state == CallState.connecting ||
-                other.state == CallState.reconnecting)) {
+        if (other.ringsOut ||
+            other.state == CallState.connecting ||
+            other.state == CallState.reconnecting) {
           await _leave(other);
           continue;
         }
@@ -2449,7 +2436,7 @@ class CallEngine {
       _config.mayComeBack?.call(call.id, after: after?.id) ?? true;
 
   CallState _talkingState(_ManagedCall call) {
-    if (call.localHold && !call.holdAsked) {
+    if (call.localHold) {
       return CallState.heldByMe;
     }
     if (call.remoteHold) {
@@ -2462,11 +2449,10 @@ class CallEngine {
       dir == SdpDirection.sendonly || dir == SdpDirection.inactive;
 
   SdpDirection _desiredOfferDirection(_ManagedCall call) {
-    final onHold = call.localHold && !call.holdAsked;
-    if (onHold && call.remoteHold) {
+    if (call.localHold && call.remoteHold) {
       return SdpDirection.inactive;
     }
-    if (onHold) {
+    if (call.localHold) {
       return SdpDirection.sendonly;
     }
     if (call.remoteHold) {
@@ -3124,6 +3110,13 @@ class _ManagedCall {
   /// Placed with the microphone optional: it goes on when capture fails.
   bool microphoneOptional = false;
 
+  /// An emergency call that is known as one only since it began
+  /// ([CallEngine.keepUp]).
+  bool keptUp = false;
+
+  /// Whether it keeps microphone and sound beside another call.
+  bool get staysUp => microphoneOptional || keptUp;
+
   /// How long an emergency call may look for an address, from its dial on.
   _Limit? addressLimit;
 
@@ -3160,12 +3153,8 @@ class _ManagedCall {
   /// The server has the call on hold: it took the last hold and no resume since.
   bool holdTaken = false;
 
-  /// An emergency call that waits for the server to take its hold: it goes on
-  /// with microphone and sound until then ([CallEngine.hold]).
-  bool holdAsked = false;
-
   /// On hold here, or on its way there before it is up.
-  bool get isAside => (localHold || putAside) && !holdAsked;
+  bool get isAside => localHold || putAside;
 
   /// Completes when the phone goes to another network. The next change has its
   /// own.

@@ -1275,6 +1275,17 @@ Who else can use the install key and the session on the same computer:
     hold one back: a call counts no more when for 15 minutes no audio packet came, or it stayed
     ringing or connecting that long. For a call on hold and one whose packets the system does not
     count it is two hours. A call that is heard is never cut, and an emergency call never either.
+- **An emergency call keeps the microphone.** No other call puts it on hold, on no phone system: only
+  the person's own Hold does. A call dialled, answered, resumed or taken from another device beside it
+  asks first ("Take another call during the emergency call?"), and only the button Take the other call
+  says yes: Enter, Escape and closing the question stay in the emergency call. Until then nothing goes
+  out, and the other call rings on or stays on hold. After the yes both calls have microphone and
+  sound, and the row of the other one has Hold instead of Swap. An emergency call that still rings
+  counts too; another emergency number asks nothing until the first one is answered. A call back from
+  the service is a call like any other here. The question closes when either call is over. A call
+  answered on the phone's own call screen asks in the app; who stays sends it on as unavailable. When
+  the phone's call system holds the emergency call for another one, the call goes on all the same. On a
+  computer the call-waiting tone comes once beside it.
 - **An emergency call holds no sign-out back and outlives every one**
   ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
   this device's session. The system is signed out at once: its lists and chats go, its other calls

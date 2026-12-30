@@ -151,6 +151,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callEmergencyOpen => 'Otevřít aplikaci Telefon';
 
   @override
+  String get callEmergencyOtherStay => 'Zůstat v tísňovém volání';
+
+  @override
+  String get callEmergencyOtherTake => 'Přijmout další hovor';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Přijmout další hovor během tísňového volání? Tísňová linka vás bude dál slyšet.';
+
+  @override
   String get callEmergencyText => 'Tísňová čísla volá přímo telefon, nikdy NeoPBX.';
 
   @override

@@ -309,6 +309,8 @@ class CallViewState {
     this.moveAllowed = true,
     this.onHoldCall,
     this.onHoldFor = Duration.zero,
+    this.otherTalks = false,
+    this.emergency = false,
     this.waiting,
     this.waitingLine,
     this.consulting = false,
@@ -390,6 +392,13 @@ class CallViewState {
   /// A second call that waits on hold while this one is up (two calls).
   final CallParty? onHoldCall;
   final Duration onHoldFor;
+
+  /// [onHoldCall] is not on hold: the person took it beside the emergency call
+  /// ([onHoldFor] is then how long it lasts).
+  final bool otherTalks;
+
+  /// An emergency call: it is put on hold for no other.
+  final bool emergency;
 
   /// A second call ringing during this one.
   final CallParty? waiting;

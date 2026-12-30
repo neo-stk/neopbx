@@ -150,6 +150,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callEmergencyOpen => '打开电话应用';
 
   @override
+  String get callEmergencyOtherStay => '留在紧急呼叫中';
+
+  @override
+  String get callEmergencyOtherTake => '进行另一个通话';
+
+  @override
+  String get callEmergencyOtherText => '紧急呼叫期间要进行另一个通话吗？紧急服务仍能听到您。';
+
+  @override
   String get callEmergencyText => '紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。';
 
   @override
@@ -5141,6 +5150,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callEmergencyOpen => '開啟電話應用程式';
+
+  @override
+  String get callEmergencyOtherStay => '留在緊急通話中';
+
+  @override
+  String get callEmergencyOtherTake => '進行另一個通話';
+
+  @override
+  String get callEmergencyOtherText => '緊急通話期間要進行另一個通話嗎？緊急服務仍能聽到您的聲音。';
 
   @override
   String get callEmergencyText => '緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。';

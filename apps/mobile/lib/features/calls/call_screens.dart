@@ -1196,7 +1196,7 @@ class _OtherCall extends StatelessWidget {
         pills: (l10n) => [
           CallPillButton(label: l10n.decline, icon: NeoIcons.end, tone: CallTone.red, onPressed: actions.decline),
           CallPillButton(
-            label: l10n.callHoldAnswer,
+            label: state.emergency ? l10n.answer : l10n.callHoldAnswer,
             icon: NeoIcons.call,
             tone: CallTone.lime,
             onPressed: actions.holdAndAnswer,
@@ -1208,10 +1208,18 @@ class _OtherCall extends StatelessWidget {
       _OtherCall._(
         wide: wide,
         name: state.onHoldCall!.name,
-        detail: (l10n) => l10n.callOnHold(formatClock(state.onHoldFor)),
+        detail: (l10n) =>
+            state.otherTalks ? formatClock(state.onHoldFor) : l10n.callOnHold(formatClock(state.onHoldFor)),
         label: (l10n) => l10n.callWith(state.onHoldCall!.name),
         pills: (l10n) => [
-          _PlainPill(label: l10n.callSwap, icon: NeoIcons.swap, onPressed: actions.swap),
+          if (state.emergency)
+            _PlainPill(
+              label: state.otherTalks ? l10n.hold : l10n.callResume,
+              icon: state.otherTalks ? NeoIcons.hold : NeoIcons.resume,
+              onPressed: actions.swap,
+            )
+          else
+            _PlainPill(label: l10n.callSwap, icon: NeoIcons.swap, onPressed: actions.swap),
           if (state.joinAllowed) _PlainPill(label: l10n.callJoin, icon: NeoIcons.join, onPressed: actions.join),
         ],
       );

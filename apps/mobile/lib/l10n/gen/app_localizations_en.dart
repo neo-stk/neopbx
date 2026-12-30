@@ -151,6 +151,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEmergencyOpen => 'Open phone dialer';
 
   @override
+  String get callEmergencyOtherStay => 'Stay in the emergency call';
+
+  @override
+  String get callEmergencyOtherTake => 'Take the other call';
+
+  @override
+  String get callEmergencyOtherText =>
+      'Take another call during the emergency call? The emergency service keeps hearing you.';
+
+  @override
   String get callEmergencyText => 'Emergency numbers go through your phone\'s own dialer, never through NeoPBX.';
 
   @override

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -489,6 +489,78 @@ void main() {
     await tester.pumpAndSettle();
     await callFuture;
     expect(permissions.requestedMicrophoneCount, 1);
+  });
+
+  testWidgets('beside an emergency call only the button takes another one; the question closes when it is over', (
+    tester,
+  ) async {
+    final telecom = tc.FakeTelecom();
+    final service = MobileCallService(
+      telecom: telecom,
+      permissions: FakeAppPermissions(),
+      phoneDialer: FakePhoneDialer(),
+      connectivity: ce.StaticConnectivityMonitor(),
+      tonePlayer: FakeCallTonePlayer(),
+      tickInterval: const Duration(hours: 1),
+    );
+    addTearDown(() async {
+      await service.dispose();
+      await telecom.dispose();
+    });
+    await pumpLook(
+      tester,
+      ProviderScope(
+        overrides: [
+          callStateSourceProvider.overrideWithValue(service),
+          callNoticesProvider.overrideWith((ref) => service.notices),
+        ],
+        child: const CallSessionHost(child: Center(child: Text('Body'))),
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    const question = 'Take another call during the emergency call? The emergency service keeps hearing you.';
+    final over = Completer<void>();
+    for (final (what, answer) in <(Future<void> Function(), bool)>[
+      (() => tester.sendKeyEvent(LogicalKeyboardKey.enter), false),
+      (() => tester.sendKeyEvent(LogicalKeyboardKey.escape), false),
+      (() => tester.tap(find.text('Stay in the emergency call')), false),
+      (() => tester.tapAt(const Offset(10, 10)), false),
+      (() => tester.tap(find.text('Take the other call')), true),
+      (() async => over.complete(), false),
+    ]) {
+      final asked = service.onAskBesideEmergency!(over.future);
+      await tester.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await what();
+      await tester.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(await asked, answer);
+    }
+  });
+
+  testWidgets('beside an emergency call the other one goes on hold and comes back, without Swap', (tester) async {
+    for (final talks in [true, false]) {
+      await pumpLook(
+        tester,
+        CallView(
+          state: CallViewState(
+            party: const CallParty(name: '112', number: '112'),
+            phase: CallPhase.active,
+            emergency: true,
+            otherTalks: talks,
+            onHoldCall: const CallParty(name: 'Clara Fernhill', number: '200'),
+            onHoldFor: const Duration(seconds: 31),
+          ),
+          actions: CallActions.none,
+        ),
+        look: Look.light,
+        height: 780,
+      );
+      expect(find.text('Swap'), findsNothing);
+      expect(find.text(talks ? '00:31' : 'On hold 00:31'), findsOneWidget);
+      expect(find.text('Resume'), talks ? findsNothing : findsOneWidget);
+    }
   });
 
   // An emergency notice stays until it is closed, and a later notice of

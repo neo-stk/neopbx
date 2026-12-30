@@ -152,6 +152,15 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callEmergencyOpen => 'Åpne telefonappen';
 
   @override
+  String get callEmergencyOtherStay => 'Bli i nødanropet';
+
+  @override
+  String get callEmergencyOtherTake => 'Ta den andre samtalen';
+
+  @override
+  String get callEmergencyOtherText => 'Vil du ta en annen samtale under nødanropet? Nødsentralen hører deg fortsatt.';
+
+  @override
   String get callEmergencyText => 'Nødnumre ringes alltid gjennom telefonens egen telefonapp, aldri gjennom NeoPBX.';
 
   @override

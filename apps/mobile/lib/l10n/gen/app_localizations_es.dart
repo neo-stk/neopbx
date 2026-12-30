@@ -153,6 +153,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callEmergencyOpen => 'Abrir marcador del teléfono';
 
   @override
+  String get callEmergencyOtherStay => 'Seguir en la llamada de emergencia';
+
+  @override
+  String get callEmergencyOtherTake => 'Atender la otra llamada';
+
+  @override
+  String get callEmergencyOtherText =>
+      '¿Atender otra llamada durante la llamada de emergencia? El servicio de emergencias te sigue oyendo.';
+
+  @override
   String get callEmergencyText =>
       'Los números de emergencia se llaman desde el marcador del teléfono, nunca desde NeoPBX.';
 

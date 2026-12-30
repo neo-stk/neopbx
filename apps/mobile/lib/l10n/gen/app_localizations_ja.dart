@@ -150,6 +150,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEmergencyOpen => '電話アプリを開く';
 
   @override
+  String get callEmergencyOtherStay => '緊急通報を続ける';
+
+  @override
+  String get callEmergencyOtherTake => '別の通話をする';
+
+  @override
+  String get callEmergencyOtherText => '緊急通報中に別の通話をしますか？緊急機関にはあなたの声が引き続き聞こえます。';
+
+  @override
   String get callEmergencyText => '緊急通報番号は NeoPBX ではなく、端末の標準の電話アプリから発信します。';
 
   @override
