@@ -30,6 +30,14 @@ describe('a call beside an emergency call on another phone system', () => {
 		state({ in_call: true, emergency_call });
 	const last = () => asked.at(-1)!;
 	const settle = () => vi.advanceTimersByTimeAsync(0);
+	/** Takes the call with a yes to every question; how many there were */
+	const questions = async (callId: string, systemId = 'branch') => {
+		const before = asked.length;
+		const may = question.mayTake(systemId, callId);
+		if (asked.length > before) last().answer(true);
+		expect(await may).toBe('go');
+		return asked.length - before;
+	};
 
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -198,13 +206,6 @@ describe('a call beside an emergency call on another phone system', () => {
 	});
 
 	it('asks once about a call while the same emergency call lasts', async () => {
-		const questions = async (callId: string) => {
-			const before = asked.length;
-			const may = question.mayTake('branch', callId);
-			if (asked.length > before) last().answer(true);
-			expect(await may).toBe('go');
-			return asked.length - before;
-		};
 		expect(await questions('h1')).toBe(1);
 		question.changed();
 		expect(await questions('h1')).toBe(0);
@@ -227,6 +228,34 @@ describe('a call beside an emergency call on another phone system', () => {
 		states.set('office', office());
 		question.changed();
 		expect(await questions('h1')).toBe(1);
+	});
+
+	it('counts a yes on the phone system of its call only, where another one has the same id', async () => {
+		states.set('harbour', state({ active_calls: [call('h1')] }));
+		expect(await questions('h1')).toBe(1);
+		expect(await questions('h1', 'harbour')).toBe(1);
+		expect(await questions('h1')).toBe(0);
+	});
+
+	it('counts a yes beside the emergency call it was given for only', async () => {
+		states.set('office', office('ringing'));
+		expect(await questions('h1')).toBe(1);
+		// One on another phone system is answered first
+		states.set('harbour', office());
+		question.changed();
+		expect(await questions('h1')).toBe(1);
+		expect(last().on).toBe('harbour');
+	});
+
+	it('forgets the yes to a dialled number with the emergency call', async () => {
+		expect(await questions('')).toBe(1);
+		states.set('office', state());
+		question.changed();
+		states.set('office', office());
+		question.changed();
+		states.set('branch', state({ active_calls: [call('h1'), call('d1')] }));
+		question.changed();
+		expect(await questions('d1')).toBe(1);
 	});
 
 	it('goes when the person dials an emergency number, and the other call is not taken', async () => {
