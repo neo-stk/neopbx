@@ -421,6 +421,11 @@ func (c *deviceCall) invite() (res *sbc.Message, seq uint64, uri string) {
 	to := "<" + uri + ">"
 	auth := ""
 	for {
+		select {
+		case <-c.stop:
+			return nil, seq, uri
+		default:
+		}
 		seq++
 		br := newBranch()
 		raw := c.d.request("INVITE", uri, br, c.from, to, c.callID, seq, c.offer, c.identity, auth)
@@ -453,9 +458,9 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 		select {
 		case <-again.C:
 			switch {
-			case !heard:
+			case !heard && !stopping:
 				c.d.send(raw)
-			case stopping:
+			case heard && stopping:
 				cancel()
 			default:
 				continue
@@ -480,6 +485,8 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 				cancel()
 				pause = sipT1
 				again.Reset(pause)
+			} else {
+				again.Stop()
 			}
 		case m := <-c.in:
 			if m.Request || m.CSeqNumber() != seq || m.CSeqMethod() != "INVITE" {
@@ -492,6 +499,8 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 				heard = true
 				if stopping {
 					cancel()
+					pause = sipT1
+					again.Reset(pause)
 				}
 			}
 			switch {
