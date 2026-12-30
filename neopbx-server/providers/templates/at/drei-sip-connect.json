@@ -59,6 +59,17 @@
         "Over a Drei internet line.",
         "Drei keeps Tele2's 2010 description of Tele2 Business SIP Connect among its earlier terms: the same design (login user@domain, registrar found by NAPTR and SRV, no STUN, TCP or port 5060), then with the proxy sip-reg.utanet.at on port 5082."
       ],
+      "hints": [
+        {
+          "text": "login_split"
+        },
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "host",
@@ -155,6 +166,17 @@
         "Incoming calls carry either the extension or the whole number in To. Fax goes as G.711; one head number per trunk.",
         "Over another provider's internet line signalling and voice must be encrypted, and Drei has to enable the line's address first.",
         "Drei keeps Tele2's 2010 description of Tele2 Business SIP Connect among its earlier terms: the same design (login user@domain, registrar found by NAPTR and SRV, no STUN, TCP or port 5060), then with the proxy sip-reg.utanet.at on port 5082."
+      ],
+      "hints": [
+        {
+          "text": "login_split"
+        },
+        {
+          "text": "address_enable"
+        },
+        {
+          "text": "clip_order"
+        }
       ],
       "fields": [
         {

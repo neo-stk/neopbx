@@ -50,6 +50,20 @@
         "The customer centre lists the SIP ID (the user name, such as +41…), the SIP user (the authentication ID) and the SIP password.",
         "Swisscom's guide registers over UDP on port 5060 with G.711 A-law and G.722; the values come from its screenshots of a tested system."
       ],
+      "hints": [
+        {
+          "text": "server_in_your_network"
+        },
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "user_called",
+          "values": {
+            "name": "SIP-ID"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

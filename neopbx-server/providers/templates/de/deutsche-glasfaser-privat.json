@@ -50,6 +50,11 @@
         "Deutsche Glasfaser names no transport. dg.voip.dg-w.de publishes SRV records for SIP over UDP and TCP on port 5060 (DNS, 2026-12-10).",
         "Deutsche Glasfaser gives no support for customer routers beyond the access data."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

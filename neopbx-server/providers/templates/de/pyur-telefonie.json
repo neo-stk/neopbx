@@ -40,6 +40,14 @@
         "The SIP user name is the number as 0049, area code without 0 and subscriber number, such as 00493023125000; the password is in the customer portal. Further numbers of the line use the same login.",
         "A FRITZ!Box from PŸUR sets itself up; the SIP data in the customer portal are for the customer's own router."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "password",

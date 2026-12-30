@@ -55,6 +55,11 @@
         "The trunk delivers the dialled number in the incoming SIP request (DDI); dus.net does not say in which header.",
         "CLIP no screening is an option that has to be booked."
       ],
+      "hints": [
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -160,6 +165,11 @@
       "quirks": [
         "The trunk delivers the dialled number in the incoming SIP request (DDI); dus.net does not say in which header.",
         "CLIP no screening is an option that has to be booked."
+      ],
+      "hints": [
+        {
+          "text": "clip_order"
+        }
       ],
       "fields": [
         {

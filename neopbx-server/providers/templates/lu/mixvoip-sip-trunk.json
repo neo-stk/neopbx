@@ -55,6 +55,14 @@
         "Mixvoip identifies a system by user name and password or by its IP address, and offers TLS for signalling; this template registers with a user name and password.",
         "Fax is not part of the flat-rate call packages."
       ],
+      "hints": [
+        {
+          "text": "firewall_all",
+          "values": {
+            "addresses": "85.93.219.224/27, 185.125.183.0/24"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

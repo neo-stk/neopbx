@@ -37,6 +37,14 @@
         "Telepark names no transport; ngn.telepark-passau.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263).",
         "Telepark names a voice packet size of 20 ms."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "password",

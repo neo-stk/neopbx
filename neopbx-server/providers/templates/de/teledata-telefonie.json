@@ -39,6 +39,20 @@
         "The number registers as 0049 followed by the area code without its 0 and the subscriber number; the user name and password for authentication are on the access data.",
         "TeleData names no transport. sip.teledata.de publishes no NAPTR or SRV records, and teledata-dsl.de an SRV record for SIP over UDP on port 5060 (DNS, 2026-12-10), so SIP goes over UDP."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip.teledata.de, teledata-dsl.de"
+          }
+        },
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "host",

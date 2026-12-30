@@ -105,6 +105,23 @@
         "The user name is the head number in international form without + and with the 0 of the switchboard (4968314711-0 becomes 49683147110); From carries the head number, and the number to show goes in P-Preferred-Identity.",
         "inexio supports no encryption."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "user_is_number",
+          "values": {
+            "example": "49683147110 (4968314711-0)"
+          }
+        },
+        {
+          "text": "udp_timeout",
+          "values": {
+            "seconds": "60"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

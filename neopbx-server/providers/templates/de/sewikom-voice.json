@@ -40,6 +40,23 @@
         "sewikom names no transport; voice.sewikom.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263).",
         "The guide is sewikom GmbH's own document (its footer names sewikom GmbH, Beverungen); lünecom publishes it on luenecom.de."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "template_for_server",
+          "values": {
+            "server": "voice.sewikom.de"
+          }
+        },
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "sk…"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

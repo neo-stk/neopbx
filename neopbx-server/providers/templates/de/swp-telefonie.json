@@ -50,6 +50,14 @@
         "Telephony on the SWP fibre line runs on VLAN 6 with its own address (IPoE), apart from the internet on VLAN 7.",
         "SWP names no outbound proxy and offers no encryption."
       ],
+      "hints": [
+        {
+          "text": "voice_vlan",
+          "values": {
+            "vlan": "6"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

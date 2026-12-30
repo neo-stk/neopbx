@@ -57,6 +57,11 @@
         "Calling and called numbers go in the form 00 + E.164 (0039…); the trunk follows RFC 3261 and RFC 3325 (P-Asserted-Identity) and carries one or many numbers, with direct dial-in.",
         "VoipTel names no transport; voip.voiptelitalia.it publishes an SRV record for SIP over UDP on port 5060 (DNS, 2026-12-10)."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "host",

@@ -47,6 +47,11 @@
         "ims.txx-systems.de publishes an SRV record for SIP over UDP on port 5060 (DNS, 2026-12-10).",
         "KA Glasfaser has no separate voice VLAN and names no outbound proxy; the voice login is in the KA Glasfaser customer portal."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "login",

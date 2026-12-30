@@ -51,6 +51,14 @@
         "The number registers as 0049 followed by the area code without its 0 and the subscriber number; the user name and password for authentication are on the access data.",
         "Stadtwerke Tübingen names no transport; sip.tuenetfaser.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

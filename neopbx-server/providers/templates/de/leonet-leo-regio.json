@@ -42,6 +42,14 @@
         "LEONET names no transport. sip.vitroconnect.de publishes SRV records for SIP over UDP on port 5060 only (DNS, 2026-12-10).",
         "Number suppression goes as RFC 3325 (CLIR über RFC in LEONET's guide)."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "Telefoniedaten › SIP-Accounts"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

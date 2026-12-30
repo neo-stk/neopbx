@@ -92,6 +92,29 @@
         "Messages over 1300 bytes go over TCP. A1 takes the realm from its 401 answer; do not set it by hand.",
         "A1 refreshes sessions with re-INVITEs that change nothing; answer them with 200 OK. Each further head number needs its own registration. Fax goes as G.711 A-law."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_letter"
+        },
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "reach_networks",
+          "values": {
+            "networks": "193.81.5.0/27, 193.81.7.0/27"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "password",

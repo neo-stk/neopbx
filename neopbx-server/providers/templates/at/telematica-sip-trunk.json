@@ -82,6 +82,18 @@
         "The extension's number goes out in P-Preferred-Identity at sip.telematica.at.",
         "SRTP has to be switched on for the trunk by Telematica's support first."
       ],
+      "hints": [
+        {
+          "text": "encryption_enable"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "176.123.55.10",
+            "ports": "UDP/TCP 5060, TCP 5061, UDP 30000–44999"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

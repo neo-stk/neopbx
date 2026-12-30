@@ -73,6 +73,14 @@
         "Each number gets its own telephony password when it is set up in the 1&1 Control-Center.",
         "Encrypted telephony registers at tls-sip.1und1.de over TLS with SRTP keyed by SDES; it encrypts up to 1&1's server, not end to end."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "1&1 Control-Center"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "password",

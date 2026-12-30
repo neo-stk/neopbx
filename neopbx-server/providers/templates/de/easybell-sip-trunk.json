@@ -117,6 +117,17 @@
         "codec_order": "preferred",
         "g722": true
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -288,6 +299,17 @@
         "codec_order": "preferred",
         "g722": true
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

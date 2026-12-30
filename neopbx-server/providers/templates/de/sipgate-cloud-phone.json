@@ -92,6 +92,11 @@
         "codec_order": "listed",
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "shown_number_portal"
+        }
+      ],
       "fields": [
         {
           "id": "login",

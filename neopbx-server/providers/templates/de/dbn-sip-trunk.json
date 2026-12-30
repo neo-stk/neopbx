@@ -107,6 +107,33 @@
         "A caller number outside the line's numbers is replaced by the main number unless CLIP no screening is booked.",
         "T.38 passes through transparently when both ends support it; otherwise fax falls back to G.711."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip.dbn.de"
+          }
+        },
+        {
+          "text": "voice_vlan_access_data"
+        },
+        {
+          "text": "reach_networks",
+          "values": {
+            "networks": "195.42.245.0/25"
+          }
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "195.42.245.0/25",
+            "ports": "UDP/TCP 5060, TCP 5061, UDP 30000–44999"
+          }
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "host",

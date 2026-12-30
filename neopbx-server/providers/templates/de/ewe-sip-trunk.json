@@ -103,6 +103,11 @@
         "EWE TEL supports no encryption of SIP or RTP.",
         "Turn direct media off on the PBX; EWE TEL does not show display names."
       ],
+      "hints": [
+        {
+          "text": "keep_port"
+        }
+      ],
       "fields": [
         {
           "id": "login",

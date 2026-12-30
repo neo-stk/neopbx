@@ -35,6 +35,11 @@
         "Sunrise puts its own gateway into the customer's voice LAN or DMZ; its LAN address, set by the customer's administrator, is the peer. There is no registration and no login.",
         "The trunk runs through a voice VPN over Sunrise's own network, not over the internet. Sunrise asks for the system's SIP address, its UDP port and the codec order (G.711 A-law first in its form), and hands out installation guidelines for certified systems at activation."
       ],
+      "hints": [
+        {
+          "text": "server_in_your_network"
+        }
+      ],
       "fields": [
         {
           "id": "host",

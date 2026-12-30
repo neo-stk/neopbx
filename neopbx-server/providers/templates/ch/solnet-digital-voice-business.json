@@ -54,6 +54,14 @@
         "The user name for the trunk is usually a number in the form 020XXXXXXX; it is also the Contact user. The digest realm is sip.solnet.ch.",
         "SolNet's example registers at sip05.solnet.ch on UDP port 5060 for 1800 seconds, sends RTP back to where it came from (force_rport), keeps media through the system and takes calls from 212.101.4.7."
       ],
+      "hints": [
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "020XXXXXXX"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

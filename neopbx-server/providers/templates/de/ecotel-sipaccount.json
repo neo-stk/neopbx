@@ -47,6 +47,14 @@
         "The outbound proxy is accountf.sip-ecotel.de or accountd.sip-ecotel.de, as the access letter says. It is found through NAPTR and SRV records and listens on UDP port 5082.",
         "The public user (SIP URI) is the number in E.164 at account.sip-ecotel.de."
       ],
+      "hints": [
+        {
+          "text": "proxy_from_access",
+          "values": {
+            "example": "accountf.sip-ecotel.de, accountd.sip-ecotel.de"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "proxy",

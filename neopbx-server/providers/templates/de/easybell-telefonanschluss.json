@@ -77,6 +77,20 @@
         "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
         "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_codec"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -192,6 +206,20 @@
         "The SIP user name and password are in the customer portal under the line's settings. Older accounts use the number as the user name, newer ones a name of their own.",
         "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
         "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
+      ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_codec"
+        }
       ],
       "fields": [
         {

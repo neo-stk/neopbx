@@ -35,6 +35,17 @@
         "The SIP user name from zollernalb-data has the form 0049…; zollernalb-data warns that its passwords may mix up the minus sign and the hyphen.",
         "zollernalb-data names no transport; sip.zadata.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "0049…"
+          }
+        },
+        {
+          "text": "password_dash"
+        }
+      ],
       "fields": [
         {
           "id": "login",

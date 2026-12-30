@@ -88,6 +88,23 @@
         "The outbound proxy is trunkf.sip-ecotel.de (Frankfurt) or trunkd.sip-ecotel.de (Duesseldorf), as the access letter says. It is found through NAPTR and SRV records and listens on UDP port 5083.",
         "CLIP no screening is an option that has to be ordered."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "12345678.sip-ecotel.de"
+          }
+        },
+        {
+          "text": "proxy_from_access",
+          "values": {
+            "example": "trunkf.sip-ecotel.de, trunkd.sip-ecotel.de"
+          }
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "host",

@@ -40,6 +40,11 @@
         "Virtual-Call takes the caller's number from From.",
         "Virtual-Call names port 5060 and no transport; trunk.virtual-call.net publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "login",

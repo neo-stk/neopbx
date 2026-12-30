@@ -12,3 +12,4 @@ once somebody has read it, and the row when no language is left.
 | Texts | Languages |
 |---|---|
 | `server.parameters.*` (System, Advanced) | all but English |
+| `server.provider_hints.*` (Add trunk) | all but English |

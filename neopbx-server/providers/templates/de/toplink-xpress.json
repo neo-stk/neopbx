@@ -51,6 +51,14 @@
         "toplink names no transport. sip.toplink-xpress.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP to port 5060 as RFC 3263 has it.",
         "toplink's FAQ names sip.xpress.teledings.de as the registrar; that name does not resolve (DNS, 2026-12-10). Its FRITZ!Box guide names sip.toplink-xpress.de, which this template uses."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "Meine Produkte"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

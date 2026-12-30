@@ -39,6 +39,11 @@
         "TeleTronic's guide sets the packet size to 20 ms. Registration fails until a ported number has moved over.",
         "TeleTronic names no transport; sip01.teletronic.at publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "after_porting"
+        }
+      ],
       "fields": [
         {
           "id": "login",

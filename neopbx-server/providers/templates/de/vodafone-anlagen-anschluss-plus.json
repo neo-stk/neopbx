@@ -137,6 +137,24 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "blocks_after_failures",
+          "values": {
+            "count": "3",
+            "minutes": "5"
+          }
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_test",
+          "values": {
+            "number": "113"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

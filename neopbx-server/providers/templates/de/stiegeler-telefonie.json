@@ -43,6 +43,17 @@
         "Stiegeler names no transport; voip.stiegeler.com publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263).",
         "Caller ID presentation and number suppression are set in Stiegeler's customer portal."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "shown_number_portal"
+        }
+      ],
       "fields": [
         {
           "id": "login",

@@ -61,6 +61,23 @@
         "The line registers only from echtschnell's voice network on VLAN 6; registration by number or IP address does not work.",
         "echtschnell.de now forwards to dbn.de, including its link to this interface description; DBN's legal notice names NGN Telecom GmbH. The same platform's trunk documentation is in template dbn-sip-trunk."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip.echtschnell.de"
+          }
+        },
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "voice_vlan",
+          "values": {
+            "vlan": "6"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

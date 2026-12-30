@@ -82,6 +82,17 @@
         "R-KOM takes SIP and RTP only from the networks agreed for the line's IP connection.",
         "G.722 and T.38 may be offered, but R-KOM does not promise them."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "nonat.voip.r-kom.net"
+          }
+        },
+        {
+          "text": "address_enable"
+        }
+      ],
       "fields": [
         {
           "id": "host",

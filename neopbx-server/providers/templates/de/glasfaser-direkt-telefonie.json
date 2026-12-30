@@ -47,6 +47,14 @@
         "Telephony on the fibre line runs on VLAN 6 with its own address (IPoE); the telephony login comes in addition to the internet login.",
         "Glasfaser Direkt names no outbound proxy and offers no encryption."
       ],
+      "hints": [
+        {
+          "text": "voice_vlan",
+          "values": {
+            "vlan": "6"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

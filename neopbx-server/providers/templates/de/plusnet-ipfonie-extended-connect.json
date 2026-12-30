@@ -107,6 +107,17 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -273,6 +284,20 @@
         "t38": false,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "encryption_enable"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -423,6 +448,20 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "fixed_ip"
+        },
+        {
+          "text": "no_nat"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "numbers",

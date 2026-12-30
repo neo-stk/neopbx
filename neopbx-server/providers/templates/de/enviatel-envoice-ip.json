@@ -101,6 +101,20 @@
         "Fax goes as G.711 audio; envia TEL has no T.38.",
         "CLIP no screening is an option that has to be ordered."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip.enviatel.net, pbx.enviatel.net"
+          }
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "host",

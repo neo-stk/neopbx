@@ -40,7 +40,7 @@ export const ProviderProfile = v.object({
 	anonymous_from: v.boolean(),
 	emergency_numbers: v.array(v.string()),
 	call_limit: v.number(),
-	/** The template's notes for the admin, in the provider's documentation language (English) */
+	/** What the person adding the line has to know or do, in their language */
 	notes: v.array(v.string())
 });
 export type ProviderProfile = v.InferOutput<typeof ProviderProfile>;

@@ -56,6 +56,7 @@ type Variant struct {
 	Limits               *Limits             `json:"limits,omitempty"`
 	NAT                  *NAT                `json:"nat,omitempty"`
 	Quirks               []string            `json:"quirks,omitempty"`
+	Hints                []Hint              `json:"hints,omitempty"`
 	Fields               []Field             `json:"fields"`
 	Citations            map[string][]string `json:"citations"`
 	Unknown              []string            `json:"unknown"`

@@ -80,6 +80,11 @@
         "Colt enables G.729A and G.711 A-law by default and asks for G.711 A-law as the fall-back; this template offers A-law. Fax goes as T.38 with fall-back to G.711.",
         "Colt's guide covers its SIP trunking in every country it serves."
       ],
+      "hints": [
+        {
+          "text": "fixed_ip"
+        }
+      ],
       "fields": [
         {
           "id": "host",

@@ -80,6 +80,11 @@
       "quirks": [
         "Keep the public address and port of the signalling the same while registered, and use the same address for the audio."
       ],
+      "hints": [
+        {
+          "text": "keep_port"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -203,6 +208,11 @@
       },
       "quirks": [
         "Keep the public address and port of the signalling the same while registered, and use the same address for the audio."
+      ],
+      "hints": [
+        {
+          "text": "keep_port"
+        }
       ],
       "fields": [
         {

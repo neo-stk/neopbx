@@ -501,6 +501,25 @@
       "required": ["id", "label_key", "required"],
       "additionalProperties": false
     },
+    "hint": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minProperties": 1
+        }
+      },
+      "required": ["text"],
+      "additionalProperties": false
+    },
     "citations": {
       "type": "object",
       "propertyNames": {
@@ -624,6 +643,14 @@
           "items": {
             "type": "string",
             "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hint"
           },
           "minItems": 1,
           "uniqueItems": true

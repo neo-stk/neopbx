@@ -133,6 +133,11 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "registration_number_form"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -335,6 +340,11 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "registration_number_form"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -515,6 +525,11 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "fixed_ip"
+        }
+      ],
       "fields": [
         {
           "id": "numbers",

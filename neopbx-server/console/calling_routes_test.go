@@ -1,6 +1,7 @@
 package console
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -345,6 +346,27 @@ func TestPatchWithNullClearsADestination(t *testing.T) {
 		}
 		if got := owner.do("GET", "/api/trunks/"+trunk, nil).want(t, 200, "trunk").data()["default_destination"]; got != nil {
 			t.Fatalf("the trunk still goes to %v", got)
+		}
+	})
+}
+
+// A template's hints come in the reader's language with the provider's own
+// values in them.
+func TestAProvidersHintsAreInTheReadersLanguage(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		de := s.client("192.0.2.90")
+		de.cookies, de.headers = owner.cookies, map[string]string{"Accept-Language": "de"}
+		for c, want := range map[*client]string{
+			owner: "The router must keep UDP connections open for at least 70 seconds.",
+			de:    "Der Router muss UDP-Verbindungen mindestens 70 Sekunden offen halten.",
+		} {
+			variants := c.do("GET", "/api/providers/fonira-sip-trunk", nil).want(t, 200, "template").data()["variants"].([]any)
+			notes := variants[0].(map[string]any)["profile"].(map[string]any)["notes"].([]any)
+			if !slices.Contains(notes, any(want)) {
+				t.Errorf("no %q in %v", want, notes)
+			}
 		}
 	})
 }

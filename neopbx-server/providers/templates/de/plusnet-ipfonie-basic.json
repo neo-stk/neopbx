@@ -71,6 +71,20 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "user_is_number",
+          "values": {
+            "example": "03023125000"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "emergency_address"
+        }
+      ],
       "fields": [
         {
           "id": "login",

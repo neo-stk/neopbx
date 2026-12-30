@@ -63,6 +63,18 @@
         "Authentication is MD5 digest with the user name and password, in the realm keyyo.net. Fax starts as G.711 A-law and goes on as T.38 with G.711 A-law as the fallback.",
         "Keyyo gives its SIP parameters to VoIP experts only and does not support devices set up by hand."
       ],
+      "hints": [
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "83.136.161.0/24 – 83.136.164.0/24",
+            "ports": "UDP 5060, UDP 8060, UDP 35000–64999"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

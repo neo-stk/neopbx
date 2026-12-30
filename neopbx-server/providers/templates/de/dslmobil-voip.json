@@ -33,6 +33,14 @@
         "The user name (such as 111300012341) and the VoIP password come from DSLmobil; with several numbers the entries are repeated for each.",
         "DSLmobil names no transport; voip1.dslmobil.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "111300012341"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

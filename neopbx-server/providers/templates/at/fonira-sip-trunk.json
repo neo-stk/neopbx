@@ -48,6 +48,23 @@
         "fonira signals the number the system hands over, extension included, but only numbers the customer holds. Four channels come with the product; the trunk also takes IAX2.",
         "fonira names no transport; iptrunk.at lists a.iptrunk.at, b.iptrunk.at and c.iptrunk.at in SRV records for SIP over UDP (DNS, 2026-12-10)."
       ],
+      "hints": [
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "f28xxxxx"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "udp_timeout",
+          "values": {
+            "seconds": "70"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",
