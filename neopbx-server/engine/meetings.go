@@ -73,6 +73,9 @@ type EndpointCall struct {
 	Variables map[string]string
 	// Values are the call's from its start (Call.Value), for its companions.
 	Values map[string]any
+	// BeforeAnswer runs in the loop as the person at Number answers, before they
+	// and the endpoint hear each other. It must not end the call.
+	BeforeAnswer func(c *Call, leg *Leg)
 }
 
 type endpointFirst struct {
@@ -156,6 +159,7 @@ func (e *Engine) callFromEndpoint(req EndpointCall) (string, error) {
 	// The meeting places this call, not the person: it goes out with the
 	// number shown, whatever the person's setting says (P161a (4)).
 	c.handedOn = true
+	c.beforeAnswer = req.BeforeAnswer
 	for k, v := range req.Values {
 		c.SetValue(k, v)
 	}

@@ -455,7 +455,9 @@ type Call struct {
 	// without its own request (DialledBy). A forward counts by forwards. A
 	// woken phone app of the called extension that answers is a plain
 	// answer, no hand-over.
-	handedOn bool
+	// beforeAnswer runs once, before the two are first connected (EndpointCall).
+	beforeAnswer func(*Call, *Leg)
+	handedOn     bool
 	// notice marks a call about an emergency call (CallRequest.Notice): the
 	// journal has none, and an engine after a restart takes none over.
 	notice bool
@@ -1825,6 +1827,10 @@ func (c *Call) Connect(leg *Leg) {
 		c.closeSegment("picked_up")
 	} else {
 		c.closeSegment("answered")
+	}
+	if fn := c.beforeAnswer; fn != nil {
+		c.beforeAnswer = nil
+		fn(c, leg)
 	}
 	switch err := c.bridgeTwo(leg); {
 	case err == nil:

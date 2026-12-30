@@ -17,6 +17,7 @@ func Page(data []byte, limit, width, height int) (*image.NRGBA, error) {
 	if err != nil {
 		return nil, err
 	}
+	canvas := image.Rect(0, 0, cfg.Width, cfg.Height)
 	o := 1
 	if kind == "image/jpeg" {
 		o = orientation(data)
@@ -27,37 +28,37 @@ func Page(data []byte, limit, width, height int) (*image.NRGBA, error) {
 	if cfg.Height > 6*cfg.Width {
 		return nil, ErrSize
 	}
-	small, err := decodeWithin(data, width, height)
+	small, err := decodeWithin(data, canvas, width, height)
 	if err != nil {
 		return nil, err
 	}
 	return upright(small, o), nil
 }
 
-func decodeWithin(data []byte, width, height int) (*image.NRGBA, error) {
+// decodeWithin draws the whole canvas: the first frame of a GIF may be a part
+// of it.
+func decodeWithin(data []byte, canvas image.Rectangle, width, height int) (*image.NRGBA, error) {
 	decoding <- struct{}{}
 	defer func() { <-decoding }()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, ErrBroken
 	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
+	w, h := canvas.Dx(), canvas.Dy()
 	if w > width {
 		w, h = width, max(1, h*width/w)
 	}
 	if h > height {
 		w, h = max(1, w*height/h), height
 	}
-	return shrink(img, w, h), nil
+	return shrink(img, canvas, w, h), nil
 }
 
-// shrink draws img on white at w by h, which must not be larger than it. Each
+// shrink draws the part b of img on white at w by h, which must not be larger. Each
 // pixel is the mean of what it covers. The image is read a few rows at a
 // time: scaling a large one takes hardly more memory than the result.
-func shrink(img image.Image, w, h int) *image.NRGBA {
+func shrink(img image.Image, b image.Rectangle, w, h int) *image.NRGBA {
 	const rows = 32
-	b := img.Bounds()
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 	strip := image.NewRGBA(image.Rect(0, 0, b.Dx(), min(rows, b.Dy())))
 	white := image.NewUniform(color.White)

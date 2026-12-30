@@ -142,10 +142,36 @@ func people(c *engine.Call) []*engine.Leg {
 }
 
 // standsBack reports whether the call is none to touch: the emergency service
-// or a help line is on it, or is about to be.
+// or a help line is on it or is about to be, or a second room.
 func (r *roomCall) standsBack(c *engine.Call) bool {
 	rec := c.Record()
-	return r.urgent || rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine()
+	return r.urgent || rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine() || beyond(c)
+}
+
+// beyond reports whether the call leads into another room besides: nobody can
+// tell the people there.
+func beyond(c *engine.Call) bool {
+	rooms := 0
+	for _, l := range c.Parties() {
+		if l.ToEndpoint() && !l.Gone {
+			rooms++
+		}
+	}
+	return rooms > 1
+}
+
+// beforeAnswer mutes the person on the phone's side before the room hears them
+// for the first time, unless they may be heard already.
+func (r *roomCall) beforeAnswer(c *engine.Call, leg *engine.Leg) {
+	if r.standsBack(c) {
+		return
+	}
+	for _, l := range []*engine.Leg{c.Caller(), leg} {
+		if l != nil && !l.Gone && !l.ToEndpoint() && !r.told(l) {
+			// What Asterisk does not do now Changed asks for again
+			_ = r.mute(c, l)
+		}
+	}
 }
 
 // standBack gives back whatever the notice took from the call, and has the
@@ -198,18 +224,28 @@ var _ engine.LegFollower = (*roomCall)(nil)
 
 // Follow goes with the room into the call its leg moves to, as when somebody
 // who talks to a colleague calls a meeting and joins the two.
-func (r *roomCall) Follow(_, to *engine.Call, leg *engine.Leg) engine.Companion {
+func (r *roomCall) Follow(from, to *engine.Call, leg *engine.Leg) engine.Companion {
 	if r.Meeting == 0 || !leg.ToEndpoint() {
 		return nil
 	}
 	next := *r
 	r.Meeting = 0 // this one's End leaves everything as it is
 	next.callID, next.urgent = to.ID, false
+	// Its end comes to the call that is left: whoever did not hear it to the
+	// end hears it anew in this one
+	if next.playing != "" {
+		_ = from.StopPlaybackFor(next.playing)
+		next.playing, next.tries = "", nil
+	}
 	if have, ok := to.Companion("meeting").(*roomCall); ok && have.Meeting != 0 {
-		// Two rooms in one call: the one it has goes on, and nothing records
-		// the people of this one without their knowing
+		// Two rooms in one call: nothing records the people of either without
+		// their knowing, so nobody is muted for it. Without its seat no
+		// recording of this one's meeting starts (callersOut)
 		have.endRecording(to)
-		next.endRecording(to)
+		next.standBack(to)
+		r.d.mu.Lock()
+		delete(r.d.rooms, r.Participant)
+		r.d.mu.Unlock()
 		return nil
 	}
 	next.seat(func(*roomSeat) {})
