@@ -40,8 +40,14 @@ type adapter struct {
 	seen     []string // what it got, "INVITE 112", "ACK", ...
 	froms    []string
 	hangUp   func()
-	ring     func()       // has a call it only tries ring, and takes it
-	heard    atomic.Int64 // packets of sound
+	ring     func() // has a call it only tries ring, and takes it
+	// one is a device with one line, which confirms the end of a call after clears and
+	// is busy until then. most is how many calls it had at once at most.
+	one    bool
+	clears time.Duration
+	open   map[string]bool
+	most   int
+	heard  atomic.Int64 // packets of sound
 }
 
 func newAdapter(t *testing.T) *adapter {
@@ -92,6 +98,12 @@ func (a *adapter) got(what string, want ...string) {
 	a.set(func() { a.seen = nil })
 }
 
+// sees is what the adapter got since the last time.
+func (a *adapter) sees() (seen []string) {
+	a.set(func() { seen, a.seen = a.seen, nil })
+	return seen
+}
+
 func (a *adapter) run() {
 	buf := make([]byte, 65536)
 	calls := map[string]bool{}
@@ -115,8 +127,13 @@ func (a *adapter) run() {
 				what += " " + sbc.URIUser(m.RequestURI)
 				a.froms = append(a.froms, m.Header("From")+" "+m.Header("P-Asserted-Identity"))
 			}
-			if m.Method != "INVITE" || password == "" || m.Header("Authorization") != "" {
+			over := a.one && m.Method == "ACK" && !a.open[m.CallID()] // the ACK of a refusal
+			if !over && (m.Method != "INVITE" || password == "" || m.Header("Authorization") != "") {
 				a.seen = append(a.seen, what)
+			}
+			if a.one && a.held(m, send) {
+				a.mu.Unlock()
+				continue
 			}
 		}
 		a.mu.Unlock()
@@ -165,6 +182,35 @@ func (a *adapter) run() {
 			time.AfterFunc(rings, func() { send(sbc.ResponseWith(invite, 200, "OK", []string{contact}, sdp)) })
 		}
 	}
+}
+
+// held keeps the calls of a device with one line. It reports whether it answered the
+// message itself: the INVITE of a second call, and the end of one it only tried. a.mu is
+// held.
+func (a *adapter) held(m *sbc.Message, send func([]byte)) bool {
+	switch m.Method {
+	case "INVITE":
+		if len(a.open) > 0 {
+			send(sbc.Response(m, 486, "Busy Here"))
+			return true
+		}
+		if a.refuses != 0 {
+			return false
+		}
+		a.open = map[string]bool{m.CallID(): true}
+		a.most = max(a.most, len(a.open))
+	case "CANCEL":
+		send(sbc.Response(m, 200, "OK"))
+		ended := strings.Replace(string(sbc.Response(m, 487, "Request Terminated")), " CANCEL\r\n", " INVITE\r\n", 1)
+		time.AfterFunc(a.clears, func() {
+			a.set(func() { delete(a.open, m.CallID()) })
+			send([]byte(ended))
+		})
+		return true
+	case "BYE":
+		delete(a.open, m.CallID())
+	}
+	return false
 }
 
 // plainSecrets leaves the tests' passwords readable.
@@ -837,6 +883,191 @@ func TestTheLineGoesOnWhileThePhoneAnswersAChallenge(t *testing.T) {
 			then(t, st, a, ph, func() {
 				ph.send(invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 2, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port)))
 			})
+		})
+	}
+}
+
+// Asterisk says 100 to every call it takes, before it dials. The line gives the call up
+// then, since the server may dial the emergency services itself. When the server's lines
+// do not take it, the site's own dials again, and the phone hears nothing of the refusal.
+// No moment has a call at both.
+func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
+	type at struct {
+		*testing.T
+		st *stack
+		a  *adapter
+		ph *phone
+		w  *wire
+		o  *office
+		// says has Asterisk answer the phone's INVITE
+		says func(status int)
+		// hangsUp has the phone send its CANCEL
+		hangsUp func()
+	}
+	again := func(t at) { // the line has the call once more, alone
+		t.a.got("after the refusal", "INVITE 112")
+		t.a.set(func() { t.a.ring() })
+		talksOverTheLine(t.T, t.a, t.ph)
+	}
+	hears := func(t at, want ...int) {
+		t.Helper()
+		for _, status := range want {
+			if m := t.ph.hears("sos"); m.Status != status || m.CSeqNumber() != 2 {
+				t.Fatalf("the phone hears %d to its INVITE %d, want %d", m.Status, m.CSeqNumber(), status)
+			}
+		}
+	}
+	cancelled := func(t at) {
+		t.Helper()
+		if m := t.ph.hears("sos"); m.Status != 200 || m.CSeqMethod() != "CANCEL" {
+			t.Fatalf("the phone hears %d to its CANCEL", m.Status)
+		}
+	}
+	for name, then := range map[string]func(t at){
+		"at once": func(t at) {
+			t.says(503)
+			t.a.got("the try", "CANCEL", "INVITE 112")
+			t.a.set(func() { t.a.ring() })
+			talksOverTheLine(t.T, t.a, t.ph)
+		},
+		"after a while": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			time.Sleep(time.Second)
+			t.a.got("while the server dials")
+			t.says(503)
+			again(t)
+		},
+		"after it rang": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(180)
+			hears(t, 180)
+			time.Sleep(300 * time.Millisecond)
+			t.a.got("while it rings at the server")
+			t.says(503)
+			again(t)
+		},
+		"the device needs a second to end the first try": func(t at) {
+			t.says(503)
+			t.a.got("once the server has it", "CANCEL")
+			again(t)
+		},
+		"the device does not confirm the end": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(503)
+			began := time.Now()
+			t.a.got("in time", "INVITE 112")
+			if waited := time.Since(began); waited < 2*time.Second || waited > 5*time.Second {
+				t.Errorf("the line dials after %s", waited)
+			}
+		},
+		"the line does not take it either": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.a.set(func() { t.a.refuses = 503 })
+			t.says(503)
+			hears(t, 503)
+			if m := t.a.sees(); len(m) == 0 || m[0] != "INVITE 112" {
+				t.Errorf("the adapter got %q", m)
+			}
+		},
+		"somebody said no": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(486)
+			hears(t, 486)
+			time.Sleep(300 * time.Millisecond)
+			t.a.got("after the no")
+		},
+		"the server's lines take it": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(180)
+			t.says(200)
+			hears(t, 180, 200)
+			time.Sleep(300 * time.Millisecond)
+			t.a.got("for a call the server has")
+		},
+		"the phone hangs up while the server dials": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.hangsUp()
+			t.st.gets(t.T, "CANCEL sos")
+			cancelled(t)
+			t.says(487)
+			hears(t, 487)
+			time.Sleep(300 * time.Millisecond)
+			t.a.got("after the phone hung up")
+		},
+		"the phone hangs up while the line dials again": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(503)
+			t.a.got("after the refusal", "INVITE 112")
+			t.hangsUp()
+			cancelled(t)
+			hears(t, 487)
+			t.a.got("after the phone hung up", "CANCEL")
+		},
+		"the phone hangs up before the line dials again": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.says(503)
+			time.Sleep(200 * time.Millisecond)
+			t.hangsUp()
+			cancelled(t)
+			hears(t, 487)
+			time.Sleep(1500 * time.Millisecond)
+			t.a.got("after the phone hung up")
+		},
+		"the tunnel breaks in between": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.st.svc.Drop(t.o.site.ID)
+			time.Sleep(3 * time.Second)
+			t.a.got("while Asterisk may still dial")
+			waitFor(t.T, "the gateway is back", func() bool { return t.o.gw.Status().Connected })
+			t.says(503)
+			again(t)
+		},
+		"the server goes away again": func(t at) {
+			t.a.got("once the server has it", "CANCEL")
+			t.st.away(t.T, t.o, t.w, "goodbye")
+			time.Sleep(3 * time.Second)
+			t.a.got("while Asterisk may still dial")
+			t.st.again(t.T, t.w)
+			t.st.back(t.T, t.o, 15*time.Second)
+			t.says(503)
+			again(t)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAdapter(t)
+			a.set(func() { a.tries, a.one = true, true })
+			switch name {
+			case "the device needs a second to end the first try", "the phone hangs up before the line dials again":
+				a.clears = time.Second
+			case "the device does not confirm the end":
+				a.clears = time.Minute
+			}
+			st, o, w := lineOffice(t, a, "", 1)
+			ph := newPhone(t, o, o.mine)
+			st.signIn(t, ph)
+			st.away(t, o, w, "goodbye")
+			ph.dial("sos")
+			a.got("while the server is away", "INVITE 112")
+			st.again(t, w)
+			st.back(t, o, 15*time.Second)
+			m, from := st.asteriskRead(t)
+			st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 401, "WWW-Authenticate: Digest realm=\"neopbx\", nonce=\"n1\"\r\n", "")), from)
+			if got := ph.hears("sos"); got.Status != 401 {
+				t.Fatalf("the phone hears %d", got.Status)
+			}
+			signed := invite(ph.sip.LocalAddr().String(), ph.user, "112", "sos", 2, sdp("127.0.0.3", ph.rtp.LocalAddr().(*net.UDPAddr).Port))
+			ph.send(signed)
+			m, from = st.asteriskRead(t)
+			if m.Method != "INVITE" || m.CSeqNumber() != 2 {
+				t.Fatalf("Asterisk gets %s %d", m.Method, m.CSeqNumber())
+			}
+			says := func(status int) { st.asterisk.WriteToUDPAddrPort([]byte(reply(m, status, "", "")), from) }
+			says(100)
+			then(at{T: t, st: st, a: a, ph: ph, w: w, o: o, says: says, hangsUp: func() { ph.send(string(sbc.Cancel(mustParse(t, signed)))) }})
+			if a.set(func() {}); a.most > 1 {
+				t.Errorf("the device had %d calls at once", a.most)
+			}
 		})
 	}
 }
