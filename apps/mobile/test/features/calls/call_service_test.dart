@@ -2829,6 +2829,29 @@ void main() {
           }
         }
 
+        test('an emergency call that still rings makes it ask too', () async {
+          dialer.canDialResult = false;
+          var asked = 0;
+          service.onAskBesideEmergency = (_) async {
+            asked++;
+            return false;
+          };
+          await active('fernhill');
+          final held = await talk('branch', '301');
+          await service.call('112');
+          await _pumpMicrotasks(12);
+          final call = uas['branch']!.simulateIncoming(number: '302', displayName: 'Mira');
+          await _pumpMicrotasks();
+          service.holdAndAnswer();
+          await _pumpMicrotasks(12);
+          service.swap();
+          await _pumpMicrotasks(12);
+          await service.call('305');
+          await _pumpMicrotasks(12);
+          expect((asked, call.answered, sound(held)), (3, false, off));
+          expect(uas['fernhill']!.dialedTargets, ['112']);
+        });
+
         test('nothing asks where there is no screen to ask on, and nothing happens', () async {
           final held = await emergencyBeside('branch', talked: true);
           service.onAskBesideEmergency = null;
