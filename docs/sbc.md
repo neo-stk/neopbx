@@ -207,8 +207,13 @@ directions have their sound within a few seconds after the server is up.
 - A call gets its port back only when its device belongs to the site and the port is on the site's own
   loopback address. What the relay knows of a call already, from an offer that came meanwhile, stays.
 - A call that rings has no port yet. The relay notes Asterisk's, and opens one with the answer.
-- The server asks as soon as the gateway is back, every 250 ms until Asterisk answers. For 10 minutes
-  after that, audio without a call has it ask again, after 2 seconds first and up to 30 seconds apart.
+- The server asks as soon as the gateway is back and Asterisk is connected. For 10 minutes from then on,
+  audio without a call has it ask again, after 2 seconds first and up to 30 seconds apart.
+- All sites that wait share one look: a question for all channels, and one for each call of these sites,
+  eight of them side by side. A call that Asterisk cannot tell about in 3 seconds does not hold up the
+  others. After a look that failed the server waits 250 ms, then twice as long each time, up to 30 seconds.
+- Asterisk does not say who started a call that is up, and nothing depends on it then: a hold or another
+  change from either side keeps the port, also when it is refused, and a BYE from either side closes it.
 - When something else has the port, the call may stay silent toward the phone until the next offer in it,
   such as hold and resume.
 

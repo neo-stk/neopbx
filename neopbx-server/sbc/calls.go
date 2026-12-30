@@ -106,6 +106,10 @@ func (m *Media) follow(flow string, msg *Message, fromPhone bool) (c *call, over
 			// Not the same INVITE sent again: the answer fits both
 			c.owner, c.emergency = "", false
 		}
+	case msg.Request && invite && c.restored:
+		// The INVITE that started it reached the other side before this end was there,
+		// so it is one in a call that was answered
+		c.heard, c.answered = true, true
 	case msg.Request && invite:
 		// A phone's next INVITE changes nothing before the call is answered:
 		// the refusal of the one Asterisk took still ends it

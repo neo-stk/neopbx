@@ -379,13 +379,13 @@ type Before struct {
 }
 
 // Restore takes a call back: the party sends its audio to the port it knows, so the call
-// gets that one again. What this end knows of the call already stays. It reports whether
-// the call has ports now that it did not have.
-func (m *Media) Restore(b Before) (back bool) {
+// gets that one again. What this end knows of the call already stays. opened says
+// that the call has ports now that it did not have, and same that they are the old ones.
+func (m *Media) Restore(b Before) (opened, same bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed || b.CallID == "" {
-		return false
+		return false, false
 	}
 	m.init()
 	key := sha256.Sum256([]byte(b.CallID))
@@ -398,7 +398,7 @@ func (m *Media) Restore(b Before) (back bool) {
 		m.calls[key] = c
 	}
 	if !c.known() {
-		return false // the phone asks anew, with ports of its own
+		return false, false // the phone asks anew, with ports of its own
 	}
 	for _, st := range b.Streams {
 		s := m.line(c, b.CallID, st.Index)
@@ -413,10 +413,13 @@ func (m *Media) Restore(b Before) (back bool) {
 		s.mu.Unlock()
 		if s.port == 0 && st.Port != 0 {
 			s.port = st.Port
-			back = m.open(s) || back
+			if m.open(s) {
+				same = s.port == st.Port && (same || !opened)
+				opened = true
+			}
 		}
 	}
-	return back
+	return opened, same
 }
 
 // SetAdvertise changes the address the SDP names, for the calls to come.

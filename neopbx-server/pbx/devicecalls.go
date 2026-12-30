@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/netip"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -22,11 +24,20 @@ type DeviceCall struct {
 	Audio, Video [2]netip.AddrPort
 }
 
-// errNotConnected says that Asterisk cannot be asked yet.
-var errNotConnected = errors.New("pbx: not connected to Asterisk")
+// ErrNotConnected says that Asterisk cannot be asked yet.
+var ErrNotConnected = errors.New("pbx: not connected to Asterisk")
 
-// DeviceCalls lists the calls of the devices of says yes to. It asks Asterisk, once for
-// each channel there is and a few times more for those of such a device.
+const (
+	// readsAtOnce is how many channels are read side by side, over all looks.
+	readsAtOnce = 8
+	// readFor is how long the answer about one channel may take.
+	readFor = 3 * time.Second
+)
+
+var channelReads = make(chan struct{}, readsAtOnce)
+
+// DeviceCalls lists the calls of the devices of says yes to. It asks Asterisk once for all
+// channels and then once about each of those devices' own, some of them side by side. With an error the list has the calls that could be read.
 func (s *Service) DeviceCalls(ctx context.Context, of func(device string) bool) ([]DeviceCall, error) {
 	if s == nil {
 		return nil, nil
@@ -36,44 +47,71 @@ func (s *Service) DeviceCalls(ctx context.Context, of func(device string) bool) 
 	s.mu.Unlock()
 	port := s.Port()
 	if port == nil || !connected {
-		return nil, errNotConnected
+		return nil, ErrNotConnected
 	}
-	app, err := port.Application(ctx)
+	return deviceCalls(ctx, port, of)
+}
+
+func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string) bool) ([]DeviceCall, error) {
+	channels, err := port.Channels(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []DeviceCall
-	for _, id := range app.Channels {
-		ch, err := port.Channel(ctx, id)
-		switch {
-		case errors.Is(err, asterisk.ErrNotFound):
-			continue
-		case err != nil:
-			return nil, err
-		}
-		device := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
-		if !of(device) {
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		out  []DeviceCall
+		errs error
+	)
+	for _, ch := range channels {
+		device, ok := strings.CutPrefix(ch.Endpoint(), "PJSIP/")
+		if !ok || !of(device) {
 			continue
 		}
-		read := func(name string) string {
-			// Asterisk refuses what the call does not have, such as video
-			v, _ := port.Variable(ctx, id, name)
-			return v
-		}
-		ports := func(kind string) (p [2]netip.AddrPort) {
-			for i, end := range []string{"src", "dest"} {
-				p[i], _ = netip.ParseAddrPort(read("CHANNEL(rtp," + end + "," + kind + ")"))
+		wg.Go(func() {
+			select {
+			case channelReads <- struct{}{}:
+				defer func() { <-channelReads }()
+			case <-ctx.Done():
 			}
-			return p
-		}
-		c := DeviceCall{Device: device, CallID: read("CHANNEL(pjsip,call-id)"), Inbound: ch.State == asterisk.StateRing,
-			Up: ch.State == asterisk.StateUp, Dialled: ch.Dialplan.Extension, Audio: ports("audio"), Video: ports("video")}
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if c.CallID != "" {
-			out = append(out, c)
+			c, err := deviceCall(ctx, port, ch)
+			c.Device = device
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = errors.Join(errs, err)
+			} else if c.CallID != "" {
+				out = append(out, c)
+			}
+		})
+	}
+	wg.Wait()
+	return out, errs
+}
+
+// channelFacts is one question for what a channel's own state does not say: the Call-ID,
+// Asterisk's port and the one it sends to, and the formats of its video.
+const channelFacts = "EVAL(${CHANNEL(pjsip,call-id)} ${CHANNEL(rtp,src,audio)} ${CHANNEL(rtp,dest,audio)} ${CHANNEL(videonativeformat)})"
+
+func deviceCall(ctx context.Context, port asterisk.Port, ch asterisk.Channel) (DeviceCall, error) {
+	ctx, cancel := context.WithTimeout(ctx, readFor)
+	defer cancel()
+	c := DeviceCall{Inbound: ch.State == asterisk.StateRing, Up: ch.State == asterisk.StateUp, Dialled: ch.Dialplan.Extension}
+	// Asterisk refuses what the call does not have, as when it just ended
+	facts, _ := port.Variable(ctx, ch.ID, channelFacts)
+	f := strings.Split(facts, " ")
+	if len(f) != 4 {
+		return c, ctx.Err()
+	}
+	c.CallID = f[0]
+	for i := range c.Audio {
+		c.Audio[i], _ = netip.ParseAddrPort(f[1+i])
+	}
+	if f[3] != "" && f[3] != "(nothing)" { // in a call without video each question about it logs a warning
+		for i, end := range []string{"src", "dest"} {
+			at, _ := port.Variable(ctx, ch.ID, "CHANNEL(rtp,"+end+",video)")
+			c.Video[i], _ = netip.ParseAddrPort(at)
 		}
 	}
-	return out, nil
+	return c, ctx.Err()
 }

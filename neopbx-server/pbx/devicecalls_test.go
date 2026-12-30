@@ -22,7 +22,7 @@ func TestTheCallsOfDevices(t *testing.T) {
 	h.connect(time.Now())
 	for _, dev := range []string{"dev-1", "dev-2"} {
 		h.link.AddPhone(dev, asterisk.Party{Number: "201"}, fake.Behaviour{}).CallInWith("112", asterisk.Party{Number: "201"}, nil, map[string]string{
-			"CHANNEL(pjsip,call-id)": "call of " + dev, "CHANNEL(rtp,src,audio)": "127.0.0.1:10020", "CHANNEL(rtp,dest,audio)": "127.77.0.1:40000"})
+			channelFacts: "call-of-" + dev + " 127.0.0.1:10020 127.77.0.1:40000 (nothing)"})
 	}
 	var got []DeviceCall
 	h.eventually("the call", func() bool {
@@ -30,7 +30,7 @@ func TestTheCallsOfDevices(t *testing.T) {
 		return len(got) == 1
 	})
 	c := got[0]
-	if c.Device != "dev-2" || c.CallID != "call of dev-2" || c.Dialled != "112" ||
+	if c.Device != "dev-2" || c.CallID != "call-of-dev-2" || c.Dialled != "112" ||
 		c.Audio != [2]netip.AddrPort{netip.MustParseAddrPort("127.0.0.1:10020"), netip.MustParseAddrPort("127.77.0.1:40000")} || c.Video[0].IsValid() {
 		t.Errorf("%+v", c)
 	}

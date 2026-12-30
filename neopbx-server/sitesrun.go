@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net"
 	"net/http"
@@ -77,6 +78,9 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports 
 func siteCalls(link *pbx.Service) func(context.Context, func(string) bool) ([]sites.LiveCall, error) {
 	return func(ctx context.Context, of func(string) bool) ([]sites.LiveCall, error) {
 		calls, err := link.DeviceCalls(ctx, of)
+		if errors.Is(err, pbx.ErrNotConnected) {
+			err = sites.ErrNotYet
+		}
 		out := make([]sites.LiveCall, 0, len(calls))
 		for _, c := range calls {
 			out = append(out, sites.LiveCall{Device: c.Device, CallID: c.CallID, FromPhone: c.Inbound, Up: c.Up, Dialled: c.Dialled,
