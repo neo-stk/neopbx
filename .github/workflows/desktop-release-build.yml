@@ -48,6 +48,8 @@ jobs:
       - uses: ./.github/actions/flutter
         with:
           flutter-version-file: apps/mobile/pubspec.yaml
+          windows-arm64-dart-engine: '243fd893673d44defeb76ee3f6d310a5f386b419'
+          windows-arm64-dart-sha256: '12e272540a1fbbb984ecf303c7271c5baddd4078867b5fcb95d3b43f21840a02'
           cache: true
           pub-cache: true
 
