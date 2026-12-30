@@ -17,7 +17,7 @@ pad on the start side and the five list tabs on the end side.
 | Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there |
 | iOS | 16.0 and later, iPhone and iPad | CallKit with PushKit (iOS 13 and later), passkeys through `ASAuthorizationPlatformPublicKeyCredentialProvider` (16 and later), `ASWebAuthenticationSession` with ephemeral sessions |
 | Android | 9 (API 28) and later, phones and tablets | A self-managed `ConnectionService` (8.0 and later) and passkeys through the Credential Manager (9 and later) |
-| Windows | 10 and later, x64 | Flutter's Windows embedder; CNG for the install key |
+| Windows | 10 and later on x64, 11 on ARM64 | Flutter's Windows embedder; CNG for the install key |
 | macOS | 12 and later | Flutter's macOS deployment target |
 | Linux | x64 with GTK 3, PulseAudio or PipeWire, and a keyring (GNOME Keyring, KWallet) | Flutter's GTK embedder, libwebrtc's PulseAudio audio, the Secret Service for secrets |
 
@@ -1573,7 +1573,7 @@ Who else can use the install key and the session on the same computer:
   the signed manifest's `prerelease`: on the stable channel a release whose manifest says
   pre-release is refused, whatever GitHub's unsigned flag says, and a manifest without it is
   refused on both. The list is read entry by entry: an entry the app cannot use is left out, the
-  others stay. Package names are the package scripts' own (`-windows-x64.exe`/`.msi`,
+  others stay. Package names are the package scripts' own (`-windows-x64.exe`/`.msi` and `-windows-arm64.exe`/`.msi`,
   `-macos-universal.dmg`, `-linux-amd64.deb`, `-linux-x86_64.rpm` and `.AppImage`), the
   architecture read as x64 for x64, x86_64 and amd64, arm64 for arm64 and aarch64, and the
   universal disk image for both on macOS. It looks again while a release waits: one withdrawn or
@@ -1859,7 +1859,11 @@ turn the printer off in Settings.
   library the app needs on a bare system (`tool/check_bare_linux.sh` starts both in one).
   appimagetool and the AppImage runtime are pinned by their SHA-256 in CI. The files are
   `neopbx-desktop-<version>-linux-<arch>.<deb|rpm|AppImage>`.
-- Windows (`tool/package_windows.sh`, `windows/packaging/`): both packages bring the Visual C++
+- Windows (`tool/package_windows.sh`, `windows/packaging/`), for x64 and for ARM64, each built on a computer
+  with that processor (`tool/windows_arch.sh`). Every program and library in a package is for its processor
+  (`tool/windows_native.sh` stops the build else); only the installer for one person itself is a 32-bit
+  program, as NSIS makes no other. An app for x64 that runs on an ARM computer takes the package for ARM64 as its
+  next update (`windowsOnArm`). Both packages bring the Visual C++
   runtime next to `neopbx.exe` (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so a
   Windows without it starts the app. An installer for one person
   (NSIS) that puts the build in `%LOCALAPPDATA%\Programs\NeoPBX` without administrator rights, adds a
