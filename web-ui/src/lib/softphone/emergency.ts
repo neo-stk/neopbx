@@ -7,7 +7,7 @@
  */
 import * as v from 'valibot';
 import { api, wrapped } from '#lib/api/client.ts';
-import { EMERGENCY } from '#lib/caller/smartpaste.ts';
+import { EMERGENCY, setHomeHelpNumbers } from '#lib/caller/smartpaste.ts';
 
 /** What GET /api/emergency/numbers says: the server's country, numbers and forms. */
 export const EmergencyList = v.object({
@@ -52,7 +52,8 @@ export async function checkEmergency(
 }
 
 /**
- * Reads the server's list and hands it to the softphone; a server that
+ * Reads the server's list and hands it to the softphone and to what reads
+ * pasted texts; a server that
  * does not answer leaves the list the softphone has (P90).
  */
 export async function followEmergencyList(
@@ -60,7 +61,9 @@ export async function followEmergencyList(
 	read: () => Promise<EmergencyList> = emergencyList
 ): Promise<void> {
 	try {
-		phone.setEmergencyList(await read());
+		const list = await read();
+		phone.setEmergencyList(list);
+		setHomeHelpNumbers(list.numbers);
 	} catch {
 		// Not reachable: the list the softphone has, or every country's numbers
 	}

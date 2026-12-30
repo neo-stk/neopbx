@@ -709,6 +709,7 @@ void main() {
       );
       expect(installed, ['neopbx-desktop-1.1.0-windows-x64-setup.exe exe']);
       expect(window.events, ['quit']);
+      expect(window.updating, isTrue, reason: 'the installer starts the app, not one that waits');
     });
 
     // Windows' helper runs from the folder, and the deb and rpm still wait for the install
@@ -1186,6 +1187,7 @@ void main() {
         answer = true;
         expect(await updates.installNow(), InstallOutcome.started);
         expect(window.events, ['quit']);
+        expect(window.updating, isTrue, reason: 'a start in between must not get in the way (#3343)');
         expect(installed, hasLength(1));
       },
     );

@@ -69,6 +69,64 @@ void main() {
     expect(secrets.values.values.join(' '), isNot(contains('23125')));
   });
 
+  testWidgets('several numbers in one text are shown to pick from, the fax named, and none is called (#1037)', (
+    tester,
+  ) async {
+    final calls = _RecordingCalls();
+    final clipboard = FakeDialClipboard(text: 'Tel 030 23125 417, Fax 030 23125 418', token: '100');
+    final container = await pumpApp(
+      tester,
+      dialClipboard: clipboard,
+      overrides: [callStarterProvider.overrideWithValue(calls)],
+    );
+    // Offered by itself
+    expect(find.text('030 23125 417'), findsOneWidget);
+    expect(find.bySemanticsLabel('030 23125 418, Fax'), findsOneWidget);
+    await tester.tap(find.text('030 23125 417'));
+    await tester.pumpAndSettle();
+    expect(container.read(dialProvider).typed, '03023125417');
+
+    // Used once, it does not come back by itself; Paste shows it again
+    container.read(dialProvider.notifier).clear();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('030 23125 418'), findsNothing);
+    expect(container.read(dialProvider.notifier).tryPasteNumber(clipboard.text!), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('030 23125 418'), findsOneWidget);
+    expect(container.read(dialProvider).typed, isEmpty);
+    expect(calls.placed, isEmpty);
+    // A key sets them aside
+    container.read(dialProvider.notifier).key('0');
+    await tester.pumpAndSettle();
+    expect(find.text('030 23125 418'), findsNothing);
+  });
+
+  testWidgets('iOS detect-only mode: a tap on a text with several numbers shows them and calls none (#1037)', (
+    tester,
+  ) async {
+    final calls = _RecordingCalls();
+    final container = await pumpApp(
+      tester,
+      dialClipboard: FakeDialClipboard(
+        text: 'Fax 030 23125 418, Tel 030 23125 417',
+        token: '7',
+        detectOnly: true,
+        probablePhoneNumber: true,
+      ),
+      overrides: [callStarterProvider.overrideWithValue(calls)],
+    );
+    await tester.tap(find.text('Call copied number'));
+    await tester.pumpAndSettle();
+    expect(calls.placed, isEmpty);
+    expect(container.read(dialProvider).choice, [
+      (number: '03023125418', fax: true),
+      (number: '03023125417', fax: false),
+    ]);
+    expect(find.text('030 23125 417'), findsOneWidget);
+  });
+
   testWidgets('iOS detect-only mode never reads clipboard text on resume until the user taps', (tester) async {
     final calls = _RecordingCalls();
     final clipboard = FakeDialClipboard(

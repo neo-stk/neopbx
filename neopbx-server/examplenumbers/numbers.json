@@ -234,6 +234,7 @@
     {"number": "+33118712", "why": "a published French directory enquiry number"}
   ],
   "not_numbers": [
+    {"text": "9112125550142", "why": "911 and an example number of the United States read as one, which nobody may be called with"},
     {"text": "0123456789", "why": "the ten digits as an alphabet"},
     {"text": "001122334455", "why": "a made-up hardware address"},
     {"text": "020000000201", "why": "a made-up hardware address"},

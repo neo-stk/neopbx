@@ -9,11 +9,14 @@
 
 // One NeoPBX per Windows session. A second start hands its arguments (a
 // tel: link from a browser, the identity provider's way back) to the
-// running app over WM_COPYDATA and ends. The channel
+// running app over WM_COPYDATA and ends.
+// One that comes while that app closes waits for its end and then opens the
+// app with its own links (#3343). The channel
 // org.neopbx.app/desktop_links gives Dart the start's links ("start") and
 // each later batch ("onLinks"): lib/core/platform/desktop_links.dart.
 
-// True when another NeoPBX runs and took [arguments]: this process ends.
+// True when another NeoPBX runs and took [arguments], or closes for an update
+// that starts it again: this process ends.
 bool ForwardToRunningInstance(const std::vector<std::string>& arguments);
 
 // Keeps the start's arguments for the channel's "start".
@@ -35,7 +38,8 @@ bool QuitRequested(const std::vector<std::string>& arguments);
 
 void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger);
 
-// Handles a WM_COPYDATA from a second start: true when it was one.
-bool HandleSecondStart(HWND window, LPARAM lparam);
+// Handles a WM_COPYDATA from a second start: the answer to it, 0 when it was
+// none.
+LRESULT HandleSecondStart(HWND window, LPARAM lparam);
 
 #endif  // RUNNER_SINGLE_INSTANCE_H_

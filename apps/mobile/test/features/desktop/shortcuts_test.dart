@@ -245,12 +245,44 @@ void main() {
       await settle();
       expect(starter.called, ['03023125417']);
 
-      // Two numbers are selected: the copied one is not meant
+      // An emergency number is selected beside another: the copied one is not meant
       shortcuts.selected = '030 23125 417 / 112';
       shortcuts.press(ShortcutAction.callSelection);
       await settle();
       expect(starter.called, hasLength(1));
       expect(window.events, ['show']);
+    });
+
+    test('the shortcut calls the number that is meant, never an emergency number out of a text', () async {
+      final c = start(selected: 'Notruf 112, Büro 030 23125 417');
+      await settle();
+      shortcuts.press(ShortcutAction.callSelection);
+      await settle();
+      expect(starter.called, ['03023125417']);
+      for (final (text, field) in [
+        ('Emergency: 112', '112'),
+        ('030 23125 417 030 23125 418', '030 23125 417 030 23125 418'),
+      ]) {
+        shortcuts.selected = text;
+        shortcuts.press(ShortcutAction.callSelection);
+        await settle();
+        expect(c.read(stripProvider).query, field);
+      }
+      expect(starter.called, hasLength(1));
+      shortcuts.selected = '112';
+      shortcuts.press(ShortcutAction.callSelection);
+      await settle();
+      expect(starter.called, ['03023125417', '112']);
+    });
+
+    test('two selected numbers open the field with both to pick from (#1037)', () async {
+      final c = start(selected: 'Tel 030 23125 417\nFax 030 23125 418');
+      await settle();
+      shortcuts.press(ShortcutAction.callSelection);
+      await settle();
+      expect(starter.called, isEmpty);
+      expect(window.events, ['show']);
+      expect(c.read(stripProvider).query, 'Tel 030 23125 417 | Fax 030 23125 418');
     });
 
     test('Answer answers a ringing call; Hang up declines it, or ends a running one', () async {

@@ -15,12 +15,14 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import CallButton from './CallButton.svelte';
 	import CallFrom from './CallFrom.svelte';
+	import { markHandled } from './clipboard.ts';
 	import { enterDoes, type Chosen, type Hit } from './find.ts';
 	import { Finder } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import Hits from './Hits.svelte';
 	import Keypad from './Keypad.svelte';
 	import PadOffers from './PadOffers.svelte';
+	import { pastedNumbers } from './smartpaste.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
 
@@ -75,6 +77,11 @@
 	}
 
 	function openHit(h: Hit) {
+		if (h.pasted) {
+			chosen = null;
+			ui.paste(h.number);
+			return;
+		}
 		close();
 		ui.number = '';
 		element?.blur();
@@ -115,22 +122,29 @@
 			e.preventDefault();
 			// Ctrl+Enter calls the hit that Enter opens
 			const hit = hits[chosen?.index ?? 0];
-			if ((e.ctrlKey || e.metaKey) && !finder.number && hit?.number) dial(hit.number);
+			const pick = !chosen && !!hit?.pasted;
+			if (!pick && (e.ctrlKey || e.metaKey) && !finder.number && hit?.number) dial(hit.number);
 			else enter();
 		} else if (e.key === 'Escape' && (open || ui.number)) {
 			e.preventDefault();
 			e.stopPropagation();
 			close();
 			ui.number = '';
+			ui.choice = [];
 			element?.blur();
 		}
 	}
 
-	// Whoever was chosen stood in the list of other words, wherever these were typed
-	$effect(() => {
-		void ui.number;
+	/** A pasted text with several numbers shows them to pick from; anything else goes in as it is */
+	function onpaste(e: ClipboardEvent) {
+		const found = pastedNumbers(e.clipboardData?.getData('text') ?? '');
+		if (found.length < 2) return;
+		e.preventDefault();
+		open = true;
 		chosen = null;
-	});
+		markHandled(...found.map((n) => n.number));
+		ui.pasteNumbers(found);
+	}
 
 	/** The pad closes with Escape and with a press anywhere else; the field belongs to it */
 	$effect(() => {
@@ -155,14 +169,7 @@
 	});
 </script>
 
-<!-- The hit chosen in the field stays chosen on the way to Call, also with the Tab key -->
-<div
-	class={['np-top', phone && 'phone']}
-	role="search"
-	onfocusout={(e) => {
-		if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
-	}}
->
+<div class={['np-top', phone && 'phone']} role="search">
 	<div class="field">
 		<Glyph name="search" size={22} />
 		<input
@@ -183,12 +190,19 @@
 			spellcheck="false"
 			maxlength="60"
 			onfocus={() => (open = true)}
+			onblur={() => {
+				close();
+				// Another window came to the front: the numbers are there when the person comes back
+				if (document.hasFocus()) ui.choice = [];
+			}}
 			oninput={() => {
 				open = true;
 				chosen = null;
 				ui.failure = '';
+				ui.choice = [];
 			}}
 			{onkeydown}
+			{onpaste}
 		/>
 		{#if ui.number}
 			<button
@@ -224,10 +238,7 @@
 				aria-label={t('caller.dial.title')}
 				aria-expanded={padOpen}
 				aria-controls={padOpen ? padId : undefined}
-				onclick={() => {
-					padOpen = !padOpen;
-					chosen = null;
-				}}><Glyph name="dialpad" /></button
+				onclick={() => (padOpen = !padOpen)}><Glyph name="dialpad" /></button
 			>
 			{#if padOpen}
 				<div bind:this={padBox} id={padId} class="pad" role="group" aria-label={t('caller.dial.title')}>

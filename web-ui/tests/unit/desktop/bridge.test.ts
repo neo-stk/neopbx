@@ -120,6 +120,8 @@ function fakeHost(extras?: () => DesktopStateExtras) {
 			hold: vi.fn(),
 			dial: vi.fn(() => Promise.resolve('c9')),
 			prefill: vi.fn(),
+			choose: vi.fn(),
+			fill: vi.fn(),
 			nameOf: (n: string, f: string) => (n === '+493023125000' ? 'Lena Vogt' : f),
 			extras,
 			onSystems: vi.fn(),
@@ -271,6 +273,23 @@ describe('the desktop bridge', () => {
 		b.dial({ number: 'javascript:alert(1)', call: true });
 		b.dial({ number: '1'.repeat(33), call: false });
 		expect(h.host.dial).toHaveBeenCalledTimes(1);
+		expect(h.host.prefill).toHaveBeenCalledTimes(1);
+		// Several numbers of a selected text: shown to pick from, none called
+		b.dial({ number: '03023125418', call: true, text: 'Fax 030 23125 418, Tel 030 23125 417' });
+		expect(h.host.choose).toHaveBeenCalledExactlyOnceWith([
+			{ number: '03023125418', fax: true },
+			{ number: '03023125417', fax: false }
+		]);
+		expect(h.host.dial).toHaveBeenCalledTimes(1);
+		b.dial({ number: '03023125417', call: true, text: 'Call Greta on 030 23125 417' });
+		expect(h.host.dial).toHaveBeenLastCalledWith('03023125417');
+		// The number the page reads, not the one the app found
+		b.dial({ number: '112', call: true, text: 'Notruf 112, Büro 030 23125 418' });
+		expect(h.host.dial).toHaveBeenLastCalledWith('03023125418');
+		b.dial({ number: '112', call: true, text: 'Emergency: 112' });
+		b.dial({ number: '', call: true, text: '030 23125 417 030 23125 418' });
+		expect(h.host.fill.mock.calls).toEqual([['112'], ['030 23125 417 030 23125 418']]);
+		expect(h.host.dial).toHaveBeenCalledTimes(3);
 		expect(h.host.prefill).toHaveBeenCalledTimes(1);
 	});
 

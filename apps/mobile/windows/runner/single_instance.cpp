@@ -7,6 +7,8 @@
 #include <memory>
 #include <optional>
 
+#include "desktop_window.h"
+
 namespace {
 
 using flutter::EncodableList;
@@ -18,6 +20,13 @@ constexpr ULONG_PTR kCopyDataTag = 0x4E50;
 constexpr wchar_t kMutexName[] = L"Local\\org.neopbx.app";
 constexpr wchar_t kWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kWindowTitle[] = L"NeoPBX";
+
+// What the running app answers a second start.
+constexpr LRESULT kTaken = 1;
+constexpr LRESULT kClosing = 2;
+// How long a start waits for an app that closes, and how often it asks.
+constexpr ULONGLONG kWaitMs = 30000;
+constexpr DWORD kAgainMs = 100;
 
 std::vector<std::string> g_start_arguments;
 std::unique_ptr<flutter::MethodChannel<EncodableValue>> g_channel;
@@ -77,15 +86,6 @@ void Deliver(const std::vector<std::string>& arguments) {
 }  // namespace
 
 bool ForwardToRunningInstance(const std::vector<std::string>& arguments) {
-  g_mutex = CreateMutexW(nullptr, FALSE, kMutexName);
-  if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
-  // The first start may still be making its window: wait for it a moment.
-  HWND running = nullptr;
-  for (int i = 0; i < 50 && !running; i++) {
-    running = FindWindowW(kWindowClass, kWindowTitle);
-    if (!running) Sleep(100);
-  }
-  if (!running) return false;
   // Arguments as UTF-16, each ended by a NUL.
   std::wstring payload;
   for (const auto& a : arguments) {
@@ -96,14 +96,34 @@ bool ForwardToRunningInstance(const std::vector<std::string>& arguments) {
   data.dwData = kCopyDataTag;
   data.cbData = static_cast<DWORD>(payload.size() * sizeof(wchar_t));
   data.lpData = payload.data();
-  DWORD pid = 0;
-  GetWindowThreadProcessId(running, &pid);
-  // The running app may come to the front: this start is what the person
-  // just did.
-  AllowSetForegroundWindow(pid);
-  SendMessageTimeoutW(running, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data),
-                      SMTO_ABORTIFHUNG, 5000, nullptr);
-  return true;
+  const ULONGLONG until = GetTickCount64() + kWaitMs;
+  while (true) {
+    // The name is free once the process that holds it has ended.
+    g_mutex = CreateMutexW(nullptr, FALSE, kMutexName);
+    if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    HWND running = FindWindowW(kWindowClass, kWindowTitle);
+    if (running) {
+      DWORD pid = 0;
+      GetWindowThreadProcessId(running, &pid);
+      // The running app may come to the front: this start is what the person
+      // just did.
+      AllowSetForegroundWindow(pid);
+      DWORD_PTR answer = 0;
+      if (SendMessageTimeoutW(running, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 5000,
+                              &answer) &&
+          answer != kClosing) {
+        return true;
+      }
+      // The uninstaller's --quit: the app closes already
+      if (answer == kClosing && QuitRequested(arguments)) return true;
+    }
+    // It closes, it ended as it was asked, or the first start still makes its
+    // window: ask again. The name must not stay held by a start that waits.
+    if (GetTickCount64() > until) return running != nullptr;
+    if (g_mutex) CloseHandle(g_mutex);
+    g_mutex = nullptr;
+    Sleep(kAgainMs);
+  }
 }
 
 void SetStartArguments(const std::vector<std::string>& arguments) {
@@ -184,9 +204,20 @@ void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger) {
       });
 }
 
-bool HandleSecondStart(HWND window, LPARAM lparam) {
+LRESULT HandleSecondStart(HWND window, LPARAM lparam) {
   auto* data = reinterpret_cast<COPYDATASTRUCT*>(lparam);
-  if (!data || data->dwData != kCopyDataTag) return false;
+  if (!data || data->dwData != kCopyDataTag) return 0;
+  // Nothing of it is taken: the new start keeps its links and asks again. While
+  // the app closes for an update it ends, or its program would stay in use; the
+  // installer starts the app
+  switch (DesktopWindowClosing()) {
+    case DesktopClosing::kYes:
+      return kClosing;
+    case DesktopClosing::kForUpdate:
+      return kTaken;
+    case DesktopClosing::kNo:
+      break;
+  }
   const wchar_t* text = static_cast<const wchar_t*>(data->lpData);
   size_t count = data->cbData / sizeof(wchar_t);
   std::vector<std::string> arguments;
@@ -208,5 +239,5 @@ bool HandleSecondStart(HWND window, LPARAM lparam) {
     SetForegroundWindow(window);
   }
   Deliver(arguments);
-  return true;
+  return kTaken;
 }

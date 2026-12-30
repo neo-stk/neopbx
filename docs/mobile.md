@@ -651,7 +651,13 @@ action and setting is left out.
   as typed ones. Smart paste never offers four to eight digits that do not start with 0 or +, also
   written in groups such as "482 913" (a sign-in code or TAN); Paste still takes them. On iOS the
   offer shows before the app may read the text, so its Call checks the text by the same rule and
-  puts a code into the field instead of calling it. The web caller has the same rules
+  puts a code into the field instead of calling it. A text with several phone numbers shows them all
+  to pick from (at most six), a fax named as one, and none is called by itself: the one picked goes
+  into the field, and in the desktop app's field a click calls it. Several counts only what is clearly
+  a number each: it starts with + or 0, stands behind a word such as Tel or Fax, or is written in
+  groups of nine digits and more; an emergency number is never among them. Right before a number only the
+  phone system's own emergency numbers are kept apart ("911 (212) 555-0142" in the US), since those of other
+  countries begin ordinary numbers. The web caller has the same rules
   (`web-ui/src/lib/caller/smartpaste.ts`), and both test suites read the same cases from
   `web-ui/tests/fixtures/smart-paste.json`: a change to the rules is a change to that file and
   both implementations.
@@ -714,7 +720,9 @@ PushKit and Android self-managed `ConnectionService`).
   `mobileCallServiceProvider`) keeps one `CallEngine` running for every signed-in phone system.
   Each system obtains short-lived SIP credentials for its app-session-linked calling device from
   `POST /api/app/sip-credentials` (`client_kind` `"mobile"`, `devices.kind` `"app"`) and ICE servers
-  from `GET /api/media/ice-servers`, then registers over `/ws/sip` authenticated with a fresh DPoP
+  from `GET /api/media/ice-servers`, both at once and the ICE servers for two seconds at most (they count
+  when they come later; a call dialled or answered before their first answer waits for it, two seconds
+  at most, and rings meanwhile), then registers over `/ws/sip` authenticated with a fresh DPoP
   proof per upgrade through `ServerConnection.openSipSocket`. Outgoing calls use the active system;
   incoming calls ring on every signed-in system, signing out or removing a system unregisters and
   ends its calls, and `/ws/sip` close codes `4401` (checked against `POST /api/app/refresh` so IP
@@ -1155,10 +1163,11 @@ Who else can use the install key and the session on the same computer:
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
-  uniqueness on the session bus (`linux/runner/my_application.cc`), where a start that finds the
-  running app closing waits for its end, up to 30 seconds, and then opens the app with its own link
-  (`main.cc`; not while an update installs, which starts the app itself); on macOS LaunchServices runs
-  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
+  uniqueness on the session bus (`linux/runner/my_application.cc`, `main.cc`). On both a start that
+  finds the running app closing waits for its end, up to 30 seconds, and then opens the app with its
+  own link; not while an update installs, which starts the app itself. On macOS LaunchServices runs
+  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events; an app that gets a start or
+  a link while it closes starts itself again with it once it has ended (`AppDelegate.swift`). The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:
   - `neopbx://enrol` and `neopbx://invite` go to the sign-in, as on a phone;
@@ -1499,7 +1508,10 @@ Who else can use the install key and the session on the same computer:
   show.
 - **Shortcuts outside the window** (`shortcutsProvider`, `lib/features/desktop/shortcuts/`): Show
   NeoPBX (Ctrl+Shift+Space, the column opens with the field ready), call the selected number
-  (Ctrl+Shift+D: the selection on Linux, else the clipboard; without a number the field opens),
+  (Ctrl+Shift+D: the selection on Linux, else the clipboard; it calls only the number that is meant:
+  several show to pick from, and a text without a clear one, with one that may be two ("202 203"), or with an
+  emergency number among other words goes into the field, at most 60 characters; an emergency number alone is
+  always called),
   Answer (Ctrl+Shift+A) and Hang up (Ctrl+Shift+E, declines a ringing call). Settings, Keyboard,
   changes them: a click on a row waits for the keys, Backspace takes the shortcut away, Esc keeps
   it; keys another action had move to the new one. Keys another program holds show as such.

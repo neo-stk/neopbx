@@ -27,6 +27,8 @@
  * without a word that names a phone.
  */
 
+import { mayBeTwo } from '../../desktop/src/numbers.ts';
+
 /** What the detection needs of a country's number plan. */
 export interface Plan {
 	country: string;
@@ -241,6 +243,8 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 		}
 	}
 	if (!t || t.length > 40 || isFraction(t) || holdsSeparateHelpNumber(t, home)) return null;
+	// The person chose the text, but not which of two numbers
+	if (mayBeTwo(t, home.emergency_and_help)) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = withoutTrunkPrefix(t, plans).replace(/[\s ()./-]/g, '');
