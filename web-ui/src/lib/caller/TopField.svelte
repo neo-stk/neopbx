@@ -15,7 +15,7 @@
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import CallButton from './CallButton.svelte';
 	import CallFrom from './CallFrom.svelte';
-	import { enterDoes, type Chosen, type Hit } from './find.ts';
+	import { enterDoes, placeOfHit, type Chosen, type Hit } from './find.ts';
 	import { Finder } from './finder.svelte.ts';
 	import Glyph from './Glyph.svelte';
 	import Hits from './Hits.svelte';
@@ -32,13 +32,18 @@
 
 	const phone = $derived(viewport.layout === 'phone');
 	let open = $state(false);
-	let chosen = $state.raw<Chosen | null>(null);
+	/** The person chosen with the arrow keys, and whether their Call is */
+	let mark = $state.raw<{ hit: Hit; call: boolean } | null>(null);
 	let padOpen = $state(false);
 	let padBox = $state<HTMLElement | null>(null);
 	let padButton = $state<HTMLButtonElement | null>(null);
 
 	const finder = new Finder(() => open || padOpen);
 	const hits = $derived(finder.hits);
+	const chosen = $derived.by((): Chosen | null => {
+		const index = mark ? placeOfHit(mark.hit, hits) : -1;
+		return mark && index >= 0 ? { index, call: mark.call && !!hits[index]?.number } : null;
+	});
 	const snap = $derived(caller.phone?.snapshot ?? null);
 	const ringing = $derived(ringingCalls(snap).length > 0 && upCalls(snap).length === 0);
 	/** Whom Call calls: the typed number, the chosen or first hit, or nobody yet */
@@ -64,7 +69,7 @@
 
 	function close() {
 		open = false;
-		chosen = null;
+		mark = null;
 	}
 
 	function dial(number: string) {
@@ -93,6 +98,11 @@
 		else if (does.do === 'open') openHit(does.hit);
 	}
 
+	function choose(index: number, call: boolean) {
+		const hit = hits[index];
+		if (hit) mark = { hit, call };
+	}
+
 	function onkeydown(e: KeyboardEvent) {
 		const rtl = document.documentElement.dir === 'rtl';
 		const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
@@ -104,13 +114,13 @@
 			const step = e.key === 'ArrowDown' ? 1 : -1;
 			const from = chosen?.index ?? (step > 0 ? -1 : hits.length);
 			const index = (from + step + hits.length) % hits.length;
-			chosen = { index, call: (chosen?.call ?? false) && !!hits[index]?.number };
+			choose(index, chosen?.call ?? false);
 		} else if (chosen && e.key === forward && !chosen.call && hits[chosen.index]?.number) {
 			e.preventDefault();
-			chosen = { ...chosen, call: true };
+			choose(chosen.index, true);
 		} else if (chosen?.call && e.key === back) {
 			e.preventDefault();
-			chosen = { ...chosen, call: false };
+			choose(chosen.index, false);
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
 			// Ctrl+Enter calls the hit that Enter opens
@@ -129,7 +139,11 @@
 	// Whoever was chosen stood in the list of other words, wherever these were typed
 	$effect(() => {
 		void ui.number;
-		chosen = null;
+		mark = null;
+	});
+	// Gone from the list, they do not come back marked
+	$effect(() => {
+		if (mark && !chosen) mark = null;
 	});
 
 	/** The pad closes with Escape and with a press anywhere else; the field belongs to it */
@@ -185,7 +199,7 @@
 			onfocus={() => (open = true)}
 			oninput={() => {
 				open = true;
-				chosen = null;
+				mark = null;
 				ui.failure = '';
 			}}
 			{onkeydown}
@@ -226,7 +240,7 @@
 				aria-controls={padOpen ? padId : undefined}
 				onclick={() => {
 					padOpen = !padOpen;
-					chosen = null;
+					mark = null;
 				}}><Glyph name="dialpad" /></button
 			>
 			{#if padOpen}
