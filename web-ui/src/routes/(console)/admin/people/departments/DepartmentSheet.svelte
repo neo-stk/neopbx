@@ -100,16 +100,34 @@
 			if (department) {
 				// A company admin may not send the range or the published flag at all in multi-company mode (P22)
 				const changes = changedFields(body, department);
-				try {
-					saved = await updateDepartment(department.id, changes);
-				} catch (error) {
-					if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
-						const field = ['published', 'number_range_start', 'number_range_end'].find(
-							(key) => key in changes
-						);
-						throw new FormError(error.message, field);
+				if (Object.keys(changes).length > 0 || !deptThemeDirty) {
+					try {
+						saved = await updateDepartment(department.id, changes);
+					} catch (error) {
+						if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
+							const field = ['published', 'number_range_start', 'number_range_end'].find(
+								(key) => key in changes
+							);
+							throw new FormError(error.message, field);
+						}
+						throw error;
 					}
-					throw error;
+				} else {
+					saved = department;
+				}
+				if (deptThemeDirty) {
+					await withStepUp(() =>
+						saveDepartmentTheme(department.id, {
+							theme_package_id: deptThemePkg || null,
+							theme_mode: deptThemeMode,
+							accent_light: deptThemeAccentLight.trim(),
+							accent_dark: deptThemeAccentDark.trim()
+						})
+					);
+					initThemePkg = deptThemePkg;
+					initThemeMode = deptThemeMode;
+					initThemeAccentLight = deptThemeAccentLight.trim();
+					initThemeAccentDark = deptThemeAccentDark.trim();
 				}
 			} else {
 				saved = await createDepartment(body);
@@ -127,11 +145,22 @@
 	let deptThemeMode = $state('');
 	let deptThemeAccentLight = $state('');
 	let deptThemeAccentDark = $state('');
+	let initThemePkg = $state('');
+	let initThemeMode = $state('');
+	let initThemeAccentLight = $state('');
+	let initThemeAccentDark = $state('');
 	let deptThemeMessage = $state('');
 	let deptThemeTone = $state<'ok' | 'error'>('ok');
 	let deptThemeBusy = $state(false);
 	const canTheme = $derived(
 		!adding && !!department && canWrite('theme.department') && holdsIn('theme.department', department.id)
+	);
+	const deptThemeDirty = $derived(
+		canTheme &&
+			(deptThemePkg !== initThemePkg ||
+				deptThemeMode !== initThemeMode ||
+				deptThemeAccentLight.trim() !== initThemeAccentLight ||
+				deptThemeAccentDark.trim() !== initThemeAccentDark)
 	);
 
 	$effect(() => {
@@ -146,6 +175,10 @@
 				deptThemeMode = ov.theme_mode;
 				deptThemeAccentLight = ov.accent_light;
 				deptThemeAccentDark = ov.accent_dark;
+				initThemePkg = deptThemePkg;
+				initThemeMode = deptThemeMode;
+				initThemeAccentLight = deptThemeAccentLight;
+				initThemeAccentDark = deptThemeAccentDark;
 			},
 			() => {}
 		);
@@ -153,32 +186,6 @@
 			alive = false;
 		};
 	});
-
-	async function saveDeptTheme() {
-		if (!department) return;
-		deptThemeBusy = true;
-		deptThemeMessage = '';
-		try {
-			await withStepUp(() =>
-				saveDepartmentTheme(department.id, {
-					theme_package_id: deptThemePkg || null,
-					theme_mode: deptThemeMode,
-					accent_light: deptThemeAccentLight.trim(),
-					accent_dark: deptThemeAccentDark.trim()
-				})
-			);
-			deptThemeTone = 'ok';
-			deptThemeMessage = t('departments.theme_saved');
-		} catch (err) {
-			const text = failureText(err, t('departments.theme_failed'));
-			if (text !== null) {
-				deptThemeTone = 'error';
-				deptThemeMessage = text;
-			}
-		} finally {
-			deptThemeBusy = false;
-		}
-	}
 
 	async function resetDeptTheme() {
 		if (!department) return;
@@ -190,6 +197,10 @@
 			deptThemeMode = '';
 			deptThemeAccentLight = '';
 			deptThemeAccentDark = '';
+			initThemePkg = '';
+			initThemeMode = '';
+			initThemeAccentLight = '';
+			initThemeAccentDark = '';
 			deptThemeTone = 'ok';
 			deptThemeMessage = t('departments.theme_cleared');
 		} catch (err) {
@@ -341,9 +352,6 @@
 					</Field>
 				</div>
 				<div class="theme-actions">
-					<Button size="sm" variant="primary" busy={deptThemeBusy} onclick={() => void saveDeptTheme()}
-						>{t('departments.theme_save')}</Button
-					>
 					<Button size="sm" variant="ghost" disabled={deptThemeBusy} onclick={() => void resetDeptTheme()}
 						>{t('departments.theme_reset')}</Button
 					>
