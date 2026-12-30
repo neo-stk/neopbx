@@ -76,6 +76,36 @@
 		(pick ?? el).focus({ preventScroll: true });
 	}
 
+	/**
+	 * Beside a call the page stays in use: a layer would make it inert, and
+	 * Hang up has to work with the first click. Escape and a press outside
+	 * close it; one on its own button is left to that.
+	 */
+	function besideCall(el: HTMLElement, close: () => void): () => void {
+		const opener = anchor;
+		const outside = (e: PointerEvent) => {
+			const at = e.target as Node;
+			if (!el.contains(at) && !opener?.contains(at)) close();
+		};
+		const escape = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape' || e.defaultPrevented) return;
+			// Its own: the call's keys don't get it
+			e.preventDefault();
+			e.stopPropagation();
+			close();
+		};
+		document.addEventListener('pointerdown', outside);
+		document.addEventListener('keydown', escape, true);
+		return () => {
+			document.removeEventListener('pointerdown', outside);
+			document.removeEventListener('keydown', escape, true);
+			const at = document.activeElement;
+			if (opener?.isConnected && (!at || at === document.body || el.contains(at))) {
+				opener.focus({ preventScroll: true });
+			}
+		};
+	}
+
 	/** The popover's place: under or over its control, or off what has to stay free */
 	function measure(el: HTMLElement, a: HTMLElement | null) {
 		const margin = 12;
@@ -119,26 +149,22 @@
 		const back = layer;
 		if (!open || !el || !back) return;
 		return untrack(() => {
-			const closed = openLayer({
-				kind: 'sheet',
-				element: el,
-				dismiss: onclose,
-				replace: onclose,
-				blocking: () => false
-			});
+			const closed = clear
+				? besideCall(el, onclose)
+				: openLayer({
+						kind: 'sheet',
+						element: el,
+						dismiss: onclose,
+						replace: onclose,
+						blocking: () => false
+					});
 			const down = (e: PointerEvent) => {
 				if (e.target === back) onclose();
-			};
-			// Beside a call the page stays in use: Hang up works with the first click
-			const outside = (e: PointerEvent) => {
-				const at = e.target as Node;
-				if (clear && !el.contains(at) && !anchor?.contains(at)) onclose();
 			};
 			const key = (e: KeyboardEvent) => {
 				if (!clear) trapTab(el, e);
 			};
 			back.addEventListener('pointerdown', down);
-			document.addEventListener('pointerdown', outside);
 			el.addEventListener('keydown', key);
 			const resize = () => mode === 'popover' && measure(el, anchor);
 			window.addEventListener('resize', resize);
@@ -151,7 +177,6 @@
 				grown?.disconnect();
 				window.removeEventListener('resize', resize);
 				back.removeEventListener('pointerdown', down);
-				document.removeEventListener('pointerdown', outside);
 				el.removeEventListener('keydown', key);
 				closed();
 			};
