@@ -865,8 +865,8 @@ class Updates extends Notifier<UpdateState> {
   /// How long after the start, and then between, the app looks, each
   /// spread by up to [firstSpread] and [betweenSpread] so that the computers
   /// behind one address do not ask GitHub at once (P155a (8)).
-  static const firstCheck = Duration(minutes: 1);
-  static const firstSpread = Duration(minutes: 30);
+  static const firstCheck = Duration(seconds: 20);
+  static const firstSpread = Duration(seconds: 10);
   static const between = Duration(hours: 5, minutes: 30);
   static const betweenSpread = Duration(hours: 1);
 
