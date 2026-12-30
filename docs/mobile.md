@@ -1421,11 +1421,13 @@ Who else can use the install key and the session on the same computer:
   - WebRTC knows the system's default on Linux and macOS. On Windows the runner asks for the default
     for calls (`defaults` on the `desktop_sound` channel).
   - On macOS every call stops sending for a moment while the microphone changes
-    (`FlutterWebRtcPeerConnection.whileNoneSends`): changed while WebRTC records, it delivers no sound
-    any more. The other side misses about a second.
-  - Another speaker during a call stops both directions on macOS until the microphone is taken again, so
-    the app does that right after. Both sides miss about 0.8 seconds. Changes run one after the other:
-    macOS can hang when the speaker changes while the microphone is stopped.
+    (`FlutterWebRtcPeerConnection.whileNoneSends`), one on hold too: changed while WebRTC records, it
+    delivers no sound any more. The other side misses about a second.
+  - Another speaker during a call stops both directions on macOS until the microphone is taken again
+    while WebRTC records, so the app does that right after. Both sides miss 1.5 to 2 seconds. When every
+    call is muted or on hold, they send silence for that moment (`whileOneSends`), and it takes about 3.
+    Changes run one after the other: macOS can hang when the speaker changes while the microphone is
+    stopped.
   - During a call the list stands beside the keys, or over the upper part of the page where there is no
     room. Hang up stays in sight, works with the first click and is the next stop with Tab. Docked to a
     screen edge, Audio opens the call with the list.
