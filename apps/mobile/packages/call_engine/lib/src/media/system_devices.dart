@@ -9,8 +9,11 @@ import 'flutter_webrtc_media_engine.dart';
 
 /// [SystemDevices] of a computer, over `flutter_webrtc`.
 class FlutterWebRtcSystemDevices implements SystemDevices {
-  FlutterWebRtcSystemDevices({Future<({String? microphone, String? speaker})> Function()? defaults})
-    : _defaults = defaults;
+  FlutterWebRtcSystemDevices({Future<({String? microphone, String? speaker})> Function()? defaults, bool? macOS})
+      : _defaults = defaults,
+        _macOS = macOS ?? Platform.isMacOS;
+
+  final bool _macOS;
 
   /// The system's default devices by their id, which WebRTC does not say on
   /// Windows: the app asks the system there.
@@ -19,8 +22,8 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   /// WebRTC's own entry for the default: `default: ` and its name on Linux,
   /// `default` on macOS, none on Windows. The sound on it moves along when the
   /// default changes.
-  static bool _isDefault(rtc.MediaDeviceInfo d) =>
-      Platform.isLinux && d.deviceId.startsWith('default: ') || Platform.isMacOS && d.deviceId == 'default';
+  bool _isDefault(rtc.MediaDeviceInfo d) =>
+      Platform.isLinux && d.deviceId.startsWith('default: ') || _macOS && d.deviceId == 'default';
 
   static Future<List<rtc.MediaDeviceInfo>> _all() => rtc.navigator.mediaDevices.enumerateDevices();
 
@@ -31,9 +34,9 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   Future<CallDeviceList> list() async {
     final all = await _all();
     List<CallDevice> of(String kind) => [
-      for (final d in _of(all, kind))
-        if (!_isDefault(d)) CallDevice(d.deviceId, d.label),
-    ];
+          for (final d in _of(all, kind))
+            if (!_isDefault(d)) CallDevice(d.deviceId, d.label),
+        ];
     return CallDeviceList(microphones: of('audioinput'), speakers: of('audiooutput'));
   }
 
@@ -56,22 +59,25 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
 
   Future<void> _useMicrophone(String id) async {
     Future<void> select() => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
-    await (Platform.isMacOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());
+    await (_macOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());
     _microphone = id;
   }
 
   @override
-  Future<void> useSpeaker(String id) => _oneByOne(() async {
-    await _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
-    if (!Platform.isMacOS) return;
-    // Another speaker stops both directions there until the microphone is
-    // taken again
-    try {
-      await _useMicrophone(_microphone);
-    } on Object {
-      await _useMicrophone(SystemDevices.followed);
-    }
-  });
+  Future<void> useSpeaker(String id) => _oneByOne(() => _macOS ? _useMacSpeaker(id) : _useSpeaker(id));
+
+  Future<void> _useSpeaker(String id) => _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
+
+  /// Another speaker stops both directions of a call on macOS until the
+  /// microphone is taken again while WebRTC records.
+  Future<void> _useMacSpeaker(String id) => FlutterWebRtcPeerConnection.whileOneSends(() async {
+        await _useSpeaker(id);
+        try {
+          await _useMicrophone(_microphone);
+        } on Object {
+          await _useMicrophone(SystemDevices.followed);
+        }
+      });
 
   /// The microphone taken last.
   String _microphone = SystemDevices.followed;
@@ -86,7 +92,7 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
     return mine;
   }
 
-  static Future<void> _use(String id, String kind, Future<void> Function(String id) select) async {
+  Future<void> _use(String id, String kind, Future<void> Function(String id) select) async {
     if (id != SystemDevices.followed) return select(id);
     Future<String> now() async => _of(await _all(), kind).firstWhere(_isDefault).deviceId;
     try {

@@ -324,14 +324,46 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
         // A closing connection.
       }
     }
+    final silent = _silent;
+    await silent?._setActive(await silent._findAudioSender(), false);
     try {
       await change();
     } finally {
+      await silent?._setActive(await silent._findAudioSender(), true);
       for (final pc in sending) {
         // Muted meanwhile, it waits for the unmute instead
         if (pc._local case final local?) {
           await pc._attachUnmuted(local);
         }
+      }
+    }
+  }
+
+  static FlutterWebRtcPeerConnection? _silent;
+
+  /// Runs [change] while WebRTC records, also when every call is muted: one
+  /// sends silence meanwhile.
+  static Future<void> whileOneSends(Future<void> Function() change) async {
+    final calls = <FlutterWebRtcPeerConnection>[
+      for (final pc in _open)
+        if (pc._local != null) pc,
+    ];
+    if (calls.isEmpty || calls.any((pc) => pc._local!.enabled)) {
+      return change();
+    }
+    final pc = _silent = calls.first;
+    try {
+      final sender = await pc._findAudioSender();
+      // Without a track nothing of the microphone reaches the other side
+      await sender?.replaceTrack(null);
+      await pc._setActive(sender, false);
+      await pc._setActive(sender, true);
+      await change();
+    } finally {
+      _silent = null;
+      // Sends nothing until it is unmuted, which can have happened meanwhile
+      if (pc._local case final local?) {
+        await (local.enabled ? pc._attachUnmuted(local) : pc._keepSilent());
       }
     }
   }
@@ -793,7 +825,7 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
     if (device != null && rtc.WebRTC.platformIsMacOS) {
       // There it does not take the id below
       try {
-        await devices!.use(device);
+        await devices!.use(device).timeout(const Duration(milliseconds: 700));
       } catch (_) {
         // Gone meanwhile: the calls hear of it as of an unplugged one
       }

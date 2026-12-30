@@ -69,35 +69,46 @@ void main() {
       await lost('nothing', () async {});
       final other = l.speakers.first;
       const only = int.fromEnvironment('WAY');
-      // 0 while talking, 1 muted for long, 2 muted a moment before, 3 microphone and speaker at once
-      Future<void> speaker(int i) async {
-        devices.choose(microphone: null, speaker: i.isEven ? other : null);
+      var i = 0;
+      Future<void> speaker() async {
+        devices.choose(microphone: null, speaker: i++.isEven ? other : null);
         await devices.followSpeaker();
       }
 
-      if (only == 1) {
+      if (only == 0) {
+        // Muted, the speaker changed plainly: is it dead, and what revives it?
         mic.enabled = false;
-        await wait(4000);
-      }
-      for (var i = 0; i < 20; i++) {
-        say('change $i');
-        if (only == 2) mic.enabled = false;
-        await lost('way $only change $i', () async {
-          if (only == 3) {
-            final m = i.isEven ? l.microphones.first : null;
-            devices.choose(microphone: m, speaker: i.isEven ? other : null);
-          } else {
-            await speaker(i);
-          }
-        }, only == 3 ? 5000 : 2000);
+        await lost('muted', () async {}, 3000);
+        await rtc.Helper.selectAudioOutput(other.id);
+        await lost('plain change while muted', () async {}, 3000);
+        await b.setRemoteAudioEnabled(enabled: false);
+        await b.setRemoteAudioEnabled(enabled: true);
+        await lost('deaf for a moment', () async {}, 3000);
+        await rtc.Helper.selectAudioInput('default');
+        await lost('microphone again', () async {}, 3000);
+        mic.enabled = true;
+        await lost('unmuted', () async {}, 3000);
+      } else {
+        if (only == 1) mic.enabled = false;
         if (only == 2) {
-          mic.enabled = true;
-          await wait(500);
+          // As a call that starts muted
+          await a.attachLocalTrack(null);
+          mic.enabled = false;
+          await a.attachLocalTrack(mic);
         }
+        if (only == 3) await a.attachLocalTrack(null);
+        await lost('before', () async {}, 3000);
+        for (var n = 0; n < 8; n++) {
+          await lost('way $only change $n', speaker, 2000);
+          await lost('  after', () async {}, 1000);
+        }
+        if (only == 3) await a.attachLocalTrack(mic);
+        mic.enabled = true;
+        await wait(2500);
+        await lost('unmuted', () async {}, 2000);
+        await lost('unmuted, change', speaker, 2500);
+        await lost('at the end', () async {}, 2000);
       }
-      mic.enabled = true;
-      await wait(3000);
-      await lost('at the end', () async {}, 2000);
       await a.close();
       await b.close();
       await mic.dispose();
