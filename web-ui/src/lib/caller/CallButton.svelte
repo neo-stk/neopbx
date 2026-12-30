@@ -93,6 +93,9 @@
 		background: var(--search-bg, var(--np-fill));
 		color: var(--search-ink, var(--np-ink-2));
 	}
+	:global(:root[data-caller-layout='operator']) .np-call-button.inline:focus-visible {
+		outline-color: var(--theme-topbar-text, var(--np-ink));
+	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator']) .np-call-button.inline:not(:disabled):hover {
 			background: color-mix(

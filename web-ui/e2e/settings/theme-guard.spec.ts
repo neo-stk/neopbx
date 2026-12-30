@@ -1037,6 +1037,41 @@ test.describe('operator caller layout', () => {
 							railInactive.ratio,
 							`${tc.label}/${scheme} inactive rail entry (${railInactive.fg} on ${railInactive.bg})`
 						).toBeGreaterThanOrEqual(4.5);
+
+						// 6. Keyboard focus rings on the operator top bar have >= 3:1 contrast against the bar background.
+						await input.focus();
+						const focusRing = await page.evaluate(() => {
+							const parseRGB = (s: string): [number, number, number] | null => {
+								const m = s.match(/rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)/);
+								return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+							};
+							const lum = ([r, g, b]: [number, number, number]) => {
+								const f = (v: number) => {
+									const n = v / 255;
+									return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+								};
+								return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+							};
+							const contrast = (a: string, b: string) => {
+								const ca = parseRGB(a);
+								const cb = parseRGB(b);
+								if (!ca || !cb) return 0;
+								const la = lum(ca);
+								const lb = lum(cb);
+								return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+							};
+							const topbar = document.querySelector('.np-top') as HTMLElement | null;
+							const field = document.querySelector('.np-top .field') as HTMLElement | null;
+							if (!topbar || !field) return { ok: false, ratio: 0, outline: '', bg: '' };
+							const bg = getComputedStyle(topbar).backgroundColor;
+							const outline = getComputedStyle(field).outlineColor;
+							return { ok: true, ratio: contrast(outline, bg), outline, bg };
+						});
+						expect(focusRing.ok, `${tc.label}/${scheme} topbar focus ring`).toBe(true);
+						expect(
+							focusRing.ratio,
+							`${tc.label}/${scheme} topbar focus ring (${focusRing.outline} on ${focusRing.bg})`
+						).toBeGreaterThanOrEqual(3.0);
 					} finally {
 						await ctx.close();
 					}

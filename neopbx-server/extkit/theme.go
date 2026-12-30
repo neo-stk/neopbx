@@ -457,6 +457,9 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 		v := strings.ToLower(c.RailBg)
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail {\n\tborder-inline-end-color: color-mix(in srgb, %s 82%%, #88929b);\n}\n", mode, v)
 	}
+	if c.RailText != "" {
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .rail .rail-item:focus-visible {\n\toutline-color: %s;\n}\n", mode, strings.ToLower(c.RailText))
+	}
 	if c.TopbarBg != "" || c.TopbarLine != "" {
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar,\nhtml:root[data-theme='%s'] .area-nav-head {\n", mode, mode)
 		if c.TopbarBg != "" {
@@ -483,6 +486,7 @@ func writeChromeCSS(b *strings.Builder, mode string, c ChromeTokens) {
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar,\nhtml:root[data-theme='%s'] .area-nav-head .site-name {\n\tcolor: %s;\n}\n", mode, mode, tt)
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .search-keys kbd {\n\tcolor: %s;\n}\n", mode, kbdColor)
 		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .topbar-icon-btn,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn {\n\tcolor: %s;\n}\n", mode, mode, mode, tt)
+		fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .search-trigger:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-icon-btn:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn:focus-visible,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn:focus-visible {\n\toutline-color: %s;\n}\n", mode, mode, mode, mode, tt)
 		if c.TopbarBg != "" {
 			tb := strings.ToLower(c.TopbarBg)
 			fmt.Fprintf(b, "html:root[data-theme='%s'] .topbar .topbar-icon-btn:hover,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .notif-anchor > .icon-btn:hover,\nhtml:root[data-theme='%s'] .topbar .topbar-right > .icon-btn:hover {\n\tbackground-color: color-mix(in srgb, %s 82%%, %s);\n\tcolor: %s;\n}\n", mode, mode, mode, tb, tt, tt)

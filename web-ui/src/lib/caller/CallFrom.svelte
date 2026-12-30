@@ -181,6 +181,9 @@
 		background: var(--np-raised);
 		color: var(--np-ink);
 	}
+	:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select:focus-visible {
+		outline-color: var(--theme-topbar-text, var(--np-ink));
+	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator'] .np-top:not(.phone)) select:hover {
 			background: var(--search-bg, var(--np-hover));

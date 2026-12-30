@@ -96,6 +96,7 @@ func TestSanitizeThemeCSSAcceptsValidRulesAndSlateCyan(t *testing.T) {
 	okCSS := `
 		:root[data-theme='light'] {
 			--rail-bg: #1e2328;
+			--rail-ink: #e8ecef;
 			--radius: 4px;
 			--font-sans: 'IBM Plex Sans', system-ui, sans-serif;
 		}
@@ -114,10 +115,65 @@ func TestSanitizeThemeCSSAcceptsValidRulesAndSlateCyan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected valid CSS to pass, got %v", err)
 	}
-	for _, want := range []string{"--rail-bg: #1e2328;", "[aria-current='true']", "@media (prefers-contrast: more)"} {
+	for _, want := range []string{"--rail-bg: #1e2328;", "--rail-ink: #e8ecef;", "[aria-current='true']", "@media (prefers-contrast: more)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("sanitized output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestSanitizerEnforcesPairedBarVariablesAndContrast(t *testing.T) {
+	bad := []struct {
+		name string
+		css  string
+	}{
+		{"light-rail-bg-only", `:root[data-theme='light'] { --rail-bg: #111111; }`},
+		{"dark-rail-bg-only", `:root[data-theme='dark'] { --rail-bg: #ffffff; }`},
+		{"light-topbar-bg-only", `:root[data-theme='light'] { --topbar-bg: #111111; }`},
+		{"dark-topbar-bg-only", `:root[data-theme='dark'] { --topbar-bg: #f8f9fa; }`},
+		{"light-search-bg-only", `:root[data-theme='light'] { --search-bg: #111111; }`},
+		{"dark-search-bg-only", `:root[data-theme='dark'] { --search-bg: #ffffff; }`},
+		{"light-rail-current-bg-only", `:root[data-theme='light'] { --rail-current-bg: #111111; }`},
+		{"dark-rail-current-bg-only", `:root[data-theme='dark'] { --rail-current-bg: #ffffff; }`},
+		{"ink-without-bg", `:root[data-theme='light'] { --rail-ink: #ffffff; }`},
+		{"low-contrast-rail", `:root[data-theme='light'] { --rail-bg: #222222; --rail-ink: #333333; }`},
+		{"low-contrast-topbar", `:root[data-theme='dark'] { --topbar-bg: #f0f0f0; --theme-topbar-text: #cccccc; }`},
+		{"low-contrast-search", `:root[data-theme='light'] { --search-bg: #ffffff; --search-ink: #eeeeee; }`},
+		{"low-contrast-rail-current", `:root[data-theme='dark'] { --rail-current-bg: #007db0; --rail-current-ink: #1a4b66; }`},
+		{"transparent-bar-bg", `:root[data-theme='light'] { --topbar-bg: transparent; --theme-topbar-text: #ffffff; }`},
+	}
+	for _, tc := range bad {
+		t.Run(tc.name, func(t *testing.T) {
+			if out, err := SanitizeThemeCSS(tc.css); err == nil {
+				t.Fatalf("expected %s rejected, got:\n%s", tc.name, out)
+			}
+		})
+	}
+
+	good := `
+		:root[data-theme='light'] {
+			--rail-bg: #27292b;
+			--rail-ink: #d4d8dc;
+			--rail-current-bg: #007db0;
+			--rail-current-ink: #ffffff;
+			--topbar-bg: #27292b;
+			--theme-topbar-text: #ffffff;
+			--search-bg: #363a3e;
+			--search-ink: #e8ecef;
+		}
+		:root[data-theme='dark'] {
+			--rail-bg: #f4f6f8;
+			--rail-ink: #171c20;
+			--rail-current-bg: #006a9c;
+			--rail-current-ink: #ffffff;
+			--topbar-bg: #f4f6f8;
+			--theme-topbar-text: #171c20;
+			--search-bg: #ffffff;
+			--search-ink: #171c20;
+		}
+	`
+	if _, err := SanitizeThemeCSS(good); err != nil {
+		t.Fatalf("expected paired high-contrast bar vars accepted, got: %v", err)
 	}
 }
 

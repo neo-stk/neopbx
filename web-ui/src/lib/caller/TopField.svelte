@@ -413,6 +413,13 @@
 	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .line {
 		color: var(--theme-topbar-text, var(--np-ink));
 	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .field:focus-within {
+		outline-color: var(--theme-topbar-text, var(--np-ink));
+	}
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .clear:focus-visible,
+	:global(:root[data-caller-layout='operator']) .np-top:not(.phone) .pad-button:focus-visible {
+		outline-color: var(--search-ink, var(--theme-topbar-text, var(--np-ink)));
+	}
 	@media (hover: hover) {
 		:global(:root[data-caller-layout='operator'])
 			.np-top:not(.phone)
