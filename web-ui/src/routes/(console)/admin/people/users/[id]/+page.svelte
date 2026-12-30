@@ -1268,7 +1268,7 @@
 				</section>
 			{/if}
 
-			{#if canEditAccount || canEditExtension || canEditForwarding || canEditBox}
+			{#if canEditAccount || (p.extension && canEditExtension) || canEditForwarding || canEditBox}
 				<SaveBar label={t('users.save')} {dirty} {busy} {status} />
 			{/if}
 		</form>
@@ -1383,6 +1383,7 @@
 			extension={extensionSheet.extension}
 			{departments}
 			account={{ id: p.user.id, display_name: p.user.display_name }}
+			department={p.user.memberships.find((m) => holdsIn('extension.edit', m.department_id))?.department_id}
 			onclose={() => {
 				extensionSheet = null;
 				// The sheet sets the numbers that lead to the extension last
