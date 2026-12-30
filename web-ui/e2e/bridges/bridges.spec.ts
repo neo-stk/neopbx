@@ -117,6 +117,7 @@ test.describe('Bridges', () => {
 		const sent = nextRequest(page, 'POST', /^\/api\/bridges\/pair$/);
 		await s.getByRole('button', { name: 'Pair' }).click();
 		expect(bodyOf(await sent)).toMatchObject({ prefix: '55' });
+		expect((await (await sent).response())?.status()).toBe(201);
 		await expectToast(page, 'Bremen office is paired. The link comes up within a minute.');
 		const row = links(page).getByRole('row', { name: /Bremen office/ });
 		await expect(row).toContainText('Registers at the other server');
