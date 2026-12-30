@@ -490,7 +490,10 @@ SMS where the server and permissions allow it).
   dealt with it (`keptActions`, `actionDone`), and starts the engine without a screen when the app
   is closed. On the iPhone `NotificationResponses` is there before any engine, holds the tap that
   starts the app until Dart listens, and tells iOS that a reply is done once it was sent or queued,
-  after 25 seconds at the latest; it then goes out at the next start. Both live in `ios/Runner/AppDelegate.swift` and
+  after 25 seconds at the latest; it then goes out at the next start. The replies lie in the chat's
+  folder that no backup takes (`kept_replies.json`); one that can't be written is said to be not
+  sent. Only without a screen does the reply start an engine of its own, as a screen that iOS makes
+  for it brings the app's. Both live in `ios/Runner/AppDelegate.swift` and
   `android/app/src/main/kotlin/org/neopbx/app/{ChatPlatform,PhotoMetadataStripper,ChatNotifications}.kt`.
 
 ## Voicemail

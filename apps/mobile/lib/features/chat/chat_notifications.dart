@@ -40,6 +40,7 @@ class ChatLocalNotification {
     this.channelName = 'Chat messages',
     this.publicBody = 'New message',
     this.hidePreview = false,
+    this.sendFailed = '',
   });
 
   final String systemId;
@@ -58,6 +59,9 @@ class ChatLocalNotification {
   final String publicBody;
   final bool hidePreview;
 
+  /// What the iPhone says when a reply could not be kept.
+  final String sendFailed;
+
   Map<String, Object?> toMap() => {
     'systemId': systemId,
     'conversationId': conversationId,
@@ -71,6 +75,7 @@ class ChatLocalNotification {
     'channelName': channelName,
     'publicBody': publicBody,
     'hidePreview': hidePreview,
+    'sendFailed': sendFailed,
   };
 }
 
@@ -524,6 +529,7 @@ class DefaultChatNotificationHandler implements ChatNotificationHandler {
         readLabel: await resolveReadLabel?.call() ?? readLabel,
         channelName: activeChannelName,
         publicBody: activeFallback,
+        sendFailed: resolved?.sendFailed ?? sendFailed,
       ),
     );
     return true;

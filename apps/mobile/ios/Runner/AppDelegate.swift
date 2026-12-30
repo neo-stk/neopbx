@@ -461,6 +461,21 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     registrar.addMethodCallDelegate(ChatPlatformPlugin(), channel: channel)
   }
 
+  /// The chat's folder for what must not get lost. No backup takes it.
+  static func persistentRoot() -> URL? {
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    guard var root = support?.appendingPathComponent("neopbx_chat", isDirectory: true) else { return nil }
+    do {
+      try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try root.setResourceValues(values)
+      return root
+    } catch {
+      return nil
+    }
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "openUrl":
@@ -493,19 +508,10 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
       }
 
     case "persistentDir":
-      let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-      guard var root = support?.appendingPathComponent("neopbx_chat", isDirectory: true) else {
-        result(nil)
-        return
-      }
-      do {
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try root.setResourceValues(values)
+      if let root = Self.persistentRoot() {
         result(root.path)
-      } catch {
-        result(FlutterError(code: "persistent_dir_failed", message: error.localizedDescription, details: nil))
+      } else {
+        result(FlutterError(code: "persistent_dir_failed", message: "The folder can't be made.", details: nil))
       }
 
     case "pickFiles":
@@ -1078,42 +1084,64 @@ enum PhotoMetadataStripper {
 /// side has sent or queued them, as Android does (ChatNotifications.kt). Each has
 /// an id of its own, which the server takes once.
 final class KeptReplies {
-  private static let key = "org.neopbx.app.kept_chat_actions"
+  /// Beside the chat's other files, which no backup takes.
+  static let file: URL? = {
+    let root = ChatPlatformPlugin.persistentRoot()
+    return root?.appendingPathComponent("kept_replies.json")
+  }()
 
-  private let defaults: UserDefaults
+  private let file: URL?
+  /// Those that could not be written: here until the app ends.
+  private var unwritten: [String: [String: String]] = [:]
 
-  init(defaults: UserDefaults = .standard) {
-    self.defaults = defaults
+  init(file: URL?) {
+    self.file = file
   }
 
-  private var kept: [String: [String: String]] {
-    get { defaults.dictionary(forKey: Self.key) as? [String: [String: String]] ?? [:] }
-    set { defaults.set(newValue, forKey: Self.key) }
+  private var written: [String: [String: String]] {
+    guard let file, let data = try? Data(contentsOf: file) else { return [:] }
+    return (try? JSONDecoder().decode([String: [String: String]].self, from: data)) ?? [:]
+  }
+
+  private func write(_ kept: [String: [String: String]]) -> Bool {
+    guard let file, let data = try? JSONEncoder().encode(kept) else { return false }
+    return (try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
   }
 
   /// Keeps a reply and returns its id. The time comes first in it: replies are
   /// handed over in the order of their ids.
   func keep(systemId: String, conversationId: String, text: String, at: Date = Date()) -> String {
     let id = "nr-\(Int(at.timeIntervalSince1970 * 1000))-\(UUID().uuidString.lowercased().prefix(8))"
-    kept[id] = [
+    let reply = [
       "method": "onNotificationReply",
       "systemId": systemId,
       "conversationId": conversationId,
       "replyText": text,
     ]
+    if !write(written.merging([id: reply]) { _, new in new }) {
+      unwritten[id] = reply
+    }
     return id
   }
 
+  /// Whether the reply would be gone with the app.
+  func isUnwritten(_ id: String) -> Bool { unwritten[id] != nil }
+
   func all() -> [[String: String]] {
-    kept.sorted { $0.key < $1.key }.map { id, action in action.merging(["id": id]) { _, new in new } }
+    written.merging(unwritten) { _, new in new }.sorted { $0.key < $1.key }
+      .map { id, reply in reply.merging(["id": id]) { _, new in new } }
   }
 
   func done(_ id: String) {
-    kept[id] = nil
+    unwritten[id] = nil
+    var kept = written
+    if kept.removeValue(forKey: id) != nil {
+      _ = write(kept)
+    }
   }
 
   func ids(ofSystem systemId: String) -> [String] {
-    kept.filter { $0.value["systemId"] == systemId }.map(\.key)
+    all().filter { $0["systemId"] == systemId }.compactMap { $0["id"] }
   }
 }
 
@@ -1123,24 +1151,66 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
   static let shared = NotificationResponses()
 
   /// iOS ends an app that takes about 30 seconds for a response.
-  private static let limit: TimeInterval = 25
-  /// How long a screen has to bring its engine along before one starts without it.
-  private static let screenComes: TimeInterval = 1
+  static let limit: TimeInterval = 25
 
-  let replies = KeptReplies()
-  private var channel: FlutterMethodChannel?
+  let replies: KeptReplies
+  /// Has Dart run when neither it nor a screen that brings it is there.
+  private let wake: () -> Void
+  /// Keeps the app running; the closure it returns lets go.
+  private let hold: (_ expired: @escaping () -> Void) -> () -> Void
+  private let later: (TimeInterval, @escaping () -> Void) -> Void
+  /// Says that a reply did not go out.
+  private let say: (_ systemId: String, _ conversationId: String, _ sentence: String) -> Void
+
+  /// The channel of the engine whose Dart listens.
+  private weak var listener: FlutterMethodChannel?
   private var toOpen: [String: String]?
   /// The replies iOS still leaves the app running for.
   private var running: [String: () -> Void] = [:]
 
+  init(
+    replies: KeptReplies = KeptReplies(file: KeptReplies.file),
+    wake: @escaping () -> Void = NotificationResponses.wakeDart,
+    hold: @escaping (@escaping () -> Void) -> () -> Void = NotificationResponses.holdApp,
+    later: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, what in
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: what)
+    },
+    say: @escaping (String, String, String) -> Void = ChatNotificationsPlugin.showSentence
+  ) {
+    self.replies = replies
+    self.wake = wake
+    self.hold = hold
+    self.later = later
+    self.say = say
+  }
+
+  /// A screen brings its engine along, also one that iOS makes for the response
+  /// without showing it: starting a second one beside it would register the phone
+  /// twice (#861). Without a screen Dart runs as for a VoIP push.
+  static func wakeDart() {
+    if UIApplication.shared.connectedScenes.contains(where: { $0 is UIWindowScene }) { return }
+    TelecomRuntime.shared.ensureDartRunning()
+  }
+
+  static func holdApp(_ expired: @escaping () -> Void) -> () -> Void {
+    var task = UIBackgroundTaskIdentifier.invalid
+    task = UIApplication.shared.beginBackgroundTask(withName: "chat reply", expirationHandler: expired)
+    return { UIApplication.shared.endBackgroundTask(task) }
+  }
+
   /// Dart listens on [channel]: it gets the tap that started the app, and asks
   /// for the kept replies itself.
   func listens(_ channel: FlutterMethodChannel) {
-    self.channel = channel
+    listener = channel
     if let tap = toOpen {
       toOpen = nil
       channel.invokeMethod("onNotificationOpen", arguments: tap)
     }
+  }
+
+  /// The engine of [channel] is gone.
+  func left(_ channel: FlutterMethodChannel) {
+    if listener === channel { listener = nil }
   }
 
   func done(_ id: String) {
@@ -1152,32 +1222,46 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
     replies.ids(ofSystem: systemId).forEach(done)
   }
 
-  private func open(systemId: String, conversationId: String) {
+  func open(systemId: String, conversationId: String) {
     let tap = ["systemId": systemId, "conversationId": conversationId]
-    if let channel {
-      channel.invokeMethod("onNotificationOpen", arguments: tap)
+    if let listener {
+      listener.invokeMethod("onNotificationOpen", arguments: tap)
     } else {
       toOpen = tap
     }
   }
 
-  private func reply(systemId: String, conversationId: String, text: String, completion: @escaping () -> Void) {
-    let id = replies.keep(systemId: systemId, conversationId: conversationId, text: text)
-    var task = UIBackgroundTaskIdentifier.invalid
-    running[id] = {
+  /// Keeps a reply and has Dart send it. [completion] tells iOS that the app is
+  /// done: once the reply went out or was queued, or when the time is up. Then it
+  /// stays kept and goes out at the next start. One that could not be written is
+  /// gone with the app, and the person hears of it ([failed]).
+  func reply(
+    systemId: String, conversationId: String, text: String, failed: String, completion: @escaping () -> Void
+  ) {
+    let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.isEmpty {
       completion()
-      UIApplication.shared.endBackgroundTask(task)
-    }
-    // Out of time it stays kept, and goes out at the next start of the app
-    let release = { [weak self] in self?.running.removeValue(forKey: id)?() }
-    task = UIApplication.shared.beginBackgroundTask(withName: "chat reply") { release() }
-    DispatchQueue.main.asyncAfter(deadline: .now() + Self.limit) { release() }
-    if let channel {
-      channel.invokeMethod("onActionKept", arguments: nil)
       return
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + Self.screenComes) {
-      TelecomRuntime.shared.ensureDartRunning()
+    let id = replies.keep(systemId: systemId, conversationId: conversationId, text: text)
+    var release: () -> Void = {}
+    let timeUp = { [weak self] in
+      guard let self, let end = self.running.removeValue(forKey: id) else { return }
+      if self.replies.isUnwritten(id) {
+        self.say(systemId, conversationId, failed)
+      }
+      end()
+    }
+    running[id] = {
+      completion()
+      release()
+    }
+    release = hold(timeUp)
+    later(Self.limit, timeUp)
+    if let listener {
+      listener.invokeMethod("onActionKept", arguments: nil)
+    } else {
+      wake()
     }
   }
 
@@ -1196,15 +1280,16 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
   ) {
     let info = response.notification.request.content.userInfo
     let action = response.actionIdentifier
-    let text = (response as? UNTextInputNotificationResponse)?.userText
-      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""
     DispatchQueue.main.async {
       guard let systemId = info["systemId"] as? String, let conversationId = info["conversationId"] as? String else {
         completionHandler()
         return
       }
-      if action == ChatNotificationsPlugin.replyActionId, !text.isEmpty {
-        self.reply(systemId: systemId, conversationId: conversationId, text: text, completion: completionHandler)
+      if action == ChatNotificationsPlugin.replyActionId {
+        self.reply(
+          systemId: systemId, conversationId: conversationId, text: text,
+          failed: info["sendFailed"] as? String ?? "", completion: completionHandler)
         return
       }
       if action == UNNotificationDefaultActionIdentifier {
@@ -1234,7 +1319,25 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin {
       name: "org.neopbx.app/chat_notifications",
       binaryMessenger: registrar.messenger()
     )
-    registrar.addMethodCallDelegate(ChatNotificationsPlugin(channel: channel), channel: channel)
+    let plugin = ChatNotificationsPlugin(channel: channel)
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+    // Published, so that Flutter says when the engine goes
+    registrar.publish(plugin)
+  }
+
+  func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    NotificationResponses.shared.left(channel)
+  }
+
+  /// A sentence in the place of a conversation's notification, without its text.
+  static func showSentence(systemId: String, conversationId: String, sentence: String) {
+    let content = UNMutableNotificationContent()
+    content.title = "NeoPBX"
+    content.body = sentence.isEmpty ? "Not sent" : sentence
+    content.sound = .default
+    content.userInfo = ["systemId": systemId, "conversationId": conversationId]
+    let id = "neopbx-chat-\(systemId)-\(conversationId)"
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -1292,6 +1395,7 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin {
         "systemId": systemId,
         "conversationId": conversationId,
         "messageId": (args["messageId"] as? String) ?? "",
+        "sendFailed": (args["sendFailed"] as? String) ?? "",
       ]
       let id = "neopbx-chat-\(systemId)-\(conversationId)"
       let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
