@@ -49,6 +49,9 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   }
 
   @override
+  bool get microphoneIsSelected => _macOS;
+
+  @override
   Future<String?> followedMicrophone() async {
     final d = _of(await _all(), 'audioinput').where(_isDefault).firstOrNull;
     return d?.label.replaceFirst('default: ', '');
@@ -82,15 +85,10 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   /// The microphone taken last.
   String _microphone = SystemDevices.followed;
 
-  Future<void> _last = Future<void>.value();
-
   /// A headset that goes changes both: macOS takes no other speaker while the
-  /// microphone changes.
-  Future<void> _oneByOne(Future<void> Function() change) {
-    final mine = _last.then((_) => change());
-    _last = mine.then((_) {}, onError: (Object _) {});
-    return mine;
-  }
+  /// microphone changes, and no call may begin to send meanwhile.
+  Future<void> _oneByOne(Future<void> Function() change) =>
+      _macOS ? FlutterWebRtcPeerConnection.changeDevice(change) : change();
 
   Future<void> _use(String id, String kind, Future<void> Function(String id) select) async {
     if (id != SystemDevices.followed) return select(id);

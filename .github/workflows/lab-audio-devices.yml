@@ -27,9 +27,9 @@ jobs:
           swiftc -O -o "$RUNNER_TEMP/aggregate" tool/macos_sound_aggregate.swift
       - run: flutter pub get --enforce-lockfile && dart run tool/gen_api.dart
       - run: |
-          for way in 0 1 2 3; do
+          for way in 0 1 2 3 4; do
             echo "WAY $way"
-            flutter test integration_test/zz_devices_lab_test.dart -d macos --dart-define=WAY=$way > out$way.txt 2>&1 & pid=$!
+            flutter test integration_test/zz_devices_lab_test.dart -d macos --dart-define=WAY=$way --dart-define=ROUNDS=$([ $way = 4 ] && echo 8 || echo 20) > out$way.txt 2>&1 & pid=$!
             for _ in $(seq 100); do kill -0 $pid 2>/dev/null || break; sleep 5; done
             grep -E "LAB|Exception|passed|failed" out$way.txt | cut -c1-240 || true
             if kill -0 $pid 2>/dev/null; then

@@ -75,7 +75,11 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
       final waiting = _waiting.toList();
       _waiting.clear();
       for (final pc in waiting) {
-        unawaited(pc._attachUnmuted(this));
+        unawaited(
+          FlutterWebRtcPeerConnection._betweenChanges(
+            () => pc._attachUnmuted(this),
+          ),
+        );
       }
     }
   }
@@ -210,11 +214,79 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       if (sender?.track != null) {
         await sender!.replaceTrack(null);
       }
-      await _keepSilent();
+      await _betweenChanges(_keepSilent);
       return;
     }
-    if (!await _send(native)) {
-      _tryAgain(native!);
+    if (native == null) {
+      await _send(null);
+      return;
+    }
+    await _betweenChanges(() async {
+      // Muted, or on hold, while it waited
+      if (_closed || !identical(_local, native)) {
+        return;
+      }
+      if (!native.enabled) {
+        await _keepSilent();
+      } else if (!await _send(native)) {
+        _tryAgain(native);
+      }
+    });
+  }
+
+  /// Set while a change of device waits or runs, until it is over.
+  static Future<void>? _changing;
+
+  /// What begins to send or is about to.
+  static final Set<Future<void>> _beginning = <Future<void>>{};
+  static int _waitingToBegin = 0;
+  static bool labOff = false;
+
+  /// How long a call waits for a change of device at the longest.
+  static const Duration _changePatience = Duration(seconds: 5);
+
+  /// Runs [change], one at a time, while no call begins to send: macOS leaves
+  /// the microphone without sound when WebRTC starts to record in the middle.
+  static Future<void> changeDevice(Future<void> Function() change) async {
+    // A call that waited has its turn before the next change
+    while (_changing != null || _waitingToBegin > 0) {
+      await (_changing ?? Future<void>.delayed(Duration.zero));
+    }
+    final over = Completer<void>();
+    _changing = over.future;
+    try {
+      await Future.wait(_beginning.toList())
+          .timeout(_changePatience, onTimeout: () => const <void>[]);
+      await change();
+    } finally {
+      _changing = null;
+      over.complete();
+    }
+  }
+
+  /// Runs what can make WebRTC record, after a change of device under way.
+  static Future<T> _betweenChanges<T>(Future<T> Function() begin) async {
+    if (_changing != null && !labOff) {
+      final waited = Stopwatch()..start();
+      _waitingToBegin++;
+      try {
+        while (_changing != null && waited.elapsed < _changePatience) {
+          await _changing!.timeout(
+            _changePatience - waited.elapsed,
+            onTimeout: () {},
+          );
+        }
+      } finally {
+        _waitingToBegin--;
+      }
+    }
+    final begun = begin();
+    final settled = begun.then<void>((_) {}, onError: (Object _) {});
+    _beginning.add(settled);
+    try {
+      return await begun;
+    } finally {
+      _beginning.remove(settled);
     }
   }
 
@@ -417,7 +489,10 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   void _tryAgain(FlutterWebRtcLocalAudioTrack track) {
     _again?.cancel();
     if (!_closed) {
-      _again = Timer(tryAgainAfter, () => unawaited(_attachUnmuted(track)));
+      _again = Timer(
+        tryAgainAfter,
+        () => unawaited(_betweenChanges(() => _attachUnmuted(track))),
+      );
     }
   }
 
@@ -464,10 +539,13 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   @override
   Future<void> setRemoteAnswer(String sdp, {bool provisional = false}) async {
     _lastRemoteSdp = sdp;
-    await _pc.setRemoteDescription(
-      rtc.RTCSessionDescription(sdp, provisional ? 'pranswer' : 'answer'),
-    );
-    await _keepSilent();
+    // From here on the call sends
+    await _betweenChanges(() async {
+      await _pc.setRemoteDescription(
+        rtc.RTCSessionDescription(sdp, provisional ? 'pranswer' : 'answer'),
+      );
+      await _keepSilent();
+    });
     await _reconcileRemoteTracksAfterRemoteSdp(sdp);
   }
 
@@ -765,8 +843,13 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
     hardTimer = Timer(_iceGatheringTimeout, finish);
     unawaited(until?.then((_) => finish()));
 
-    await _pc.setLocalDescription(description);
-    await _keepSilent();
+    Future<void> set() async {
+      await _pc.setLocalDescription(description);
+      await _keepSilent();
+    }
+
+    // From an answer on the call sends
+    await (description.type == 'answer' ? _betweenChanges(set) : set());
     if (begun &&
         _pc.iceGatheringState ==
             rtc.RTCIceGatheringState.RTCIceGatheringStateComplete) {
@@ -843,15 +926,7 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
               !config.noiseSuppression &&
               !config.autoGainControl),
     );
-    final device = await devices?.wantedMicrophone();
-    if (device != null && rtc.WebRTC.platformIsMacOS) {
-      // There it does not take the id below
-      try {
-        await devices!.use(device).timeout(const Duration(milliseconds: 700));
-      } catch (_) {
-        // Gone meanwhile: the calls hear of it as of an unplugged one
-      }
-    }
+    final device = await devices?.readyMicrophone();
     try {
       final stream = await rtc.navigator.mediaDevices.getUserMedia(<
         String,

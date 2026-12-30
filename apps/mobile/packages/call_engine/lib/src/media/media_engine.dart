@@ -76,6 +76,13 @@ abstract interface class MicrophoneWatch {
   /// Throws when it cannot be taken.
   Future<void> use(String deviceId);
 
+  /// A call rings: looks the microphone and the speaker up, so that they are
+  /// known when it is answered.
+  Future<void> prepare();
+
+  /// No call rings any more, and none was answered.
+  void unprepare();
+
   /// [deviceId] delivers nothing: [wantedMicrophone] names another one.
   void failed(String deviceId);
 

@@ -90,8 +90,15 @@ abstract interface class SystemDevices {
   /// The system's default: a device's id, [followed], or null when unknown.
   Future<({String? microphone, String? speaker})> defaults();
 
+  /// The name of the microphone behind [followed], null when unknown.
+  Future<String?> followedMicrophone();
+
   /// Fires when a device comes or goes, or the default changes.
   Stream<void> get changes;
+
+  /// Whether a microphone is selected for all calls before one opens it,
+  /// because opening it by its id has no effect (macOS).
+  bool get microphoneIsSelected;
 
   /// Moves the sound of every call; throws when the device is not there.
   Future<void> useMicrophone(String id);
@@ -117,10 +124,41 @@ class CallDevices implements MicrophoneWatch {
   /// until they were away, are chosen, or the next call.
   final Set<String> _failed = {};
 
-  String? _speakerInUse;
+  /// Untouched, WebRTC plays on the system's default.
+  String? _speakerInUse = SystemDevices.followed;
 
   /// The microphone the calls use now, once there was one.
-  String? microphoneInUse;
+  String? get microphoneInUse => _inUse;
+  set microphoneInUse(String? id) {
+    if (_inUse == id && _opening == null) return;
+    _inUse = id;
+    _inUseChosen = id != null && id == _chosenId;
+    _opening = null;
+    _tell();
+  }
+
+  String? _inUse;
+
+  /// The one the calls are being moved to, until they have it.
+  String? get microphoneOpening => _opening;
+  String? _opening;
+
+  /// The id of the chosen microphone when it was looked for last.
+  String? _chosenId;
+  bool _inUseChosen = false;
+
+  /// For a list whose first entry, null here, is the system's default: what
+  /// the calls have, and whether and to what they are being moved.
+  ({String? inUse, bool moving, String? to}) get microphoneShown => (
+        inUse: _inUseChosen ? _inUse : null,
+        moving: _opening != null,
+        to: _opening == _chosenId ? _chosenId : null,
+      );
+
+  /// Fires when [microphoneInUse] or [microphoneOpening] changes.
+  Stream<void> get inUseChanges => _inUseChanges.stream;
+  final StreamController<void> _inUseChanges = StreamController<void>.broadcast();
+  void _tell() => _inUseChanges.add(null);
 
   StreamSubscription<void>? _sub;
   late final StreamController<void> _changes = StreamController<void>.broadcast(
@@ -175,9 +213,17 @@ class CallDevices implements MicrophoneWatch {
     try {
       final (devices, defaults) = await (list(), _system.defaults()).wait.timeout(_patience);
       final found = findDevice(devices.microphones, _microphone);
+      _chosenId = found?.id;
       final ids = {?found?.id, ?defaults.microphone, for (final d in devices.microphones) d.id};
       if (devices.microphones.isEmpty) return null;
       _failed.removeWhere((id) => !ids.contains(id));
+      if (ids.contains(SystemDevices.followed) && !_failed.contains(SystemDevices.followed)) {
+        // The default can be the very microphone that failed
+        final name = await _system.followedMicrophone().timeout(_patience);
+        if (devices.microphones.any((d) => d.name == name && _failed.contains(d.id))) {
+          _failed.add(SystemDevices.followed);
+        }
+      }
       if (_failed.containsAll(ids)) _failed.clear();
       return ids.firstWhere((id) => !_failed.contains(id));
     } on Object {
@@ -186,11 +232,58 @@ class CallDevices implements MicrophoneWatch {
     }
   }
 
+  Future<String?>? _ready;
+  StreamSubscription<void>? _whileReady;
+
+  @override
+  Future<void> prepare() async {
+    final first = _whileReady == null;
+    _whileReady ??= changes.listen((_) => unawaited(prepare()));
+    await (_ready = _lookUp());
+    // After a change the speaker follows by itself
+    if (first) await followSpeaker();
+  }
+
+  @override
+  void unprepare() {
+    _ready = null;
+    unawaited(_whileReady?.cancel());
+    _whileReady = null;
+  }
+
+  /// The microphone to open now: what [prepare] found, or looked up now.
+  Future<String?> readyMicrophone() async {
+    final ready = _ready;
+    unprepare();
+    return (ready ?? _lookUp()).timeout(_patience, onTimeout: () => microphoneInUse);
+  }
+
+  Future<String?> _lookUp() async {
+    final id = await wantedMicrophone();
+    if (id != null && _system.microphoneIsSelected) {
+      try {
+        await use(id).timeout(_patience);
+      } on Object {
+        // Gone meanwhile: the calls hear of it as of an unplugged one
+      }
+    }
+    return id;
+  }
+
   @override
   Future<void> use(String deviceId) async {
-    if (microphoneInUse == deviceId) return;
-    await _system.useMicrophone(deviceId);
-    microphoneInUse = deviceId;
+    if (_inUse == deviceId) return;
+    _opening = deviceId;
+    _tell();
+    try {
+      await _system.useMicrophone(deviceId);
+      microphoneInUse = deviceId;
+    } finally {
+      if (_opening == deviceId) {
+        _opening = null;
+        _tell();
+      }
+    }
   }
 
   @override

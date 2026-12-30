@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:call_engine/call_engine.dart';
@@ -23,26 +24,15 @@ void main() {
       say('system defaults ${await defaults()}');
       final devices = CallDevices(FlutterWebRtcSystemDevices(defaults: defaults));
       final media = FlutterWebRtcMediaEngine(devices: devices);
-      devices.changes.listen((_) async {
-        final id = await devices.wantedMicrophone();
-        final w = Stopwatch()..start();
-        if (id != null) await devices.use(id);
-        say('  wants $id, using it took ${w.elapsedMilliseconds}');
-      });
       final l = await devices.list();
       say('${l.microphones} | ${l.speakers}');
-      final a = await media.createPeerConnection(iceServers: const []);
-      final b = await media.createPeerConnection(iceServers: const []);
-      await a.addAudioTransceiver();
-      final mic = await media.openMicrophone(
-        const AudioCaptureConfig(echoCancellation: false, noiseSuppression: false, autoGainControl: false),
-      );
-      say('opened ${mic.deviceId}');
-      await a.attachLocalTrack(mic);
-      await b.setRemoteOffer(await a.createOffer());
-      await a.setRemoteAnswer(await b.createAnswer());
-      await b.setRemoteAudioEnabled(enabled: true);
-      await wait(3000);
+      const only = int.fromEnvironment('WAY');
+      const rounds = int.fromEnvironment('ROUNDS', defaultValue: 20);
+      if (only == 4) FlutterWebRtcPeerConnection.labOff = true;
+      const capture = AudioCaptureConfig(echoCancellation: false, noiseSuppression: false, autoGainControl: false);
+
+      late CallPeerConnection a;
+      late CallPeerConnection b;
       Future<(double, double)> heard() async {
         var out = 0.0, got = 0.0;
         for (final s in await a.getStats()) {
@@ -54,80 +44,113 @@ void main() {
         return (out, got);
       }
 
-      Future<void> lost(String name, Future<void> Function() act, [int ms = 3000]) async {
-        final w = Stopwatch()..start();
-        final (m0, s0) = await heard();
-        await act();
-        await wait(ms);
-        final t = w.elapsedMilliseconds;
-        final (m1, s1) = await heard();
-        say(
-          'LOST $name: microphone ${(t - (m1 - m0) * 1000).round()}, speaker ${(t - (s1 - s0) * 1000).round()} of $t ms, on ${mic.deviceId}',
-        );
-      }
-
-      await lost('nothing', () async {});
-      final other = l.speakers.first;
-      const only = int.fromEnvironment('WAY');
-      var i = 0;
-      Future<void> speaker() async {
-        devices.choose(microphone: null, speaker: (i++).isEven ? other : null);
-        await devices.followSpeaker();
-      }
-
-      Future<void> agree(SdpDirection d) async {
-        await b.setRemoteOffer(await a.createReInviteOffer(direction: d));
-        await a.setRemoteAnswer(await b.createAnswer());
-      }
-
-      Future<void> several(String what, int times) async {
-        for (var n = 0; n < times; n++) {
-          await lost('$what, speaker $n', speaker, 1500);
-          await lost('  after', () async {}, 1000);
+      /// How many ms until both directions run, or -1.
+      Future<int> sound(Stopwatch since) async {
+        var last = await heard();
+        var good = 0;
+        while (since.elapsedMilliseconds < 9000) {
+          await wait(100);
+          final now = await heard();
+          good = now.$1 > last.$1 && now.$2 > last.$2 ? good + 1 : 0;
+          last = now;
+          if (good == 5) return since.elapsedMilliseconds - 500;
         }
+        return -1;
       }
 
-      if (only == 0) {
-        await several('talking', 3);
-        mic.enabled = false;
-        await several('muted', 3);
-        mic.enabled = true;
-      } else if (only == 1) {
-        await a.attachLocalTrack(null);
-        await several('no microphone', 4);
-        await a.attachLocalTrack(mic);
-      } else if (only == 2) {
-        for (final d in [SdpDirection.sendonly, SdpDirection.inactive]) {
-          await a.attachLocalTrack(null);
-          await agree(d);
-          await several('held $d', 3);
-          await agree(SdpDirection.sendrecv);
-          await a.attachLocalTrack(mic);
-          await wait(2500);
-          await lost('resumed from $d', () async {}, 2000);
+      Future<String> ring() async {
+        a = await media.createPeerConnection(iceServers: const []);
+        b = await media.createPeerConnection(iceServers: const []);
+        await a.addAudioTransceiver();
+        await b.setRemoteOffer(await a.createOffer());
+        return b.createAnswer();
+      }
+
+      var n = 0;
+      // Another speaker, and in every third round another microphone with it
+      Future<void> change() async {
+        final other = n.isEven;
+        devices.choose(
+          microphone: n % 3 == 2 ? l.microphones.first : null,
+          speaker: other ? l.speakers.first : null,
+        );
+        final id = await devices.wantedMicrophone();
+        await Future.wait([devices.followSpeaker(), if (id != null) devices.use(id)]);
+      }
+
+      var dead = 0;
+      Future<void> round(String what, Future<void> Function() begin) async {
+        final delay = (n * 137) % 2000;
+        final w = Stopwatch()..start();
+        var over = -1;
+        final changing = change().then((_) => over = w.elapsedMilliseconds);
+        await wait(delay);
+        final since = Stopwatch()..start();
+        await begin();
+        final took = since.elapsedMilliseconds;
+        final ms = await sound(since);
+        await changing;
+        // Still there after the change
+        final (m0, s0) = await heard();
+        await wait(1000);
+        final (m1, s1) = await heard();
+        final alive = m1 - m0 > 0.7 && s1 - s0 > 0.7;
+        if (!alive) dead++;
+        say('ROUND $what $n: begun at $delay, change over at $over, begin took $took, sound after $ms, ${alive ? 'alive' : 'DEAD'}');
+        n++;
+      }
+
+      if (only == 2 || only == 3) {
+        for (var i = 0; i < rounds; i++) {
+          final answer = await ring();
+          if (only == 2) {
+            await round('answered', () async {
+              await a.setRemoteAnswer(answer);
+              await b.setRemoteAudioEnabled(enabled: true);
+              await a.attachLocalTrack(await media.openMicrophone(capture));
+            });
+          } else {
+            // Looked up while it rings, answered after
+            devices.choose(microphone: null, speaker: i.isEven ? l.speakers.first : null);
+            unawaited(devices.prepare());
+            await wait((i * 211) % 1500);
+            final w = Stopwatch()..start();
+            await a.setRemoteAnswer(answer);
+            await b.setRemoteAudioEnabled(enabled: true);
+            await a.attachLocalTrack(await media.openMicrophone(capture));
+            final ms = await sound(w);
+            final (m0, s0) = await heard();
+            await wait(1000);
+            final (m1, s1) = await heard();
+            final alive = m1 - m0 > 0.7 && s1 - s0 > 0.7;
+            if (!alive) dead++;
+            say('ROUND ringing $i: answered at ${(i * 211) % 1500}, sound after $ms, ${alive ? 'alive' : 'DEAD'}');
+          }
+          await a.close();
+          await b.close();
         }
       } else {
-        final c = await media.createPeerConnection(iceServers: const []);
-        final d = await media.createPeerConnection(iceServers: const []);
-        await c.addAudioTransceiver();
-        await c.attachLocalTrack(mic);
-        await d.setRemoteOffer(await c.createOffer());
-        await c.setRemoteAnswer(await d.createAnswer());
-        await c.attachLocalTrack(null);
-        await wait(1500);
-        await several('another call on hold', 4);
-        for (final m in [l.microphones.first, null, l.microphones.first, null]) {
-          await lost('another call on hold, microphone', () async {
-            devices.choose(microphone: m, speaker: null);
-          }, 4500);
+        final answer = await ring();
+        await a.setRemoteAnswer(answer);
+        await b.setRemoteAudioEnabled(enabled: true);
+        final mic = await media.openMicrophone(capture);
+        await a.attachLocalTrack(mic);
+        await wait(3000);
+        for (var i = 0; i < rounds; i++) {
+          if (only == 1) {
+            mic.enabled = false;
+            await wait(400);
+            await round('unmuted', () async => mic.enabled = true);
+          } else {
+            await a.attachLocalTrack(null);
+            await wait(400);
+            await round('resumed', () => a.attachLocalTrack(mic));
+          }
         }
+        await a.close();
+        await b.close();
       }
-      await wait(2500);
-      await lost('at the end', () async {}, 2000);
-      await a.close();
-      await b.close();
-      await mic.dispose();
-      say('END');
+      say('END $dead dead of $rounds');
     });
   }, timeout: const Timeout(Duration(minutes: 8)));
 }
