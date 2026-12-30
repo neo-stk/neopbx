@@ -111,7 +111,8 @@ test.describe('Announcements', () => {
 		problems.allow.push(/http 409: DELETE .*\/api\/announcements\/\d+$|status of 409/);
 		await rowMenu(page, 'Actions for Stocktaking', 'Delete…');
 		await confirm(page, 'Delete announcement', 'Delete');
-		await expect(page.getByText(/Something still plays this announcement/)).toBeVisible();
+		// The toast, and its words for screen readers beside it
+		await expect(page.getByText(/Something still plays this announcement/).first()).toBeVisible();
 		await expect(list(page).getByRole('row', { name: /^Stocktaking/ })).toBeVisible();
 	});
 
