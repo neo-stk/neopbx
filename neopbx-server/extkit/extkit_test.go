@@ -455,7 +455,7 @@ func TestOfficialKeysAndDualUIFrameTokens(t *testing.T) {
 	if !IsBuiltinPackageID("org.neopbx.theme.slate-cyan") || IsBuiltinPackageID("org.example.theme.custom") {
 		t.Fatalf("IsBuiltinPackageID mismatch")
 	}
-	if !IsOfficialPackageID("org.neopbx.plugin.foo") || IsOfficialPackageID("org.example.plugin.foo") {
+	if !IsOfficialPackageID("org.neopbx") || !IsOfficialPackageID("org.neopbx.plugin.foo") || IsOfficialPackageID("org.neopbxx.theme") || IsOfficialPackageID("org.example.plugin.foo") {
 		t.Fatalf("IsOfficialPackageID mismatch")
 	}
 

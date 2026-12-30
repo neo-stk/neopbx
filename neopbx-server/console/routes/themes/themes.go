@@ -1122,7 +1122,8 @@ func (h *handlers) listDirectories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	var in struct {
@@ -1187,7 +1188,8 @@ func (h *handlers) addDirectory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteDirectory(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	id, ok := routeutil.ID(w, r, "id", "api_errors.directory_not_found", "directory_not_found")

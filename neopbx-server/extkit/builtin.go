@@ -36,9 +36,11 @@ func IsBuiltinPackageID(id string) bool {
 	return slices.Contains(BuiltinThemeIDs, strings.ToLower(strings.TrimSpace(id)))
 }
 
-// IsOfficialPackageID reports whether id uses the reserved org.neopbx. prefix.
+// IsOfficialPackageID reports whether id is org.neopbx or uses the reserved
+// org.neopbx. prefix.
 func IsOfficialPackageID(id string) bool {
-	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(id)), OfficialPackagePrefix)
+	norm := strings.ToLower(strings.TrimSpace(id))
+	return norm == "org.neopbx" || strings.HasPrefix(norm, OfficialPackagePrefix)
 }
 
 // IsOfficialKeyID reports whether keyID belongs to NeoPBX's built-in official keys.

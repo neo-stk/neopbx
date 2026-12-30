@@ -186,14 +186,14 @@ func init() {
 			CaptureSecret: map[string]string{"owner_themes_token": "data.token"},
 		},
 		contract.Case{
-			Name: "directory-add", Method: "POST", Path: "/api/packages/directories",
+			Name: "directory-add", Method: "POST", Path: "/api/packages/directories", StepUp: true,
 			Body: map[string]any{
 				"name":       "Contract feed",
 				"url":        "https://example.invalid/index.json",
 				"key_id":     "contract-key-1",
 				"public_key": pubB64,
 			},
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
+			Roles:   owner,
 			Capture: map[string]string{"dir_id": "data.id"},
 		},
 		contract.Case{
@@ -201,8 +201,8 @@ func init() {
 			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
 		contract.Case{
-			Name: "directory-delete", Method: "DELETE", Path: "/api/packages/directories/{dir_id}",
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
+			Name: "directory-delete", Method: "DELETE", Path: "/api/packages/directories/{dir_id}", StepUp: true,
+			Roles: owner,
 		},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_themes_token_id}", Roles: owner},
 		contract.Case{

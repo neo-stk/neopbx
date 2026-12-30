@@ -1109,5 +1109,33 @@ func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
 		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.spoofed"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
 			t.Fatalf("directory third-party org.neopbx.*: %d %s", a.status, a.raw)
 		}
+
+		// 3. Exact package ID "org.neopbx" is also reserved for official packages.
+		exactReservedRaw, _ := repackThemeWith(t, builtinRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(builtinB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.neopbx")),
+		})
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "exact-reserved.neopkg", exactReservedRaw, map[string]string{"allow_unsigned": "true"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
+			t.Fatalf("upload exact org.neopbx: %d %s", a.status, a.raw)
+		}
+
+		// 4. Adding and deleting directories require a signed-in owner session, never an owner API token.
+		tokBody := owner.do("POST", "/api/tokens", map[string]any{
+			"name":        "owner-dir-token",
+			"permissions": []string{"theme.manage"},
+		}).want(t, 201, "create owner token").data()
+		ownerTok := s.client("192.0.2.89")
+		ownerTok.bearer = tokBody["token"].(string)
+		if a := ownerTok.do("POST", "/api/packages/directories", map[string]any{
+			"name":       "Token Dir",
+			"url":        "https://extensions.example.com/token-index.json",
+			"key_id":     "third-party-1",
+			"public_key": pubB64,
+		}); a.status != 403 {
+			t.Fatalf("owner token should not add directory, got %d %s", a.status, a.raw)
+		}
+		if a := ownerTok.do("DELETE", "/api/packages/directories/"+dirID, nil); a.status != 403 {
+			t.Fatalf("owner token should not delete directory, got %d %s", a.status, a.raw)
+		}
+		owner.do("DELETE", "/api/packages/directories/"+dirID, nil).want(t, 200, "owner session deletes directory")
 	})
 }
