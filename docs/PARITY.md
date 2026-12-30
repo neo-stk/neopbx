@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 332 |
-| done | 148 |
+| planned | 331 |
+| done | 149 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -26,7 +26,7 @@ it names exist and pass.
 | 3 | Groups and call centre | 73 | 33 |
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 4 |
-| 6 | Reports and logs | 29 | 22 |
+| 6 | Reports and logs | 29 | 23 |
 | 7 | Security and system | 40 | 11 |
 | 8 | Chat and messaging | 26 | 1 |
 | 9 | Call flows and API | 31 | 1 |
@@ -501,7 +501,7 @@ it names exist and pass.
 | REP-25 | Scheduled reports | done | 6 | `go:TestSchedulesRunAtTheirHourAndCoverThePeriodBefore`<br>`go:TestDueSchedulesRunOnceAndMoveOn`<br>`go:TestAScheduledReportIsMailedInTheRecipientsLanguageWithTheFile`<br>`go:TestScheduledReportsStayInTheirDepartmentAndKeepARunHistory`<br>`e2e:a scheduled report shows its runs, goes out now and is made and deleted`<br>`go:TestHourlySchedulesAreHeldShorter`<br>`e2e:a report goes out every hour, without an hour to pick` | Any report hourly, daily, weekly or monthly as CSV or PDF with a link, in each recipient's language and time zone, with a run history; an hour without calls sends no mail. |
 | REP-26 | Export | done | 6 | `go:TestTheExportHoldsWhatTheListShowsAndIsAudited`<br>`e2e:the export writes the filtered calls into a CSV file and says how many`<br>`go:TestReportExportsAreFilesInTheReadersLanguageAndAudited`<br>`e2e:the export downloads the report as a CSV file with the column names`<br>`go:TestTableRepeatsItsHeadersOnEveryPage` | Every report exports as CSV or PDF (GET /api/reports/{id}/export, neopbx reports export), audited; the call log has its CSV export. |
 | REP-27 | Call cost rates | planned | 6 |  | Not built; the reports count started minutes in the meantime. |
-| REP-28 | Call record output | planned | 6 | `go:TestARecordNeverHoldsTheNumberOfAHelpLine`<br>`go:TestEachEndedCallGoesOutOnceInTheChosenFields`<br>`go:TestFilesStayInTheirFolder`<br>`go:TestADeadTargetLosesNoCall`<br>`go:TestASocketIsEncryptedAndCheckedByDefault`<br>`go:TestTheCallRecordOutputIsTheServerAdministratorsAndAudited`<br>`e2e:is set up, tested and saved after the password is confirmed` | One file, a file per call and a TCP address the server connects to, with chosen fields in CSV or JSON lines, are built (docs/call-records.md); a port that programs connect to is not (#536). |
+| REP-28 | Call record output | done | 6 | `go:TestARecordNeverHoldsTheNumberOfAHelpLine`<br>`go:TestEachEndedCallGoesOutOnceInTheChosenFields`<br>`go:TestFilesStayInTheirFolder`<br>`go:TestADeadTargetLosesNoCall`<br>`go:TestASocketIsEncryptedAndCheckedByDefault`<br>`go:TestTheCallRecordOutputIsTheServerAdministratorsAndAudited`<br>`go:TestWhereRecordsNeverGo`<br>`go:TestTheEventLogSaysOncePerOutage`<br>`go:TestATargetThatHangsHoldsUpNoCall`<br>`e2e:is set up, tested and saved after the password is confirmed` | One file, a file per call and a TCP address the server connects to, with chosen fields in CSV or JSON lines, and an alarm when the target takes none (docs/call-records.md). A port that programs connect to is not built: it waits for the owner's word (#536). |
 | REP-29 | Event log | done | 6 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestTheWatcherWritesLinkAndTrunkChangesOnce`<br>`go:TestTheWatcherWritesTheStartAndTheStop`<br>`go:TestTheEventLogIsForSystemRolesAndItsPurgeNeedsAStepUp`<br>`e2e:the event log filters by level and source and searches the values` | The event log with levels, codes, filters, CSV download, purge, retention and mail alerts on events are built (docs/reports.md, docs/system.md). |
 | REP-30 | Activity log | done | 6 | `go:TestTheTraceOfAnOutsideCallNamesTheRulesAndTheLines`<br>`go:TestTheTraceOfAnIncomingCallNamesTheRuleThatTookIt`<br>`go:TestATraceHoldsNoFreeText`<br>`go:TestACallsTraceNamesOnlyWhatTheReaderMaySee`<br>`e2e:a call says why it went where it went` | Per call, on its page and through the API and the command line. |
 | REP-31 | Recordings management | planned | 6 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:filters recorded calls by direction and searches by number, kept in the address`<br>`e2e:deletes the failed recording from Call detail after asking`<br>`go:TestSeveralRecordingsAreDeletedAndDownloadedByTheirDepartments`<br>`e2e:several recordings go into one ZIP file and are deleted together after asking` | List with filters, ranged play, download and delete of one or several, each audited, are built; archiving a selection and transcribing on demand from the list are missing. |

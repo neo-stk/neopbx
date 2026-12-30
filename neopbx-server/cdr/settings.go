@@ -16,7 +16,9 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"net"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -97,6 +99,9 @@ const settingsKey = "cdr.settings"
 // FieldError is a setting that does not check out.
 type FieldError struct{ Field string }
 
+// ErrAddress is a host no records go to (ErrRefused).
+var ErrAddress = errors.New("cdr: no call records go to this address")
+
 func (e *FieldError) Error() string { return "cdr: setting " + e.Field + " is not valid" }
 
 var (
@@ -148,6 +153,10 @@ func (s *Settings) Check() error {
 		}
 		if s.Port == 0 {
 			return &FieldError{"port"}
+		}
+		// A saved one can still be switched off
+		if a, err := netip.ParseAddr(s.Host); err == nil && s.Enabled && reach.Check(a) != nil {
+			return ErrAddress
 		}
 		if !s.TLS && !s.AllowPlain && !localHost(s.Host) {
 			return &FieldError{"allow_plain"}

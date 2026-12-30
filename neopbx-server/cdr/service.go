@@ -60,6 +60,12 @@ type Service struct {
 	lastWritten  time.Time
 	lastError    string
 	failingSince time.Time
+
+	// Of Run's goroutine: what the event log was told (alarm.go), nil until it
+	// is read.
+	told *alarm
+	// dropping says that this step gave calls up.
+	dropping bool
 }
 
 // New makes the service. dir is the server's own folder for the files.
@@ -87,7 +93,13 @@ type Status struct {
 // Failing reports whether an administrator should look: records were
 // dropped, or the target has failed for a while.
 func (st Status) Failing(now time.Time) bool {
-	return st.Dropped > 0 || (st.FailingSince != nil && now.Sub(st.FailingSince.Time) >= failingFor)
+	return st.Dropped > 0 || (st.FailingSince != nil && failsForGood(st.LastError, now.Sub(st.FailingSince.Time)))
+}
+
+// failsForGood reports whether a target that has failed for a time counts as
+// failing. An address that is refused does not get better by itself.
+func failsForGood(code string, since time.Duration) bool {
+	return code == ErrRefused || since >= failingFor
 }
 
 // Status reads how the output does.
@@ -131,8 +143,10 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	defer s.closeSink()
 	for {
-		if err := s.step(ctx); err != nil && ctx.Err() == nil {
-			logging.Logf("cdr", "WARN: call record output: %v", err)
+		for _, f := range []func(context.Context) error{s.step, s.alarm} {
+			if err := f(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("cdr", "WARN: call record output: %v", err)
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -265,6 +279,7 @@ func (s *Service) trim(ctx context.Context) error {
 	}
 	_, err := s.db.Exec(ctx, `UPDATE cdr_queue SET state = 'dropped' WHERE id IN (SELECT id FROM cdr_queue WHERE state = 'waiting' ORDER BY id LIMIT ?)`,
 		n-s.maxWaiting)
+	s.dropping = s.dropping || err == nil
 	return err
 }
 

@@ -74,6 +74,25 @@ var blocked = []netip.Prefix{
 	netip.MustParsePrefix("ff00::/8"),
 }
 
+// never are those of blocked that no server to send something to has: no
+// address, link-local, multicast and the range nobody uses.
+var never = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("224.0.0.0/4"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/128"),
+	netip.MustParsePrefix("fe80::/10"),
+	netip.MustParsePrefix("ff00::/8"),
+}
+
+// OwnNetworks are this host and the private and shared networks: what a Policy
+// allows for a target that is an administrator's own server and may be in the
+// office. Cloud metadata, link-local and multicast addresses stay refused.
+func OwnNetworks() []netip.Prefix {
+	return append(slices.DeleteFunc(slices.Clone(blocked), func(p netip.Prefix) bool { return slices.Contains(never, p) }), nat64LocalUse)
+}
+
 // The IPv6 ranges that carry an IPv4 address a gateway reaches for them.
 var (
 	nat64         = netip.MustParsePrefix("64:ff9b::/96")

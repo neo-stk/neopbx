@@ -157,6 +157,7 @@ export const TOPIC_KEY: Readonly<Record<AlertTopicKey, { label: string; hint?: s
 		label: 'system.alerts.topic_recording_storage',
 		hint: 'system.alerts.topic_recording_storage_hint'
 	},
+	call_records: { label: 'home.att_call_records_title', hint: 'system.alerts.topic_call_records_hint' },
 	clock: { label: 'system.alerts.topic_clock' },
 	certificate: { label: 'system.alerts.topic_certificate' },
 	backup_failed: {

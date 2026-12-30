@@ -69,7 +69,11 @@ The server connects to the address and sends each record as a line over one conn
 open. It is encrypted with TLS (1.2 or newer), and the other side's certificate is checked against the
 authorities the server trusts, or against the one given in the settings. Without TLS, records go only
 to the server itself (a loopback address, checked again once the connection is up), unless **Send
-unencrypted to another machine** is on. `POST /api/settings/call-records/test` opens the connection and
+unencrypted to another machine** is on.
+
+The address may be public, in the office network or this server itself. No records go to a cloud's metadata service, to a link-local or
+to a multicast address (package `ssrfguard`): with 400 `call_records_address_refused` when it is saved, and with each connection, so
+also when a name leads there. A saved address of that kind stops the output, and Admin home says why. `POST /api/settings/call-records/test` opens the connection and
 closes it without sending a record.
 
 The server does not listen for programs that want to connect to it: such a port would hand every call
@@ -83,7 +87,11 @@ wait in the table, also over a restart, and the server tries again after 2 secon
 up to once a minute.
 
 At most 100,000 calls wait. Beyond that the oldest are dropped and counted. **Admin home** shows an
-item as soon as one was dropped, or when the target has failed for five minutes. **Send again** puts
+item as soon as one was dropped, or when the target has failed for five minutes, and at once for an address that is refused.
+The event log says the same (`call_records.failing`, `call_records.dropped`, and `call_records.ok` when records go out again), and the
+system notifications mail the first two, unless their topic **Call records are not written out** is off
+([system.md](system.md)). Each comes once per outage and at most once an hour, also for a target that goes up and down
+and over a restart of the server (`cdr/alarm.go`). They hold the reason and how many calls wait, never a record. **Send again** puts
 the dropped ones back into the queue; they are in the journal as long as it keeps them. Switching the
 output off forgets what waits.
 
@@ -92,7 +100,7 @@ more, with the same `id`. A connection that breaks can lose the records the othe
 yet: TCP does not say what arrived.
 
 The server's log names the reason a target fails (`connect_failed`, `tls_failed`, `plain_refused`,
-`write_failed`, `folder_failed`) with the address, never a record.
+`address_refused`, `write_failed`, `folder_failed`) with the address, never a record.
 
 ## The API
 
@@ -121,5 +129,6 @@ neopbx call-records test
 ## Tests
 
 `go test ./cdr` covers the help lines in every mode, format and field, the departments, the folder,
-rotation, size and age, a dead target and TLS; `go test ./console -run CallRecordOutput` the permission,
+rotation, size and age, a dead target, TLS, the addresses no records go to, the events of an outage, and that a target
+that hangs holds up no call; `go test ./console -run CallRecordOutput` the permission,
 the checks, the audit log and Admin home.

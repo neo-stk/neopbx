@@ -12,6 +12,7 @@ export const CALL_RECORD_ERROR_KEY: Readonly<Record<string, string>> = {
 	connect_failed: 'call_records.err_connect_failed',
 	tls_failed: 'call_records.err_tls_failed',
 	plain_refused: 'api_errors.call_records_plain_refused',
+	address_refused: 'api_errors.call_records_address_refused',
 	write_failed: 'call_records.err_write_failed'
 };
 

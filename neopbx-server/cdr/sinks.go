@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // The reasons a target does not take records, for the console's texts and
@@ -27,7 +28,10 @@ const (
 	ErrConnect = "connect_failed" // nothing answers at the address
 	ErrTLS     = "tls_failed"     // the certificate or the handshake is refused
 	ErrPlain   = "plain_refused"  // the address is another machine, without TLS
-	ErrWrite   = "write_failed"   // the connection broke or stalled
+	// ErrRefused: a cloud's metadata service, a link-local or a multicast
+	// address, where no records go.
+	ErrRefused = "address_refused"
+	ErrWrite   = "write_failed" // the connection broke or stalled
 )
 
 // targetError is a target that did not take a record. Neither it nor the
@@ -408,10 +412,23 @@ type socket struct {
 	gone atomic.Bool
 }
 
+// reach is where records may go: a billing program often is in the office or on
+// this server.
+var reach = ssrfguard.Policy{Allowed: ssrfguard.OwnNetworks()}
+
+// resolver replaces the system's in tests.
+var resolver *net.Resolver
+
 func dial(ctx context.Context, s Settings) (*socket, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(s.Host, strconv.Itoa(s.Port)))
+	// The dialer checks each address a name leads to, with each connection
+	d := reach.Dialer(dialTimeout)
+	d.Resolver = resolver
+	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(s.Host, strconv.Itoa(s.Port)))
+	if errors.Is(err, ssrfguard.ErrBlocked) {
+		return nil, &targetError{ErrRefused, err}
+	}
 	if err != nil {
 		return nil, &targetError{ErrConnect, err}
 	}

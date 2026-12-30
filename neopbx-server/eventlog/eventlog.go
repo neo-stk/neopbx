@@ -87,6 +87,12 @@ const (
 	// CodeReportRecipientsFail: a scheduled report went out, but not to
 	// everybody.
 	CodeReportRecipientsFail = "reports.recipients_failed"
+	// The call record output (cdr): its target has taken no records for a while
+	// (details: error, waiting), calls are given up as too many wait (waiting),
+	// and records go out again.
+	CodeCallRecordsFailing = "call_records.failing"
+	CodeCallRecordsDropped = "call_records.dropped"
+	CodeCallRecordsOK      = "call_records.ok"
 	// The system parts (console/routes/sysadmin): updates, the disk and
 	// the standby server.
 	CodeUpdateAvailable  = "update.available"
@@ -162,6 +168,9 @@ var Codes = map[string][2]string{
 	CodeUpdateInstalled:        {LevelInfo, SourceUpdates},
 	CodeUpdateRolledBack:       {LevelError, SourceUpdates},
 	CodeUpdateFailed:           {LevelError, SourceUpdates},
+	CodeCallRecordsFailing:     {LevelWarning, SourceReports},
+	CodeCallRecordsDropped:     {LevelError, SourceReports},
+	CodeCallRecordsOK:          {LevelInfo, SourceReports},
 	CodeStorageLow:             {LevelWarning, SourceStorage},
 	CodeStorageFull:            {LevelError, SourceStorage},
 	CodeStorageOK:              {LevelInfo, SourceStorage},

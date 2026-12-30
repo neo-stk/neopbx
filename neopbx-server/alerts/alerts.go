@@ -49,6 +49,7 @@ var Topics = []Topic{
 	{Key: "asterisk", Codes: []string{eventlog.CodeAsteriskLost}, On: true},
 	{Key: "disk", Codes: []string{eventlog.CodeStorageLow, eventlog.CodeStorageFull}, On: true},
 	{Key: "recording_storage", Codes: []string{eventlog.CodeRecordingFull}},
+	{Key: "call_records", Codes: []string{eventlog.CodeCallRecordsFailing, eventlog.CodeCallRecordsDropped}, On: true},
 	{Key: "clock", Codes: []string{eventlog.CodeClockWrong}, On: true},
 	{Key: "certificate", Codes: []string{eventlog.CodeCertificateFailed, eventlog.CodeCertificateWarning, eventlog.CodeCertificateExpiring,
 		eventlog.CodeAuthorityExpiring}, On: true},
