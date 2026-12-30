@@ -13,6 +13,7 @@ class DeviceOptions extends StatelessWidget {
     super.key,
     this.label,
     this.compact = false,
+    this.opening,
   });
 
   /// Above the list where microphones and speakers stand together.
@@ -25,6 +26,10 @@ class DeviceOptions extends StatelessWidget {
 
   /// During a call: lower rows, so that both groups are in sight.
   final bool compact;
+
+  /// The id the calls are being moved to, '' the default; [selected] is in
+  /// use until then.
+  final String? opening;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -46,10 +51,17 @@ class DeviceOptions extends StatelessWidget {
         title: context.l10n.deviceDefault,
         selected: !devices.any((d) => d.id == selected),
         compact: compact,
+        opening: opening == '',
         onPressed: () => onPicked(null),
       ),
       for (final d in devices)
-        OptionRow(title: d.name, selected: d.id == selected, compact: compact, onPressed: () => onPicked(d)),
+        OptionRow(
+          title: d.name,
+          selected: d.id == selected,
+          compact: compact,
+          opening: d.id == opening,
+          onPressed: () => onPicked(d),
+        ),
     ],
   );
 }

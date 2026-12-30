@@ -4847,6 +4847,53 @@ void main() {
       });
     });
 
+    test('when the headset is the default too, the one after a silent headset is another device', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(
+          async,
+          microphone: headset,
+          before: (system) => system
+            ..microphone = SystemDevices.followed
+            ..followed = headset.name,
+        );
+        final track = pc.attachedTrack!;
+        pc.nextStats = <RtcStatEntry>[capture(track, 0)];
+        pc.emitIceState(PeerIceState.connected);
+        async.elapse(const Duration(seconds: 4));
+        expect(system.used, isNot(contains(SystemDevices.followed)));
+        expect(track.deviceId, 'own');
+        ends(async, h);
+      });
+    });
+
+    test('while a pick opens the calls have the one before, and the list can say which is opening', () {
+      fakeAsync((async) {
+        final (:h, :id, :pc, :system, :devices) = call(async);
+        system.gate = Completer<void>();
+        var told = 0;
+        final sub = devices.inUseChanges.listen((_) => told++);
+        devices.choose(microphone: headset, speaker: null);
+        async.flushMicrotasks();
+        expect((devices.microphoneInUse, devices.microphoneOpening), ('own', 'headset'));
+        expect(devices.microphoneShown, (inUse: null, moving: true, to: 'headset'));
+        system.gate!.complete();
+        async.flushMicrotasks();
+        expect((devices.microphoneInUse, devices.microphoneOpening), ('headset', null));
+        expect(devices.microphoneShown.inUse, 'headset');
+        // Back to the default: the headset is in use until then
+        system.gate = Completer<void>();
+        devices.choose(microphone: null, speaker: null);
+        async.flushMicrotasks();
+        expect(devices.microphoneShown, (inUse: 'headset', moving: true, to: null));
+        system.gate!.complete();
+        async.flushMicrotasks();
+        expect(devices.microphoneShown, (inUse: null, moving: false, to: null));
+        expect(told, greaterThanOrEqualTo(2));
+        unawaited(sub.cancel());
+        ends(async, h);
+      });
+    });
+
     test('one that cannot be taken leaves the call on what works', () {
       fakeAsync((async) {
         final (:h, :id, :pc, :system, :devices) = call(async);

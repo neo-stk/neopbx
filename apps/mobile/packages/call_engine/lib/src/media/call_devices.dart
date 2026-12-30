@@ -90,6 +90,9 @@ abstract interface class SystemDevices {
   /// The system's default: a device's id, [followed], or null when unknown.
   Future<({String? microphone, String? speaker})> defaults();
 
+  /// The name of the microphone behind [followed], null when unknown.
+  Future<String?> followedMicrophone();
+
   /// Fires when a device comes or goes, or the default changes.
   Stream<void> get changes;
 
@@ -120,7 +123,37 @@ class CallDevices implements MicrophoneWatch {
   String? _speakerInUse;
 
   /// The microphone the calls use now, once there was one.
-  String? microphoneInUse;
+  String? get microphoneInUse => _inUse;
+  set microphoneInUse(String? id) {
+    if (_inUse == id && _opening == null) return;
+    _inUse = id;
+    _inUseChosen = id != null && id == _chosenId;
+    _opening = null;
+    _tell();
+  }
+
+  String? _inUse;
+
+  /// The one the calls are being moved to, until they have it.
+  String? get microphoneOpening => _opening;
+  String? _opening;
+
+  /// The id of the chosen microphone when it was looked for last.
+  String? _chosenId;
+  bool _inUseChosen = false;
+
+  /// For a list whose first entry, null here, is the system's default: what
+  /// the calls have, and whether and to what they are being moved.
+  ({String? inUse, bool moving, String? to}) get microphoneShown => (
+        inUse: _inUseChosen ? _inUse : null,
+        moving: _opening != null,
+        to: _opening == _chosenId ? _chosenId : null,
+      );
+
+  /// Fires when [microphoneInUse] or [microphoneOpening] changes.
+  Stream<void> get inUseChanges => _inUseChanges.stream;
+  final StreamController<void> _inUseChanges = StreamController<void>.broadcast();
+  void _tell() => _inUseChanges.add(null);
 
   StreamSubscription<void>? _sub;
   late final StreamController<void> _changes = StreamController<void>.broadcast(
@@ -175,9 +208,17 @@ class CallDevices implements MicrophoneWatch {
     try {
       final (devices, defaults) = await (list(), _system.defaults()).wait.timeout(_patience);
       final found = findDevice(devices.microphones, _microphone);
+      _chosenId = found?.id;
       final ids = {?found?.id, ?defaults.microphone, for (final d in devices.microphones) d.id};
       if (devices.microphones.isEmpty) return null;
       _failed.removeWhere((id) => !ids.contains(id));
+      if (ids.contains(SystemDevices.followed) && !_failed.contains(SystemDevices.followed)) {
+        // The default can be the very microphone that failed
+        final name = await _system.followedMicrophone().timeout(_patience);
+        if (devices.microphones.any((d) => d.name == name && _failed.contains(d.id))) {
+          _failed.add(SystemDevices.followed);
+        }
+      }
       if (_failed.containsAll(ids)) _failed.clear();
       return ids.firstWhere((id) => !_failed.contains(id));
     } on Object {
@@ -188,9 +229,18 @@ class CallDevices implements MicrophoneWatch {
 
   @override
   Future<void> use(String deviceId) async {
-    if (microphoneInUse == deviceId) return;
-    await _system.useMicrophone(deviceId);
-    microphoneInUse = deviceId;
+    if (_inUse == deviceId) return;
+    _opening = deviceId;
+    _tell();
+    try {
+      await _system.useMicrophone(deviceId);
+      microphoneInUse = deviceId;
+    } finally {
+      if (_opening == deviceId) {
+        _opening = null;
+        _tell();
+      }
+    }
   }
 
   @override

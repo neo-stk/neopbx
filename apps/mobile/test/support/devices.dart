@@ -27,10 +27,19 @@ class FakeSystemDevices implements ce.SystemDevices {
   Future<({String? microphone, String? speaker})> defaults() async => (microphone: 'mic-own', speaker: 'out-own');
 
   @override
+  Future<String?> followedMicrophone() async => null;
+
+  @override
   Stream<void> get changes => _changes.stream;
 
   @override
-  Future<void> useMicrophone(String id) async => used.add(id);
+  Future<void> useMicrophone(String id) async {
+    await gate?.future;
+    used.add(id);
+  }
+
+  /// When set, a change of microphone waits for it.
+  Completer<void>? gate;
 
   @override
   Future<void> useSpeaker(String id) async => used.add(id);

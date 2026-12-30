@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -364,6 +365,7 @@ class OptionRow extends StatelessWidget {
     this.onPressed,
     this.disabled = false,
     this.compact = false,
+    this.opening = false,
   });
 
   final String title;
@@ -381,6 +383,9 @@ class OptionRow extends StatelessWidget {
 
   /// As high as a finger needs and no higher.
   final bool compact;
+
+  /// A ring turns in the check's place while the choice takes effect.
+  final bool opening;
 
   @override
   Widget build(BuildContext context) {
@@ -437,13 +442,55 @@ class OptionRow extends StatelessWidget {
                 Text(end!, style: NeoText.caption.copyWith(color: c.ink2)),
               ],
               const SizedBox(width: NeoSpace.s2),
-              SizedBox(width: 24, height: 24, child: selected ? Icon(NeoIcons.check, size: 24, color: c.ink) : null),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: selected
+                    ? Icon(NeoIcons.check, size: 24, color: c.ink)
+                    : opening
+                    ? const _Opening()
+                    : null,
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The ring of a choice that takes effect: only for one that takes its time,
+/// most have before it would show.
+class _Opening extends StatefulWidget {
+  const _Opening();
+
+  @override
+  State<_Opening> createState() => _OpeningState();
+}
+
+class _OpeningState extends State<_Opening> {
+  bool _shown = false;
+  late final Timer _timer = Timer(const Duration(milliseconds: 300), () => setState(() => _shown = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _shown
+      ? Padding(
+          padding: const EdgeInsets.all(4),
+          child: CircularProgressIndicator(strokeWidth: 2, color: context.neo.ink),
+        )
+      : const SizedBox.shrink();
 }
 
 /// Filter chips over a list: "All", "Missed", "Incoming", "Outgoing".

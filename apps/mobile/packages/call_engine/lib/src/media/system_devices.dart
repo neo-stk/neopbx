@@ -46,6 +46,12 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   }
 
   @override
+  Future<String?> followedMicrophone() async {
+    final d = _of(await _all(), 'audioinput').where(_isDefault).firstOrNull;
+    return d?.label.replaceFirst('default: ', '');
+  }
+
+  @override
   Future<void> useMicrophone(String id) async {
     Future<void> select() => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
     await (Platform.isMacOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());

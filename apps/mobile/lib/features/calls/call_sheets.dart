@@ -399,6 +399,8 @@ class CallDevicesSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final settings = ref.watch(callSettingsProvider).value ?? const CallSettings();
     final devices = ref.watch(callDeviceListProvider).value ?? const CallDeviceList();
+    final now = ref.watch(microphoneShownProvider).value;
+    final chosen = findDevice(devices.microphones, settings.microphone)?.id;
     void set(CallSettings Function(CallSettings s) change) =>
         unawaited(ref.read(callSettingsProvider.notifier).updateSettings(change));
     return NeoSheet(
@@ -412,7 +414,9 @@ class CallDevicesSheet extends ConsumerWidget {
             label: l10n.microphone,
             compact: true,
             devices: devices.microphones,
-            selected: findDevice(devices.microphones, settings.microphone)?.id,
+            // What the call has, which is not the chosen one while that opens
+            selected: now == null ? chosen : now.inUse,
+            opening: now != null && now.moving ? now.to ?? '' : null,
             onPicked: (device) => set((s) => s.copyWith(microphone: () => device)),
           ),
           DeviceOptions(

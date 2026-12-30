@@ -23,14 +23,18 @@ Future<({String? microphone, String? speaker})> _systemDefaults() async {
 
 /// The computer's microphones and speakers for calls; null on a phone, whose
 /// calls have routes instead.
-final callDevicesProvider = Provider<ce.CallDevices?>((ref) {
-  if (!isDesktopPlatform) return null;
-  final devices = ce.CallDevices(FlutterWebRtcSystemDevices(defaults: _systemDefaults));
+final callDevicesProvider = Provider<ce.CallDevices?>(
+  (ref) => isDesktopPlatform ? callDevicesOver(ref, FlutterWebRtcSystemDevices(defaults: _systemDefaults)) : null,
+);
+
+/// The devices of [system] with the person's choice from the settings.
+ce.CallDevices callDevicesOver(Ref ref, ce.SystemDevices system) {
+  final devices = ce.CallDevices(system);
   ref.listen(callSettingsProvider, (_, settings) {
     if (settings.value case final s?) devices.choose(microphone: s.microphone, speaker: s.speaker);
   }, fireImmediately: true);
   return devices;
-});
+}
 
 /// The devices as they are now, for as long as a list of them is in sight.
 final callDeviceListProvider = StreamProvider.autoDispose<ce.CallDeviceList>((ref) async* {
@@ -59,4 +63,13 @@ final goneDeviceProvider = Provider.autoDispose<ce.CallDevice?>((ref) {
   bool gone(ce.CallDevice? chosen, List<ce.CallDevice> there) => chosen != null && ce.findDevice(there, chosen) == null;
   if (gone(settings.microphone, devices.microphones)) return settings.microphone;
   return gone(settings.speaker, devices.speakers) ? settings.speaker : null;
+});
+
+/// The microphone the running calls have and the one they are being moved to,
+/// null being the system's default; null as a whole before the first call.
+final microphoneShownProvider = StreamProvider.autoDispose<({String? inUse, bool moving, String? to})?>((ref) async* {
+  final devices = ref.watch(callDevicesProvider);
+  if (devices == null) return;
+  yield devices.microphoneInUse == null ? null : devices.microphoneShown;
+  yield* devices.inUseChanges.map((_) => devices.microphoneShown);
 });

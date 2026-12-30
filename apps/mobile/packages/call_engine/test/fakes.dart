@@ -1627,6 +1627,15 @@ class FakeSystemDevices implements SystemDevices {
   @override
   Future<({String? microphone, String? speaker})> defaults() async => (microphone: microphone, speaker: speaker);
 
+  /// The microphone behind the default the system follows by itself.
+  String? followed;
+
+  @override
+  Future<String?> followedMicrophone() async => followed;
+
+  /// When set, a change of microphone waits for it.
+  Completer<void>? gate;
+
   @override
   Stream<void> get changes => _changes.stream;
 
@@ -1640,6 +1649,7 @@ class FakeSystemDevices implements SystemDevices {
     if (refused.contains(id)) {
       throw StateError('Not found device id: $id');
     }
+    await gate?.future;
     used.add(id);
   }
 }

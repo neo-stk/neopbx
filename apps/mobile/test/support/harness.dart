@@ -303,7 +303,7 @@ Future<ProviderContainer> pumpApp(
     }),
     callStateSourceProvider.overrideWithValue(const NoCallsSource()),
     // The real list asks this machine's sound system
-    callDevicesProvider.overrideWith((ref) => isDesktopPlatform ? ce.CallDevices(FakeSystemDevices()) : null),
+    callDevicesProvider.overrideWith((ref) => isDesktopPlatform ? callDevicesOver(ref, FakeSystemDevices()) : null),
     callDiagnosticsLinesProvider.overrideWithValue(
       () async => const ['2026-12-07T10:00:00.000Z call_state call=c1 direction=outgoing state=answered'],
     ),

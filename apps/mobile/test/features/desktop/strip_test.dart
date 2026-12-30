@@ -965,7 +965,7 @@ void main() {
           callSource: calls,
           docked: false,
           size: size,
-          overrides: [callDevicesProvider.overrideWithValue(ce.CallDevices(system))],
+          overrides: [callDevicesProvider.overrideWith((ref) => callDevicesOver(ref, system))],
         );
         container.read(stripProvider.notifier).show(StripSection.call);
         await _settle(tester);
@@ -979,6 +979,20 @@ void main() {
         if (where == 'beside the keys') {
           expect(sheet.left, greaterThan(tester.getRect(find.text('Keypad')).right));
         }
+
+        // One that opens turns a ring, and the one before keeps the check until then
+        final devices = container.read(callDevicesProvider)!..microphoneInUse = 'mic-own';
+        Future<void> follow() async => devices.use((await devices.wantedMicrophone())!);
+        final following = devices.changes.listen((_) => unawaited(follow()));
+        system.gate = Completer<void>();
+        final microphones = find.descendant(of: list, matching: find.byType(OptionRow));
+        OptionRow row(int n) => tester.widget<OptionRow>(microphones.at(n));
+        await tester.tap(microphones.at(1));
+        await _settle(tester);
+        expect((row(0).selected, row(1).selected, row(1).opening), (true, false, true));
+        system.gate!.complete();
+        await _settle(tester);
+        expect((row(0).selected, row(1).selected, row(1).opening), (false, true, false));
 
         // A choice is kept and marked; one plugged in now is in the open list
         await tester.tap(find.descendant(of: list, matching: find.text('Jabra Evolve2 65')).last);
@@ -1007,6 +1021,7 @@ void main() {
         expect(hangUpFocus.hasFocus, isTrue);
         expect(list, findsOneWidget);
 
+        unawaited(following.cancel());
         // Escape closes it, and so does the first click on Hang up, which counts
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await _settle(tester);
