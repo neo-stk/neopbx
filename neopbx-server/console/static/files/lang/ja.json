@@ -14264,6 +14264,7 @@
       "installed": "電話はインストールされたアプリとして動いています。",
       "microphone": "マイク",
       "microphone_n": "マイク {n}",
+      "no_speaker_choice": "このブラウザはシステムのスピーカーで通話を再生します。別のスピーカーはシステムのサウンド設定で選んでください。",
       "notifications": "通知",
       "notifications_unsupported": "このブラウザは通知を表示できません。",
       "notify_hidden_tab": "このタブがバックグラウンドのときに着信の通知を表示する",

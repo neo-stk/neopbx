@@ -14264,6 +14264,7 @@
       "installed": "Il telefono funziona come app installata.",
       "microphone": "Microfono",
       "microphone_n": "Microfono {n}",
+      "no_speaker_choice": "Questo browser riproduce le chiamate sull'altoparlante di sistema. Scegline un altro nelle impostazioni audio del sistema.",
       "notifications": "Notifiche",
       "notifications_unsupported": "Questo browser non può mostrare notifiche.",
       "notify_hidden_tab": "Mostra una notifica per le chiamate in arrivo mentre questa scheda è in secondo piano",

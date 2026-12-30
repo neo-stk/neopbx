@@ -14264,6 +14264,7 @@
       "installed": "Điện thoại đang chạy như một ứng dụng đã cài.",
       "microphone": "Micrô",
       "microphone_n": "Micrô {n}",
+      "no_speaker_choice": "Trình duyệt này phát cuộc gọi qua loa của hệ thống. Hãy chọn loa khác trong cài đặt âm thanh của hệ thống.",
       "notifications": "Thông báo",
       "notifications_unsupported": "Trình duyệt này không thể hiển thị thông báo.",
       "notify_hidden_tab": "Hiện thông báo cuộc gọi đến khi tab này ở chế độ nền",

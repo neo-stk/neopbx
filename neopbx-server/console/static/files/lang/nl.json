@@ -14264,6 +14264,7 @@
       "installed": "De telefoon draait als geïnstalleerde app.",
       "microphone": "Microfoon",
       "microphone_n": "Microfoon {n}",
+      "no_speaker_choice": "Deze browser speelt gesprekken af op de luidspreker van het systeem. Kies een andere in de geluidsinstellingen van het systeem.",
       "notifications": "Meldingen",
       "notifications_unsupported": "Deze browser kan geen meldingen tonen.",
       "notify_hidden_tab": "Een melding tonen voor inkomende gesprekken terwijl dit tabblad op de achtergrond staat",

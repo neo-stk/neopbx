@@ -14264,6 +14264,7 @@
       "installed": "Telefonen körs som installerad app.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
+      "no_speaker_choice": "Den här webbläsaren spelar samtal i systemets högtalare. Välj en annan i systemets ljudinställningar.",
       "notifications": "Aviseringar",
       "notifications_unsupported": "Den här webbläsaren kan inte visa aviseringar.",
       "notify_hidden_tab": "Visa en avisering om inkommande samtal när den här fliken ligger i bakgrunden",

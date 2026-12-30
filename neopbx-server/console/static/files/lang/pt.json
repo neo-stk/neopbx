@@ -14264,6 +14264,7 @@
       "installed": "O telefone funciona como aplicação instalada.",
       "microphone": "Microfone",
       "microphone_n": "Microfone {n}",
+      "no_speaker_choice": "Este navegador reproduz as chamadas no altifalante do sistema. Escolha outro nas definições de som do sistema.",
       "notifications": "Notificações",
       "notifications_unsupported": "Este navegador não pode mostrar notificações.",
       "notify_hidden_tab": "Mostrar uma notificação das chamadas recebidas enquanto este separador está em segundo plano",

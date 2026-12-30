@@ -14270,6 +14270,7 @@
       "installed": "Telefon działa jako zainstalowana aplikacja.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
+      "no_speaker_choice": "Ta przeglądarka odtwarza połączenia przez głośnik systemu. Wybierz inny w ustawieniach dźwięku systemu.",
       "notifications": "Powiadomienia",
       "notifications_unsupported": "Ta przeglądarka nie może wyświetlać powiadomień.",
       "notify_hidden_tab": "Pokazuj powiadomienie o połączeniach przychodzących, gdy ta karta jest w tle",

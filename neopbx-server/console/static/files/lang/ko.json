@@ -14264,6 +14264,7 @@
       "installed": "전화가 설치된 앱으로 실행 중입니다.",
       "microphone": "마이크",
       "microphone_n": "마이크 {n}",
+      "no_speaker_choice": "이 브라우저는 시스템 스피커로 통화를 재생합니다. 다른 스피커는 시스템 사운드 설정에서 고르세요.",
       "notifications": "알림",
       "notifications_unsupported": "이 브라우저는 알림을 표시할 수 없습니다.",
       "notify_hidden_tab": "이 탭이 백그라운드에 있을 때 수신 전화 알림 표시",

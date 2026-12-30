@@ -14264,6 +14264,7 @@
       "installed": "The phone runs as an installed app.",
       "microphone": "Microphone",
       "microphone_n": "Microphone {n}",
+      "no_speaker_choice": "This browser plays calls on the system's speaker. Choose another one in the system's sound settings.",
       "notifications": "Notifications",
       "notifications_unsupported": "This browser cannot show notifications.",
       "notify_hidden_tab": "Show a notification for incoming calls while this tab is in the background",

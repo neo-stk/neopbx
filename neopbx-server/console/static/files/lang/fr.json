@@ -14264,6 +14264,7 @@
       "installed": "Le téléphone fonctionne comme une application installée.",
       "microphone": "Microphone",
       "microphone_n": "Microphone {n}",
+      "no_speaker_choice": "Ce navigateur joue les appels sur le haut-parleur du système. Choisissez-en un autre dans les réglages du son du système.",
       "notifications": "Notifications",
       "notifications_unsupported": "Ce navigateur ne peut pas afficher de notifications.",
       "notify_hidden_tab": "Afficher une notification pour les appels entrants quand cet onglet est en arrière-plan",

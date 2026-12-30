@@ -14264,6 +14264,7 @@
       "installed": "Telefon yüklü bir uygulama olarak çalışıyor.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
+      "no_speaker_choice": "Bu tarayıcı aramaları sistemin hoparlöründen çalar. Başkasını sistemin ses ayarlarından seç.",
       "notifications": "Bildirimler",
       "notifications_unsupported": "Bu tarayıcı bildirim gösteremez.",
       "notify_hidden_tab": "Bu sekme arka plandayken gelen aramalar için bildirim göster",

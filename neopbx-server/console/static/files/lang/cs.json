@@ -14267,6 +14267,7 @@
       "installed": "Telefon běží jako nainstalovaná aplikace.",
       "microphone": "Mikrofon",
       "microphone_n": "Mikrofon {n}",
+      "no_speaker_choice": "Tento prohlížeč přehrává hovory reproduktorem systému. Jiný vyberte v nastavení zvuku systému.",
       "notifications": "Oznámení",
       "notifications_unsupported": "Tento prohlížeč neumí zobrazovat oznámení.",
       "notify_hidden_tab": "Zobrazit oznámení o příchozích hovorech, když je tato karta na pozadí",
