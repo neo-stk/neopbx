@@ -32,6 +32,7 @@
 	import { placeOf } from './places.ts';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
+	import { CALL_LABEL } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { openDoor } from '#lib/api/doors.ts';
 	import type { OwnCall } from '#lib/api/owndevices.ts';
@@ -369,7 +370,11 @@
 		<CallRow
 			label={t('caller.call.label', { name: held.name })}
 			title={held.name}
-			detail={t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })}
+			detail={
+				other.state === 'held'
+					? t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })
+					: t(CALL_LABEL[other.state].key)
+			}
 			number={other.remote.number}
 		>
 			{#if transferring}<Pill

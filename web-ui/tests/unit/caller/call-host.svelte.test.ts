@@ -177,3 +177,19 @@ test('a call on another device can be taken here, and says why when that failed'
 	);
 	take.mockRestore();
 });
+
+test('an unanswered second call behind the active call shows its real state instead of On hold', () => {
+	const first = call({ id: 'c1', state: 'active', remote: { number: '202', name: 'Lea Brandt' } });
+	const second = call({
+		id: 'c2',
+		state: 'ringing_out',
+		direction: 'outgoing',
+		answered_at: null,
+		remote: { number: '203', name: 'Mira Novak' }
+	});
+	phone([first, second]);
+	render(CallHost);
+	const row = screen.getByRole('group', { name: 'Call with Mira Novak' });
+	expect(row).toHaveTextContent(en.softphone.call.ringing_out);
+	expect(row).not.toHaveTextContent('On hold');
+});

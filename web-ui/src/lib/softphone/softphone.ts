@@ -1143,7 +1143,8 @@ export class Softphone {
 		session.on('progress', (early) => {
 			if (c.state !== 'dialing' && c.state !== 'ringing_out') return;
 			c.state = 'ringing_out';
-			if (!early && !c.tone) c.tone = this.deps.media.tone('ringback', this.speakerId);
+			if (!early && !c.tone && this.current === c.id)
+				c.tone = this.deps.media.tone('ringback', this.speakerId);
 			if (early) this.stopTone(c);
 			this.emit();
 		});
@@ -1160,7 +1161,16 @@ export class Softphone {
 			c.pairId = null;
 			c.pairResponses = null;
 			c.pairBytes = null;
-			if (!c.recovery) c.state = this.talkingState(c);
+			const otherTalking = this.liveCalls().some(
+				(o) =>
+					o.id !== c.id &&
+					!o.localHold &&
+					(o.state === 'active' ||
+						o.state === 'remote_held' ||
+						(o.state === 'recovering' && o.answeredAt !== null))
+			);
+			if (otherTalking && !c.localHold) this.holdNow(c);
+			else if (!c.recovery) c.state = this.talkingState(c);
 			this.startStats();
 			this.emit();
 		});
@@ -1281,7 +1291,10 @@ export class Softphone {
 		c.silence = null;
 		this.sendSummary(c);
 		if (this.current === c.id) {
-			const next = this.liveCalls().find((o) => o.state === 'held' || o.state === 'active');
+			const live = this.liveCalls();
+			const next =
+				live.find((o) => o.state === 'active' || o.state === 'held' || o.state === 'remote_held') ??
+				live.find((o) => o.state !== 'ringing_in');
 			this.current = next?.id ?? null;
 		}
 		if (this.liveCalls().length === 0) {
@@ -1302,7 +1315,15 @@ export class Softphone {
 	private holdOthers(except: string | null) {
 		for (const o of this.liveCalls()) {
 			if (o.id === except || o.localHold) continue;
-			if (o.state === 'active' || o.state === 'remote_held') this.holdNow(o);
+			if (
+				o.state === 'active' ||
+				o.state === 'remote_held' ||
+				(o.state === 'recovering' && o.answeredAt !== null)
+			) {
+				this.holdNow(o);
+			} else if (o.state === 'dialing' || o.state === 'ringing_out' || o.state === 'connecting') {
+				this.stopTone(o);
+			}
 		}
 	}
 

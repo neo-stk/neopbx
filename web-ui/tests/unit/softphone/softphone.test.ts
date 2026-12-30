@@ -893,6 +893,65 @@ describe('calls', () => {
 		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'held']);
 	});
 
+	test('switching back while a second outgoing call still rings stops ringback and holds it on answer', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const b = await phone.call('203');
+		const sb = r.ua().sessions[1]!;
+		sb.emit('progress', false);
+		expect(r.media.playing('ringback')).toBe(1);
+
+		phone.switchTo(a);
+		expect(r.media.playing('ringback')).toBe(0);
+		expect(phone.snapshot().current).toBe(a);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'ringing_out']);
+
+		// Progress after switching away does not restart ringback over the active call
+		sb.emit('progress', false);
+		expect(r.media.playing('ringback')).toBe(0);
+
+		// When the second call answers while the first is active, it goes on hold instead of both talking
+		sb.emit('confirmed');
+		expect(sb.did).toContain('hold');
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'held']);
+		expect(phone.snapshot().current).toBe(a);
+
+		// Ending the active call while another call is still remote-held or ringing moves current to it
+		sa.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().current).toBe(b);
+	});
+
+	test('ending the current call while a second outgoing call still rings moves current to it', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const b = await phone.call('203');
+		const sb = r.ua().sessions[1]!;
+		sb.emit('progress', false);
+		phone.switchTo(a);
+		sa.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().current).toBe(b);
+	});
+
+	test('a recovering call is held when another call becomes current, so both never end up active', async () => {
+		await registered();
+		await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		r.ua().emit('disconnected', 1006);
+		expect(phone.snapshot().calls[0]!.state).toBe('recovering');
+		r.ua().up();
+		// While A is still renegotiating, B is answered
+		const sb = r.ua().ring('203', 'Cleo');
+		await phone.answer(sb.id);
+		sb.emit('confirmed');
+		sa.emit('renegotiated', true);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['held', 'active']);
+	});
+
 	test('the far end holding shows, and our hold wins over it', async () => {
 		await registered();
 		const id = await phone.call('202');
