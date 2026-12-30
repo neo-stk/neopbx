@@ -147,6 +147,9 @@ func (f *folder) Mark(context.Context) error {
 	return err
 }
 
+// OpenLine: how a mounted drive is reached is the system's matter.
+func (f *folder) OpenLine() bool { return false }
+
 func (f *folder) Holds(context.Context) (bool, error) {
 	entries, err := os.ReadDir(f.dir)
 	if errors.Is(err, fs.ErrNotExist) {

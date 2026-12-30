@@ -1,5 +1,5 @@
-// Package targettest runs an SFTP server and an S3-compatible storage in the
-// test process, for the tests of what goes to backup targets.
+// Package targettest runs an SFTP server, an FTP server and an S3-compatible
+// storage in the test process, for the tests of what goes to backup targets.
 package targettest
 
 import (

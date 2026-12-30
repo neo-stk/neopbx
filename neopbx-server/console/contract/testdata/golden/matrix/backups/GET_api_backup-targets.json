@@ -107,8 +107,10 @@
        {
         "access_key_id": "",
         "allowed_networks": [],
+        "answered": false,
         "bucket": "",
         "created_at": "<time>",
+        "domain": "",
         "enabled": true,
         "endpoint": "",
         "folder": "",
@@ -120,6 +122,7 @@
         "last_upload_at": null,
         "name": "Fernhill NAS",
         "on_own_disk": false,
+        "open_line": false,
         "other_server_since": null,
         "own_disk": true,
         "password_set": false,
@@ -131,6 +134,8 @@
         "region": "",
         "same_place_as": [],
         "secret_access_key_set": false,
+        "share": "",
+        "tls": "",
         "updated_at": "<time>",
         "user": ""
        }

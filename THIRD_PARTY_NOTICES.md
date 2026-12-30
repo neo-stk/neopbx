@@ -32,6 +32,10 @@ with its licence, and [NOTICE.md](NOTICE.md#asterisk) says where their source bu
 | filippo.io/age, filippo.io/hpke | BSD-3-Clause | Encrypts backups with a passphrase |
 | github.com/pkg/sftp | BSD-2-Clause | The SFTP backup target |
 | github.com/kr/fs | BSD-3-Clause | Part of pkg/sftp |
+| github.com/jlaffaye/ftp | ISC | The FTP backup target |
+| github.com/cloudsoda/go-smb2 | BSD-2-Clause | The SMB backup target, a fork of hirochachacha/go-smb2; carried without its sign-in with Kerberos in neopbx-server/third_party/go-smb2 ([NOTICE.md](neopbx-server/third_party/go-smb2/NOTICE.md)) |
+| github.com/cloudsoda/sddl | MIT | Part of go-smb2 |
+| github.com/geoffgarside/ber | BSD-3-Clause | Part of go-smb2 |
 | github.com/go-webauthn/webauthn, github.com/go-webauthn/x | BSD-3-Clause | Passkeys and security keys (WebAuthn) |
 | github.com/fxamacker/cbor/v2, github.com/x448/float16, github.com/go-viper/mapstructure/v2, github.com/golang-jwt/jwt/v5, github.com/tinylib/msgp, github.com/philhofer/fwd | MIT | Parts of go-webauthn |
 | github.com/google/go-tpm | Apache-2.0 | Part of go-webauthn (TPM attestation) |

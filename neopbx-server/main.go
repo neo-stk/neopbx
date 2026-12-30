@@ -18,6 +18,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
 	"io"
@@ -57,6 +58,8 @@ func main() {
 	whisper.MaybeLimitedExec()
 	// And the part of a backup by root that works as the server's account
 	maybeBackupForRoot(runBackupForRoot)
+	// And the client of a backup target on a file server (backup/target)
+	target.MaybeSMB()
 	if cliName(os.Args[0]) {
 		os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
 	}

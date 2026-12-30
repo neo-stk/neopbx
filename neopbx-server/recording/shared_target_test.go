@@ -23,6 +23,7 @@ func eachTarget(t *testing.T, fn func(t *testing.T, set target.Settings)) {
 	for name, make := range map[string]func(t *testing.T) target.Settings{
 		"folder": func(t *testing.T) target.Settings { return target.Settings{Kind: target.KindFolder, Path: t.TempDir()} },
 		"sftp":   func(t *testing.T) target.Settings { return targettest.SFTP(t, t.TempDir()) },
+		"ftp":    func(t *testing.T) target.Settings { return targettest.FTP(t, t.TempDir(), target.TLSExplicit).Settings },
 		"s3":     func(t *testing.T) target.Settings { return targettest.NewS3(t, "backups").Settings },
 	} {
 		t.Run(name, func(t *testing.T) { fn(t, make(t)) })

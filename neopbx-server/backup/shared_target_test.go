@@ -29,6 +29,10 @@ func TestServersOnOneTargetRemoveOnlyTheirOwnBackups(t *testing.T) {
 			dir := t.TempDir()
 			return targettest.SFTP(t, dir), func(path string) { put(t, dir, path) }, func() []string { return tarsIn(dir) }
 		},
+		"ftp": func(t *testing.T) (target.Settings, func(string), func() []string) {
+			dir := t.TempDir()
+			return targettest.FTP(t, dir, target.TLSExplicit).Settings, func(path string) { put(t, dir, path) }, func() []string { return tarsIn(dir) }
+		},
 		"s3": func(t *testing.T) (target.Settings, func(string), func() []string) {
 			s3 := targettest.NewS3(t, "backups")
 			on := func() target.Target {

@@ -11,6 +11,9 @@
 		"user": "",
 		"folder": "",
 		"host_key": "",
+		"share": "",
+		"domain": "",
+		"tls": "",
 		"endpoint": "https://s3.eu-central-1.amazonaws.com",
 		"region": "eu-central-1",
 		"bucket": "fernhill-pbx-backups",
@@ -28,6 +31,8 @@
 		"same_place_as": [],
 		"other_server_since": null,
 		"on_own_disk": false,
-		"own_disk": false
+		"own_disk": false,
+		"open_line": false,
+		"answered": false
 	}
 }

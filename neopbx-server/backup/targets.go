@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -237,8 +238,9 @@ func (s *Service) saved(ctx context.Context, id int64) (TargetRow, error) {
 
 // UpdateTarget changes a target: its name, whether it is on, and its
 // settings. A secret left empty in st keeps the stored one while it would
-// still go to the same place: the same kind, and for SFTP the same host,
-// port and user, for S3 the same endpoint and access key. Otherwise the
+// still go to the same place: the same kind, and for SFTP, SMB and FTP the
+// same host, port and user, a password only while the host keys or certificates
+// that are trusted stay, for FTP also encrypted the same way, for S3 the same endpoint and access key. Otherwise the
 // secret has to be given again, so nobody can send a stored password to
 // a server of their own.
 //
@@ -257,7 +259,17 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 	}
 	if samePlace(have.Settings, st) {
 		old := target.SecretsOf(have.Settings)
-		if st.Password == "" {
+		if st.Password == "" && old.Password != "" {
+			// As for another server: whoever trusts something new shows that
+			// they know the password it will get. Only a target that never
+			// answered and trusted nothing has its first trust without
+			answered, err := Answered(ctx, s.env.Store, []TargetRow{have})
+			if err != nil {
+				return TargetRow{}, err
+			}
+			if (have.Settings.HostKey != "" || answered[have.ID]) && !sameTrust(have.Settings, st) {
+				return TargetRow{}, &target.SettingsError{Field: "password", Reason: "another host key or certificate is trusted, so the password is needed again"}
+			}
 			st.Password = old.Password
 		}
 		if st.PrivateKey == "" {
@@ -296,6 +308,15 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 	return s.saved(ctx, id)
 }
 
+// sameTrust reports whether two settings trust the same host keys or
+// certificates, however they are written.
+func sameTrust(a, b target.Settings) bool {
+	x, y := a.HostKeyFingerprints(), b.HostKeyFingerprints()
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
+}
+
 // samePlace reports whether the stored secrets of have would go to the
 // same server under next.
 func samePlace(have, next target.Settings) bool {
@@ -309,6 +330,17 @@ func samePlace(have, next target.Settings) bool {
 			port = 22
 		}
 		return strings.EqualFold(have.Host, next.Host) && have.Port == port && have.User == next.User
+	case target.KindSMB, target.KindFTP:
+		have, next := have, next
+		for _, s := range []*target.Settings{&have, &next} {
+			// With the usual port and encryption filled in
+			s.Password = "x"
+			if s.Check("") != nil {
+				return false
+			}
+		}
+		return strings.EqualFold(have.Host, next.Host) && have.Port == next.Port && have.User == next.User &&
+			strings.EqualFold(have.Domain, next.Domain) && have.TLS == next.TLS
 	case target.KindS3:
 		return strings.TrimSuffix(have.Endpoint, "/") == strings.TrimSuffix(next.Endpoint, "/") && have.AccessKeyID == next.AccessKeyID
 	}
@@ -398,6 +430,11 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 	}
 	if err := s.provedForStandby(ctx, proof, id); err != nil {
 		return err
+	}
+	for _, key := range []string{openLineKey(id), answeredKey(id)} {
+		if err := s.env.Store.DeleteConfig(ctx, key); err != nil {
+			return err
+		}
 	}
 	_, err := s.env.Store.Exec(ctx, `DELETE FROM backup_targets WHERE id = ?`, id)
 	return err

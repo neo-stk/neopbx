@@ -45,8 +45,10 @@
      "data": {
       "access_key_id": "<id>",
       "allowed_networks": [],
+      "answered": false,
       "bucket": "fernhill-pbx-backups",
       "created_at": "<time>",
+      "domain": "",
       "enabled": false,
       "endpoint": "https://s3.eu-central-1.amazonaws.com",
       "folder": "",
@@ -58,6 +60,7 @@
       "last_upload_at": null,
       "name": "Offsite S3",
       "on_own_disk": false,
+      "open_line": false,
       "other_server_since": null,
       "own_disk": false,
       "password_set": false,
@@ -69,6 +72,8 @@
       "region": "eu-central-1",
       "same_place_as": [],
       "secret_access_key_set": true,
+      "share": "",
+      "tls": "",
       "updated_at": "<time>",
       "user": ""
      },

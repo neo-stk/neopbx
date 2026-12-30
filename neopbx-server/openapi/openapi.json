@@ -18172,7 +18172,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "name": { "type": "string", "description": "A name of at most 100 characters, unique." },
-                  "kind": { "enum": ["folder", "sftp", "s3"] },
+                  "kind": { "enum": ["folder", "sftp", "smb", "ftp", "s3"] },
                   "enabled": {
                     "type": "boolean",
                     "description": "Off keeps the target without copying to it. Default on."
@@ -18182,20 +18182,30 @@
                     "type": "boolean",
                     "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
                   },
-                  "host": { "type": "string", "description": "sftp: host name or address." },
-                  "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
-                  "user": { "type": "string", "description": "sftp: the user name." },
+                  "host": { "type": "string", "description": "sftp, smb and ftp: host name or address." },
+                  "port": { "type": "integer", "description": "sftp, smb and ftp: the port. When 0 it is 22, 445 or 21, and 990 for ftp with tls implicit." },
+                  "user": { "type": "string", "description": "sftp, smb and ftp: the user name." },
                   "folder": {
                     "type": "string",
-                    "description": "sftp: the folder on the server, made when missing."
+                    "description": "sftp, smb and ftp: the folder on the server or in the share, made when missing."
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set, or adds one to a target that answered before, needs the password again."
+                  },
+                  "share": { "type": "string", "description": "smb: the name of the share." },
+                  "domain": {
+                    "type": "string",
+                    "description": "smb: the domain of the account, empty for an account of the server itself."
+                  },
+                  "tls": {
+                    "type": "string",
+                    "enum": ["explicit", "implicit", "none"],
+                    "description": "ftp: explicit asks for TLS before the password, on the usual port, and is the default. implicit starts with TLS. none sends the password and the files in the clear, and is taken only with allowed networks, to an address in one of them."
                   },
                   "password": {
                     "type": "string",
-                    "description": "sftp: write only. Empty in a PATCH keeps the stored one."
+                    "description": "sftp, smb and ftp: write only. Empty in a PATCH keeps the stored one."
                   },
                   "private_key": {
                     "type": "string",
@@ -18324,7 +18334,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "name": { "type": "string", "description": "A name of at most 100 characters, unique." },
-                  "kind": { "enum": ["folder", "sftp", "s3"] },
+                  "kind": { "enum": ["folder", "sftp", "smb", "ftp", "s3"] },
                   "enabled": {
                     "type": "boolean",
                     "description": "Off keeps the target without copying to it. Default on."
@@ -18334,20 +18344,30 @@
                     "type": "boolean",
                     "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
                   },
-                  "host": { "type": "string", "description": "sftp: host name or address." },
-                  "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
-                  "user": { "type": "string", "description": "sftp: the user name." },
+                  "host": { "type": "string", "description": "sftp, smb and ftp: host name or address." },
+                  "port": { "type": "integer", "description": "sftp, smb and ftp: the port. When 0 it is 22, 445 or 21, and 990 for ftp with tls implicit." },
+                  "user": { "type": "string", "description": "sftp, smb and ftp: the user name." },
                   "folder": {
                     "type": "string",
-                    "description": "sftp: the folder on the server, made when missing."
+                    "description": "sftp, smb and ftp: the folder on the server or in the share, made when missing."
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set, or adds one to a target that answered before, needs the password again."
+                  },
+                  "share": { "type": "string", "description": "smb: the name of the share." },
+                  "domain": {
+                    "type": "string",
+                    "description": "smb: the domain of the account, empty for an account of the server itself."
+                  },
+                  "tls": {
+                    "type": "string",
+                    "enum": ["explicit", "implicit", "none"],
+                    "description": "ftp: explicit asks for TLS before the password, on the usual port, and is the default. implicit starts with TLS. none sends the password and the files in the clear, and is taken only with allowed networks, to an address in one of them."
                   },
                   "password": {
                     "type": "string",
-                    "description": "sftp: write only. Empty in a PATCH keeps the stored one."
+                    "description": "sftp, smb and ftp: write only. Empty in a PATCH keeps the stored one."
                   },
                   "private_key": {
                     "type": "string",
@@ -79834,6 +79854,9 @@
           "user",
           "folder",
           "host_key",
+          "share",
+          "domain",
+          "tls",
           "endpoint",
           "region",
           "bucket",
@@ -79851,13 +79874,15 @@
           "same_place_as",
           "other_server_since",
           "on_own_disk",
-          "own_disk"
+          "own_disk",
+          "open_line",
+          "answered"
         ],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "kind": { "enum": ["folder", "sftp", "s3"] },
+          "kind": { "enum": ["folder", "sftp", "smb", "ftp", "s3"] },
           "enabled": { "type": "boolean" },
           "path": { "type": "string" },
           "host": { "type": "string" },
@@ -79865,6 +79890,12 @@
           "user": { "type": "string" },
           "folder": { "type": "string" },
           "host_key": { "type": "string" },
+          "share": { "type": "string", "description": "smb: the share." },
+          "domain": { "type": "string", "description": "smb: the account's domain, empty for none." },
+          "tls": {
+            "enum": ["", "explicit", "implicit", "none"],
+            "description": "ftp: how the connection is encrypted; empty for the other kinds."
+          },
           "endpoint": { "type": "string" },
           "region": { "type": "string" },
           "bucket": { "type": "string" },
@@ -79902,6 +79933,14 @@
           "own_disk": {
             "type": "boolean",
             "description": "An administrator said that the folder may be there. While `on_own_disk` is true and this is false, a target that never took a backup gets none and Admin home asks."
+          },
+          "open_line": {
+            "type": "boolean",
+            "description": "The files can be read on the way there: FTP without TLS, S3 over http, or a file server that did not encrypt at the last test or copy. A backup with a passphrase is sealed all the same."
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "sftp and ftp: the target took the sign-in with this account before. A PATCH that trusts another host_key needs the password then."
           }
         }
       },

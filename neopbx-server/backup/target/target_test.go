@@ -701,6 +701,12 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 	sftp := func(host string, port int, user, folder string) Settings {
 		return Settings{Kind: KindSFTP, Host: host, Port: port, User: user, Folder: folder}
 	}
+	smb := func(host, share, folder string) Settings {
+		return Settings{Kind: KindSMB, Host: host, User: "pbx", Share: share, Folder: folder}
+	}
+	ftp := func(host string, port int, folder string) Settings {
+		return Settings{Kind: KindFTP, Host: host, Port: port, User: "pbx", Folder: folder}
+	}
 	s3 := func(endpoint, bucket, prefix string) Settings {
 		return Settings{Kind: KindS3, Endpoint: endpoint, Bucket: bucket, Prefix: prefix}
 	}
@@ -710,6 +716,11 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 	}{
 		{folder("/mnt/nas"), folder("/mnt//nas/./"), true},
 		{folder("/mnt/nas"), folder("/mnt/nas/pbx"), false},
+		{smb("nas.example", "Backups", `pbx\old`), smb("NAS.example.", "backups", "/PBX/old/"), true},
+		{smb("nas.example", "Backups", "pbx"), smb("nas.example", "Backups2", "pbx"), false},
+		{ftp("nas.example", 0, "pbx"), ftp("NAS.example", 21, "./pbx/"), true},
+		{ftp("nas.example", 0, "pbx"), ftp("nas.example", 0, "/pbx"), false},
+		{ftp("nas.example", 0, "pbx"), ftp("nas.example", 990, "pbx"), false},
 		{sftp("nas.example", 22, "pbx", "backups"), sftp("NAS.example.", 0, "pbx", "./backups/"), true},
 		{sftp("nas.example", 22, "pbx", ""), sftp("nas.example", 22, "pbx", "."), true},
 		{sftp("nas.example", 22, "pbx", "/srv/a/../b"), sftp("nas.example", 22, "pbx", "/srv/b"), true},
@@ -728,6 +739,17 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 	} {
 		if got := SamePlace(c.a, c.b); got != c.same {
 			t.Errorf("%s and %s: same %v, want %v", c.a.Place(), c.b.Place(), got, c.same)
+		}
+	}
+}
+
+// Without TLS an FTP target reaches only the networks an admin allowed, no
+// public address either.
+func TestALineWithoutTLSStaysInTheAllowedNetworks(t *testing.T) {
+	t.Parallel()
+	for at, good := range map[string]bool{"192.0.2.7": true, "::ffff:192.0.2.7": true, "198.51.100.7": false, "2001:db8::7": false} {
+		if err := inTheClear([]string{"192.0.2.0/24"}, &net.TCPAddr{IP: net.ParseIP(at), Port: 21}); (err == nil) != good {
+			t.Errorf("%s: %v", at, err)
 		}
 	}
 }

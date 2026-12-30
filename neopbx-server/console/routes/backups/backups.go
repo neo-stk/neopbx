@@ -924,6 +924,9 @@ type Target struct {
 	User               string      `json:"user"`
 	Folder             string      `json:"folder"`
 	HostKey            string      `json:"host_key"`
+	Share              string      `json:"share"`
+	Domain             string      `json:"domain"`
+	TLS                string      `json:"tls"`
 	Endpoint           string      `json:"endpoint"`
 	Region             string      `json:"region"`
 	Bucket             string      `json:"bucket"`
@@ -947,6 +950,11 @@ type Target struct {
 	// OwnDisk: an admin said that this is meant so.
 	OnOwnDisk bool `json:"on_own_disk"`
 	OwnDisk   bool `json:"own_disk"`
+	// OpenLine: the files can be read on the way there.
+	OpenLine bool `json:"open_line"`
+	// Answered: it took the sign-in before, so another host key or certificate
+	// needs the password again.
+	Answered bool `json:"answered"`
 }
 
 // targetOut is a target as the API answers it.
@@ -966,19 +974,30 @@ func (h *handlers) targetOut(w http.ResponseWriter, r *http.Request, t backup.Ta
 		routeutil.Internal(w, r, "disks of targets", err)
 		return Target{}, false
 	}
-	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID], own[t.ID]), true
+	open, err := backup.OpenLines(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "open lines of targets", err)
+		return Target{}, false
+	}
+	answered, err := backup.Answered(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "targets that answered", err)
+		return Target{}, false
+	}
+	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID], own[t.ID], open[t.ID], answered[t.ID]), true
 }
 
-func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk bool) Target {
+func targetOf(t backup.TargetRow, same []string, other time.Time, onOwnDisk, openLine, answered bool) Target {
 	s := t.Settings
 	out := Target{ID: routeutil.IDText(t.ID), Name: t.Name, Kind: s.Kind, Enabled: t.Enabled, Path: s.Path, Host: s.Host,
-		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Endpoint: s.Endpoint, Region: s.Region,
+		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Share: s.Share, Domain: s.Domain, TLS: s.TLS,
+		Endpoint: s.Endpoint, Region: s.Region,
 		Bucket: s.Bucket, Prefix: s.Prefix, PathStyle: s.PathStyle, AccessKeyID: s.AccessKeyID,
 		AllowedNetworks: append([]string{}, s.AllowedNetworks...), PasswordSet: s.Password != "",
 		PrivateKeySet: s.PrivateKey != "", SecretAccessKeySet: s.SecretAccessKey != "",
 		CreatedAt: httpx.TimeOf(t.CreatedAt), UpdatedAt: httpx.TimeOf(t.UpdatedAt), LastUploadAt: routeutil.TimeOrNil(t.LastUploadAt),
 		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...),
-		OtherServerSince: routeutil.TimeOrNil(other), OnOwnDisk: onOwnDisk, OwnDisk: s.OwnDisk}
+		OtherServerSince: routeutil.TimeOrNil(other), OnOwnDisk: onOwnDisk, OwnDisk: s.OwnDisk, OpenLine: openLine, Answered: answered}
 	return out
 }
 
@@ -1003,9 +1022,19 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "disks of targets", err)
 		return
 	}
+	open, err := backup.OpenLines(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "open lines of targets", err)
+		return
+	}
+	answered, err := backup.Answered(r.Context(), h.d.Store, all)
+	if err != nil {
+		routeutil.Internal(w, r, "targets that answered", err)
+		return
+	}
 	items, same := []Target{}, backup.SamePlaces(all)
 	for i := offset; i < len(all) && i < offset+limit; i++ {
-		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID], own[all[i].ID]))
+		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID], own[all[i].ID], open[all[i].ID], answered[all[i].ID]))
 	}
 	kit.OK(w, r, kit.Page[Target]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
@@ -1058,6 +1087,9 @@ type targetBody struct {
 	User            string   `json:"user"`
 	Folder          string   `json:"folder"`
 	HostKey         string   `json:"host_key"`
+	Share           string   `json:"share"`
+	Domain          string   `json:"domain"`
+	TLS             string   `json:"tls"`
 	Password        string   `json:"password"`
 	PrivateKey      string   `json:"private_key"`
 	Endpoint        string   `json:"endpoint"`
@@ -1075,6 +1107,7 @@ type targetBody struct {
 func (b targetBody) settings() target.Settings {
 	return target.Settings{Kind: b.Kind, Path: strings.TrimSpace(b.Path), Host: strings.TrimSpace(b.Host), Port: b.Port,
 		User: strings.TrimSpace(b.User), Folder: strings.TrimSpace(b.Folder), HostKey: strings.TrimSpace(b.HostKey),
+		Share: strings.TrimSpace(b.Share), Domain: strings.TrimSpace(b.Domain), TLS: b.TLS,
 		Password: b.Password, PrivateKey: b.PrivateKey, Endpoint: strings.TrimSpace(b.Endpoint), Region: strings.TrimSpace(b.Region),
 		Bucket: strings.TrimSpace(b.Bucket), Prefix: strings.TrimSpace(b.Prefix), PathStyle: b.PathStyle,
 		AccessKeyID: strings.TrimSpace(b.AccessKeyID), SecretAccessKey: b.SecretAccessKey, AllowedNetworks: b.AllowedNetworks,
@@ -1217,8 +1250,8 @@ func pathOf(err error) string {
 }
 
 // testTarget answers POST /api/backup-targets/{id}/test: connect, list, and
-// write a small file that is deleted again. A refused host key comes back with the key the server showed, so
-// the admin can compare and trust it.
+// write a small file that is deleted again. A refused host key or certificate
+// comes back with what the server showed, so the admin can compare and trust it.
 func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.targetID(w, r)
 	if !ok {
@@ -1250,6 +1283,11 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 			code = "backup_target_host_key"
 			out.HostKey = &hostKey{Presented: hk.Presented, Fingerprint: hk.Fingerprint}
 		}
+		var cert *target.CertificateError
+		if errors.As(err, &cert) {
+			code = "backup_target_certificate"
+			out.HostKey = &hostKey{Presented: cert.Fingerprint, Fingerprint: cert.Fingerprint}
+		}
 		var refused *backup.WriteError
 		if errors.As(err, &refused) {
 			code = "backup_target_write_failed"
@@ -1259,7 +1297,7 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 		}
 		out.ErrorCode = &code
 		msg := kit.T(r, "api_errors."+code, kit.Vars{"path": pathOf(err)})
-		if code != "backup_target_host_key" && code != "backup_target_own_disk" {
+		if code != "backup_target_host_key" && code != "backup_target_certificate" && code != "backup_target_own_disk" {
 			msg = fmt.Sprintf("%s %s", msg, err.Error())
 		}
 		out.Error = &msg

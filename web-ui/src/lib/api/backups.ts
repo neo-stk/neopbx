@@ -128,14 +128,19 @@ export type BackupSchedule = v.InferOutput<typeof BackupSchedule>;
 export const BackupTarget = v.object({
 	id: v.string(),
 	name: v.string(),
-	kind: v.picklist(['folder', 'sftp', 's3']),
+	kind: v.picklist(['folder', 'sftp', 'smb', 'ftp', 's3']),
 	enabled: v.boolean(),
 	path: v.string(),
 	host: v.string(),
 	port: v.number(),
 	user: v.string(),
 	folder: v.string(),
+	/** What the admin trusts: an SFTP server's keys, the fingerprint of an FTP server's certificate */
 	host_key: v.string(),
+	share: v.string(),
+	domain: v.string(),
+	/** How an FTP target is encrypted, '' for the other kinds */
+	tls: v.picklist(['', 'explicit', 'implicit', 'none']),
 	endpoint: v.string(),
 	region: v.string(),
 	bucket: v.string(),
@@ -155,10 +160,15 @@ export const BackupTarget = v.object({
 	other_server_since: TimeOrNull,
 	/** The folder is on the server's own disk, and an admin said that it may be */
 	on_own_disk: v.boolean(),
-	own_disk: v.boolean()
+	own_disk: v.boolean(),
+	/** The files can be read on the way there */
+	open_line: v.boolean(),
+	/** It took the sign-in before: another host key or certificate needs the password again */
+	answered: v.boolean()
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];
+export type TargetTls = Exclude<BackupTarget['tls'], ''>;
 
 export const BackupTargetPage = pageOf(BackupTarget);
 export type BackupTargetPage = v.InferOutput<typeof BackupTargetPage>;
@@ -389,6 +399,9 @@ export interface TargetBody {
 	user?: string;
 	folder?: string;
 	host_key?: string;
+	share?: string;
+	domain?: string;
+	tls?: TargetTls;
 	password?: string;
 	private_key?: string;
 	endpoint?: string;

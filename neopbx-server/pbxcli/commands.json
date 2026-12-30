@@ -4328,7 +4328,7 @@
     },
     {
       "name": "backups target-add",
-      "summary": "Add a target backups are copied to: a folder, an SFTP server or S3-compatible storage.",
+      "summary": "Add a target backups are copied to: a folder, an SFTP server, a network share (SMB), an FTP server or S3-compatible storage.",
       "route": "POST /api/backup-targets",
       "permission": "backup.restore",
       "flags": [
@@ -4347,6 +4347,8 @@
           "enum": [
             "folder",
             "sftp",
+            "smb",
+            "ftp",
             "s3"
           ],
           "required": true
@@ -4374,38 +4376,61 @@
           "name": "host",
           "in": "body",
           "type": "string",
-          "help": "sftp: the server's name or address"
+          "help": "sftp, smb, ftp: the server's name or address"
         },
         {
           "name": "port",
           "in": "body",
           "type": "int",
-          "help": "sftp: its port (22)"
+          "help": "sftp, smb, ftp: its port (22, 445, 21)"
         },
         {
           "name": "user",
           "in": "body",
           "type": "string",
-          "help": "sftp: the user name"
+          "help": "sftp, smb, ftp: the user name"
         },
         {
           "name": "folder",
           "in": "body",
           "type": "string",
-          "help": "sftp: the folder on the server"
+          "help": "sftp, smb, ftp: the folder on the server or in the share"
         },
         {
           "name": "host-key",
           "in": "body",
           "type": "string",
-          "help": "sftp: the server's public key to trust, as backups target-test names it",
+          "help": "sftp: the server's public key to trust; ftp: its certificate's fingerprint; as backups target-test names it",
           "field": "host_key"
+        },
+        {
+          "name": "share",
+          "in": "body",
+          "type": "string",
+          "help": "smb: the name of the share"
+        },
+        {
+          "name": "domain",
+          "in": "body",
+          "type": "string",
+          "help": "smb: the domain of the account"
+        },
+        {
+          "name": "tls",
+          "in": "body",
+          "type": "string",
+          "help": "ftp: explicit (the default), implicit, or none, which only goes to an allowed network",
+          "enum": [
+            "explicit",
+            "implicit",
+            "none"
+          ]
         },
         {
           "name": "password",
           "in": "body",
           "type": "string",
-          "help": "sftp: the password",
+          "help": "sftp, smb, ftp: the password",
           "secret": true
         },
         {
@@ -4472,6 +4497,7 @@
       ],
       "examples": [
         "neopbx backups target-add --name NAS --kind folder --path /mnt/nas/neopbx",
+        "neopbx backups target-add --name Files --kind smb --host nas.fernhill.example --share Backups --user pbx --password-stdin --allowed-networks 192.168.10.0/24",
         "neopbx backups target-add --name Offsite --kind s3 --endpoint https://s3.eu-central-1.amazonaws.com --region eu-central-1 --bucket fernhill-pbx --access-key-id AKIA... --secret-access-key-stdin"
       ]
     },
@@ -4527,6 +4553,8 @@
           "enum": [
             "folder",
             "sftp",
+            "smb",
+            "ftp",
             "s3"
           ]
         },
@@ -4553,38 +4581,61 @@
           "name": "host",
           "in": "body",
           "type": "string",
-          "help": "sftp: the server's name or address"
+          "help": "sftp, smb, ftp: the server's name or address"
         },
         {
           "name": "port",
           "in": "body",
           "type": "int",
-          "help": "sftp: its port (22)"
+          "help": "sftp, smb, ftp: its port (22, 445, 21)"
         },
         {
           "name": "user",
           "in": "body",
           "type": "string",
-          "help": "sftp: the user name"
+          "help": "sftp, smb, ftp: the user name"
         },
         {
           "name": "folder",
           "in": "body",
           "type": "string",
-          "help": "sftp: the folder on the server"
+          "help": "sftp, smb, ftp: the folder on the server or in the share"
         },
         {
           "name": "host-key",
           "in": "body",
           "type": "string",
-          "help": "sftp: the server's public key to trust, as backups target-test names it",
+          "help": "sftp: the server's public key to trust; ftp: its certificate's fingerprint; as backups target-test names it",
           "field": "host_key"
+        },
+        {
+          "name": "share",
+          "in": "body",
+          "type": "string",
+          "help": "smb: the name of the share"
+        },
+        {
+          "name": "domain",
+          "in": "body",
+          "type": "string",
+          "help": "smb: the domain of the account"
+        },
+        {
+          "name": "tls",
+          "in": "body",
+          "type": "string",
+          "help": "ftp: explicit (the default), implicit, or none, which only goes to an allowed network",
+          "enum": [
+            "explicit",
+            "implicit",
+            "none"
+          ]
         },
         {
           "name": "password",
           "in": "body",
           "type": "string",
-          "help": "sftp: the password",
+          "help": "sftp, smb, ftp: the password",
           "secret": true
         },
         {
@@ -4666,7 +4717,7 @@
     {
       "name": "backups target-test",
       "summary": "Connect to a backup target, count the backups there and write a small test file.",
-      "description": "An SFTP server whose host key is not trusted yet answers with the key it showed; compare its fingerprint and pass the key to backups target-change --host-key.",
+      "description": "An SFTP server whose host key is not trusted yet answers with the key it showed, an FTP server with its certificate's fingerprint; compare it and pass it to backups target-change --host-key.",
       "route": "POST /api/backup-targets/{id}/test",
       "permission": "backup.restore",
       "args": [

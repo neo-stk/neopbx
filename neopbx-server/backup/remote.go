@@ -157,6 +157,10 @@ func (s *Service) openRemote(ctx context.Context, id int64) (target.Target, Targ
 	if err != nil {
 		return nil, row, nil, &TargetError{err}
 	}
+	if err := s.opened(ctx, row, tg); err != nil {
+		tg.Close()
+		return nil, row, nil, err
+	}
 	var once sync.Once
 	end := func() { once.Do(func() { _ = tg.Close() }) }
 	stop := context.AfterFunc(ctx, end)

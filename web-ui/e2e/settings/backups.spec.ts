@@ -164,6 +164,45 @@ test('saves the schedule and puts it back', async ({ page }) => {
 	await expect(page.getByText(/Saved: Backups to keep 7/).first()).toBeVisible();
 });
 
+test('a network share and an FTP server ask for what they need', async ({ page }) => {
+	await openTab(page);
+	await page.getByRole('button', { name: 'Add target' }).click();
+	const sheet = dialog(page, 'Add target');
+	await sheet.getByLabel('Name', { exact: true }).fill('File server');
+	await sheet.getByLabel('Kind').selectOption('Network share (SMB)');
+	await sheet.getByRole('button', { name: 'Add target' }).click();
+	for (const missing of [
+		"Enter the server's name or address.",
+		'Enter the name of the share.',
+		'Enter a user name.',
+		'Enter the password.'
+	])
+		await expect(sheet.getByText(missing)).toBeVisible();
+	await expectNoAxeViolations(page);
+	await sheet.getByLabel('Kind').selectOption('FTP');
+	await expect(sheet.getByLabel('Port')).toHaveAttribute('placeholder', '21');
+	await sheet.getByLabel('Encryption').selectOption('Not encrypted');
+	await expect(
+		sheet.getByText(/^The password and the backups go over the network in the clear\./)
+	).toBeVisible();
+	await expect(sheet.getByLabel('Trusted certificate')).toHaveCount(0);
+	await sheet.getByRole('button', { name: 'Add target' }).click();
+	await expect(
+		sheet.getByText("Without encryption, enter the server's private network below.")
+	).toBeVisible();
+	await expectNoAxeViolations(page);
+	// And it says what that means before anything is stored
+	await sheet.getByLabel('Host').fill('nas.fernhill.example');
+	await sheet.getByLabel('User name').fill('pbx');
+	await sheet.getByLabel('Password').fill('test-only');
+	await sheet.getByRole('button', { name: 'Add network' }).click();
+	await sheet.getByRole('textbox', { name: 'Network 1' }).fill('192.168.10.0/24');
+	await sheet.getByRole('button', { name: 'Add target' }).click();
+	await confirm(page, 'Copy without encryption?', 'Cancel');
+	await expect(sheet.getByText('Not saved. Choose TLS, or save again.').first()).toBeVisible();
+	await sheet.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('adds a folder target, tests it and removes it', async ({ page }) => {
 	await openTab(page);
 	await page.getByRole('button', { name: 'Add target' }).click();

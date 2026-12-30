@@ -100,6 +100,10 @@ func (s *Service) openForCopy(ctx context.Context, t TargetRow) (target.Target, 
 	if err != nil {
 		return nil, err
 	}
+	if err := s.opened(ctx, t, tg); err != nil {
+		tg.Close()
+		return nil, err
+	}
 	asks, err := s.lookAtDisk(ctx, t)
 	if err == nil && asks {
 		if took, tookErr := s.tookBackups(ctx, t); tookErr != nil || !took {

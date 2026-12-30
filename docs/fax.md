@@ -971,7 +971,7 @@ job `fax` once an hour.
 
 ### Archive
 
-`archive_target_id` names a backup target (a folder, an SFTP server or S3 storage, with the login
+`archive_target_id` names a backup target (a folder, a network share, an SFTP or FTP server or S3 storage, with the login
 the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
 `server.config`. Once an hour the job `fax archive` copies the PDF of each fax received or sent that
 ended `archive_after_days` ago (0 at the next run) into `fax/<server id>/` on the target, as

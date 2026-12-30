@@ -78,6 +78,8 @@
 
 	/** The target in the sheet: null adds one, undefined is no sheet */
 	let editing = $state<BackupTarget | null | undefined>(undefined);
+	/** What the sheet trusts from the start, after a test that showed something new */
+	let trusting = $state('');
 
 	/** The target whose backups are listed, and the one picked there */
 	let listing = $state.raw<BackupTarget | null>(null);
@@ -98,16 +100,23 @@
 				return;
 			}
 			if (r.host_key) {
+				const words = TRUST[tg.kind === 'ftp' ? 'certificate' : 'host_key'];
 				const trust = await confirm({
-					title: t('backups.host_key_title'),
-					message: t('backups.host_key_text', { name: tg.name, fingerprint: r.host_key.fingerprint }),
-					confirmLabel: t('backups.host_key_trust'),
+					title: t(words.title),
+					message: t(words.text, { name: tg.name, fingerprint: r.host_key.fingerprint }),
+					confirmLabel: t(words.trust),
 					confirmIcon: ICONS.approve
 				});
 				if (!trust) return;
 				const key = r.host_key.presented;
+				if ((tg.host_key || tg.answered) && tg.password_set) {
+					// Another one than before gets the password only from somebody who knows it
+					trusting = key;
+					editing = tg;
+					return;
+				}
 				await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: key }));
-				toast.success(t('backups.host_key_trusted'));
+				toast.success(t(words.trusted));
 				void load();
 				return;
 			}
@@ -118,6 +127,22 @@
 			if (why) toast.error(why);
 		}
 	}
+
+	/** What Test asks when it does not know the server yet */
+	const TRUST = {
+		host_key: {
+			title: 'backups.host_key_title',
+			text: 'backups.host_key_text',
+			trust: 'backups.host_key_trust',
+			trusted: 'backups.host_key_trusted'
+		},
+		certificate: {
+			title: 'backups.certificate_title',
+			text: 'backups.certificate_text',
+			trust: 'backups.certificate_trust',
+			trusted: 'backups.certificate_trusted'
+		}
+	};
 
 	/** A folder that may miss its drive */
 	const asksDisk = (tg: BackupTarget) => tg.on_own_disk && !tg.own_disk;
@@ -196,6 +221,7 @@
 									>{t('backups.target_same_place', { names: tg.same_place_as.join(', ') })}</span
 								>{/if}
 							{#if asksDisk(tg)}<span class="own-disk">{t('backups.target_own_disk')}</span>{/if}
+							{#if tg.open_line}<span class="open-line">{t('backups.target_open_line')}</span>{/if}
 							{#if tg.other_server_since}<span class="other-server">{t('backups.target_other_server')}</span
 								>{/if}{/snippet}
 						{#snippet end()}<Status
@@ -271,7 +297,11 @@
 {#if editing !== undefined}
 	<TargetSheet
 		target={editing}
-		onclose={() => (editing = undefined)}
+		trust={trusting}
+		onclose={() => {
+			editing = undefined;
+			trusting = '';
+		}}
 		onsaved={(tg) => {
 			toast.success(t('backups.target_saved', { name: tg.name }));
 			void load();
@@ -282,6 +312,7 @@
 <style>
 	.same-place,
 	.own-disk,
+	.open-line,
 	.other-server {
 		display: block;
 		color: var(--warning);

@@ -419,4 +419,44 @@ describe('TargetsGroup', () => {
 		});
 		expect(server.posted('PATCH /api/backup-targets/2')[0]).not.toHaveProperty('password');
 	});
+
+	test('a test that meets another certificate than the trusted one asks for the password again', async () => {
+		const ftp: BackupTarget = {
+			...(targets.data.items[0] as BackupTarget),
+			id: '2',
+			name: 'Old NAS',
+			kind: 'ftp',
+			path: '',
+			host: 'nas.fernhill-it.example',
+			port: 21,
+			user: 'pbx',
+			tls: 'explicit',
+			host_key: 'AA:BB',
+			password_set: true
+		};
+		server.reply('GET /api/backup-targets', ok({ items: [ftp], total: 1, limit: 200, offset: 0 }));
+		server.reply(
+			'POST /api/backup-targets/2/test',
+			ok({
+				ok: false,
+				backups_count: 0,
+				error_code: 'backup_target_certificate',
+				error: 'not trusted',
+				host_key: { presented: 'CC:DD', fingerprint: 'CC:DD' },
+				warning_code: null,
+				warning: null
+			})
+		);
+		render(TargetsGroup);
+		render(DialogHost);
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole('button', { name: 'Actions for Old NAS' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Test' }));
+		await user.click(await screen.findByRole('button', { name: 'Trust this certificate' }));
+		const sheet = await screen.findByRole('dialog', { name: /Edit target/ });
+		expect(within(sheet).getByLabelText('Trusted certificate')).toHaveValue('CC:DD');
+		await user.click(within(sheet).getByRole('button', { name: 'Save target' }));
+		expect(await within(sheet).findByText('Enter the password.')).toBeInTheDocument();
+		expect(server.posted('PATCH /api/backup-targets/2')).toHaveLength(0);
+	});
 });

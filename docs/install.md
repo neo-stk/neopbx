@@ -599,7 +599,7 @@ server's secret. To be able to start over on a new machine, make one with a pass
 the passphrase apart from it.
 
 Backups are also made in the console (Admin › Settings › Backup and updates) and by a schedule
-that copies them to a folder, an SFTP server or S3 storage. A system admin may make backups there (`backup.run`).
+that copies them to a folder, a network share, an SFTP or FTP server or S3 storage. A system admin may make backups there (`backup.run`).
 Setting a passphrase, downloading a backup with keys, setting up targets, uploading and restoring take
 `backup.restore`, which only the owner has by default. [backup.md](backup.md) describes what a
 backup holds, the passphrase and the rules of a restore.
