@@ -147,7 +147,7 @@ not set to them does not reach the server's menus either.
 
 **Recording.** A recording takes each party's own channel. It holds silence from the code until the caller is
 back or connected, so nothing of the question to the colleague is in the file, and the time line stays.
-Meanwhile the API and the phone's transfer key do not change the call: `party_add_in_progress`, or the phone
+Meanwhile the API and the phone's transfer key do not change the call: `party_being_added`, or the phone
 is told that the transfer did not happen.
 
 ## Calls of three
