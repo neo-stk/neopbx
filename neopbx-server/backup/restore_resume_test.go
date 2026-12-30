@@ -505,6 +505,43 @@ func TestOneUnreadableTableLeavesTheRestOfTheNote(t *testing.T) {
 		if len(got.Accounts) > 0 != c.accounts || slices.Contains(got.Passkeys, "cred-1") != c.passkeys || got.PasskeysUnread == c.passkeys || len(got.Marks) > 0 != c.marks {
 			t.Errorf("%s: %d accounts, passkeys %v (unread %v), %d marks", c.table, len(got.Accounts), got.Passkeys, got.PasskeysUnread, len(got.Marks))
 		}
+		for _, part := range []string{PartTokens, PartAccounts, PartPasskeys, PartAuditLog} {
+			if got.Read(part) != (part != c.table) {
+				t.Errorf("%s: %s counts as read: %v", c.table, part, got.Read(part))
+			}
+		}
 		exec(`ALTER TABLE away RENAME TO ` + c.table)
+	}
+	// Half the accounts are no list of them: whoever is not on it would count as deleted
+	exec(`ALTER TABLE accounts RENAME TO away`)
+	exec(`CREATE VIEW accounts AS SELECT id, created_at, status, disabled_at, directory_disabled_at, directory_disabled_reason FROM away
+		UNION ALL SELECT 99, created_at, NULL, NULL, NULL, '' FROM away`)
+	if got, err := ReadEnded(ctx, db, time.Now().Add(time.Hour)); err == nil || len(got.Accounts) != 0 || got.Read(PartAccounts) {
+		t.Errorf("a list read halfway: %v, %+v", err, got.Accounts)
+	}
+}
+
+// A database nobody can open leaves a note that says so.
+func TestADatabaseThatCannotBeOpenedLeavesANoteThatSaysSo(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	env := in.env
+	cfg := *env.Config
+	cfg.DatabasePath = filepath.Join(t.TempDir(), "broken.db")
+	env.Config = &cfg
+	if err := os.WriteFile(cfg.DatabasePath, []byte("no database at all, but long enough to be looked at by whoever opens it"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(restoreDir(cfg.DataDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	keepEnded(t.Context(), env, &Plan{AttemptID: "a"})
+	e, err := TakeEnded(cfg.DataDir)
+	if err != nil || e == nil {
+		t.Fatalf("the note: %+v %v", e, err)
+	}
+	for _, part := range []string{PartTokens, PartAccounts, PartPasskeys, PartAuditLog} {
+		if e.Read(part) {
+			t.Errorf("%s counts as read", part)
+		}
 	}
 }

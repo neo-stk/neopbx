@@ -1973,6 +1973,7 @@
     "restore_what": "NeoPBX {version} で {date} に作成されたバックアップを復元しますか？",
     "restored_env": "バックアップの設定ファイルは {path} にあります。このサーバーの設定と比較してください。",
     "restored_left_out": "バックアップのデータベースから除外したもの (種類別): {lines}。",
+    "restored_not_compared": "以前のデータと比較できませんでした: {parts}。取り消し、無効化、削除されていたものが再び使える可能性があるため、確認してください。",
     "restored_safety": "以前のデータは安全バックアップ {id} に保存されています。",
     "restored_sequences": "復元した ID の後ろに進めたシーケンス: {names}。",
     "restored_text": "{by} がバックアップを復元しました:",

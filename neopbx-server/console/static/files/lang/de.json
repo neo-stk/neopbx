@@ -1973,6 +1973,7 @@
     "restore_what": "Die Sicherung vom {date} wiederherstellen, erstellt von NeoPBX {version}?",
     "restored_env": "Die Einstellungsdatei der Sicherung liegt in {path}. Vergleiche sie mit der dieses Servers.",
     "restored_left_out": "Aus der Datenbank der Sicherung ausgelassen, nach Art: {lines}.",
+    "restored_not_compared": "Ließ sich nicht mit den Daten von vorher vergleichen: {parts}. Was dort widerrufen, deaktiviert oder entfernt war, geht vielleicht wieder. Sieh es durch.",
     "restored_safety": "Die Daten von vorher liegen in der Sicherheitskopie {id}.",
     "restored_sequences": "Über die wiederhergestellten IDs hinaus gesetzte Sequenzen: {names}.",
     "restored_text": "{by} hat eine Sicherung wiederhergestellt am",

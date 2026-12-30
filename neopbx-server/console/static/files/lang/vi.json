@@ -1973,6 +1973,7 @@
     "restore_what": "Khôi phục bản sao lưu ngày {date}, do NeoPBX {version} tạo?",
     "restored_env": "Tệp cài đặt của bản sao lưu nằm ở {path}. Hãy so sánh với tệp của máy chủ này.",
     "restored_left_out": "Bỏ qua khỏi cơ sở dữ liệu của bản sao lưu, theo loại: {lines}.",
+    "restored_not_compared": "Không thể so sánh với dữ liệu trước đó: {parts}. Những gì đã bị thu hồi, tắt hoặc xóa ở đó có thể hoạt động lại, hãy kiểm tra.",
     "restored_safety": "Dữ liệu trước đó nằm trong bản sao lưu an toàn {id}.",
     "restored_sequences": "Các chuỗi được đẩy qua các ID đã khôi phục: {names}.",
     "restored_text": "{by} đã khôi phục một bản sao lưu vào",

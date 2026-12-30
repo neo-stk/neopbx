@@ -1973,6 +1973,7 @@
     "restore_what": "Obnovit zálohu z {date}, vytvořenou v NeoPBX {version}?",
     "restored_env": "Soubor nastavení ze zálohy je v {path}. Porovnejte ho s vlastním souborem tohoto serveru.",
     "restored_left_out": "Vynecháno z databáze zálohy podle druhu: {lines}.",
+    "restored_not_compared": "Nešlo porovnat s předchozími daty: {parts}. Co tam bylo odvolané, vypnuté nebo odebrané, může zase fungovat, projdi to.",
     "restored_safety": "Předchozí data jsou v pojistné záloze {id}.",
     "restored_sequences": "Sekvence posunuté za obnovená ID: {names}.",
     "restored_text": "{by} obnovil zálohu dne",

@@ -79703,7 +79703,8 @@
                   "error_code",
                   "error",
                   "skipped_postgres_lines",
-                  "adjusted_postgres_sequences"
+                  "adjusted_postgres_sequences",
+                  "not_compared"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -79744,6 +79745,11 @@
                     "type": "array",
                     "items": {"type": "string"},
                     "description": "The sequences the restore moved past restored IDs."
+                  },
+                  "not_compared": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": ["api_tokens", "accounts", "passkeys"]},
+                    "description": "What could not be compared with the database from before, because it could not be read: tokens revoked, accounts disabled or deleted and passkeys removed there may work again."
                   }
                 }
               }

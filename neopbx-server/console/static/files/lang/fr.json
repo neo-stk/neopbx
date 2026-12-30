@@ -1973,6 +1973,7 @@
     "restore_what": "Restaurer la sauvegarde du {date}, créée par NeoPBX {version} ?",
     "restored_env": "Le fichier de paramètres de la sauvegarde se trouve dans {path}. Comparez-le avec celui de ce serveur.",
     "restored_left_out": "Laissé de côté dans la base de la sauvegarde, par type : {lines}.",
+    "restored_not_compared": "Comparaison impossible avec les données d'avant : {parts}. Ce qui y était révoqué, désactivé ou supprimé fonctionne peut-être de nouveau, vérifiez-le.",
     "restored_safety": "Les données précédentes sont dans la sauvegarde de sécurité {id}.",
     "restored_sequences": "Séquences avancées au-delà des ID restaurés : {names}.",
     "restored_text": "{by} a restauré une sauvegarde le",

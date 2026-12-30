@@ -1973,6 +1973,7 @@
     "restore_what": "Pulihkan cadangan tanggal {date}, dibuat oleh NeoPBX {version}?",
     "restored_env": "File pengaturan dari cadangan berada di {path}. Bandingkan dengan milik server ini.",
     "restored_left_out": "Dikecualikan dari basis data cadangan, menurut jenis: {lines}.",
+    "restored_not_compared": "Tidak dapat dibandingkan dengan data sebelumnya: {parts}. Yang dicabut, dinonaktifkan, atau dihapus di sana mungkin berfungsi lagi, jadi periksalah.",
     "restored_safety": "Data sebelumnya disimpan di cadangan pengaman {id}.",
     "restored_sequences": "Urutan yang dimajukan melewati ID yang dipulihkan: {names}.",
     "restored_text": "{by} memulihkan cadangan pada",

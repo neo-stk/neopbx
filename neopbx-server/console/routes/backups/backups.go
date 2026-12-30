@@ -372,6 +372,9 @@ type lastRestore struct {
 	// sequences it moved past restored IDs.
 	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines"`
 	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences"`
+	// NotCompared are api_tokens, accounts and passkeys where nothing tells
+	// what of them had ended on the server before.
+	NotCompared []string `json:"not_compared"`
 }
 
 // lastRestoreOf is the latest restore: the one that waits for the
@@ -381,13 +384,13 @@ func lastRestoreOf(r *http.Request, dataDir string) *lastRestore {
 	if p, _ := backup.Pending(dataDir); p != nil {
 		return &lastRestore{BackupID: p.Backup.ID, BackupCreatedAt: httpx.TimeOf(p.Backup.CreatedAt),
 			SafetyBackupID: optional(p.SafetyBackup), RestartPending: true, RequestedBy: p.RequestedBy, BackupProductVersion: p.Backup.ProductVersion,
-			Outcome: "pending", SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+			Outcome: "pending", SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: []string{}}
 	}
 	res := backup.LastResult(dataDir)
 	if a := backup.LastAttempt(dataDir); a != nil && a.Outcome != "restored" && (res == nil || !a.At.Before(res.RestoredAt)) {
 		return &lastRestore{BackupID: a.BackupID, BackupCreatedAt: httpx.TimeOf(a.BackupCreatedAt), RequestedBy: a.RequestedBy,
 			Outcome: a.Outcome, ErrorCode: optional(a.Code), Error: optional(kit.T(r, "api_errors."+a.Code, nil)),
-			SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+			SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: []string{}}
 	}
 	if res == nil {
 		return nil
@@ -395,7 +398,7 @@ func lastRestoreOf(r *http.Request, dataDir string) *lastRestore {
 	out := &lastRestore{BackupID: res.Backup.ID, BackupCreatedAt: httpx.TimeOf(res.Backup.CreatedAt),
 		RestoredAt: routeutil.TimeOrNil(res.RestoredAt), SafetyBackupID: optional(res.SafetyBackup), RequestedBy: res.RequestedBy,
 		BackupProductVersion: res.Backup.ProductVersion, Outcome: "restored",
-		SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+		SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: append([]string{}, res.NotCompared...)}
 	maps.Copy(out.SkippedPostgresLines, res.Backup.SkippedPostgresLines)
 	out.AdjustedPostgresSequences = append(out.AdjustedPostgresSequences, res.Backup.AdjustedPostgresSequences...)
 	if _, err := os.Stat(filepath.Join(dataDir, backup.RestoredEnvFile)); err == nil {

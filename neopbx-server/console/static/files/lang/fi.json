@@ -1973,6 +1973,7 @@
     "restore_what": "Palautetaanko varmuuskopio päivältä {date}, luotu NeoPBX-versiolla {version}?",
     "restored_env": "Varmuuskopion asetustiedosto on polussa {path}. Vertaa sitä tämän palvelimen omaan.",
     "restored_left_out": "Varmuuskopion tietokannasta jätetty pois lajeittain: {lines}.",
+    "restored_not_compared": "Ei voitu verrata aiempiin tietoihin: {parts}. Siellä kumottu, käytöstä poistettu tai poistettu voi toimia taas, joten käy ne läpi.",
     "restored_safety": "Aiemmat tiedot ovat turvavarmuuskopiossa {id}.",
     "restored_sequences": "Palautettujen tunnisteiden ohi siirretyt sekvenssit: {names}.",
     "restored_text": "{by} palautti varmuuskopion",

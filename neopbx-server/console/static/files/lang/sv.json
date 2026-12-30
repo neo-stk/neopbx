@@ -1973,6 +1973,7 @@
     "restore_what": "Återställa säkerhetskopian från {date}, skapad av NeoPBX {version}?",
     "restored_env": "Säkerhetskopians inställningsfil finns i {path}. Jämför den med den här serverns egen.",
     "restored_left_out": "Utelämnat från säkerhetskopians databas, per typ: {lines}.",
+    "restored_not_compared": "Kunde inte jämföras med data från före: {parts}. Det som var återkallat, inaktiverat eller borttaget kan fungera igen, så gå igenom det.",
     "restored_safety": "Tidigare data finns i säkerhetskopian {id}.",
     "restored_sequences": "Sekvenser flyttade förbi de återställda id:na: {names}.",
     "restored_text": "{by} återställde en säkerhetskopia den",

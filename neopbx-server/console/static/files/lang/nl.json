@@ -1973,6 +1973,7 @@
     "restore_what": "De back-up van {date}, gemaakt door NeoPBX {version}, herstellen?",
     "restored_env": "Het instellingenbestand van de back-up staat in {path}. Vergelijk het met dat van deze server.",
     "restored_left_out": "Weggelaten uit de database van de back-up, per soort: {lines}.",
+    "restored_not_compared": "Kon niet worden vergeleken met de gegevens van ervoor: {parts}. Wat daar ingetrokken, uitgeschakeld of verwijderd was, werkt misschien weer. Loop het na.",
     "restored_safety": "De eerdere gegevens staan in veiligheidsback-up {id}.",
     "restored_sequences": "Reeksen voorbij de teruggezette ID's gezet: {names}.",
     "restored_text": "{by} herstelde een back-up op",

@@ -1973,6 +1973,7 @@
     "restore_what": "Visszaállítod a(z) {date} dátumú, NeoPBX {version} verzióval készült mentést?",
     "restored_env": "A mentés beállításfájlja itt található: {path}. Hasonlítsd össze a szerver sajátjával.",
     "restored_left_out": "A mentés adatbázisából kihagyva, fajta szerint: {lines}.",
+    "restored_not_compared": "Nem lehetett összevetni a korábbi adatokkal: {parts}. Ami ott vissza volt vonva, le volt tiltva vagy törölve volt, újra működhet, ezért nézd át.",
     "restored_safety": "A korábbi adatok a(z) {id} biztonsági mentésben találhatók.",
     "restored_sequences": "A visszaállított azonosítókon túlra léptetett szekvenciák: {names}.",
     "restored_text": "{by} visszaállított egy mentést ekkor:",

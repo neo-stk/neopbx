@@ -37,6 +37,14 @@ const auditMarks = 2000
 // then only this note still knows the database from before.
 const laterMarks = 20_000
 
+// The parts of an Ended, each a table of the database.
+const (
+	PartTokens   = "api_tokens"
+	PartAccounts = "accounts"
+	PartPasskeys = "passkeys"
+	PartAuditLog = "audit_log"
+)
+
 // Ended is what a database knows of access.
 type Ended struct {
 	// RevokedTokens are the hashes of API tokens that were revoked.
@@ -47,6 +55,8 @@ type Ended struct {
 	// PasskeysUnread says that Passkeys is not all of them, so nothing tells
 	// which ones were removed.
 	PasskeysUnread bool `json:"passkeys_unread,omitempty"`
+	// Unread are the parts that could not be read to the end.
+	Unread []string `json:"unread,omitempty"`
 	// Marks are entries of the audit log around the backup and since. When the
 	// newest entry of the restored database is among them, that database is an
 	// earlier state of this one, and what it has and this one lacks was deleted.
@@ -87,13 +97,18 @@ func (e *Ended) Earlier(last AuditMark) bool {
 	return slices.ContainsFunc(e.Marks, func(m AuditMark) bool { return m.ID == last.ID && m.At.Equal(last.At) && m.Action == last.Action })
 }
 
+// Read reports whether a part was read to the end.
+func (e *Ended) Read(part string) bool {
+	return !slices.Contains(e.Unread, part) && !(part == PartPasskeys && e.PasskeysUnread)
+}
+
 // ReadEnded reads what db knows, with the audit log up to the time until. A
 // table that cannot be read is an error with the rest read, and nothing is
 // taken for deleted because its table could not be read to the end.
 func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, error) {
 	out := &Ended{RevokedTokens: map[string]time.Time{}, Accounts: map[int64]EndedAccount{}}
 	var failed error
-	each := func(what, query string, args []any, row func(scan func(...any) error) error) (all bool) {
+	each := func(part, query string, args []any, row func(scan func(...any) error) error) (all bool) {
 		rows, err := db.Query(ctx, query, args...)
 		if err == nil {
 			for err == nil && rows.Next() {
@@ -103,11 +118,14 @@ func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, erro
 			err = errors.Join(err, rows.Err())
 		}
 		if err != nil {
-			failed = errors.Join(failed, fmt.Errorf("%s: %w", what, err))
+			failed = errors.Join(failed, fmt.Errorf("%s: %w", part, err))
+			if !slices.Contains(out.Unread, part) {
+				out.Unread = append(out.Unread, part)
+			}
 		}
 		return err == nil
 	}
-	each("API tokens", `SELECT token_hash, revoked_at FROM api_tokens WHERE revoked_at IS NOT NULL`, nil, func(scan func(...any) error) error {
+	each(PartTokens, `SELECT token_hash, revoked_at FROM api_tokens WHERE revoked_at IS NOT NULL`, nil, func(scan func(...any) error) error {
 		var hash string
 		var at httpx.Time
 		if err := scan(&hash, &at); err != nil {
@@ -116,7 +134,7 @@ func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, erro
 		out.RevokedTokens[hash] = at.Time
 		return nil
 	})
-	if !each("accounts", `SELECT id, created_at, status, disabled_at, directory_disabled_at, directory_disabled_reason FROM accounts`, nil, func(scan func(...any) error) error {
+	if !each(PartAccounts, `SELECT id, created_at, status, disabled_at, directory_disabled_at, directory_disabled_reason FROM accounts`, nil, func(scan func(...any) error) error {
 		var id int64
 		var a EndedAccount
 		var status string
@@ -133,7 +151,7 @@ func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, erro
 	}) {
 		out.Accounts = map[int64]EndedAccount{}
 	}
-	out.PasskeysUnread = !each("passkeys", `SELECT credential_id FROM passkeys`, nil, func(scan func(...any) error) error {
+	out.PasskeysUnread = !each(PartPasskeys, `SELECT credential_id FROM passkeys`, nil, func(scan func(...any) error) error {
 		var id string
 		if err := scan(&id); err != nil {
 			return err
@@ -151,8 +169,8 @@ func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, erro
 		out.Marks = append(out.Marks, m)
 		return nil
 	}
-	each("audit log", `SELECT id, at, action FROM audit_log WHERE at <= ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), auditMarks}, mark)
-	each("audit log", `SELECT id, at, action FROM audit_log WHERE at > ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), laterMarks}, mark)
+	each(PartAuditLog, `SELECT id, at, action FROM audit_log WHERE at <= ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), auditMarks}, mark)
+	each(PartAuditLog, `SELECT id, at, action FROM audit_log WHERE at > ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), laterMarks}, mark)
 	return out, failed
 }
 
@@ -188,7 +206,8 @@ func keepEnded(ctx context.Context, env Env, p *Plan) {
 		log.Printf("WARN: not everything that was revoked, disabled or deleted on this server could be read, look through the API tokens and accounts after the restore: %v", err)
 	}
 	if e == nil {
-		return
+		// The start that finishes the restore says that nothing is known
+		e = &Ended{Unread: []string{PartTokens, PartAccounts, PartPasskeys, PartAuditLog}}
 	}
 	e.Attempt = p.AttemptID
 	raw, err := json.Marshal(e)

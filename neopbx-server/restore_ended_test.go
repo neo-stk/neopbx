@@ -119,6 +119,38 @@ func TestARestoreKeepsWhatEndedHere(t *testing.T) {
 			t.Errorf("passkeys that could not be read: %+v %v", got, err)
 		}
 		here.PasskeysUnread = false
+		// And without the accounts the removed passkey stays removed
+		all := here.Accounts
+		here.Accounts, here.Unread = map[int64]backup.EndedAccount{}, []string{backup.PartAccounts}
+		back()
+		got, err := carryEnded(ctx, db, here, 0, "root", time.Now())
+		if err != nil || !got.earlier || got.passkeys != 1 || got.tokens != 1 || len(got.disabled)+len(got.deleted) != 0 || !slices.Equal(got.notCompared, []string{"accounts"}) {
+			t.Errorf("accounts that could not be read: %+v %v", got, err)
+		}
+		if left := list(`SELECT name FROM passkeys`); !slices.Equal(left, []string{"kept"}) {
+			t.Errorf("the passkeys without the accounts: %v", left)
+		}
+		here.Accounts = all
+		// Each part that is missing is named. Without the audit log nobody knows
+		// what was deleted, unless what was read of it is enough
+		marks := here.Marks
+		for _, c := range []struct {
+			unread string
+			marks  []backup.AuditMark
+			want   []string
+		}{
+			{backup.PartTokens, marks, []string{"api_tokens"}},
+			{backup.PartPasskeys, marks, []string{"passkeys"}},
+			{backup.PartAuditLog, nil, []string{"accounts", "passkeys"}},
+			{backup.PartAuditLog, marks, nil},
+		} {
+			back()
+			here.Unread, here.Marks = []string{c.unread}, c.marks
+			if got, err := carryEnded(ctx, db, here, 0, "root", time.Now()); err != nil || !slices.Equal(got.notCompared, c.want) {
+				t.Errorf("%s unread, %d entries of the log: %v %v, want %v", c.unread, len(c.marks), got.notCompared, err, c.want)
+			}
+		}
+		here.Unread, here.Marks = nil, marks
 		// The ids are the same, the log is not
 		for i := range here.Marks {
 			here.Marks[i].At = here.Marks[i].At.Add(-time.Hour)
@@ -242,9 +274,13 @@ func TestTheStartTakesTheNoteOfWhatEndedWithAnyResult(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, tc := range []struct{ name, result, live string }{
-			{"a take-over", `{"take_over":{"why":"manual"}}`, "1"},
-			{"a result that does not read", `{"backup":`, "0"},
+		for _, tc := range []struct {
+			name, result, live string
+			named              bool
+		}{
+			{"a take-over", `{"take_over":{"why":"manual"}}`, "1", false},
+			{"a result that does not read", `{"backup":`, "0", false},
+			{"a restore", `{"backup":{"id":"b1"}}`, "0", true},
 		} {
 			for _, q := range []string{`DELETE FROM api_tokens`, `DELETE FROM password_links`} {
 				if _, err := db.Exec(ctx, q); err != nil {
@@ -262,7 +298,7 @@ func TestTheStartTakesTheNoteOfWhatEndedWithAnyResult(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			for name, text := range map[string]string{"last.json.pending": tc.result, "ended.json": `{"revoked_tokens":{"h":"2026-12-08T09:00:00Z"}}`} {
+			for name, text := range map[string]string{"last.json.pending": tc.result, "ended.json": `{"revoked_tokens":{"h":"2026-12-08T09:00:00Z"},"unread":["accounts","passkeys"]}`} {
 				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -276,6 +312,15 @@ func TestTheStartTakesTheNoteOfWhatEndedWithAnyResult(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(dir, "ended.json")); err == nil {
 				t.Errorf("%s: the note is still there", tc.name)
+			}
+			// What could not be compared stands in the audit log and in the result, which the page shows
+			var details string
+			if err := db.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'backup.restored' ORDER BY id DESC LIMIT 1`).Scan(&details); err != nil {
+				t.Fatal(err)
+			}
+			last := backup.LastResult(dataDir)
+			if tc.named && (!strings.Contains(details, `"not_compared":["accounts","passkeys"]`) || last == nil || !slices.Equal(last.NotCompared, []string{"accounts", "passkeys"})) {
+				t.Errorf("%s: the audit log has %s, the result %+v", tc.name, details, last)
 			}
 			if res := afterRestore(ctx, &config.Config{DataDir: dataDir}, db); res != nil {
 				t.Errorf("%s: finished twice", tc.name)

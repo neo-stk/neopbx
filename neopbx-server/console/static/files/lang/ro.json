@@ -1973,6 +1973,7 @@
     "restore_what": "Restaurezi copia de siguranță din {date}, creată de NeoPBX {version}?",
     "restored_env": "Fișierul de setări al copiei este în {path}. Compară-l cu cel al acestui server.",
     "restored_left_out": "Lăsat deoparte din baza de date a copiei, după tip: {lines}.",
+    "restored_not_compared": "Nu s-a putut compara cu datele de dinainte: {parts}. Ce era revocat, dezactivat sau șters acolo poate funcționa din nou, așa că verifică.",
     "restored_safety": "Datele anterioare se află în copia de siguranță {id}.",
     "restored_sequences": "Secvențe mutate după ID-urile restaurate: {names}.",
     "restored_text": "{by} a restaurat o copie de siguranță la",
