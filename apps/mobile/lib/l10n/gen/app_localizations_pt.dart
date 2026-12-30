@@ -3345,6 +3345,40 @@ class AppLocalizationsPt extends AppLocalizations {
   String get keypad => 'Teclado';
 
   @override
+  String get knockAdmit => 'Admitir';
+
+  @override
+  String knockCount(String count) {
+    return 'Em espera: $count';
+  }
+
+  @override
+  String get knockDeny => 'Recusar';
+
+  @override
+  String get knockFailed => 'Não funcionou. Tente novamente.';
+
+  @override
+  String get knockJoin => 'Participar';
+
+  @override
+  String knockMore(String count) {
+    return 'Mais $count a aguardar';
+  }
+
+  @override
+  String get knockNone => 'Agora ninguém está à espera';
+
+  @override
+  String get knockNotice => 'Alguém aguarda a sua reunião';
+
+  @override
+  String get knockPersonal => 'Sala pessoal';
+
+  @override
+  String get knockTitle => 'Pessoas que aguardam as suas reuniões';
+
+  @override
   String get microphone => 'Microfone';
 
   @override
@@ -3925,6 +3959,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Mostra apenas NeoPBX e Nova mensagem, sem resposta rápida.';
+
+  @override
+  String get settingsNotifyMeetings => 'Reuniões';
 
   @override
   String get settingsNotifyMessages => 'Mensagens';

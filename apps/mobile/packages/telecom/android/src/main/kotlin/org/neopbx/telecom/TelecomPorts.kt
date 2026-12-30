@@ -38,13 +38,13 @@ object PushMessageParser {
         val handle = sanitizeField(data["handle"]) ?: return null
         val serverId = sanitizeField(data["server_id"]) ?: sanitizeField(data["serverId"]) ?: ""
         val kindRaw = (sanitizeField(data["kind"], maxLength = 64) ?: "incoming_call").lowercase()
-        // The relay's kinds are incoming_call, ended_elsewhere, message and voicemail
+        // The relay's kinds are incoming_call, ended_elsewhere, message, voicemail, fax and knock
         // (docs/push-relay.md). A kind this app does not know never rings.
         val kind = when (kindRaw) {
             "incoming_call", "call" -> WirePushWakeKind.INCOMING_CALL
             "ended_elsewhere", "call_ended_elsewhere", "cancel" ->
                 WirePushWakeKind.CALL_ENDED_ELSEWHERE
-            "message", "voicemail", "fax", "alert", "chat", "missed" -> WirePushWakeKind.ALERT
+            "message", "voicemail", "fax", "knock", "alert", "chat", "missed" -> WirePushWakeKind.ALERT
             else -> return null
         }
         val callId = sanitizeField(data["call_id"]) ?: sanitizeField(data["callId"])

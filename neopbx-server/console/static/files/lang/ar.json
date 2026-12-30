@@ -7734,6 +7734,7 @@
     "kind_personal": "غرفة شخصية",
     "kind_scheduled": "مجدول",
     "knock_more": "عدد المنتظرين الآخرين: {count}",
+    "knock_none": "لا أحد ينتظر الآن",
     "knock_said": "{name} ينتظر: {title}",
     "knock_title": "المنتظرون لاجتماعاتك",
     "link_copied": "تم نسخ الرابط.",

@@ -61,10 +61,24 @@ func TestTheOrganiserHearsWhoWaitsWhileNobodyRunsTheMeeting(t *testing.T) {
 	if err := w.svc.Leave(w.ctx, roomOf(w, anna), mira.Participant, ""); err != nil {
 		t.Fatal(err)
 	}
-	want("Mira gives up", 0, false)
-	join("Mira", nil)
+	want("Mira gives up", 0, true)
+	mira = join("Mira", nil)
 	want("Mira knocks again at once", 1, false)
+	w.svc.lookAtKnocks(w.ctx)
+	if last != (told{}) {
+		t.Fatalf("pushed twice in a minute: %+v", last)
+	}
 	w.now = w.now.Add(knockPushEvery)
+	w.svc.lookAtKnocks(w.ctx)
+	want("the push that was held back", 1, true)
+	w.svc.lookAtKnocks(w.ctx)
+	if last != (told{}) {
+		t.Fatalf("pushed again for the same wait: %+v", last)
+	}
+	w.now = w.now.Add(knockPushEvery)
+	if err := w.svc.Me(w.ctx, roomOf(w, anna), mira.Participant); err != nil {
+		t.Fatal(err)
+	}
 	lea := join("Lea", nil)
 	want("Lea a minute later", 2, true)
 
@@ -74,9 +88,13 @@ func TestTheOrganiserHearsWhoWaitsWhileNobodyRunsTheMeeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	listed("after Mira's browser broke off", anna, 1)
+	w.svc.lookAtKnocks(w.ctx)
+	if last != (told{}) {
+		t.Fatalf("Lea still waits: %+v", last)
+	}
 
 	organiser := join("Anna", &anna)
-	want("the organiser comes in", 0, false)
+	want("the organiser comes in", 0, true)
 	join("Ben", nil)
 	want("Ben, with the organiser there", 0, false)
 	listed("with the organiser there", anna, 0)
@@ -100,6 +118,40 @@ func TestTheOrganiserHearsWhoWaitsWhileNobodyRunsTheMeeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("Lea is let in from the notice", 1, false)
+}
+
+// The phones take the notice back also when the only browser in the lobby
+// broke off without a word, and when the meeting is deleted.
+func TestTheOrganisersPhonesHearThatNobodyWaitsAnyMore(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	var pushed []int
+	w.svc.SetKnocked(func(_ int64, k Knock, push bool) {
+		if push {
+			pushed = append(pushed, len(k.Waiting))
+		}
+	})
+	if _, err := w.join(roomOf(w, anna), "Mira", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(knockerSilent)
+	w.svc.lookAtKnocks(w.ctx)
+	w.svc.lookAtKnocks(w.ctx)
+	if !slices.Equal(pushed, []int{1, 0}) {
+		t.Fatalf("a browser that broke off: %v", pushed)
+	}
+
+	pushed = nil
+	m := w.instant(anna, Input{Lobby: yes()})
+	if _, err := w.join(m, "Lea", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.Delete(w.ctx, anna, actor(anna), m.id); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(pushed, []int{1, 0}) {
+		t.Fatalf("a deleted meeting: %v", pushed)
+	}
 }
 
 // roomOf is a person's own room as it is now.

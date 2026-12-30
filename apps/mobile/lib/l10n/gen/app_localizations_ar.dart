@@ -3310,6 +3310,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get keypad => 'لوحة المفاتيح';
 
   @override
+  String get knockAdmit => 'السماح بالدخول';
+
+  @override
+  String knockCount(String count) {
+    return 'في الانتظار: $count';
+  }
+
+  @override
+  String get knockDeny => 'رفض';
+
+  @override
+  String get knockFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String get knockJoin => 'انضمام';
+
+  @override
+  String knockMore(String count) {
+    return 'عدد المنتظرين الآخرين: $count';
+  }
+
+  @override
+  String get knockNone => 'لا أحد ينتظر الآن';
+
+  @override
+  String get knockNotice => 'هناك من ينتظر اجتماعك';
+
+  @override
+  String get knockPersonal => 'غرفة شخصية';
+
+  @override
+  String get knockTitle => 'المنتظرون لاجتماعاتك';
+
+  @override
   String get microphone => 'الميكروفون';
 
   @override
@@ -3880,6 +3914,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'يعرض NeoPBX ورسالة جديدة فقط، دون رد سريع.';
+
+  @override
+  String get settingsNotifyMeetings => 'الاجتماعات';
 
   @override
   String get settingsNotifyMessages => 'الرسائل';

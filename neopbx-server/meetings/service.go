@@ -116,14 +116,16 @@ type Service struct {
 	// until when (#939).
 	phoneRings map[string]time.Time
 	// knocked tells an organiser who waits; seen is when a browser in the
-	// lobby last asked, knockPushed when a meeting last pushed (knock.go).
+	// lobby last asked, knockPushed when a meeting last pushed, knockTold
+	// whether the organiser's phones show that somebody waits (knock.go).
 	knocked     func(accountID int64, k Knock, push bool)
 	seen        map[int64]time.Time
 	knockPushed map[int64]time.Time
 	// lobbies is what each meeting told of its lobby in the last second
 	// (lobbyChanged); later runs something after a while (tests replace it).
-	lobbies map[int64]*lobbyNews
-	later   func(d time.Duration, fn func())
+	lobbies   map[int64]*lobbyNews
+	later     func(d time.Duration, fn func())
+	knockTold map[int64]bool
 	// asked is when a participant was last asked for their camera.
 	asked map[int64]time.Time
 	// checks are the self tests of the last minutes by address (selftest.go).
@@ -164,7 +166,7 @@ func New(o Options) (*Service, error) {
 	}
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
 		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
-		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
+		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, knockTold: map[int64]bool{}, asked: map[int64]time.Time{},
 		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce), drawn: map[int64][]time.Time{}, lobbies: map[int64]*lobbyNews{},
 		later: func(d time.Duration, fn func()) { time.AfterFunc(d, fn) }}
 	if o.Settings.On {
@@ -632,6 +634,7 @@ func (s *Service) Delete(ctx context.Context, v Viewer, actor auditlog.Actor, id
 	if err != nil {
 		return err
 	}
+	s.tellOrganiser(ctx, m, false)
 	s.sweepFiles(ctx)
 	// The rows went with the meeting; their files must not stay behind,
 	// where no retention reaches them.

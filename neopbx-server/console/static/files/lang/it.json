@@ -7734,6 +7734,7 @@
     "kind_personal": "Stanza personale",
     "kind_scheduled": "Pianificata",
     "knock_more": "Altri {count} in attesa",
+    "knock_none": "Ora non aspetta nessuno",
     "knock_said": "{name} è in attesa di {title}",
     "knock_title": "Chi attende le tue riunioni",
     "link_copied": "Link copiato.",

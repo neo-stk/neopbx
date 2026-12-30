@@ -7734,6 +7734,7 @@
     "kind_personal": "Phòng cá nhân",
     "kind_scheduled": "Đã lên lịch",
     "knock_more": "{count} người khác đang chờ",
+    "knock_none": "Hiện không có ai đang chờ",
     "knock_said": "{name} đang chờ {title}",
     "knock_title": "Những người chờ cuộc họp của bạn",
     "link_copied": "Đã sao chép liên kết.",

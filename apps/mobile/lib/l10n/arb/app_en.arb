@@ -4840,6 +4840,56 @@
   "@keypad": {
     "description": "Product key caller.call.keypad"
   },
+  "knockAdmit": "Admit",
+  "@knockAdmit": {
+    "description": "Product key meet.admit"
+  },
+  "knockCount": "Waiting: {count}",
+  "@knockCount": {
+    "description": "Product key meet.lobby_count",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "knockDeny": "Deny",
+  "@knockDeny": {
+    "description": "Product key meet.deny"
+  },
+  "knockFailed": "That did not work. Try again.",
+  "@knockFailed": {
+    "description": "Product key meet.action_failed"
+  },
+  "knockJoin": "Join",
+  "@knockJoin": {
+    "description": "Product key meet.join"
+  },
+  "knockMore": "{count} more are waiting",
+  "@knockMore": {
+    "description": "Product key meetings.knock_more",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "knockNone": "Nobody is waiting now",
+  "@knockNone": {
+    "description": "Product key meetings.knock_none"
+  },
+  "knockNotice": "Someone is waiting for your meeting",
+  "@knockNotice": {
+    "description": "Product key webcaller.push.knock_title"
+  },
+  "knockPersonal": "Personal room",
+  "@knockPersonal": {
+    "description": "Product key meetings.kind_personal"
+  },
+  "knockTitle": "People waiting for your meetings",
+  "@knockTitle": {
+    "description": "Product key meetings.knock_title"
+  },
   "microphone": "Microphone",
   "@microphone": {
     "description": "Product key webcaller.settings.microphone"
@@ -5636,6 +5686,10 @@
   "settingsNotifyHidePreviewHint": "Shows only NeoPBX and New message, without quick reply.",
   "@settingsNotifyHidePreviewHint": {
     "description": "Product key mobile.settings.notify_hide_preview_hint"
+  },
+  "settingsNotifyMeetings": "Meetings",
+  "@settingsNotifyMeetings": {
+    "description": "Product key meetings.list_heading"
   },
   "settingsNotifyMessages": "Messages",
   "@settingsNotifyMessages": {

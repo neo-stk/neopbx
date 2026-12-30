@@ -752,7 +752,8 @@ func TestServeWithoutAsteriskReachable(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		code := get("/api/pbx/status", &status)
-		if code == 200 && status.Data.Config.Revision != nil && status.Data.Link.Error != nil {
+		// More than one configuration is written while the server starts: the files match the last
+		if m := status.Data.Config.MatchesDisk; code == 200 && status.Data.Config.Revision != nil && status.Data.Link.Error != nil && m != nil && *m {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -760,7 +761,7 @@ func TestServeWithoutAsteriskReachable(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if !status.Data.Enabled || status.Data.Link.Connected || status.Data.Config.MatchesDisk == nil || !*status.Data.Config.MatchesDisk {
+	if !status.Data.Enabled || status.Data.Link.Connected {
 		t.Errorf("status %+v", status.Data)
 	}
 	fi, err := os.Stat(filepath.Join(dir, "ari-password"))

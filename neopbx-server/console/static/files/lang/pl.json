@@ -7734,6 +7734,7 @@
     "kind_personal": "Pokój osobisty",
     "kind_scheduled": "Zaplanowane",
     "knock_more": "Czeka jeszcze: {count}",
+    "knock_none": "Teraz nikt nie czeka",
     "knock_said": "{name} czeka na: {title}",
     "knock_title": "Osoby czekające na Twoje spotkania",
     "link_copied": "Link skopiowany.",

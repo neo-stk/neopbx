@@ -202,6 +202,8 @@ Future<ProviderContainer> pumpApp(
   bool connectedFax = false,
   FaxFilePlatform? faxFiles,
   FaxScanner? faxScanner,
+  // What main() starts before the first screen
+  void Function(ProviderContainer container)? beforeScreen,
 }) async {
   tester.view
     ..physicalSize = size * pixelRatio
@@ -343,6 +345,7 @@ Future<ProviderContainer> pumpApp(
     }
   });
   addTearDown(container.dispose);
+  beforeScreen?.call(container);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
   await tester.pumpAndSettle();
   await settleImages(tester);

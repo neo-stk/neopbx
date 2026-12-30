@@ -950,6 +950,10 @@ class TelecomCoordinatorTest {
             WirePushWakeKind.ALERT,
             PushMessageParser.parse(mapOf("handle" to "h4", "server_id" to "s", "kind" to "fax"))?.kind,
         )
+        assertEquals(
+            WirePushWakeKind.ALERT,
+            PushMessageParser.parse(mapOf("handle" to "h5", "server_id" to "s", "kind" to "knock"))?.kind,
+        )
         assertNull(PushMessageParser.parse(mapOf("handle" to "h3", "server_id" to "s", "kind" to "telex")))
 
         val h = createHarness()

@@ -1,7 +1,7 @@
 # Push für die Handy-App
 
-NeoPBX weckt die Handy-App bei Anrufen, Chatnachrichten, neuen Sprachnachrichten und Faxen. Die App
-liest die Details von deiner Telefonanlage. Unter Einstellungen → Allgemein → Push für die
+NeoPBX weckt die Handy-App bei Anrufen, Chatnachrichten, neuen Sprachnachrichten, Faxen und wenn
+jemand auf dein Meeting wartet. Die App liest die Details von deiner Telefonanlage. Unter Einstellungen → Allgemein → Push für die
 Handy-App kannst du den Dienst ausschalten oder ein eigenes Relay auswählen. Standardmäßig
 verwendet NeoPBX `https://push.neopbx.org`. Auf der Seite Telefonanlage siehst du die Registrierung
 und die Zustellzahlen seit dem Start der Telefonanlage.

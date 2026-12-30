@@ -3,6 +3,12 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Your own push relay: update it for the meetings' notice
+
+This concerns servers with a push relay of their own (**Settings**, **General**, **Push for the phone app**). Update the relay
+together with NeoPBX: one from before this version refuses the push that says somebody waits to be let into a meeting.
+Calls, chat, voicemail and faxes wake the phones as before.
+
 ## Snom, Mitel and AudioCodes phones load the phonebook
 
 Where **Phones load the phonebook** is on in the provisioning settings, these phones load it too from their next fetch, as

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -51,6 +53,8 @@ const (
 	knockersNamed = 5
 	// maxWaiting is how many can wait at one meeting.
 	maxWaiting = 100
+	// knockLook is how often RunKnocks looks at the meetings where people wait.
+	knockLook = 5 * time.Second
 )
 
 // lobbyNews is what a meeting last told of its lobby.
@@ -62,7 +66,8 @@ type lobbyNews struct {
 }
 
 // SetKnocked gives the service who tells an organiser of a knock: push says
-// that their browsers without an open tab hear of it too. It must not block.
+// that their browsers without an open tab and their phones hear of it too,
+// with nobody waiting that the phones take their notice back. It must not block.
 func (s *Service) SetKnocked(fn func(accountID int64, k Knock, push bool)) { s.knocked = fn }
 
 // heard notes that a browser in the lobby is still there.
@@ -170,8 +175,70 @@ func (s *Service) tryOrganiser(ctx context.Context, m *Meeting, came bool) error
 	if err != nil {
 		return err
 	}
-	s.knocked(m.organiserID, k, came && len(k.Waiting) > 0 && s.knockPushDue(m.id))
+	s.knocked(m.organiserID, k, s.knockPush(m.id, k.Count > 0, came))
 	return nil
+}
+
+// knockPush reports whether a meeting pushes now: when somebody came to wait,
+// and once more when nobody waits any longer. A push held back because the
+// last one was less than a minute ago follows from RunKnocks.
+func (s *Service) knockPush(meetingID int64, waiting, came bool) bool {
+	s.mu.Lock()
+	told, watched := s.knockTold[meetingID]
+	if !waiting {
+		delete(s.knockTold, meetingID)
+	}
+	s.mu.Unlock()
+	if !waiting {
+		return told
+	}
+	if !came && (!watched || told) {
+		return false
+	}
+	due := s.knockPushDue(meetingID)
+	s.mu.Lock()
+	s.knockTold[meetingID] = told || due
+	s.mu.Unlock()
+	return due
+}
+
+// RunKnocks looks after the meetings where people wait: a browser that broke
+// off says nothing, and a push may have been held back.
+func (s *Service) RunKnocks(ctx context.Context) {
+	ticker := time.NewTicker(knockLook)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.lookAtKnocks(ctx)
+		}
+	}
+}
+
+func (s *Service) lookAtKnocks(ctx context.Context) {
+	s.mu.Lock()
+	ids := slices.Collect(maps.Keys(s.knockTold))
+	s.mu.Unlock()
+	for _, id := range ids {
+		m, err := Get(ctx, s.db, id)
+		if errors.Is(err, ErrNotFound) {
+			s.mu.Lock()
+			delete(s.knockTold, id)
+			s.mu.Unlock()
+		}
+		if err != nil {
+			continue
+		}
+		k, err := s.knock(ctx, m)
+		if err != nil || s.knocked == nil {
+			continue
+		}
+		if s.knockPush(id, k.Count > 0, false) {
+			s.knocked(m.organiserID, k, true)
+		}
+	}
 }
 
 // knockPushDue reports whether a meeting may push now, and notes that it does.

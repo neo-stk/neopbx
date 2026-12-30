@@ -30,6 +30,17 @@ class PushRegistration {
   /// `voicemail`, `fax`): the server sends none of them to this install.
   final List<String> alertsOff;
 
+  PushRegistration without(String alert) => PushRegistration(
+    platform: platform,
+    token: token,
+    deviceCredential: deviceCredential,
+    appVersion: appVersion,
+    alertsOff: [
+      for (final kind in alertsOff)
+        if (kind != alert) kind,
+    ],
+  );
+
   /// `voip` for `ios_voip`, `alert` for the others.
   String get kind => platform == 'ios_voip' ? 'voip' : 'alert';
 
@@ -142,17 +153,27 @@ class ServerPushApi implements PushServerApi {
     return caller.jsonWithHeaders(method, path, body: body, headers: {'X-Neopbx-Sip-Password': sipPassword});
   }
 
+  /// A server from before the meetings' notice (#3563) refuses a registration
+  /// that turns it off, and calls would not wake the phone: it gets the rest.
+  Future<Object?> _knownAlertsOff(PushRegistration registration, Future<Object?> Function(Object body) send) async {
+    try {
+      return await send(registration.toJson());
+    } on ApiException catch (e) {
+      if (e.code != 'mobile_push_input_invalid' || !registration.alertsOff.contains('knock')) rethrow;
+      return send(registration.without('knock').toJson());
+    }
+  }
+
   @override
   Future<PushRegistrationAnswer> register({
     required String deviceId,
     required String sipPassword,
     required PushRegistration registration,
   }) async {
-    final data = await _withSipPassword(
-      'PUT',
-      '/api/me/devices/${Uri.encodeComponent(deviceId)}/push',
-      sipPassword,
-      body: registration.toJson(),
+    final data = await _knownAlertsOff(
+      registration,
+      (body) =>
+          _withSipPassword('PUT', '/api/me/devices/${Uri.encodeComponent(deviceId)}/push', sipPassword, body: body),
     );
     if (data is! Map<String, Object?>) return const PushRegistrationAnswer(serverId: '');
     return PushRegistrationAnswer(
@@ -167,7 +188,10 @@ class ServerPushApi implements PushServerApi {
     if (caller is! AppApiCaller) {
       throw const ApiException(ApiFailure.refused, code: 'app_session_required');
     }
-    final data = await caller.jsonWithHeaders('PUT', '/api/me/push', body: registration.toJson(), headers: const {});
+    final data = await _knownAlertsOff(
+      registration,
+      (body) => caller.jsonWithHeaders('PUT', '/api/me/push', body: body, headers: const {}),
+    );
     return data is Map<String, Object?> ? (data['server_id'] as String? ?? '') : '';
   }
 

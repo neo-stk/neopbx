@@ -3278,6 +3278,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get keypad => '키패드';
 
   @override
+  String get knockAdmit => '입장 허락';
+
+  @override
+  String knockCount(String count) {
+    return '대기 중: $count';
+  }
+
+  @override
+  String get knockDeny => '거부';
+
+  @override
+  String get knockFailed => '잘 되지 않았습니다. 다시 시도하세요.';
+
+  @override
+  String get knockJoin => '참가';
+
+  @override
+  String knockMore(String count) {
+    return '$count명 더 대기 중';
+  }
+
+  @override
+  String get knockNone => '지금 기다리는 사람이 없습니다';
+
+  @override
+  String get knockNotice => '회의를 기다리는 사람이 있습니다';
+
+  @override
+  String get knockPersonal => '개인 회의실';
+
+  @override
+  String get knockTitle => '내 회의를 기다리는 사람';
+
+  @override
   String get microphone => '마이크';
 
   @override
@@ -3841,6 +3875,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => '빠른 답장 없이 NeoPBX와 새 메시지만 표시합니다.';
+
+  @override
+  String get settingsNotifyMeetings => '회의';
 
   @override
   String get settingsNotifyMessages => '메시지';

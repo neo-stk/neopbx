@@ -130,6 +130,7 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       text.settingsNotifyMessages,
       text.settingsNotifyHidePreview,
       text.settingsNotifyVoicemail,
+      if (rows.faxAlert != null) text.settingsNotifyMeetings,
       text.settingsNotifyMissed,
       for (final row in rows.permission.whereType<LineRow>()) row.label,
     ],

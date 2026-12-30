@@ -3342,6 +3342,40 @@ class AppLocalizationsRo extends AppLocalizations {
   String get keypad => 'Tastatură';
 
   @override
+  String get knockAdmit => 'Primește';
+
+  @override
+  String knockCount(String count) {
+    return 'În așteptare: $count';
+  }
+
+  @override
+  String get knockDeny => 'Respinge';
+
+  @override
+  String get knockFailed => 'Nu a funcționat. Încearcă din nou.';
+
+  @override
+  String get knockJoin => 'Alătură-te';
+
+  @override
+  String knockMore(String count) {
+    return 'Mai așteaptă: $count';
+  }
+
+  @override
+  String get knockNone => 'Acum nu așteaptă nimeni';
+
+  @override
+  String get knockNotice => 'Cineva așteaptă întâlnirea dvs.';
+
+  @override
+  String get knockPersonal => 'Cameră personală';
+
+  @override
+  String get knockTitle => 'Persoane care așteaptă întâlnirile dvs.';
+
+  @override
   String get microphone => 'Microfon';
 
   @override
@@ -3921,6 +3955,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Afișează doar NeoPBX și Mesaj nou, fără răspuns rapid.';
+
+  @override
+  String get settingsNotifyMeetings => 'Întâlniri';
 
   @override
   String get settingsNotifyMessages => 'Mesaje';

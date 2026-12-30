@@ -7734,6 +7734,7 @@
     "kind_personal": "Kişisel oda",
     "kind_scheduled": "Planlanmış",
     "knock_more": "{count} kişi daha bekliyor",
+    "knock_none": "Şu anda bekleyen kimse yok",
     "knock_said": "{name} bekliyor: {title}",
     "knock_title": "Toplantılarınızı bekleyenler",
     "link_copied": "Bağlantı kopyalandı.",

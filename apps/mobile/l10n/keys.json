@@ -1512,5 +1512,16 @@
   "forwardingWhenClosed": "incoming.step4_closed",
   "forwardingWhenHoliday": "incoming.on_holidays",
   "forwardingWhenOpen": "incoming.step2_open",
-  "forwardingWhenTimes": "forwarding.when_times"
+  "forwardingWhenTimes": "forwarding.when_times",
+  "knockAdmit": "meet.admit",
+  "knockDeny": "meet.deny",
+  "knockFailed": "meet.action_failed",
+  "knockJoin": "meet.join",
+  "knockCount": "meet.lobby_count",
+  "knockMore": "meetings.knock_more",
+  "knockNone": "meetings.knock_none",
+  "knockNotice": "webcaller.push.knock_title",
+  "knockPersonal": "meetings.kind_personal",
+  "knockTitle": "meetings.knock_title",
+  "settingsNotifyMeetings": "meetings.list_heading"
 }

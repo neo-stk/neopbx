@@ -7734,6 +7734,7 @@
     "kind_personal": "Henkilökohtainen huone",
     "kind_scheduled": "Ajoitettu",
     "knock_more": "Odottajia lisäksi: {count}",
+    "knock_none": "Kukaan ei odota nyt",
     "knock_said": "{name} odottaa: {title}",
     "knock_title": "Kokouksiasi odottavat",
     "link_copied": "Linkki kopioitu.",

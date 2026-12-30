@@ -183,8 +183,10 @@ While somebody waits, in the lobby or for the organiser, and nobody who runs the
 its organiser sees them in the console and the web caller, with Admit and Deny and the way into the
 meeting (`KnockNotices.svelte`; `GET /api/meetings/knocks` and the live event `meeting.knock`,
 [live-events.md](live-events.md)). Browsers without an open tab get a push
-([web-push.md](web-push.md)), at most one a minute per meeting, so a guest who joins and leaves again
-and again does not ring each time. A browser that has not asked for 90 seconds counts as gone; a
+([web-push.md](web-push.md)) and Android phones too ([push-relay.md](push-relay.md)), at most one a minute per meeting,
+so a guest who joins and leaves again and again does not ring each time. Who still waits when the minute is over is pushed
+then (`RunKnocks`). The phones get one more once nobody waits or somebody else let them in, and take their notification
+back. In the phone app a tap opens who waits, with the same answers ([mobile.md](mobile.md#who-waits-for-a-meeting)). A browser that has not asked for 90 seconds counts as gone; a
 caller waits until their call ends. An organiser counts as there while they are in the room, and for
 a minute after they were let in. The notice names the first five and says how many more wait. What happens
 in the lobby within a second is told together, to the organiser and to the room. 100 people can wait at

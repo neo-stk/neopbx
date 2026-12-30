@@ -7734,6 +7734,7 @@
     "kind_personal": "Personal room",
     "kind_scheduled": "Scheduled",
     "knock_more": "{count} more are waiting",
+    "knock_none": "Nobody is waiting now",
     "knock_said": "{name} is waiting for {title}",
     "knock_title": "People waiting for your meetings",
     "link_copied": "Link copied.",

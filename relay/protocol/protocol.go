@@ -44,6 +44,10 @@ const (
 	// Fax is a fax that arrived in a box the person reads, or the end of
 	// one they sent.
 	Fax Kind = "fax"
+	// Knock says that the people who wait to be let into a meeting of the
+	// person changed: the app reads who still waits. Android only, until the
+	// iPhone app has a text for it.
+	Knock Kind = "knock"
 )
 
 type Result string
@@ -121,6 +125,8 @@ func (w Wake) Valid() bool {
 		return w.Platform != IOSAlert
 	case EndedElsewhere, Message, Voicemail, Fax:
 		return w.Platform != IOSVoIP
+	case Knock:
+		return w.Platform == Android
 	default:
 		return false
 	}

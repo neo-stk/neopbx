@@ -7734,6 +7734,7 @@
     "kind_personal": "個人ルーム",
     "kind_scheduled": "予定",
     "knock_more": "ほか{count}人が待っています",
+    "knock_none": "現在、待っている人はいません",
     "knock_said": "{name}さんが{title}を待っています",
     "knock_title": "あなたの会議を待っている人",
     "link_copied": "リンクをコピーしました。",

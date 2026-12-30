@@ -12,6 +12,7 @@ import '../chat/chat_providers.dart';
 import '../fax/fax_models.dart';
 import '../fax/fax_notifications.dart';
 import '../fax/fax_repository.dart';
+import '../meetings/meeting_knocks.dart';
 import '../settings/settings_providers.dart';
 import 'push_api.dart';
 import 'push_service.dart';
@@ -69,7 +70,12 @@ final pushServiceProvider = Provider<PushService>((ref) {
 
   void alerts(NotificationSettings? s) {
     if (s == null) return;
-    service.setAlertsOff([if (!s.messages) 'message', if (!s.voicemail) 'voicemail', if (!s.fax) 'fax']);
+    service.setAlertsOff([
+      if (!s.messages) 'message',
+      if (!s.voicemail) 'voicemail',
+      if (!s.fax) 'fax',
+      if (!s.meetings) 'knock',
+    ]);
   }
 
   sync(ref.read(phoneSystemsProvider).value);
@@ -179,6 +185,10 @@ class _AppPushAlertSink implements PushAlertSink {
     }
     await showFaxNotification(_ref, systemId: systemId, faxId: faxId, fax: fax, l10n: l10n);
   }
+
+  @override
+  Future<void> knock({required String systemId, required String meetingId}) =>
+      _ref.read(meetingKnocksProvider.notifier).wake(systemId, meetingId);
 
   @override
   Future<void> voicemail({required String systemId, required String messageId}) async {

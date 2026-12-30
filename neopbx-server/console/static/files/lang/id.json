@@ -7734,6 +7734,7 @@
     "kind_personal": "Ruang pribadi",
     "kind_scheduled": "Terjadwal",
     "knock_more": "{count} lagi menunggu",
+    "knock_none": "Tidak ada yang menunggu sekarang",
     "knock_said": "{name} menunggu {title}",
     "knock_title": "Orang yang menunggu rapat Anda",
     "link_copied": "Tautan disalin.",

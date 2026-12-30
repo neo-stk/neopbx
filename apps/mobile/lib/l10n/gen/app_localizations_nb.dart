@@ -3333,6 +3333,40 @@ class AppLocalizationsNb extends AppLocalizations {
   String get keypad => 'Tastatur';
 
   @override
+  String get knockAdmit => 'Slipp inn';
+
+  @override
+  String knockCount(String count) {
+    return 'Venter: $count';
+  }
+
+  @override
+  String get knockDeny => 'Avvis';
+
+  @override
+  String get knockFailed => 'Det fungerte ikke. Prøv igjen.';
+
+  @override
+  String get knockJoin => 'Bli med';
+
+  @override
+  String knockMore(String count) {
+    return '$count til venter';
+  }
+
+  @override
+  String get knockNone => 'Ingen venter nå';
+
+  @override
+  String get knockNotice => 'Noen venter på møtet ditt';
+
+  @override
+  String get knockPersonal => 'Personlig rom';
+
+  @override
+  String get knockTitle => 'Personer som venter på møtene dine';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3906,6 +3940,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Viser bare NeoPBX og Ny melding, uten hurtigsvar.';
+
+  @override
+  String get settingsNotifyMeetings => 'Møter';
 
   @override
   String get settingsNotifyMessages => 'Meldinger';

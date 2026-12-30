@@ -7734,6 +7734,7 @@
     "kind_personal": "Sala pessoal",
     "kind_scheduled": "Agendada",
     "knock_more": "Mais {count} a aguardar",
+    "knock_none": "Agora ninguém está à espera",
     "knock_said": "{name} aguarda: {title}",
     "knock_title": "Pessoas que aguardam as suas reuniões",
     "link_copied": "Link copiado.",

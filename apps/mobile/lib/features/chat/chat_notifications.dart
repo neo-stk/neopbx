@@ -20,6 +20,10 @@ const faxNotificationConversation = 'neopbx-fax';
 /// The notification that shows how far a fax sent from here is.
 const faxProgressNotificationConversation = 'neopbx-fax-progress';
 
+/// The start of the conversation id of a notification that somebody waits to
+/// be let into a meeting; the meeting's id follows. A tap shows who waits.
+const knockNotificationConversation = 'neopbx-knock-';
+
 /// The conversation id of a notification about a call that ended while the
 /// phone was offline (#870): tapping it opens Recent.
 const missedCallNotificationConversation = 'neopbx-missed-call';
@@ -40,6 +44,7 @@ class ChatLocalNotification {
     this.channelName = 'Chat messages',
     this.publicBody = 'New message',
     this.hidePreview = false,
+    this.canReply = true,
   });
 
   final String systemId;
@@ -58,6 +63,9 @@ class ChatLocalNotification {
   final String publicBody;
   final bool hidePreview;
 
+  /// Not a chat message when false: no reply and no mark-as-read.
+  final bool canReply;
+
   Map<String, Object?> toMap() => {
     'systemId': systemId,
     'conversationId': conversationId,
@@ -71,6 +79,7 @@ class ChatLocalNotification {
     'channelName': channelName,
     'publicBody': publicBody,
     'hidePreview': hidePreview,
+    'canReply': canReply,
   };
 }
 

@@ -119,6 +119,13 @@ func (s *Service) Fax(accounts []int64, faxID int64, at time.Time) {
 	}
 }
 
+// Knock wakes the account's phones when who waits to be let into one of
+// their meetings changed. The wake names the meeting only; the app reads
+// who waits, and takes its notice back when nobody does.
+func (s *Service) Knock(account int64, meetingID string, at time.Time) {
+	s.enqueue(notification{kind: protocol.Knock, id: meetingID, accounts: []int64{account}, at: at})
+}
+
 // Run processes events in order. Sustained provider latency cannot hold the
 // event worker or the engine. A device's provider requests stay in order.
 func (s *Service) Run(ctx context.Context) {

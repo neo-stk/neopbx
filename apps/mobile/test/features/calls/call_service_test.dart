@@ -954,6 +954,11 @@ class _FakePushAlerts implements PushAlertSink {
   @override
   Future<void> fax({required String systemId, required String faxId}) async => faxes.add((systemId, faxId));
 
+  final List<(String, String)> knocks = [];
+
+  @override
+  Future<void> knock({required String systemId, required String meetingId}) async => knocks.add((systemId, meetingId));
+
   @override
   Future<void> callEndedOffline({required String systemId}) async => endedOffline.add(systemId);
 }
@@ -6396,6 +6401,12 @@ void main() {
         expect(pushApi.pendingReads.last.deviceId, isEmpty, reason: 'the account route, not a device');
         expect(pushApi.pendingReads.last.credential, pushApi.accountRegistered.single.deviceCredential);
         expect(alerts.voicemails, [('fernhill', 'vm-9')]);
+        pushApi.items['h-k'] = [const PushItem(handle: 'h-k', kind: 'knock', itemId: '31', state: 'new')];
+        await telecom.simulatePush(
+          tc.PushWakePayload(handle: 'h-k', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+        );
+        await _pumpMicrotasks(12);
+        expect(alerts.knocks, [('fernhill', '31')]);
       });
 
       test(

@@ -3337,6 +3337,40 @@ class AppLocalizationsFi extends AppLocalizations {
   String get keypad => 'Näppäimistö';
 
   @override
+  String get knockAdmit => 'Päästä sisään';
+
+  @override
+  String knockCount(String count) {
+    return 'Odottaa: $count';
+  }
+
+  @override
+  String get knockDeny => 'Hylkää';
+
+  @override
+  String get knockFailed => 'Se ei onnistunut. Yritä uudelleen.';
+
+  @override
+  String get knockJoin => 'Liity';
+
+  @override
+  String knockMore(String count) {
+    return 'Odottajia lisäksi: $count';
+  }
+
+  @override
+  String get knockNone => 'Kukaan ei odota nyt';
+
+  @override
+  String get knockNotice => 'Joku odottaa kokoustasi';
+
+  @override
+  String get knockPersonal => 'Henkilökohtainen huone';
+
+  @override
+  String get knockTitle => 'Kokouksiasi odottavat';
+
+  @override
   String get microphone => 'Mikrofoni';
 
   @override
@@ -3914,6 +3948,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Näyttää vain NeoPBX ja Uusi viesti, ilman pikavastausta.';
+
+  @override
+  String get settingsNotifyMeetings => 'Kokoukset';
 
   @override
   String get settingsNotifyMessages => 'Viestit';

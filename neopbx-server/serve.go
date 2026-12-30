@@ -489,6 +489,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	meetingService.SetPageDrawer(renderer)
 	meetingService.SetKnocked(knockNotice(bus, notifier))
+	registry.Add("meeting knocks", meetingService.RunKnocks)
 	// Webhooks send events to other systems; route points hand calls to
 	// applications of the call control API (docs/webhooks.md,
 	// docs/call-control.md).

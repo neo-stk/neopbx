@@ -3348,6 +3348,40 @@ class AppLocalizationsNl extends AppLocalizations {
   String get keypad => 'Toetsenblok';
 
   @override
+  String get knockAdmit => 'Toelaten';
+
+  @override
+  String knockCount(String count) {
+    return 'Wachtend: $count';
+  }
+
+  @override
+  String get knockDeny => 'Weigeren';
+
+  @override
+  String get knockFailed => 'Dat lukte niet. Probeer het opnieuw.';
+
+  @override
+  String get knockJoin => 'Deelnemen';
+
+  @override
+  String knockMore(String count) {
+    return 'Nog $count wachten';
+  }
+
+  @override
+  String get knockNone => 'Er wacht nu niemand';
+
+  @override
+  String get knockNotice => 'Er wacht iemand op uw vergadering';
+
+  @override
+  String get knockPersonal => 'Persoonlijke ruimte';
+
+  @override
+  String get knockTitle => 'Wie op uw vergaderingen wacht';
+
+  @override
   String get microphone => 'Microfoon';
 
   @override
@@ -3923,6 +3957,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Toont alleen NeoPBX en Nieuw bericht, zonder snel antwoorden.';
+
+  @override
+  String get settingsNotifyMeetings => 'Vergaderingen';
 
   @override
   String get settingsNotifyMessages => 'Berichten';

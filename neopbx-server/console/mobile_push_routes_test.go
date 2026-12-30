@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -258,6 +259,26 @@ func TestMobilePushThroughConsoleRelayAndProviders(t *testing.T) {
 		}
 		mobile.Fax(nil, 78, time.Now())
 
+		// Who waits for a meeting of the person: Android only, the iPhone
+		// app has no text for it yet. The wake names the meeting alone.
+		apples := len(apple.Requests())
+		knocked := func(deviceID string, since int) bool {
+			return slices.ContainsFunc(google.Requests()[since:], func(r pushfake.Request) bool {
+				return strings.Contains(string(r.Body), `"knock"`) && strings.Contains(string(r.Body), strings.Repeat("a"+deviceID, 32))
+			})
+		}
+		mobile.Knock(benID, "31", time.Now())
+		waitMobile(t, "knock at the organiser's phone", func() bool { return knocked(android, 0) })
+		knocks := 0
+		for _, it := range device.do("GET", "/api/me/devices/"+android+"/push/pending", nil).want(t, 200, "knock pending").items() {
+			if m := it.(map[string]any); m["kind"] == "knock" && m["item_id"] == "31" {
+				knocks++
+			}
+		}
+		if knocks != 1 {
+			t.Fatalf("%d pending knocks", knocks)
+		}
+
 		// The app's notification settings turn faxes off: the registration
 		// says so, and no fax wake leaves the server for these phones, nor
 		// a pending item; voicemail still wakes them (#1527)
@@ -283,12 +304,13 @@ func TestMobilePushThroughConsoleRelayAndProviders(t *testing.T) {
 					body.AlertsOff = bad
 					phone.do("PUT", "/api/me/devices/"+p.id+"/push", body).want(t, 400, fmt.Sprint("alerts off ", bad))
 				}
-				body.AlertsOff = []protocol.Kind{protocol.Fax}
+				body.AlertsOff = []protocol.Kind{protocol.Fax, protocol.Knock}
 				phone.do("PUT", "/api/me/devices/"+p.id+"/push", body).want(t, 200, "faxes off")
 			}
 		}
 		appleBefore, googleBefore := len(apple.Requests()), len(google.Requests())
 		mobile.Fax([]int64{benID}, 79, time.Now())
+		mobile.Knock(benID, "32", time.Now())
 		mobile.Voicemail(num, 2, time.Now())
 		waitMobile(t, "voicemail alert with faxes off", func() bool {
 			for _, r := range apple.Requests()[appleBefore:] {
@@ -303,6 +325,14 @@ func TestMobilePushThroughConsoleRelayAndProviders(t *testing.T) {
 		for _, r := range apple.Requests()[appleBefore:] {
 			if strings.Contains(string(r.Body), "push_fax") {
 				t.Errorf("a fax wake went to the iPhone with faxes off: %s", r.Body)
+			}
+		}
+		if knocked(android, googleBefore) {
+			t.Error("a knock went to the Android phone with meetings off")
+		}
+		for _, r := range apple.Requests()[apples:] {
+			if strings.Contains(string(r.Body), "push_knock") {
+				t.Errorf("a knock went to the iPhone: %s", r.Body)
 			}
 		}
 		faxesOn := 0
