@@ -16,6 +16,7 @@
 	} from '#lib/api/phonebook.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -38,13 +39,18 @@
 	}
 	let { entry, departments, department, onclose, onsaved }: Props = $props();
 
+	const mine = $derived(startDepartments('phonebook.edit', departments));
+	const startDepartment = $derived(
+		department && mine.list.some((d) => d.id === department) ? department : mine.first
+	);
+
 	const numberOf = (kind: string) => {
 		const n = entry?.numbers.find((x) => x.kind === kind)?.number;
 		return n ? formatPhone(n) : '';
 	};
 	const form = createForm({
 		initial: untrack(() => ({
-			department_id: department || (departments.find((d) => d.is_default) ?? departments[0])?.id || '',
+			department_id: '',
 			first_name: entry?.first_name ?? '',
 			last_name: entry?.last_name ?? '',
 			company: entry?.company ?? '',
@@ -65,7 +71,7 @@
 			};
 			const saved = entry
 				? await updatePhonebookEntry(entry.id, body)
-				: await createPhonebookEntry('company', body, v.department_id);
+				: await createPhonebookEntry('company', body, v.department_id || startDepartment);
 			toast.success(
 				t(entry ? 'webcaller.contacts.saved' : 'webcaller.contacts.added', { name: saved.display_name })
 			);
@@ -73,6 +79,7 @@
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(form.values.department_id || startDepartment);
 
 	async function remove() {
 		const e = entry;
@@ -107,12 +114,12 @@
 	{onclose}
 >
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
-		{#if !entry && departments.length > 1}
+		{#if !entry && mine.list.length > 1}
 			<Field label={t('users.department')}>
 				{#snippet children(f)}<Select
 						{...f}
-						options={departments.map((d) => ({ value: d.id, label: d.name }))}
-						bind:value={form.values.department_id}
+						options={mine.list.map((d) => ({ value: d.id, label: d.name }))}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

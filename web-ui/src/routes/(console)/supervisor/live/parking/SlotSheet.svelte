@@ -5,11 +5,13 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import type { Department } from '#lib/api/departments.ts';
 	import type { ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { createSlot, updateSlot, type ParkSlot } from '#lib/api/parking.ts';
 	import { slotForm, slotInput, slotProblems, type SlotProblem } from '#lib/callfeatures/parking.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -21,7 +23,7 @@
 	interface Props {
 		/** null adds one */
 		slot: ParkSlot | null;
-		departments: { value: string; label: string }[];
+		departments: readonly Department[];
 		extensions: ExtensionChoice[];
 		onclose: () => void;
 		onsaved: (s: ParkSlot) => void;
@@ -29,6 +31,10 @@
 
 	let { slot, departments, extensions, onclose, onsaved }: Props = $props();
 	const adding = untrack(() => slot === null);
+	const mine = $derived(startDepartments('parking.edit', departments));
+	const departmentOptions = $derived(
+		(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
 
 	const PROBLEM_KEY: Record<SlotProblem, string> = {
 		name: 'parking.problem_name',
@@ -39,20 +45,25 @@
 	};
 
 	const form = createForm({
-		initial: untrack(() => slotForm(slot, departments[0]?.value ?? '')),
+		initial: untrack(() => slotForm(slot, '')),
 		validate: (v) => {
 			const p = slotProblems(v);
 			return Object.fromEntries(Object.entries(p).map(([k, problem]) => [k, t(PROBLEM_KEY[problem])]));
 		},
 		submit: async (v) => {
+			const next = {
+				...v,
+				department_id: v.department_id || (adding ? mine.first : '')
+			};
 			const saved = slot
-				? await updateSlot(slot.id, slotInput(v, slot))
-				: await createSlot(slotInput(v, null));
+				? await updateSlot(slot.id, slotInput(next, slot))
+				: await createSlot(slotInput(next, null));
 			toast.success(t(adding ? 'parking.added_done' : 'parking.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	const returnOptions = $derived([
 		{ value: '', label: t('parking.return_parker') },
@@ -89,12 +100,12 @@
 		<Field label={t('parking.name')} error={form.errors.name} required>
 			{#snippet children(f)}<Input {...f} bind:value={form.values.name} />{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if departmentOptions.length > 1}
 			<Field label={t('parking.department')} hint={t('parking.department_hint')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
-						options={departments}
-						bind:value={form.values.department_id}
+						options={departmentOptions}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

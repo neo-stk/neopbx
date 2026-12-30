@@ -14,7 +14,7 @@
 		type ConferenceRoom,
 		type ConferenceSettings
 	} from '#lib/api/conferences.ts';
-	import { allDepartments } from '#lib/api/departments.ts';
+	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { allItems } from '#lib/api/pages.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -85,7 +85,7 @@
 	}
 
 	let adding = $state(false);
-	let departments = $state.raw<{ value: string; label: string }[]>([]);
+	let departments = $state.raw<Department[]>([]);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	$effect(() => {
 		if (!adding) return;
@@ -96,7 +96,7 @@
 		);
 		if (can('department.view')) {
 			allDepartments(ctrl.signal).then(
-				(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
+				(list) => (departments = list),
 				() => (departments = [])
 			);
 		}

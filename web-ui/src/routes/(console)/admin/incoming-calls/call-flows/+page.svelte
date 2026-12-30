@@ -27,6 +27,7 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import FlowSheet from './FlowSheet.svelte';
 
 	const PAGE_SIZE = 50;
@@ -42,7 +43,6 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let departments = $state.raw<Department[]>([]);
-	let searchText = $state(untrack(() => query));
 	let generation = 0;
 
 	async function load() {
@@ -96,19 +96,10 @@
 		});
 	}
 
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	function onsearch(value: string) {
-		searchText = value;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => go(1, value.trim()), 250);
-	}
-	$effect(() => () => clearTimeout(searchTimer));
-	$effect(() => {
-		const value = query;
-		untrack(() => {
-			if (value !== searchText.trim()) searchText = value;
-		});
-	});
+	const typed = searchWord(
+		() => query,
+		(word) => go(1, word)
+	);
 
 	const columns = $derived<Column<CallFlow>[]>([
 		{ id: 'number', label: t('callflows.number'), cell: numberCell, class: 'col-nowrap' },
@@ -151,11 +142,7 @@
 			<h2 id="flows-title" class="sr-only">{t('server.nav.call_flows')}</h2>
 			<Toolbar>
 				{#snippet search()}
-					<SearchField
-						label={t('callflows.search')}
-						value={searchText}
-						oninput={(e) => onsearch(e.currentTarget.value)}
-					/>
+					<SearchField label={t('callflows.search')} bind:value={typed.text} />
 				{/snippet}
 			</Toolbar>
 			{#if !loading && !loadError}

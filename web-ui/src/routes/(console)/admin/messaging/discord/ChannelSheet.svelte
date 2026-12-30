@@ -43,6 +43,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { ICONS } from '#lib/util/display.ts';
 
 	let {
@@ -60,9 +61,14 @@
 	// The sheet starts from the channel it opened with; a later change of
 	// the props does not reset what the admin typed.
 	// svelte-ignore state_referenced_locally
-	const defaultDepartment = departments.find((d) => d.is_default)?.id ?? '';
+	const adding = channel === null;
+	const mine = $derived(startDepartments('discord.edit', departments));
+	const ownerOptions = $derived(
+		(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
 	// svelte-ignore state_referenced_locally
-	let form = $state<ChannelForm>(channelForm(channel, defaultDepartment));
+	let form = $state<ChannelForm>(channelForm(channel, ''));
+	const effectiveDepartment = $derived(form.department_id || (adding ? mine.first : ''));
 	let servers = $state.raw<DiscordServer[]>([]);
 	let voice = $state.raw<DiscordVoiceChannel[]>([]);
 	let roles = $state.raw<DiscordRole[] | null>(null);
@@ -145,8 +151,8 @@
 		busy = true;
 		status = '';
 		try {
-			const body = channelInput(form);
-			if (!departments.length) delete body.department_id;
+			const body = channelInput({ ...form, department_id: effectiveDepartment });
+			if (!effectiveDepartment) delete body.department_id;
 			const saved = channel ? await updateChannel(channel.id, body) : await createChannel(body);
 			onsaved(saved, !channel);
 		} catch (err) {
@@ -195,12 +201,12 @@
 						bind:value={form.number}
 					/>{/snippet}
 			</Field>
-			{#if departments.length > 1}
+			{#if ownerOptions.length > 1}
 				<Field label={t('discord.department')}>
 					{#snippet children(f)}<Select
 							{...f}
-							options={departments.map((d) => ({ value: d.id, label: d.name }))}
-							bind:value={form.department_id}
+							options={ownerOptions}
+							bind:value={() => effectiveDepartment, (id) => (form.department_id = id)}
 						/>{/snippet}
 				</Field>
 			{/if}

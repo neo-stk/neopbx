@@ -22,7 +22,7 @@
 	import RecordMenu from '#lib/media/RecordMenu.svelte';
 	import { link } from '#lib/nav.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
-	import { session } from '#lib/state/session.svelte.ts';
+	import { departmentsWith, holdsIn, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
@@ -66,10 +66,18 @@
 		...languages.filter((l) => l.code.length === 2).map((l) => ({ value: l.code, label: l.native }))
 	]);
 
+	const choices = $derived.by(() => {
+		const own = departments
+			.filter((d) => holdsIn('prompt.edit', d.department_id))
+			.map((d) => ({ id: d.department_id, name: d.name }));
+		if (own.length) return own;
+		return holdsIn('prompt.edit', '') ? [] : departmentsWith('prompt.edit');
+	});
+
 	const form = createForm({
 		initial: untrack(() => ({
 			name: announcement?.name ?? '',
-			department_id: departments[0]?.department_id ?? ''
+			department_id: ''
 		})),
 		validate: (v) => ({ name: v.name.trim() ? undefined : t('announcements.name_required') }),
 		submit: async (v) => {
@@ -81,7 +89,7 @@
 				}
 				const made = await createAnnouncement({
 					name: v.name.trim(),
-					department_id: v.department_id || undefined
+					department_id: v.department_id || choices[0]?.id || undefined
 				});
 				const file = files?.[0];
 				if (file) {
@@ -183,12 +191,15 @@
 						bind:value={form.values.name}
 					/>{/snippet}
 			</Field>
-			{#if !current && departments.length > 1}
+			{#if !current && choices.length > 1}
 				<Field label={t('music.department')}>
 					{#snippet children(f)}<Select
 							{...f}
-							options={departments.map((d) => ({ value: d.department_id, label: d.name }))}
-							bind:value={form.values.department_id}
+							options={choices.map((d) => ({ value: d.id, label: d.name }))}
+							bind:value={
+								() => form.values.department_id || choices[0]?.id || '',
+								(id) => (form.values.department_id = id)
+							}
 						/>{/snippet}
 				</Field>
 			{/if}

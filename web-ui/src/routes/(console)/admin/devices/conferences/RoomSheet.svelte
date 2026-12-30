@@ -8,10 +8,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ANNOUNCE, createRoom, updateRoom, type ConferenceRoom } from '#lib/api/conferences.ts';
+	import type { Department } from '#lib/api/departments.ts';
 	import type { ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { roomForm, roomInput, roomProblems, type RoomProblem } from '#lib/callfeatures/conferences.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -27,7 +29,7 @@
 	interface Props {
 		/** null adds one */
 		room: ConferenceRoom | null;
-		departments: { value: string; label: string }[];
+		departments: readonly Department[];
 		extensions: ExtensionChoice[];
 		onclose: () => void;
 		onsaved: (r: ConferenceRoom) => void;
@@ -35,6 +37,10 @@
 
 	let { room, departments, extensions, onclose, onsaved }: Props = $props();
 	const adding = untrack(() => room === null);
+	const mine = $derived(startDepartments('conference.edit', departments));
+	const departmentOptions = $derived(
+		(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
 
 	const PROBLEM_KEY: Record<RoomProblem, string> = {
 		name: 'conferences.problem_name',
@@ -52,20 +58,25 @@
 	};
 
 	const form = createForm({
-		initial: untrack(() => roomForm(room, departments[0]?.value ?? '')),
+		initial: untrack(() => roomForm(room, '')),
 		validate: (v) => {
 			const p = roomProblems(v);
 			return Object.fromEntries(Object.entries(p).map(([k, problem]) => [k, t(PROBLEM_KEY[problem])]));
 		},
 		submit: async (v) => {
+			const next = {
+				...v,
+				department_id: v.department_id || (adding ? mine.first : '')
+			};
 			const saved = room
-				? await updateRoom(room.id, roomInput(v, room))
-				: await createRoom(roomInput(v, null));
+				? await updateRoom(room.id, roomInput(next, room))
+				: await createRoom(roomInput(next, null));
 			toast.success(t(adding ? 'conferences.added_done' : 'conferences.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	const announceOptions = $derived(ANNOUNCE.map((a) => ({ value: a, label: t(ANNOUNCE_KEY[a]) })));
 	const callOptions = $derived([
@@ -83,8 +94,8 @@
 		extensions
 			.filter(
 				(x) =>
-					departments.length < 2 ||
-					x.department_id === form.values.department_id ||
+					departmentOptions.length < 2 ||
+					x.department_id === effectiveDepartment ||
 					form.values.moderators.includes(x.id)
 			)
 			.map((x) => ({ value: x.id, title: t('parking.extension_option', { number: x.number, name: x.name }) }))
@@ -117,12 +128,12 @@
 		<Field label={t('conferences.name')} error={form.errors.name} required>
 			{#snippet children(f)}<Input {...f} bind:value={form.values.name} />{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if departmentOptions.length > 1}
 			<Field label={t('parking.department')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
-						options={departments}
-						bind:value={form.values.department_id}
+						options={departmentOptions}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

@@ -15,8 +15,8 @@ function may(...ids: string[]) {
 	};
 }
 const pick = (from: readonly Department[]) => {
-	const { list, start } = startDepartments('queue.edit', from);
-	return { list: list.map((d) => d.id), start };
+	const { list, start, first } = startDepartments('queue.edit', from);
+	return { list: list.map((d) => d.id), start, first };
 };
 
 describe('startDepartments', () => {
@@ -24,20 +24,20 @@ describe('startDepartments', () => {
 
 	test('leaves the default department to the server and offers it first', () => {
 		may('1', '2');
-		expect(pick(all)).toEqual({ list: ['2', '1'], start: '' });
+		expect(pick(all)).toEqual({ list: ['2', '1'], start: '', first: '2' });
 	});
 
 	test('starts in a department the person may edit when the default is not one', () => {
 		may('3');
-		expect(pick(all)).toEqual({ list: ['3'], start: '3' });
+		expect(pick(all)).toEqual({ list: ['3'], start: '3', first: '3' });
 		may('1', '3');
-		expect(pick(all)).toEqual({ list: ['1', '3'], start: '1' });
+		expect(pick(all)).toEqual({ list: ['1', '3'], start: '1', first: '1' });
 	});
 
 	test('goes by the rights of a person who may not list the departments', () => {
 		may('3');
-		expect(pick([])).toEqual({ list: ['3'], start: '3' });
+		expect(pick([])).toEqual({ list: ['3'], start: '3', first: '3' });
 		may();
-		expect(pick([])).toEqual({ list: [], start: '' });
+		expect(pick([])).toEqual({ list: [], start: '', first: '' });
 	});
 });

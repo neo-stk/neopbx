@@ -22,6 +22,7 @@
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import {
 		EMPTY_TEXTS,
 		FIELD_STATE_KEY,
@@ -112,8 +113,13 @@
 	};
 	const options = (list: readonly string[]) => list.map((v) => ({ value: v, label: t(LOOK_KEY[v] ?? v) }));
 
+	const mine = $derived(startDepartments('chat.edit', departments));
+	const departmentOptions = $derived(
+		(adding ? mine.list : departments).map((d) => ({ value: d.id, label: d.name }))
+	);
+
 	const form = createForm({
-		initial: untrack(() => formFromWidget(widget, departments[0]?.id ?? '', i18n.lang)),
+		initial: untrack(() => formFromWidget(widget, '', i18n.lang)),
 		validate: (v) => {
 			const origins = originsFromText(v.origins);
 			const badOrigin = origins.find((o) => !originLooksRight(o));
@@ -162,13 +168,16 @@
 		},
 		submit: async (v) => {
 			const body = bodyOf(v);
-			if (departments.length <= 1) delete body.department_id;
+			const department = v.department_id || (adding ? mine.first : '');
+			if (department) body.department_id = department;
+			else delete body.department_id;
 			const saved = widget ? await updateWidget(widget.id, changesOf(widget, v)) : await createWidget(body);
 			toast.success(t(adding ? 'live_chat.added_done' : 'live_chat.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	/* The texts of the language the sheet edits */
 	const textsOf = (lang: string) => {
@@ -205,13 +214,13 @@
 					bind:value={form.values.name}
 				/>{/snippet}
 		</Field>
-		{#if departments.length > 1}
+		{#if departmentOptions.length > 1}
 			<Field label={t('live_chat.field_department')} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
 						class="w-department"
-						options={departments.map((d) => ({ value: d.id, label: d.name }))}
-						bind:value={form.values.department_id}
+						options={departmentOptions}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}
@@ -247,7 +256,7 @@
 				{#snippet children(f)}<DestinationPicker
 						{...f}
 						none={t('live_chat.destination_none')}
-						department={departments.length > 1 ? form.values.department_id : undefined}
+						department={effectiveDepartment || undefined}
 						bind:value={form.values.destination}
 					/>{/snippet}
 			</Field>
@@ -317,7 +326,7 @@
 				<Field label={t('live_chat.field_call_destination')} error={form.errors.call_destination} required>
 					{#snippet children(f)}<DestinationPicker
 							{...f}
-							department={departments.length > 1 ? form.values.department_id : undefined}
+							department={effectiveDepartment || undefined}
 							bind:value={form.values.call_destination}
 						/>{/snippet}
 				</Field>
