@@ -301,7 +301,7 @@ func keysWait(t *testing.T, keys string) *dialOutOffice {
 	return o
 }
 
-// 64 keys wait at most, and what comes after them is not carried out.
+// 64 keys wait at most. When more come none counts: a number they cut off is not called.
 func TestOnlySoManyKeysWait(t *testing.T) {
 	call := keyDialOut + dialledOut + "#"
 	// In and out of the greetings, which changes nothing
@@ -312,13 +312,14 @@ func TestOnlySoManyKeysWait(t *testing.T) {
 	}{
 		{"as many as wait", keyBack + strings.Repeat(round, (mostAhead-1-len(call))/2) + call, 1},
 		{"more", keyBack + strings.Repeat(round, (mostAhead-1)/2) + keyGreetings + keyBack + call, 0},
+		{"more, and the last ones are in a number", keyBack + strings.Repeat(round, 28) + call, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if (len(c.keys) <= mostAhead) != (c.dials > 0) {
 				t.Fatalf("%d keys", len(c.keys))
 			}
 			o := keysWait(t, c.keys)
-			o.advance(5 * time.Second)
+			o.advance(2*interDigit + 5*time.Second)
 			if d := o.dialled(); len(d) != c.dials {
 				t.Errorf("%d keys, the line was asked to call %v", len(c.keys), d)
 			}

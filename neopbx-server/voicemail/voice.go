@@ -36,6 +36,9 @@ type voice struct {
 	// Only an application that sets keepsAhead has them. They may be a PIN, so nothing logs them.
 	keepsAhead bool
 	ahead      []string
+	// tooMany says that more than mostAhead came: none of them counts, nor what follows until the
+	// next question. The first part of a number is another number.
+	tooMany bool
 	// full says that the last input ended with its last digit, so a # that follows belongs to it.
 	full bool
 	// settled runs once the leg of alone left the bridge.
@@ -125,6 +128,7 @@ func (v *voice) say(c *engine.Call, then func(c *engine.Call), parts ...any) {
 func (v *voice) ask(c *engine.Call, want int, term bool, wait time.Duration, onInput func(c *engine.Call, digits string), parts ...any) {
 	v.stop(c)
 	v.want, v.term, v.wait, v.digits, v.onInput, v.then = want, term, wait, "", onInput, nil
+	v.tooMany = false
 	if len(v.ahead) == 0 {
 		v.start(c, parts)
 		return
@@ -226,7 +230,9 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 			return true
 		}
 		if v.want == 0 {
-			if len(v.ahead) < mostAhead {
+			if v.tooMany = v.tooMany || len(v.ahead) == mostAhead; v.tooMany {
+				v.ahead = nil
+			} else {
 				v.ahead = append(v.ahead, e.Digit)
 			}
 			return true
