@@ -167,6 +167,8 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_not_answered"
 	case errors.Is(err, engine.ErrNotTwoParties):
 		code = "call_has_three_parties"
+	case errors.Is(err, engine.ErrAddInProgress):
+		code = "party_being_added"
 	case errors.Is(err, engine.ErrHeldByOther):
 		code = "call_held_by_other"
 	case errors.Is(err, engine.ErrParkFull), errors.Is(err, engine.ErrTransferRefused):

@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "An extension can have up to 50 exceptions.",
     "too_many_schedule_entries": "An extension can have up to 50 schedule entries.",
     "totp_not_started": "Start setting up the authenticator app first.",
+    "transfer_code_invalid": "The transfer code has 1 to 4 keys and begins with * or #.",
+    "transfer_code_taken": "The transfer code and the recording's codes must not begin with the same keys. Choose another one.",
     "transfer_refused": "This number cannot be reached from the extension.",
     "transfer_target_missing": "Give either a number or another call.",
     "transport_invalid": "The transport is udp, tcp or tls; ws only for web and app devices.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Enter 0 to 3650.",
       "ring_back": "Ring back after a failed transfer",
       "ring_back_help": "When nobody takes the call, it rings again at the person who transferred it.",
+      "transfer_code": "Transfer code",
+      "transfer_code_help": "Pressed during a call that came in, such as #, then the number. Hanging up connects the caller, * brings them back. An emergency number needs a call of its own. Empty is off.",
+      "transfer_code_invalid": "Enter 1 to 4 keys that begin with * or #.",
       "transfer_ring": "Ring time for transfers in seconds",
       "transfer_ring_help": "Also for a person added to a call. 0 takes the person's own ring time.",
       "transfer_ring_invalid": "Enter 0 to {max}."

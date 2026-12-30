@@ -254,7 +254,7 @@ func TestCallHandlingSettings(t *testing.T) {
 		mona := s.login("mona", "mona-password", "192.0.2.175")
 		got := owner.do("GET", "/api/calling/call-handling", nil).want(t, 200, "read").data()
 		if got["music_on_hold_class"] != "default" || got["transfer_ring_seconds"] != float64(20) || got["transfer_ring_back"] != true ||
-			got["dial_by_name_per_day"] != float64(30) {
+			got["dial_by_name_per_day"] != float64(30) || got["transfer_code"] != "" {
 			t.Errorf("defaults %v", got)
 		}
 		if a := mona.do("PATCH", "/api/calling/call-handling", map[string]any{"transfer_ring_back": false}); a.status != 403 {
@@ -270,6 +270,12 @@ func TestCallHandlingSettings(t *testing.T) {
 			{map[string]any{"transfer_ring_seconds": -1}, "setting_out_of_range"},
 			{map[string]any{"dial_by_name_per_day": 1001}, "setting_out_of_range"},
 			{map[string]any{"dial_by_name_per_day": -1}, "setting_out_of_range"},
+			{map[string]any{"transfer_code": "5"}, "transfer_code_invalid"},
+			{map[string]any{"transfer_code": "#1234"}, "transfer_code_invalid"},
+			// The recording's codes are *1 and *2
+			{map[string]any{"transfer_code": "*"}, "transfer_code_taken"},
+			{map[string]any{"transfer_code": "*2"}, "transfer_code_taken"},
+			{map[string]any{"transfer_code": "*15"}, "transfer_code_taken"},
 		} {
 			if a := owner.do("PATCH", "/api/calling/call-handling", tc.body); a.status != 400 || a.code() != tc.code {
 				t.Errorf("%v: %d %s", tc.body, a.status, a.raw)
@@ -281,13 +287,17 @@ func TestCallHandlingSettings(t *testing.T) {
 		}
 		owner.do("POST", "/api/music/classes", map[string]any{"name": "office", "sort": "alpha"}).want(t, 201, "class")
 		got = owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "office", "transfer_ring_seconds": 25,
-			"transfer_ring_back": false, "dial_by_name_per_day": 0}).want(t, 200, "change").data()
+			"transfer_ring_back": false, "dial_by_name_per_day": 0, "transfer_code": "#"}).want(t, 200, "change").data()
 		if got["music_on_hold_class"] != "office" || got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false {
 			t.Errorf("after the change %v", got)
 		}
 		got = owner.do("GET", "/api/calling/call-handling", nil).want(t, 200, "read again").data()
-		if got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false || got["dial_by_name_per_day"] != float64(0) {
+		if got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false || got["dial_by_name_per_day"] != float64(0) || got["transfer_code"] != "#" {
 			t.Errorf("read back %v", got)
+		}
+		owner.stepUp(ownerPassword)
+		if a := owner.do("PATCH", "/api/recordings/settings", map[string]any{"toggle_code": "#1"}); a.status != 400 || a.code() != "transfer_code_taken" {
+			t.Errorf("a code of the recording that begins with the transfer code: %d %s", a.status, a.raw)
 		}
 		log := owner.do("GET", "/api/audit-log?limit=20", nil).want(t, 200, "audit")
 		if !strings.Contains(string(log.raw), `"calling.call_handling_updated"`) {

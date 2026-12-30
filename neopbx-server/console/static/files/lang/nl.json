@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Een toestel kan tot 50 uitzonderingen hebben.",
     "too_many_schedule_entries": "Een toestel kan tot 50 planningsregels hebben.",
     "totp_not_started": "Begin eerst met het instellen van de authenticator-app.",
+    "transfer_code_invalid": "De code voor doorverbinden heeft 1 tot 4 toetsen en begint met * of #.",
+    "transfer_code_taken": "De code voor doorverbinden en de codes van de opname mogen niet met dezelfde toetsen beginnen. Kies een andere.",
     "transfer_refused": "Dit nummer is vanaf dit toestelnummer niet bereikbaar.",
     "transfer_target_missing": "Geef een nummer of een ander gesprek op.",
     "transport_invalid": "Het transport is udp, tcp of tls; ws alleen voor web- en app-apparaten.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Vul 0 tot 3650 in.",
       "ring_back": "Terugbellen als doorverbinden mislukt",
       "ring_back_help": "Neemt niemand op, dan gaat het gesprek weer over bij wie het doorverbond.",
+      "transfer_code": "Code voor doorverbinden",
+      "transfer_code_help": "Toets hem tijdens een binnenkomend gesprek in, bijvoorbeeld #, en dan het nummer. Ophangen verbindt de beller door, * haalt die terug. Een noodnummer heeft een eigen oproep nodig. Leeg is uit.",
+      "transfer_code_invalid": "Voer 1 tot 4 toetsen in die met * of # beginnen.",
       "transfer_ring": "Beltijd bij doorverbinden in seconden",
       "transfer_ring_help": "Ook voor iemand die aan een gesprek wordt toegevoegd. 0 neemt de eigen beltijd van de persoon.",
       "transfer_ring_invalid": "Voer 0 tot {max} in."

@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "En anknytning kan ha upp till 50 undantag.",
     "too_many_schedule_entries": "En anknytning kan ha upp till 50 schemaposter.",
     "totp_not_started": "Börja med att ställa in autentiseringsappen.",
+    "transfer_code_invalid": "Koden för koppling har 1 till 4 knappar och börjar med * eller #.",
+    "transfer_code_taken": "Koden för koppling och inspelningens koder får inte börja med samma knappar. Välj en annan.",
     "transfer_refused": "Numret kan inte nås från den här anknytningen.",
     "transfer_target_missing": "Ange antingen ett nummer eller ett annat samtal.",
     "transport_invalid": "Transporten är udp, tcp eller tls; ws bara för webb- och appenheter.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Ange 0 till 3650.",
       "ring_back": "Ring tillbaka om vidarekopplingen misslyckas",
       "ring_back_help": "Om ingen svarar ringer samtalet igen hos den som vidarekopplade det.",
+      "transfer_code": "Kod för koppling",
+      "transfer_code_help": "Tryck den under ett inkommande samtal, till exempel #, och sedan numret. När du lägger på kopplas den som ringde, * hämtar tillbaka personen. Ett nödnummer behöver ett eget samtal. Tomt är av.",
+      "transfer_code_invalid": "Ange 1 till 4 knappar som börjar med * eller #.",
       "transfer_ring": "Ringtid vid vidarekoppling i sekunder",
       "transfer_ring_help": "Gäller även en person som läggs till i ett samtal. 0 tar personens egen ringtid.",
       "transfer_ring_invalid": "Ange 0 till {max}."

@@ -32,6 +32,9 @@ func (c *Call) phoneHold(l *Leg) {
 
 // holdingLeg returns the party that holds the call, nil when nobody does.
 func (c *Call) holdingLeg() *Leg {
+	if c.consult != nil {
+		return c.consult.x
+	}
 	if c.holder != nil {
 		return c.holder
 	}
@@ -126,6 +129,10 @@ func (c *Call) mayControl(l *Leg) error {
 	}
 	if !c.isParty(l) || l.Gone {
 		return ErrNotParty
+	}
+	if k := c.consult; k != nil && !k.asks {
+		// The keys alone say how the transfer with the code goes on
+		return ErrAddInProgress
 	}
 	return nil
 }

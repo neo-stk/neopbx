@@ -422,6 +422,9 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, engine.ErrDigits):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.dtmf_invalid", "dtmf_invalid")
 		return
+	case errors.Is(err, engine.ErrAddInProgress):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.party_being_added", "party_being_added")
+		return
 	case errors.Is(err, engine.ErrNotParty):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_party_not_found", "call_party_not_found")
 		return

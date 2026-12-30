@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Bir dahilinin en fazla 50 istisnası olabilir.",
     "too_many_schedule_entries": "Bir dahilinin en fazla 50 zamanlama kaydı olabilir.",
     "totp_not_started": "Önce kimlik doğrulama uygulamasını ayarlamaya başla.",
+    "transfer_code_invalid": "Aktarma kodu 1-4 tuştan oluşur ve * veya # ile başlar.",
+    "transfer_code_taken": "Aktarma kodu ve kayıt kodları aynı tuşlarla başlayamaz. Başka bir kod seçin.",
     "transfer_refused": "Bu numaraya bu dahili hattan ulaşılamaz.",
     "transfer_target_missing": "Bir numara ya da başka bir arama verin.",
     "transport_invalid": "Taşıma udp, tcp veya tls olmalı; ws yalnızca web ve uygulama cihazları için.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "0 ile 3650 arası girin.",
       "ring_back": "Aktarma başarısız olursa geri çal",
       "ring_back_help": "Kimse yanıtlamazsa çağrı, aktaran kişide yeniden çalar.",
+      "transfer_code": "Aktarma kodu",
+      "transfer_code_help": "Gelen bir görüşme sırasında basılır, örneğin #, ardından numara. Kapatınca arayan bağlanır, * arayanı geri getirir. Acil durum numarası için ayrı bir arama gerekir. Boşsa kapalıdır.",
+      "transfer_code_invalid": "* veya # ile başlayan 1-4 tuş girin.",
       "transfer_ring": "Aktarmada çalma süresi (saniye)",
       "transfer_ring_help": "Çağrıya eklenen kişi için de geçerlidir. 0, kişinin kendi çalma süresini kullanır.",
       "transfer_ring_invalid": "0 ile {max} arasında bir değer girin."

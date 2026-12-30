@@ -123,6 +123,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.recording_rule_invalid", kit.Vars{"field": field.Field}), "recording_rule_invalid")
 	case errors.As(err, &setting):
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.recording_setting_invalid", kit.Vars{"field": setting.Field}), "recording_setting_invalid")
+	case errors.Is(err, calling.ErrTransferCodeTaken):
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.transfer_code_taken", "transfer_code_taken")
 	case errors.Is(err, recording.ErrRuleNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.recording_rule_not_found", "recording_rule_not_found")
 	case errors.Is(err, recording.ErrRecordingNotFound):
@@ -809,6 +811,15 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		"pause_code": s.PauseCode}
 	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if in.ToggleCode != nil || in.PauseCode != nil {
+			c, err := calling.GetCallHandling(r.Context(), tx)
+			if err != nil {
+				return err
+			}
+			if calling.CodesClash(c.TransferCode, s.ToggleCode) || calling.CodesClash(c.TransferCode, s.PauseCode) {
+				return calling.ErrTransferCodeTaken
+			}
+		}
 		if err := recording.SaveSettings(r.Context(), tx, s, h.now()); err != nil {
 			return err
 		}

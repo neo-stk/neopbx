@@ -190,7 +190,11 @@ type adoptSnapshot struct {
 	App        *Ref            `json:"app,omitempty"`
 	AppState   json.RawMessage `json:"app_state,omitempty"`
 	HoldBridge string          `json:"hold_bridge,omitempty"`
-	CallState  CallState       `json:"call_state,omitempty"`
+	// Consult: a transfer with the code goes on (consult.go). Holder is the
+	// caller then, who waits in HoldBridge, and ConsultTone what the person hears.
+	Consult     bool      `json:"consult,omitempty"`
+	ConsultTone string    `json:"consult_tone,omitempty"`
+	CallState   CallState `json:"call_state,omitempty"`
 	// Tones is the call's ringingTone: the caller hears the ringing tone
 	// inside the call (a menu answered it), so it stops when the ringing
 	// does.
@@ -350,19 +354,21 @@ type adoptLeg struct {
 	Emergency bool `json:"emergency,omitempty"`
 	CallBack  bool `json:"call_back,omitempty"`
 	// Placed: a phone the server rang that was in no bridge yet (Leg.placed)
-	Placed    bool           `json:"placed,omitempty"`
-	OnTrunk   bool           `json:"on_trunk,omitempty"`
-	CameOn    string         `json:"came_on,omitempty"`
-	TrunkDept string         `json:"trunk_dept,omitempty"`
-	Seat      string         `json:"seat,omitempty"`
-	Held      bool           `json:"held,omitempty"`
-	State     LegState       `json:"state"`
-	Result    LegResult      `json:"result,omitempty"`
-	Cause     asterisk.Cause `json:"cause,omitempty"`
-	Started   time.Time      `json:"started"`
-	Ringing   time.Time      `json:"ringing,omitzero"`
-	Answered  time.Time      `json:"answered,omitzero"`
-	Outside   *legOutside    `json:"outside,omitempty"`
+	Placed    bool   `json:"placed,omitempty"`
+	OnTrunk   bool   `json:"on_trunk,omitempty"`
+	CameOn    string `json:"came_on,omitempty"`
+	TrunkDept string `json:"trunk_dept,omitempty"`
+	Seat      string `json:"seat,omitempty"`
+	Held      bool   `json:"held,omitempty"`
+	// Absorbed: Asterisk keeps its keys out of the bridge.
+	Absorbed bool           `json:"absorbed,omitempty"`
+	State    LegState       `json:"state"`
+	Result   LegResult      `json:"result,omitempty"`
+	Cause    asterisk.Cause `json:"cause,omitempty"`
+	Started  time.Time      `json:"started"`
+	Ringing  time.Time      `json:"ringing,omitzero"`
+	Answered time.Time      `json:"answered,omitzero"`
+	Outside  *legOutside    `json:"outside,omitempty"`
 	// Waits: the leg has no channel yet, its dial waits for an app (kept.go)
 	Waits bool `json:"waits,omitempty"`
 	// HangupAt: a hang-up of an emergency call's line is out, and Asterisk has not
@@ -375,7 +381,7 @@ type adoptLeg struct {
 // takes over while it talks: answered, two parties up in the call's own
 // bridge, nothing else going on.
 func (c *Call) adoptable() bool {
-	if c.ended || c.state != CallTalking || len(c.parties) != 2 || !c.bridgeAlive || c.holdBridgeAlive || c.leavingHold != "" {
+	if c.ended || c.state != CallTalking || len(c.parties) != 2 || !c.bridgeAlive || c.holdBridgeAlive && c.consult == nil || c.leavingHold != "" {
 		return false
 	}
 	if _, talk := c.app.(*Talk); !talk {
@@ -392,6 +398,9 @@ func (c *Call) adoptable() bool {
 				return false
 			}
 			continue
+		}
+		if c.consult != nil && l == c.consult.r {
+			continue // waits in the holding bridge
 		}
 		if l.bridge != c.bridge {
 			return false
@@ -575,7 +584,7 @@ func (c *Call) keepForAdoption() {
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
-			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
+			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, Absorbed: l.absorbed, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
 		})
@@ -584,6 +593,10 @@ func (c *Call) keepForAdoption() {
 		}
 		if l == c.holder && state == adoptTalking {
 			s.Holder = string(l.Channel)
+		}
+		if k := c.consult; k != nil && l == k.r {
+			s.Consult, s.ConsultTone = true, string(k.tone)
+			s.Holder, s.HoldBridge = string(l.Channel), string(c.holdBridge)
 		}
 	}
 	if state == adoptTalking && s.Callee == "" {
@@ -1847,6 +1860,17 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		got := slices.Clone(br.Channels)
 		slices.Sort(want)
 		slices.Sort(got)
+		if s.Consult && len(want) == 1 && slices.Contains(got, want[0]) {
+			// Whom the person asked: the caller comes back instead
+			for _, id := range got {
+				if id != want[0] {
+					ctx, cancel := e.command()
+					_ = e.port.Hangup(ctx, id, asterisk.CauseNormal)
+					cancel()
+				}
+			}
+			got = want
+		}
 		if !slices.Equal(want, got) {
 			return "the bridge holds other channels"
 		}
@@ -2074,7 +2098,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 	c.app = &Talk{Callee: callee}
 	if s.Holder != "" {
-		// Held through the API: the holder is out of the bridge, which
+		// Waits for a transfer with the code, or held through the API: the holder is out of the bridge, which
 		// plays music to the other party
 		for _, l := range c.parties {
 			if string(l.Channel) == s.Holder {
@@ -2087,6 +2111,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	// at the call again, as at an answer.
 	c.companionsDue = true
 	c.takeCompanions(s, app)
+	if s.Consult {
+		c.adoptConsult(s)
+	}
 	if !c.rec.Emergency && !s.LimitEnds.IsZero() && s.Limit > 0 {
 		if left := s.LimitEnds.Sub(e.now()); left > 0 {
 			c.limitFor = left
@@ -2348,7 +2375,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
+		seat: sl.Seat, held: sl.Held, absorbed: sl.Absorbed, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }
 

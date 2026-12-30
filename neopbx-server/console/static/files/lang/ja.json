@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "1 つの内線に設定できる例外は 50 件までです。",
     "too_many_schedule_entries": "1 つの内線に設定できるスケジュールは 50 件までです。",
     "totp_not_started": "まず認証アプリの設定を始めてください。",
+    "transfer_code_invalid": "転送コードは * または # で始まる 1～4 個のキーです。",
+    "transfer_code_taken": "転送コードと録音のコードは同じキーで始めることができません。別のコードを選んでください。",
     "transfer_refused": "この内線からこの番号にはかけられません。",
     "transfer_target_missing": "番号か別の通話のどちらかを指定してください。",
     "transport_invalid": "トランスポートは udp、tcp、tls です。ws は web と app のデバイスのみです。",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "0〜3650 を入力してください。",
       "ring_back": "転送に失敗したら呼び戻す",
       "ring_back_help": "誰も出ないときは、転送した人をもう一度呼び出します。",
+      "transfer_code": "転送コード",
+      "transfer_code_help": "着信した通話中に # などのコードを押し、続けて番号を押します。電話を切ると発信者がつながり、* で発信者に戻ります。緊急番号には別の通話でかけてください。空欄はオフです。",
+      "transfer_code_invalid": "* または # で始まる 1～4 個のキーを入力してください。",
       "transfer_ring": "転送時の呼び出し時間（秒）",
       "transfer_ring_help": "通話に追加する人にも使います。0はその人自身の呼び出し時間です。",
       "transfer_ring_invalid": "0～{max}を入力してください。"

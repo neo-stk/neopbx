@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Linka může mít až 50 výjimek.",
     "too_many_schedule_entries": "Linka může mít až 50 položek rozvrhu.",
     "totp_not_started": "Nejprve začněte nastavovat ověřovací aplikaci.",
+    "transfer_code_invalid": "Kód pro přepojení má 1 až 4 klávesy a začíná * nebo #.",
+    "transfer_code_taken": "Kód pro přepojení a kódy nahrávání nesmějí začínat stejnými klávesami. Zvolte jiný.",
     "transfer_refused": "Toto číslo není z této linky dosažitelné.",
     "transfer_target_missing": "Zadejte buď číslo, nebo jiný hovor.",
     "transport_invalid": "Transport je udp, tcp nebo tls; ws jen pro webová a aplikační zařízení.",
@@ -11881,6 +11883,9 @@
       "retention_invalid": "Zadejte 0 až 3650.",
       "ring_back": "Vrátit hovor, když se přepojení nezdaří",
       "ring_back_help": "Když hovor nikdo nepřijme, zazvoní znovu u toho, kdo ho přepojil.",
+      "transfer_code": "Kód pro přepojení",
+      "transfer_code_help": "Stiskněte ho během příchozího hovoru, například #, a pak číslo. Zavěšením volajícího spojíte, * ho vrátí. Tísňové číslo potřebuje samostatný hovor. Prázdné pole kód vypne.",
+      "transfer_code_invalid": "Zadejte 1 až 4 klávesy, které začínají * nebo #.",
       "transfer_ring": "Doba vyzvánění při přepojení v sekundách",
       "transfer_ring_help": "Platí i pro osobu přidávanou k hovoru. 0 použije vlastní dobu vyzvánění osoby.",
       "transfer_ring_invalid": "Zadejte 0 až {max}."

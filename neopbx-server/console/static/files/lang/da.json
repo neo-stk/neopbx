@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Et lokalnummer kan have op til 50 undtagelser.",
     "too_many_schedule_entries": "Et lokalnummer kan have op til 50 planposter.",
     "totp_not_started": "Start først opsætningen af godkendelsesappen.",
+    "transfer_code_invalid": "Koden til viderestilling har 1 til 4 taster og begynder med * eller #.",
+    "transfer_code_taken": "Koden til viderestilling og optagelsens koder må ikke begynde med de samme taster. Vælg en anden.",
     "transfer_refused": "Nummeret kan ikke nås fra dette lokalnummer.",
     "transfer_target_missing": "Angiv enten et nummer eller et andet opkald.",
     "transport_invalid": "Transporten er udp, tcp eller tls; ws kun til web- og app-enheder.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Skriv 0 til 3650.",
       "ring_back": "Ring tilbage, hvis viderestillingen mislykkes",
       "ring_back_help": "Hvis ingen svarer, ringer opkaldet igen hos den, der viderestillede det.",
+      "transfer_code": "Kode til viderestilling",
+      "transfer_code_help": "Tryk den under et indgående opkald, for eksempel #, og så nummeret. Når du lægger på, forbindes den, der ringede, og * henter vedkommende tilbage. Et nødnummer kræver sit eget opkald. Tom er slået fra.",
+      "transfer_code_invalid": "Angiv 1 til 4 taster, der begynder med * eller #.",
       "transfer_ring": "Ringetid ved viderestilling i sekunder",
       "transfer_ring_help": "Også for en person, der føjes til et opkald. 0 bruger personens egen ringetid.",
       "transfer_ring_invalid": "Angiv 0 til {max}."

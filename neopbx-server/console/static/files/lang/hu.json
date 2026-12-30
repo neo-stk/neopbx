@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Egy mellékállomásnak legfeljebb 50 kivétele lehet.",
     "too_many_schedule_entries": "Egy mellékállomásnak legfeljebb 50 ütemezési bejegyzése lehet.",
     "totp_not_started": "Először kezdd el beállítani a hitelesítő alkalmazást.",
+    "transfer_code_invalid": "Az átkapcsolási kód 1–4 billentyűből áll, és * vagy # jellel kezdődik.",
+    "transfer_code_taken": "Az átkapcsolási kód és a felvétel kódjai nem kezdődhetnek ugyanazokkal a billentyűkkel. Válassz másikat.",
     "transfer_refused": "Ez a szám erről a mellékről nem érhető el.",
     "transfer_target_missing": "Adjon meg egy számot vagy egy másik hívást.",
     "transport_invalid": "A szállítás udp, tcp vagy tls; ws csak webes és alkalmazás-eszközöknek.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Adj meg 0 és 3650 közötti értéket.",
       "ring_back": "Visszahívás sikertelen átadás után",
       "ring_back_help": "Ha senki sem veszi fel, a hívás újra annál csörög, aki átadta.",
+      "transfer_code": "Átkapcsolási kód",
+      "transfer_code_help": "Bejövő hívás közben kell megnyomni, például #, majd a számot. A hívás bontása összekapcsolja a hívót, a * visszahozza. A segélyhívó számhoz külön hívás kell. Üresen kikapcsolva.",
+      "transfer_code_invalid": "1–4 billentyűt adj meg, amely * vagy # jellel kezdődik.",
       "transfer_ring": "Csörgési idő átadáskor másodpercben",
       "transfer_ring_help": "Híváshoz hozzáadott személynél is. A 0 a személy saját csörgési idejét jelenti.",
       "transfer_ring_invalid": "Adj meg 0 és {max} közötti értéket."

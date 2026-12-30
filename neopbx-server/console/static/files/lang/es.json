@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Una extensión puede tener hasta 50 excepciones.",
     "too_many_schedule_entries": "Una extensión puede tener hasta 50 entradas de horario.",
     "totp_not_started": "Primero empieza a configurar la app de autenticación.",
+    "transfer_code_invalid": "El código de transferencia tiene de 1 a 4 teclas y empieza por * o #.",
+    "transfer_code_taken": "El código de transferencia y los códigos de grabación no pueden empezar por las mismas teclas. Elige otro.",
     "transfer_refused": "Este número no se puede alcanzar desde la extensión.",
     "transfer_target_missing": "Indica un número u otra llamada.",
     "transport_invalid": "El transporte es udp, tcp o tls; ws solo para dispositivos web y app.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Escribe de 0 a 3650.",
       "ring_back": "Devolver la llamada si falla la transferencia",
       "ring_back_help": "Si nadie atiende la llamada, vuelve a sonar en la persona que la transfirió.",
+      "transfer_code": "Código de transferencia",
+      "transfer_code_help": "Se pulsa durante una llamada recibida, por ejemplo #, y luego el número. Al colgar se conecta a quien llamó, * lo recupera. Un número de emergencia necesita su propia llamada. Vacío: desactivado.",
+      "transfer_code_invalid": "Introduce de 1 a 4 teclas que empiecen por * o #.",
       "transfer_ring": "Tiempo de llamada en transferencias, en segundos",
       "transfer_ring_help": "También para una persona añadida a una llamada. 0 usa el tiempo propio de la persona.",
       "transfer_ring_invalid": "Introduce un valor de 0 a {max}."

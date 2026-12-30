@@ -95,6 +95,7 @@
      "data": {
       "dial_by_name_per_day": 30,
       "music_on_hold_class": "default",
+      "transfer_code": "",
       "transfer_ring_back": true,
       "transfer_ring_seconds": 25
      },
@@ -129,6 +130,7 @@
      "data": {
       "dial_by_name_per_day": 30,
       "music_on_hold_class": "default",
+      "transfer_code": "",
       "transfer_ring_back": true,
       "transfer_ring_seconds": 20
      },

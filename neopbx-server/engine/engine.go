@@ -993,6 +993,12 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 		}
 		return
 	}
+	if d, ok := ev.(asterisk.ChannelDTMF); ok && c.keyPressed(leg, d) || c.consultEvent(leg) {
+		if !c.ended && c.dirty {
+			c.save()
+		}
+		return
+	}
 	if c.move != nil && c.move.leg == leg {
 		// The leg that rings for a move is the move's, not the
 		// application's.
@@ -1375,7 +1381,7 @@ calls:
 // somebody holds through the API is meant to be so, and one that the emergency
 // service is on, or may be, is never touched for it.
 func (e *Engine) outOfBridge(c *Call) (*Leg, error) {
-	if !c.adoptable() || c.holder != nil || c.rec.Emergency || c.MayBeCallBack() {
+	if !c.adoptable() || c.holder != nil || c.consult != nil || c.rec.Emergency || c.MayBeCallBack() {
 		return nil, nil
 	}
 	ctx, cancel := e.command()

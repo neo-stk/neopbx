@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Et internnummer kan ha opptil 50 unntak.",
     "too_many_schedule_entries": "Et internnummer kan ha opptil 50 planoppføringer.",
     "totp_not_started": "Begynn med å sette opp autentiseringsappen.",
+    "transfer_code_invalid": "Koden for overføring har 1 til 4 taster og begynner med * eller #.",
+    "transfer_code_taken": "Koden for overføring og opptakets koder kan ikke begynne med de samme tastene. Velg en annen.",
     "transfer_refused": "Nummeret kan ikke nås fra dette internnummeret.",
     "transfer_target_missing": "Oppgi enten et nummer eller et annet anrop.",
     "transport_invalid": "Transporten er udp, tcp eller tls; ws bare for nett- og appenheter.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Skriv inn 0 til 3650.",
       "ring_back": "Ring tilbake hvis overføringen mislykkes",
       "ring_back_help": "Hvis ingen svarer, ringer samtalen igjen hos den som overførte den.",
+      "transfer_code": "Kode for overføring",
+      "transfer_code_help": "Trykk den under et innkommende anrop, for eksempel #, og så nummeret. Når du legger på, kobles den som ringte, og * henter vedkommende tilbake. Et nødnummer trenger et eget anrop. Tomt er av.",
+      "transfer_code_invalid": "Skriv inn 1 til 4 taster som begynner med * eller #.",
       "transfer_ring": "Ringetid ved overføring i sekunder",
       "transfer_ring_help": "Også for en person som legges til i en samtale. 0 bruker personens egen ringetid.",
       "transfer_ring_invalid": "Skriv inn 0 til {max}."

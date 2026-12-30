@@ -264,7 +264,11 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if c.move != nil {
 		return MoveState{}, ErrMoveInProgress
 	}
-	if c.holder == x {
+	if k := c.consult; k != nil && x != k.x {
+		// A transfer with the code has the other side wait
+		return MoveState{}, ErrNotMovable
+	}
+	if c.holder == x || c.consult != nil {
 		return MoveState{}, ErrMoveHeld
 	}
 	ctx, cancel := c.e.command()

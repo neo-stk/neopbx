@@ -1570,6 +1570,9 @@ func (c *Call) SendDTMFInband(ctx context.Context, keys string) error {
 	return c.sendDTMF(ctx, keys, DTMFInband, dtmfOnTicks)
 }
 
+// SendDTMFInfo sends keys as SIP INFO requests.
+func (c *Call) SendDTMFInfo(ctx context.Context, keys string) error { return c.sendInfo(ctx, keys) }
+
 func (c *Call) sendDTMF(ctx context.Context, keys string, mode DTMFMode, on int) error {
 	if err := c.established(); err != nil {
 		return err

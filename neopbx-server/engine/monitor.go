@@ -127,6 +127,10 @@ func (e *Engine) targetOf(self *Call, callID, extensionID string) (Target, error
 	if t.helpLine {
 		return Target{}, ErrNotPossibleForThisCall
 	}
+	if t.consult != nil {
+		// Who the person asks has nothing to do with the call that is listened to
+		return Target{}, ErrMonitorRefused
+	}
 	if t.fax {
 		return Target{}, ErrFaxCall
 	}

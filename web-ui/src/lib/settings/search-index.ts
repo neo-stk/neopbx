@@ -780,6 +780,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'calling',
+		'calling-transfer-code',
+		'settings.calling.transfer_code',
+		'settings.calling.handling_title',
+		['settings.calling.transfer_code_help'],
+		'server.config'
+	],
+	[
+		'calling',
 		'calling-phones-outside',
 		'settings.calling.phones_outside',
 		'settings.calling.handling_title',

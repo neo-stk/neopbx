@@ -9,7 +9,7 @@ The code:
 
 | Package | What it is |
 |---|---|
-| `neopbx-server/engine` | `hold.go`, `transfer.go`, `add.go`, `callcontrol.go`, `features.go`: hold, transfers, join, merge and adding a person |
+| `neopbx-server/engine` | `hold.go`, `transfer.go`, `consult.go`, `add.go`, `callcontrol.go`, `features.go`: hold, transfers, the transfer code, join, merge and adding a person |
 | `neopbx-server/calling` | `features.go`: the call handling settings, the engine's `FeatureSource`, the `MusicPart` |
 | `neopbx-server/console/routes/calling` | `control.go`: the API |
 | `neopbx-server/asterisk`, `asterisk/ari` | `ChannelTransfer`, `TransferProgress` |
@@ -102,6 +102,63 @@ with `call_id`, "connect these two calls").
   only its user part, and the engine does not use it for an attended transfer. A Replaces that names
   a dialog Asterisk does not know, or a call of another extension or company, refuses the transfer.
   It never becomes a blind transfer to the number in Refer-To.
+
+## Attended transfer with a key code
+
+With **Transfer code** set (`transfer_code`, off at first), a person hands a call on with the phone's number
+keys alone, without its transfer key (`engine/consult.go`, #3269):
+
+1. During an answered call that came in to their extension they press the code, such as `#`. The caller
+   waits with music, and the person hears a dial tone.
+2. They dial a number. It is whole after 3 seconds without a key, or with `#` at its end. It is resolved
+   with the extension's rights, block lists and call limits, as for a blind transfer.
+3. The colleague answers and sees the person who asks. The two talk, and the caller hears nothing of it.
+4. The person hangs up: the caller and the colleague talk, and both phones show who they talk to.
+
+| What happens | What follows |
+|---|---|
+| The person hangs up while it still rings | The call goes to the number as a blind transfer, with its ring time and ring back |
+| `*` at any time | The caller is back; a colleague who answered is hung up |
+| Nobody answers within the transfer ring time, or the colleague hangs up | The caller is back |
+| Busy, declined, not reachable, a number that leads nowhere or is not allowed | An error tone for 1.5 seconds, then the caller is back |
+| An emergency number, with a prefix or without | The error tone with the last digit: nothing is dialled, and the caller is back. It is called on its own, as when adding a person |
+| No key for 10 seconds after the code | The caller is back |
+| The caller hangs up | Everybody else hears the busy tone for 1.5 seconds, and the call ends |
+| The person hangs up before anybody rings | The extension rings again, as after a blind transfer nobody took, or the call ends when ring back is off |
+| The server restarts | The caller is back; the colleague or the ringing ends |
+| Asterisk does not answer as the caller comes back | The engine asks where the caller is and tries again every second. After 15 tries the call ends, so nobody stays with the music |
+
+**A queue, a ring group, a menu, a mailbox or a room** rings nobody for a talk. The person hears the ringing
+tone; hanging up hands the call on, `*` brings the caller back.
+
+**Where the code works.** Only for the extension that was called, in a call of two. It does nothing in a call
+the extension started, so `#` still reaches the menu of a hotline, in an emergency call or one that may be
+the emergency service calling back, on a help line, in a call of three, in a call with a door station, while
+the call is on hold or a person is being added. An outside caller, and a mobile a call was forwarded to, have no code.
+
+**The other keys.** Asterisk keeps the keys of a called extension out of the bridge while a code is set, so
+nobody hears the code, and the engine sends every key that is not part of it on to the other side. A code of
+one key acts at once. With a longer one the first keys wait for the rest for 1.5 seconds and then go on, in
+their order. Without a code no key is taken out of a call. The setting counts for calls answered after it was
+saved.
+
+**How phones send keys.** The code works with keys as events (RFC 4733, the default) and by SIP INFO, and with
+tones in the sound when the device is set to that. A phone that sends tones in the sound while its device is
+not set to them does not reach the server's menus either.
+
+**Recording.** A recording takes each party's own channel. It holds silence from the code until the caller is
+back or connected, so nothing of the question to the colleague is in the file, and the time line stays.
+
+**Meanwhile nothing else changes the call.** Hold, resume, transfer, park, merge, adding a person, keys
+through the API, and taking the call as a fax answer `party_being_added`; the phone's own transfer key, on
+either side, is told that the transfer did not happen. Moving the call to another device answers
+`call_on_hold`, and `call_not_movable` for the caller; opening a door `call_on_hold`. Whoever listens in on the call hears no more of it from the code on, and
+nobody can listen in until the caller is back.
+
+**Going back to an older version.** A server from before this does not take over a call while the person talks to
+the colleague: it ends. In a call it does take over, a phone whose keys the newer server kept out of the bridge
+sends none for the rest of the call. So go back when nobody is calling, or remove the code and wait until the
+calls that are up are over.
 
 ## Calls of three
 
@@ -205,6 +262,7 @@ the call; the engine cannot follow that and ends the call with `transfer_unsuppo
 | `music_on_hold_class` | `default` | The class a party held through the API hears, and a party that waits for a transfer target. Devices suggest it for holds from the phone, when Asterisk's configuration has the class. 1 to 40 lowercase letters, digits, dashes or underscores, and a class that exists (`music_class_not_found` otherwise). |
 | `transfer_ring_seconds` | 20 | How long the target of a blind transfer to an extension rings, and a person added to a call; 0 for the target's own ring time. At most 300. |
 | `transfer_ring_back` | true | Ring the transferring extension again when the target does not take the call. |
+| `transfer_code` | empty | The keys that begin an [attended transfer during a call](#attended-transfer-with-a-key-code): 1 to 4 keys, the first `*` or `#` (`transfer_code_invalid`). Empty is off. It and the recording's codes must not begin with each other (`transfer_code_taken`, also when the recording's codes change). |
 | `dial_by_name_per_day` | 30 | How many names an outside caller looks for in 24 hours in the menus that dial by name ([ivr.md](ivr.md#dial-by-name)); 0 for no limit. At most 1000. |
 
 The console has them under Settings > Calling, the last one under **More calling settings**; the command line has
@@ -254,7 +312,7 @@ their call log. `call.view` in the call's department still shows it to everyone 
 
 ```sh
 cd neopbx-server
-go test -run 'Hold|Transfer|Join|Merge|Add' ./engine/
+go test -run 'Hold|Transfer|Join|Merge|Add|HandsTheCallOn' ./engine/
 go test -run 'TestCallControl|TestCallHandlingSettings' ./console/
 go test -run 'TestCallHandlingReachesTheEngine|TestMusicPartSetsTheDevicesClass' ./calling/
 go test -run TestChannelTransferIsDecoded ./asterisk/ari/

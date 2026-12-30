@@ -63,6 +63,8 @@ When the call is answered the recorder applies the rules (below). When they say 
    the parties paused stays paused through every change of parties: nothing is recorded until
    someone resumes it (`*2` or `resume`), and the resume records the people on the call then, as
    the rules, a caller's yes or the person who started it allow.
+   While somebody asks a colleague with the [transfer code](transfers.md#attended-transfer-with-a-key-code),
+   the recording goes on and holds silence, as while a door's code goes out (`engine.ToneGuard`).
 5. The engine never waits for Asterisk to answer a stop: the request goes out next to the
    engine's loop (`engine.Call.StopRecordingLater`), and every other call goes on meanwhile.
    A stop Asterisk refuses is asked once more the same way. Either way the span ends in the

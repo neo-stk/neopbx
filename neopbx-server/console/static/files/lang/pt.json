@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Um ramal pode ter até 50 exceções.",
     "too_many_schedule_entries": "Um ramal pode ter até 50 entradas de horário.",
     "totp_not_started": "Comece primeiro a configurar a app de autenticação.",
+    "transfer_code_invalid": "O código de transferência tem 1 a 4 teclas e começa por * ou #.",
+    "transfer_code_taken": "O código de transferência e os códigos de gravação não podem começar pelas mesmas teclas. Escolha outro.",
     "transfer_refused": "Este número não pode ser alcançado a partir do ramal.",
     "transfer_target_missing": "Indique um número ou outra chamada.",
     "transport_invalid": "O transporte é udp, tcp ou tls; ws só para dispositivos web e app.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Introduza de 0 a 3650.",
       "ring_back": "Devolver a chamada se a transferência falhar",
       "ring_back_help": "Se ninguém atender, a chamada volta a tocar em quem a transferiu.",
+      "transfer_code": "Código de transferência",
+      "transfer_code_help": "Prima-o durante uma chamada recebida, por exemplo #, e depois o número. Desligar liga quem telefonou, * traz essa pessoa de volta. Um número de emergência precisa de uma chamada própria. Vazio: desligado.",
+      "transfer_code_invalid": "Introduza 1 a 4 teclas que comecem por * ou #.",
       "transfer_ring": "Tempo de toque nas transferências, em segundos",
       "transfer_ring_help": "Também para uma pessoa adicionada a uma chamada. 0 usa o tempo próprio da pessoa.",
       "transfer_ring_invalid": "Introduza um valor de 0 a {max}."

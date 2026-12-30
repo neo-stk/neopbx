@@ -218,26 +218,8 @@ func (c *Call) WaitWithMusic(class string) error {
 	if err := c.AnswerAsService(); err != nil {
 		return err
 	}
-	if !c.holdBridgeAlive {
-		// A call that goes from one queue to the next waits in a new
-		// bridge each time, while the last one's BridgeDestroyed may still
-		// be on its way.
-		c.holds++
-		id := asterisk.BridgeID(c.ID + "-hold")
-		if c.holds > 1 {
-			id = asterisk.BridgeID(fmt.Sprintf("%s-hold%d", c.ID, c.holds))
-		}
-		if err := c.Do("create holding bridge", func(ctx context.Context, p asterisk.Port) error {
-			_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeHolding, Name: "wait " + c.ID})
-			return err
-		}); err != nil {
-			if unanswered(err) {
-				c.e.lateBridge(id)
-			}
-			return err
-		}
-		c.holdBridge, c.holdBridgeAlive = id, true
-		c.e.bridges[id] = c
+	if err := c.makeHoldBridge(); err != nil {
+		return err
 	}
 	caller := c.caller.Channel
 	if err := c.Do("add to holding bridge", func(ctx context.Context, p asterisk.Port) error {
@@ -248,6 +230,32 @@ func (c *Call) WaitWithMusic(class string) error {
 	return c.Do("start bridge music on hold", func(ctx context.Context, p asterisk.Port) error {
 		return p.StartBridgeMOH(ctx, c.holdBridge, class)
 	})
+}
+
+// makeHoldBridge makes the call's holding bridge unless it has one.
+func (c *Call) makeHoldBridge() error {
+	if c.holdBridgeAlive {
+		return nil
+	}
+	// A call that goes from one queue to the next waits in a new bridge each
+	// time, while the last one's BridgeDestroyed may still be on its way.
+	c.holds++
+	id := asterisk.BridgeID(c.ID + "-hold")
+	if c.holds > 1 {
+		id = asterisk.BridgeID(fmt.Sprintf("%s-hold%d", c.ID, c.holds))
+	}
+	if err := c.Do("create holding bridge", func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeHolding, Name: "wait " + c.ID})
+		return err
+	}); err != nil {
+		if unanswered(err) {
+			c.e.lateBridge(id)
+		}
+		return err
+	}
+	c.holdBridge, c.holdBridgeAlive = id, true
+	c.e.bridges[id] = c
+	return nil
 }
 
 // ReleaseHold destroys the call's holding bridge; the caller stays in the

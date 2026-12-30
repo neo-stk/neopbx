@@ -180,6 +180,8 @@ type plannedTransfer struct {
 	// consultation that still rings).
 	guarded bool
 	number  string
+	// left: x hung up to hand the call on (consult.go).
+	left bool
 }
 
 // planTransfer resolves number for a blind transfer of x's call and checks
@@ -275,7 +277,7 @@ func (c *Call) noUsableTrunk(d Decision, except *Call) string {
 // x's phone, which is then told it worked.
 func (t *plannedTransfer) carryOut(phone bool) error {
 	c, x, r, u, d, number := t.c, t.x, t.r, t.u, t.d, t.number
-	if x.Gone || c.ended || c.other(x) != r {
+	if x.Gone && !t.left || c.ended || c.other(x) != r {
 		return ErrNotParty
 	}
 	f := c.e.features()

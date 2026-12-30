@@ -18,6 +18,9 @@ type Features struct {
 	// blind transfer does not answer, is busy or cannot be reached, so
 	// the call is not lost.
 	TransferRingBack bool
+	// TransferCode are the keys that begin an attended transfer during a call
+	// (consult.go), "" for none.
+	TransferCode string
 }
 
 // DefaultFeatures are the features of a server that has not set any.
