@@ -90,10 +90,12 @@ type menu struct {
 	pinLen   int
 	silences int
 	// The caller's own extension, when they call from a device.
-	callerExt  int64
-	callerDev  engine.Device
-	list       []Message
-	idx        int
+	callerExt int64
+	callerDev engine.Device
+	list      []Message
+	idx       int
+	// announced is the message the caller was told about last (typedFor).
+	announced  int64
 	newPIN     string
 	rec        string
 	n          int
@@ -104,7 +106,7 @@ type menu struct {
 }
 
 func (s *Service) menu(dept int64, own bool) engine.Application {
-	return &menu{s: s, dept: dept, own: own}
+	return &menu{voice: voice{keepsAhead: true}, s: s, dept: dept, own: own}
 }
 
 func (m *menu) Name() string { return "voicemail_menu" }
@@ -156,6 +158,13 @@ func (m *menu) pick(c *engine.Call, b Box) {
 	m.box = b
 	m.player = m.s.player(m.snap, b)
 	m.player.Location = m.snap.zone(b.DepartmentID)
+}
+
+// no is the prompt that says why the caller does not get what a key asked
+// for. The keys that wait behind it were meant for what would have come.
+func (m *menu) no(prompt string) prompts.Item {
+	m.ahead = nil
+	return say(prompt)
 }
 
 func (m *menu) end(c *engine.Call, parts ...any) {
@@ -214,7 +223,7 @@ func (m *menu) askPIN(c *engine.Call) {
 			switch {
 			case err != nil:
 				c.Logger().Warn("voicemail could not check the PIN", "err", err)
-				m.end(c, say("error.technical"))
+				m.end(c, m.no("error.technical"))
 			case res == pinLocked:
 				m.end(c, say("voicemail.locked"))
 			case res == pinOK:
@@ -231,7 +240,7 @@ func (m *menu) askPIN(c *engine.Call) {
 				if m.own && m.box.ID != 0 && m.box.ExtensionID != nil && *m.box.ExtensionID == m.callerExt {
 					next = m.askPIN
 				}
-				m.say(c, next, say("voicemail.wrong_pin"))
+				m.say(c, next, m.no("voicemail.wrong_pin"))
 			}
 		})
 	}, say("voicemail.enter_pin"))
@@ -305,21 +314,21 @@ func (m *menu) mainMenu(c *engine.Call, before ...any) {
 		case keyStatus:
 			m.silences = 0
 			if !m.statusAllowed(c) {
-				m.mainMenu(c, say("error.no_permission"))
+				m.mainMenu(c, m.no("error.no_permission"))
 				return
 			}
 			m.statusMenu(c)
 		case keyDialOut:
 			m.silences = 0
 			if !m.dialOutAllowed(c) {
-				m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+				m.dialOutRefused(c, "not_allowed", m.no("error.no_permission"))
 				return
 			}
 			m.askNumber(c)
 		case "":
 			m.silence(c, func(c *engine.Call) { m.mainMenu(c) })
 		default:
-			m.mainMenu(c, say("general.invalid_choice"))
+			m.mainMenu(c, m.no("general.invalid_choice"))
 		}
 	}, parts...)
 }
@@ -335,15 +344,15 @@ func (m *menu) listMessages(c *engine.Call, which string) {
 	}, func(c *engine.Call, err error) {
 		if err != nil {
 			c.Logger().Warn("voicemail could not list the messages", "err", err)
-			m.end(c, say("error.technical"))
+			m.end(c, m.no("error.technical"))
 			return
 		}
 		m.list, m.idx = list, 0
 		if len(list) == 0 {
 			if which == "new" {
-				m.mainMenu(c, say("voicemail.no_new_messages"))
+				m.mainMenu(c, m.no("voicemail.no_new_messages"))
 			} else {
-				m.mainMenu(c, say("voicemail.no_more_messages"))
+				m.mainMenu(c, m.no("voicemail.no_more_messages"))
 			}
 			return
 		}
@@ -436,6 +445,14 @@ func (m *menu) playMessage(c *engine.Call, envelope bool) {
 // that it cannot be played now, and it stays new.
 func (m *menu) playFile(c *engine.Call, envelope bool, file string) {
 	msg := m.list[m.idx]
+	if envelope && file == "" {
+		m.ahead = nil // the caller hears that it does not play
+	}
+	m.typedFor(msg)
+	passed := len(m.ahead) > 0 // it does not play
+	if !passed {
+		m.announced = msg.ID
+	}
 	var parts []any
 	if envelope {
 		if m.idx == len(m.list)-1 && len(m.list) > 1 {
@@ -456,7 +473,7 @@ func (m *menu) playFile(c *engine.Call, envelope bool, file string) {
 		}
 		if file == "" {
 			parts = append(parts, say("error.technical"))
-		} else if parts = append(parts, clip(m.s.soundRef(file))); !msg.Heard {
+		} else if parts = append(parts, clip(m.s.soundRef(file))); !msg.Heard && !passed {
 			m.markHeard(c, msg)
 		}
 	}
@@ -468,6 +485,19 @@ func (m *menu) playFile(c *engine.Call, envelope bool, file string) {
 	}
 	parts = append(parts, sayWith("voicemail.back_to_menu", map[string]prompts.Value{"key": key(keyBack)}))
 	m.ask(c, 1, false, menuWait, m.messageKey, parts...)
+}
+
+// typedFor drops the keys typed ahead that would delete, save, forward or
+// call back a message the caller was not told about yet, and what waits
+// behind them. The keys that only move on count.
+func (m *menu) typedFor(msg Message) {
+	if len(m.ahead) == 0 || msg.ID == m.announced {
+		return
+	}
+	switch m.ahead[0] {
+	case keyDelete, keySave, keyForward, keyCallBack:
+		m.ahead = nil
+	}
 }
 
 func (m *menu) messageKey(c *engine.Call, k string) {
@@ -494,7 +524,7 @@ func (m *menu) messageKey(c *engine.Call, k string) {
 			return
 		}
 		if m.snap.settings.Callback && msg.CallerNumber != "" {
-			m.callBackRefused(c, msg, "not_allowed", say("error.no_permission"))
+			m.callBackRefused(c, msg, "not_allowed", m.no("error.no_permission"))
 			return
 		}
 		m.playMessage(c, false)
@@ -504,14 +534,14 @@ func (m *menu) messageKey(c *engine.Call, k string) {
 	case "":
 		m.silence(c, func(c *engine.Call) { m.playMessage(c, false) })
 	default:
-		m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say("general.invalid_choice"))
+		m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, m.no("general.invalid_choice"))
 	}
 }
 
 func (m *menu) next(c *engine.Call) {
 	m.idx++
 	if m.idx >= len(m.list) {
-		m.mainMenu(c, say("voicemail.no_more_messages"))
+		m.mainMenu(c, m.no("voicemail.no_more_messages"))
 		return
 	}
 	m.playMessage(c, true)
@@ -551,7 +581,7 @@ func (m *menu) deleteMessage(c *engine.Call, msg Message) {
 	}, func(c *engine.Call, err error) {
 		if err != nil && !errors.Is(err, ErrMessageNotFound) {
 			c.Logger().Warn("voicemail could not delete a message", "err", err)
-			m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say("error.technical"))
+			m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, m.no("error.technical"))
 			return
 		}
 		m.s.RemoveFiles(file)
@@ -566,7 +596,7 @@ func (m *menu) forward(c *engine.Call, msg Message) {
 	m.ask(c, 8, true, entryWait, func(c *engine.Call, digits string) {
 		to, ok := m.snap.boxByNumber(digits)
 		if !ok || !to.Enabled || to.ID == m.box.ID || !m.inScope(to) {
-			m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say("general.invalid_choice"))
+			m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, m.no("general.invalid_choice"))
 			return
 		}
 		from := m.box
@@ -597,7 +627,7 @@ func (m *menu) forward(c *engine.Call, msg Message) {
 				if errors.Is(err, ErrBoxFull) {
 					what = "voicemail.mailbox_full"
 				}
-				m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say(what))
+				m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, m.no(what))
 				return
 			}
 			m.s.Changed()
@@ -616,7 +646,7 @@ func (m *menu) callBack(c *engine.Call, msg Message) {
 	extID := m.rightsExtension()
 	u, err := m.extension(c, idText(extID))
 	if err != nil {
-		m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
+		m.callBackRefused(c, msg, "not_reachable", m.no("error.call_failed"))
 		return
 	}
 	dev := m.callerDev
@@ -626,13 +656,13 @@ func (m *menu) callBack(c *engine.Call, msg Message) {
 	read, known := c.ReadNumber(dev, u, msg.CallerNumber)
 	switch {
 	case !known:
-		m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
+		m.callBackRefused(c, msg, "not_reachable", m.no("error.call_failed"))
 		return
 	case read.Emergency:
-		m.callBackRefused(c, msg, "emergency", say("voicemail.dial_emergency"))
+		m.callBackRefused(c, msg, "emergency", m.no("voicemail.dial_emergency"))
 		return
 	case read.HelpLine:
-		m.callBackRefused(c, msg, "not_allowed", say("voicemail.dial_directly"))
+		m.callBackRefused(c, msg, "not_allowed", m.no("voicemail.dial_directly"))
 		return
 	}
 	m.auditCallBack(c, "voicemail.call_back", msg, map[string]any{"as_extension_id": idText(extID)})
@@ -724,7 +754,7 @@ func (m *menu) dialOut(c *engine.Call, number string) {
 		return
 	}
 	if !m.dialOutAllowed(c) {
-		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+		m.dialOutRefused(c, "not_allowed", m.no("error.no_permission"))
 		return
 	}
 	extID, inside := m.rightsExtension(), m.atOwnPhone(c)
@@ -734,19 +764,19 @@ func (m *menu) dialOut(c *engine.Call, number string) {
 	}
 	u, err := m.extension(c, idText(extID))
 	if err != nil {
-		m.dialOutRefused(c, "not_reachable", say("error.call_failed"))
+		m.dialOutRefused(c, "not_reachable", m.no("error.call_failed"))
 		return
 	}
 	read, known := c.ReadNumber(dev, u, number)
 	switch {
 	case !known:
-		m.dialOutRefused(c, "not_reachable", say("error.call_failed"))
+		m.dialOutRefused(c, "not_reachable", m.no("error.call_failed"))
 		return
 	case read.Emergency:
-		m.dialOutRefused(c, "emergency", say("voicemail.dial_emergency"))
+		m.dialOutRefused(c, "emergency", m.no("voicemail.dial_emergency"))
 		return
 	case !inside && read.HelpLine:
-		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+		m.dialOutRefused(c, "not_allowed", m.no("error.no_permission"))
 		return
 	}
 	m.placeDialOut(c, dev, u, number)
@@ -821,19 +851,20 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 		case k == "":
 			m.silence(c, func(c *engine.Call) { m.greetingsMenu(c) })
 		default:
-			m.greetingsMenu(c, say("general.invalid_choice"))
+			m.greetingsMenu(c, m.no("general.invalid_choice"))
 		}
 	}, parts...)
 }
 
 func (m *menu) recordGreeting(c *engine.Call) {
+	m.ahead = nil // a greeting is not recorded for keys that wait
 	m.n++
 	m.rec = m.s.byPhone(fmt.Sprintf("%s%s-%d", greetingPrefix, c.ID, m.n))
 	err := c.StartRecording(c.Caller(), asterisk.RecordRequest{Name: m.rec, Format: RecordFormat, IfExists: "overwrite",
 		TerminateOn: "#", MaxDuration: greetingLimit, MaxSilence: greetingQuiet})
 	if err != nil {
 		c.Logger().Warn("voicemail could not record a greeting", "err", err)
-		m.greetingsMenu(c, say("error.technical"))
+		m.greetingsMenu(c, m.no("error.technical"))
 		return
 	}
 	m.recording = true
@@ -841,13 +872,14 @@ func (m *menu) recordGreeting(c *engine.Call) {
 
 func (m *menu) greetingRecorded(c *engine.Call) {
 	m.recording = false
+	m.full = true // the # that ended it may still come
 	box, kind, name := m.box, m.greetKind, m.rec
 	m.s.background(c, m.s.o.FetchTimeout+10*time.Second, func(ctx context.Context) error {
 		return m.s.saveGreetingRecording(ctx, box, kind, name, 0)
 	}, func(c *engine.Call, err error) {
 		if err != nil {
 			c.Logger().Warn("voicemail could not save a greeting", "err", err)
-			m.greetingsMenu(c, say("error.technical"))
+			m.greetingsMenu(c, m.no("error.technical"))
 			return
 		}
 		if kind == GreetingTemporary && !m.box.temporaryOn(m.s.Now()) {
@@ -868,7 +900,7 @@ func (m *menu) temporaryOff(c *engine.Call) {
 		})
 	}, func(c *engine.Call, err error) {
 		if err != nil {
-			m.greetingsMenu(c, say("error.technical"))
+			m.greetingsMenu(c, m.no("error.technical"))
 			return
 		}
 		m.box.TemporaryGreeting = false
@@ -892,7 +924,7 @@ func (m *menu) settingsMenu(c *engine.Call, before ...any) {
 		case "":
 			m.silence(c, func(c *engine.Call) { m.settingsMenu(c) })
 		default:
-			m.settingsMenu(c, say("general.invalid_choice"))
+			m.settingsMenu(c, m.no("general.invalid_choice"))
 		}
 	}, parts...)
 }
@@ -916,7 +948,7 @@ func (m *menu) statusMenu(c *engine.Call, before ...any) {
 	}, func(c *engine.Call, err error) {
 		if err != nil {
 			c.Logger().Warn("voicemail could not read the status", "err", err)
-			m.mainMenu(c, say("error.technical"))
+			m.mainMenu(c, m.no("error.technical"))
 			return
 		}
 		parts := append(before, sayWith("status.is", map[string]prompts.Value{"status": prompts.PromptValue(statusPrompt(info.Status, info.Names))}))
@@ -948,13 +980,13 @@ func (m *menu) askStatus(c *engine.Call, names forwarding.Names, before ...any) 
 				return
 			}
 		}
-		m.askStatus(c, names, say("general.invalid_choice"))
+		m.askStatus(c, names, m.no("general.invalid_choice"))
 	}, parts...)
 }
 
 func (m *menu) setStatus(c *engine.Call, st forwarding.Status, names forwarding.Names) {
 	if !m.statusAllowed(c) {
-		m.mainMenu(c, say("error.no_permission"))
+		m.mainMenu(c, m.no("error.no_permission"))
 		return
 	}
 	ext, statuses, callID := m.callerExt, m.s.statusStore(), c.Record().ID
@@ -963,7 +995,7 @@ func (m *menu) setStatus(c *engine.Call, st forwarding.Status, names forwarding.
 	}, func(c *engine.Call, err error) {
 		if err != nil {
 			c.Logger().Warn("voicemail could not change the status", "err", err)
-			m.mainMenu(c, say("error.technical"))
+			m.mainMenu(c, m.no("error.technical"))
 			return
 		}
 		m.mainMenu(c, sayWith("status.now", map[string]prompts.Value{"status": prompts.PromptValue(statusPrompt(st, names))}))
@@ -994,7 +1026,7 @@ func statusPrompt(st forwarding.Status, names forwarding.Names) string {
 func (m *menu) askNewPIN(c *engine.Call) {
 	m.ask(c, MaxPINLength, true, entryWait, func(c *engine.Call, pin string) {
 		if err := CheckPIN(pin, m.snap.settings.PINMinLength, m.box.Number); err != nil {
-			m.settingsMenu(c, say("voicemail.pin_too_simple"))
+			m.settingsMenu(c, m.no("voicemail.pin_too_simple"))
 			return
 		}
 		m.newPIN = pin
@@ -1002,7 +1034,7 @@ func (m *menu) askNewPIN(c *engine.Call) {
 			pin := m.newPIN
 			m.newPIN = ""
 			if again != pin {
-				m.settingsMenu(c, say("voicemail.pin_mismatch"))
+				m.settingsMenu(c, m.no("voicemail.pin_mismatch"))
 				return
 			}
 			box := m.box
@@ -1019,7 +1051,7 @@ func (m *menu) askNewPIN(c *engine.Call) {
 				})
 			}, func(c *engine.Call, err error) {
 				if err != nil {
-					m.settingsMenu(c, say("error.technical"))
+					m.settingsMenu(c, m.no("error.technical"))
 					return
 				}
 				m.s.PublishBoxUpdated(context.Background(), box.ID)
@@ -1044,8 +1076,11 @@ func (m *menu) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	case asterisk.RecordingFailed:
 		if m.recording && e.Recording.Name == m.rec {
 			m.recording = false
-			m.greetingsMenu(c, say("error.technical"))
+			m.greetingsMenu(c, m.no("error.technical"))
 		}
+		return
+	}
+	if _, ok := ev.(asterisk.ChannelDTMF); ok && m.recording {
 		return
 	}
 	m.event(c, leg, ev)

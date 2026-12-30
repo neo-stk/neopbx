@@ -32,6 +32,12 @@ type voice struct {
 	digits  string
 	wait    time.Duration
 	onInput func(c *engine.Call, digits string)
+	// ahead are the keys pressed while nothing was asked, in order: the next questions take them.
+	// Only an application that sets keepsAhead has them. They may be a PIN, so nothing logs them.
+	keepsAhead bool
+	ahead      []string
+	// full says that the last input ended with its last digit, so a # that follows belongs to it.
+	full bool
 	// settled runs once the leg of alone left the bridge.
 	settled func(c *engine.Call)
 }
@@ -68,6 +74,9 @@ func (v *voice) settle(c *engine.Call) {
 
 // interDigit is how long the caller has between two digits.
 const interDigit = 5 * time.Second
+
+// mostAhead is how many keys wait at most: a box, a PIN and a number.
+const mostAhead = 64
 
 // resolve turns the parts into media references; a prompt the library
 // lacks is left out with a warning, so a missing sound never strands a
@@ -111,11 +120,40 @@ func (v *voice) say(c *engine.Call, then func(c *engine.Call), parts ...any) {
 }
 
 // ask plays parts and collects up to want digits; onInput gets them, or
-// what came before the time ran out ("" for nothing).
+// what came before the time ran out ("" for nothing). Keys that wait are
+// the first ones: the parts do not play then, as when a key is pressed.
 func (v *voice) ask(c *engine.Call, want int, term bool, wait time.Duration, onInput func(c *engine.Call, digits string), parts ...any) {
 	v.stop(c)
 	v.want, v.term, v.wait, v.digits, v.onInput, v.then = want, term, wait, "", onInput, nil
-	v.start(c, parts)
+	if len(v.ahead) == 0 {
+		v.start(c, parts)
+		return
+	}
+	for more := true; more && len(v.ahead) > 0; {
+		k := v.ahead[0]
+		v.ahead = v.ahead[1:]
+		more = v.press(c, k)
+	}
+}
+
+// press takes a key into the input that is asked for. It reports whether
+// that goes on: with its last key onInput ran, and may have asked anew.
+func (v *voice) press(c *engine.Call, k string) bool {
+	ends := k == "#" && v.term
+	if !ends {
+		v.digits += k
+	}
+	if !ends && len(v.digits) < v.want {
+		c.After(timerInput, interDigit)
+		return true
+	}
+	if v.full = v.keepsAhead && v.term && !ends; v.full && len(v.ahead) > 0 {
+		if v.full = false; v.ahead[0] == "#" {
+			v.ahead = v.ahead[1:]
+		}
+	}
+	v.finish(c)
+	return false
 }
 
 func (v *voice) start(c *engine.Call, parts []any) {
@@ -180,22 +218,23 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 		}
 		return false
 	case asterisk.ChannelDTMF:
-		if leg != c.Caller() || v.want == 0 {
+		if leg != c.Caller() || v.want == 0 && !v.keepsAhead {
 			return false
+		}
+		full := v.full
+		if v.full = false; full && e.Digit == "#" {
+			return true
+		}
+		if v.want == 0 {
+			if len(v.ahead) < mostAhead {
+				v.ahead = append(v.ahead, e.Digit)
+			}
+			return true
 		}
 		if v.playback != "" {
 			v.stop(c)
 		}
-		if e.Digit == "#" && v.term {
-			v.finish(c)
-			return true
-		}
-		v.digits += e.Digit
-		if len(v.digits) >= v.want {
-			v.finish(c)
-			return true
-		}
-		c.After(timerInput, interDigit)
+		v.press(c, e.Digit)
 		return true
 	}
 	return false
