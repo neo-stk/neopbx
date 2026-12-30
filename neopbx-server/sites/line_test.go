@@ -1303,3 +1303,21 @@ func TestTestCallsAreLimitedPerDay(t *testing.T) {
 		t.Errorf("the eleventh: %v", err)
 	}
 }
+
+// A number that reads as an emergency number through the site's outside-line prefix is
+// refused by CheckLineTest before consuming test quota or reaching the gateway.
+func TestCheckLineTestRefusesOutsideLineEmergencyNumber(t *testing.T) {
+	a := newAdapter(t)
+	st, o, _ := lineOffice(t, a, "", 1)
+	site, _ := Get(st.ctx, st.db, o.site.ID)
+	now := store.TimeValue(time.Now().UTC())
+	if err := st.tx(func(tx *store.Tx) error {
+		_, err := tx.Exec(st.ctx, `INSERT INTO outbound_rules (name, prefix, strip_digits, created_at, updated_at) VALUES ('outside 9', '9', 1, ?, ?)`, now, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.svc.CheckLineTest(st.ctx, st.db, site, "9112"); err != ErrLineTestNumber {
+		t.Errorf("CheckLineTest(9112) with outside-line 9 = %v, want ErrLineTestNumber", err)
+	}
+}
