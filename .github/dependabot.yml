@@ -5,11 +5,12 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
-    # Carried with a change in neopbx-server/third_party/dave-go and
-    # updated by hand (its NOTICE.md says how): go.mod replaces it, so a
+    # Carried with a change in neopbx-server/third_party and
+    # updated by hand (their NOTICE.md says how): go.mod replaces them, so a
     # version bump here would change nothing
     ignore:
       - dependency-name: "github.com/thomas-vilte/dave-go"
+      - dependency-name: "github.com/cloudsoda/go-smb2"
     groups:
       neopbx-server-gomod:
         patterns:

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/jlaffaye/ftp"
@@ -412,12 +413,21 @@ func (r *ftpRemote) put(name string, in io.Reader) error {
 	return denied(r.c.Stor(name, in))
 }
 
-// denied names the code for a right the account lacks, as a file server does.
+// denied is the server's own word about a file it did not take, without what the
+// broken connection for the file adds, and names a right the account lacks and a
+// full disk as a file server does.
 func denied(err error) error {
-	if c := refused(err); c == ftp.StatusFileUnavailable || c == ftp.StatusBadFileName {
-		return fmt.Errorf("%w: %w", fs.ErrPermission, err)
+	var said *textproto.Error
+	if !errors.As(err, &said) || said.Code < 400 {
+		return err
 	}
-	return err
+	switch said.Code {
+	case ftp.StatusFileUnavailable, ftp.StatusBadFileName:
+		return fmt.Errorf("%w: %w", fs.ErrPermission, said)
+	case ftp.Status452, ftp.StatusExceededStorage:
+		return fmt.Errorf("the FTP server is full: %w: %w", syscall.ENOSPC, said)
+	}
+	return said
 }
 
 func (r *ftpRemote) get(name string, w io.Writer) error {

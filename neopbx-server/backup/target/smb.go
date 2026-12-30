@@ -8,8 +8,6 @@ import (
 	"io/fs"
 	"net"
 	"os"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/cloudsoda/go-smb2"
@@ -17,52 +15,27 @@ import (
 
 // smbRemote is a share on a file server: Windows, Samba, a NAS. It speaks SMB 2
 // and 3, not version 1. Every message is signed, and the password itself is
-// never sent.
+// never sent. It runs in a process of its own (smb_process.go).
 type smbRemote struct {
 	conn  net.Conn
 	share *smb2.Share
 }
 
-func openSMB(ctx context.Context, s Settings, o Options) (t Target, err error) {
-	pol, err := policy(s, o)
-	if err != nil {
-		return nil, err
-	}
-	addr := net.JoinHostPort(strings.Trim(s.Host, "[]"), strconv.Itoa(s.Port))
-	dctx, cancel := context.WithTimeout(ctx, o.Timeout)
-	defer cancel()
-	raw, err := pol.Dialer(o.Timeout).DialContext(dctx, "tcp", addr)
-	if err != nil {
-		return nil, err
-	}
-	g := newGuard(raw)
-	stop := context.AfterFunc(dctx, func() { raw.Close() })
-	defer stop()
-	defer func() {
-		if p := recover(); p != nil {
-			err = fmt.Errorf("target: the server sent an answer that does not read (%v)", p)
-		}
-		if err == nil {
-			return
-		}
-		raw.Close()
-		if t = nil; dctx.Err() != nil {
-			err = dctx.Err()
-		}
-	}()
+// signIn opens a share over a connection that is there.
+func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) {
 	d := &smb2.Dialer{
 		Negotiator: smb2.Negotiator{RequireMessageSigning: true},
 		Initiator:  &smb2.NTLMInitiator{User: s.User, Password: s.Password, Domain: s.Domain},
 	}
-	session, err := d.DialConn(dctx, heardConn{raw, &g.heard}, addr)
+	session, err := d.DialConn(ctx, conn, s.Address)
 	if err != nil {
 		return nil, fmt.Errorf("sign in: %w", err)
 	}
-	share, err := session.WithContext(dctx).Mount(s.Share)
+	share, err := session.WithContext(ctx).Mount(s.Share)
 	if err != nil {
 		return nil, fmt.Errorf("open the share %q: %w", s.Share, err)
 	}
-	return openRemote(&smbRemote{raw, share}, g, strings.Trim(strings.ReplaceAll(s.Folder, `\`, "/"), "/")), nil
+	return &smbRemote{conn, share}, nil
 }
 
 func (r *smbRemote) info(name string) (entry, error) {

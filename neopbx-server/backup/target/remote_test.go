@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,6 +20,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target/targettest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
+
+// The SMB client is this program again
+func TestMain(m *testing.M) {
+	target.MaybeSMB()
+	os.Exit(m.Run())
+}
 
 const (
 	older = "neopbx-20261204-020000-scheduled-0a1b2c.tar"
@@ -404,6 +411,46 @@ func TestRealServers(t *testing.T) {
 				t.Logf("a wrong password: %v", err)
 			}
 			round(t, s)
+		})
+	}
+}
+
+// On servers with little room: NEOPBX_TEST_REMOTE_SMALL names some with 8 MB.
+// A copy that does not fit fails as such, leaves nothing, and takes nothing from
+// the one before.
+func TestRealServersThatAreFull(t *testing.T) {
+	list := strings.Fields(os.Getenv("NEOPBX_TEST_REMOTE_SMALL"))
+	if len(list) == 0 {
+		t.Skip("no NEOPBX_TEST_REMOTE_SMALL")
+	}
+	for _, at := range list {
+		t.Run(at, func(t *testing.T) {
+			s := remoteOf(t, at)
+			_, err := target.Open(t.Context(), s, target.Options{Timeout: 10 * time.Second})
+			var cert *target.CertificateError
+			if errors.As(err, &cert) {
+				s.HostKey = cert.Fingerprint
+			}
+			tg := open(t, s)
+			if err := tg.Put(t.Context(), older, localFile(t, "the one before")); err != nil {
+				t.Fatal(err)
+			}
+			err = tg.Put(t.Context(), newer, localFile(t, strings.Repeat("0123456789abcdef", 2_000_000)))
+			t.Logf("full: %v", err)
+			if err == nil || s.Kind == target.KindSMB && !errors.Is(err, syscall.ENOSPC) {
+				t.Errorf("a copy that does not fit: %v", err)
+			}
+			if list, err := tg.List(t.Context()); err != nil || len(list) != 1 || list[0].Name != older {
+				t.Errorf("afterwards: %+v %v", list, err)
+			}
+			var got bytes.Buffer
+			if err := tg.Get(t.Context(), older, &got); err != nil || got.String() != "the one before" {
+				t.Errorf("the one before: %q %v", got.String(), err)
+			}
+			if err := tg.Put(t.Context(), newer, localFile(t, strings.Repeat("0123456789abcdef", 300_000))); err != nil {
+				t.Errorf("one that fits: %v", err)
+			}
+			_, _ = tg.Delete(t.Context(), newer), tg.Delete(t.Context(), older)
 		})
 	}
 }

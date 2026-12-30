@@ -31,6 +31,7 @@
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
 	import { askOwnDisk } from './own-disk.ts';
+	import { askOpenLine } from './open-line.ts';
 	import {
 		TARGET_KIND_KEY,
 		usualPort,
@@ -61,6 +62,8 @@
 		submit: async (v) => {
 			try {
 				const body = targetBody(v);
+				const open = body.tls === 'none' && editing?.tls !== 'none';
+				if (open && !(await askOpenLine())) throw new FormError(t('backups.tls_none_not_saved'), 'tls');
 				const save = (more = {}) =>
 					withStepUp(() =>
 						editing
