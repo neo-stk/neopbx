@@ -117,7 +117,7 @@
 			// A person's box goes into their extension's department, any other
 			// into the one chosen or the department the person may edit (the server's rule)
 			const ext = extensions.find((x) => x.id === v.extension_id);
-			const dept = v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '');
+			const dept = v.department_id || (adding ? mine.first : '');
 			const body: BoxFields = {
 				...common,
 				kind: v.kind,
@@ -131,9 +131,7 @@
 			onclose();
 		}
 	});
-	const effectiveDepartment = $derived(
-		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	const departmentOptions = $derived(ownerDepartments.map((d) => ({ value: d.id, label: d.name })));
 	const extensionOptions = $derived([
@@ -264,7 +262,10 @@
 				choices={kindChoices}
 				bind:value={form.values.kind}
 			/>
-			<ShowWhen id="fax-box-department" when={form.values.kind === 'department' && departmentOptions.length > 1}>
+			<ShowWhen
+				id="fax-box-department"
+				when={form.values.kind === 'department' && departmentOptions.length > 1}
+			>
 				<Field label={t('fax.box_department')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}

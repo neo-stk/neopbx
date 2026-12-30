@@ -68,9 +68,7 @@
 	);
 	// svelte-ignore state_referenced_locally
 	let form = $state<ChannelForm>(channelForm(channel, ''));
-	const effectiveDepartment = $derived(
-		form.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.department_id || (adding ? mine.first : ''));
 	let servers = $state.raw<DiscordServer[]>([]);
 	let voice = $state.raw<DiscordVoiceChannel[]>([]);
 	let roles = $state.raw<DiscordRole[] | null>(null);

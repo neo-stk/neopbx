@@ -61,7 +61,7 @@
 		}),
 		submit: async (v) => {
 			const items = severalItems(v.start, Number(v.count), v.pattern, {
-				department_id: (v.department_id || mine.start || mine.list[0]?.id || '') || undefined,
+				department_id: v.department_id || mine.first || undefined,
 				outbound_calls: v.outbound_calls
 			});
 			if (!items) return;
@@ -72,7 +72,7 @@
 		},
 		savedMessage: ''
 	});
-	const effectiveDepartment = $derived(form.values.department_id || mine.start || mine.list[0]?.id || '');
+	const effectiveDepartment = $derived(form.values.department_id || mine.first);
 
 	let planned = $state.raw<NewExtension[]>([]);
 	let verdicts = $state.raw<BulkVerdict[]>([]);

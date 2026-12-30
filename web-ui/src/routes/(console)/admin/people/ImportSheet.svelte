@@ -30,7 +30,7 @@
 
 	const mine = $derived(startDepartments('account.create', departments));
 	let picked = $state('');
-	const department = $derived(picked || mine.start || mine.list[0]?.id || '');
+	const department = $derived(picked || mine.first);
 	let mail = $state(true);
 
 	const columns = $derived<Column<ImportedUser>[]>([

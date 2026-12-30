@@ -196,7 +196,10 @@
 					{#snippet children(f)}<Select
 							{...f}
 							options={choices.map((d) => ({ value: d.id, label: d.name }))}
-							bind:value={() => form.values.department_id || choices[0]?.id || '', (id) => (form.values.department_id = id)}
+							bind:value={
+								() => form.values.department_id || choices[0]?.id || '',
+								(id) => (form.values.department_id = id)
+							}
 						/>{/snippet}
 				</Field>
 			{/if}

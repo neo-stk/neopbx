@@ -51,7 +51,10 @@
 			return Object.fromEntries(Object.entries(p).map(([k, problem]) => [k, t(PROBLEM_KEY[problem])]));
 		},
 		submit: async (v) => {
-			const next = { ...v, department_id: v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '') };
+			const next = {
+				...v,
+				department_id: v.department_id || (adding ? mine.first : '')
+			};
 			const saved = slot
 				? await updateSlot(slot.id, slotInput(next, slot))
 				: await createSlot(slotInput(next, null));
@@ -60,9 +63,7 @@
 			onclose();
 		}
 	});
-	const effectiveDepartment = $derived(
-		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	const returnOptions = $derived([
 		{ value: '', label: t('parking.return_parker') },

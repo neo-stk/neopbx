@@ -64,7 +64,10 @@
 			return Object.fromEntries(Object.entries(p).map(([k, problem]) => [k, t(PROBLEM_KEY[problem])]));
 		},
 		submit: async (v) => {
-			const next = { ...v, department_id: v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '') };
+			const next = {
+				...v,
+				department_id: v.department_id || (adding ? mine.first : '')
+			};
 			const saved = room
 				? await updateRoom(room.id, roomInput(next, room))
 				: await createRoom(roomInput(next, null));
@@ -73,9 +76,7 @@
 			onclose();
 		}
 	});
-	const effectiveDepartment = $derived(
-		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	const announceOptions = $derived(ANNOUNCE.map((a) => ({ value: a, label: t(ANNOUNCE_KEY[a]) })));
 	const callOptions = $derived([

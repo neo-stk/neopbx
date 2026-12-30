@@ -41,9 +41,7 @@
 
 	const mine = $derived(startDepartments('phonebook.edit', departments));
 	const startDepartment = $derived(
-		department && mine.list.some((d) => d.id === department)
-			? department
-			: mine.start || mine.list[0]?.id || ''
+		department && mine.list.some((d) => d.id === department) ? department : mine.first
 	);
 
 	const numberOf = (kind: string) => {

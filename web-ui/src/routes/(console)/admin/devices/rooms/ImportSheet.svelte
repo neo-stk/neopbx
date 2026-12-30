@@ -26,7 +26,7 @@
 
 	const mine = $derived(startDepartments('extension.edit', departments));
 	let picked = $state('');
-	const department = $derived(picked || mine.start || mine.list[0]?.id || '');
+	const department = $derived(picked || mine.first);
 
 	const columns = $derived<Column<ImportedExtension>[]>([
 		{ id: 'number', label: t('extensions.col_number'), cell: numberCell, class: 'col-nowrap' },

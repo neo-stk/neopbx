@@ -106,7 +106,7 @@
 			const fields = {
 				number: v.number.trim(),
 				name: v.name.trim(),
-				department_id: (v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')) || undefined,
+				department_id: v.department_id || (adding ? mine.first : '') || undefined,
 				account_id: canPickAccount || adding ? v.account_id : undefined,
 				outbound_caller_id: v.outbound_caller_id,
 				emergency_caller_id: v.emergency_caller_id.trim(),
@@ -160,9 +160,7 @@
 	let linked = $state.raw<Extension[]>([]);
 	let dids = $state.raw<DID[]>([]);
 
-	const effectiveDepartment = $derived(
-		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	// Free numbers of the chosen department; a new extension takes the
 	// first one until the person types a number of their own

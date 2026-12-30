@@ -168,7 +168,7 @@
 		},
 		submit: async (v) => {
 			const body = bodyOf(v);
-			const department = v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '');
+			const department = v.department_id || (adding ? mine.first : '');
 			if (department) body.department_id = department;
 			else delete body.department_id;
 			const saved = widget ? await updateWidget(widget.id, changesOf(widget, v)) : await createWidget(body);
@@ -177,9 +177,7 @@
 			onclose();
 		}
 	});
-	const effectiveDepartment = $derived(
-		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
-	);
+	const effectiveDepartment = $derived(form.values.department_id || (adding ? mine.first : ''));
 
 	/* The texts of the language the sheet edits */
 	const textsOf = (lang: string) => {
