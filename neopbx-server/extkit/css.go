@@ -61,30 +61,30 @@ var allowedAttrSelectors = map[string]bool{
 type valueValidator func(string) bool
 
 var allowedVarValidators = map[string]valueValidator{
-	"--rail-bg":          isSafeColorNoCurrent,
-	"--rail-ink":         isSafeColorNoCurrent,
-	"--rail-line":        isSafeColorNoCurrent,
-	"--rail-current-bg":  isSafeColorNoCurrent,
-	"--rail-current-ink": isSafeColorNoCurrent,
-	"--rail-hover-bg":    isSafeColorNoCurrent,
-	"--topbar-bg":        isSafeColorNoCurrent,
+	"--rail-bg":           isSafeColorNoCurrent,
+	"--rail-ink":          isSafeColorNoCurrent,
+	"--rail-line":         isSafeColorNoCurrent,
+	"--rail-current-bg":   isSafeColorNoCurrent,
+	"--rail-current-ink":  isSafeColorNoCurrent,
+	"--rail-hover-bg":     isSafeColorNoCurrent,
+	"--topbar-bg":         isSafeColorNoCurrent,
 	"--theme-topbar-text": isSafeColorNoCurrent,
-	"--search-bg":        isSafeColorNoCurrent,
-	"--search-ink":       isSafeColorNoCurrent,
-	"--search-hover-bg":  isSafeColorNoCurrent,
-	"--search-line":      isSafeColorNoCurrent,
-	"--series-1":         isSafeColorNoCurrent,
-	"--series-2":         isSafeColorNoCurrent,
-	"--series-3":         isSafeColorNoCurrent,
-	"--shell-radius":     isSafeRadiusToken,
-	"--search-radius":    isSafeRadiusToken,
-	"--radius":           isSafeRadiusToken,
-	"--radius-s":         isSafeRadiusToken,
-	"--radius-m":         isSafeRadiusToken,
-	"--radius-l":         isSafeRadiusToken,
-	"--font-sans":        isSafeFontValue,
-	"--font-display":     isSafeFontValue,
-	"--font-mono":        isSafeFontValue,
+	"--search-bg":         isSafeColorNoCurrent,
+	"--search-ink":        isSafeColorNoCurrent,
+	"--search-hover-bg":   isSafeColorNoCurrent,
+	"--search-line":       isSafeColorNoCurrent,
+	"--series-1":          isSafeColorNoCurrent,
+	"--series-2":          isSafeColorNoCurrent,
+	"--series-3":          isSafeColorNoCurrent,
+	"--shell-radius":      isSafeRadiusToken,
+	"--search-radius":     isSafeRadiusToken,
+	"--radius":            isSafeRadiusToken,
+	"--radius-s":          isSafeRadiusToken,
+	"--radius-m":          isSafeRadiusToken,
+	"--radius-l":          isSafeRadiusToken,
+	"--font-sans":         isSafeFontValue,
+	"--font-display":      isSafeFontValue,
+	"--font-mono":         isSafeFontValue,
 }
 
 var allowedPropValidators = map[string]valueValidator{
@@ -487,6 +487,14 @@ var barVarPairs = [][2]string{
 	{"--search-bg", "--search-ink"},
 }
 
+// barHoverBgPairs pairs hover background variables with the foreground ink
+// painted on top of them when hovered. Setting a hover background requires its
+// paired ink in the same rule with >= 4.5:1 contrast.
+var barHoverBgPairs = [][2]string{
+	{"--rail-hover-bg", "--rail-ink"},
+	{"--search-hover-bg", "--search-ink"},
+}
+
 func validateBarVarPairs(decls []cssDecl) error {
 	vals := make(map[string]string, len(decls))
 	for _, d := range decls {
@@ -504,6 +512,26 @@ func validateBarVarPairs(decls []cssDecl) error {
 		}
 		if hasInk && !hasBG {
 			return fmt.Errorf("variable %q requires paired background %q in the same rule", inkVar, bgVar)
+		}
+		bgHex, okBG := parseOpaqueHexColor(bgVal)
+		inkHex, okInk := parseOpaqueHexColor(inkVal)
+		if !okBG || !okInk {
+			return fmt.Errorf("paired bar variables %q and %q must use opaque colours", bgVar, inkVar)
+		}
+		ratio, ok := branding.ContrastRatio(inkHex, bgHex)
+		if !ok || ratio < 4.5 {
+			return fmt.Errorf("variable %q on %q has contrast %.2f (minimum 4.5:1)", inkVar, bgVar, ratio)
+		}
+	}
+	for _, pair := range barHoverBgPairs {
+		bgVar, inkVar := pair[0], pair[1]
+		bgVal, hasBG := vals[bgVar]
+		if !hasBG {
+			continue
+		}
+		inkVal, hasInk := vals[inkVar]
+		if !hasInk {
+			return fmt.Errorf("variable %q requires paired ink %q in the same rule", bgVar, inkVar)
 		}
 		bgHex, okBG := parseOpaqueHexColor(bgVal)
 		inkHex, okInk := parseOpaqueHexColor(inkVal)
