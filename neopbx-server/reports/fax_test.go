@@ -143,3 +143,56 @@ func TestAFaxMachineInAQueueIsNoQueueCaller(t *testing.T) {
 		}})
 	})
 }
+
+// A fax machine that rang a ring group before fax detection took it counts
+// in neither ring_groups nor ring_group_members, and a call still up does not
+// count in ring_group_members either.
+func TestAFaxMachineInARingGroupIsNoMemberCall(t *testing.T) {
+	p := play(t)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		seed(t, db, p)
+		ctx := context.Background()
+		var member engine.Segment
+		for _, r := range p.records {
+			for _, s := range r.Segments {
+				if s.Kind == "ring_group_member" && member.Kind == "" {
+					member = s
+				}
+			}
+		}
+		if member.Kind == "" {
+			t.Fatal("no ring_group_member segment in the played calls")
+		}
+		before := report(t, db, "ring_group_members", all, p.end)
+		wantRung := int64(0)
+		for _, row := range before.Rows {
+			if row["extension_id"] == member.ExtensionID && row["ring_group_id"] == member.Target.ID {
+				wantRung = row["rung"].(int64)
+			}
+		}
+		at := member.StartedAt
+		box := engine.Ref{Kind: engine.DestinationFax, ID: "4"}
+		member.StartedAt, member.EndedAt, member.Result = at, at.Add(3*time.Second), "cancelled"
+		faxCall := engine.CallRecord{ID: "fax-in-rg", Direction: engine.DirectionInbound, DepartmentID: "2", TrunkID: "1", DID: "+493023125002",
+			From: engine.Party{Number: "+493023125950"}, To: engine.Party{Number: "+493023125002"},
+			StartedAt: at, AnsweredAt: at.Add(3 * time.Second), EndedAt: at.Add(30 * time.Second), Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller,
+			Segments: []engine.Segment{
+				{Kind: engine.SegmentFaxDetect, Target: box, StartedAt: at, EndedAt: at.Add(3 * time.Second), Result: engine.FaxHeard, Detail: engine.FaxMissed},
+				member,
+				{Kind: engine.SegmentFax, Target: box, StartedAt: at.Add(3 * time.Second), EndedAt: at.Add(30 * time.Second), Result: "fax_failed"}}}
+		liveCall := engine.CallRecord{ID: "live-in-rg", Direction: engine.DirectionInbound, DepartmentID: "2", TrunkID: "1", DID: "+493023125002",
+			From: engine.Party{Number: "+493023125951"}, To: engine.Party{Number: "+493023125002"},
+			StartedAt: at, Segments: []engine.Segment{member}}
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, []engine.CallRecord{faxCall, liveCall}) }); err != nil {
+			t.Fatal(err)
+		}
+		after := report(t, db, "ring_group_members", all, p.end)
+		for _, row := range after.Rows {
+			if row["extension_id"] == member.ExtensionID && row["ring_group_id"] == member.Target.ID {
+				if got := row["rung"].(int64); got != wantRung {
+					t.Errorf("ring_group_members rung = %d, want %d (counted fax or active call)", got, wantRung)
+				}
+			}
+		}
+	})
+}
