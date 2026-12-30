@@ -393,7 +393,8 @@ answered with an error, is not tried again.
 
 The caller hears the ringing tone the whole time, also between two lines and while lines are checked. When no line
 took the call they hear the announcement. That is after about seven minutes at the latest with the default ring time,
-or once every line of a longer route had its turn. A line that rings then keeps its ring time.
+or once every line of a longer route had its turn. Before it, the line that rang last, or that played a tone or an
+announcement without answering, still has the outbound ring time (two minutes): the emergency service may answer late.
 
 An emergency call never ends while a line that only rang could still be tried. A line that was
 left at the ring time is kept: once every line of the route has been tried, the call goes back to

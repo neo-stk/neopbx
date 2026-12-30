@@ -109,6 +109,11 @@ type OutboundDial struct {
 	// alive is the ringing leg whose own provider answers checks since aliveAt.
 	alive   *Leg
 	aliveAt time.Time
+	// over says that the call had its time. longRing is the hop that rang last by then: before the
+	// call ends it has the outbound ring time (ringsLast), unless one had it already (rangLong).
+	// ringNow is that hop once its turn has come.
+	over, rangLong    bool
+	longRing, ringNow *TrunkChoice
 	// until is when an emergency call dials nobody any more but as a last resort (overdue).
 	until time.Time
 	// turns counts the hops of an emergency call's short first round, and queued says
@@ -893,6 +898,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 				o.pass++
 			}
 			choice, o.again = o.again[0], o.again[1:]
+			o.ringNow = nil
 			c.Logger().Warn("a call goes back to a line that did not take or answer it", "trunk", choice.TrunkID,
 				"second_server", choice.Second, "round", o.pass+1)
 		} else {
@@ -1055,6 +1061,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 			o.places++
 		}
 		o.resting = nil
+		o.tryNext(c)
+		return
+	}
+	if o.ringsLast() {
 		o.tryNext(c)
 		return
 	}
@@ -1791,7 +1801,7 @@ func (o *OutboundDial) endRing(c *Call) {
 		if !o.hopUntried() && !o.silentFirst(c) && len(o.refused) > 0 && o.checkedHop(c) == nil {
 			return // hopChecked asks again
 		}
-		if !over && !o.hasNextHop() && !o.swallowed() {
+		if (!over || rang(legs) && !o.hasAddress(c)) && !o.hasNextHop() && !o.swallowed() {
 			o.ringOn(c, legs)
 			return
 		}
@@ -1811,14 +1821,39 @@ func (o *OutboundDial) endRing(c *Call) {
 		c.After("outbound", o.ends.Sub(c.e.now()))
 		return
 	}
-	byAddress := func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" }
-	if len(o.lineLegs()) > 0 && slices.ContainsFunc(o.resting, byAddress) {
-		// Before the call ends, the lines that rest have their try by address
+	rang := rang(o.lineLegs())
+	if rang {
+		o.rangLong, o.longRing = true, nil
+	}
+	if len(o.lineLegs()) > 0 && o.hasAddress(c) || rang && o.over {
+		// Before the call ends, the lines that rest have their try by address. A call that had
+		// its time ends with the announcement
 		o.until = c.e.now()
 		o.leaveRinging(c)
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+}
+
+// hasAddress reports whether a line that rests still has its one try by address.
+func (o *OutboundDial) hasAddress(c *Call) bool {
+	return slices.ContainsFunc(o.resting, func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" })
+}
+
+// ringsLast gives an emergency call that had its time, and is to end now, the hop that rang last
+// once more, for the outbound ring time. The emergency service may answer late: with many hops
+// each of them rang only for the ring time per line.
+func (o *OutboundDial) ringsLast() bool {
+	if o.longRing == nil {
+		return false
+	}
+	o.ringNow, o.longRing, o.rangLong = o.longRing, nil, true
+	return true
+}
+
+// rang reports whether one of the line legs rings, or sends sound without an answer.
+func rang(legs []*Leg) bool {
+	return slices.ContainsFunc(legs, func(l *Leg) bool { return !l.RingingAt.IsZero() || l.progress })
 }
 
 // overdue reports whether an emergency call has had its time. Providers that answer checks and
@@ -1839,11 +1874,22 @@ func (o *OutboundDial) overdue(c *Call) bool {
 	if now.Before(o.until) {
 		return false
 	}
+	if !o.over {
+		o.over = true
+		for _, ch := range slices.Concat(o.again, o.left) {
+			if ch.rang && !o.rangLong {
+				o.longRing = &ch
+			}
+		}
+	}
 	if left := len(o.d.Trunks) - o.next + len(o.again) + len(o.left) + len(o.refused); left > 0 {
 		c.Logger().Warn("an emergency call had its time: its lines are not dialled in turn any more", "lines", left)
 	}
 	o.d.Trunks = o.d.Trunks[:min(o.next, len(o.d.Trunks))]
 	o.again, o.left, o.refused, o.sooner, o.looked, o.choice.waited = nil, nil, nil, nil, true, false
+	if o.ringNow != nil {
+		o.again = []TrunkChoice{*o.ringNow}
+	}
 	return true
 }
 
@@ -1912,9 +1958,8 @@ type leaving struct {
 func (o *OutboundDial) leaveRinging(c *Call) {
 	a := &leaving{legs: o.lineLegs()}
 	a.again = len(a.legs) > 0
-	rang := false
+	rang := rang(a.legs)
 	for _, l := range a.legs {
-		rang = rang || !l.RingingAt.IsZero() || l.progress
 		a.trunk = l.Trunk
 		a.again = a.again && l.Result != ""
 	}
@@ -1928,7 +1973,9 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 			// without it
 			left.Location, left.noLocation = "", true
 		}
-		left.rang = rang
+		if left.rang = rang; rang && o.over && !o.rangLong {
+			o.longRing = &left
+		}
 		o.comesBack(left)
 	}
 	o.leaving = a
