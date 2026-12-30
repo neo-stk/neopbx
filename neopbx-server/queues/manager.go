@@ -172,8 +172,11 @@ type caller struct {
 	// internal is set when number is an extension's number, which a
 	// callback dials as it is.
 	internal bool
-	name     string
-	ringers  map[string]*engine.Ringer
+	// noCallBack is set when calling number reaches nobody
+	// (engine.LineParty.NoCallBack).
+	noCallBack bool
+	name       string
+	ringers    map[string]*engine.Ringer
 	// mobiles are the outside legs of offers to agents' mobiles (#313),
 	// by extension; each lives only while its offer does.
 	mobiles map[string]*mobileOffer

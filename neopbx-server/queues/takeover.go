@@ -60,7 +60,7 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 	m.seq++
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: st.Arrived, priority: st.Priority,
-		number: number, internal: internal, name: name,
+		number: number, internal: internal, noCallBack: c.LineCaller().NoCallBack, name: name,
 		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))), slaBreached: st.SLA,
 	}

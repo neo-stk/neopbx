@@ -1,6 +1,7 @@
 package discordcalls
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -310,8 +311,13 @@ func (s *Service) Admit(ctx context.Context, ech engine.DiscordChannel, c engine
 		}
 		return true, ext.Name, nil
 	}
-	if c.Anonymous || c.Number == "" {
+	if c.Anonymous {
 		return false, "", nil
+	}
+	if c.Number == "" {
+		// The line sent a number that is somebody else's here (#3580): it is
+		// not hidden, and it is none of the numbers the channel knows
+		return ch.OutsideAnyone, "", nil
 	}
 	ok, name := ch.OutsideAnyone || slices.Contains(ch.Callers, c.Number), ""
 	if !ok && ch.OutsidePeople {
@@ -441,7 +447,7 @@ func (s *Service) recent(key string, now time.Time) int {
 }
 
 func callerKey(ch engine.DiscordChannel, c engine.DiscordCaller) string {
-	who := c.Number
+	who := cmp.Or(c.Number, c.Name)
 	if c.Internal {
 		who = "ext:" + c.ExtensionID
 	}

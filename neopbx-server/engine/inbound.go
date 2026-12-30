@@ -167,6 +167,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.rec.From = Party{Number: caller, Name: from.Name, TrunkID: t.ID}
 	c.caller.Number = caller
 	c.caller.anonymous, c.caller.e164 = !known, caller
+	// sent is the caller's number when it is no full number
+	sent, isSent := "", false
+	if !known {
+		sent, isSent = c.takeSentNumber(from, t, routing)
+	}
 	if known {
 		c.shownNumber = plan.Display(caller)
 		// Devices take the caller's number from this channel: show them
@@ -175,7 +180,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.Do("set caller id", func(ctx context.Context, p asterisk.Port) error {
 			return p.SetVariable(ctx, ch.ID, "CALLERID(num)", shown)
 		})
-	} else {
+	} else if !isSent {
 		c.shownNumber = "anonymous"
 		if from.Number != "" && !strings.EqualFold(from.Number, "anonymous") {
 			c.hideUnreadableCaller()
@@ -260,6 +265,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	// When it came in decides: a call-back that waits in a menu, a queue or
 	// a group past the window stays one
 	c.caller.calledBack = c.emergencyCallBack()
+	serviceSent := isSent && c.caller.calledBack && routing.emergencySent(sent)
+	if serviceSent {
+		c.takeAsHidden(from, c.rec.TrunkID)
+		isSent = false
+	}
 	if c.caller.calledBack {
 		c.lineStays(c.caller)
 	}
@@ -306,10 +316,13 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	c.caller.countOnTrunk(did.DepartmentID)
 	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
-	// The emergency service may hide its number when it calls back: neither
-	// a block nor the rule for anonymous callers takes that call
-	mayBeEmergency := (from.Hidden || from.Number == "") && c.caller.calledBack
-	if !mayBeEmergency && (!from.Unsure && routing.callerBlocked(from.Number, caller, t.InboundFormat, did.DepartmentID) ||
+	// The emergency service may hide its number when it calls back, or send
+	// its short one: neither a block nor the rule for anonymous callers takes
+	// that call
+	mayBeEmergency := (from.Hidden || from.Number == "" || serviceSent) && c.caller.calledBack
+	blocked := isSent && routing.sentBlocked(sent, did.DepartmentID) || !isSent && !from.Unsure &&
+		routing.callerBlocked(from.Number, caller, t.InboundFormat, did.DepartmentID)
+	if !mayBeEmergency && (blocked ||
 		routing.numberBlocked(from.Withheld, t.InboundFormat, did.DepartmentID)) {
 		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
@@ -318,10 +331,15 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if known {
 		// The name comes in the background; the phones ring meanwhile.
 		c.lookUpName(caller, true)
+	} else if isSent && c.rec.From.Number != "" {
+		c.lookUpName(sent, true)
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
 	dest, rule := routing.inboundDestination(line, did, hasDID, func(pattern string) bool {
+		if isSent {
+			return routing.sentMatches(pattern, sent)
+		}
 		return plan.MatchAnyForm(pattern, caller) && !(mayBeEmergency && pattern == numbering.Anonymous)
 	}, c.Hours,
 		func(id string) { c.Trace(TraceInboundRule, Ref{Kind: TargetInboundRule, ID: id}, TraceClosedNext) })
@@ -568,7 +586,8 @@ func (c *Call) towards(ref Ref) Application {
 	return app
 }
 
-// hideUnreadableCaller shows a caller number the engine cannot read as
+// hideUnreadableCaller shows what a line sent in the place of a number, and
+// what is none (takeSentNumber), as
 // anonymous, on the phones and in the call's record and webhooks: a block
 // cannot see such a number, so nobody is shown it either (#1944). The
 // block check reads the number as it came.

@@ -64,6 +64,12 @@ func TestWhoGetsInFromOutside(t *testing.T) {
 	if !admit(listed) || admit(stranger) || admit(withheld) {
 		t.Fatal("with a list, only the listed number gets in")
 	}
+	// The line sent a number that is somebody else's here, or one of another
+	// phone system: neither is hidden (#3580)
+	unnamed, short := engine.DiscordCaller{Name: "201 (Reception)"}, engine.DiscordCaller{Number: "4502"}
+	if admit(unnamed) || admit(short) {
+		t.Fatal("a caller who is not on the list gets in")
+	}
 
 	// A person who may use the channel gets in from their own mobile while
 	// their extension is on
@@ -114,8 +120,8 @@ func TestWhoGetsInFromOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.Invalidate()
-	if !admit(listed) || !admit(stranger) {
-		t.Fatal("with anyone, every shown number gets in")
+	if !admit(listed) || !admit(stranger) || !admit(unnamed) || !admit(short) {
+		t.Fatal("with anyone, everybody who doesn't hide their number gets in")
 	}
 	if admit(withheld) {
 		t.Fatal("a withheld number got in")
