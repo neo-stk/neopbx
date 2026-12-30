@@ -168,3 +168,29 @@ func TestTheLastLookFollowsTheLongLastDial(t *testing.T) {
 	}
 	h.overAndClean()
 }
+
+// Asterisk does not answer the last dial of line 1 by its address, and the call used up its wait
+// for Asterisk before: the line has that dial again.
+func TestALastDialWithoutAnAnswerIsDialledAgain(t *testing.T) {
+	h, _ := lastDial(t, 0, 0)
+	port := &noAnswers{Port: h.ast, next: 2}
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		o.Leave(c)
+		h.eng.port = port
+		first, second := o.d.Trunks[0], o.d.Trunks[1]
+		*o = OutboundDial{d: o.d, emergency: true, forExtension: o.forExtension, forDevice: o.forDevice, next: len(o.d.Trunks), pass: 1,
+			looked: true, silentUntil: h.eng.now(), resting: []TrunkChoice{first, second},
+			addressed: map[string]bool{hopEndpoint(second): true}}
+		o.tryNext(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(5 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Errorf("line 1 is not dialled again: %+v", h.call("c1"))
+	}
+	h.overAndClean()
+}

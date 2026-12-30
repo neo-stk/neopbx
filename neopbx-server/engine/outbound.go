@@ -95,6 +95,8 @@ type OutboundDial struct {
 	// patient is the very last dial of an emergency call, whose line said nothing yet and has
 	// all the time Asterisk repeats the call for (waitLong).
 	patient *Leg
+	// lastUnheard is how often Asterisk did not answer one of the last dials by address.
+	lastUnheard int
 	// hadTime are the hops that said nothing for a whole ring time, by their endpoint.
 	hadTime map[string]bool
 	// noSign says that the ringing hop of an ordinary call is left once its server
@@ -1047,6 +1049,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 			if unanswered(err) {
 				if o.silentUntil.IsZero() || checked != nil {
 					// A line whose provider just answered has that time anew
+					o.silentUntil = c.e.now().Add(dialAgainFor)
+				} else if choice.atLast && o.lastUnheard < 3 {
+					// The line's last try was none: it has it once Asterisk answers
+					o.lastUnheard++
 					o.silentUntil = c.e.now().Add(dialAgainFor)
 				}
 				// asked: with the caller's location again, where it had one
