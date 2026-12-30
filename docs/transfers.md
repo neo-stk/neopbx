@@ -126,6 +126,7 @@ keys alone, without its transfer key (`engine/consult.go`, #3269):
 | The caller hangs up | Everybody else hears the busy tone for 1.5 seconds, and the call ends |
 | The person hangs up before anybody rings | The extension rings again, as after a blind transfer nobody took, or the call ends when ring back is off |
 | The server restarts | The caller is back; the colleague or the ringing ends |
+| Asterisk does not answer as the caller comes back | The engine asks where the caller is and tries again every second. After 15 tries the call ends, so nobody stays with the music |
 
 **A queue, a ring group, a menu, a mailbox or a room** rings nobody for a talk. The person hears the ringing
 tone; hanging up hands the call on, `*` brings the caller back.
@@ -147,8 +148,17 @@ not set to them does not reach the server's menus either.
 
 **Recording.** A recording takes each party's own channel. It holds silence from the code until the caller is
 back or connected, so nothing of the question to the colleague is in the file, and the time line stays.
-Meanwhile the API and the phone's transfer key do not change the call: `party_being_added`, or the phone
-is told that the transfer did not happen.
+
+**Meanwhile nothing else changes the call.** Hold, resume, transfer, park, merge, adding a person, keys
+through the API, and taking the call as a fax answer `party_being_added`; the phone's own transfer key, on
+either side, is told that the transfer did not happen. Moving the call to another device answers
+`call_on_hold`, and `call_not_movable` for the caller; opening a door `call_on_hold`. Whoever listens in on the call hears no more of it from the code on, and
+nobody can listen in until the caller is back.
+
+**Going back to an older version.** A server from before this does not take over a call while the person talks to
+the colleague: it ends. In a call it does take over, a phone whose keys the newer server kept out of the bridge
+sends none for the rest of the call. So go back when nobody is calling, or remove the code and wait until the
+calls that are up are over.
 
 ## Calls of three
 

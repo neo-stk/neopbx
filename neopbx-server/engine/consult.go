@@ -37,6 +37,10 @@ const (
 	// consultTone is how long somebody hears that a number cannot be dialled or that the
 	// caller has hung up.
 	consultTone = 1500 * time.Millisecond
+	// returnAgain is the pause between two tries to bring the caller back while Asterisk
+	// does not answer, returnTries how many there are before the call ends.
+	returnAgain = time.Second
+	returnTries = 15
 	// consultBackKey brings the caller back.
 	consultBackKey = "*"
 )
@@ -48,6 +52,7 @@ const (
 	consultRings                       // the number rings
 	consultTalks                       // the two talk
 	consultRefused                     // the person hears that it did not work
+	consultReturns                     // the caller is on the way back into the call
 	consultOver                        // the caller has hung up, the others hear it
 )
 
@@ -61,25 +66,35 @@ type consult struct {
 	plan  *plannedTransfer
 	tone  asterisk.PlaybackID
 	timer *timer
+	// then goes on once the caller is back in the call's bridge; tries counts how often
+	// that was tried.
+	then  func()
+	tries int
+	// joins: the one the person asked stays for the caller.
+	joins bool
 	// asks: the engine itself changes the call now, which nobody else may (mayControl).
 	asks bool
 }
 
-// codeKeys are the keys of a leg that may become the code.
+// codeKeys are the keys of a leg that may become the code, with how long each was pressed.
 type codeKeys struct {
-	held  string
+	held  []asterisk.ChannelDTMF
 	timer *timer
 }
 
-// takesKeys says whether the keys of leg l stay out of the bridge since they may be the
-// code: l is an extension's device, which did not start the call.
-func (c *Call) takesKeys(l *Leg) bool {
-	return l.Device.ExtensionID != "" && l.Trunk == "" && !c.startedBy(l) && !c.rec.Emergency && !c.mayBeCallBack() && c.e.features().TransferCode != ""
+func (b *codeKeys) keys() string {
+	var s strings.Builder
+	for _, k := range b.held {
+		s.WriteString(k.Digit)
+	}
+	return s.String()
 }
 
-// mayBeCallBack says whether the emergency service may be calling back.
-func (c *Call) mayBeCallBack() bool {
-	return slices.ContainsFunc(c.legs, func(l *Leg) bool { return l.calledBack || l.doubted != nil })
+// takesKeys says whether the keys of leg l stay out of the bridge since they may be the
+// code: l is an extension's device, which did not start the call. A supervisor's phone started
+// the call that listens to another one, so it has none.
+func (c *Call) takesKeys(l *Leg) bool {
+	return l.Device.ExtensionID != "" && l.Trunk == "" && !c.startedBy(l) && !c.rec.Emergency && !c.MayBeCallBack() && c.e.features().TransferCode != ""
 }
 
 // deaf says whether leg l's tones stay out of the call's bridge.
@@ -87,7 +102,7 @@ func (c *Call) deaf(l *Leg) bool { return c.deafDoor(l) || c.takesKeys(l) }
 
 // keyPressed takes a key of leg l and says whether it belongs to a transfer with the code, so
 // nothing else hears of it.
-func (c *Call) keyPressed(l *Leg, key string) bool {
+func (c *Call) keyPressed(l *Leg, key asterisk.ChannelDTMF) bool {
 	if k := c.consult; k != nil && l == k.x {
 		c.consultKey(k, key)
 		return true
@@ -101,31 +116,32 @@ func (c *Call) keyPressed(l *Leg, key string) bool {
 	}
 	b := &l.code
 	c.cancelTimer(&b.timer)
-	b.held += key
-	if code != "" && b.held == code {
-		b.held = ""
+	b.held = append(b.held, key)
+	if code != "" && b.keys() == code {
+		b.held = nil
 		c.startConsult(l)
 		return true
 	}
 	// The first keys go on as soon as the rest cannot become the code
-	for b.held != "" && (code == "" || !strings.HasPrefix(code, b.held)) {
-		c.sendKey(l, b.held[:1])
+	for len(b.held) > 0 && (code == "" || !strings.HasPrefix(code, b.keys())) {
+		c.sendKey(l, b.held[0])
 		b.held = b.held[1:]
 	}
-	if b.held != "" {
+	if len(b.held) > 0 {
 		b.timer = c.e.after(codePause, func() {
 			b.timer = nil
 			for _, key := range b.held {
-				c.sendKey(l, string(key))
+				c.sendKey(l, key)
 			}
-			b.held = ""
+			b.held = nil
 		})
 	}
 	return false
 }
 
-// sendKey sends a key of leg l to the others in the call, as the bridge would have.
-func (c *Call) sendKey(l *Leg, key string) {
+// sendKey sends a key of leg l to the others in the call, as long as it was pressed, as the
+// bridge would have.
+func (c *Call) sendKey(l *Leg, key asterisk.ChannelDTMF) {
 	if c.ended || l.bridge == "" || l.bridge != c.bridge {
 		return
 	}
@@ -138,7 +154,7 @@ func (c *Call) sendKey(l *Leg, key string) {
 		}
 		ch := p.Channel
 		_ = c.Do("send key", func(ctx context.Context, port asterisk.Port) error {
-			return port.SendDTMF(ctx, ch, asterisk.DTMF{Digits: key})
+			return port.SendDTMF(ctx, ch, asterisk.DTMF{Digits: key.Digit, Duration: key.Duration})
 		})
 	}
 }
@@ -148,29 +164,29 @@ func (c *Call) mayConsult(l *Leg) bool {
 	if c.ended || c.consult != nil || c.mayControl(l) != nil || !c.takesKeys(l) {
 		return false
 	}
-	if _, talking := c.app.(*Talk); !talking || c.MonitorOf() != nil || c.adding != nil || c.move != nil || c.holder != nil {
+	if _, talking := c.app.(*Talk); !talking || c.adding != nil || c.move != nil || c.holder != nil {
 		return false
 	}
 	r := c.other(l)
-	if r == nil || r.Gone || r.held || l.held || c.fromBlocked || c.helpLine {
-		return false
-	}
-	station, _ := c.doorOf(c.parties)
-	return station == nil
+	return r != nil && !r.Gone && !r.held && !l.held && !c.fromBlocked && !c.helpLine
 }
 
 func (c *Call) startConsult(x *Leg) {
 	k := &consult{x: x, r: c.other(x)}
+	// Nobody else hears what the person asks: who listens to the call hears no more of it
+	c.endListeners()
 	c.secretTones(true)
-	if err := c.waitAside(k.r); err != nil {
-		c.Logger().Warn("a transfer with the code did not begin", "err", err)
-		_ = c.addToBridge(k.r)
-		c.ReleaseHold()
-		c.secretTones(false)
-		return
-	}
+	err := c.waitAside(k.r)
 	c.consult = k
 	c.holdChanged()
+	if err != nil {
+		// Asterisk may have moved the caller all the same
+		c.Logger().Warn("a transfer with the code did not begin", "err", err)
+		k.r.bridge = ""
+		c.consultBack(k)
+		c.saveIfDirty()
+		return
+	}
 	c.Logger().Info("transfer with the code", "by", x.Channel)
 	c.consultPlay(k, "tone:dial")
 	c.consultAfter(k, consultFirst, func() { c.consultBack(k) })
@@ -195,11 +211,55 @@ func (c *Call) waitAside(l *Leg) error {
 	return nil
 }
 
-// comeBack takes a party out of the holding bridge into the call's.
-func (c *Call) comeBack(l *Leg) error {
-	err := c.addToBridge(l)
-	if err == nil {
+// comeBack brings the caller back into the call's bridge and goes on with then. While
+// Asterisk does not answer it tries again; when that does not help the call ends, so nobody
+// stays with the music.
+func (c *Call) comeBack(k *consult, then func()) {
+	k.phase, k.then = consultReturns, then
+	switch err := c.seatBack(k); {
+	case err == nil:
 		c.ReleaseHold()
+		c.consult = nil
+		c.cancelTimer(&k.timer)
+		k.then()
+	case unanswered(err) && k.tries < returnTries:
+		k.tries++
+		c.consultAfter(k, returnAgain, func() { c.comeBack(k, k.then) })
+	default:
+		c.Logger().Error("the caller did not come back from a transfer with the code", "err", err)
+		c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
+	}
+}
+
+// seatBack puts the caller into the call's bridge, once the one the person asked has left it
+// and Asterisk has said where the caller is, when the engine does not know.
+func (c *Call) seatBack(k *consult) error {
+	if y := k.y; y != nil && !y.Gone && y.bridge == c.bridge && !k.joins {
+		id := y.Channel
+		if err := c.Do("remove from bridge", func(ctx context.Context, p asterisk.Port) error {
+			return p.RemoveFromBridge(ctx, c.bridge, id)
+		}); err != nil && !errors.Is(err, asterisk.ErrNotFound) && !errors.Is(err, asterisk.ErrInvalidState) {
+			return err
+		}
+		y.bridge = ""
+	}
+	r := k.r
+	if r.bridge == "" {
+		var br asterisk.Bridge
+		if err := c.Do("look for a party", func(ctx context.Context, p asterisk.Port) (err error) {
+			br, err = p.Bridge(ctx, c.bridge)
+			return err
+		}); err != nil {
+			return err
+		}
+		if slices.Contains(br.Channels, r.Channel) {
+			r.bridge = c.bridge
+			return nil
+		}
+	}
+	err := c.addToBridge(r)
+	if err != nil && unanswered(err) {
+		r.bridge = "" // nobody knows
 	}
 	return err
 }
@@ -222,11 +282,23 @@ func (c *Call) consultPlay(k *consult, media string) {
 		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
 	}
 	if media != "" && !k.x.Gone {
-		k.tone, _ = c.Play(k.x, media)
+		k.tone = c.playTone(k.x, media)
 	}
 }
 
-func (c *Call) consultKey(k *consult, key string) {
+// playTone plays a tone to a leg, or to everybody in the call's bridge. Nobody hears of its
+// end: the application would take that of a person who hung up for the end of the call.
+func (c *Call) playTone(l *Leg, media string) asterisk.PlaybackID {
+	id, err := c.Play(l, media)
+	if err != nil {
+		return ""
+	}
+	delete(c.e.media, playbackKey(id))
+	return id
+}
+
+func (c *Call) consultKey(k *consult, pressed asterisk.ChannelDTMF) {
+	key := pressed.Digit
 	switch k.phase {
 	case consultDials:
 		switch {
@@ -257,14 +329,16 @@ func (c *Call) consultKey(k *consult, key string) {
 			c.consultBack(k)
 			return
 		}
-		c.sendKey(k.x, key) // a menu at the other end
+		c.sendKey(k.x, pressed) // a menu at the other end
 	}
 }
 
 func (c *Call) consultEmergency(k *consult) bool {
 	ctx, cancel := c.e.command()
 	defer cancel()
-	return c.e.emergencyNumber(ctx, k.digits, c.rec.DepartmentID, k.x.Device)
+	dev := c.e.asItIsNow(k.x.Device)
+	x, _ := c.Directory().Extension(ctx, dev.ExtensionID)
+	return c.e.emergencyNumber(ctx, k.digits, x.DepartmentID, dev)
 }
 
 // consultDial rings the number the person dialled. Somebody it cannot ring for a talk, such as
@@ -275,11 +349,7 @@ func (c *Call) consultDial(k *consult) {
 	k.asks = true
 	defer func() { k.asks = false }()
 	plan, err := c.planTransfer(k.x, k.digits, nil)
-	switch {
-	case err != nil:
-	case plan.d.Kind == DecideEmergency:
-		err = ErrAddEmergency
-	case plan.d.Kind == DecideInternal && plan.d.Destination.Kind == DestinationExtension && plan.d.Destination.Extension.ID == k.r.Device.ExtensionID:
+	if err == nil && plan.d.Kind == DecideInternal && plan.d.Destination.Kind == DestinationExtension && plan.d.Destination.Extension.ID == k.r.Device.ExtensionID {
 		err = ErrNotAddable // the caller
 	}
 	if err != nil {
@@ -346,39 +416,37 @@ func (c *Call) consultAnswered(k *consult, a *adding) error {
 	return nil
 }
 
-// endConsult ends a transfer with the code; the caller waits still.
-func (c *Call) endConsult(k *consult) {
-	c.consult = nil
+// stopConsult stops the tone, the timer and the ringing of a transfer with the code; the
+// caller waits still.
+func (c *Call) stopConsult(k *consult) {
 	c.cancelTimer(&k.timer)
 	if !c.ended {
 		c.consultPlay(k, "")
 	}
+	k.phase = consultReturns
 	c.endAdd("")
 }
 
 // consultBack brings the caller back to the person, or rings the person again when they have
 // hung up.
 func (c *Call) consultBack(k *consult) {
-	c.endConsult(k)
+	c.stopConsult(k)
+	k.joins = false
+	c.comeBack(k, func() {
+		if k.x.Gone {
+			c.consultReturn(k)
+			return
+		}
+		c.secretTones(false)
+		c.showTo(k.x, c.shownParty(k.r))
+		c.holdChanged()
+		c.partiesChanged()
+		c.dirty = true
+	})
 	if y := k.y; y != nil {
 		c.stopOutside(y)
 		c.Hangup(y, asterisk.CauseNormal, LegAnswered)
 	}
-	if k.x.Gone {
-		c.consultReturn(k)
-		return
-	}
-	err := c.comeBack(k.r)
-	c.secretTones(false)
-	if err != nil {
-		c.Logger().Error("the caller did not come back from a transfer with the code", "err", err)
-		c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
-		return
-	}
-	c.showTo(k.x, c.shownParty(k.r))
-	c.holdChanged()
-	c.partiesChanged()
-	c.dirty = true
 }
 
 // consultReturn rings the person who hung up without anybody for the caller to talk to, as a
@@ -388,7 +456,7 @@ func (c *Call) consultReturn(k *consult) {
 	ctx, cancel := c.e.command()
 	u, err := c.Directory().Extension(ctx, x.Device.ExtensionID)
 	cancel()
-	if err != nil || !c.e.features().TransferRingBack || c.comeBack(r) != nil {
+	if err != nil || !c.e.features().TransferRingBack {
 		c.secretTones(false)
 		c.closeSegment(string(LegTransferred))
 		c.End(OutcomeAnswered, EndedByCallee, asterisk.CauseNormal)
@@ -417,9 +485,14 @@ func (c *Call) consultEvent(l *Leg) bool {
 	if k.phase == consultOver && l != k.x {
 		return true // the call ends once the others heard the tone
 	}
+	if k.phase == consultReturns && l == k.x {
+		return true // comeBack goes on without them
+	}
 	switch l {
 	case k.y:
-		c.consultBack(k)
+		if k.phase == consultTalks || k.joins {
+			c.consultBack(k)
+		}
 	case k.r:
 		c.consultLost(k)
 	case k.x:
@@ -440,7 +513,7 @@ func (c *Call) consultLost(k *consult) {
 		c.End(OutcomeAnswered, EndedByCaller, asterisk.CauseNormal)
 		return
 	}
-	_, _ = c.Play(nil, "tone:busy")
+	c.playTone(nil, "tone:busy")
 	by := EndedByCallee
 	if k.r == c.caller {
 		by = EndedByCaller
@@ -465,69 +538,78 @@ func (c *Call) consultHangup(k *consult) {
 // consultBlind hands the caller on to the number that rings.
 func (c *Call) consultBlind(k *consult) {
 	t := k.plan
-	c.endConsult(k)
-	if err := c.comeBack(k.r); err != nil {
-		c.consultReturn(k)
-		return
-	}
-	c.secretTones(false)
 	t.left = true
-	c.e.guarded(context.Background(), func() error {
-		if c.ended {
-			return nil
-		}
-		return t.carryOut(false)
-	}, func(err error) {
-		if err != nil && !c.ended {
-			c.Logger().Info("a transfer with the code was refused", "err", err)
-			c.consultReturn(k)
-		}
-		c.saveIfDirty()
+	c.stopConsult(k)
+	c.comeBack(k, func() {
+		c.secretTones(false)
+		c.e.guarded(context.Background(), func() error {
+			if c.ended {
+				return nil
+			}
+			return t.carryOut(false)
+		}, func(err error) {
+			if err != nil && !c.ended {
+				c.Logger().Info("a transfer with the code was refused", "err", err)
+				c.consultReturn(k)
+			}
+			c.saveIfDirty()
+		})
 	})
 }
 
 // consultConnect has the caller talk with who answered. It may wait for a recording to stop,
 // as every change of parties.
 func (c *Call) consultConnect(k *consult) {
-	x, r, y := k.x, k.r, k.y
 	c.e.guarded(context.Background(), func() error {
-		if c.ended || c.consult != k || y.Gone || r.Gone {
+		if c.ended || c.consult != k || k.y.Gone || k.r.Gone || k.phase != consultTalks {
 			return nil
 		}
 		if err := c.beforePartyChange(false); err != nil {
 			return err
 		}
-		c.consult = nil
-		c.cancelTimer(&k.timer)
-		if err := c.comeBack(r); err != nil {
-			return err
-		}
-		c.closeSegment(string(LegTransferred))
-		c.letGo(x, LegTransferred)
-		c.caller, c.parties, c.app = r, []*Leg{r, y}, &Talk{Callee: y}
-		c.handedOn = true
-		c.secretTones(false)
-		c.openTalk()
-		if y.Trunk != "" && c.limitFor > 0 && (c.limit == nil || c.e.now().Add(c.limitFor).Before(c.limitEnds)) {
-			c.stopDurationLimit()
-			c.startDurationLimit()
-		}
-		c.showEachOther()
-		c.partiesChanged()
-		c.Logger().Info("transfer with the code: connected", "party", r.Channel, "with", y.Channel)
-		c.publish(LiveCallChanged)
-		c.save()
+		k.joins = true
+		c.stopConsult(k)
+		c.comeBack(k, func() { c.consultConnected(k) })
 		return nil
 	}, func(err error) {
-		if err == nil || c.ended {
+		if err == nil || c.ended || c.consult != k {
 			return
 		}
 		c.Logger().Info("a transfer with the code was refused", "err", err)
 		refusedChange(err, c)
-		c.consult = k
 		c.consultBack(k)
 		c.saveIfDirty()
 	})
+}
+
+// consultConnected goes on with the call of the caller and who answered.
+func (c *Call) consultConnected(k *consult) {
+	x, r, y := k.x, k.r, k.y
+	c.closeSegment(string(LegTransferred))
+	c.letGo(x, LegTransferred)
+	c.caller, c.parties, c.app = r, []*Leg{r, y}, &Talk{Callee: y}
+	c.handedOn = true
+	c.secretTones(false)
+	c.openTalk()
+	c.holdChanged() // one of them may have the call on hold
+	if y.Trunk != "" && c.limitFor > 0 && (c.limit == nil || c.e.now().Add(c.limitFor).Before(c.limitEnds)) {
+		c.stopDurationLimit()
+		c.startDurationLimit()
+	}
+	c.showEachOther()
+	c.partiesChanged()
+	c.Logger().Info("transfer with the code: connected", "party", r.Channel, "with", y.Channel)
+	c.publish(LiveCallChanged)
+	c.save()
+}
+
+// endListeners ends the calls that listen to this one.
+func (c *Call) endListeners() {
+	for _, o := range c.e.order {
+		if m := o.MonitorOf(); m != nil && m.CallID == c.ID && !o.ended {
+			o.End(OutcomeAnswered, EndedBySystem, 0)
+		}
+	}
 }
 
 // adoptConsult brings back the caller of a transfer with the code whose server stopped.
@@ -537,19 +619,11 @@ func (c *Call) adoptConsult(s adoptSnapshot) {
 	if r == nil {
 		return
 	}
-	c.holdBridge, c.holdBridgeAlive = asterisk.BridgeID(s.HoldBridge), s.HoldBridge != ""
-	if c.holdBridgeAlive {
+	if s.HoldBridge != "" {
+		c.holdBridge, c.holdBridgeAlive = asterisk.BridgeID(s.HoldBridge), true
 		c.e.bridges[c.holdBridge] = c
 	}
-	if x := c.other(r); x != nil && s.ConsultTone != "" {
-		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error {
-			return p.StopPlayback(ctx, asterisk.PlaybackID(s.ConsultTone))
-		})
-	}
-	if err := c.comeBack(r); err != nil {
-		c.Logger().Error("the caller did not come back from a transfer with the code", "err", err)
-	}
-	c.secretTones(false)
-	c.holdChanged()
-	c.showEachOther()
+	k := &consult{x: c.other(r), r: r, tone: asterisk.PlaybackID(s.ConsultTone)}
+	c.consult = k
+	c.consultBack(k)
 }

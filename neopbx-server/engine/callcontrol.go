@@ -150,6 +150,10 @@ func (e *Engine) partyLeg(callID, extensionID string, rule controlRule) (*Leg, e
 	if !ok || c.ended {
 		return nil, ErrCallNotFound
 	}
+	if c.consult != nil {
+		// The keys alone say how a transfer with the code goes on
+		return nil, ErrAddInProgress
+	}
 	for _, l := range c.parties {
 		if !l.Gone && extensionID != "" && l.Device.ExtensionID == extensionID && rule.mine(l) {
 			return l, nil

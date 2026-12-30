@@ -405,7 +405,7 @@ func (h *handlers) open(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, engine.ErrNotAnswered):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_not_answered", "call_not_answered")
 		return
-	case errors.Is(err, engine.ErrDoorOnHold):
+	case errors.Is(err, engine.ErrDoorOnHold), errors.Is(err, engine.ErrAddInProgress):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.move_on_hold", "call_on_hold")
 		return
 	case errors.Is(err, engine.ErrDoorNoCode):

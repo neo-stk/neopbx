@@ -225,11 +225,7 @@ func (c *Call) markHelpLine() {
 		c.companions = nil
 	}
 	c.companionsAsked = true
-	for _, o := range c.e.order {
-		if m := o.MonitorOf(); m != nil && m.CallID == c.ID && !o.ended {
-			o.End(OutcomeAnswered, EndedBySystem, 0)
-		}
-	}
+	c.endListeners()
 	c.dirty = true
 }
 

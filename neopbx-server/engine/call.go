@@ -2046,7 +2046,8 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.endCompanions()
 	c.ended = true
 	if k := c.consult; k != nil {
-		c.endConsult(k)
+		c.consult = nil
+		c.stopConsult(k)
 	}
 	c.endAdd("")
 	c.clearAddFailed()

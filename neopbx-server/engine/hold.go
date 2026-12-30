@@ -24,7 +24,7 @@ import (
 // phoneHold follows a party's phone holding the call or taking it off
 // hold.
 func (c *Call) phoneHold(l *Leg) {
-	if c.state != CallTalking || !c.isParty(l) || c.consult != nil {
+	if c.state != CallTalking || !c.isParty(l) {
 		return
 	}
 	c.holdChanged()
