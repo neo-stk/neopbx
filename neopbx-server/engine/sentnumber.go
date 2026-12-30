@@ -57,9 +57,16 @@ func (c *Call) takeAsHidden(from outsideCaller, trunk string) {
 }
 
 // emergencySent reports whether a sent number is an emergency number of a
-// country in use.
+// country in use, also behind the country code alone, as a line without a plus
+// sends it ("49112").
 func (r *Routing) emergencySent(sent string) bool {
-	return slices.ContainsFunc(r.plansInUse(), func(p *numbering.Plan) bool { _, ok := p.Emergency(sent); return ok })
+	return slices.ContainsFunc(r.plansInUse(), func(p *numbering.Plan) bool {
+		_, ok := p.Emergency(sent)
+		if !ok && strings.HasPrefix(sent, p.CountryCode) {
+			_, ok = p.Emergency("+" + sent)
+		}
+		return ok
+	})
 }
 
 func (c *Call) setCallerID(name, value string) {

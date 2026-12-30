@@ -849,10 +849,15 @@ A call from a trunk:
 
    When dialling the digits here would reach anybody, nobody gets them as a number: an extension or
    another number of this server, an emergency number or a help line, or a number the server's area
-   code or an outside line makes of them. The caller then shows by name, "201 (Name of the line)",
-   nobody can call back, and `caller_id_received` has the digits. Blocks and inbound rules still
+   code or an outside line makes of them. The caller then shows by name, "201 (Reception line)":
+   the name of the line behind the digits tells them from the extension 201 here. Nobody can call
+   back, and `caller_id_received` has the digits. Blocks and inbound rules still
    match them. A forwarding exception for the extension 201 doesn't take that caller, and
    `caller.number` in a call flow is empty. A queue offers no callback to either kind of caller.
+
+   This is decided as the call comes in. Digits that reach nobody then are kept as a number, and
+   may reach somebody after a later change: an extension 4502 made next week is whom a call back to
+   `4502` from an older entry of the call log or a voicemail reaches (#3600).
 
    These stay anonymous: zeros alone, the words ANONYMOUS, RESTRICTED, BLOCKED, UNKNOWN and
    UNAVAILABLE written in digits, as some phone companies send them for a withheld number, and
@@ -877,7 +882,7 @@ A call from a trunk:
    does not say whether the caller hides their number, they count as hidden and no block for
    `anonymous` refuses the call. For an hour after an emergency call, neither a block nor a rule for
    `anonymous` takes a hidden call to the numbers that hour covers: it may be the emergency service
-   calling back. A call that sends an emergency number as its caller (`112`, `+49112`) is
+   calling back. A call that sends an emergency number as its caller (`112`, `+49112`, `49112`) is
    taken for such a call within that hour and shows as anonymous. All of this holds over a bridge
    too.
 

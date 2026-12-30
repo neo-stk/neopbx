@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -38,6 +40,10 @@ func TestANumberThatWasSentIsNotAnonymous(t *testing.T) {
 		// A stranger, through the area code or an outside line
 		{sent: "23125150", change: areaCode, shown: "anonymous", shownName: "23125150 (Carrier A)", received: "23125150"},
 		{sent: "903023125150", change: outsideLine, shown: "anonymous", shownName: "903023125150 (Carrier A)", received: "903023125150"},
+		// A help line of another country in use
+		{sent: "3114", change: func(r *Routing) { r.DepartmentCountry = map[string]string{"d9": "FR"} },
+			shown: "anonymous", shownName: "3114 (Carrier A)", received: "3114"},
+		{sent: "3114", name: "Lab", shown: "3114", shownName: "Lab", number: "3114", received: "3114"},
 		// Hidden, or no number
 		{sent: "0", shown: "anonymous", received: "anonymous"},
 		{sent: "0000", shown: "anonymous", received: "anonymous"},
@@ -66,6 +72,49 @@ func TestANumberThatWasSentIsNotAnonymous(t *testing.T) {
 			}
 			h.assertClean()
 		})
+	}
+}
+
+// brokenDirectory cannot say who has a number.
+type brokenDirectory struct{ *MemoryDirectory }
+
+func (brokenDirectory) ResolveNumber(context.Context, string) (Destination, error) {
+	return Destination{}, errors.New("the directory does not answer")
+}
+
+// While nobody can say whose number it is, it may be somebody's here: no phone
+// gets it as a number.
+func TestASentNumberIsNoNumberWhileTheDirectoryDoesNotAnswer(t *testing.T) {
+	h := newRoutingHarnessWith(t, func(c *Config) { c.Directory = brokenDirectory{c.Directory.(*MemoryDirectory)} })
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "4502"}, nil)
+	h.settle()
+	if got := h.a1.ShownCaller(); got.Number != "anonymous" || got.Name != "4502 (Carrier A)" {
+		t.Errorf("a1 shows %+v", got)
+	}
+	h.carrierA.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
+// A caller who withholds a short number is as hidden as any other, whatever the
+// line passes on.
+func TestAWithheldShortNumberStaysHidden(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.CallInWith("03023125001", asterisk.Party{Number: "4502", Name: "Lab"}, nil, map[string]string{"CALLERID(num-pres)": "prohib_passed_screen"})
+	h.settle()
+	if got := h.a1.ShownCaller(); got.Number != "anonymous" || got.Name != "" {
+		t.Errorf("a1 shows %+v", got)
+	}
+	h.carrierA.HangUp()
+	h.settle()
+	if rec := h.call("c1"); !rec.Anonymous || rec.From.Number != "" || rec.From.Name != "" || rec.CallerIDReceived != "anonymous" {
+		t.Errorf("record anonymous %v from %+v received %q", rec.Anonymous, rec.From, rec.CallerIDReceived)
+	}
+	h.assertClean()
+	// Also when the number is still with who calls
+	c := &Call{e: h.eng, caller: &Leg{}, shownNumber: "anonymous"}
+	if n, ok := c.takeSentNumber(outsideCaller{Party: asterisk.Party{Number: "4502"}, Hidden: true}, Trunk{}, nil); ok || c.rec.CallerIDReceived != "" {
+		t.Errorf("a hidden caller's number was taken: %q", n)
 	}
 }
 
@@ -122,8 +171,8 @@ func TestBlocksAndRulesReadASentNumber(t *testing.T) {
 // rings through blocks and limits and shows as a hidden number. After the
 // hour it is a call like any other.
 func TestTheEmergencyServiceCallsBackWithItsShortNumber(t *testing.T) {
-	for _, sent := range []string{"112", "110", "+49112", "0112", ""} {
-		for _, pattern := range []string{"anonymous", "*", "112", "110"} {
+	for _, sent := range []string{"112", "110", "+49112", "49112", "0112", ""} {
+		for _, pattern := range []string{"anonymous", "*", "112", "110", "49*"} {
 			t.Run(sent+" "+pattern, func(t *testing.T) {
 				h := callBackHarness(t)
 				h.r.Blocked = []Block{{Pattern: pattern, Direction: "both"}}
