@@ -1,19 +1,23 @@
 package sites
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 )
 
 // free reports whether another program could have the UDP port.
@@ -92,7 +96,7 @@ func TestADatabaseThatIsAwayClosesNoPort(t *testing.T) {
 	opened, closed := 0, 0
 	newPort := func() *quicPort {
 		opened, closed = 0, 0
-		return &quicPort{addr: "x", port: 1, any: func(context.Context) (bool, error) { return is, err },
+		return &quicPort{addr: "x", port: 1, used: func() bool { return false }, any: func(context.Context) (bool, error) { return is, err },
 			open: func() (net.Addr, func(), error) { opened++; return &net.UDPAddr{}, func() { closed++ }, nil }}
 	}
 	away := errors.New("the database is away")
@@ -110,6 +114,18 @@ func TestADatabaseThatIsAwayClosesNoPort(t *testing.T) {
 	if opened != 1 || closed != 0 {
 		t.Errorf("opened %d times, closed %d", opened, closed)
 	}
+	// The look for a new site closes nothing, however often it finds none: another site
+	// may just be going, whose gateway still has to hear it
+	is, err = false, nil
+	for range 3 {
+		p.look(t.Context(), false)
+	}
+	if closed != 0 {
+		t.Error("the look for a new site closed the port")
+	}
+	if p.look(t.Context(), true); closed != 1 {
+		t.Error("the port stays open without a site")
+	}
 	// Without a site it opens none for that either
 	p = newPort()
 	is, err = false, nil
@@ -124,6 +140,53 @@ func TestADatabaseThatIsAwayClosesNoPort(t *testing.T) {
 	p = newPort()
 	if p.look(ctx, true); opened != 0 || p.seen {
 		t.Error("a server that stops opened the port")
+	}
+}
+
+// The log says once that the sites could not be counted, and the programs of the machine
+// are searched for the one that has the port only from time to time.
+func TestAPortThatStaysTakenIsNoNoise(t *testing.T) {
+	var text bytes.Buffer
+	log.SetOutput(&text)
+	defer log.SetOutput(os.Stderr)
+	asked, who := 0, "caddy"
+	p := &quicPort{addr: "x", port: 1, any: func(context.Context) (bool, error) { return false, errors.New("the database is away") },
+		used: func() bool { return false }, by: func(int) string { asked++; return who },
+		open: func() (net.Addr, func(), error) { return nil, nil, syscall.EADDRINUSE }}
+	for range 20 {
+		p.look(t.Context(), true)
+	}
+	if n := strings.Count(text.String(), "the database is away"); n != 1 || asked != 1 || strings.Count(text.String(), "\n") != 2 {
+		t.Errorf("the database %d times, the holder %d times:\n%s", n, asked, text.String())
+	}
+	// Another program may have it by then
+	who, p.heldAt = "nginx", time.Now().Add(-holderEvery)
+	if p.look(t.Context(), true); asked != 2 || p.problem.Load().By != "nginx" {
+		t.Errorf("asked %d times, %+v", asked, p.problem.Load())
+	}
+}
+
+// A gateway that pairs learns the port also while another program has it, or it would never
+// look for the tunnel there.
+func TestAGatewayLearnsThePortWhileItIsTaken(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	other, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	port := other.LocalAddr().(*net.UDPAddr).Port
+	site := f.site("Hamburg office", nil)
+	s, _ := keep(t, f, port)
+	if s.PortProblem() == nil {
+		t.Fatal("the port is not taken")
+	}
+	var code string
+	if err := f.tx(func(tx *store.Tx) (err error) { code, _, err = NewCode(f.ctx, tx, site.ID, time.Now()); return err }); err != nil {
+		t.Fatal(err)
+	}
+	if a, _, err := s.Pair(f.ctx, sbc.PairRequest{Code: code, Host: "gw"}, "192.0.2.9:5000"); err != nil || a.TunnelPort != port {
+		t.Errorf("the gateway learns the port %d, %v; want %d", a.TunnelPort, err, port)
 	}
 }
 
@@ -161,6 +224,17 @@ func TestAGatewayMovesToThePortOnceItIsFree(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatal("the gateway stays on the WebSocket")
 		}
+	}
+	// It never closes under a gateway, whatever the database says
+	p := st.svc.port
+	p.mu.Lock()
+	p.any = func(context.Context) (bool, error) { return false, nil }
+	p.mu.Unlock()
+	for range 3 {
+		p.look(t.Context(), true)
+	}
+	if free(t, port) || !st.svc.State(o.site.ID).Connected {
+		t.Fatal("the port closed under a connected gateway")
 	}
 }
 

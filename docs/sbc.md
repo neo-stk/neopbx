@@ -573,11 +573,16 @@ have it.
 - The first site opens it before the answer to its creation goes out. The server looks again every ten
   seconds, so a site that came another way counts too.
 - It closes 10 to 20 seconds after the last site is deleted, so the last gateway still hears that it is gone.
-  A database that does not answer closes nothing.
+  A database that does not answer closes nothing, and neither does one that knows no site while a gateway is
+  connected.
 - When the port cannot be opened, the log, the site's page and Admin home say so, with the program that has
   it where the system tells: the server sees the programs of other users only as root, so on a native install
   it is mostly the user the program runs as, and in a container nothing. The server tries again every ten
   seconds.
+
+A standby that never was the active server has no site in its own database, so it leaves the port alone until
+it takes over. A former active server that is the standby now still has its sites there, and holds the port as
+long as it does.
 
 A gateway learns the port when it is paired, also while another program has it. It then runs over the
 WebSocket, tries QUIC from time to time and moves over by itself. A gateway keeps the port it learned: after a

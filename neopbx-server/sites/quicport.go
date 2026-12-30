@@ -5,7 +5,9 @@ import (
 	"crypto/tls"
 	"errors"
 	"log"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -19,6 +21,10 @@ const lookEvery = 10 * time.Second
 
 // answerIn is how long the database has to say whether there is a site.
 const answerIn = 5 * time.Second
+
+// holderEvery is how often the server looks who has the port while it is taken: that goes
+// through every program of the machine.
+const holderEvery = 5 * time.Minute
 
 // Why the port is not open although there is a site.
 const (
@@ -43,12 +49,15 @@ type quicPort struct {
 	port int
 	open func() (net.Addr, func(), error)
 	any  func(ctx context.Context) (bool, error)
+	used func() bool // a gateway is connected, over whichever way
 	by   func(port int) string
 
 	mu    sync.Mutex
 	close func() // nil while it is closed
 	// seen: the sites could be counted once; none: the last look found no site.
 	seen, none bool
+	unread     bool      // the log says that the sites could not be counted at the start
+	heldAt     time.Time // when by was asked last
 
 	problem atomic.Pointer[PortProblem]
 }
@@ -57,7 +66,7 @@ type quicPort struct {
 // until ctx ends. The first look is over when it returns: a server that has sites opens
 // the port as it starts.
 func (s *Service) KeepQUIC(ctx context.Context, addr string, port int, tlsConf *tls.Config) {
-	p := &quicPort{addr: addr, port: port, by: portHolder,
+	p := &quicPort{addr: addr, port: port, by: portHolder, used: s.connected,
 		open: func() (net.Addr, func(), error) { return s.listenQUIC(ctx, addr, tlsConf) },
 		any: func(ctx context.Context) (is bool, err error) {
 			ctx, cancel := context.WithTimeout(ctx, answerIn)
@@ -86,6 +95,14 @@ func (s *Service) KeepQUIC(ctx context.Context, addr string, port int, tlsConf *
 	}()
 }
 
+// connected reports whether any gateway has a tunnel now.
+func (s *Service) connected() bool {
+	s.mu.Lock()
+	all := slices.Collect(maps.Values(s.live))
+	s.mu.Unlock()
+	return slices.ContainsFunc(all, func(sc *siteConn) bool { return sc.current() != nil })
+}
+
 // SiteMade opens the tunnel's port for the first site at once.
 func (s *Service) SiteMade(ctx context.Context) {
 	if p := s.keeper(); p != nil {
@@ -110,7 +127,8 @@ func (s *Service) keeper() *quicPort {
 // look opens the port when there is a site, and closes it with mayClose when two looks
 // in a row found none: the gateway of the last one hears first that it is gone. A
 // database that does not answer changes nothing, and at the start it opens the port:
-// a site's emergency calls come through it.
+// a site's emergency calls come through it. For the same reason it never closes while a
+// gateway is connected, whatever the database says.
 func (p *quicPort) look(ctx context.Context, mayClose bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -121,7 +139,10 @@ func (p *quicPort) look(ctx context.Context, mayClose bool) {
 	case err != nil && p.seen:
 		return
 	case err != nil:
-		log.Printf("WARN: sites: look whether there is a remote site, whose port opens anyway: %v", err)
+		if !p.unread {
+			p.unread = true
+			log.Printf("WARN: sites: look whether there is a remote site, whose port opens anyway: %v", err)
+		}
 		is = true
 	default:
 		p.seen = true
@@ -130,7 +151,7 @@ func (p *quicPort) look(ctx context.Context, mayClose bool) {
 		last := p.none
 		p.none = true
 		p.problem.Store(nil)
-		if p.close != nil && last && mayClose {
+		if p.close != nil && last && mayClose && !p.used() {
 			p.close()
 			p.close = nil
 			log.Printf("No remote site is left: UDP %s is closed", p.addr)
@@ -150,9 +171,17 @@ func (p *quicPort) look(ctx context.Context, mayClose bool) {
 	}
 	now := PortProblem{Port: p.port, Code: PortRefused}
 	if errors.Is(err, syscall.EADDRINUSE) {
-		now.Code, now.By = PortTaken, p.by(p.port)
+		now.Code = PortTaken
 	}
-	if was := p.problem.Load(); was == nil || *was != now {
+	was := p.problem.Load()
+	if now.Code == PortTaken {
+		if was == nil || was.Code != PortTaken || time.Since(p.heldAt) >= holderEvery {
+			now.By, p.heldAt = p.by(p.port), time.Now()
+		} else {
+			now.By = was.By
+		}
+	}
+	if was == nil || *was != now {
 		by := ""
 		if now.By != "" {
 			by = ", it belongs to " + strconv.Quote(now.By)
