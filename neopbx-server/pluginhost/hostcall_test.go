@@ -3,9 +3,14 @@ package pluginhost
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
+	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -385,5 +390,376 @@ func TestHostCallRejectsUnauthorizedWasmImports(t *testing.T) {
 	_, err := eng.Invoke(context.Background(), InvokeRequest{Wasm: mod.Bytes()})
 	if !errors.Is(err, ErrInvalidModule) {
 		t.Fatalf("expected ErrInvalidModule for WASI import, got %v", err)
+	}
+}
+
+func TestHostCallRedactsErrorsRecoversPanicsAndRejectsInvalidJSON(t *testing.T) {
+	var logMu sync.Mutex
+	var logs []string
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:        2,
+			DefaultCallTimeout: 3 * time.Second,
+			MaxCallTimeout:     5 * time.Second,
+		},
+		Logf: func(format string, args ...any) {
+			logMu.Lock()
+			logs = append(logs, fmt.Sprintf(format, args...))
+			logMu.Unlock()
+		},
+	})
+	getLogs := func() string {
+		logMu.Lock()
+		defer logMu.Unlock()
+		return strings.Join(logs, "\n")
+	}
+
+	wasm := wasmHostCallModule()
+
+	// 1. Raw Go / database errors must never leak to the plugin; fixed code + text returned, real error logged.
+	resRaw, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+		PluginKey: "org.example.errtest",
+		Wasm:      wasm,
+		Function:  "run",
+		Input:     []byte("db.query\n{}"),
+	}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+		return nil, errors.New("pq: password authentication failed for secret_db_user")
+	})
+	if err != nil {
+		t.Fatalf("InvokeWithHost raw error failed: %v", err)
+	}
+	var env struct {
+		OK    bool   `json:"ok"`
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(resRaw.Output, &env); err != nil {
+		t.Fatalf("unmarshal raw error response %q: %v", string(resRaw.Output), err)
+	}
+	if env.OK || env.Code != "host_error" || env.Error != "host call failed" {
+		t.Fatalf("expected fixed host_error/host call failed, got %+v", env)
+	}
+	if strings.Contains(string(resRaw.Output), "secret_db_user") || strings.Contains(string(resRaw.Output), "pq:") {
+		t.Fatalf("raw error leaked into plugin response: %s", string(resRaw.Output))
+	}
+	if !strings.Contains(getLogs(), "secret_db_user") {
+		t.Fatalf("expected real error logged on server, got logs:\n%s", getLogs())
+	}
+
+	// 2. Handler returning non-JSON must immediately return fixed host_error (never hang until timeout).
+	start := time.Now()
+	resBadJSON, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+		PluginKey: "org.example.badjson",
+		Wasm:      wasm,
+		Function:  "run",
+		Input:     []byte("broken.json\n{}"),
+		Timeout:   2 * time.Second,
+	}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+		return []byte("<<<not-json>>>"), nil
+	})
+	if err != nil {
+		t.Fatalf("InvokeWithHost invalid JSON failed: %v", err)
+	}
+	if time.Since(start) > 1500*time.Millisecond {
+		t.Fatalf("invalid JSON response waited too long (%v), expected immediate fixed error", time.Since(start))
+	}
+	env = struct {
+		OK    bool   `json:"ok"`
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}{}
+	if err := json.Unmarshal(resBadJSON.Output, &env); err != nil {
+		t.Fatalf("unmarshal bad JSON response %q: %v", string(resBadJSON.Output), err)
+	}
+	if env.OK || env.Code != "host_error" || env.Error != "host call failed" {
+		t.Fatalf("expected fixed host_error for invalid JSON handler output, got %+v", env)
+	}
+
+	// 3. Handler panic must be recovered, logged, answered with fixed error, and counted against the plugin.
+	resPanic, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+		PluginKey: "org.example.panicker",
+		Wasm:      wasm,
+		Function:  "run",
+		Input:     []byte("boom\n{}"),
+	}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+		panic("internal secret panic value 9981")
+	})
+	if err != nil {
+		t.Fatalf("InvokeWithHost panic failed: %v", err)
+	}
+	env = struct {
+		OK    bool   `json:"ok"`
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}{}
+	if err := json.Unmarshal(resPanic.Output, &env); err != nil {
+		t.Fatalf("unmarshal panic response %q: %v", string(resPanic.Output), err)
+	}
+	if env.OK || env.Code != "host_error" || env.Error != "host call failed" {
+		t.Fatalf("expected fixed host_error after panic, got %+v", env)
+	}
+	if strings.Contains(string(resPanic.Output), "9981") {
+		t.Fatalf("panic detail leaked into plugin response: %s", string(resPanic.Output))
+	}
+	if !strings.Contains(getLogs(), "internal secret panic value 9981") {
+		t.Fatalf("expected panic logged on server, got logs:\n%s", getLogs())
+	}
+	if got := sup.PluginPanicCount("org.example.panicker"); got != 1 {
+		t.Fatalf("expected panic count 1 for org.example.panicker, got %d", got)
+	}
+	// Trigger remaining panics up to MaxHostCallPanicsPerPlugin, then verify plugin_faulted refuses further calls.
+	for i := 1; i < MaxHostCallPanicsPerPlugin; i++ {
+		_, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+			PluginKey: "org.example.panicker",
+			Wasm:      wasm,
+			Function:  "run",
+			Input:     []byte("boom\n{}"),
+		}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+			panic("repeat panic")
+		})
+		if err != nil {
+			t.Fatalf("panic %d invoke error: %v", i+1, err)
+		}
+	}
+	if got := sup.PluginPanicCount("org.example.panicker"); got != MaxHostCallPanicsPerPlugin {
+		t.Fatalf("expected panic count %d, got %d", MaxHostCallPanicsPerPlugin, got)
+	}
+	var calledAfterFault atomic.Bool
+	resFaulted, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+		PluginKey: "org.example.panicker",
+		Wasm:      wasm,
+		Function:  "run",
+		Input:     []byte("ok\n{}"),
+	}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+		calledAfterFault.Store(true)
+		return []byte(`{"ok":true}`), nil
+	})
+	if err != nil {
+		t.Fatalf("faulted invoke error: %v", err)
+	}
+	if calledAfterFault.Load() {
+		t.Fatal("handler should not run after plugin panic cap was exceeded")
+	}
+	if !strings.Contains(string(resFaulted.Output), `"code":"plugin_faulted"`) {
+		t.Fatalf("expected plugin_faulted response, got %s", string(resFaulted.Output))
+	}
+}
+
+func TestHostCallPerPluginRateLimit(t *testing.T) {
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:        2,
+			DefaultCallTimeout: 3 * time.Second,
+		},
+	})
+	sup.SetHostCallRateLimit(5)
+
+	invA := "rate-a"
+	invB := "rate-b"
+	sup.invokesMu.Lock()
+	sup.activeInvokes[invA] = &activeInvoke{
+		ctx:       context.Background(),
+		pluginKey: "org.example.plugin-a",
+		handler:   func(ctx context.Context, op string, payload []byte) ([]byte, error) { return []byte(`{}`), nil },
+		maxCalls:  MaxHostCallsPerInvoke,
+	}
+	sup.activeInvokes[invB] = &activeInvoke{
+		ctx:       context.Background(),
+		pluginKey: "org.example.plugin-b",
+		handler:   func(ctx context.Context, op string, payload []byte) ([]byte, error) { return []byte(`{}`), nil },
+		maxCalls:  MaxHostCallsPerInvoke,
+	}
+	sup.invokesMu.Unlock()
+	defer func() {
+		sup.invokesMu.Lock()
+		delete(sup.activeInvokes, invA)
+		delete(sup.activeInvokes, invB)
+		sup.invokesMu.Unlock()
+	}()
+
+	for i := 0; i < 5; i++ {
+		resp := sup.dispatchHostCall(hostCallReq{CallID: uint64(i + 1), InvokeID: invA, Op: "kv.get"})
+		if !resp.OK {
+			t.Fatalf("plugin A call %d failed unexpectedly: %+v", i+1, resp)
+		}
+	}
+	limited := sup.dispatchHostCall(hostCallReq{CallID: 6, InvokeID: invA, Op: "kv.get"})
+	if limited.OK || limited.Code != "rate_limited" {
+		t.Fatalf("expected rate_limited on plugin A call 6, got %+v", limited)
+	}
+	// Separate plugin B keeps its own per-second budget.
+	respB := sup.dispatchHostCall(hostCallReq{CallID: 1, InvokeID: invB, Op: "kv.get"})
+	if !respB.OK {
+		t.Fatalf("plugin B should not be affected by plugin A rate limit: %+v", respB)
+	}
+}
+
+func TestHostCallBridgeFloodAndWriteTimeoutTerminateHelper(t *testing.T) {
+	// 1. Flood test on a socketpair where the helper side NEVER reads responses:
+	// server must cap in-flight goroutines and terminate the bridge promptly.
+	sup, err := NewSupervisor(SupervisorOptions{ConfigEnabled: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sup.Close() }()
+
+	sup.maxInFlightCalls = 16
+	sup.hostWriteTimeout = 200 * time.Millisecond
+
+	termCh := make(chan string, 1)
+	sup.bridgeTerminateCb = func(reason string) {
+		select {
+		case termCh <- reason:
+		default:
+		}
+	}
+
+	parent, child, err := makeCallbackSocketPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = parent.Close()
+		_ = child.Close()
+	}()
+
+	done := make(chan struct{})
+	go func() {
+		sup.serveHostCalls(nil, parent)
+		close(done)
+	}()
+
+	goroutinesBefore := runtime.NumGoroutine()
+	frame, _ := json.Marshal(hostCallReq{CallID: 1, InvokeID: "missing", Op: "ping"})
+	// Flood frames continuously without ever reading from child.
+	floodDone := make(chan int, 1)
+	go func() {
+		sent := 0
+		for i := 0; i < 50000; i++ {
+			if err := writeFrame(child, frame); err != nil {
+				break
+			}
+			sent++
+		}
+		floodDone <- sent
+	}()
+
+	select {
+	case reason := <-termCh:
+		t.Logf("flood bridge terminated cleanly: %s", reason)
+	case <-time.After(3 * time.Second):
+		t.Fatal("serveHostCalls did not terminate during unread frame flood")
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("serveHostCalls did not exit after termination")
+	}
+	sent := <-floodDone
+	goroutinesAfter := runtime.NumGoroutine()
+	if goroutinesAfter > goroutinesBefore+64 {
+		t.Fatalf("goroutine leak during flood: before=%d after=%d sent=%d", goroutinesBefore, goroutinesAfter, sent)
+	}
+
+	// 2. Write-timeout test with a single frame over an unbuffered net.Pipe whose
+	// reader never drains: write deadline must fire and terminate the bridge.
+	sup2, err := NewSupervisor(SupervisorOptions{ConfigEnabled: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sup2.Close() }()
+	sup2.maxInFlightCalls = 16
+	sup2.hostWriteTimeout = 150 * time.Millisecond
+	term2 := make(chan string, 1)
+	sup2.bridgeTerminateCb = func(reason string) {
+		select {
+		case term2 <- reason:
+		default:
+		}
+	}
+	srvConn, cliConn := net.Pipe()
+	defer func() {
+		_ = srvConn.Close()
+		_ = cliConn.Close()
+	}()
+	done2 := make(chan struct{})
+	go func() {
+		sup2.serveHostCalls(nil, srvConn)
+		close(done2)
+	}()
+	if err := writeFrame(cliConn, frame); err != nil {
+		t.Fatalf("write single frame: %v", err)
+	}
+	select {
+	case reason := <-term2:
+		if !strings.Contains(reason, "write failed") {
+			t.Fatalf("expected write timeout termination, got %q", reason)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected write timeout to terminate bridge")
+	}
+	select {
+	case <-done2:
+	case <-time.After(2 * time.Second):
+		t.Fatal("serveHostCalls did not exit after write timeout")
+	}
+}
+
+func TestHostCallBrokenFrameRestartsHelper(t *testing.T) {
+	sup := startTestSupervisor(t, SupervisorOptions{
+		ConfigEnabled: true,
+		Limits: Limits{
+			Concurrency:        2,
+			DefaultCallTimeout: 3 * time.Second,
+			BackoffMin:         50 * time.Millisecond,
+			BackoffMax:         200 * time.Millisecond,
+		},
+	})
+	firstPID := sup.Status().HelperPID
+	if firstPID <= 0 {
+		t.Fatalf("expected running helper, got status %+v", sup.Status())
+	}
+
+	// Simulate a broken frame directly on a serveHostCalls attached to the live proc:
+	// reading a 0-length frame must terminate the live helper so the supervisor restarts it.
+	sup.mu.Lock()
+	liveProc := sup.proc
+	sup.mu.Unlock()
+	if liveProc == nil {
+		t.Fatal("expected live helperProc")
+	}
+
+	srvConn, cliConn := net.Pipe()
+	defer func() {
+		_ = srvConn.Close()
+		_ = cliConn.Close()
+	}()
+	go sup.serveHostCalls(liveProc, srvConn)
+
+	// Send invalid 0-length frame header.
+	var zeroHdr [4]byte
+	binary.BigEndian.PutUint32(zeroHdr[:], 0)
+	_, _ = cliConn.Write(zeroHdr[:])
+
+	waitUntil(t, 5*time.Second, "helper restarted after broken bridge frame", func() bool {
+		st := sup.Status()
+		return st.HelperRunning && st.HelperPID > 0 && st.HelperPID != firstPID
+	})
+
+	// Confirm the restarted helper has a working host call bridge.
+	res, err := sup.InvokeWithHost(context.Background(), InvokeRequest{
+		Wasm:     wasmHostCallModule(),
+		Function: "run",
+		Input:    []byte("ping\n{}"),
+	}, func(ctx context.Context, op string, payload []byte) ([]byte, error) {
+		return []byte(`{"pong":true}`), nil
+	})
+	if err != nil {
+		t.Fatalf("InvokeWithHost after restart failed: %v", err)
+	}
+	if !strings.Contains(string(res.Output), `"pong":true`) {
+		t.Fatalf("unexpected post-restart response: %s", string(res.Output))
 	}
 }

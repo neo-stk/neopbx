@@ -9,8 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
+	"syscall"
+	"time"
 )
 
 const (
@@ -24,6 +27,22 @@ const (
 	// MaxHostCallsPerInvoke bounds how many host calls a single plugin
 	// invocation may make so a plugin cannot spin against the server DB.
 	MaxHostCallsPerInvoke = 64
+	// MaxInFlightHostCalls caps concurrent host-call frames in progress per
+	// helper process. Exceeding it terminates the helper so a misbehaving
+	// helper cannot exhaust server memory or goroutines.
+	MaxInFlightHostCalls = 64
+	// HostCallWriteTimeout bounds how long writing a response frame back to
+	// the helper may block before the helper is terminated.
+	HostCallWriteTimeout = 2 * time.Second
+	// MaxHostCallsPerPluginPerSecond caps total host calls per plugin across
+	// all concurrent and sequential invocations in any 1-second window.
+	MaxHostCallsPerPluginPerSecond = 200
+	// MaxHostCallPanicsPerPlugin caps recovered host-handler panics per plugin
+	// within one minute before further host calls from that plugin are refused.
+	MaxHostCallPanicsPerPlugin = 5
+
+	fixedHostErrorCode    = "host_error"
+	fixedHostErrorMessage = "host call failed"
 )
 
 // HostCallError lets a HostCallHandler return a structured error code to the
@@ -122,6 +141,145 @@ func readFrame(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	return buf, nil
+}
+
+// hostCallRateLimiter enforces a sliding 1-second cap on host calls per plugin.
+type hostCallRateLimiter struct {
+	mu      sync.Mutex
+	limit   int
+	entries map[string][]time.Time
+}
+
+func newHostCallRateLimiter(limit int) *hostCallRateLimiter {
+	if limit <= 0 {
+		limit = MaxHostCallsPerPluginPerSecond
+	}
+	return &hostCallRateLimiter{
+		limit:   limit,
+		entries: make(map[string][]time.Time),
+	}
+}
+
+func (l *hostCallRateLimiter) SetLimit(limit int) {
+	if l == nil || limit <= 0 {
+		return
+	}
+	l.mu.Lock()
+	l.limit = limit
+	l.mu.Unlock()
+}
+
+func (l *hostCallRateLimiter) Allow(pluginKey string, now time.Time) bool {
+	if l == nil {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	cutoff := now.Add(-time.Second)
+	ts := l.entries[pluginKey]
+	keep := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= l.limit {
+		l.entries[pluginKey] = keep
+		return false
+	}
+	keep = append(keep, now)
+	l.entries[pluginKey] = keep
+
+	// Periodically prune idle keys to keep the map bounded.
+	if len(l.entries) > 256 {
+		for k, v := range l.entries {
+			if len(v) == 0 || !v[len(v)-1].After(cutoff) {
+				delete(l.entries, k)
+			}
+		}
+	}
+	return true
+}
+
+// pluginPanicTracker records recovered host-call panics per plugin.
+type pluginPanicTracker struct {
+	mu       sync.Mutex
+	maxInWin int
+	window   time.Duration
+	total    map[string]int64
+	recent   map[string][]time.Time
+}
+
+func newPluginPanicTracker(maxInWin int, window time.Duration) *pluginPanicTracker {
+	return &pluginPanicTracker{
+		maxInWin: maxInWin,
+		window:   window,
+		total:    make(map[string]int64),
+		recent:   make(map[string][]time.Time),
+	}
+}
+
+func (p *pluginPanicTracker) Record(pluginKey string, now time.Time) int64 {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.total[pluginKey]++
+	cutoff := now.Add(-p.window)
+	ts := p.recent[pluginKey]
+	keep := ts[:0]
+	for _, t := range ts {
+		if t.After(cutoff) {
+			keep = append(keep, t)
+		}
+	}
+	keep = append(keep, now)
+	p.recent[pluginKey] = keep
+	return p.total[pluginKey]
+}
+
+func (p *pluginPanicTracker) Tripped(pluginKey string, now time.Time) bool {
+	if p == nil || p.maxInWin <= 0 {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cutoff := now.Add(-p.window)
+	ts := p.recent[pluginKey]
+	count := 0
+	for _, t := range ts {
+		if t.After(cutoff) {
+			count++
+		}
+	}
+	return count >= p.maxInWin
+}
+
+func (p *pluginPanicTracker) Count(pluginKey string) int64 {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.total[pluginKey]
+}
+
+// SetHostCallRateLimit sets the per-plugin host-calls-per-second ceiling.
+func (s *Supervisor) SetHostCallRateLimit(perSecond int) {
+	if s.hostRateLimiter != nil {
+		s.hostRateLimiter.SetLimit(perSecond)
+	}
+}
+
+// PluginPanicCount returns how many host-call handler panics have been recorded
+// against pluginKey.
+func (s *Supervisor) PluginPanicCount(pluginKey string) int64 {
+	if s.pluginPanics == nil {
+		return 0
+	}
+	return s.pluginPanics.Count(pluginKey)
 }
 
 // hostCallClient runs inside the sandboxed helper process and multiplexes host
@@ -242,7 +400,7 @@ func (c *hostCallClient) Call(ctx context.Context, invokeID, op string, payload 
 		if !resp.OK {
 			code := resp.Code
 			if code == "" {
-				code = "host_error"
+				code = fixedHostErrorCode
 			}
 			return encodeHostErrorEnvelope(code, resp.Error)
 		}
@@ -260,10 +418,11 @@ func (c *hostCallClient) cancelPending(id uint64) {
 }
 
 type activeInvoke struct {
-	ctx      context.Context
-	handler  HostCallHandler
-	maxCalls int64
-	calls    atomic.Int64
+	ctx       context.Context
+	pluginKey string
+	handler   HostCallHandler
+	maxCalls  int64
+	calls     atomic.Int64
 }
 
 type invokeContextKey struct{}
@@ -282,36 +441,138 @@ func invokeHostBindingFrom(ctx context.Context) (invokeHostBinding, bool) {
 	return b, ok
 }
 
+type writeDeadliner interface {
+	SetWriteDeadline(time.Time) error
+}
+
+func procHasExited(proc *helperProc) bool {
+	if proc == nil || proc.exited == nil {
+		return false
+	}
+	select {
+	case <-proc.exited:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Supervisor) terminateBridgeHelper(proc *helperProc, rw io.ReadWriteCloser, reason string) {
+	_ = rw.Close()
+	if proc != nil {
+		proc.killOnce.Do(func() {
+			if procHasExited(proc) {
+				return
+			}
+			s.logf("[plugins] WARN: terminating helper pid %d (%s)", proc.pid, reason)
+			killProcessGroup(proc.pid, syscall.SIGKILL)
+		})
+	} else {
+		s.logf("[plugins] WARN: closing host call bridge (%s)", reason)
+	}
+	s.mu.Lock()
+	cb := s.bridgeTerminateCb
+	s.mu.Unlock()
+	if cb != nil {
+		cb(reason)
+	}
+}
+
 // serveHostCalls runs on the server side of the callback socketpair and
 // dispatches plugin host calls strictly against server-registered active
-// invocations.
-func (s *Supervisor) serveHostCalls(rw io.ReadWriteCloser) {
+// invocations, bounding concurrent frames in flight and write latency.
+func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 	defer func() { _ = rw.Close() }()
+
+	maxInFlight := s.maxInFlightCalls
+	if maxInFlight <= 0 {
+		maxInFlight = MaxInFlightHostCalls
+	}
+	writeTimeout := s.hostWriteTimeout
+	if writeTimeout <= 0 {
+		writeTimeout = HostCallWriteTimeout
+	}
+
+	sem := make(chan struct{}, maxInFlight)
+	var termOnce sync.Once
+	terminate := func(reason string) {
+		termOnce.Do(func() {
+			s.terminateBridgeHelper(proc, rw, reason)
+		})
+	}
+
 	var writeMu sync.Mutex
+	wd, hasWriteDeadline := rw.(writeDeadliner)
 	send := func(resp hostCallResp) {
 		raw, err := json.Marshal(resp)
 		if err != nil {
-			return
+			s.logf("[plugins] ERROR: marshal host call response %d: %v", resp.CallID, err)
+			raw, err = json.Marshal(hostCallResp{
+				CallID: resp.CallID,
+				OK:     false,
+				Code:   fixedHostErrorCode,
+				Error:  fixedHostErrorMessage,
+			})
+			if err != nil {
+				return
+			}
 		}
 		writeMu.Lock()
-		_ = writeFrame(rw, raw)
+		if hasWriteDeadline {
+			_ = wd.SetWriteDeadline(time.Now().Add(writeTimeout))
+		}
+		werr := writeFrame(rw, raw)
+		if hasWriteDeadline {
+			_ = wd.SetWriteDeadline(time.Time{})
+		}
 		writeMu.Unlock()
+		if werr != nil {
+			terminate("host call response write failed: " + werr.Error())
+		}
 	}
 
 	for {
 		raw, err := readFrame(rw)
 		if err != nil {
+			// If the helper already exited or the supervisor is shutting down,
+			// EOF is normal. Otherwise a broken frame ends the helper so a fresh
+			// one restarts with an intact bridge.
+			s.mu.Lock()
+			stopping := s.closed || s.disabled
+			s.mu.Unlock()
+			if !stopping && !procHasExited(proc) {
+				terminate("broken host call frame: " + err.Error())
+			}
 			return
 		}
 		var req hostCallReq
 		if err := json.Unmarshal(raw, &req); err != nil {
-			continue
+			terminate("malformed host call JSON")
+			return
+		}
+		select {
+		case sem <- struct{}{}:
+		default:
+			terminate(fmt.Sprintf("host call in-flight limit (%d) exceeded", maxInFlight))
+			return
 		}
 		go func(r hostCallReq) {
+			defer func() { <-sem }()
 			resp := s.dispatchHostCall(r)
 			send(resp)
 		}(req)
 	}
+}
+
+func callHostHandlerSafe(ctx context.Context, handler HostCallHandler, op string, payload []byte) (data []byte, err error, panicVal any, stack []byte) {
+	defer func() {
+		if r := recover(); r != nil {
+			panicVal = r
+			stack = debug.Stack()
+		}
+	}()
+	data, err = handler(ctx, op, payload)
+	return data, err, nil, nil
 }
 
 func (s *Supervisor) dispatchHostCall(req hostCallReq) hostCallResp {
@@ -327,19 +588,45 @@ func (s *Supervisor) dispatchHostCall(req hostCallReq) hostCallResp {
 	if inv.ctx.Err() != nil {
 		return hostCallResp{CallID: req.CallID, OK: false, Code: "timeout", Error: "invocation ended"}
 	}
+	now := time.Now()
+	if s.pluginPanics != nil && s.pluginPanics.Tripped(inv.pluginKey, now) {
+		return hostCallResp{CallID: req.CallID, OK: false, Code: "plugin_faulted", Error: fixedHostErrorMessage}
+	}
 	if inv.calls.Add(1) > inv.maxCalls {
 		return hostCallResp{CallID: req.CallID, OK: false, Code: "call_limit", Error: "host call budget exceeded"}
 	}
-	data, err := inv.handler(inv.ctx, req.Op, []byte(req.Payload))
+	if s.hostRateLimiter != nil && !s.hostRateLimiter.Allow(inv.pluginKey, now) {
+		return hostCallResp{CallID: req.CallID, OK: false, Code: "rate_limited", Error: "plugin host call rate limit exceeded"}
+	}
+
+	data, err, panicVal, stack := callHostHandlerSafe(inv.ctx, inv.handler, req.Op, []byte(req.Payload))
+	if panicVal != nil {
+		total := s.pluginPanics.Record(inv.pluginKey, now)
+		s.logf("[plugins] ERROR: host call %q (plugin %s, panic #%d) panicked: %v\n%s", req.Op, inv.pluginKey, total, panicVal, string(stack))
+		return hostCallResp{CallID: req.CallID, OK: false, Code: fixedHostErrorCode, Error: fixedHostErrorMessage}
+	}
 	if err != nil {
 		var hce *HostCallError
 		if errors.As(err, &hce) {
-			return hostCallResp{CallID: req.CallID, OK: false, Code: hce.Code, Error: hce.Message}
+			code := hce.Code
+			if code == "" {
+				code = fixedHostErrorCode
+			}
+			msg := hce.Message
+			if msg == "" {
+				msg = fixedHostErrorMessage
+			}
+			return hostCallResp{CallID: req.CallID, OK: false, Code: code, Error: msg}
 		}
-		return hostCallResp{CallID: req.CallID, OK: false, Code: "host_error", Error: err.Error()}
+		s.logf("[plugins] ERROR: host call %q (plugin %s) failed: %v", req.Op, inv.pluginKey, err)
+		return hostCallResp{CallID: req.CallID, OK: false, Code: fixedHostErrorCode, Error: fixedHostErrorMessage}
 	}
 	if len(data) > MaxHostCallPayloadBytes {
 		return hostCallResp{CallID: req.CallID, OK: false, Code: "payload_too_large", Error: "host call response exceeds limit"}
+	}
+	if len(data) > 0 && !json.Valid(data) {
+		s.logf("[plugins] ERROR: host call %q (plugin %s) returned invalid JSON payload", req.Op, inv.pluginKey)
+		return hostCallResp{CallID: req.CallID, OK: false, Code: fixedHostErrorCode, Error: fixedHostErrorMessage}
 	}
 	out := hostCallResp{CallID: req.CallID, OK: true}
 	if len(data) > 0 {

@@ -79,6 +79,7 @@ type helperProc struct {
 	startedAt  time.Time
 	exited     chan struct{}
 	waitErr    error
+	killOnce   sync.Once
 }
 
 // Supervisor owns the isolated helper child process, monitors its health and
@@ -123,8 +124,13 @@ type Supervisor struct {
 	restartCh    chan struct{}
 	helperUpCh   chan struct{}
 
-	invokesMu     sync.RWMutex
-	activeInvokes map[string]*activeInvoke
+	invokesMu         sync.RWMutex
+	activeInvokes     map[string]*activeInvoke
+	hostRateLimiter   *hostCallRateLimiter
+	pluginPanics      *pluginPanicTracker
+	maxInFlightCalls  int
+	hostWriteTimeout  time.Duration
+	bridgeTerminateCb func(reason string)
 
 	controlLn      *net.UnixListener
 	controlSrv     *http.Server
@@ -157,24 +163,28 @@ func NewSupervisor(opts SupervisorOptions) (*Supervisor, error) {
 
 	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	s := &Supervisor{
-		binary:        bin,
-		dataDir:       opts.DataDir,
-		configEnabled: opts.ConfigEnabled,
-		lazyStart:     opts.LazyStart,
-		engineMode:    opts.EngineMode,
-		limits:        limits,
-		logf:          logf,
-		execSem:       make(chan struct{}, limits.Concurrency),
-		lifeCtx:       lifeCtx,
-		lifeCancel:    lifeCancel,
-		socketDir:     sockDir,
-		backoff:       limits.BackoffMin,
-		restartWake:   make(chan struct{}, 1),
-		stopCh:        make(chan struct{}),
-		watchdogDone:  make(chan struct{}),
-		restartCh:     make(chan struct{}, 1),
-		helperUpCh:    make(chan struct{}, 1),
-		activeInvokes: make(map[string]*activeInvoke),
+		binary:           bin,
+		dataDir:          opts.DataDir,
+		configEnabled:    opts.ConfigEnabled,
+		lazyStart:        opts.LazyStart,
+		engineMode:       opts.EngineMode,
+		limits:           limits,
+		logf:             logf,
+		execSem:          make(chan struct{}, limits.Concurrency),
+		lifeCtx:          lifeCtx,
+		lifeCancel:       lifeCancel,
+		socketDir:        sockDir,
+		backoff:          limits.BackoffMin,
+		restartWake:      make(chan struct{}, 1),
+		stopCh:           make(chan struct{}),
+		watchdogDone:     make(chan struct{}),
+		restartCh:        make(chan struct{}, 1),
+		helperUpCh:       make(chan struct{}, 1),
+		activeInvokes:    make(map[string]*activeInvoke),
+		hostRateLimiter:  newHostCallRateLimiter(MaxHostCallsPerPluginPerSecond),
+		pluginPanics:     newPluginPanicTracker(MaxHostCallPanicsPerPlugin, time.Minute),
+		maxInFlightCalls: MaxInFlightHostCalls,
+		hostWriteTimeout: HostCallWriteTimeout,
 	}
 	if opts.DataDir != "" {
 		st, err := ReadState(opts.DataDir)
@@ -473,7 +483,7 @@ func (s *Supervisor) spawnAndVerify(ctx context.Context) error {
 		exited:     make(chan struct{}),
 	}
 	if cbParent != nil {
-		go s.serveHostCalls(cbParent)
+		go s.serveHostCalls(proc, cbParent)
 	}
 
 	go func() {
@@ -880,11 +890,24 @@ func (s *Supervisor) InvokeWithHost(ctx context.Context, req InvokeRequest, hand
 	callCtx, cancel := context.WithTimeout(ctx, timeout+s.limits.CompileTimeout+500*time.Millisecond)
 	defer cancel()
 
+	pluginKey := req.PluginKey
+	if pluginKey == "" {
+		pluginKey = req.ModuleID
+	}
+	if pluginKey == "" && len(req.Wasm) > 0 {
+		sum := sha256.Sum256(req.Wasm)
+		pluginKey = hex.EncodeToString(sum[:])
+	}
+	if pluginKey == "" {
+		pluginKey = "unknown"
+	}
+
 	s.invokesMu.Lock()
 	s.activeInvokes[invokeID] = &activeInvoke{
-		ctx:      callCtx,
-		handler:  handler,
-		maxCalls: MaxHostCallsPerInvoke,
+		ctx:       callCtx,
+		pluginKey: pluginKey,
+		handler:   handler,
+		maxCalls:  MaxHostCallsPerInvoke,
 	}
 	s.invokesMu.Unlock()
 	defer func() {
