@@ -715,6 +715,30 @@ before an answer (measured in the farm test
 `TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails`). When no line leg
 is left at the takeover, the caller's phone is told to ring again, unless the bridge plays music.
 
+#### A call that rings while the server stays away
+
+A call that rings when the server stops goes on in Asterisk, and the next server takes it over. When none comes,
+the phones and lines that ring end by the limit of their dial, and nobody could answer the caller any more. So
+Asterisk ends the caller itself, as unanswered (cause 19, SIP 480), and the phone plays its own tone
+(`docker/asterisk/ring-away.patch`, from build level 16 on, #3493). It looks in the loop that holds every
+channel of the application, and only while nobody is connected to it:
+
+- Nobody was connected for 60 seconds, whether the server was stopped or killed. A connection starts the time anew,
+  and so does a bridge.
+- The caller hears the ringing tone the server put them on, and is in no bridge. A talk never comes to that place,
+  nor does who waits in a queue, a parking slot, a room or on hold. An answer, a menu or voicemail ends the tone.
+  Who was answered before and hears the ringing tone again, after a menu or a transfer, ends too: nobody is left
+  for them.
+- Nothing the server dialled rings any more, in this call or another. Asterisk can't tell whose phone it is, and
+  without a server there are no new dials. So a caller may ring on for as long as the longest ring time.
+- A click to call isn't covered: the person's own phone was dialled and stays in the bridge of the dials. They
+  hear the ringing tone until they hang up.
+- It is no emergency call. The server marks one (`NPBX_EMERGENCY`) before it rings the caller, also a call that
+  becomes one. Should the mark be missing, a call with an emergency number anywhere in what was dialled is left
+  alone too: in doubt nobody is ended. Such a caller waits for the next server.
+
+The server sets nothing and takes nothing off, so its version plays no part.
+
 #### An emergency call while the server stops
 
 The engine is the last part of the server to stop: requests, jobs and flows that are still out need it, and
