@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/windows_registry.dart';
+import '../calls/call_providers.dart';
+import '../calls/call_state.dart';
 import '../chat/chat_notifications.dart';
 import 'desktop_integration.dart';
 import 'strip/strip_state.dart';
@@ -55,7 +57,11 @@ class ScreenLock {
 /// [ChatLocalNotifier] on a computer: which words the notification has, and what a
 /// click does.
 class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
-  DesktopChatNotifier(this._system, {required Future<void> Function(String? activation) bringForward}) {
+  DesktopChatNotifier(
+    this._system, {
+    required Future<void> Function(String? activation) bringForward,
+    this._noCallRings,
+  }) {
     _clicks = _system.clicks.listen((click) async {
       await bringForward(click.activation);
       open(click.systemId, click.conversationId);
@@ -63,6 +69,13 @@ class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
   }
 
   final SystemMessages _system;
+
+  /// Null while no call rings, else ends once none does. The window of a ringing call stands where Windows shows a
+  /// notification, and that one would cover Answer and Decline.
+  final Future<void>? Function()? _noCallRings;
+
+  /// What waits for that: the newest message of each conversation.
+  final _held = <(String, String), Object>{};
   late final StreamSubscription<void> _clicks;
   final _actions = StreamController<ChatNotificationAction>.broadcast();
 
@@ -114,6 +127,22 @@ class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
 
   @override
   Future<void> showMessage(ChatLocalNotification notification) async {
+    final conversation = (notification.systemId, notification.conversationId);
+    _held.remove(conversation);
+    final quiet = _noCallRings?.call();
+    if (quiet == null) return _show(notification);
+    final mine = _held[conversation] = Object();
+    unawaited(
+      quiet.then((_) async {
+        // Else it was read meanwhile, or a newer one waits
+        if (!identical(_held[conversation], mine) || _actions.isClosed) return;
+        _held.remove(conversation);
+        await _show(notification);
+      }),
+    );
+  }
+
+  Future<void> _show(ChatLocalNotification notification) async {
     final hidden = notification.hidePreview || await _system.locked();
     // The system already names the app beside every notification
     final (title, body) = hidden
@@ -135,11 +164,16 @@ class DesktopChatNotifier implements ChatLocalNotifier, ScreenLock {
       text.characters.length <= 300 ? text : '${text.characters.take(300).toString().trimRight()}…';
 
   @override
-  Future<void> cancelConversation({required String systemId, required String conversationId}) =>
-      _system.close(systemId: systemId, conversationId: conversationId);
+  Future<void> cancelConversation({required String systemId, required String conversationId}) {
+    _held.remove((systemId, conversationId));
+    return _system.close(systemId: systemId, conversationId: conversationId);
+  }
 
   @override
-  Future<void> cancelSystem(String systemId) => _system.closeSystem(systemId);
+  Future<void> cancelSystem(String systemId) {
+    _held.removeWhere((conversation, _) => conversation.$1 == systemId);
+    return _system.closeSystem(systemId);
+  }
 
   @override
   Future<void> actionDone(ChatNotificationAction action) async {}
@@ -470,9 +504,8 @@ final screenLockProvider = Provider<ScreenLock>(
   (ref) => isDesktopPlatform ? ref.watch(desktopChatNotifierProvider) : const ScreenLock(),
 );
 
-/// The app's messages in the computer's own notifications.
-final desktopChatNotifierProvider = Provider<DesktopChatNotifier>((ref) {
-  final notifier = DesktopChatNotifier(switch (defaultTargetPlatform) {
+final desktopSystemMessagesProvider = Provider<SystemMessages>(
+  (ref) => switch (defaultTargetPlatform) {
     TargetPlatform.linux => LinuxSystemMessages(),
     // The installed app has the icon beside it (windows/runner/CMakeLists.txt)
     TargetPlatform.windows => WindowsSystemMessages(
@@ -480,7 +513,26 @@ final desktopChatNotifierProvider = Provider<DesktopChatNotifier>((ref) {
       icon: '${File(Platform.resolvedExecutable).parent.path}\\data\\neopbx.ico',
     ),
     _ => RunnerSystemMessages(),
-  }, bringForward: (activation) => ref.read(desktopWindowProvider).show(activation: activation));
+  },
+);
+
+/// The app's messages in the computer's own notifications.
+final desktopChatNotifierProvider = Provider<DesktopChatNotifier>((ref) {
+  final notifier = DesktopChatNotifier(
+    ref.watch(desktopSystemMessagesProvider),
+    bringForward: (activation) => ref.read(desktopWindowProvider).show(activation: activation),
+    noCallRings: () => _untilNoCallRings(ref),
+  );
   ref.onDispose(() => unawaited(notifier.dispose()));
   return notifier;
 });
+
+Future<void>? _untilNoCallRings(Ref ref) {
+  bool rings(CallViewState? call) => call != null && (call.phase == CallPhase.incoming || call.waiting != null);
+  if (!rings(ref.read(currentCallProvider).value)) return null;
+  final over = Completer<void>();
+  final calls = ref.listen(currentCallProvider, (_, call) {
+    if (!rings(call.value) && !over.isCompleted) over.complete();
+  });
+  return over.future.whenComplete(calls.close);
+}

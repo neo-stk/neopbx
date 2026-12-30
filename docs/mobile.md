@@ -1448,7 +1448,8 @@ Who else can use the install key and the session on the same computer:
   stands for each conversation, and it goes once the message was read, here or on another device. A
   click brings the window forward and opens the chat, Voicemail or Fax. On a locked computer, and with
   **Hide sender and message text** on, it says only "New message". The computer's own do not disturb holds
-  them back or not, as for every program.
+  them back or not, as for every program. While a call rings a message waits, the newest of each
+  conversation: Windows shows it where the call's window has Answer and Decline.
   - Linux: the freedesktop service, with its activation token, so the window may come forward on
     Wayland. They end with the app. Whether the screen is locked it asks the login manager (GNOME, KDE)
     and the desktop's screen saver service. Lockers such as i3lock, swaylock and slock tell nobody, so
