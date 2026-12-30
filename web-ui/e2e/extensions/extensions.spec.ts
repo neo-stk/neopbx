@@ -23,6 +23,7 @@ import {
 	sheet,
 	toast
 } from './actions.ts';
+import { pickFrom } from '../combobox.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -257,8 +258,8 @@ test('changes where the selected extensions forward calls and their greeting', a
 	const busy = s.getByRole('group', { name: 'When busy' });
 	await busy.getByRole('combobox', { name: /^Where calls go for/ }).selectOption({ label: 'Queue' });
 	const queue = busy.getByRole('combobox', { name: /^Destination for/ });
-	await queue.selectOption({ index: 1 });
-	const place = { kind: 'queue', id: await queue.inputValue() };
+	await pickFrom(queue, '700');
+	const place = { kind: 'queue', id: expect.stringMatching(/^\d+$/) as unknown };
 	await s.getByRole('combobox', { name: 'Voicemail greeting' }).selectOption({ label: 'Default prompt' });
 	await expectNoAxeViolations(page);
 	const saved = page.waitForRequest((r) => r.url().endsWith('/api/extensions/bulk/update'));

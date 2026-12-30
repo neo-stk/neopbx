@@ -194,7 +194,7 @@ func TestARoomIsADestinationWithANumberUntilItGoes(t *testing.T) {
 	}
 	// The destination pickers name the room, and a search finds it by its
 	// name (#485).
-	dests, _, err := calling.ListDestinations(f.ctx, f.db, access.Scope{All: true}, calling.DestinationQuery{Kind: calling.KindConferenceRoom}, 10, 0)
+	dests, _, err := calling.ListDestinations(f.ctx, f.db, access.Scope{All: true}, calling.DestinationQuery{Kinds: []string{calling.KindConferenceRoom}}, 10, 0)
 	if err != nil || len(dests) != 1 || dests[0].Name != "Weekly call" || dests[0].Number != "800" {
 		t.Errorf("the destinations of kind conference_room: %+v %v", dests, err)
 	}

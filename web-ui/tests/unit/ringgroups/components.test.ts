@@ -5,11 +5,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
-import type { ExtensionChoice, RingGroup } from '../../../src/lib/api/ringgroups.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import DestinationPicker from '../../../src/lib/ringgroups/DestinationPicker.svelte';
 import type { MemberItem } from '../../../src/lib/ringgroups/groups.ts';
 import { announcer } from '#lib/ui/announce.svelte.ts';
+import { choose, offered, place, serveDestinations } from '../destination-list.ts';
 import MemberListHost from './MemberListHost.svelte';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -18,33 +18,10 @@ beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 });
 
-const ext = (id: string, number: string, name: string): ExtensionChoice => ({
-	id,
-	number,
-	name,
-	department_id: '1',
-	account_id: null,
-	account_name: '',
-	enabled: true,
-	outbound_caller_id: '',
-	emergency_caller_id: '',
-	outbound_calls: 'all',
-	hide_in_phonebook: false,
-	recording_mail: false,
-	recording_transcripts: 'server',
-	voicemail_transcripts: 'server',
-	prompt_set_id: '',
-	show_number: 'department',
-	forwarded_caller: 'server',
-	ring_seconds: 0,
-	devices: 1,
-	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z'
-});
 const extensions = [
-	ext('1', '201', 'Anna Weber'),
-	ext('2', '202', 'Ben Schulz'),
-	ext('3', '203', 'Cem Aydin')
+	place('extension', '1', '201', 'Anna Weber'),
+	place('extension', '2', '202', 'Ben Schulz'),
+	place('extension', '3', '203', 'Cem Aydin')
 ];
 const members: MemberItem[] = [
 	{ id: '1', number: '201', name: 'Anna Weber' },
@@ -58,7 +35,7 @@ const grabs = () => rows().map((r) => within(r).getAllByRole('button')[0]!);
 function host(initial = members, ordered = true) {
 	let last: MemberItem[] = initial;
 	const onchange = vi.fn((items: MemberItem[]) => (last = items));
-	render(MemberListHost, { initial, extensions, ordered, onchange });
+	render(MemberListHost, { initial, ordered, onchange });
 	return { ids: () => last.map((m) => m.id) };
 }
 
@@ -107,15 +84,16 @@ describe('MemberList', () => {
 
 	test('adds an extension the list does not hold yet', async () => {
 		const list = host();
+		serveDestinations(extensions);
 		const pick = screen.getByRole('combobox', { name: 'Choose an extension' });
-		const offered = within(pick)
-			.getAllByRole('option')
-			.map((o) => o.textContent);
-		expect(offered).toEqual(['Choose an extension', '203 Cem Aydin']);
-		await fireEvent.change(pick, { target: { value: '3' } });
-		await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+		const add = screen.getByRole('button', { name: 'Add' });
+		expect(add).toBeDisabled();
+		expect(await offered(pick)).toEqual(['203 Cem Aydin']);
+		await fireEvent.click(screen.getByRole('option', { name: '203 Cem Aydin' }));
+		await fireEvent.click(add);
 		expect(list.ids()).toEqual(['1', '2', '3']);
-		expect(pick).toBeDisabled();
+		expect(pick).toHaveValue('');
+		expect(add).toBeDisabled();
 	});
 
 	test('a list without order shows no places and no moves', async () => {
@@ -135,35 +113,29 @@ describe('MemberList', () => {
 });
 
 describe('DestinationPicker', () => {
-	const group = (id: string, number: string, name: string) => ({ id, number, name }) as RingGroup;
-
 	test('offers the targets of the kind chosen and leaves out the group itself', async () => {
-		let value = { kind: '', id: '' };
+		serveDestinations([
+			...extensions,
+			place('ring_group', '7', '600', 'Support'),
+			place('ring_group', '8', '601', 'Sales'),
+			place('voicemail', '3', '200', 'Clara')
+		]);
 		const { rerender } = render(DestinationPicker, {
-			value,
-			extensions,
-			ringGroups: [group('7', '600', 'Support'), group('8', '601', 'Sales')],
-			boxes: [{ kind: 'voicemail', id: '3', number: '200', name: 'Clara', department_id: '1' }],
+			value: { kind: '', id: '' },
 			exclude: '7',
 			label: 'When nobody answers'
 		});
 		const kind = screen.getByRole('combobox', { name: 'When nobody answers' });
 		expect(screen.queryByRole('combobox', { name: /Ring group/ })).toBeNull();
 		await fireEvent.change(kind, { target: { value: 'ring_group' } });
-		const target = screen.getByRole('combobox', { name: /Ring group/ });
-		expect(
-			within(target)
-				.getAllByRole('option')
-				.map((o) => o.textContent)
-		).toEqual(['Choose one', '601 Sales']);
+		expect(await offered(screen.getByRole('combobox', { name: /Ring group/ }))).toEqual(['601 Sales']);
 		await fireEvent.change(kind, { target: { value: 'voicemail' } });
-		expect(
-			within(screen.getByRole('combobox', { name: /Voicemail/ })).getByText('200 Clara')
-		).toBeInTheDocument();
-		value = { kind: 'extension', id: '99' };
-		await rerender({ value });
-		const missing = screen.getByRole('combobox', { name: /Extension/ });
-		expect(missing).toHaveValue('99');
-		expect(within(missing).getByRole('option', { name: 'No longer exists' })).toBeInTheDocument();
+		const box = screen.getByRole('combobox', { name: /Voicemail/ });
+		await choose(box, '200 Clara');
+		expect(box).toHaveValue('200 Clara');
+		await rerender({ value: { kind: 'extension', id: '99' } });
+		await vi.waitFor(() =>
+			expect(screen.getByRole('combobox', { name: /Extension/ })).toHaveValue('No longer exists')
+		);
 	});
 });

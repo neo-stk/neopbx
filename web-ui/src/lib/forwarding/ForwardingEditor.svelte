@@ -19,9 +19,7 @@
 		getStatusNames,
 		listExceptions,
 		listFeatureCodes,
-		listForwardTargets,
 		listSchedule,
-		listStatuses,
 		type ExtensionStatus,
 		type FeatureCode,
 		type ForwardException,
@@ -30,15 +28,12 @@
 		type StatusScheduleEntry,
 		type StatusValue
 	} from '#lib/api/forwarding.ts';
-	import { allItems } from '#lib/api/pages.ts';
 	import type { DestinationOption } from '#lib/api/trunks.ts';
-	import { listBoxes, listMyBoxes } from '#lib/api/voicemail.ts';
 	import { KIND_KEY } from '#lib/callrules/callrules.ts';
 	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { forwardingChanged } from '#lib/webcaller/forwards.svelte.ts';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
-	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -57,7 +52,6 @@
 	import ExceptionSheet from './ExceptionSheet.svelte';
 	import ForwardingForm from './ForwardingForm.svelte';
 	import StatusSection from './StatusSection.svelte';
-	import type { BoxChoice, ExtensionChoice } from './TargetPicker.svelte';
 	import {
 		TARGET_KEY,
 		WEEKDAYS,
@@ -67,6 +61,7 @@
 		statusLabel,
 		validClock
 	} from './forwarding.ts';
+	import { placeKinds, ruleTargets } from '#lib/forwarding/targets.ts';
 
 	interface Props {
 		extensionId: string;
@@ -85,9 +80,10 @@
 	let schedule = $state.raw<StatusScheduleEntry[]>([]);
 	let codes = $state.raw<FeatureCode[]>([]);
 	let serverNames = $state.raw<StatusNames>({ custom_1: '', custom_2: '' });
-	let extensions = $state.raw<ExtensionChoice[]>([]);
-	let boxes = $state.raw<BoxChoice[]>([]);
-	let places = $state.raw<DestinationOption[]>([]);
+	/** The kinds of places a rule may name, and the ones the exceptions do name */
+	let places = $state.raw<string[]>([]);
+	let placeNames = $state.raw(new Map<string, DestinationOption>());
+	const source = $derived(ruleTargets(extensionId));
 	let loadError = $state<string | null>(null);
 	let listsError = $state<string | null>(null);
 	let listsLoading = $state(true);
@@ -121,25 +117,27 @@
 			(c) => (codes = c),
 			() => (codes = [])
 		);
-		// The extensions a rule may name: those whose status the account may see
-		allItems((limit, offset) => listStatuses({ limit, offset })).then(
-			(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
-			() => (extensions = [])
-		);
-		// The queues, ring groups, menus and other places a rule may name
 		if (writable)
-			listForwardTargets(extensionId).then(
-				(p) => (places = p),
-				() => (places = [])
+			placeKinds(source).then(
+				(kinds) => (places = kinds),
+				() => {}
 			);
-		// The mailboxes a rule may name: every box with voicemail.view, else the account's own ones
-		(can('voicemail.view')
-			? allItems((limit, offset) => listBoxes({ limit, offset }))
-			: listMyBoxes().then((p) => p.items)
-		).then(
-			(list) => (boxes = list.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
-			() => (boxes = [])
-		);
+	}
+
+	/** The names of the places the exceptions send calls to */
+	async function loadNames(list: readonly ForwardException[]) {
+		const refs = [
+			...new Set(
+				list
+					.map((x) => x.destination)
+					.filter((d) => d.id && d.kind !== 'external_number')
+					.map((d) => `${d.kind}:${d.id}`)
+			)
+		];
+		const found: DestinationOption[] = [];
+		for (let i = 0; i < refs.length; i += 50)
+			found.push(...(await source({ ref: refs.slice(i, i + 50), limit: 50, offset: 0 })).items);
+		placeNames = new Map(found.map((o) => [`${o.kind}:${o.id}`, o]));
 	}
 
 	async function loadLists() {
@@ -147,6 +145,7 @@
 		try {
 			[exceptions, schedule] = await Promise.all([listExceptions(extensionId), listSchedule(extensionId)]);
 			listsError = null;
+			loadNames(exceptions).catch(() => {});
 		} catch (err) {
 			listsError = message(err, t('forwarding.load_failed'));
 		} finally {
@@ -189,22 +188,14 @@
 	});
 	const label = (s: StatusValue) => statusLabel(s, names, t);
 	const byCode = $derived(statusCodes(codes));
-	const extensionName = (id: string) => {
-		const x = extensions.find((e) => e.id === id);
-		return x ? t('forwarding.extension_option', { number: x.number, name: x.name }) : id;
-	};
-	const boxName = (id: string) => {
-		const b = boxes.find((x) => x.id === id);
-		return b
-			? t('forwarding.extension_option', { number: b.number, name: b.name })
-			: t('forwarding.box_unknown');
-	};
 	function destinationText({ destination: d }: ForwardException): string {
-		if (d.kind === 'extension') return extensionName(d.id);
 		if (d.kind === 'external_number') return d.id;
-		if (d.kind === 'voicemail') return boxName(d.id);
 		if (d.kind === 'my_mobile') return t(TARGET_KEY.my_mobile);
-		const p = places.find((x) => x.kind === d.kind && x.id === d.id);
+		const p = placeNames.get(`${d.kind}:${d.id}`);
+		if (d.kind === 'extension' || d.kind === 'voicemail') {
+			if (p) return t('forwarding.extension_option', { number: p.number, name: p.name });
+			return d.kind === 'extension' ? d.id : t('forwarding.box_unknown');
+		}
 		if (!p) return t(KIND_KEY[d.kind] ?? 'ivr.target_unknown');
 		const kind = t(KIND_KEY[p.kind] ?? 'ivr.target_unknown');
 		return p.number
@@ -388,8 +379,7 @@
 		<ForwardingForm
 			{forwarding}
 			{serverNames}
-			{extensions}
-			{boxes}
+			{source}
 			{places}
 			{writable}
 			onsaved={(f) => (forwarding = f)}
@@ -452,8 +442,7 @@
 			{extensionId}
 			exception={editing.exception}
 			officeHours={forwarding.has_office_hours}
-			{extensions}
-			{boxes}
+			{source}
 			{places}
 			onclose={() => (editing = null)}
 			onsaved={() => {

@@ -13,7 +13,7 @@
 	import { untrack } from 'svelte';
 	import { updateExtensions, type ExtensionsChange } from '#lib/api/imports.ts';
 	import { allItems } from '#lib/api/pages.ts';
-	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
+	import { destinationPage } from '#lib/api/trunks.ts';
 	import { listBoxes, type Box } from '#lib/api/voicemail.ts';
 	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
 	import {
@@ -24,6 +24,7 @@
 		type Condition,
 		type TargetForm
 	} from '#lib/forwarding/forwarding.ts';
+	import { placeKinds } from '#lib/forwarding/targets.ts';
 	import TargetPicker from '#lib/forwarding/TargetPicker.svelte';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -57,9 +58,8 @@
 
 	const canGreet = can('voicemail.edit');
 	let names = $state.raw<StatusNames>({ custom_1: '', custom_2: '' });
-	/** The numbers of the phone system a rule may name */
-	let places = $state.raw<DestinationOption[]>([]);
-	const extensions = $derived(places.filter((x) => x.kind === 'extension'));
+	/** The kinds of places a rule may name */
+	let places = $state.raw<string[]>([]);
 	let greeted = $state.raw<Box[]>([]);
 	$effect(() => {
 		untrack(() => {
@@ -67,7 +67,7 @@
 				(n) => (names = n),
 				() => undefined
 			);
-			listDestinations({}).then(
+			placeKinds(destinationPage).then(
 				(list) => (places = list),
 				() => undefined
 			);
@@ -276,7 +276,6 @@
 					<TargetPicker
 						label={t(CONDITION_KEY[c])}
 						keep={t('imports.no_change')}
-						{extensions}
 						{places}
 						selfId=""
 						error={form.errors[c]}

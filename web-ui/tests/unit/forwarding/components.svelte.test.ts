@@ -7,12 +7,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
-import { STATUSES, type ExtensionStatus, type Forwarding } from '../../../src/lib/api/forwarding.ts';
+import {
+	STATUSES,
+	forwardTargets,
+	type ExtensionStatus,
+	type Forwarding
+} from '../../../src/lib/api/forwarding.ts';
 import CallForwards from '../../../src/lib/forwarding/CallForwards.svelte';
 import ForwardingForm from '../../../src/lib/forwarding/ForwardingForm.svelte';
 import StatusSection from '../../../src/lib/forwarding/StatusSection.svelte';
 import TargetPicker from '../../../src/lib/forwarding/TargetPicker.svelte';
+import { placeKinds } from '../../../src/lib/forwarding/targets.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { choose, offered, place, serveDestinations } from '../destination-list.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
 
@@ -42,19 +49,18 @@ const status: ExtensionStatus = {
 
 describe('TargetPicker', () => {
 	test('offers the extensions but not the one being edited, and a number field for outside numbers', async () => {
-		const value = $state({ kind: 'extension' as const, extension: '', number: '' });
-		render(TargetPicker, {
-			label: 'When nobody answers',
-			value,
-			selfId: '7',
-			extensions: [
-				{ id: '7', number: '201', name: 'Clara Fernhill' },
-				{ id: '8', number: '202', name: 'Jonas Weber' }
-			]
-		});
-		const ext = screen.getByRole('combobox', { name: 'Extension for When nobody answers' });
-		const options = [...ext.querySelectorAll('option')].map((o) => o.textContent);
-		expect(options).toEqual(['Choose an extension', '202 Jonas Weber']);
+		const asked = serveDestinations([
+			place('extension', '7', '201', 'Clara Fernhill'),
+			place('extension', '8', '202', 'Jonas Weber'),
+			place('queue', '8', '700', 'Support')
+		]);
+		const value = $state({ kind: 'extension', extension: '', number: '' });
+		render(TargetPicker, { label: 'When nobody answers', value, selfId: '7', source: forwardTargets('7') });
+		const field = screen.getByRole('combobox', { name: 'Extension for When nobody answers' });
+		expect(await offered(field)).toEqual(['202 Jonas Weber']);
+		expect(asked[0]).toContain('/api/extensions/7/forwarding/targets?kind=extension');
+		await fireEvent.click(screen.getByRole('option', { name: '202 Jonas Weber' }));
+		expect(value.extension).toBe('8');
 		await fireEvent.change(screen.getByRole('combobox', { name: 'Where calls go for When nobody answers' }), {
 			target: { value: 'external_number' }
 		});
@@ -62,27 +68,22 @@ describe('TargetPicker', () => {
 	});
 
 	test('a voicemail target offers the mailboxes and keeps one the list lacks', async () => {
-		const value = $state({ kind: 'voicemail' as const, extension: '', number: '', box: '99' });
-		render(TargetPicker, {
-			label: 'When nobody answers',
-			value,
-			selfId: '7',
-			extensions: [],
-			boxes: [
-				{ id: '12', number: '201', name: 'Clara Fernhill' },
-				{ id: '13', number: '690', name: 'Support mailbox' }
-			]
-		});
-		const box = screen.getByRole('combobox', { name: 'Mailbox for When nobody answers' });
-		const options = [...box.querySelectorAll('option')].map((o) => o.textContent);
-		expect(options).toEqual([
-			'Choose a mailbox',
-			'201 Clara Fernhill',
-			'690 Support mailbox',
-			'A mailbox you cannot see'
+		serveDestinations([
+			place('voicemail', '12', '201', 'Clara Fernhill'),
+			place('voicemail', '13', '690', 'Support mailbox')
 		]);
-		await fireEvent.change(box, { target: { value: '13' } });
+		const value = $state({ kind: 'voicemail', extension: '', number: '', box: '99' });
+		render(TargetPicker, { label: 'When nobody answers', value, selfId: '7' });
+		const box = screen.getByRole('combobox', { name: 'Mailbox for When nobody answers' });
+		await waitFor(() => expect(box).toHaveValue('A mailbox you cannot see'));
+		expect(value.box).toBe('99');
+		await choose(box, '690 Support mailbox');
 		expect(value.box).toBe('13');
+	});
+
+	test('offers the kinds of places there are any of', async () => {
+		serveDestinations([place('queue', '3', '700', 'Support'), place('fax', '4', '800', 'Fax')]);
+		expect(await placeKinds(forwardTargets('7'))).toEqual(['queue', 'fax']);
 	});
 
 	test('exceptions offer neither "nowhere" nor busy', () => {
@@ -90,7 +91,6 @@ describe('TargetPicker', () => {
 			label: 'Send the calls to',
 			value: { kind: 'extension', extension: '', number: '' },
 			selfId: '7',
-			extensions: [],
 			ruleKinds: false
 		});
 		const kinds = [
@@ -238,7 +238,7 @@ describe('ForwardingForm', () => {
 		render(ForwardingForm, {
 			forwarding: loaded,
 			serverNames: { custom_1: 'Custom 1', custom_2: 'Custom 2' },
-			extensions: [],
+			source: forwardTargets('7'),
 			writable: true,
 			onsaved: saved
 		});

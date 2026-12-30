@@ -22,8 +22,8 @@ type DestinationOption struct {
 
 // DestinationQuery narrows ListDestinations. Empty fields do not narrow.
 type DestinationQuery struct {
-	// Kind keeps one destination kind.
-	Kind string
+	// Kinds keeps these destination kinds.
+	Kinds []string
 	// Search matches the number or the name, case-insensitively.
 	Search string
 	// DepartmentID keeps one department's destinations.
@@ -31,6 +31,16 @@ type DestinationQuery struct {
 	// Refs keeps these references only, so a page can name the
 	// destinations its records point at.
 	Refs []Destination
+	// Also adds destinations the scope alone does not reach.
+	Also []Reach
+}
+
+// Reach is what a person sees of one kind besides the scope: the departments of
+// a scope of its own, and single destinations.
+type Reach struct {
+	Kind  string
+	Scope access.Scope
+	IDs   []int64
 }
 
 // ListDestinations lists the destinations a scope sees, by number. It
@@ -41,12 +51,27 @@ type DestinationQuery struct {
 // table a kind registers with RegisterNumberNames.
 func ListDestinations(ctx context.Context, q store.Querier, scope access.Scope, f DestinationQuery, limit, offset int) ([]DestinationOption, int, error) {
 	cond, args := scope.SQL("n.department_id")
+	for _, r := range f.Also {
+		if r.Scope.None() && len(r.IDs) == 0 {
+			continue
+		}
+		reached, more := r.Scope.SQL("n.department_id")
+		cond += ` OR (n.kind = ? AND (` + reached
+		args = append(append(args, r.Kind), more...)
+		if len(r.IDs) > 0 {
+			single, ids := access.Scope{IDs: r.IDs}.SQL("n.owner_id")
+			cond += ` OR ` + single
+			args = append(args, ids...)
+		}
+		cond += `))`
+	}
+	cond = `(` + cond + `)`
 	kinds := DestinationKinds()
-	if f.Kind != "" {
-		if !slices.Contains(kinds, f.Kind) {
+	if len(f.Kinds) > 0 {
+		kinds = slices.DeleteFunc(slices.Clone(kinds), func(k string) bool { return !slices.Contains(f.Kinds, k) })
+		if len(kinds) == 0 {
 			return []DestinationOption{}, 0, nil
 		}
-		kinds = []string{f.Kind}
 	}
 	cond += ` AND n.kind IN (` + strings.TrimSuffix(strings.Repeat("?,", len(kinds)), ",") + `)`
 	for _, k := range kinds {

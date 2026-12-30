@@ -6,7 +6,6 @@
 -->
 <script lang="ts">
 	import type { Department } from '#lib/api/departments.ts';
-	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { DELIVERIES, createSharedBox, type Box, type Delivery } from '#lib/api/voicemail.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { startDepartments } from '#lib/people/start-department.ts';
@@ -23,13 +22,12 @@
 	import { DELIVERY_KEY } from '#lib/voicemail/voicemail.ts';
 
 	interface Props {
-		extensions: readonly ExtensionChoice[];
 		departments: readonly Department[];
 		onclose: () => void;
 		onsaved: (b: Box) => void;
 	}
 
-	let { extensions, departments, onclose, onsaved }: Props = $props();
+	let { departments, onclose, onsaved }: Props = $props();
 
 	const deliveryOptions = $derived(DELIVERIES.map((d) => ({ value: d, label: t(DELIVERY_KEY[d]) })));
 	/** A new one goes where the person may add one */
@@ -121,7 +119,6 @@
 			<MemberList
 				class="sb-members"
 				bind:items={form.values.members}
-				{extensions}
 				ordered={false}
 				label={t('voicemail.members_title')}
 				emptyText={t('voicemail.members_empty')}

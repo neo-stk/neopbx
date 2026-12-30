@@ -40,7 +40,7 @@ test.describe('Queues', () => {
 			name: 'Field service',
 			number: '830',
 			strategy: 'Free the longest first',
-			agent: 'Extension 203, Lukas Meyer',
+			agent: '203 Lukas Meyer',
 			wrapUp: 20
 		});
 		const body = (await created).postDataJSON() as Record<string, unknown>;

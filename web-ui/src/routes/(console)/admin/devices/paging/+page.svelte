@@ -12,11 +12,9 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
-		allExtensions,
 		deletePagingGroup,
 		getIntercom,
 		listPagingGroups,
-		type ExtensionChoice,
 		type IntercomSettings,
 		type PagingGroup
 	} from '#lib/api/ringgroups.ts';
@@ -86,17 +84,16 @@
 		untrack(() => void load());
 	});
 
-	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let departments = $state.raw<Department[]>([]);
 	let intercom = $state.raw<IntercomSettings | null>(null);
 	let intercomError = $state(false);
 	$effect(() => {
 		if (!allowed) return;
 		untrack(() => {
-			void Promise.allSettled([allExtensions(), allDepartments()]).then(([x, d]) => {
-				extensions = x.status === 'fulfilled' ? x.value : [];
-				departments = d.status === 'fulfilled' ? d.value : [];
-			});
+			allDepartments().then(
+				(list) => (departments = list),
+				() => {}
+			);
 			getIntercom().then(
 				(s) => (intercom = s),
 				() => (intercomError = true)
@@ -274,7 +271,6 @@
 	{#if editing}
 		<PagingGroupSheet
 			group={editing.group}
-			{extensions}
 			{departments}
 			onclose={() => (editing = null)}
 			onsaved={() => void load()}

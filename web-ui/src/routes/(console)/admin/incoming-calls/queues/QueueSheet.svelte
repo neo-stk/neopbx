@@ -13,17 +13,18 @@
 		ESCALATIONS,
 		RESETS,
 		STRATEGIES,
-		allQueues,
 		createQueue,
 		getQueue,
 		updateQueue,
 		type Queue
 	} from '#lib/api/queues.ts';
-	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { showNameOptions } from '#lib/callrules/show-name.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import PlacePicker from '#lib/ivr/DestinationPicker.svelte';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { loadPrompts, type Prompt } from '#lib/callflows/names.ts';
 	import PromptOrder from '#lib/media/PromptOrder.svelte';
@@ -76,8 +77,6 @@
 	const adding = untrack(() => id === null);
 
 	let queue = $state.raw<Queue | null>(null);
-	let extensions = $state.raw<ExtensionChoice[]>([]);
-	let others = $state.raw<{ id: string; number: string; name: string }[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
 	/** A new queue goes where the person may add one */
 	let departments = $state.raw<Department[]>([]);
@@ -86,7 +85,7 @@
 	const department = $derived(picked || mine[0]?.id || '');
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
-	let adding_ext = $state('');
+	let adding_ext = $state.raw<DestinationOption | null>(null);
 	/** The catalogue's prompts for the pickers; null shows the text boxes (no prompt.view, or they did not load) */
 	let prompts = $state.raw<Prompt[] | null>(null);
 	$effect(() => {
@@ -144,18 +143,14 @@
 	async function load() {
 		loading = true;
 		try {
-			const [q, ext, qs, sc, depts] = await Promise.all([
+			const [q, sc, depts] = await Promise.all([
 				id ? getQueue(id) : Promise.resolve(null),
-				allExtensions().catch(() => [] as ExtensionChoice[]),
-				allQueues(),
 				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : [],
 				adding && can('department.view') ? allDepartments().catch(() => [] as Department[]) : []
 			]);
 			queue = q;
 			schedules = sc;
 			departments = depts;
-			extensions = ext;
-			others = qs.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
 			form.reset(formFrom(q));
 			loadError = null;
 		} catch (err) {
@@ -187,34 +182,14 @@
 		{ value: '', label: t('queues.schedule_none') },
 		...schedules.map((s) => ({ value: s.id, label: s.name }))
 	]);
-	const destinationOptions = $derived([
-		{ value: '', label: t('queues.destination_none') },
-		...extensions.map((x) => ({
-			value: `extension:${x.id}`,
-			label: t('queues.destination_extension', { number: x.number, name: x.name })
-		})),
-		...others.map((x) => ({
-			value: `queue:${x.id}`,
-			label: t('queues.destination_queue', { number: x.number, name: x.name })
-		}))
-	]);
-	const addable = $derived(
-		extensions
-			.filter((x) => !form.values.agents.some((a) => a.extension_id === x.id))
-			.map((x) => ({
-				value: x.id,
-				label: t('queues.destination_extension', { number: x.number, name: x.name })
-			}))
-	);
-
 	function addAgent() {
-		const x = extensions.find((e) => e.id === adding_ext);
+		const x = adding_ext;
 		if (!x) return;
 		form.values.agents = [
 			...form.values.agents,
 			{ extension_id: x.id, number: x.number, name: x.name, skill: 1, logged_in: true }
 		];
-		adding_ext = '';
+		adding_ext = null;
 	}
 
 	function setAgent(index: number, patch: { skill?: number; logged_in?: boolean }) {
@@ -381,10 +356,13 @@
 				{/if}
 				<div class="row add-agent">
 					<Field label={t('queues.add_agent')} width="medium">
-						{#snippet children(f)}<Select
+						{#snippet children(f)}<DestinationPicker
 								{...f}
-								options={[{ value: '', label: t('queues.choose_extension') }, ...addable]}
-								bind:value={adding_ext}
+								kinds={['extension']}
+								placeholder={t('queues.choose_extension')}
+								skip={(o) => form.values.agents.some((a) => a.extension_id === o.id)}
+								value={adding_ext}
+								onchange={(_, o) => (adding_ext = o)}
 							/>{/snippet}
 					</Field>
 					<Button class="add-agent-button" icon={ICONS.add} disabled={!adding_ext} onclick={addAgent}
@@ -619,23 +597,29 @@
 
 			<FormSection title={t('queues.section_destinations')}>
 				<Field label={t('queues.timeout_destination')} width="medium">
-					{#snippet children(f)}<Select
+					{#snippet children(f)}<PlacePicker
 							{...f}
-							options={destinationOptions}
+							kinds={['extension', 'queue']}
+							self={id ? `queue:${id}` : ''}
+							none={t('queues.destination_none')}
 							bind:value={form.values.timeout_destination}
 						/>{/snippet}
 				</Field>
 				<Field label={t('queues.full_destination')} width="medium">
-					{#snippet children(f)}<Select
+					{#snippet children(f)}<PlacePicker
 							{...f}
-							options={destinationOptions}
+							kinds={['extension', 'queue']}
+							self={id ? `queue:${id}` : ''}
+							none={t('queues.destination_none')}
 							bind:value={form.values.full_destination}
 						/>{/snippet}
 				</Field>
 				<Field label={t('queues.no_agents_destination')} hint={t('queues.no_agents_hint')} width="medium">
-					{#snippet children(f)}<Select
+					{#snippet children(f)}<PlacePicker
 							{...f}
-							options={destinationOptions}
+							kinds={['extension', 'queue']}
+							self={id ? `queue:${id}` : ''}
+							none={t('queues.destination_none')}
 							bind:value={form.values.no_agents_destination}
 						/>{/snippet}
 				</Field>

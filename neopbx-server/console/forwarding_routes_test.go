@@ -1,6 +1,7 @@
 package console
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -178,6 +179,22 @@ func TestAForwardGoesOnlyToPlacesTheAccountSees(t *testing.T) {
 		listed := u.do("GET", "/api/extensions/"+mine+"/forwarding/targets?kind=ring_group", nil).want(t, 200, "targets").items()
 		if len(listed) != 1 || listed[0].(map[string]any)["id"] != seen["id"] {
 			t.Errorf("uma is offered %v", listed)
+		}
+		targets := "/api/extensions/" + mine + "/forwarding/targets"
+		if items := u.do("GET", targets+"?ref=ring_group:"+seen["id"].(string)+"&ref=ring_group:"+hidden["id"].(string), nil).
+			want(t, 200, "targets by reference").items(); len(items) != 1 || items[0].(map[string]any)["id"] != seen["id"] {
+			t.Errorf("by reference uma sees %v", items)
+		}
+		// A shared mailbox of a department she does not see, which she is a member of
+		member := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "690", "name": "Support mailbox", "department_id": support,
+			"members": []string{mine}}).want(t, 201, "shared mailbox").data()["id"].(string)
+		owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "691", "name": "Other mailbox", "department_id": support}).want(t, 201, "another one")
+		var boxes []string
+		for _, b := range u.do("GET", targets+"?kind=voicemail", nil).want(t, 200, "mailboxes").items() {
+			boxes = append(boxes, b.(map[string]any)["id"].(string))
+		}
+		if !slices.Contains(boxes, member) || len(boxes) != 2 {
+			t.Errorf("uma is offered the mailboxes %v, want her own and %s", boxes, member)
 		}
 		if a := u.do("POST", exceptions, map[string]any{"destination": hidden}); a.status != 400 || a.code() != "forward_target_invalid" {
 			t.Errorf("an exception to Support's ring group: %d %s", a.status, a.raw)

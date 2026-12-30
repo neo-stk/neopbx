@@ -941,7 +941,7 @@ test.describe('call flows as the owner', () => {
 	}) => {
 		await newFlow(page, 'E2E queue', '878', /^An empty flow/);
 		await addStep(page, openEnds(page), 'Check a queue');
-		await page.getByRole('combobox', { name: 'Queue' }).selectOption({ index: 1 });
+		await pickFrom(page.getByRole('combobox', { name: 'Queue' }), 0);
 		await addStep(page, openEnds(page).first(), 'Hang up');
 		await addStep(page, openEnds(page).first(), 'Say something');
 		await page.getByRole('combobox', { name: 'What the caller hears, line 1' }).fill('closed');

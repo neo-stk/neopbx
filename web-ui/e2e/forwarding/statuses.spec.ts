@@ -11,6 +11,7 @@ import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, nextRequest, open } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
 import { UI } from '../roles.ts';
+import { optionsOf, pickFrom } from '../combobox.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -80,14 +81,12 @@ test.describe('my status', () => {
 		});
 		await noAnswer.selectOption('voicemail');
 		const box = rules.getByRole('combobox', { name: 'Mailbox for When nobody answers: all callers' });
-		await expect(box.locator('option')).toContainText([
-			'Choose a mailbox',
-			'301 Ben Schulz',
-			'690 Support mailbox'
-		]);
+		await box.click();
+		await expect(optionsOf(box)).toHaveText(['301 Ben Schulz', '690 Support mailbox']);
+		await box.press('Escape');
 		await page.getByRole('button', { name: 'Save forwarding' }).click();
 		await expect(page.getByText('A rule of Available misses its extension or number.')).toBeVisible();
-		await box.selectOption({ label: '690 Support mailbox' });
+		await pickFrom(box, '690 Support mailbox');
 		const saved = nextRequest(page, 'PATCH', /\/forwarding$/);
 		await page.getByRole('button', { name: 'Save forwarding' }).click();
 		expect(JSON.stringify(bodyOf(await saved))).toContain('"kind":"voicemail"');
@@ -95,7 +94,7 @@ test.describe('my status', () => {
 
 		await page.reload();
 		await expect(noAnswer).toHaveValue('voicemail');
-		await expect(box.locator('option:checked')).toHaveText('690 Support mailbox');
+		await expect(box).toHaveValue('690 Support mailbox');
 		await expectNoAxeViolations(page);
 
 		await noAnswer.selectOption('');
@@ -157,9 +156,7 @@ test.describe('my status', () => {
 			.selectOption({ label: 'Queue' });
 		await sheet.getByRole('button', { name: 'Add exception' }).click();
 		await expect(sheet.getByText('Choose an extension or enter a number.')).toBeVisible();
-		await sheet
-			.getByRole('combobox', { name: 'Destination for Send the calls to' })
-			.selectOption({ index: 1 });
+		await pickFrom(sheet.getByRole('combobox', { name: 'Destination for Send the calls to' }), 0);
 		await sheet.getByRole('checkbox', { name: 'Ring here again when nobody answers there' }).check();
 		await expectNoAxeViolations(page);
 		await sheet.getByRole('button', { name: 'Add exception' }).click();

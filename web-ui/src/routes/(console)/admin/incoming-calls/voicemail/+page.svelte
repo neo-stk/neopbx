@@ -14,7 +14,6 @@
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { deleteBox, getBoxToDelete, listBoxes, purgeMessages, type Box } from '#lib/api/voicemail.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -94,12 +93,9 @@
 		untrack(() => void load());
 	});
 
-	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let departments = $state.raw<Department[]>([]);
 	async function loadChoices() {
-		const [x, d] = await Promise.allSettled([allExtensions(), allDepartments()]);
-		extensions = x.status === 'fulfilled' ? x.value : [];
-		departments = d.status === 'fulfilled' ? d.value : [];
+		departments = await allDepartments().catch(() => []);
 	}
 
 	const typed = searchWord(
@@ -325,7 +321,7 @@
 	</div>
 
 	{#if adding}
-		<SharedBoxSheet {extensions} {departments} onclose={() => (adding = false)} onsaved={() => void load()} />
+		<SharedBoxSheet {departments} onclose={() => (adding = false)} onsaved={() => void load()} />
 	{/if}
 	{#if tab === 'boxes'}<StepUpHost />{/if}
 {/if}

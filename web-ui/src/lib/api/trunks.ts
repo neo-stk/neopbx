@@ -482,23 +482,26 @@ export type DestinationOption = v.InferOutput<typeof DestinationOption>;
 export const DestinationOptionPage = pageOf(DestinationOption);
 
 export interface DestinationQuery {
-	kind?: string;
+	kind?: string | readonly string[];
 	q?: string;
 	department_id?: string;
 	/** Only what a record of this department may use: with several companies its own */
 	for_department?: string;
-	/** One destination, as kind:id */
-	ref?: string;
+	/** Single destinations, each as kind:id */
+	ref?: string | readonly string[];
 	limit?: number;
 }
 
-/** One page of the destinations that fit the query, for a list that loads on */
-export function destinationPage(
+/** Where a picker reads its destinations, a page at a time */
+export type DestinationSource = (
 	query: DestinationQuery & { limit: number; offset: number },
 	signal?: AbortSignal
-): Promise<v.InferOutput<typeof DestinationOptionPage>> {
+) => Promise<v.InferOutput<typeof DestinationOptionPage>>;
+
+/** One page of the destinations that fit the query, for a list that loads on */
+export const destinationPage: DestinationSource = (query, signal) => {
 	return api(wrapped(DestinationOptionPage), '/api/destinations', { query: { ...query }, signal });
-}
+};
 
 /** Every destination that fits the query, or one page when the query sets a limit */
 export async function listDestinations(

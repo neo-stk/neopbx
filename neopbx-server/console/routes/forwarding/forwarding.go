@@ -576,9 +576,14 @@ var targetViews = []string{"number.view", "route.view", "trunk.view", "extension
 // IVR menus, fax boxes and the rest of the number space, as
 // GET /api/destinations lists them. A person sees those of the departments
 // their directory shows and their permissions reach, in multi-company mode
-// of the extension's company only.
+// of the extension's company only. Whoever only reads the rules gets the
+// names of the places they send calls to, asked for with ref.
 func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
-	x, ok := h.extension(w, r, writeRules)
+	need := writeRules
+	if r.URL.Query().Has("ref") {
+		need = readForwarding
+	}
+	x, ok := h.extension(w, r, need)
 	if !ok {
 		return
 	}
@@ -591,13 +596,61 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory", err)
 		return
 	}
-	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope,
-		calling.DestinationQuery{Kind: r.URL.Query().Get("kind"), Search: r.URL.Query().Get("q")}, limit, offset)
+	f, ok := routeutil.DestinationQuery(w, r)
+	if !ok {
+		return
+	}
+	if need == readForwarding && !changesRules(r, x) {
+		if f.Refs, err = h.namedInRules(r.Context(), x, f.Refs); err != nil {
+			routeutil.Internal(w, r, "rules", err)
+			return
+		}
+	}
+	boxes, err := boxesOffered(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "mailboxes", err)
+		return
+	}
+	f.Also = []calling.Reach{boxes}
+	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope, f, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list", err)
 		return
 	}
 	kit.OK(w, r, kit.Page[calling.DestinationOption]{Items: items, Total: total, Limit: limit, Offset: offset})
+}
+
+// changesRules says whether the request may change the rules of extension x: its
+// own, or by permission in its department.
+func changesRules(r *http.Request, x calling.Extension) bool {
+	g := authn.Grants(r)
+	if p := authn.From(r); p != nil && g.ActsForSelf() && x.AccountID != nil && *x.AccountID == p.Account.ID {
+		return true
+	}
+	return g.HasIn("forwarding.edit", x.DepartmentID) || g.HasIn("extension.edit", x.DepartmentID)
+}
+
+// namedInRules keeps the references the rules and exceptions of extension x name.
+func (h *handlers) namedInRules(ctx context.Context, x calling.Extension, refs []calling.Destination) ([]calling.Destination, error) {
+	f, err := forwarding.GetForwarding(ctx, h.d.Store, x.ID)
+	if err != nil {
+		return nil, err
+	}
+	named := Targets(f.Profiles)
+	exceptions, err := forwarding.ListExceptions(ctx, h.d.Store, x.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range exceptions {
+		named = append(named, e.Destination)
+	}
+	out := []calling.Destination{}
+	for _, ref := range refs {
+		if slices.Contains(named, forwarding.Target{Kind: ref.Kind, ID: ref.ID}) {
+			out = append(out, ref)
+		}
+	}
+	return out, nil
 }
 
 // targetScope is the departments whose places listTargets offers for the
@@ -627,9 +680,7 @@ func targetScope(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extens
 
 // CheckPlaces refuses a rule of extension x that newly sends calls to a
 // place, a person or a mailbox listTargets does not offer the account, such
-// as a queue or a colleague of a department it does not see. Its own
-// extension and the mailboxes it reads (boxesSeen) are offered in
-// lists of their own. Targets the rules had stay: whoever saves the form
+// as a queue or a colleague of a department it does not see. Targets the rules had stay: whoever saves the form
 // need not see all of them.
 func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension, had, want []forwarding.Target) error {
 	var refs []calling.Destination
@@ -677,17 +728,37 @@ func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extens
 	return boxesSeen(r, q, boxes)
 }
 
+// boxesOffered are the mailboxes boxesSeen accepts, for listTargets.
+func boxesOffered(r *http.Request, q store.Querier) (calling.Reach, error) {
+	scope, account := boxReach(r)
+	out := calling.Reach{Kind: voicemail.KindVoicemail, Scope: scope}
+	if account == 0 {
+		return out, nil
+	}
+	own, _, err := voicemail.ListBoxes(r.Context(), q, access.Scope{All: true}, voicemail.BoxFilter{AccountID: account}, 500, 0)
+	for _, b := range own {
+		out.IDs = append(out.IDs, b.ID)
+	}
+	return out, err
+}
+
+// boxReach is the departments whose mailboxes the account reads, and the account
+// whose own and shared ones it reads too, 0 when it does not act for itself.
+func boxReach(r *http.Request) (access.Scope, int64) {
+	g := authn.Grants(r)
+	view, edit := g.Scope("voicemail.view"), g.Scope("voicemail.edit")
+	scope := access.Scope{All: view.All || edit.All, IDs: append(slices.Clone(view.IDs), edit.IDs...)}
+	if p := authn.From(r); p != nil && g.ActsForSelf() {
+		return scope, p.Account.ID
+	}
+	return scope, 0
+}
+
 // boxesSeen refuses mailboxes the account does not read: those of the
 // departments voicemail.view and voicemail.edit reach, its own and the
 // shared ones it is a member of.
 func boxesSeen(r *http.Request, q store.Querier, boxes []int64) error {
-	g := authn.Grants(r)
-	view, edit := g.Scope("voicemail.view"), g.Scope("voicemail.edit")
-	scope := access.Scope{All: view.All || edit.All, IDs: append(slices.Clone(view.IDs), edit.IDs...)}
-	var account int64
-	if p := authn.From(r); p != nil && g.ActsForSelf() {
-		account = p.Account.ID
-	}
+	scope, account := boxReach(r)
 	for _, id := range boxes {
 		seen, err := voicemail.SeesBox(r.Context(), q, scope, account, id)
 		if err != nil {

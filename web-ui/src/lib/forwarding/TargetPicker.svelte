@@ -7,35 +7,22 @@
   own box.
 -->
 <script lang="ts">
+	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { KIND_KEY } from '#lib/callrules/callrules.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import type { DestinationSource } from '#lib/api/trunks.ts';
 	import { PLACE_KINDS, TARGET_KEY, TARGET_KINDS, type TargetForm } from './forwarding.ts';
-
-	export interface ExtensionChoice {
-		id: string;
-		number: string;
-		name: string;
-	}
-
-	/** A voicemail box a rule may send calls to */
-	export interface BoxChoice {
-		id: string;
-		number: string;
-		name: string;
-	}
 
 	interface Props {
 		/** What the picker is for, such as "No answer, callers from outside" */
 		label: string;
 		value: TargetForm;
-		extensions: readonly ExtensionChoice[];
-		/** The mailboxes the account may name; a box the list lacks stays selectable as it is */
-		boxes?: readonly BoxChoice[];
-		/** The queues, ring groups, menus and other places the account may name; a kind without any is left out */
-		places?: readonly DestinationOption[];
+		/** Where the people, mailboxes and other places come from (forwardTargets); every destination without it */
+		source?: DestinationSource | undefined;
+		/** The kinds of places there are any of (placeKinds); the others are left out */
+		places?: readonly string[];
 		/** The extension being edited: it is no target of its own rules */
 		selfId: string;
 		/** Offer "nowhere" and "busy" (status rules); exceptions always send the call somewhere */
@@ -49,8 +36,7 @@
 	let {
 		label,
 		value = $bindable(),
-		extensions,
-		boxes = [],
+		source,
 		places = [],
 		selfId,
 		ruleKinds = true,
@@ -63,7 +49,7 @@
 		TARGET_KINDS.filter(
 			(k) =>
 				(ruleKinds || (k !== '' && k !== 'busy')) &&
-				(!PLACE_KINDS.includes(k) || k === value.kind || places.some((p) => p.kind === k))
+				(!PLACE_KINDS.includes(k) || k === value.kind || places.includes(k))
 		)
 	);
 	const kindOptions = $derived([
@@ -73,42 +59,41 @@
 			? []
 			: [{ value: value.kind, label: t(KIND_KEY[value.kind] ?? 'ivr.target_unknown') }])
 	]);
-	const placeOptions = $derived([
-		{ value: '', label: t('callrules.dest_pick') },
-		...places
-			.filter((p) => p.kind === value.kind)
-			.map((p) => ({
-				value: p.id,
-				label: p.number ? t('forwarding.extension_option', { number: p.number, name: p.name }) : p.name
-			})),
-		...(value.place && !places.some((p) => p.kind === value.kind && p.id === value.place)
-			? [{ value: value.place, label: t('ivr.target_unknown') }]
-			: [])
-	]);
 	/** A new kind starts without the place of the one before */
 	function setKind(kind: string) {
 		value.kind = kind;
 		value.place = '';
 	}
-	const extensionOptions = $derived([
-		{ value: '', label: t('forwarding.choose_extension') },
-		...extensions
-			.filter((x) => x.id !== selfId)
-			.map((x) => ({
-				value: x.id,
-				label: t('forwarding.extension_option', { number: x.number, name: x.name })
-			}))
-	]);
-	const boxOptions = $derived([
-		{ value: '', label: t('forwarding.choose_box') },
-		...boxes.map((b) => ({
-			value: b.id,
-			label: t('forwarding.extension_option', { number: b.number, name: b.name })
-		})),
-		...(value.box && !boxes.some((b) => b.id === value.box)
-			? [{ value: value.box, label: t('forwarding.box_unknown') }]
-			: [])
-	]);
+	/** Which value of the form holds the id of a kind, and the words of its field; null for a kind without one */
+	const place = $derived.by(() => {
+		if (value.kind === 'extension')
+			return {
+				id: value.extension,
+				label: 'forwarding.target_extension_label',
+				pick: 'forwarding.choose_extension',
+				unseen: undefined
+			};
+		if (value.kind === 'voicemail' && !keep)
+			return {
+				id: value.box ?? '',
+				label: 'forwarding.target_box_label',
+				pick: 'forwarding.choose_box',
+				unseen: 'forwarding.box_unknown'
+			};
+		if (PLACE_KINDS.includes(value.kind))
+			return {
+				id: value.place ?? '',
+				label: 'forwarding.target_place_label',
+				pick: 'callrules.dest_pick',
+				unseen: 'ivr.target_unknown'
+			};
+		return null;
+	});
+	function setPlace(id: string) {
+		if (value.kind === 'extension') value.extension = id;
+		else if (value.kind === 'voicemail') value.box = id;
+		else value.place = id;
+	}
 	const uid = $props.id();
 </script>
 
@@ -121,30 +106,22 @@
 			options={kindOptions}
 			bind:value={() => value.kind, setKind}
 		/>
-		{#if value.kind === 'extension'}
-			<Select
-				class="target-extension"
-				aria-label={t('forwarding.target_extension_label', { what: label })}
-				options={extensionOptions}
-				invalid={!!error}
-				bind:value={value.extension}
-			/>
-		{:else if value.kind === 'voicemail' && !keep}
-			<Select
-				class="target-box"
-				aria-label={t('forwarding.target_box_label', { what: label })}
-				options={boxOptions}
-				invalid={!!error}
-				bind:value={() => value.box ?? '', (v) => (value.box = v)}
-			/>
-		{:else if PLACE_KINDS.includes(value.kind)}
-			<Select
-				class="target-place"
-				aria-label={t('forwarding.target_place_label', { what: label })}
-				options={placeOptions}
-				invalid={!!error}
-				bind:value={() => value.place ?? '', (v) => (value.place = v)}
-			/>
+		{#if place}
+			{#key value.kind}
+				<DestinationPicker
+					class="target-place"
+					aria-label={t(place.label, { what: label })}
+					kinds={[value.kind]}
+					{...source && { source }}
+					placeholder={t(place.pick)}
+					{...place.unseen && { unseen: t(place.unseen) }}
+					skip={(o) => o.kind === 'extension' && o.id === selfId}
+					invalid={!!error}
+					bind:value={
+						() => (place.id ? { kind: value.kind, id: place.id } : null), (d) => setPlace(d?.id ?? '')
+					}
+				/>
+			{/key}
 		{:else if value.kind === 'external_number'}
 			<Input
 				class="target-number"
@@ -181,8 +158,6 @@
 	.target-controls :global(.target-kind) {
 		flex: 0 1 14rem;
 	}
-	.target-controls :global(.target-extension),
-	.target-controls :global(.target-box),
 	.target-controls :global(.target-place),
 	.target-controls :global(.target-number) {
 		flex: 1 1 12rem;

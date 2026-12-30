@@ -4,6 +4,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { dialog } from '../people/actions.ts';
+import { pickFrom } from '../combobox.ts';
 
 /** The sheet with this title */
 export const sheet = (page: Page, title: string | RegExp) => dialog(page, title);
@@ -24,7 +25,7 @@ export const memberEditor = (scope: Locator, cls: string) => scope.locator(`.mem
 
 /** Adds an extension to a member list through its picker */
 export async function addMember(editor: Locator, picker: string, extension: string): Promise<void> {
-	await editor.getByRole('combobox', { name: picker }).selectOption({ label: extension });
+	await pickFrom(editor.getByRole('combobox', { name: picker }), extension);
 	await editor.getByRole('button', { name: 'Add', exact: true }).click();
 }
 
@@ -60,7 +61,7 @@ export async function dragMember(
 /** Chooses where unanswered calls go */
 export async function noAnswerTo(scope: Locator, kind: string, target: string): Promise<void> {
 	await scope.getByRole('combobox', { name: 'When nobody answers' }).selectOption({ label: kind });
-	await scope.getByRole('combobox', { name: kind, exact: true }).selectOption({ label: target });
+	await pickFrom(scope.getByRole('combobox', { name: kind, exact: true }), target);
 }
 
 export async function expectToast(page: Page, text: string | RegExp): Promise<void> {

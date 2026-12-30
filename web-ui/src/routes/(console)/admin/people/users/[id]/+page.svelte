@@ -38,14 +38,7 @@
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { deleteExtension, getExtension, updateExtension, type Extension } from '#lib/api/extensions.ts';
 	import { allDIDs, type DID } from '#lib/api/trunks.ts';
-	import {
-		getForwarding,
-		listForwardTargets,
-		listStatuses,
-		updateForwarding,
-		type Forwarding
-	} from '#lib/api/forwarding.ts';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import { getForwarding, updateForwarding, type Forwarding } from '#lib/api/forwarding.ts';
 	import { getPerson, type Engine, type Person, type PersonDetail } from '#lib/api/people.ts';
 	import {
 		createPasswordLink,
@@ -59,14 +52,14 @@
 		updateUser,
 		type PasswordLink
 	} from '#lib/api/users.ts';
-	import { getBox, listBoxes, updateBox, type Box } from '#lib/api/voicemail.ts';
+	import { getBox, updateBox, type Box } from '#lib/api/voicemail.ts';
 	import { removePersonFax, setPersonFax, type DIDFax, type PersonFax } from '#lib/api/fax.ts';
-	import { allItems } from '#lib/api/pages.ts';
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
 	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
 	import { directNumbers, personTakesFaxes } from '#lib/fax/listen.ts';
 	import { profileForm, profileOf, firstIncomplete, type ProfileForm } from '#lib/forwarding/forwarding.ts';
-	import TargetPicker, { type BoxChoice, type ExtensionChoice } from '#lib/forwarding/TargetPicker.svelte';
+	import { placeKinds, ruleTargets } from '#lib/forwarding/targets.ts';
+	import TargetPicker from '#lib/forwarding/TargetPicker.svelte';
 	import { formatWords, timeZones } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -314,8 +307,6 @@
 			? { box_id: r.box_id, box_name: r.box_name }
 			: null;
 	}
-	let extensions = $state.raw<ExtensionChoice[]>([]);
-	let boxes = $state.raw<BoxChoice[]>([]);
 	$effect(() => {
 		if (!allowed) return;
 		const ctrl = new AbortController();
@@ -326,16 +317,6 @@
 					() => (departments = [])
 				);
 			void loadDIDs(ctrl.signal);
-			// The targets a rule may name, as the status page offers them
-			allItems((limit, offset) => listStatuses({ limit, offset })).then(
-				(list) => (extensions = list.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
-				() => (extensions = [])
-			);
-			if (can('voicemail.view'))
-				allItems((limit, offset) => listBoxes({ limit, offset })).then(
-					(list) => (boxes = list.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
-					() => (boxes = [])
-				);
 		});
 		return () => ctrl.abort();
 	});
@@ -354,14 +335,15 @@
 	const canEditForwarding = $derived(
 		may.edit_forwarding && (self || canWrite('forwarding.edit') || canWrite('extension.edit'))
 	);
-	// The queues, ring groups, menus and other places a rule may name
-	let places = $state.raw<DestinationOption[]>([]);
+	// The kinds of places a rule may name
+	let places = $state.raw<string[]>([]);
 	const targetsOf = $derived(canEditForwarding ? (person?.extension?.id ?? '') : '');
+	const source = $derived(ruleTargets(targetsOf));
 	$effect(() => {
 		const id = targetsOf;
 		if (!id) return;
 		const ctrl = new AbortController();
-		listForwardTargets(id, ctrl.signal).then(
+		placeKinds(source, ctrl.signal).then(
 			(list) => (places = list),
 			() => {}
 		);
@@ -1191,8 +1173,7 @@
 									<TargetPicker
 										label={values.profile.same[c] ? t(key) : t('people.inside_callers', { what: t(key) })}
 										bind:value={values.profile.rules[c].internal}
-										{extensions}
-										{boxes}
+										{source}
 										{places}
 										selfId={p.extension?.id ?? ''}
 										class="picker no-legend"
@@ -1207,8 +1188,7 @@
 									<TargetPicker
 										label={t('people.outside_callers', { what: t(key) })}
 										bind:value={values.profile.rules[c].external}
-										{extensions}
-										{boxes}
+										{source}
 										{places}
 										selfId={p.extension?.id ?? ''}
 										class="picker no-legend"

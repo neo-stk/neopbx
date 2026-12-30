@@ -172,14 +172,12 @@
 				value={isMenu && field.name === 'prompts' ? greetingOf(node) : node.config[field.name]}
 				variables={variablesFor(field.name)}
 				providers={d.catalogue?.providers ?? []}
-				extensions={d.extensions}
 				schedules={d.scheduleOptions}
 				findings={problems}
 				departmentId={d.flow?.department_id ?? ''}
 				promptOptions={d.promptOptions}
 				recordings={messageVariables(d.doc)}
 				builtins={(d.catalogue?.builtins ?? []).map((b) => b.name)}
-				queues={d.queues}
 				discordChannels={d.discordChannels}
 				flows={d.flows}
 				disabled={locked(field.name)}

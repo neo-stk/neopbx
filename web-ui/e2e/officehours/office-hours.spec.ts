@@ -12,6 +12,7 @@
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import { UI } from '../roles.ts';
+import { pickFrom } from '../combobox.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -200,7 +201,7 @@ test.describe('Office hours as the owner', () => {
 		await d
 			.getByRole('combobox', { name: 'Number or inbound rule' })
 			.selectOption({ label: 'Number +49 30 23125 004, Line of 301' });
-		await d.getByRole('combobox', { name: 'While closed' }).selectOption({ label: 'Menu 802, After hours' });
+		await pickFrom(d.getByRole('combobox', { name: 'While closed' }), 'Menu 802, After hours');
 		const sent = nextRequest(page, 'PATCH', /^\/api\/dids\/\d+$/);
 		await d.getByRole('button', { name: 'Save' }).click();
 		expect(bodyOf(await sent)).toMatchObject({

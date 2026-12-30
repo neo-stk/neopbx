@@ -3,11 +3,12 @@
  * English strings: the week grid, the state of office hours and the
  * destination picker.
  */
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { ScheduleRange } from '../../../src/lib/api/schedules.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { offered, place, serveDestinations } from '../destination-list.ts';
 import DestinationPicker from '../../../src/lib/ivr/DestinationPicker.svelte';
 import HoursStatus from '../../../src/lib/officehours/HoursStatus.svelte';
 import WeekEditor from '../../../src/lib/officehours/WeekEditor.svelte';
@@ -117,25 +118,20 @@ describe('HoursStatus', () => {
 });
 
 describe('DestinationPicker', () => {
-	const targets = [
-		{ value: 'extension:5', kind: 'extension', number: '202', name: 'Reception' },
-		{ value: 'ivr_menu:2', kind: 'ivr_menu', number: '801', name: 'Support menu' }
-	];
-
-	test('names extensions and menus by number, and keeps a destination it does not know', () => {
-		render(DestinationPicker, {
-			props: { value: 'queue:9', targets, none: 'Nobody', 'aria-label': 'Goes to' }
-		});
-		const select = screen.getByLabelText('Goes to') as HTMLSelectElement;
-		const options = within(select)
-			.getAllByRole('option')
-			.map((o) => o.textContent);
-		expect(options).toEqual([
-			'Nobody',
-			'Extension 202, Reception',
-			'Menu 801, Support menu',
-			'A destination you cannot see'
+	test('names extensions and menus by number, and keeps a destination it does not know', async () => {
+		serveDestinations([
+			place('extension', '5', '202', 'Reception'),
+			place('ivr_menu', '2', '801', 'Support menu'),
+			place('ivr_menu', '3', '802', 'This menu'),
+			place('queue', '4', '803', 'A kind menus do not offer')
 		]);
-		expect(select.value).toBe('queue:9');
+		const props = $state({ value: 'queue:9', none: 'Nobody', self: 'ivr_menu:3', 'aria-label': 'Goes to' });
+		render(DestinationPicker, { props });
+		const field = screen.getByLabelText('Goes to');
+		await vi.waitFor(() => expect(field).toHaveValue('A destination you cannot see'));
+		expect(await offered(field)).toEqual(['Nobody', 'Extension 202, Reception', 'Menu 801, Support menu']);
+		expect(props.value).toBe('queue:9');
+		await fireEvent.click(screen.getByRole('option', { name: 'Menu 801, Support menu' }));
+		expect(props.value).toBe('ivr_menu:2');
 	});
 });
