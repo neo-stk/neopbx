@@ -43,7 +43,7 @@ RecentCallItem _recent(String id, String name, String number, {bool anonymous = 
 class _Tray implements SystemTray {
   _Tray({this.there = true});
 
-  final bool there;
+  bool there;
   final sets = <({TrayIconImage icon, String tooltip, List<TrayItem> menu})>[];
   final _clicks = StreamController<String>.broadcast();
 
@@ -455,8 +455,12 @@ void main() {
     }
 
     /// On Linux, and back before the test framework checks its variables.
-    Future<void> onLinux(WidgetTester tester, Future<void> Function() body) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    Future<void> onLinux(
+      WidgetTester tester,
+      Future<void> Function() body, {
+      TargetPlatform system = TargetPlatform.linux,
+    }) async {
+      debugDefaultTargetPlatformOverride = system;
       try {
         await tester.runAsync(body);
       } finally {
@@ -486,6 +490,20 @@ void main() {
         });
       });
     }
+
+    testWidgets('an icon Windows refused is tried again, and the start at sign-in then goes to the tray', (
+      tester,
+    ) async {
+      await onLinux(tester, system: TargetPlatform.windows, () async {
+        container = start(there: false, hidden: true);
+        await _until(() => tray.sets.isNotEmpty, 'the first try');
+        expect(window.events, isEmpty);
+        tray.there = true;
+        await _until(() => window.events.isNotEmpty, 'the hidden window');
+        expect(window.closeToTray, isTrue);
+        expect(window.events, ['hide']);
+      });
+    });
 
     testWidgets('with a tray: closing hides, a start at sign-in goes to the tray, the menu acts', (tester) async {
       await onLinux(tester, () async {
