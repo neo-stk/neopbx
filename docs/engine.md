@@ -615,8 +615,12 @@ follows the timetable it would have without the short round (`wholeRounds`), so 
 No hop that says nothing is given up while the call goes on: it rests (`OutboundDial.resting`). While a line rings as the
 last one, the resting hops are checked every 10 seconds (`checkResting`), and so are the silent ones the call left. One
 whose provider answers has its turn after the ringing line's ring time. In the end each is dialled once by its address
-(`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends. A line that
-still rings as its ring time ends the call rings on for that check (`endRing`).
+(`Trunk.Address`), which Asterisk does not refuse, for 8 seconds, and checked a last time before the call ends. The very last
+of these dials stays for as long as Asterisk repeats the call, 32 seconds, when nothing came back (`waitLong`): a slow provider
+may answer yet. When that line had a whole ring time before and another one never did, as when Asterisk refused it each time,
+the other one is dialled once more and has the long time (`lastAgain`). The resting hops are checked every 5 seconds meanwhile.
+One that is back is dialled at once as long as the last line has said nothing, and that one has its try again when it does not
+take the call. A line that still rings as its ring time ends the call rings on for that check (`endRing`).
 
 A line whose dial Asterisk did not answer counts as one that is still to try (`unanswered`, #3465). So the last line of the route
 is left after those few seconds too when it says nothing, and the unanswered one is dialled again before the silent ones have
@@ -648,8 +652,9 @@ While the call waits with no line ringing (`waitsForRoute`), the resting hops ar
 the route take when every hop is left each time (`mostTime`): each round is one hop shorter, the last hop rings for the
 outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 14 ring times at most, seven
 minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
-is checked. The line that rings keeps its ring time, each hop that said nothing has its one try by address, for a ring
-time, and the caller hears the announcement. The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
+is checked. The line that rings keeps its ring time, each hop that said nothing has its one try by address, the last one for
+up to 32 seconds, and after a last check the caller hears the announcement. With two lines that is after about nine minutes
+at the latest, with the turn of a line whose provider answered that check. The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
 since the next server may have another clock) and which hops had their try by address (`Addressed`). The server saves it
 every 10 seconds while it dials. So a call goes on with its time over a restart, however often the server restarts, and
 gets a line for one ring time at least from each server. When the last line rang for the outbound ring time and nobody answered,
