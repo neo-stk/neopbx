@@ -5,6 +5,7 @@
  * state the page draws.
  */
 
+import type { File } from '#lib/api/meetings.ts';
 import type { MediaPrefs } from './media.ts';
 import type { Reading } from './stats.ts';
 
@@ -120,10 +121,17 @@ export function tileOrder(
 
 /** What a server update in the room asks the page to read again */
 export interface Update {
-	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording' | 'ask_camera';
+	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording' | 'ask_camera' | 'questions' | 'polls';
 	/** Who asks, for ask_camera */
 	name?: string;
-	message?: { id: string; participant_id: string | null; name: string; body: string; created_at: string };
+	message?: {
+		id: string;
+		participant_id: string | null;
+		name: string;
+		body: string;
+		file: File | null;
+		created_at: string;
+	};
 }
 
 export function readUpdate(payload: Uint8Array): Update | null {

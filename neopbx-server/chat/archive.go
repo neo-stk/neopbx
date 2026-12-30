@@ -861,14 +861,17 @@ func (s *Service) ArchiveWaitsFrom(ctx context.Context) (time.Time, bool, error)
 // the archive off releases them.
 func (s *Service) RetentionRule() housekeeping.Rule {
 	return housekeeping.Rule{Name: "chat messages", Table: "chat_messages", Column: "created_at",
-		Keep: func(ctx context.Context) time.Duration {
-			st, err := ReadSettings(ctx, s.o.DB)
-			if err != nil || st.RetentionDays <= 0 {
-				return 0
-			}
-			return time.Duration(st.RetentionDays) * 24 * time.Hour
-		},
-		Unless: s.retentionWaits}
+		Keep: s.Keeps, Unless: s.retentionWaits}
+}
+
+// Keeps is how long the chat keeps messages, 0 for ever. What is written in
+// meetings goes by it too.
+func (s *Service) Keeps(ctx context.Context) time.Duration {
+	st, err := ReadSettings(ctx, s.o.DB)
+	if err != nil || st.RetentionDays <= 0 {
+		return 0
+	}
+	return time.Duration(st.RetentionDays) * 24 * time.Hour
 }
 
 // retentionWaits is the condition on chat_messages of the messages that

@@ -447,7 +447,7 @@ A new conversation with a person outside and each message from one are also the 
 
 | Key | Default | What it does |
 |---|---|---|
-| `chat.retention_days` | 0 | delete messages (and their files) older than this; 0 keeps them. While the archive is on, not before it wrote them (Archive, below) |
+| `chat.retention_days` | 0 | delete messages (and their files) older than this; 0 keeps them. What was written in a meeting goes by it too, counted from the meeting's end. While the archive is on, not before it wrote them (Archive, below) |
 | `chat.close_after_days` | 0 | close external conversations without a message for this long |
 | `chat.edit_minutes` | 60 | how long authors may change a message |
 | `chat.max_file_bytes` | 26214400 | the largest file |

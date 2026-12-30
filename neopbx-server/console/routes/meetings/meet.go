@@ -55,6 +55,7 @@ func (h *handlers) meetInfo(w http.ResponseWriter, r *http.Request) {
 type joinInput struct {
 	Name     string `json:"name"`
 	Passcode string `json:"passcode"`
+	GuestKey string `json:"guest_key"`
 }
 
 // Connection is what the meeting page connects to the SFU with.
@@ -85,7 +86,7 @@ func (h *handlers) meetJoin(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	req := meetings.JoinRequest{Name: in.Name, Passcode: in.Passcode, IP: kit.ClientIP(r)}
+	req := meetings.JoinRequest{Name: in.Name, Passcode: in.Passcode, GuestKey: in.GuestKey, IP: kit.ClientIP(r)}
 	if p := authn.From(r); p != nil && p.Impersonator == nil && p.Grants.ActsForSelf() {
 		req.AccountID, req.Grants = p.Account.ID, authn.Grants(r)
 	}
@@ -236,27 +237,10 @@ func (h *handlers) meetParticipants(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", meetings.ErrNotAdmitted)
 		return
 	}
-	list, err := meetings.Participants(r.Context(), h.d.Store, m)
+	list, err := h.svc.ParticipantsFor(r.Context(), m, p)
 	if err != nil {
 		fail(w, r, "list participants", err)
 		return
-	}
-	h.svc.MarkUnheard(list)
-	if !p.Organises() {
-		// Everybody sees who is in the meeting; only organisers see the
-		// lobby and who left.
-		in := list[:0]
-		for _, q := range list {
-			if q.State == meetings.StateAdmitted {
-				in = append(in, q)
-			}
-		}
-		list = in
-	}
-	for _, q := range list {
-		if !p.Organises() {
-			q.PhoneNumber = ""
-		}
 	}
 	kit.OK(w, r, kit.Page[*meetings.Participant]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
 }
@@ -337,7 +321,7 @@ func (h *handlers) meetMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		after = n
 	}
-	list, err := h.svc.Chat().List(r.Context(), m, after, 200)
+	list, err := h.svc.Chat().List(r.Context(), m, p, after, 200)
 	if err != nil {
 		fail(w, r, "list messages", err)
 		return

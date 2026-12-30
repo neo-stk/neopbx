@@ -30,15 +30,16 @@
 		return session.attach(peer.identity, source, video);
 	});
 
+	const name = $derived(session.nameOf(peer));
 	const initials = $derived(
-		peer.name
+		name
 			.split(/\s+/)
 			.filter(Boolean)
 			.slice(0, 2)
 			.map((w) => w[0]?.toUpperCase() ?? '')
 			.join('')
 	);
-	const label = $derived(peer.local ? t('meet.you', { name: peer.name }) : peer.name);
+	const label = $derived(peer.local ? t('meet.you', { name }) : name);
 	// A participant with an account shows their picture to a viewer who is signed in (#1102):
 	// guests have no session to load pictures with
 	const pictureId = $derived(pictureAccountOf(session.me, session.roster, peer.participantId));

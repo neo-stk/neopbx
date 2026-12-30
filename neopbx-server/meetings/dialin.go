@@ -457,6 +457,15 @@ func (a *dialInApp) recorded(c *engine.Call) {
 	})
 }
 
+// party is how the room names a caller: by their number, or where names are
+// hidden by their place, with their id to tell two apart.
+func (p *Participant) party() asterisk.Party {
+	if p.place != "" {
+		return asterisk.Party{Name: p.place, Number: p.ID}
+	}
+	return asterisk.Party{Name: p.Name, Number: p.PhoneNumber}
+}
+
 // bridge dials the room through LiveKit SIP and connects the caller to it.
 func (a *dialInApp) bridge(c *engine.Call) {
 	a.step = stepInRoom
@@ -466,7 +475,7 @@ func (a *dialInApp) bridge(c *engine.Call) {
 	}
 	c.SetValue(valueRoom, room)
 	vars := map[string]string{"PJSIP_HEADER(add," + SIPHeaderParticipant + ")": a.part.ID}
-	leg, err := c.DialEndpoint(a.d.Endpoint(a.room), "meeting", asterisk.Party{Name: a.part.Name, Number: a.part.PhoneNumber}, 30*time.Second, vars)
+	leg, err := c.DialEndpoint(a.d.Endpoint(a.room), "meeting", a.part.party(), 30*time.Second, vars)
 	if err != nil {
 		a.left(c)
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
@@ -599,6 +608,11 @@ func (s *Service) JoinByPhone(ctx context.Context, m *Meeting, caller string) (*
 	}
 	if p.State == StateWaiting {
 		s.lobbyChanged(ctx, m, true)
+	}
+	if m.HideNames && !p.Organises() {
+		if p.place, err = placeOf(ctx, s.db, m, p.id); err != nil {
+			return nil, "", err
+		}
 	}
 	return p, RoomName(m.id, m.session), nil
 }
@@ -942,6 +956,11 @@ func (s *Service) joinAccount(ctx context.Context, m *Meeting, join PhoneJoin, n
 		s.lobbyChanged(ctx, m, true)
 	} else {
 		s.notify(ctx, m, Update{Kind: UpdateParticipants})
+	}
+	if m.HideNames && !p.Organises() {
+		if p.place, err = placeOf(ctx, s.db, m, p.id); err != nil {
+			return nil, "", err
+		}
 	}
 	return p, RoomName(m.id, m.session), nil
 }

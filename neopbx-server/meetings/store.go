@@ -39,6 +39,7 @@ type Input struct {
 	Locked           *bool           `json:"locked"`
 	WaitForOrganiser *bool           `json:"wait_for_organiser"`
 	AllowGuests      *bool           `json:"allow_guests"`
+	HideNames        *bool           `json:"hide_names"`
 	Rights           *Rights         `json:"rights"`
 	StartsAt         *httpx.Time     `json:"starts_at"`
 	EndsAt           *httpx.Time     `json:"ends_at"`
@@ -90,6 +91,7 @@ func (in Input) apply(m *Meeting, creating bool) error {
 	setBool(&m.Locked, in.Locked)
 	setBool(&m.WaitForOrganiser, in.WaitForOrganiser)
 	setBool(&m.AllowGuests, in.AllowGuests)
+	setBool(&m.HideNames, in.HideNames)
 	if in.Rights != nil {
 		m.Rights = *in.Rights
 	}
@@ -239,7 +241,7 @@ func idPtr(v sql.NullInt64) *string {
 }
 
 const meetingColumns = `m.id, m.department_id, m.organiser_id, TRIM(COALESCE(a.first_name, '') || ' ' || COALESCE(a.last_name, '')), COALESCE(a.username, ''), m.kind, m.title,
-	m.description, m.link, m.number, m.passcode, m.profile, m.lobby, m.locked, m.wait_for_organiser, m.allow_guests,
+	m.description, m.link, m.number, m.passcode, m.profile, m.lobby, m.locked, m.wait_for_organiser, m.allow_guests, m.hide_names,
 	m.allow_audio, m.allow_video, m.allow_screen_share, m.allow_chat, m.starts_at, m.ends_at, m.time_zone, m.session,
 	m.live_since, m.ended_at, m.created_at, m.updated_at`
 
@@ -249,9 +251,9 @@ func scanMeeting(s interface{ Scan(...any) error }) (*Meeting, error) {
 	var m Meeting
 	var organiser sql.NullInt64
 	var display, username string
-	var lobby, locked, wait, guests, audio, video, screen, chat int64
+	var lobby, locked, wait, guests, hidden, audio, video, screen, chat int64
 	err := s.Scan(&m.id, &m.department, &organiser, &display, &username, &m.Kind, &m.Title, &m.Description, &m.Link,
-		&m.Number, &m.sealed, &m.Profile, &lobby, &locked, &wait, &guests, &audio, &video, &screen, &chat,
+		&m.Number, &m.sealed, &m.Profile, &lobby, &locked, &wait, &guests, &hidden, &audio, &video, &screen, &chat,
 		&m.StartsAt, &m.EndsAt, &m.TimeZone, &m.session, &m.LiveSince, &m.EndedAt, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -265,7 +267,7 @@ func scanMeeting(s interface{ Scan(...any) error }) (*Meeting, error) {
 		}
 		m.Organiser = &Person{ID: idText(organiser.Int64), Name: name}
 	}
-	m.Lobby, m.Locked, m.WaitForOrganiser, m.AllowGuests = lobby != 0, locked != 0, wait != 0, guests != 0
+	m.Lobby, m.Locked, m.WaitForOrganiser, m.AllowGuests, m.HideNames = lobby != 0, locked != 0, wait != 0, guests != 0, hidden != 0
 	m.Rights = Rights{Audio: audio != 0, Video: video != 0, ScreenShare: screen != 0, Chat: chat != 0}
 	m.HasPasscode = m.sealed != ""
 	m.Invitees = []Invitee{}
@@ -438,10 +440,10 @@ func insert(ctx context.Context, tx *store.Tx, m *Meeting, now time.Time) error 
 		}
 	}
 	id, err := tx.Insert(ctx, `INSERT INTO meetings (department_id, organiser_id, kind, title, description, link, number, passcode,
-		profile, lobby, locked, wait_for_organiser, allow_guests, allow_audio, allow_video, allow_screen_share, allow_chat,
-		starts_at, ends_at, time_zone, session, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+		profile, lobby, locked, wait_for_organiser, allow_guests, hide_names, allow_audio, allow_video, allow_screen_share, allow_chat,
+		starts_at, ends_at, time_zone, session, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
 		m.department, organiser, m.Kind, m.Title, m.Description, m.Link, m.Number, m.sealed, m.Profile, b2i(m.Lobby),
-		b2i(m.Locked), b2i(m.WaitForOrganiser), b2i(m.AllowGuests), b2i(m.Rights.Audio), b2i(m.Rights.Video),
+		b2i(m.Locked), b2i(m.WaitForOrganiser), b2i(m.AllowGuests), b2i(m.HideNames), b2i(m.Rights.Audio), b2i(m.Rights.Video),
 		b2i(m.Rights.ScreenShare), b2i(m.Rights.Chat), tv(m.StartsAt), tv(m.EndsAt), m.TimeZone, store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return fmt.Errorf("insert meeting: %w", err)
@@ -453,9 +455,9 @@ func insert(ctx context.Context, tx *store.Tx, m *Meeting, now time.Time) error 
 // update writes m's settings back.
 func update(ctx context.Context, tx *store.Tx, m *Meeting, now time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE meetings SET title = ?, description = ?, passcode = ?, profile = ?, lobby = ?, locked = ?,
-		wait_for_organiser = ?, allow_guests = ?, allow_audio = ?, allow_video = ?, allow_screen_share = ?, allow_chat = ?,
+		wait_for_organiser = ?, allow_guests = ?, hide_names = ?, allow_audio = ?, allow_video = ?, allow_screen_share = ?, allow_chat = ?,
 		starts_at = ?, ends_at = ?, time_zone = ?, department_id = ?, updated_at = ? WHERE id = ?`,
-		m.Title, m.Description, m.sealed, m.Profile, b2i(m.Lobby), b2i(m.Locked), b2i(m.WaitForOrganiser), b2i(m.AllowGuests),
+		m.Title, m.Description, m.sealed, m.Profile, b2i(m.Lobby), b2i(m.Locked), b2i(m.WaitForOrganiser), b2i(m.AllowGuests), b2i(m.HideNames),
 		b2i(m.Rights.Audio), b2i(m.Rights.Video), b2i(m.Rights.ScreenShare), b2i(m.Rights.Chat), tv(m.StartsAt), tv(m.EndsAt),
 		m.TimeZone, m.department, store.TimeValue(now), m.id)
 	if err != nil {
@@ -614,8 +616,8 @@ func insertParticipant(ctx context.Context, q store.Querier, m *Meeting, p *Part
 		p.AdmittedAt = p.CreatedAt
 	}
 	id, err := q.Insert(ctx, `INSERT INTO meeting_participants (meeting_id, session, account_id, name, role, state, via, phone_number, key_hash,
-		created_at, admitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.id, m.session, account, p.Name, p.Role, p.State, p.Via, p.PhoneNumber, keyHash, store.TimeValue(now), tv(p.AdmittedAt))
+		guest_key, created_at, admitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.id, m.session, account, p.Name, p.Role, p.State, p.Via, p.PhoneNumber, keyHash, guestHash(m, p.guestKey), store.TimeValue(now), tv(p.AdmittedAt))
 	if err != nil {
 		return fmt.Errorf("insert participant: %w", err)
 	}
@@ -688,6 +690,17 @@ func endSession(ctx context.Context, q store.Querier, m *Meeting, now time.Time)
 	if _, err := q.Exec(ctx, `UPDATE meeting_participants SET state = 'left' WHERE meeting_id = ? AND session = ? AND state = 'admitted'`, m.id, m.session); err != nil {
 		return fmt.Errorf("end participants: %w", err)
 	}
+	if _, err := q.Exec(ctx, `DELETE FROM meeting_files WHERE meeting_id = ? AND session = ?`, m.id, m.session); err != nil {
+		return fmt.Errorf("end files: %w", err)
+	}
+	if err := closePolls(ctx, q, `meeting_id = ? AND session = ?`, m.id, m.session); err != nil {
+		return err
+	}
+	for _, table := range talkTables {
+		if _, err := q.Exec(ctx, `UPDATE `+table+` SET ended_at = ? WHERE meeting_id = ? AND session = ?`, store.TimeValue(now), m.id, m.session); err != nil {
+			return fmt.Errorf("end %s: %w", table, err)
+		}
+	}
 	if _, err := q.Exec(ctx, `UPDATE meetings SET live_since = NULL, ended_at = ?, session = session + 1, locked = 0 WHERE id = ?`, store.TimeValue(now), m.id); err != nil {
 		return fmt.Errorf("end meeting: %w", err)
 	}
@@ -709,8 +722,9 @@ func insertMessage(ctx context.Context, q store.Querier, m *Meeting, p *Particip
 // Messages lists the chat of the current session after a message id,
 // oldest first.
 func Messages(ctx context.Context, q store.Querier, m *Meeting, after int64, limit int) ([]Message, error) {
-	rows, err := q.Query(ctx, `SELECT id, participant_id, name, body, created_at FROM meeting_messages WHERE meeting_id = ? AND session = ? AND id > ?
-		ORDER BY id LIMIT ?`, m.id, m.session, after, limit)
+	rows, err := q.Query(ctx, `SELECT x.id, x.participant_id, x.name, x.body, x.created_at, f.id, f.name, f.media_type, f.size_bytes
+		FROM meeting_messages x LEFT JOIN meeting_files f ON f.message_id = x.id WHERE x.meeting_id = ? AND x.session = ? AND x.id > ?
+		ORDER BY x.id LIMIT ?`, m.id, m.session, after, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
 	}
@@ -720,10 +734,15 @@ func Messages(ctx context.Context, q store.Querier, m *Meeting, after int64, lim
 		var msg Message
 		var id int64
 		var participant sql.NullInt64
-		if err := rows.Scan(&id, &participant, &msg.Name, &msg.Body, &msg.CreatedAt); err != nil {
+		var file, size sql.NullInt64
+		var fileName, mediaType sql.NullString
+		if err := rows.Scan(&id, &participant, &msg.Name, &msg.Body, &msg.CreatedAt, &file, &fileName, &mediaType, &size); err != nil {
 			return nil, fmt.Errorf("read message: %w", err)
 		}
 		msg.ID, msg.ParticipantID = idText(id), idPtr(participant)
+		if file.Valid {
+			msg.File = &File{ID: idText(file.Int64), Name: fileName.String, MediaType: mediaType.String, SizeBytes: size.Int64}
+		}
 		out = append(out, msg)
 	}
 	return out, rows.Err()

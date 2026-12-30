@@ -404,6 +404,45 @@ type fileOwner struct {
 	department int64
 }
 
+// CheckForeign checks a file somebody sends outside the chat, as in a
+// meeting, as one of a website visitor is checked: its kind, and with a scanner
+// for malware. It gives the name and the media type to keep it by.
+func (s *Service) CheckForeign(ctx context.Context, name string, data []byte) (keptName, mediaType string, err error) {
+	st, err := ReadSettings(ctx, s.o.DB)
+	if err != nil {
+		return "", "", err
+	}
+	name = cleanName(name)
+	if mediaType, err = VisitorFiles.TypeOf(name, data); err != nil {
+		return "", "", err
+	}
+	_, err = s.scan(ctx, st, auditlog.Actor{Via: auditlog.ViaSystem}, 0, name, data)
+	return name, mediaType, err
+}
+
+// scan checks a file for malware with the scanner the settings name: "clean",
+// or "skipped" without one.
+func (s *Service) scan(ctx context.Context, st Settings, act auditlog.Actor, department int64, name string, data []byte) (string, error) {
+	sc := s.scanner(st)
+	if sc == nil {
+		return "skipped", nil
+	}
+	infected, sig, err := sc.Scan(ctx, data)
+	if err != nil {
+		logging.Logf("chat", "ERROR: the malware check of an upload: %v", err)
+		s.CheckScannerSoon()
+		return "", ErrScanFailed
+	}
+	if infected {
+		_ = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+			return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.file_refused", TargetType: "chat_file",
+				DepartmentID: department, Details: map[string]any{"name": name, "signature": sig}})
+		})
+		return "", ErrFileInfected
+	}
+	return "clean", nil
+}
+
 // upload is Upload and UploadWeb: every upload passes the same checks,
 // for the file types the sender may send, and is kept the same way.
 func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwner, types FileTypes, name string, data []byte) (File, error) {
@@ -428,22 +467,9 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 	} else if !here {
 		return File{}, ErrFilesAway
 	}
-	scan := "skipped"
-	if sc := s.scanner(st); sc != nil {
-		infected, sig, err := sc.Scan(ctx, data)
-		if err != nil {
-			logging.Logf("chat", "ERROR: the malware check of an upload: %v", err)
-			s.CheckScannerSoon()
-			return File{}, ErrScanFailed
-		}
-		if infected {
-			_ = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-				return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.file_refused", TargetType: "chat_file",
-					DepartmentID: owner.department, Details: map[string]any{"name": name, "signature": sig}})
-			})
-			return File{}, ErrFileInfected
-		}
-		scan = "clean"
+	scan, err := s.scan(ctx, st, act, owner.department, name, data)
+	if err != nil {
+		return File{}, err
 	}
 	if s.o.FilesDir == "" {
 		return File{}, errors.New("chat: no files folder")

@@ -124,6 +124,11 @@ type Service struct {
 	asked map[int64]time.Time
 	// checks are the self tests of the last minutes by address (selftest.go).
 	checks map[string][]time.Time
+	// checkFile, uploads and fileMu are of the chat's files (files.go); fileMu
+	// keeps a file on its way in and a sweep apart.
+	checkFile FileCheck
+	uploads   chan struct{}
+	fileMu    sync.RWMutex
 	// dialIn: the last answer of DialInState and when it was asked
 	dialIn   string
 	dialInAt time.Time
@@ -151,7 +156,7 @@ func New(o Options) (*Service, error) {
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
 		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
 		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
-		checks: map[string][]time.Time{}}
+		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce)}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}
@@ -500,6 +505,10 @@ func (s *Service) Update(ctx context.Context, v Viewer, actor auditlog.Actor, id
 		if err := in.apply(m, false); err != nil {
 			return err
 		}
+		if m.HideNames != before.HideNames && m.Live() {
+			// The browsers in the room have the names already, or their places
+			return ErrNamesLive
+		}
 		if in.Passcode != nil {
 			if err := s.seal(m, *in.Passcode); err != nil {
 				return err
@@ -553,6 +562,7 @@ func changedFields(a, b *Meeting, in Input) []string {
 	add("locked", a.Locked != b.Locked)
 	add("wait_for_organiser", a.WaitForOrganiser != b.WaitForOrganiser)
 	add("allow_guests", a.AllowGuests != b.AllowGuests)
+	add("hide_names", a.HideNames != b.HideNames)
 	add("rights", a.Rights != b.Rights)
 	add("starts_at", !a.StartsAt.Equal(b.StartsAt.Time))
 	add("ends_at", !a.EndsAt.Equal(b.EndsAt.Time))
@@ -612,6 +622,7 @@ func (s *Service) Delete(ctx context.Context, v Viewer, actor auditlog.Actor, id
 	if err != nil {
 		return err
 	}
+	s.sweepFiles(ctx)
 	// The rows went with the meeting; their files must not stay behind,
 	// where no retention reaches them.
 	for _, r := range recs {
@@ -704,6 +715,8 @@ type JoinRequest struct {
 	AccountID int64
 	Grants    *access.Grants
 	IP        string
+	// GuestKey is what the browser keeps for the session (guestHash).
+	GuestKey string
 }
 
 // Joined is the answer to a join: the participant, its key and, once
@@ -774,7 +787,7 @@ func (s *Service) Join(ctx context.Context, link string, req JoinRequest) (*Join
 			}
 		}
 	}
-	p := &Participant{Name: name, Role: role, Via: ViaBrowser, accountID: req.AccountID}
+	p := &Participant{Name: name, Role: role, Via: ViaBrowser, accountID: req.AccountID, guestKey: req.GuestKey}
 	key, hash := newKey()
 	now := s.now()
 	s.admit.Lock()
@@ -924,7 +937,11 @@ func (s *Service) connect(ctx context.Context, m *Meeting, p *Participant) (*Con
 	}
 	meta, _ := json.Marshal(Metadata{ParticipantID: p.ID, Role: p.Role, Via: p.Via})
 	identity := IdentityPrefix + p.ID
-	tok, exp, err := s.sfu.Token(TokenRequest{Identity: identity, Name: p.Name, Metadata: string(meta), Attributes: attributesOf(p),
+	name, err := s.roomName(ctx, m, p)
+	if err != nil {
+		return nil, err
+	}
+	tok, exp, err := s.sfu.Token(TokenRequest{Identity: identity, Name: name, Metadata: string(meta), Attributes: attributesOf(p),
 		Grant: grantFor(m, p), TTL: TokenTTL})
 	if err != nil {
 		return nil, err
@@ -1497,6 +1514,7 @@ func (s *Service) ActOnMeeting(ctx context.Context, m *Meeting, actor auditlog.A
 		if err != nil {
 			return nil, err
 		}
+		s.sweepFiles(ctx)
 		s.tellOrganiser(ctx, m, false)
 	case ActionRecordStart:
 		if _, err := s.StartRecording(ctx, m, actor, startedBy); err != nil {
@@ -1516,7 +1534,8 @@ func (s *Service) ActOnMeeting(ctx context.Context, m *Meeting, actor auditlog.A
 // until the chat part takes it over with its conversations.
 type Chat interface {
 	Post(ctx context.Context, m *Meeting, p *Participant, body string) (Message, error)
-	List(ctx context.Context, m *Meeting, after int64, limit int) ([]Message, error)
+	// List is what v sees of it.
+	List(ctx context.Context, m *Meeting, v *Participant, after int64, limit int) ([]Message, error)
 }
 
 type tableChat struct{ s *Service }
@@ -1525,8 +1544,19 @@ func (c tableChat) Post(ctx context.Context, m *Meeting, p *Participant, body st
 	return insertMessage(ctx, c.s.db, m, p, body, c.s.now())
 }
 
-func (c tableChat) List(ctx context.Context, m *Meeting, after int64, limit int) ([]Message, error) {
-	return Messages(ctx, c.s.db, m, after, limit)
+func (c tableChat) List(ctx context.Context, m *Meeting, v *Participant, after int64, limit int) ([]Message, error) {
+	list, err := Messages(ctx, c.s.db, m, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	name, err := shown(ctx, c.s.db, m, v)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		list[i].Name = name(list[i].ParticipantID, list[i].Name)
+	}
+	return list, nil
 }
 
 // Chat is the meeting chat.
@@ -1549,8 +1579,17 @@ func (s *Service) PostMessage(ctx context.Context, m *Meeting, p *Participant, b
 	if err != nil {
 		return Message{}, err
 	}
-	s.notify(ctx, m, Update{Kind: UpdateChat, Message: &msg})
+	s.tellMessage(ctx, m, &msg)
 	return msg, nil
+}
+
+// tellMessage sends a message into the room: where names are hidden without
+// it, so that each browser reads it as its person may.
+func (s *Service) tellMessage(ctx context.Context, m *Meeting, msg *Message) {
+	if m.HideNames {
+		msg = nil
+	}
+	s.notify(ctx, m, Update{Kind: UpdateChat, Message: msg})
 }
 
 // The kinds of updates the server sends into a room.
@@ -1560,6 +1599,8 @@ const (
 	UpdateAskCamera    = "ask_camera"
 	UpdateParticipants = "participants"
 	UpdateChat         = "chat"
+	UpdateQuestions    = "questions"
+	UpdatePolls        = "polls"
 	UpdateMeeting      = "meeting"
 	UpdateRecording    = "recording"
 )
@@ -1650,6 +1691,7 @@ func (s *Service) HandleEvent(ctx context.Context, ev *Event) error {
 		if err := s.stopRunningRecording(ctx, m); err != nil {
 			s.log.Warn("a recording did not stop with its meeting", "meeting", m.ID, "err", err)
 		}
+		defer s.sweepFiles(ctx)
 		return s.db.InTx(ctx, func(tx *store.Tx) error {
 			if err := endSession(ctx, tx, m, s.now()); err != nil {
 				return err

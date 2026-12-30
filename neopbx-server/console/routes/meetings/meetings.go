@@ -69,6 +69,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *meetings.Service) {
 	r.Get("/api/meetings/recordings/{id}/file", h.recordingFile, d.RequireAuth)
 	r.Delete("/api/meetings/recordings/{id}", h.deleteRecording, d.RequireAuth)
 	registerMeet(h)
+	registerRoom(h)
 	registerSFU(h)
 	d.Job("meeting recordings", func(ctx context.Context) { expireRecordings(ctx, svc) })
 }
@@ -92,6 +93,9 @@ func expireRecordings(ctx context.Context, svc *meetings.Service) {
 		}
 		if time.Since(last) >= time.Hour {
 			last = time.Now()
+			if err := svc.SweepFiles(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("meetings", "WARN: files of ended meetings were not deleted: %v", err)
+			}
 			if _, err := svc.ExpireRecordings(ctx); err != nil && ctx.Err() == nil {
 				logging.Logf("meetings", "WARN: old recordings were not deleted: %v", err)
 			}

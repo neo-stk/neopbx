@@ -5,7 +5,7 @@
  * (session.svelte.ts): joining, the lobby, the room's updates, the chat
  * and how a meeting ends.
  */
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type {
 	Joined,
 	Me,
@@ -13,6 +13,7 @@ import type {
 	Message,
 	Participant,
 	Public,
+	Question,
 	State
 } from '../../../src/lib/api/meetings.ts';
 import { ApiError } from '../../../src/lib/api/client.ts';
@@ -311,12 +312,29 @@ function deps(over: Partial<SessionDeps> = {}) {
 			participant_id: '7',
 			name: 'Kai',
 			body,
+			file: null,
 			created_at: now
 		}),
 		act: async () => participant(),
 		meetingAct: async () => state,
 		hand: async (_l, _k, raised) => participant({ hand_raised: raised }),
 		dialOut: async () => participant(),
+		questions: async () => [],
+		ask: async () => [],
+		actOnQuestion: async () => [],
+		polls: async () => [],
+		startPoll: async () => [],
+		vote: async () => [],
+		actOnPoll: async () => [],
+		sendFile: async (_l, _k, file) => ({
+			id: '9',
+			participant_id: '7',
+			name: 'Kai',
+			body: '',
+			file: { id: '1', name: file.name, media_type: 'text/plain', size_bytes: file.size },
+			created_at: now
+		}),
+		saveFile: async () => undefined,
 		room: async () => room,
 		wait: () => new Promise((resolve) => ticks.push(resolve)),
 		now: () => 1000,
@@ -357,6 +375,55 @@ describe('a meeting session', () => {
 		expect(f.room.sources).toEqual(['microphone:true']);
 		expect(s.mic).toBe(true);
 		s.close();
+	});
+
+	test('reads the chat again where a message comes without its text, and counts what is new by part', async () => {
+		const said: Message = {
+			id: '4',
+			participant_id: '9',
+			name: '#2',
+			body: 'Hello',
+			file: null,
+			created_at: now
+		};
+		const q = (over: Partial<Question>): Question => ({
+			id: '1',
+			name: '#1',
+			mine: true,
+			body: 'When?',
+			state: 'open',
+			answer: '',
+			votes: 0,
+			voted: false,
+			created_at: now,
+			...over
+		});
+		let list = [q({})];
+		let chat: Message[] = [];
+		const f = deps({
+			join: async () => ({
+				participant: participant(),
+				key: 'k',
+				connection: { url: '', token: '', room: 'r', identity: 'i', expires_at: now }
+			}),
+			messages: async () => chat,
+			questions: async () => list
+		});
+		f.admit();
+		const s = new MeetingSession('abc', f.d);
+		await s.load();
+		await s.join('Kai', '', { mic: false, camera: false });
+		expect(s.unread).toBe(0);
+		chat = [said];
+		f.room.send({ kind: 'chat' });
+		list = [q({ state: 'answered', answer: 'In May' }), q({ id: '2', mine: false })];
+		f.room.send({ kind: 'questions' });
+		await vi.waitFor(() => expect(s.news).toEqual({ chat: 1, questions: 1, polls: 0 }));
+		s.openPanel('chat');
+		expect(s.messages[0]?.body).toBe('Hello');
+		expect(s.unread).toBe(1);
+		s.openTalk('questions');
+		expect(s.unread).toBe(0);
 	});
 
 	test('ends as turned away when the organiser denies', async () => {

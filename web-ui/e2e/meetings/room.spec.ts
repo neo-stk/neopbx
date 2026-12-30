@@ -281,6 +281,87 @@ function pictureOf(page: Page, name: string): Promise<{ width: number; height: n
 	});
 }
 
+test('a file sent in the chat reaches the others', async () => {
+	await kai.locator('.chat-picker').setInputFiles({
+		name: 'agenda.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('1. Welcome')
+	});
+	if (!(await anna.locator('.talk').isVisible()))
+		await anna.getByRole('button', { name: /^Chat/ }).first().click();
+	const file = anna.getByRole('button', { name: /agenda\.txt/ });
+	await expect(file).toBeVisible({ timeout: 30_000 });
+	const [saved] = await Promise.all([anna.waitForEvent('download'), file.click()]);
+	expect(saved.suggestedFilename()).toBe('agenda.txt');
+	expect(fs.readFileSync(await saved.path(), 'utf8')).toBe('1. Welcome');
+	await kai.locator('.chat-picker').setInputFiles({
+		name: 'page.html',
+		mimeType: 'text/html',
+		buffer: Buffer.from('<script>alert(1)</script>')
+	});
+	await expect(kai.getByText(/does not take this kind of file/).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('a question is asked for by others and answered', async () => {
+	for (const p of [anna, kai, lea])
+		if (!(await p.locator('.talk').isVisible()))
+			await p.getByRole('button', { name: /^Chat/ }).first().click();
+	for (const p of [anna, kai, lea])
+		await p
+			.locator('.talk-choice')
+			.getByRole('button', { name: /^Questions/ })
+			.click();
+	await kai.getByLabel('Your question').fill('When does it ship?');
+	await kai.getByRole('button', { name: 'Ask', exact: true }).click();
+	await lea.getByRole('button', { name: 'I want to know too' }).click({ timeout: 30_000 });
+	const asked = anna.locator('.question', { hasText: 'When does it ship?' });
+	await expect(asked.getByText('Others who want to know: 1')).toBeVisible({ timeout: 30_000 });
+	await expectNoAxeViolations(anna);
+	await asked.getByRole('button', { name: 'Actions for When does it ship?' }).click();
+	await anna.getByRole('menuitem', { name: 'Answer in writing…' }).click();
+	await anna.getByLabel('Your answer').fill('In May');
+	await asked.getByRole('button', { name: 'Send' }).click();
+	for (const p of [kai, lea]) await expect(p.locator('.answer')).toHaveText('In May', { timeout: 30_000 });
+});
+
+test('a poll shows its result to everybody once it is closed', async () => {
+	for (const p of [anna, kai, lea])
+		await p
+			.locator('.talk-choice')
+			.getByRole('button', { name: /^Polls/ })
+			.click();
+	await anna.getByRole('button', { name: 'New poll' }).click();
+	await anna.locator('.poll-question').fill('Where to next?');
+	await anna.getByLabel('Answer 1').fill('Berlin');
+	await anna.getByLabel('Answer 2').fill('Oslo');
+	await expectNoAxeViolations(anna);
+	await anna.getByRole('button', { name: 'Start the poll' }).click();
+	for (const [p, choice] of [
+		[kai, 'Berlin'],
+		[lea, 'Oslo'],
+		[anna, 'Oslo']
+	] as const) {
+		await p.getByRole('radio', { name: choice }).check({ timeout: 30_000 });
+		await expect(
+			p.getByText('So few people are here that the result can show who chose what.')
+		).toBeVisible();
+		await p.getByRole('button', { name: 'Vote', exact: true }).click();
+		await expect(p.getByText('You voted. The result shows when the poll is closed.')).toBeVisible();
+	}
+	await expect(anna.getByText('Voted: 3')).toBeVisible({ timeout: 30_000 });
+	await expect(anna.locator('.result .count')).toHaveCount(0);
+	await anna.getByRole('button', { name: 'Close and show the result' }).click();
+	for (const p of [anna, kai, lea])
+		await expect(p.locator('.result', { hasText: 'Oslo' })).toContainText('2 (67%)', { timeout: 30_000 });
+	await expect(kai.getByText('So few people voted that the result can show who chose what.')).toBeVisible();
+	await expectNoAxeViolations(kai);
+	// The people list again, for what follows
+	await anna
+		.getByRole('button', { name: /People/ })
+		.first()
+		.click();
+});
+
 test('an organiser asks for a camera, and only the guest turns it on', async () => {
 	await kai.getByRole('button', { name: 'Stop camera' }).click();
 	const tile = anna.locator('figure.tile', { hasText: 'Kai Guest' });
