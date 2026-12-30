@@ -291,7 +291,8 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
 
 - **A line that does not take the call** changes nothing: when it refuses or says nothing for 4 seconds,
   the call waits for the server as at a site without a line, and hears `503` when that is over. So does
-  a call when all calls the line takes at once are in use (`calls`, 1 unless set).
+  a call when all calls the line takes at once are in use (`calls`, 1 unless set). When a silent device says its first word
+  later, within 32 seconds after the call was given up, the gateway takes the call back there at once.
 - **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
   look for its network first. The call does not wait for it alone: a server that is back gets it at once,
   and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand
