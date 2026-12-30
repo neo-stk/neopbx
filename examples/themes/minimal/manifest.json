@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "id": "org.neopbx.theme.minimal",
+  "id": "com.example.theme.minimal",
   "kind": "theme",
   "name": "Minimal Starter",
   "version": "1.0.0",

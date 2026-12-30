@@ -446,3 +446,64 @@ func sha256Sum(b []byte) []byte {
 	s := sha256.Sum256(b)
 	return s[:]
 }
+
+func TestOfficialKeysAndDualUIFrameTokens(t *testing.T) {
+	keys := OfficialTrustedKeys()
+	if len(keys) == 0 || !keys[0].Official || keys[0].KeyID != OfficialKeyID {
+		t.Fatalf("unexpected OfficialTrustedKeys: %+v", keys)
+	}
+	if !IsBuiltinPackageID("org.neopbx.theme.slate-cyan") || IsBuiltinPackageID("org.example.theme.custom") {
+		t.Fatalf("IsBuiltinPackageID mismatch")
+	}
+	if !IsOfficialPackageID("org.neopbx.plugin.foo") || IsOfficialPackageID("org.example.plugin.foo") {
+		t.Fatalf("IsOfficialPackageID mismatch")
+	}
+
+	b, raw, err := SlateCyanBundle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := SignBundle(b, "pub-1", priv, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := WithSignature(raw, sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Non-official key verifies with Official=false; Official=true key sets Official=true.
+	vrNonOff, err := VerifyBundleRaw(signed, []TrustedKey{{KeyID: "pub-1", Name: "Third Party", PublicKey: pub, Official: false}})
+	if err != nil || !vrNonOff.Verified || vrNonOff.Official {
+		t.Fatalf("non-official verify = %+v err=%v", vrNonOff, err)
+	}
+	vrOff, err := VerifyBundleRaw(signed, []TrustedKey{{KeyID: "pub-1", Name: "NeoPBX", PublicKey: pub, Official: true}})
+	if err != nil || !vrOff.Verified || !vrOff.Official {
+		t.Fatalf("official verify = %+v err=%v", vrOff, err)
+	}
+
+	// RenderCSS and GuardCSS emit both --np-* and --ui-* for frame tokens.
+	css := RenderCSS(*b.Manifest.Theme, nil, "", false)
+	guard := GuardCSS(b.Manifest.Theme.Palettes())
+	for _, token := range []string{"bg", "raised", "fill", "hover", "pressed", "ink", "ink-2", "ink-3", "line", "line-strong", "red-ink", "amber"} {
+		if !strings.Contains(css, "--np-"+token+":") || !strings.Contains(css, "--ui-"+token+":") {
+			t.Errorf("RenderCSS missing dual token for %s", token)
+		}
+		if !strings.Contains(guard, "--np-"+token+":") || !strings.Contains(guard, "--ui-"+token+":") {
+			t.Errorf("GuardCSS missing dual token for %s", token)
+		}
+	}
+	if !strings.Contains(guard, "--np-inverse:") || !strings.Contains(guard, "--ui-inverse:") {
+		t.Errorf("GuardCSS missing dual inverse token")
+	}
+	if !strings.Contains(css, "--np-font-text:") || !strings.Contains(css, "--ui-font-text:") {
+		t.Errorf("RenderCSS missing dual font-text token")
+	}
+	// Package custom CSS must still reject --ui-* variables.
+	if _, err := SanitizeThemeCSS(":root { --ui-bg: #000000; }"); err == nil {
+		t.Errorf("SanitizeThemeCSS must reject --ui-bg")
+	}
+}

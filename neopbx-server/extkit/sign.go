@@ -52,12 +52,14 @@ type TrustedKey struct {
 	KeyID     string
 	Name      string
 	PublicKey ed25519.PublicKey
+	Official  bool
 }
 
 // VerifyResult reports the outcome of checking a package or feed signature.
 type VerifyResult struct {
 	Signed     bool   `json:"signed"`
 	Verified   bool   `json:"verified"`
+	Official   bool   `json:"official,omitempty"`
 	KeyID      string `json:"key_id,omitempty"`
 	SignerName string `json:"signer_name,omitempty"`
 	Reason     string `json:"reason,omitempty"`
@@ -220,20 +222,35 @@ func verifyPayload(payload []byte, keyID, sigB64 string, keys []TrustedKey) Veri
 	if err != nil || len(sigBytes) != ed25519.SignatureSize {
 		return VerifyResult{Signed: true, Verified: false, KeyID: keyID, Reason: "invalid_signature_bytes"}
 	}
-	var matched *TrustedKey
+	var (
+		foundKey   bool
+		lastSigner string
+		verified   *VerifyResult
+	)
 	for i := range keys {
-		if keys[i].KeyID == keyID {
-			matched = &keys[i]
-			break
+		k := keys[i]
+		if k.KeyID != keyID || len(k.PublicKey) != ed25519.PublicKeySize {
+			continue
+		}
+		foundKey = true
+		lastSigner = k.Name
+		if ed25519.Verify(k.PublicKey, payload, sigBytes) {
+			res := VerifyResult{Signed: true, Verified: true, Official: k.Official, KeyID: keyID, SignerName: k.Name}
+			if k.Official {
+				return res
+			}
+			if verified == nil {
+				verified = &res
+			}
 		}
 	}
-	if matched == nil || len(matched.PublicKey) != ed25519.PublicKeySize {
+	if verified != nil {
+		return *verified
+	}
+	if !foundKey {
 		return VerifyResult{Signed: true, Verified: false, KeyID: keyID, Reason: "unknown_key"}
 	}
-	if !ed25519.Verify(matched.PublicKey, payload, sigBytes) {
-		return VerifyResult{Signed: true, Verified: false, KeyID: keyID, SignerName: matched.Name, Reason: "bad_signature"}
-	}
-	return VerifyResult{Signed: true, Verified: true, KeyID: keyID, SignerName: matched.Name}
+	return VerifyResult{Signed: true, Verified: false, KeyID: keyID, SignerName: lastSigner, Reason: "bad_signature"}
 }
 
 // WithSignature returns a copy of a zip archive with signature.json written

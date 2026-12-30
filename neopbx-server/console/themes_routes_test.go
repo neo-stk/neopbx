@@ -334,10 +334,13 @@ func TestThemeUploadSigningPinningAndOwnerPolicy(t *testing.T) {
 		sys1 := s.login("sys1", "sys1-password", "192.0.2.50")
 		sys1.stepUp("sys1-password")
 
-		b, raw, err := extkit.SlateCyanBundle()
+		baseB, baseRaw, err := extkit.SlateCyanBundle()
 		if err != nil {
 			t.Fatal(err)
 		}
+		raw, b := repackThemeWith(t, baseRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(baseB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.example.theme.policy-test")),
+		})
 
 		// Archive with 200 entries is rejected on upload before reading payloads.
 		var flood bytes.Buffer
@@ -569,13 +572,16 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		v2Raw, v2B := repackThemeWith(t, baseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, baseB, "2.0.0")})
+		dirBaseRaw, dirBaseB := repackThemeWith(t, baseRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(baseB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.example.theme.dir-demo")),
+		})
+		v2Raw, v2B := repackThemeWith(t, dirBaseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, dirBaseB, "2.0.0")})
 		v2Sig, _ := extkit.SignBundle(v2B, "dir-key-1", priv, time.Now().UTC())
 		v2Signed, _ := extkit.WithSignature(v2Raw, v2Sig)
 		v2Hash := sha256.Sum256(v2Signed)
 
-		v1Sig, _ := extkit.SignBundle(baseB, "dir-key-1", priv, time.Now().UTC())
-		v1Signed, _ := extkit.WithSignature(baseRaw, v1Sig)
+		v1Sig, _ := extkit.SignBundle(dirBaseB, "dir-key-1", priv, time.Now().UTC())
+		v1Signed, _ := extkit.WithSignature(dirBaseRaw, v1Sig)
 		v1Hash := sha256.Sum256(v1Signed)
 
 		var currentEnv []byte
@@ -614,9 +620,9 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 				Name:          "Local Dir",
 				UpdatedAt:     updatedAt,
 				Packages: []extkit.DirectoryEntry{{
-					ID:          "org.neopbx.theme.slate-cyan",
+					ID:          "org.example.theme.dir-demo",
 					Kind:        extkit.KindTheme,
-					Name:        "Slate Cyan",
+					Name:        "Dir Demo",
 					Version:     version,
 					Products:    []string{"any"},
 					DownloadURL: srv.URL + "/pkg.neopkg",
@@ -635,14 +641,14 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 		// 1. Wrong digest refused after following redirects.
 		currentEnv = signEnv("2026-12-20T10:00:00Z", "2.0.0", strings.Repeat("0", 64))
 		pkgBytes = v2Signed
-		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}); a.status != 422 || a.code() != "theme_digest_mismatch" {
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo"}); a.status != 422 || a.code() != "theme_digest_mismatch" {
 			t.Fatalf("wrong digest: %d %s", a.status, a.raw)
 		}
 
 		// 2. Valid digest succeeds through 302 redirects.
 		currentEnv = signEnv("2026-12-20T10:00:00Z", "2.0.0", hex.EncodeToString(v2Hash[:]))
 		pkgBytes = v2Signed
-		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}).want(t, 200, "dir install v2")
+		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo"}).want(t, 200, "dir install v2")
 
 		// 3. Older index updated_at refused.
 		currentEnv = signEnv("2026-12-19T10:00:00Z", "2.0.0", hex.EncodeToString(v2Hash[:]))
@@ -653,7 +659,7 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 		// 4. Newer index carrying older package version requires downgrade confirmation with matching digest.
 		currentEnv = signEnv("2026-12-21T10:00:00Z", "1.0.0", hex.EncodeToString(v1Hash[:]))
 		pkgBytes = v1Signed
-		conflictAns := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"})
+		conflictAns := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo"})
 		if conflictAns.status != 409 || conflictAns.code() != "theme_downgrade_confirm_required" {
 			t.Fatalf("dir downgrade without confirm: %d %s", conflictAns.status, conflictAns.raw)
 		}
@@ -666,23 +672,23 @@ func TestThemeDirectoryInstallRedirectsDigestDowngradeAndStaleIndex(t *testing.T
 			t.Fatalf("conflict missing next_sha256: %s", conflictAns.raw)
 		}
 		// Confirming without expected_sha256 is refused.
-		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true}); a.status != 422 || a.code() != "theme_digest_required" {
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo", "allow_downgrade": true}); a.status != 422 || a.code() != "theme_digest_required" {
 			t.Fatalf("dir downgrade without expected_sha256: %d %s", a.status, a.raw)
 		}
 		// Swapping the archive between preview and confirm is refused when digest differs.
-		altV1Raw, altV1B := repackThemeWith(t, baseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
+		altV1Raw, altV1B := repackThemeWith(t, dirBaseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
 		altV1Sig, _ := extkit.SignBundle(altV1B, "dir-key-1", priv, time.Now().UTC())
 		altV1Signed, _ := extkit.WithSignature(altV1Raw, altV1Sig)
 		altV1Hash := sha256.Sum256(altV1Signed)
 		currentEnv = signEnv("2026-12-21T10:01:00Z", "1.0.0", hex.EncodeToString(altV1Hash[:]))
 		pkgBytes = altV1Signed
-		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}); a.status != 409 || a.code() != "theme_digest_mismatch" {
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}); a.status != 409 || a.code() != "theme_digest_mismatch" {
 			t.Fatalf("dir downgrade with swapped archive: %d %s", a.status, a.raw)
 		}
 		// Restoring the confirmed archive and digest succeeds.
 		currentEnv = signEnv("2026-12-21T10:02:00Z", "1.0.0", hex.EncodeToString(v1Hash[:]))
 		pkgBytes = v1Signed
-		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}).want(t, 200, "dir downgrade confirmed")
+		owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.example.theme.dir-demo", "allow_downgrade": true, "expected_sha256": conflictBody.Conflict.NextSHA256}).want(t, 200, "dir downgrade confirmed")
 	})
 }
 
@@ -747,7 +753,8 @@ func TestThemeSignerRememberedPastDeleteAndOwnerLift(t *testing.T) {
 			t.Fatalf("non-owner lift signer: %d %s", a3.status, a3.raw)
 		}
 
-		// Owner's API token must NOT lift remembered signer or confirm a signer change (browser/app session only).
+		// Owner's API token must NOT lift remembered signer, confirm a signer change,
+		// change the signed-packages policy, or add/remove trusted keys (signed-in owner only).
 		tokData := owner.do("POST", "/api/tokens", map[string]any{"name": "owner-theme-tok", "permissions": []string{"theme.manage"}}).want(t, 201, "owner token").data()
 		ownerTok := s.client("192.0.2.88")
 		ownerTok.bearer = tokData["token"].(string)
@@ -756,6 +763,17 @@ func TestThemeSignerRememberedPastDeleteAndOwnerLift(t *testing.T) {
 		}
 		if at2 := ownerTok.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true"}); at2.status != 403 {
 			t.Fatalf("owner API token must not confirm signer change: %d %s", at2.status, at2.raw)
+		}
+		if at3 := ownerTok.do("PATCH", "/api/packages/policy", map[string]any{"require_signed_packages": false}); at3.status != 403 {
+			t.Fatalf("owner API token must not change signed-packages policy: %d %s", at3.status, at3.raw)
+		}
+		if at4 := ownerTok.do("POST", "/api/packages/keys", map[string]any{"key_id": "tok-key-1", "name": "Token Key", "public_key": base64.StdEncoding.EncodeToString(pub)}); at4.status != 403 {
+			t.Fatalf("owner API token must not add trusted key: %d %s", at4.status, at4.raw)
+		}
+		keysList := owner.do("GET", "/api/packages/keys", nil).want(t, 200, "list keys").items()
+		firstKeyID := keysList[0].(map[string]any)["id"].(string)
+		if at5 := ownerTok.do("DELETE", "/api/packages/keys/"+firstKeyID, nil); at5.status != 403 {
+			t.Fatalf("owner API token must not delete trusted key: %d %s", at5.status, at5.raw)
 		}
 
 		// Built-in theme cannot be deleted via API.
@@ -818,9 +836,12 @@ func TestThemeURLInstallConfirmChecksDigest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		v2Raw, _ := repackThemeWith(t, baseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, baseB, "2.0.0")})
-		v1Raw := baseRaw
-		altV1Raw, _ := repackThemeWith(t, baseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
+		urlBaseRaw, urlBaseB := repackThemeWith(t, baseRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(baseB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.example.theme.url-demo")),
+		})
+		v2Raw, _ := repackThemeWith(t, urlBaseRaw, map[string][]byte{"manifest.json": manifestWithVersion(t, urlBaseB, "2.0.0")})
+		v1Raw := urlBaseRaw
+		altV1Raw, _ := repackThemeWith(t, urlBaseRaw, map[string][]byte{"styles/theme.css": []byte(".topbar { color: #ffffff; }\n")})
 
 		var served []byte
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -960,6 +981,133 @@ func TestThemeStoreStoresRawCSSAndReSanitizesOnLoad(t *testing.T) {
 		res2 := svc.ResolveFor(0, false)
 		if strings.Contains(res2.CSS, "position: fixed") || !strings.Contains(res2.CSS, "--rail-bg: #1e2328") {
 			t.Fatalf("expected invalid stored CSS omitted while tokens remain:\n%s", res2.CSS)
+		}
+	})
+}
+
+func TestThemeBuiltinReplaceAndOfficialPrefixProtection(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, func(o *Options) {
+			o.ThemeFetchOptions = extkit.FetchOptions{
+				AllowedNetworks: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128")},
+				AllowHTTP:       true,
+			}
+		})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pubB64 := base64.StdEncoding.EncodeToString(pub)
+		owner.do("POST", "/api/packages/keys", map[string]any{
+			"key_id":     "third-party-1",
+			"name":       "Third Party",
+			"public_key": pubB64,
+		}).want(t, 201, "add third-party key")
+
+		// Cannot register a trusted key colliding with the official NeoPBX key ID.
+		if a := owner.do("POST", "/api/packages/keys", map[string]any{
+			"key_id":     extkit.OfficialKeyID,
+			"name":       "Spoofed Official",
+			"public_key": pubB64,
+		}); a.status != 400 || a.code() != "key_id_invalid" {
+			t.Fatalf("official key id collision: %d %s", a.status, a.raw)
+		}
+
+		builtinB, builtinRaw, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		builtinSignedSig, _ := extkit.SignBundle(builtinB, "third-party-1", priv, time.Now().UTC())
+		builtinSigned, _ := extkit.WithSignature(builtinRaw, builtinSignedSig)
+		builtinSignedHash := sha256.Sum256(builtinSigned)
+
+		reservedRaw, reservedB := repackThemeWith(t, builtinRaw, map[string][]byte{
+			"manifest.json": []byte(strings.ReplaceAll(string(builtinB.ManifestRaw), "org.neopbx.theme.slate-cyan", "org.neopbx.theme.spoofed")),
+		})
+		reservedSig, _ := extkit.SignBundle(reservedB, "third-party-1", priv, time.Now().UTC())
+		reservedSigned, _ := extkit.WithSignature(reservedRaw, reservedSig)
+		reservedSignedHash := sha256.Sum256(reservedSigned)
+
+		// 1. Upload refuses replacing built-in ID (unsigned and third-party signed) and refuses org.neopbx.* prefix.
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "builtin.neopkg", builtinRaw, map[string]string{"allow_unsigned": "true"}); a.status != 403 || a.code() != "theme_builtin_replace_forbidden" {
+			t.Fatalf("upload unsigned builtin replace: %d %s", a.status, a.raw)
+		}
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "builtin-signed.neopkg", builtinSigned, nil); a.status != 403 || a.code() != "theme_builtin_replace_forbidden" {
+			t.Fatalf("upload signed builtin replace: %d %s", a.status, a.raw)
+		}
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "reserved-unsigned.neopkg", reservedRaw, map[string]string{"allow_unsigned": "true"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
+			t.Fatalf("upload unsigned org.neopbx.*: %d %s", a.status, a.raw)
+		}
+		if a := owner.uploadMultipart("/api/themes/upload", "file", "reserved-signed.neopkg", reservedSigned, nil); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
+			t.Fatalf("upload third-party-signed org.neopbx.*: %d %s", a.status, a.raw)
+		}
+
+		// 2. Link and directory installs also refuse replacing built-in ID and reserved org.neopbx.* prefix.
+		var servedPkg []byte
+		var servedIdx []byte
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/index.json" {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(servedIdx)
+				return
+			}
+			w.Header().Set("Content-Type", "application/zip")
+			_, _ = w.Write(servedPkg)
+		}))
+		defer srv.Close()
+
+		servedPkg = builtinSigned
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/pkg.neopkg"}); a.status != 403 || a.code() != "theme_builtin_replace_forbidden" {
+			t.Fatalf("url builtin replace: %d %s", a.status, a.raw)
+		}
+		servedPkg = reservedSigned
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/pkg.neopkg"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
+			t.Fatalf("url third-party org.neopbx.*: %d %s", a.status, a.raw)
+		}
+
+		var dirRec themestore.DirectoryRecord
+		if err := db.InTx(context.Background(), func(tx *store.Tx) error {
+			var err error
+			dirRec, err = themestore.AddDirectory(context.Background(), tx, "Third Party Dir", srv.URL+"/index.json", "third-party-1", pubB64, time.Now().UTC())
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		dirID := fmt.Sprintf("%d", dirRec.ID)
+		makeDirEnv := func(id, sumHex string) []byte {
+			idx := extkit.DirectoryIndex{
+				SchemaVersion: extkit.SchemaVersion,
+				Name:          "Third Party Dir",
+				UpdatedAt:     "2026-12-29T10:00:00Z",
+				Packages: []extkit.DirectoryEntry{{
+					ID:          id,
+					Kind:        extkit.KindTheme,
+					Name:        "Test",
+					Version:     "1.0.0",
+					Products:    []string{"any"},
+					DownloadURL: srv.URL + "/pkg.neopkg",
+					SHA256:      sumHex,
+				}},
+			}
+			idxRaw, _ := json.Marshal(idx)
+			sig, _ := extkit.SignDirectoryIndex(idxRaw, "third-party-1", priv, time.Now().UTC())
+			env, _ := json.Marshal(extkit.DirectoryEnvelope{IndexJSON: idxRaw, Signature: sig})
+			return env
+		}
+
+		servedPkg = builtinSigned
+		servedIdx = makeDirEnv("org.neopbx.theme.slate-cyan", hex.EncodeToString(builtinSignedHash[:]))
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.slate-cyan"}); a.status != 403 || a.code() != "theme_builtin_replace_forbidden" {
+			t.Fatalf("directory builtin replace: %d %s", a.status, a.raw)
+		}
+
+		servedPkg = reservedSigned
+		servedIdx = makeDirEnv("org.neopbx.theme.spoofed", hex.EncodeToString(reservedSignedHash[:]))
+		if a := owner.do("POST", "/api/themes/install-directory", map[string]any{"directory_id": dirID, "package_id": "org.neopbx.theme.spoofed"}); a.status != 403 || a.code() != "theme_official_prefix_reserved" {
+			t.Fatalf("directory third-party org.neopbx.*: %d %s", a.status, a.raw)
 		}
 	})
 }

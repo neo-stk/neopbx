@@ -166,23 +166,24 @@ func init() {
 		},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{themes_token_id}", Roles: admin},
 
-		// Mint temporary owner token for owner-only trust policy, directory, and key lifecycle.
+		// Owner-only trust policy, key, and signer-lift routes require a signed-in owner session (never a token).
+		contract.Case{
+			Name: "policy-enable", Method: "PATCH", Path: "/api/packages/policy", StepUp: true,
+			Body:  map[string]any{"require_signed_packages": true},
+			Roles: owner,
+		},
+		contract.Case{
+			Name: "policy-restore", Method: "PATCH", Path: "/api/packages/policy", StepUp: true,
+			Body:  map[string]any{"require_signed_packages": false},
+			Roles: owner,
+		},
+		// Mint temporary owner token for directory feed contract coverage.
 		contract.Case{
 			Name: "owner-token", Method: "POST", Path: "/api/tokens", StepUp: true,
 			Body:          map[string]any{"name": "Owner themes contract script", "permissions": []string{"theme.manage"}},
 			Roles:         owner,
 			Capture:       map[string]string{"owner_themes_token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"owner_themes_token": "data.token"},
-		},
-		contract.Case{
-			Name: "policy-enable", Method: "PATCH", Path: "/api/packages/policy",
-			Body:  map[string]any{"require_signed_packages": true},
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
-		},
-		contract.Case{
-			Name: "policy-restore", Method: "PATCH", Path: "/api/packages/policy",
-			Body:  map[string]any{"require_signed_packages": false},
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "directory-add", Method: "POST", Path: "/api/packages/directories",
@@ -203,25 +204,25 @@ func init() {
 			Name: "directory-delete", Method: "DELETE", Path: "/api/packages/directories/{dir_id}",
 			Roles: owner, Headers: ownerBearer, NoCookies: true,
 		},
+		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_themes_token_id}", Roles: owner},
 		contract.Case{
-			Name: "key-add", Method: "POST", Path: "/api/packages/keys",
+			Name: "key-add", Method: "POST", Path: "/api/packages/keys", StepUp: true,
 			Body: map[string]any{
 				"key_id":     "contract-pub-1",
 				"name":       "Contract Publisher",
 				"public_key": pubB64,
 			},
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
+			Roles:   owner,
 			Capture: map[string]string{"key_id": "data.id"},
 		},
 		contract.Case{
-			Name: "key-delete", Method: "DELETE", Path: "/api/packages/keys/{key_id}",
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
+			Name: "key-delete", Method: "DELETE", Path: "/api/packages/keys/{key_id}", StepUp: true,
+			Roles: owner,
 		},
 		contract.Case{
-			Name: "signer-lift-missing", Method: "DELETE", Path: "/api/packages/signers/org.neopbx.theme.missing",
-			Roles: owner, Headers: ownerBearer, NoCookies: true,
+			Name: "signer-lift-missing", Method: "DELETE", Path: "/api/packages/signers/org.neopbx.theme.missing", StepUp: true,
+			Roles: owner,
 		},
-		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_themes_token_id}", Roles: owner},
 	)
 }
 
@@ -242,7 +243,7 @@ func buildContractThemeZip() []byte {
 	}
 	add("manifest.json", `{
   "schema_version": 1,
-  "id": "org.neopbx.theme.contract-test",
+  "id": "com.example.theme.contract-test",
   "kind": "theme",
   "name": "Contract Test",
   "version": "1.0.0",

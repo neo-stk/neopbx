@@ -355,7 +355,10 @@ type installConflictErr struct {
 
 func (e *installConflictErr) Error() string { return e.message }
 
-var errOwnerOnly = errors.New("owner_only_setting")
+var (
+	errOwnerOnly      = errors.New("owner_only_setting")
+	errBuiltinReplace = errors.New("theme_builtin_replace_forbidden")
+)
 
 func lookupSigner(keys []extkit.TrustedKey, signed bool, keyID, fallbackName string) signerSummary {
 	if !signed {
@@ -387,10 +390,32 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 			return
 		}
 	}
-	keys := append(h.svc.TrustedKeys(), extraKeys...)
+	keys := append(extkit.OfficialTrustedKeys(), h.svc.TrustedKeys()...)
+	keys = append(keys, extraKeys...)
 	vr, err := extkit.VerifyBundleRaw(raw, keys)
 	if err != nil {
 		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_package_invalid")
+		return
+	}
+	b, err := extkit.OpenZip(raw)
+	if err != nil {
+		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_package_invalid")
+		return
+	}
+	if b.Manifest.Kind != extkit.KindTheme {
+		kit.FailCode(w, r, http.StatusBadRequest, "Package is not a theme package.", "theme_package_wrong_kind")
+		return
+	}
+	if !b.Manifest.SupportsProduct(extkit.ProductNeoPBX) {
+		kit.FailCode(w, r, http.StatusBadRequest, "Package does not target NeoPBX.", "theme_package_incompatible")
+		return
+	}
+	if extkit.IsBuiltinPackageID(b.Manifest.ID) {
+		kit.FailCode(w, r, http.StatusForbidden, "Built-in theme packages cannot be replaced.", "theme_builtin_replace_forbidden")
+		return
+	}
+	if extkit.IsOfficialPackageID(b.Manifest.ID) && !(vr.Verified && vr.Official) {
+		kit.FailCode(w, r, http.StatusForbidden, "Package IDs under org.neopbx. are reserved for official NeoPBX-signed packages.", "theme_official_prefix_reserved")
 		return
 	}
 	policy := h.svc.Policy()
@@ -412,19 +437,6 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 			kit.FailCode(w, r, http.StatusUnprocessableEntity, fmt.Sprintf("Package signature could not be verified (%s).", vr.Reason), "theme_signature_invalid")
 			return
 		}
-	}
-	b, err := extkit.OpenZip(raw)
-	if err != nil {
-		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "theme_package_invalid")
-		return
-	}
-	if b.Manifest.Kind != extkit.KindTheme {
-		kit.FailCode(w, r, http.StatusBadRequest, "Package is not a theme package.", "theme_package_wrong_kind")
-		return
-	}
-	if !b.Manifest.SupportsProduct(extkit.ProductNeoPBX) {
-		kit.FailCode(w, r, http.StatusBadRequest, "Package does not target NeoPBX.", "theme_package_incompatible")
-		return
 	}
 	if !requireVerified && !vr.Verified && !allowUnsigned {
 		kit.JSON(w, r, http.StatusUnprocessableEntity, installConflictResponse{
@@ -457,6 +469,9 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		existing, found, err := themestore.GetByPackageID(ctx, tx, b.Manifest.ID)
 		if err != nil {
 			return err
+		}
+		if found && existing.SourceKind == themestore.SourceBuiltin {
+			return errBuiltinReplace
 		}
 		remembered, hasRemembered, err := themestore.GetPackageSigner(ctx, tx, b.Manifest.ID)
 		if err != nil {
@@ -556,6 +571,10 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 	})
 	if errors.Is(err, errOwnerOnly) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
+		return
+	}
+	if errors.Is(err, errBuiltinReplace) {
+		kit.FailCode(w, r, http.StatusForbidden, "Built-in theme packages cannot be replaced.", "theme_builtin_replace_forbidden")
 		return
 	}
 	if errors.As(err, &conflictErr) {
@@ -1033,7 +1052,8 @@ func (h *handlers) getPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) savePolicy(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	var in struct {
@@ -1256,7 +1276,8 @@ func (h *handlers) listKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	var in struct {
@@ -1274,8 +1295,8 @@ func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.invalid_body", "invalid_body")
 		return
 	}
-	if !extkit.ValidKeyID(keyID) {
-		kit.FailCode(w, r, http.StatusBadRequest, "Invalid key ID format.", "key_id_invalid")
+	if !extkit.ValidKeyID(keyID) || extkit.IsOfficialKeyID(keyID) {
+		kit.FailCode(w, r, http.StatusBadRequest, "Invalid or reserved key ID format.", "key_id_invalid")
 		return
 	}
 	if _, err := extkit.ParsePublicKey(pubKey); err != nil {
@@ -1315,7 +1336,8 @@ func (h *handlers) addKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteKey(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	id, ok := routeutil.ID(w, r, "id", "api_errors.key_not_found", "key_not_found")

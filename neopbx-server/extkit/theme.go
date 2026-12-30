@@ -192,11 +192,11 @@ func GuardCSS(base branding.Palettes) string {
 	b.WriteString("/* NeoPBX protected UI stylesheet */\n")
 	b.WriteString("@media (forced-colors: none) {\n")
 	writeGuardPaletteBlock(&b, "light", light, lightOnAccent, "#cdd3cb",
-		"#ffffff", "#ffffff", "#f3f5f2", "#eef1ec", "#ededed", "#dfe0e0",
+		"#ffffff", "#ffffff", "#f3f5f2", "#eef1ec", "#e3e7e1", "#ededed", "#dfe0e0",
 		"#1b1e1f", "#59615d", "#636c67", "#ffffff", "#e4e8e2", "#cdd3cb",
 		"#c0272d", "#a82127", "#931c21", "#ffffff", "#b3232a", "#9a5b00", "#1f6feb")
 	writeGuardPaletteBlock(&b, "dark", dark, darkOnAccent, "#3d4645",
-		"#141616", "#1b1e1e", "#1e2222", "#232828", "#2f3131", "#3c3e3e",
+		"#141616", "#1b1e1e", "#1e2222", "#232828", "#2a3030", "#2f3131", "#3c3e3e",
 		"#e4e7e7", "#a3abaa", "#8a9492", "#141616", "#2b3231", "#3d4645",
 		"#d93036", "#c62a30", "#b2252a", "#ffffff", "#ff8a86", "#f0a43a", "#58a6ff")
 	b.WriteString("\thtml:root [data-testid='emergency-only'] {\n")
@@ -228,7 +228,7 @@ func writeGuardPaletteBlock(
 	mode string,
 	pal branding.Palette,
 	onAccent, floatLine string,
-	npBg, npRaised, npFill, npHover, npFace, npFaceHover string,
+	npBg, npRaised, npFill, npHover, npPressed, npFace, npFaceHover string,
 	npInk, npInk2, npInk3, npInverse, npLine, npLineStrong string,
 	npRed, npRedHover, npRedPressed, npOnRed, npRedInk, npAmber, npFocus string,
 ) {
@@ -291,23 +291,37 @@ func writeGuardPaletteBlock(
 		{"--btn-primary-hover", pal["accentBlueHover"]},
 		{"--btn-primary-ink", onAccent},
 		{"--np-bg", npBg},
+		{"--ui-bg", npBg},
 		{"--np-raised", npRaised},
+		{"--ui-raised", npRaised},
 		{"--np-fill", npFill},
+		{"--ui-fill", npFill},
 		{"--np-hover", npHover},
+		{"--ui-hover", npHover},
+		{"--np-pressed", npPressed},
+		{"--ui-pressed", npPressed},
 		{"--np-face", npFace},
 		{"--np-face-hover", npFaceHover},
 		{"--np-ink", npInk},
+		{"--ui-ink", npInk},
 		{"--np-ink-2", npInk2},
+		{"--ui-ink-2", npInk2},
 		{"--np-ink-3", npInk3},
+		{"--ui-ink-3", npInk3},
 		{"--np-inverse", npInverse},
+		{"--ui-inverse", npInverse},
 		{"--np-line", npLine},
+		{"--ui-line", npLine},
 		{"--np-line-strong", npLineStrong},
+		{"--ui-line-strong", npLineStrong},
 		{"--np-red", npRed},
 		{"--np-red-hover", npRedHover},
 		{"--np-red-pressed", npRedPressed},
 		{"--np-on-red", npOnRed},
 		{"--np-red-ink", npRedInk},
+		{"--ui-red-ink", npRedInk},
 		{"--np-amber", npAmber},
+		{"--ui-amber", npAmber},
 		{"--np-focus", npFocus},
 	}
 	for _, kv := range vars {
@@ -467,45 +481,51 @@ func writeLoginCSS(b *strings.Builder, mode string, l LoginTokens) {
 }
 
 func writeCallerCSS(b *strings.Builder, mode string, c CallerTokens, fonts FontStacks) {
-	pairs := [][2]string{
-		{"--np-bg", c.Bg},
-		{"--np-canvas", c.Canvas},
-		{"--np-raised", c.Raised},
-		{"--np-fill", c.Fill},
-		{"--np-hover", c.Hover},
-		{"--np-pressed", c.Pressed},
-		{"--np-ink", c.Ink},
-		{"--np-ink-2", c.Ink2},
-		{"--np-ink-3", c.Ink3},
-		{"--np-line", c.Line},
-		{"--np-line-strong", c.LineStrong},
-		{"--np-tint", c.Tint},
-		{"--np-lime", c.Lime},
-		{"--np-lime-hover", c.LimeHover},
-		{"--np-on-lime", c.OnLime},
-		{"--np-lime-ink", c.LimeInk},
-		{"--np-red", c.Red},
-		{"--np-red-hover", c.RedHover},
-		{"--np-on-red", c.OnRed},
-		{"--np-red-ink", c.RedInk},
-		{"--np-amber", c.Amber},
-		{"--np-focus", c.Focus},
-		{"--np-radius-s", c.RadiusS},
-		{"--np-radius-m", c.RadiusM},
-		{"--np-radius-l", c.RadiusL},
+	pairs := []struct {
+		np, ui, val string
+	}{
+		{"--np-bg", "--ui-bg", c.Bg},
+		{"--np-canvas", "", c.Canvas},
+		{"--np-raised", "--ui-raised", c.Raised},
+		{"--np-fill", "--ui-fill", c.Fill},
+		{"--np-hover", "--ui-hover", c.Hover},
+		{"--np-pressed", "--ui-pressed", c.Pressed},
+		{"--np-ink", "--ui-ink", c.Ink},
+		{"--np-ink-2", "--ui-ink-2", c.Ink2},
+		{"--np-ink-3", "--ui-ink-3", c.Ink3},
+		{"--np-line", "--ui-line", c.Line},
+		{"--np-line-strong", "--ui-line-strong", c.LineStrong},
+		{"--np-tint", "", c.Tint},
+		{"--np-lime", "", c.Lime},
+		{"--np-lime-hover", "", c.LimeHover},
+		{"--np-on-lime", "", c.OnLime},
+		{"--np-lime-ink", "", c.LimeInk},
+		{"--np-red", "", c.Red},
+		{"--np-red-hover", "", c.RedHover},
+		{"--np-on-red", "", c.OnRed},
+		{"--np-red-ink", "--ui-red-ink", c.RedInk},
+		{"--np-amber", "--ui-amber", c.Amber},
+		{"--np-focus", "", c.Focus},
+		{"--np-radius-s", "", c.RadiusS},
+		{"--np-radius-m", "", c.RadiusM},
+		{"--np-radius-l", "", c.RadiusL},
 	}
 	var lines []string
 	if fonts.Display != "" {
-		lines = append(lines, "--np-font-display: "+fonts.Display+";")
+		lines = append(lines, "--np-font-display: "+fonts.Display+";", "--ui-font-display: "+fonts.Display+";")
 	} else if fonts.Sans != "" {
-		lines = append(lines, "--np-font-display: "+fonts.Sans+";")
+		lines = append(lines, "--np-font-display: "+fonts.Sans+";", "--ui-font-display: "+fonts.Sans+";")
 	}
 	if fonts.Sans != "" {
-		lines = append(lines, "--np-font-text: "+fonts.Sans+";")
+		lines = append(lines, "--np-font-text: "+fonts.Sans+";", "--ui-font-text: "+fonts.Sans+";")
 	}
 	for _, p := range pairs {
-		if p[1] != "" {
-			lines = append(lines, p[0]+": "+strings.ToLower(p[1])+";")
+		if p.val != "" {
+			v := strings.ToLower(p.val)
+			lines = append(lines, p.np+": "+v+";")
+			if p.ui != "" {
+				lines = append(lines, p.ui+": "+v+";")
+			}
 		}
 	}
 	if len(lines) == 0 {

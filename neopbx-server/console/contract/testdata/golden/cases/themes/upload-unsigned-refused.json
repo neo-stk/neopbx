@@ -31,6 +31,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "conflict.next_sha256"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -46,7 +49,7 @@
        "signed": false
       },
       "next_version": "1.0.0",
-      "package_id": "org.neopbx.theme.contract-test",
+      "package_id": "<id>",
       "package_name": "Contract Test",
       "requires_owner": false,
       "signer_changed": false,

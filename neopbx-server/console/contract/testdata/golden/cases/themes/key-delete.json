@@ -4,8 +4,7 @@
   "method": "DELETE",
   "path": "/api/packages/keys/{key_id}",
   "notes": [
-   "header Authorization: Bearer {secret:owner_themes_token}",
-   "no cookies"
+   "after a step-up"
   ]
  },
  "answers": [
