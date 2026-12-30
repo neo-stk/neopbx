@@ -229,7 +229,10 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		case asterisk.DialRinging:
 			l.ringing(now)
 		case asterisk.DialProgress:
-			l.progress = true
+			if !l.progress {
+				l.progress = true
+				c.dirty = true // the next server has to know
+			}
 		case asterisk.DialAnswer:
 			l.up(now)
 		}

@@ -83,7 +83,7 @@ func TestAnEmergencyCallStaysWithAServerThatSaidAnything(t *testing.T) {
 		first func(h *routingHarness) fake.Behaviour
 	}{
 		"100 Trying":    {[]string{"1", "2"}, func(*routingHarness) fake.Behaviour { return fake.Behaviour{RespondAfter: 20 * time.Second} }},
-		"early media":   {[]string{"1", "2"}, func(*routingHarness) fake.Behaviour { return fake.Behaviour{Progress: true} }},
+		"183, no sound": {[]string{"1", "2"}, func(*routingHarness) fake.Behaviour { return fake.Behaviour{Progress: true, NoSound: true} }},
 		"the only line": {[]string{"1"}, func(h *routingHarness) fake.Behaviour { return backAfter(h, never, answers) }},
 	} {
 		t.Run(name, func(t *testing.T) {

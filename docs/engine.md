@@ -541,8 +541,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
 
 An emergency dial (`OutboundDial`) tries the hops of its route in turn: each line, and a line's
 second server as a hop of its own. A hop with another to go rings for the emergency ring time per
-line (`Routing.EmergencyRing`) and is then left; the last one rings for the outbound ring time
-(#2264). Before it hangs up a line at the ring time, the engine asks Asterisk for the channel's
+line (`Routing.EmergencyRing`) and is then left, one that plays something for the outbound ring time; the last one stays
+(#2264, `staysLast`). Before it hangs up a line at the ring time, the engine asks Asterisk for the channel's
 state and keeps a line that is up, so an answer whose event is still on the way is never cut.
 It asks beside the loop, about every line leg at once, and an answer that comes meanwhile connects.
 A line whose channel Asterisk cannot tell about may have answered: it is asked about for the pair wait
@@ -595,7 +595,7 @@ time, and those count as hops still to go for the ones before it. A hop that ref
 not dialled again. A hop left again in that round is kept for one more round only if the round's
 last hop fails, so each round is shorter than the one before. A line that goes once its ring time is over counts as
 left, also when the engine had not hung it up yet. A hop with early media and no answer
-counts as ringing, so it is left and dialled again too. The failsafe does the same in
+is left later than one that rings (`playsOn`) and dialled again too. The failsafe does the same in
 `neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
 
 **The short first round** (#3262). While the route has another hop, a hop that sends nothing back at all is left after
@@ -653,18 +653,29 @@ the route take when every hop is left each time (`mostTime`): each round is one 
 outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 13 ring times at most, six and
 a half minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
 is checked. Each hop that said nothing has its one try by address, the last one for up to 32 seconds. All in all the call stays
-under ten minutes ([lines.md](lines.md#emergency-calls)): the more hops still have their try by address, the sooner the rounds are
+under 14 minutes ([lines.md](lines.md#emergency-calls)): the more hops still have their try by address, the sooner the rounds are
 over (`endTakesLonger`), and a line that is back is dialled once more only while there is time for it (`hasTimeFor`). The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
 since the next server may have another clock) and which hops had their try by address (`Addressed`). The server saves it
 every 10 seconds while it dials. So a call goes on with its time over a restart, however often the server restarts, and
 gets a line for one ring time at least from each server. When the last line rang for the outbound ring time before the time was
 over and nobody answered, the resting hops have their try by address too before the call ends.
 
-**Before it ends, a line has rung for the outbound ring time** (`ringsLast`), whatever ended the rounds: an emergency service may
-answer late, and a hop with another one behind it rings only for the ring time per line. A line that rings when nothing else is
-left goes on ringing. Else the hop that rang last is dialled once more, and at its address when Asterisk refuses it. A line that
-rings at its try by address counts too: then it has that time, and the call does not go back to the other one. It happens once in a
-call, and not for a line that refused the call since. The snapshot has the hop and whether one had the time (`RangLast`, `RangLong`).
+**Before it ends, a line has had long enough to answer** (`staysLast`), whatever ended the rounds: the emergency service may have
+the caller in its queue, and calling again puts them at its end. The line that rings or plays when nothing else is left stays until
+ten minutes after the start of the call, and for five minutes from its own dial at least (`Config.EmergencyStays`, and half of it).
+When none rings then, the hop that rang last is dialled once more (`ringsLast`), and at its address when Asterisk refuses it. A
+line that rings at its try by address counts too: then it stays, and the call does not go back to the other one. It happens once in
+a call, and not for a line that refused the call since. Asterisk's own limit for each dial is as long, since any line may turn out to
+be the last one. A line that rings at its try by address while another address is still to try is left for that one and has the call
+back after it, also when another line had the time already. One that had it itself does not. When nobody answers, the caller hears the announcement. A server that
+takes the call over during it plays it from the start once more and then ends the call, and a third one ends it at once
+(`refusesOn`). The snapshot has the hop and whether one had the time
+(`RangLast`, `RangLong`), and for how long the call goes on (`Lasts`).
+
+**A line that plays before it answers keeps the call for the outbound ring time**, also with another line to go (`playsOn`). At the
+end of the ring time per line Asterisk is asked whether sound has arrived from it (`CHANNEL(rtcp,rxcount)`), since it reports each
+`183 Session Progress`, also one without sound. Without an answer to that the line counts as ringing. Whether the sound is an
+announcement or the provider's ringing tone, nobody can tell.
 
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
 that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call

@@ -158,6 +158,7 @@ func TestAnEmergencyCallTriesItsLinesLessOftenInALongStop(t *testing.T) {
 // next one, which gives the call up only when nobody answers then either.
 func TestTheLastLineRingsOnWhileTheServerStops(t *testing.T) {
 	h, _, _ := checkedHarness(t)
+	endsAtTwoMinutes(h)
 	onlyLines(h, "1")
 	h.carrierA.SetNumber("112", rings)
 	h.a1.Dial("112")

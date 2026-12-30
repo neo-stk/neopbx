@@ -298,6 +298,7 @@ func TestARefusedLineGetsTheLocationAfterItsCheck(t *testing.T) {
 // and the last one rings long.
 func TestAnEmergencyCallTriesARefusedLineBeforeItGoesBack(t *testing.T) {
 	h, _, _ := checkedHarness(t, "trk-2")
+	endsAtTwoMinutes(h)
 	onlyLines(h, "1", "2")
 	h.carrierA.SetNumber("112", rings)
 	h.carrierB.SetNumber("112", rings)
@@ -348,6 +349,7 @@ func TestARingingLineIsKeptWhileTheRefusedOnesAreChecked(t *testing.T) {
 	for _, up := range []bool{false, true} {
 		t.Run(fmt.Sprintf("line 1 is back %v", up), func(t *testing.T) {
 			h, _, l := checkedHarness(t, "trk-1")
+			endsAtTwoMinutes(h)
 			onlyLines(h, "1", "2")
 			h.carrierB.SetNumber("112", rings)
 			l.hold("trk-1")

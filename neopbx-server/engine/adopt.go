@@ -212,6 +212,8 @@ type adoptSnapshot struct {
 	// goes on that talks on a line with HangupAt (unsureLine). An older server
 	// reads it in a ringing call only.
 	Dial *adoptDial `json:"dial,omitempty"`
+	// Refusal is the announcement an emergency call that no line took ends with.
+	Refusal *adoptRefusal `json:"refusal,omitempty"`
 	// paired: made from emergency marks without a snapshot (pairEmergency).
 	paired bool
 	// cut: its line went after they had talked (afterLineCut).
@@ -264,6 +266,9 @@ type adoptDial struct {
 	// the call ends (ringsLast). RangLong says that one had it already.
 	RangLast *adoptHop `json:"rang_last,omitempty"`
 	RangLong bool      `json:"rang_long,omitempty"`
+	// Lasts is for how many seconds the call goes on already, in steps of timeLeftEvery: its
+	// last line stays until so long after its start (staysUntilLast).
+	Lasts int `json:"lasts,omitempty"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second
@@ -365,6 +370,7 @@ type adoptLeg struct {
 	Cause     asterisk.Cause `json:"cause,omitempty"`
 	Started   time.Time      `json:"started"`
 	Ringing   time.Time      `json:"ringing,omitzero"`
+	Progress  bool           `json:"progress,omitempty"` // Leg.progress
 	Answered  time.Time      `json:"answered,omitzero"`
 	Outside   *legOutside    `json:"outside,omitempty"`
 	// Waits: the leg has no channel yet, its dial waits for an app (kept.go)
@@ -456,6 +462,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			legs = slices.Insert(slices.Delete(legs, i, i+1), 1, o.leg)
 		}
 	}
+	if _, ends := c.app.(*refusal); ends && c.rec.Emergency {
+		return legs, adoptRinging // the announcement that no line took it (refusesOn)
+	}
 	if len(legs) < 2 && !(ok && o.emergency) {
 		// Without a line leg only an emergency dial, which has a line still to
 		// try then: a fresh engine finds it in the dial's place
@@ -530,6 +539,8 @@ func (c *Call) keepForAdoption() {
 	dial, _ := c.app.(*OutboundDial)
 	if dial != nil && dial.emergency && state == adoptRinging {
 		s.Dial = dial.place(c)
+	} else if r, ok := c.app.(*refusal); ok {
+		s.Refusal = &adoptRefusal{Outcome: r.outcome, Cause: r.cause, Prompt: r.prompt, Playback: string(r.playback), Again: r.again}
 	} else if u := c.unsure; u != nil && !u.untold && state == adoptTalking {
 		// Of an untold one nobody knows that a hang-up is out: only this server,
 		// which sees the line go, goes on without it
@@ -580,7 +591,7 @@ func (c *Call) keepForAdoption() {
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
-			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
+			Started: l.StartedAt, Ringing: l.RingingAt, Progress: l.progress, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
@@ -1817,7 +1828,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if checking := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
+	if checking := s.State == adoptRinging && (s.Dial != nil || s.Refusal != nil) && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {
@@ -2032,6 +2043,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				}
 				return ""
 			}
+		}
+		if c.rec.Emergency && s.Refusal != nil {
+			if c.refusesOn(*s.Refusal); !c.ended {
+				c.save()
+			}
+			return ""
 		}
 		if c.rec.Emergency && e.resumeEmergencyDial(c, s, legs, app) {
 			if !c.ended {
@@ -2350,7 +2367,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string, late bool) (*Leg, string)
 func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
-		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
+		StartedAt: sl.Started, RingingAt: sl.Ringing, progress: sl.Progress, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}

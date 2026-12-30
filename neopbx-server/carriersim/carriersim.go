@@ -221,6 +221,9 @@ type Options struct {
 	// rings on RingEmergency after this long, in whole seconds, instead of
 	// never: a control room that answers late (#2264).
 	AnswerEmergencyAfter time.Duration
+	// EmergencyPlays makes it play the first tone until then (183 with sound) instead of
+	// ringing, as the announcement of a control room whose lines are all busy.
+	EmergencyPlays bool
 	// EmergencyNumbers are the numbers the sink takes: Germany's 110 and
 	// 112 when empty.
 	EmergencyNumbers []string
@@ -305,6 +308,7 @@ type templateData struct {
 	KeepsHeader          string
 	RingEmergency        string
 	AnswerEmergencyAfter int
+	EmergencyPlays       bool
 	EmergencyNumbers     []string
 	Tones                []int
 	Provider             *providerData
@@ -502,7 +506,7 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		if opts.RingEmergency == "" || opts.AnswerEmergencyAfter < time.Second {
 			return nil, fmt.Errorf("carriersim: answering emergency calls after %s needs RingEmergency and a second or more", opts.AnswerEmergencyAfter)
 		}
-		s.data.AnswerEmergencyAfter = int(opts.AnswerEmergencyAfter / time.Second)
+		s.data.AnswerEmergencyAfter, s.data.EmergencyPlays = int(opts.AnswerEmergencyAfter/time.Second), opts.EmergencyPlays
 	}
 	if opts.Provider != nil {
 		if s.data.Provider, err = provider(*opts.Provider); err != nil {

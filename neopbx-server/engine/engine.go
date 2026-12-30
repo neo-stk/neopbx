@@ -186,6 +186,10 @@ type Config struct {
 	// OutboundRingTimeout is how long an outside number may ring. The
 	// default is two minutes.
 	OutboundRingTimeout time.Duration
+	// EmergencyStays is until when after its start an emergency call stays at the line that
+	// rings when nothing else is left, and half of it is how long that line has from its own
+	// dial at least. The default is ten minutes.
+	EmergencyStays time.Duration
 	// Route picks the application for a dialled internal number. The
 	// default resolves it through Destinations.
 	Route Route
@@ -486,6 +490,9 @@ func New(cfg Config) (*Engine, error) {
 	}
 	if cfg.OutboundRingTimeout <= 0 {
 		cfg.OutboundRingTimeout = 2 * time.Minute
+	}
+	if cfg.EmergencyStays <= 0 {
+		cfg.EmergencyStays = 10 * time.Minute
 	}
 	if cfg.Route == nil {
 		dests := cfg.Destinations

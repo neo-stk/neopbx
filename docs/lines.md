@@ -408,14 +408,15 @@ as ringing. Measured with every mix of lines that say nothing, only ring or refu
 An emergency call never ends while a line that only rang could still be tried. A line that was
 left at the ring time is kept: once every line of the route has been tried, the call goes back to
 the lines it left, in their order, and the last of them rings without the ring time per line,
-as the last line of the route does: with the engine up for the outbound ring time (two minutes),
-in the failsafe until the caller or the provider hangs up. A line that refused the call or failed
+as the last line of the route does: with the engine up until ten minutes after the start of the call and for five minutes at
+least, since calling again puts the caller at the end of the emergency service's queue, in the failsafe until the caller or the
+provider hangs up. A line that refused the call or failed
 is not tried again. Each server of a line with a second server counts as a line of its own here.
 If the last line fails at once, the call goes round the lines it left in that round once more, so
 each round is shorter than the one before. The call ends only when no line is left that only rang,
-or when the last line rang for its full time without an answer. A line that sends early media
-(183 with audio) and never answers counts as ringing: it is left at the ring time and the call
-comes back to it.
+or when the last line rang for its full time without an answer. A line that plays something before it answers (183 with
+audio), as an emergency service whose lines are all busy, keeps the call for two minutes before the next line has its turn. The
+call comes back to it like to one that rang.
 
 Asterisk does not dial a line whose last check (OPTIONS) got no answer until a later check gets one, some
 seconds later (up to two minutes over TCP and TLS, see [States](#states), and up to a minute by default on an

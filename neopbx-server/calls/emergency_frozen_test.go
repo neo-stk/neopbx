@@ -70,7 +70,7 @@ func standsStill(t *testing.T, last bool, answers time.Duration) (*calls.PBX, ch
 		Engine: func(_ *calls.PBX, cfg *engine.Config) {
 			cfg.CommandTimeout = 2 * time.Second
 			if last {
-				cfg.OutboundRingTimeout = frozenAfter
+				cfg.OutboundRingTimeout, cfg.EmergencyStays = frozenAfter, frozenAfter
 			}
 			cfg.Asterisk = frozenRing{cfg.Asterisk, t, func() *calls.PBX { return pbx }, frozenAfter - 500*time.Millisecond, stands, frozen}
 		},
