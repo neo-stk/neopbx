@@ -30,6 +30,7 @@
     "Forwarding.has_office_hours": false,
     "Forwarding.office_hours": null,
     "LookupContact.numbers": [],
+    "Me.picture_on_websites": false,
     "PresenceEntry.department_name": "",
     "PresenceEntry.numbers": [],
     "Recording.conference_room_id": "",

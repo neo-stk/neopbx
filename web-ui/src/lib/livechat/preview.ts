@@ -96,7 +96,7 @@ export function configOf(s: Sample): Record<string, unknown> {
 		texts: s.texts,
 		// Always there: "not on phones" would hide it in a narrow window
 		look: { ...s.look, show_on_mobile: true },
-		icon: s.icon ? 'preview' : '',
+		icon: s.icon ? '1' : '',
 		prechat: { name: 'off', email: 'off', phone: 'off' },
 		offline_form: false,
 		ratings_enabled: false,
