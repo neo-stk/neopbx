@@ -74,10 +74,11 @@ const (
 	// asked whether it is there, which it is before its call ends for that: one on
 	// hold, or one that leaves out silence, sends nothing either.
 	phoneAnswers = 2 * time.Second
-	// lineRings is how long a call rings on the line until it ends, as long as the
-	// server lets a last line ring: a phone may wait an hour by itself, and nobody
-	// else could use the line for as long.
-	lineRings = 2 * time.Minute
+	// lineRings is how long a call rings on the line until it ends, as in the
+	// server's failsafe: a phone may wait an hour by itself, and nobody else
+	// could use the line for as long. One with sound before the answer (183) goes
+	// on: it may stand in the emergency centre's queue, whose announcement that is.
+	lineRings = 10 * time.Minute
 )
 
 // apply takes the line from the state or the server; nil takes it away. Calls
@@ -592,6 +593,7 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 		pause  time.Duration
 		until  time.Time
 		nobody <-chan time.Time // answered the call that rings
+		sound  bool             // comes from the line before an answer
 	)
 	// A phone that sent nothing for long is asked beside the loop, and the call
 	// ends only when it does not answer
@@ -663,7 +665,9 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 			}
 			switch ev.kind {
 			case deviceRings:
-				if nobody == nil {
+				if ev.msg.Status == 183 && ev.msg.HasSDP() {
+					nobody, sound = nil, true
+				} else if nobody == nil && !sound {
 					nobody = time.After(cmp.Or(o.rings, lineRings))
 				}
 				respond(ev.msg.Status, ev.msg.Reason, ev.msg)

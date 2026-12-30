@@ -929,7 +929,11 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		if ring == 0 {
 			ring = DefaultEmergencyRingSeconds
 		}
-		ringTime := fmt.Sprintf(`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?%d:%d)})`, LastEmergencyRingSeconds, ring)
+		last := e.LastRingSeconds
+		if last == 0 {
+			last = LastEmergencyRingSeconds
+		}
+		ringTime := fmt.Sprintf(`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?%d:%d)})`, last, ring)
 		var ppiTrunks []Trunk
 		for _, t := range cfg.Trunks {
 			if t.SendPPI {
@@ -1008,7 +1012,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			"NOANSWER (a 480, a hang-up before the answer), is not tried again. Once",
 			"the route is through the call goes back to the trunks left, in their",
 			"order; a round over them leaves the ones that rang again for the next",
-			fmt.Sprintf("round. The last one (NPBX_LAST) rings for %d seconds, and the call ends", LastEmergencyRingSeconds),
+			fmt.Sprintf("round. The last one (NPBX_LAST) rings for %d seconds, and the call ends", last),
 			"when nobody answers there.",
 		)
 		// Each empty variable reads as 0 or "", so the expression stays

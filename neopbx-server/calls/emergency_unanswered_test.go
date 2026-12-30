@@ -13,9 +13,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 )
 
-// With the server down, the failsafe ends an emergency call nobody answers
-// two minutes after the last line began to ring: the phones wait an hour by
-// themselves (#3476). b1 has one line; b2 leaves it for a second one, which
+// With the server down, the failsafe ends an emergency call nobody answers once
+// the last line has rung its time, ten minutes and here 20 seconds: the phones
+// wait an hour by themselves (#3476). b1 has one line; b2 leaves it for a second one, which
 // refuses the call, and goes back to it.
 func TestTheFailsafeEndsAnEmergencyCallNobodyAnswers(t *testing.T) {
 	t.Parallel()
@@ -26,7 +26,7 @@ func TestTheFailsafeEndsAnEmergencyCallNobodyAnswers(t *testing.T) {
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			first := astconf.EmergencyHop{TrunkID: calls.TrunkAddress, CallerID: cfg.Emergency.Route[0].CallerID}
 			cfg.Emergency.Route = []astconf.EmergencyHop{first, {TrunkID: calls.TrunkRegistration, CallerID: first.CallerID}}
-			cfg.Emergency.RingSeconds = astconf.MinEmergencyRingSeconds
+			cfg.Emergency.RingSeconds, cfg.Emergency.LastRingSeconds = astconf.MinEmergencyRingSeconds, 20
 			for i, d := range cfg.Devices {
 				if d.ID == "b1" {
 					cfg.Devices[i].EmergencyRoute = []astconf.EmergencyHop{first}
@@ -36,9 +36,9 @@ func TestTheFailsafeEndsAnEmergencyCallNobodyAnswers(t *testing.T) {
 		},
 	})
 	p.WaitRegistered()
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	const last = astconf.LastEmergencyRingSeconds * time.Second
+	const last = 20 * time.Second
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	for device, want := range map[string]time.Duration{"b1": last, "b2": last + astconf.MinEmergencyRingSeconds*time.Second} {

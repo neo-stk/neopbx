@@ -1348,7 +1348,7 @@ Some phones end an outgoing call by themselves when nobody has answered it for a
 too: an extension after its ring time, an outside number after two minutes, and a queue answers the caller, so no
 phone counts there. An emergency call is what needs longer. It goes from line to line for 14 ring times at most
 ([lines.md](lines.md)), seven minutes with the default of 30 seconds per line and 28 minutes with the longest of
-120, and the line that rings then keeps its ring time. With the server down the failsafe gives the last line two
+120, and the line that rings then keeps its ring time. With the server down the failsafe gives the last line ten
 minutes, and so does a site's own line at the gateway. So the files give the phone an hour, or the maker's highest value where that
 is lower (#3476):
 

@@ -859,9 +859,11 @@ type Emergency struct {
 	OutsideLines []numbering.OutsideLine
 	// RingSeconds is how long an emergency call rings on one hop of its
 	// route before the failsafe tries the next hop (#2264); 0 is
-	// DefaultEmergencyRingSeconds. The last hop rings for
-	// LastEmergencyRingSeconds.
+	// DefaultEmergencyRingSeconds.
 	RingSeconds int
+	// LastRingSeconds is how long the last hop rings; 0 is
+	// LastEmergencyRingSeconds. Only the call tests set it.
+	LastRingSeconds int
 	// Sounds are what the failsafe plays (#232), each a list of sound
 	// files Asterisk plays one after the other: absolute paths without
 	// their extension, from the installed sound pack or a recording of
@@ -892,9 +894,11 @@ const (
 	MinEmergencyRingSeconds     = 15
 	MaxEmergencyRingSeconds     = 120
 	// LastEmergencyRingSeconds is how long the last hop rings before the
-	// failsafe ends the call, as with the engine: a phone may wait an hour
-	// by itself, and the line would be taken for as long (#3476).
-	LastEmergencyRingSeconds = MaxEmergencyRingSeconds
+	// failsafe ends the call: a phone may wait an hour by itself, and the
+	// line would be taken for as long (#3476). It is long, since the call
+	// may stand in the emergency centre's queue, with an announcement before
+	// the answer, which Dial cannot tell from ringing.
+	LastEmergencyRingSeconds = 600
 )
 
 // MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:

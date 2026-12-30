@@ -29,6 +29,9 @@ func TestThePhoneLeavesAnUnansweredCallToTheServer(t *testing.T) {
 		"grandstream": "", // nor do door stations dial 112
 		"snom":        "", "snom SP": `<pa1_call_timeout perm="R">0</pa1_call_timeout>`,
 	}
+	// Where the files leave the setting out, nobody puts it back: the PA1+ and the
+	// door stations keep their own time, and Alcatel-Lucent's is not explained
+	leftOut := []string{"pa1_call_timeout", "RingingTimeout", "<P14847>", "<P95025>", "<P95125>", "<P95225>"}
 	for _, v := range c.Vendors() {
 		for _, m := range v.Models {
 			line, ok := want[v.ID+" "+m.Family]
@@ -50,6 +53,11 @@ func TestThePhoneLeavesAnUnansweredCallToTheServer(t *testing.T) {
 					t.Fatal(err)
 				}
 				n += strings.Count(string(body), line)
+				for _, name := range leftOut {
+					if line == "" && strings.Contains(string(body), name) {
+						t.Errorf("%s: %s sets %s", m.ID, filepath.Base(f), name)
+					}
+				}
 			}
 			if line != "" && n != 1 {
 				t.Errorf("%s: its files hold %q %d times, want once", m.ID, line, n)

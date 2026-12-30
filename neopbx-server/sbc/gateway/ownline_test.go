@@ -23,7 +23,7 @@ type lineDevice struct {
 	busy bool
 	mute bool          // it answers nothing
 	wait time.Duration // from 100 Trying to the answer
-	ring bool          // it says 180 Ringing meanwhile
+	ring int           // what it says meanwhile: 180, 183, or 183 with sound as -183
 }
 
 func newLineDevice(t *testing.T) *lineDevice {
@@ -69,8 +69,11 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			if m.Method == "INVITE" && wait > 0 {
 				conn.WriteToUDPAddrPort(sbc.Response(m, 100, "Trying"), from)
-				if ring {
-					conn.WriteToUDPAddrPort(sbc.Response(m, 180, "Ringing"), from)
+				switch {
+				case ring > 0:
+					conn.WriteToUDPAddrPort(sbc.Response(m, ring, "Progress"), from)
+				case ring < 0:
+					conn.WriteToUDPAddrPort(sbc.ResponseWith(m, -ring, "Progress", nil, sdp), from)
 				}
 				time.AfterFunc(wait, say)
 				continue
@@ -589,7 +592,7 @@ func TestTheLineIsFreeAfterAHangUp(t *testing.T) {
 // call, and somebody else may need it (#3476). One that was answered in time goes on.
 func TestACallNobodyAnswersGivesTheLineUp(t *testing.T) {
 	d := newLineDevice(t)
-	d.set(func() { d.wait, d.ring = time.Hour, true })
+	d.set(func() { d.wait, d.ring = time.Hour, 180 })
 	o := d.line(t)
 	o.rings = 500 * time.Millisecond
 	p := newAPhone(t, o.opens(t))
@@ -602,6 +605,24 @@ func TestACallNobodyAnswersGivesTheLineUp(t *testing.T) {
 	time.Sleep(time.Second)
 	if got := p.said("again"); got != "100 180 200" {
 		t.Errorf("an answered call hears %s", got)
+	}
+}
+
+// A line that sends sound before the answer keeps the call: that may be the
+// announcement of the emergency centre's queue, and who calls again is its last.
+// Without sound a 183 is ringing like any other.
+func TestACallWithSoundBeforeTheAnswerGoesOn(t *testing.T) {
+	for ring, want := range map[int]string{-183: "100 183 200", 183: "100 183 480"} {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+			d := newLineDevice(t)
+			d.set(func() { d.wait, d.ring = 2*time.Second, ring })
+			o := d.line(t)
+			o.rings = 500 * time.Millisecond
+			p := newAPhone(t, o.opens(t))
+			p.sends("INVITE", "call", 1, to112)
+			eventually(t, "the phone does not hear "+want, func() bool { return p.said("call") == want })
+		})
 	}
 }
 
