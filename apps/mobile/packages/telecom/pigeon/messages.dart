@@ -57,7 +57,7 @@ class WireTelecomConfig {
     required this.provisionalCallerName,
     required this.carSupportEnabled,
     this.pushServerIds,
-    this.keepsPushServerIds,
+    this.leftPushServerIds,
   });
 
   final String appName;
@@ -74,8 +74,9 @@ class WireTelecomConfig {
   /// keeps the last list. Android rings no call push for another id.
   final List<String>? pushServerIds;
 
-  /// [pushServerIds] come to the last list instead of replacing it.
-  final bool? keepsPushServerIds;
+  /// Not null: [pushServerIds] come to the last list instead of replacing it,
+  /// and these leave it. A phone without a list stays without one.
+  final List<String>? leftPushServerIds;
 }
 
 class WireIncomingCallRequest {

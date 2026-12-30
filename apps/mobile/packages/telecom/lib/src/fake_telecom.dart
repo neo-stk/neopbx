@@ -158,9 +158,9 @@ class FakeTelecom implements Telecom {
   @override
   Future<void> configure(TelecomConfig config) async {
     // As on the phone: a config without the list keeps the last one, one that
-    // keeps it adds its own.
+    // names who left changes it.
     final before = this.config.pushServerIds;
-    final keep = before != null && (config.pushServerIds == null || config.keepsPushServerIds);
+    final keep = config.pushServerIds == null || config.leftPushServerIds != null;
     this.config = keep
         ? TelecomConfig(
             appName: config.appName,
@@ -172,7 +172,12 @@ class FakeTelecom implements Telecom {
             iconAssetName: config.iconAssetName,
             provisionalCallerName: config.provisionalCallerName,
             carSupportEnabled: config.carSupportEnabled,
-            pushServerIds: {...before, ...?config.pushServerIds}.toList(),
+            pushServerIds: before == null
+                ? null
+                : {
+                    ...before.where((id) => !(config.leftPushServerIds ?? const []).contains(id)),
+                    ...?config.pushServerIds,
+                  }.toList(),
           )
         : config;
   }

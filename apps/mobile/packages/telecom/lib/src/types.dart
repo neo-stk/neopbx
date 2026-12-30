@@ -76,7 +76,7 @@ class TelecomConfig {
     this.provisionalCallerName = 'Incoming call',
     this.carSupportEnabled = true,
     this.pushServerIds,
-    this.keepsPushServerIds = false,
+    this.leftPushServerIds,
   }) : assert(maxCallGroups >= 1 && maxCallGroups <= 2),
        assert(maxCallsPerCallGroup >= 1 && maxCallsPerCallGroup <= 2);
 
@@ -96,16 +96,17 @@ class TelecomConfig {
   /// reported. Null keeps the last list.
   final List<String>? pushServerIds;
 
-  /// [pushServerIds] come to the last list instead of replacing it: the app
-  /// can't tell yet whether all of that one still count.
-  final bool keepsPushServerIds;
+  /// Not null: [pushServerIds] come to the last list instead of replacing it,
+  /// as the app can't tell yet whether all of that one still count, and these
+  /// leave it. A phone without a list rings for all and stays without one.
+  final List<String>? leftPushServerIds;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
         other is TelecomConfig &&
             _sameList(other.pushServerIds, pushServerIds) &&
-            other.keepsPushServerIds == keepsPushServerIds &&
+            _sameList(other.leftPushServerIds, leftPushServerIds) &&
             other.appName == appName &&
             other.maxCallGroups == maxCallGroups &&
             other.maxCallsPerCallGroup == maxCallsPerCallGroup &&
@@ -129,7 +130,7 @@ class TelecomConfig {
     provisionalCallerName,
     carSupportEnabled,
     pushServerIds == null ? null : Object.hashAll(pushServerIds!),
-    keepsPushServerIds,
+    leftPushServerIds == null ? null : Object.hashAll(leftPushServerIds!),
   );
 }
 

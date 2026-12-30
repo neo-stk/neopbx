@@ -137,6 +137,12 @@ class PushService {
   final Set<String> _seenWakes = <String>{};
   final Completer<void> _systemsKnown = Completer<void>();
   Set<String> _signedIn = const <String>{};
+
+  /// The relay's ids read since the start, by phone system, and those of the
+  /// ones signed out since then.
+  final _seenServerIds = <String, String>{};
+  final _leftServerIds = <String>{};
+  int _publishing = 0;
   StreamSubscription<tc.TelecomEvent>? _eventsSub;
   StreamSubscription<AppDevice>? _devicesSub;
   tc.PushTokens? _tokens;
@@ -234,9 +240,10 @@ class PushService {
   // the app has seen a signed-in phone system, whose list may be unreadable
   // too, and while none of them can be read. One that can't, whose id was never
   // written down here (the first start after an update), may be on that list:
-  // the ids of the others come to it.
+  // the ids of the others come to it, and those of who signed out leave it.
   Future<void> _publishServerIds() async {
     if (!_hadSystems) return;
+    final mine = ++_publishing;
     final before = await _publishedIds();
     final ids = <String, String>{};
     var keep = false;
@@ -248,7 +255,16 @@ class PushService {
       }
       if (serverId.isNotEmpty) ids[id] = serverId;
     }
-    if (_disposed || (ids.isEmpty && _unreadable.isNotEmpty)) return;
+    if (_disposed || mine != _publishing) return;
+    for (final MapEntry(key: id, value: serverId) in _seenServerIds.entries) {
+      if (!_signedIn.contains(id)) _leftServerIds.add(serverId);
+    }
+    _seenServerIds.addAll(ids);
+    _leftServerIds.removeAll(ids.values);
+    if (ids.isEmpty && _unreadable.isNotEmpty) {
+      if (_leftServerIds.isEmpty) return;
+      keep = true;
+    }
     if (!keep && !mapEquals(ids, before)) {
       try {
         await _prefs.setString(serverIdsKey, jsonEncode(ids));
@@ -256,7 +272,7 @@ class PushService {
         // Only a state that can't be read needs it.
       }
     }
-    await _calls.setPushServerIds(ids.values, keep: keep);
+    await _calls.setPushServerIds(ids.values, left: keep ? _leftServerIds : null);
   }
 
   /// The ids given last, by phone system; null when none were written down.

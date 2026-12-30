@@ -372,7 +372,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   CallSettings _settings = const CallSettings();
   bool _telecomConfigured = false;
   List<String>? _pushServerIds;
-  bool _keepsPushServerIds = false;
+  List<String>? _leftPushServerIds;
   bool _microphoneAllowed = true;
   int _endToneSeq = 0;
   bool _disposed = false;
@@ -643,7 +643,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           ringtoneSound: ringToneSoundFile(_settings.ringTone),
           provisionalCallerName: _provisionalCallerName,
           pushServerIds: _pushServerIds,
-          keepsPushServerIds: _keepsPushServerIds,
+          leftPushServerIds: _leftPushServerIds,
         ),
       );
     } on Object {
@@ -687,13 +687,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// next push that starts the app.
   /// The relay's ids of the phone systems signed in here (#869): the phone
   /// rings for no call push of another id, a phone system it left.
-  /// [keep]: beside those the phone knows already, while the app can't tell
-  /// whether they still count.
-  Future<void> setPushServerIds(Iterable<String> ids, {bool keep = false}) async {
+  /// [left], while the app can't tell whether those the phone knows still
+  /// count: they come to them, and only these leave.
+  Future<void> setPushServerIds(Iterable<String> ids, {Iterable<String>? left}) async {
     final sorted = ids.toSet().toList()..sort();
-    if (_disposed || (keep == _keepsPushServerIds && listEquals(_pushServerIds, sorted))) return;
+    final gone = left == null ? null : (left.toSet().toList()..sort());
+    if (_disposed || (listEquals(gone, _leftPushServerIds) && listEquals(_pushServerIds, sorted))) return;
     _pushServerIds = List.unmodifiable(sorted);
-    _keepsPushServerIds = keep;
+    _leftPushServerIds = gone;
     if (_telecomConfigured) await _configureTelecom();
   }
 
