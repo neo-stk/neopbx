@@ -520,6 +520,43 @@ void main() {
     }, variant: _desktop);
   }
 
+  for (final section in [StripSection.recent, StripSection.contacts]) {
+    testWidgets('a pasted text with two numbers shows both, and Enter calls none, in ${section.name} (#1037)', (
+      tester,
+    ) async {
+      final starter = _Starter();
+      final (container, _) = await _pump(tester, overrides: [callStarterProvider.overrideWithValue(starter)]);
+      container.read(stripProvider.notifier).show(section);
+      await _settle(tester);
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async => switch (call.method) {
+            'Clipboard.getData' => {'text': 'Tel 030 23125 417\nFax 030 23125 418'},
+            'Clipboard.hasStrings' => {'value': true},
+            _ => null,
+          },
+        );
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.tap(find.byKey(const ValueKey('strip-field')));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await _settle(tester);
+      expect(find.text('030 23125 417'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('strip-results')), matching: find.text('Fax')),
+        findsOneWidget,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await _settle(tester);
+      expect(starter.placed, isEmpty);
+      await tester.tap(find.text('030 23125 417'));
+      await _settle(tester);
+      expect(starter.placed, ['03023125417']);
+    }, variant: _desktop);
+  }
+
   testWidgets('a ringing call opens the column; Enter answers, Esc declines; folded, the strip shows both', (
     tester,
   ) async {

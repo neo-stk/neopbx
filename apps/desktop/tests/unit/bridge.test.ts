@@ -89,6 +89,16 @@ describe('the bridge’s checks', () => {
 		expect(readDial({ number: '030 23125000', call: true })).toBeNull();
 		expect(readDial({ number: '202', call: 'yes' })).toBeNull();
 		expect(readDial({ number: '1'.repeat(33), call: false })).toBeNull();
+		// The selected text goes along, of which the page may show several numbers
+		const text = 'Tel 030 23125 417, Fax 030 23125 418';
+		expect(readDial({ number: '03023125417', call: true, text })).toEqual({
+			number: '03023125417',
+			call: true,
+			text
+		});
+		expect(readDial({ number: '03023125417', call: true, text: 'x'.repeat(201) })).toBeNull();
+		expect(readDial({ number: '', call: true, text })).toEqual({ number: '', call: true, text });
+		expect(readDial({ number: '', call: true })).toBeNull();
 	});
 
 	it('validate call actions and incoming window actions', () => {

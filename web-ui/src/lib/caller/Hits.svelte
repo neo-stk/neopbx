@@ -1,7 +1,8 @@
 <!--
   What the field found, under it: a grid with a row for everybody, the
   person in the first cell and their Call in the second. A click on the
-  row opens the person, Call calls. The arrow keys come from the field,
+  row opens the person, Call calls; one of several pasted numbers goes
+  into the field instead. The arrow keys come from the field,
   which keeps the focus and names the chosen cell (aria-activedescendant).
 -->
 <script lang="ts">
@@ -59,7 +60,9 @@
 								>{#if h.colleague}<PresenceMark
 										mark={presenceOf(h.colleague).mark}
 										label={joinParts([t(presenceOf(h.colleague).key), h.colleague.number])}
-									/>{:else if h.contact}{joinParts([
+									/>{:else if h.pasted}{h.pasted.fax
+										? t('caller.tabs.fax')
+										: ''}{:else if h.contact}{joinParts([
 										h.contact.provider_name,
 										...(h.number ? [formatPhone(h.number)] : [])
 									])}{:else if h.name && h.number}{formatPhone(h.number)}{/if}</span

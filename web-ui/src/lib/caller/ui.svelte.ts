@@ -24,6 +24,7 @@ import { parked } from './parked.svelte.ts';
 import { engineCallFor } from '#lib/webcaller/callmatch.ts';
 import { appendKey, cleanNumber, pasted } from '#lib/webcaller/dial.ts';
 import type { Party } from './party.ts';
+import type { Pasted } from './smartpaste.ts';
 import { viewport } from './viewport.svelte.ts';
 
 /** The sheets of the caller, one at a time */
@@ -66,6 +67,8 @@ export const FIRST_RUN_PREF = 'neopbx_caller_first_run';
 class CallerUi {
 	/** What is typed in the field (on a phone on the keypad): a number or a name */
 	number = $state('');
+	/** The numbers of a pasted text that holds several, to pick one from while the field is empty */
+	choice = $state.raw<Pasted[]>([]);
 	/** The key typed on the keyboard just now, for the pressed look */
 	pressed = $state<string | null>(null);
 	/** Tones sent in the current call */
@@ -155,6 +158,7 @@ class CallerUi {
 
 	type(key: string): void {
 		this.failure = '';
+		this.choice = [];
 		if (this.number.length >= 32) return;
 		this.number = key === '+' ? (this.number ? this.number : '+') : appendKey(this.number, key);
 		this.flash(key);
@@ -162,6 +166,7 @@ class CallerUi {
 
 	typeLetter(ch: string): void {
 		this.failure = '';
+		this.choice = [];
 		if (this.number.length < 32) this.number += ch;
 	}
 
@@ -172,7 +177,16 @@ class CallerUi {
 
 	paste(text: string): void {
 		this.failure = '';
+		this.choice = [];
 		this.number = pasted('', text).slice(0, 32);
+	}
+
+	/** Fills in a pasted number, or shows several to pick from */
+	pasteNumbers(numbers: Pasted[]): void {
+		if (numbers.length < 2) return this.paste(numbers[0]?.number ?? '');
+		this.failure = '';
+		this.number = '';
+		this.choice = numbers;
 	}
 
 	flash(key: string): void {
@@ -199,6 +213,7 @@ class CallerUi {
 				this.say(t('caller.dial.rings_on', { device: device?.name ?? '' }));
 			}
 			this.number = '';
+			this.choice = [];
 			this.dtmf = '';
 			// Never closes it: a call without the microphone has opened large by now
 			if (viewport.layout === 'phone') this.large = true;

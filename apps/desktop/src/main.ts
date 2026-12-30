@@ -1130,12 +1130,14 @@ function recordLocalRecent(host: SystemHost, number: string, name = ''): void {
 	updateTray();
 }
 
-function dialOnSystem(systemId: string, number: string, call: boolean): void {
+function dialOnSystem(systemId: string, number: string, call: boolean, text = ''): void {
 	const host = hosts.get(systemId) ?? getActiveHost();
 	if (!host) return;
 	switchToSystem(host.system.id, { show: true, focus: true });
-	recordLocalRecent(host, number);
-	const req: DialRequest = { number, call };
+	// Which number of a text is called the page decides, and reports it with the recent ones; one of an
+	// older server calls `number` and reports none
+	if (number && (!text || host.state?.recent_numbers === undefined)) recordLocalRecent(host, number);
+	const req: DialRequest = text ? { number, call, text } : { number, call };
 	if (host.loaded && !host.offline) host.window.webContents.send(CHANNEL.dial, req);
 	else host.pendingDial = [...host.pendingDial.slice(-2), req];
 }
@@ -1440,9 +1442,12 @@ function handleCallDecision(systemId: string, callId: string, action: 'answer' |
 async function onDialHotkey(): Promise<void> {
 	const selected = process.platform === 'linux' ? await clipboard.selection.readText().catch(() => '') : '';
 	const text = selected || (await clipboard.readText().catch(() => ''));
-	const n = numberInText(text);
+	// Never cut: half a number is another one
+	const selection = text.trim().length > 200 ? '' : text.trim();
+	const n = numberInText(selection) ?? '';
 	const active = getActiveHost();
-	if (n && active) dialOnSystem(active.system.id, n, true);
+	if (active && /\d/.test(selection))
+		dialOnSystem(active.system.id, n, true, selection === n ? '' : selection);
 	else if (Notification.isSupported())
 		new Notification({ title: 'NeoPBX', body: tr('desktop.hotkey_no_number'), silent: dndActive }).show();
 }

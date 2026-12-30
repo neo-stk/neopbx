@@ -15,17 +15,20 @@ import 'number_format.dart';
 /// (or on iOS probably holds) a phone number. Never logged or stored.
 @immutable
 class SmartPasteOffer {
-  const SmartPasteOffer({this.number, this.token});
+  const SmartPasteOffer({this.numbers = const [], this.token});
 
-  /// Cleaned dialable number when already read (Android), or null when only
-  /// detected via OS pattern detection (iOS) so the clipboard is read on tap.
-  final String? number;
+  /// Cleaned dialable number when already read (Android), several to pick from,
+  /// or none when only detected via OS pattern detection (iOS) so the clipboard
+  /// is read on tap.
+  final List<Pasted> numbers;
 
   /// Opaque clipboard generation token (`changeCount` / `timestamp`) kept only
   /// in memory to avoid repeating or re-reading the same clipboard item.
   final String? token;
 
-  bool get hasKnownNumber => number != null && number!.isNotEmpty;
+  String? get number => numbers.length == 1 ? numbers.single.number : null;
+
+  bool get hasKnownNumber => number != null;
 }
 
 final smartPasteProvider = NotifierProvider<SmartPasteController, SmartPasteOffer?>(SmartPasteController.new);
@@ -114,25 +117,28 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
             return;
           }
         }
-        final extracted = extractSmartPastePhoneNumber(probe.text ?? '');
-        if (extracted == null) {
+        final found = smartPasteNumbers(probe.text ?? '');
+        if (found.isEmpty) {
           if (token != null) _handledTokens.add(token);
           state = null;
           return;
         }
-        if (_handledHashes.contains(_fingerprint(extracted))) {
+        if (found.every((n) => _handledHashes.contains(_fingerprint(n.number)))) {
           if (token != null) _handledTokens.add(token);
           state = null;
           return;
         }
-        state = SmartPasteOffer(number: extracted, token: token);
+        state = SmartPasteOffer(numbers: found, token: token);
     }
   }
 
-  /// Records an explicitly pasted number in memory so smart paste does not
-  /// offer the same number right after.
-  void markHandledNumber(String number) {
-    if (number.isNotEmpty) _handledHashes.add(_fingerprint(number));
+  /// Records explicitly pasted numbers in memory so smart paste does not
+  /// offer the same ones right after.
+  void markHandled(DialState pasted) {
+    _handledHashes.addAll([
+      if (pasted.typed.isNotEmpty) _fingerprint(pasted.typed),
+      for (final n in pasted.choice) _fingerprint(n.number),
+    ]);
     if (_lastProbedToken != null) _handledTokens.add(_lastProbedToken!);
   }
 
@@ -142,7 +148,7 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
     final current = state;
     if (current == null) return;
     if (current.token != null) _handledTokens.add(current.token!);
-    if (current.hasKnownNumber) _handledHashes.add(_fingerprint(current.number!));
+    _handledHashes.addAll([for (final n in current.numbers) _fingerprint(n.number)]);
     state = null;
   }
 
@@ -162,13 +168,14 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
     if (!ref.mounted || raw == null) return null;
     // The offer's rules, not Paste's: iOS offered it without the text, and a
     // sign-in code it took for a number goes into the field, never a call.
-    final extracted = extractSmartPastePhoneNumber(raw);
-    if (extracted == null) {
-      ref.read(dialProvider.notifier).tryPasteNumber(raw);
+    // Several are shown to pick from.
+    final found = smartPasteNumbers(raw);
+    if (found.length != 1) {
+      if (ref.read(dialProvider.notifier).tryPasteNumber(raw)) markHandled(ref.read(dialProvider));
       return null;
     }
-    _handledHashes.add(_fingerprint(extracted));
-    return extracted;
+    _handledHashes.add(_fingerprint(found.single.number));
+    return found.single.number;
   }
 
   /// Resolves the offered number and puts it into the dial pad field (reading
@@ -185,10 +192,7 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
     final raw = await ref.read(dialClipboardProvider).readText();
     if (!ref.mounted || raw == null) return false;
     final ok = ref.read(dialProvider.notifier).tryPasteNumber(raw);
-    if (ok) {
-      final typed = ref.read(dialProvider).typed;
-      if (typed.isNotEmpty) _handledHashes.add(_fingerprint(typed));
-    }
+    if (ok) markHandled(ref.read(dialProvider));
     return ok;
   }
 }

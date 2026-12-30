@@ -11,6 +11,7 @@ import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import '../fax/fax_widgets.dart';
 import '../settings/no_microphone_view.dart';
 import '../settings/settings_providers.dart';
 import '../status/status_view.dart';
@@ -267,10 +268,7 @@ Future<bool> pasteFromClipboard(WidgetRef ref) async {
   if (!ref.context.mounted) return false;
   final smartPaste = ref.read(smartPasteProvider.notifier)..dismiss();
   final ok = ref.read(dialProvider.notifier).tryPasteNumber(raw ?? '');
-  if (ok) {
-    final typed = ref.read(dialProvider).typed;
-    if (typed.isNotEmpty) smartPaste.markHandledNumber(typed);
-  }
+  if (ok) smartPaste.markHandled(ref.read(dialProvider));
   return ok;
 }
 
@@ -278,6 +276,7 @@ Future<bool> pasteFromClipboard(WidgetRef ref) async {
 /// number; with a name typed it calls the best match; else the number.
 Future<void> placeCall(WidgetRef ref) async {
   final dial = ref.read(dialProvider);
+  if (dial.choice.isNotEmpty) return;
   if (dial.isEmpty) {
     final redial = await ref.read(lastDialledProvider.future);
     if (redial != null) ref.read(dialProvider.notifier).paste(redial.number);
@@ -368,8 +367,9 @@ class _Display extends ConsumerWidget {
   }
 }
 
-/// Up to [maxMatches] matches while typing, the paste refusal notice, or the
-/// redial row while nothing is typed.
+/// Up to [maxMatches] matches while typing, the paste refusal notice, the
+/// numbers of a pasted text to pick from, or the redial row while nothing is
+/// typed.
 class _Assist extends ConsumerWidget {
   const _Assist({required this.maxMatches});
 
@@ -387,6 +387,8 @@ class _Assist extends ConsumerWidget {
     }
     if (dial.typed.isEmpty) {
       final smartOffer = ref.watch(smartPasteProvider);
+      final choice = dial.choice.isNotEmpty ? dial.choice : (smartOffer?.numbers ?? const <Pasted>[]);
+      if (choice.length > 1) return _ChoiceRows(numbers: choice, rows: math.max(1, maxMatches));
       if (smartOffer != null) {
         return _SmartPasteRow(offer: smartOffer);
       }
@@ -415,6 +417,73 @@ class _Assist extends ConsumerWidget {
             onPressed: () => ref.read(callStarterProvider).call(shown[i].number),
           ),
       ],
+    );
+  }
+}
+
+/// The numbers of a pasted text that holds several, a fax named as such. The
+/// one picked goes into the field; the list scrolls past [rows].
+class _ChoiceRows extends ConsumerWidget {
+  const _ChoiceRows({required this.numbers, required this.rows});
+
+  final List<Pasted> numbers;
+  final int rows;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final c = context.neo;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      liveRegion: true,
+      child: ConstrainedBox(
+        // Half a row more shows that the list goes on
+        constraints: BoxConstraints(maxHeight: numbers.length > rows ? NeoSize.touch * (rows + 0.5) : double.infinity),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final n in numbers)
+                NeoPressable(
+                  semanticLabel: [formatNumber(n.number), if (n.fax) l10n.contactKindFax].join(', '),
+                  onPressed: () => ref.read(dialProvider.notifier).paste(n.number),
+                  builder: (context, state) => Container(
+                    constraints: const BoxConstraints(minHeight: NeoSize.touch),
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s3),
+                    decoration: BoxDecoration(
+                      color: state.pressed ? c.pressed : null,
+                      borderRadius: BorderRadius.circular(NeoRadius.m),
+                      border: focusRing(context, state),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(n.fax ? FaxIcons.fax : NeoIcons.paste, size: 18, color: c.ink2),
+                        const SizedBox(width: NeoSpace.s3),
+                        Expanded(
+                          child: Text(
+                            formatNumber(n.number),
+                            textDirection: TextDirection.ltr,
+                            textAlign: Directionality.of(context) == TextDirection.rtl
+                                ? TextAlign.right
+                                : TextAlign.left,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        if (n.fax) ...[
+                          const SizedBox(width: NeoSpace.s3),
+                          Text(l10n.contactKindFax, style: NeoText.body.copyWith(color: c.ink2)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -727,10 +796,10 @@ class _Call extends ConsumerWidget {
     final best = ref.watch(dialMatchesProvider).value?.firstOrNull;
     final redial = ref.watch(lastDialledProvider).value;
     final country = ref.watch(systemCountryProvider).value;
-    final disabled = dial.hasLetters && best == null;
+    final disabled = (dial.hasLetters && best == null) || dial.choice.isNotEmpty;
     final String label;
     if (dial.isEmpty) {
-      label = redial == null ? l10n.call : l10n.dialFillsIn(redial.name);
+      label = redial == null || disabled ? l10n.call : l10n.dialFillsIn(redial.name);
     } else if (best != null && (dial.hasLetters || sameNumber(best.number, dial.typed, country: country))) {
       label = l10n.dialCallTarget(best.name);
     } else {

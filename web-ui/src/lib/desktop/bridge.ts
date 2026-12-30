@@ -14,6 +14,7 @@
  * bridge's functions; the app validates every value again.
  */
 
+import { selectedNumber, type Pasted } from '#lib/caller/smartpaste.ts';
 import type { Snapshot } from '#lib/softphone/types.ts';
 import { pictureUrl } from '#lib/state/avatars.svelte.ts';
 
@@ -26,6 +27,8 @@ export interface DialRequest {
 	number: string;
 	/** Call at once (the shortcut); otherwise put the number in the field */
 	call: boolean;
+	/** The selected text, when it is more than `number`: which number is meant is read from it */
+	text?: string;
 }
 
 export type CallActionKind = 'answer' | 'decline' | 'hangup' | 'hold';
@@ -293,6 +296,10 @@ export interface DesktopHost {
 	dial(number: string): Promise<unknown>;
 	/** Puts a number into the dial field and shows the phone page */
 	prefill(number: string): void;
+	/** Shows several numbers to pick one from */
+	choose(numbers: Pasted[]): void;
+	/** Puts a text into the dial field as it is and shows the phone page */
+	fill(text: string): void;
 	nameOf(number: string, fallback: string): string;
 	/** Optional extra fields (status, unread counts, recent numbers) to report with state */
 	extras?(): DesktopStateExtras;
@@ -347,8 +354,18 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 
 	track(
 		bridge.onDial((req) => {
-			if (!req || !isDialable(req.number)) return;
-			if (req.call) void Promise.resolve(host.dial(req.number)).catch((err: unknown) => host.failed?.(err));
+			if (!req) return;
+			const call = (number: string) =>
+				void Promise.resolve(host.dial(number)).catch((err: unknown) => host.failed?.(err));
+			if (typeof req.text === 'string' && req.text.trim()) {
+				const does = selectedNumber(req.text);
+				if ('choose' in does) host.choose(does.choose);
+				else if ('call' in does && isDialable(does.call)) call(does.call);
+				else host.fill('call' in does ? does.call : does.fill);
+				return;
+			}
+			if (!isDialable(req.number)) return;
+			if (req.call) call(req.number);
 			else host.prefill(req.number);
 		})
 	);

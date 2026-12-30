@@ -71,6 +71,15 @@ describe('a selection', () => {
 		expect(numberInSelection('tel:%2331%23112', DE, plans)).toBe('#31#112');
 		expect(numberInSelection('tel:%E0%A4%A', DE, plans)).toBeNull();
 		expect(numberInSelection('+49 (0)30 23125-000', DE, plans)).toBe('+493023125000');
+		// Two numbers are none, whatever stands between them, and none is taken out of a text
+		for (const s of [
+			'030 23125 417\n030 23125 418',
+			'030 23125 417 030 23125 418',
+			'112, Büro 030 23125 417',
+			'Notruf 112',
+			'Emergency 911, office (212) 555-0142'
+		])
+			expect(numberInSelection(s, DE, plans), s).toBeNull();
 	});
 
 	it('is no number when an emergency number or help line stands beside another', () => {
@@ -78,6 +87,8 @@ describe('a selection', () => {
 		const home = all.find((p) => p.country === 'DE')!;
 		for (const s of ['030 23125 417 / 112', '110/03023125417', '110 / 112', '1/12', '24/7', '9/11'])
 			expect(numberInSelection(s, home, all), s).toBeNull();
+		// With only a blank between them too
+		expect(numberInSelection('112 030 23125 417', home, all)).toBeNull();
 		expect(numberInSelection('030/23125417', home, all)).toBe('03023125417');
 		expect(numberInSelection('030 23125 - 100', home, all)).toBe('03023125100');
 		expect(numberInSelection('069 / 90009 - 110', home, all)).toBe('06990009110');

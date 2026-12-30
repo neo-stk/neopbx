@@ -851,7 +851,9 @@ class _Column extends ConsumerWidget {
   Widget _content(WidgetRef ref, StripState strip) {
     if (strip.query.isEmpty) return shell;
     final StripState(:query, :pasted) = strip;
-    if (!_filtersInPlace(strip.section)) return _keepDraft(ref, shell, _Results(query: query, pasted: pasted));
+    if (!_filtersInPlace(strip.section) || _numbersIn(query, pasted: pasted).length > 1) {
+      return _keepDraft(ref, shell, _Results(query: query, pasted: pasted));
+    }
     final number = _numberIn(query, pasted: pasted);
     if (number == null || number.isEmpty) return shell;
     return Column(
@@ -1033,6 +1035,7 @@ class _Head extends ConsumerWidget {
                 controller: field,
                 autofocus: true,
                 textInputAction: TextInputAction.go,
+                pastedLines: onOneLine,
                 onChanged: controller.type,
                 onSubmitted: (text) => unawaited(_callFirst(ref, text, section)),
               ),
@@ -1075,12 +1078,19 @@ class _CallNumber extends ConsumerWidget {
   }
 }
 
-/// The number in the field's text. One that was typed is called as typed, such
-/// as 0, *8 or *67 before a number; a pasted text is read for the number in it.
-String? _numberIn(String text, {required bool pasted}) {
-  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return extractPastedPhoneNumber(text);
+/// The numbers in the field's text, several to pick from. One that was typed is
+/// called as typed, such as 0, *8 or *67 before a number; a pasted text is read
+/// for the numbers in it.
+List<Pasted> _numbersIn(String text, {required bool pasted}) {
+  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return pastedNumbers(text);
   final typed = dialDigits(text);
-  return typed.isEmpty || typed == '+' ? null : typed;
+  return [if (typed.isNotEmpty && typed != '+') (number: typed, fax: false)];
+}
+
+/// The one number in the field's text.
+String? _numberIn(String text, {required bool pasted}) {
+  final found = _numbersIn(text, pasted: pasted);
+  return found.length == 1 ? found.single.number : null;
 }
 
 /// What is left of a pasted text the person cut down to a digit, or a code of one (*8).
@@ -1092,7 +1102,10 @@ final _oneKey = RegExp(r'^\s*[*#]?\d\s*$');
 Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async {
   final query = text.trim();
   if (query.isEmpty) return;
-  final inText = _numberIn(query, pasted: ref.read(stripProvider).pasted);
+  final found = _numbersIn(query, pasted: ref.read(stripProvider).pasted);
+  // Several numbers: the person picks one
+  if (found.length > 1) return;
+  final inText = found.firstOrNull?.number;
   final String? number;
   if (!isNameQuery(query)) {
     number = inText;
@@ -1131,6 +1144,7 @@ class _Results extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final matches = ref.watch(stripMatchesProvider(query)).value ?? const <DialContact>[];
+    final several = _numbersIn(query, pasted: pasted);
     final number = _numberIn(query, pasted: pasted);
     final name = isNameQuery(query);
     Widget row(
@@ -1140,6 +1154,7 @@ class _Results extends ConsumerWidget {
       required bool first,
       PresenceKind? presence,
       bool person = true,
+      IconData icon = NeoIcons.call,
     }) => NeoRow(
       key: first ? const ValueKey('strip-result-first') : null,
       title: name,
@@ -1155,7 +1170,7 @@ class _Results extends ConsumerWidget {
                 if (presence != null) PositionedDirectional(bottom: 0, end: 0, child: PresenceMark(kind: presence)),
               ],
             )
-          : const Icon(NeoIcons.call),
+          : Icon(icon),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1174,6 +1189,22 @@ class _Results extends ConsumerWidget {
     // A number is what Enter calls, so it stands above the matches.
     final numberFirst = offered && (matches.isEmpty || !name);
     final numberRow = offered ? row(formatNumber(number), l10n.call, number, first: numberFirst, person: false) : null;
+    if (several.length > 1) {
+      return ListView(
+        key: const ValueKey('strip-results'),
+        children: [
+          for (final n in several)
+            row(
+              formatNumber(n.number),
+              n.fax ? l10n.contactKindFax : l10n.call,
+              n.number,
+              first: false,
+              person: false,
+              icon: n.fax ? FaxIcons.fax : NeoIcons.call,
+            ),
+        ],
+      );
+    }
     return ListView(
       key: const ValueKey('strip-results'),
       children: [

@@ -23,7 +23,7 @@
 
 	const finder = new Finder(() => true);
 	const matches = $derived(ui.number ? finder.hits.filter((h) => h.name && h.number).slice(0, 2) : []);
-	const redial = $derived(finder.redial);
+	const redial = $derived(ui.choice.length ? null : finder.redial);
 	/** One's own status, while calls may not ring here as usual */
 	const away = $derived(
 		caller.profile?.features.status && myStatus.current?.status !== 'available' ? myStatus.current : null
@@ -138,7 +138,8 @@
 		flex-direction: column;
 		min-height: var(--np-touch);
 		margin: var(--np-space-1) 0 var(--np-space-2);
-		overflow: hidden;
+		overflow: hidden auto;
+		scrollbar-width: thin;
 	}
 	/* Why the last call failed: in place, until the next key, call or click */
 	.failed {

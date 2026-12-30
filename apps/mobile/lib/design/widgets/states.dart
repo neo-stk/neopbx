@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons.dart';
@@ -131,6 +134,7 @@ class NeoTextField extends StatelessWidget {
     this.errorText,
     this.fieldKey,
     this.textDirection,
+    this.pastedLines,
   });
 
   /// The visible label above the field, also what a screen reader says. A
@@ -155,6 +159,24 @@ class NeoTextField extends StatelessWidget {
   /// Addresses and codes read left to right in every language.
   final TextDirection? textDirection;
 
+  /// How a pasted text of several lines is written on the field's one line,
+  /// which would only drop its line breaks. Needs a [controller].
+  final String Function(String text)? pastedLines;
+
+  Future<void> _paste(TextEditingController controller, String Function(String text) oneLine) async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text == null || text.isEmpty) return;
+    final before = controller.value;
+    final at = before.selection.isValid ? before.selection : TextSelection.collapsed(offset: before.text.length);
+    final pasted = text.contains('\n') ? oneLine(text) : text;
+    final now = at.textBefore(before.text) + pasted + at.textAfter(before.text);
+    controller.value = TextEditingValue(
+      text: now,
+      selection: TextSelection.collapsed(offset: at.start + pasted.length),
+    );
+    onChanged?.call(now);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
@@ -163,6 +185,10 @@ class NeoTextField extends StatelessWidget {
       borderSide: BorderSide(color: errorText == null ? c.lineStrong : c.red),
     );
     final search = icon == NeoIcons.search;
+    final pastes = switch ((controller, pastedLines)) {
+      (final controller?, final oneLine?) => () => _paste(controller, oneLine),
+      _ => null,
+    };
     final field = MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,6 +216,21 @@ class NeoTextField extends StatelessWidget {
             enableSuggestions:
                 !obscure && keyboardType != TextInputType.url && keyboardType != TextInputType.visiblePassword,
             textDirection: textDirection,
+            contextMenuBuilder: (context, field) => AdaptiveTextSelectionToolbar.buttonItems(
+              anchors: field.contextMenuAnchors,
+              buttonItems: [
+                for (final item in field.contextMenuButtonItems)
+                  if (pastes != null && item.type == ContextMenuButtonType.paste)
+                    item.copyWith(
+                      onPressed: () {
+                        field.hideToolbar();
+                        unawaited(pastes());
+                      },
+                    )
+                  else
+                    item,
+              ],
+            ),
             style: NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w400),
             cursorColor: c.ink,
             decoration: InputDecoration(
@@ -213,7 +254,13 @@ class NeoTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        field,
+        if (pastes == null)
+          field
+        else
+          Actions(
+            actions: {PasteTextIntent: CallbackAction<PasteTextIntent>(onInvoke: (_) => unawaited(pastes()))},
+            child: field,
+          ),
         if (errorText != null)
           Padding(
             padding: const EdgeInsets.only(top: NeoSpace.s1),

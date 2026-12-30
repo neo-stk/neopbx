@@ -1,15 +1,18 @@
 <!--
   What the dial pad offers before a key is pressed: the last number dialled,
   a number on the clipboard where the browser lets the page read it, else
-  the word Paste where it can do something. Each is a row; the first two call, Paste fills the field.
+  the word Paste where it can do something. Each is a row; the first two call,
+  Paste fills the field. A text with several numbers gives a row for each, and
+  the one picked goes into the field.
 -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import type { HistoryRow } from '#lib/webcaller/history.ts';
-	import { canPaste, markHandled, offeredNumber, readNumber } from './clipboard.ts';
+	import { canPaste, markHandled, offeredNumbers, readNumbers } from './clipboard.ts';
 	import Glyph from './Glyph.svelte';
+	import type { Pasted } from './smartpaste.ts';
 	import { ui } from './ui.svelte.ts';
 
 	interface Props {
@@ -21,12 +24,12 @@
 	let { redial, onused }: Props = $props();
 
 	// The clipboard is looked at when the pad shows and whenever the window comes back to the front
-	let clip = $state('');
+	let clips = $state.raw<Pasted[]>([]);
 	let pasteWord = $state(false);
 	onMount(() => {
 		const look = () => {
 			if (document.visibilityState !== 'visible') return;
-			void offeredNumber(globalThis.navigator).then((n) => (clip = n));
+			void offeredNumbers(globalThis.navigator).then((found) => (clips = found));
 			void canPaste(globalThis.navigator).then((yes) => (pasteWord = yes));
 		};
 		look();
@@ -37,36 +40,50 @@
 			document.removeEventListener('visibilitychange', look);
 		};
 	});
+	/** Several numbers to pick from: just pasted, or offered by itself */
+	const choice = $derived(ui.choice.length ? ui.choice : clips.length > 1 ? clips : []);
+	const clip = $derived(clips.length === 1 ? (clips[0]?.number ?? '') : '');
 	const offer = $derived(clip && clip !== redial?.callback ? clip : '');
+	let box = $state<HTMLElement | null>(null);
 
-	/** The offer is used or set aside: it does not come back for the same number */
-	function settle(n: string) {
-		markHandled(n);
-		if (clip === n) clip = '';
+	/** The offer is used or set aside: it does not come back for the same numbers */
+	function settle(numbers: readonly Pasted[]) {
+		markHandled(...numbers.map((n) => n.number));
+		clips = [];
 	}
 
 	// Typing while a number is offered sets the offer aside, as in the phone app
 	$effect(() => {
-		if (ui.number && clip) untrack(() => settle(clip));
+		if (ui.number && clips.length) untrack(() => settle(clips));
 	});
 
 	function call(n: string) {
-		settle(n);
+		settle([{ number: n, fax: false }]);
 		onused?.();
 		void ui.dial(n);
 	}
 
 	async function pasteNow() {
-		const n = await readNumber(globalThis.navigator);
-		if (n) {
-			settle(n);
-			ui.paste(n);
+		const found = await readNumbers(globalThis.navigator);
+		if (found.length) {
+			settle(found);
+			ui.pasteNumbers(found);
+			await tick();
+			// Paste is gone: the keyboard goes on with the first number
+			box?.querySelector('button')?.focus();
 		} else ui.say(t('mobile.dial.paste_not_a_number'));
 	}
 </script>
 
 {#if !ui.number}
-	<div class="offers">
+	<div class={['offers', choice.length && 'several']} bind:this={box}>
+		{#each choice as n (n.number)}
+			<button type="button" class="match" onclick={() => ui.paste(n.number)}>
+				<Glyph name={n.fax ? 'fax' : 'paste'} size={18} />
+				<span class="m-name">{formatPhone(n.number)}</span>
+				<span class="m-number">{n.fax ? t('caller.tabs.fax') : ''}</span>
+			</button>
+		{/each}
 		{#if offer}
 			<button type="button" class="match clip" onclick={() => call(offer)}>
 				<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="paste" size={18} />
@@ -74,14 +91,14 @@
 				<span class="m-number">{t('mobile.dial.smart_paste_label')}</span>
 			</button>
 		{/if}
-		{#if redial}
+		{#if redial && !choice.length}
 			<button type="button" class="match redial" onclick={() => call(redial.callback)}>
 				<span class="sr-only">{t('caller.dial.call')}</span><Glyph name="redial" size={18} />
 				<span class="m-name">{redial.name || formatPhone(redial.callback)}</span>
 				<span class="m-number">{redial.name ? formatPhone(redial.callback) : ''}</span>
 			</button>
 		{/if}
-		{#if pasteWord && !offer}
+		{#if pasteWord && !offer && !choice.length}
 			<button type="button" class="match paste" onclick={() => void pasteNow()}
 				><Glyph name="paste" size={18} /><span class="m-name">{t('mobile.dial.paste')}</span></button
 			>
@@ -129,10 +146,10 @@
 	}
 	/* A short phone has one line for them */
 	@media (max-width: 719px) and (max-height: 740px) {
-		.offers {
+		.offers:not(.several) {
 			display: flex;
 		}
-		.match {
+		.offers:not(.several) .match {
 			flex: 1 1 0;
 			grid-template-columns: 18px minmax(0, 1fr);
 			min-width: 0;
@@ -141,7 +158,7 @@
 			flex: none;
 			width: auto;
 		}
-		.m-number {
+		.offers:not(.several) .m-number {
 			display: none;
 		}
 	}

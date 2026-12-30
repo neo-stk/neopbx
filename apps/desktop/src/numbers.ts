@@ -326,18 +326,21 @@ function holdsSeparateHelpNumber(text: string): boolean {
 
 /**
  * The number in a selected text: the whole selection when it is a number,
- * else the first run in it that reads as one (at least three digits).
+ * else the first run in it that reads as one (at least three digits). Never
+ * an emergency number out of a text, and never two numbers put together: no
+ * number has more than 18 digits, with 00 or a code before it.
  */
 export function numberInText(text: string): string | null {
 	const t = text.trim();
 	if (!t || t.length > 200) return null;
 	const link = LINK_SCHEME.test(t);
-	const whole = link ? numberOfLink(t) : cleanNumber(t);
+	const short = (s: string | null) => (s && s.replace(/\D/g, '').length <= 18 ? s : null);
+	const whole = link ? numberOfLink(t) : t.includes('\n') ? null : short(cleanNumber(t));
 	const noNumber = (s: string) => isFraction(s) || holdsSeparateHelpNumber(s);
 	if (whole) return !link && noNumber(t) ? null : whole;
-	for (const m of t.matchAll(/\+?\(?\d[\d\s\u00a0()./-]{1,30}\d/g)) {
-		const n = noNumber(m[0]) ? null : cleanNumber(m[0]);
-		if (n && n.replace(/\D/g, '').length >= 3) return n;
+	for (const m of t.matchAll(/\+?\(?\d[\d \t\u00a0()./-]{1,30}\d/g)) {
+		const n = noNumber(m[0]) ? null : short(cleanNumber(m[0]));
+		if (n && n.replace(/\D/g, '').length >= 3 && !isEmergencyNumber(n)) return n;
 	}
 	return null;
 }

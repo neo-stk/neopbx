@@ -12,7 +12,7 @@
  */
 
 import { readPref, writePref } from '#lib/util/storage.ts';
-import { pastedNumber, smartPasteNumber } from './smartpaste.ts';
+import { pastedNumbers, smartPasteNumbers, type Pasted } from './smartpaste.ts';
 
 /** 'off' when the person turned Smart paste off in this browser */
 export const SMART_PASTE_PREF = 'neopbx_smart_paste';
@@ -28,8 +28,8 @@ export function setSmartPaste(on: boolean): void {
 /** Numbers the person already called, pasted or dismissed: not offered again */
 const handled = new Set<string>();
 
-export function markHandled(number: string): void {
-	if (number) handled.add(number);
+export function markHandled(...numbers: string[]): void {
+	for (const n of numbers) if (n) handled.add(n);
 }
 
 export function wasHandled(number: string): boolean {
@@ -63,7 +63,7 @@ export async function canPaste(nav: ClipboardHost | undefined): Promise<boolean>
 	try {
 		const p = await nav?.permissions?.query({ name: 'clipboard-read' as PermissionName });
 		if (p?.state === 'denied') return false;
-		return p?.state === 'granted' ? pastedNumber(await read()) !== null : true;
+		return p?.state === 'granted' ? pastedNumbers(await read()).length > 0 : true;
 	} catch {
 		// A browser that knows no such permission asks on the click
 		return true;
@@ -71,40 +71,32 @@ export async function canPaste(nav: ClipboardHost | undefined): Promise<boolean>
 }
 
 /**
- * What the dial pad offers by itself, and what a click on Paste takes: the
- * phone app's rules (smartpaste.ts), so a sign-in code, a date or a short
- * number is never offered.
+ * The number on the clipboard, or several to pick from, when the page may
+ * read it without asking; none otherwise: no permission yet, no clipboard,
+ * or text that is no number. Never asks the person. A sign-in code, a date
+ * or a short number is never offered (smartpaste.ts).
  */
-function offerable(text: string): string {
-	return smartPasteNumber(text) ?? '';
-}
-
-/**
- * The number on the clipboard when the page may read it without asking,
- * '' otherwise: no permission yet, no clipboard, or text that is no number.
- * Never asks the person.
- */
-export async function offeredNumber(nav: ClipboardHost | undefined): Promise<string> {
+export async function offeredNumbers(nav: ClipboardHost | undefined): Promise<Pasted[]> {
 	const read = reader(nav);
-	if (!read || !nav?.permissions || !smartPasteOn()) return '';
+	if (!read || !nav?.permissions || !smartPasteOn()) return [];
 	try {
 		const p = await nav.permissions.query({ name: 'clipboard-read' as PermissionName });
-		if (p.state !== 'granted') return '';
-		const n = offerable(await read());
-		return wasHandled(n) ? '' : n;
+		if (p.state !== 'granted') return [];
+		const found = smartPasteNumbers(await read());
+		return found.every((n) => wasHandled(n.number)) ? [] : found;
 	} catch {
 		// Firefox and Safari do not know the permission name
-		return '';
+		return [];
 	}
 }
 
-/** Reads the clipboard after a click: the number in it, or null when it holds none */
-export async function readNumber(nav: ClipboardHost | undefined): Promise<string | null> {
+/** Reads the clipboard after a click: the number in it, several to pick from, or none */
+export async function readNumbers(nav: ClipboardHost | undefined): Promise<Pasted[]> {
 	const read = reader(nav);
-	if (!read) return null;
+	if (!read) return [];
 	try {
-		return pastedNumber(await read());
+		return pastedNumbers(await read());
 	} catch {
-		return null;
+		return [];
 	}
 }

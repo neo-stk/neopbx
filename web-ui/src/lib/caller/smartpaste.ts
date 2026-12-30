@@ -14,7 +14,9 @@
  *   anything hidden in a link.
  *
  * Both return the number as the dial pad dials it ("+493023125417"), or
- * null.
+ * null. `pastedNumbers` and `smartPasteNumbers` are what the pages use: a
+ * text with several phone numbers gives them all to pick from, with a fax
+ * named as one.
  */
 
 const MAX_PASTE_CHARS = 4096;
@@ -229,7 +231,7 @@ function fromSentence(raw: string, strict: boolean): string | null {
 		const n = direct(m[0], strict ? 3 : 2, 18);
 		if (n) return n;
 	}
-	text = text.replace(ISO_DATE, ' ').replace(DOTTED_DATE, ' ').replace(TIME, ' ').replace(MONEY, ' ');
+	text = apart(text.replace(ISO_DATE, ' ').replace(DOTTED_DATE, ' ').replace(TIME, ' ').replace(MONEY, ' '));
 	let best: string | null = null;
 	let bestScore = -1;
 	for (const m of text.matchAll(CANDIDATE)) {
@@ -256,16 +258,198 @@ function fromSentence(raw: string, strict: boolean): string | null {
 	return best;
 }
 
+/** A number in a pasted text, and whether the text calls it a fax */
+export interface Pasted {
+	number: string;
+	fax: boolean;
+}
+
+/** The most numbers of one text to pick from */
+const MAX_CHOICE = 6;
+
+/** What may stand between two numbers, and inside one: "030 / 23125417" */
+const GAP = /\s*\n\s*|\s*\/\s*|\s+-\s+|\s+(?=\(0)|\s{2,}/g;
+const NOT_PHONE_CHAR = /[^\d\s+()\-/.*#]/;
+const PHONE_RUN = /^[\d\s+()\-/.]*/;
+const STARTS_NUMBER = /^[\s(]*[+0]/;
+const NUMBER_WORD = String.raw`(?:[\s\-]*(?:nr|no|num|number|nummer|n°|nº|№)\.?)?[\s.:)|\-]*$`;
+const FAX_WORD = String.raw`(?:(?:tele?|télé|теле)?(?:fax|faks|факс|φαξ)[\p{L}\p{M}]{0,8}|télécopi\p{L}{0,3}|फ़ैक्स|फ़ैक्स|ファックス|ファクス|팩스|แฟกซ์|传真|傳真|(?:ال)?فاكس)`;
+const FAX_BEFORE = new RegExp(String.raw`(?<![\p{L}\p{M}])${FAX_WORD}${NUMBER_WORD}`, 'iu');
+const F_BEFORE = /(?<![\p{L}\p{M}\p{N}])F[\s.:|]*$/u;
+const FAX_AFTER = new RegExp(
+	String.raw`^[ \t]*(?:[([][ \t]*${FAX_WORD}\.?[ \t]*[)\]]|[-,]?[ \t]*${FAX_WORD}[ \t]*(?=[\n|]|$))`,
+	'iu'
+);
+const PHONE_WORD = String.raw`(?:tel\p{L}{0,12}|tél\p{L}{0,8}|phone|fon|mob\p{L}{0,8}|handy|cell|gsm|тел\p{L}{0,8}|моб\p{L}{0,8})`;
+const PHONE_BEFORE = new RegExp(String.raw`(?<![\p{L}\p{M}])${PHONE_WORD}${NUMBER_WORD}`, 'iu');
+/** "Tel/Fax", "Tel. und Fax", "T/F": one number for both, which is a phone's */
+const PHONE_AND = new RegExp(String.raw`(?<![\p{L}\p{M}])(?:${PHONE_WORD}|T)[^\d\n]{0,6}$`, 'iu');
+
+/** How many characters `digitsOf` looked at, for the tests: long texts must not be read again and again */
+export const looked = { at: 0 };
+
+function digitsOf(text: string): string {
+	looked.at += text.length;
+	return text.replace(/\D/g, '');
+}
+
+/** What stands before a gap since the last word: how many digits, and whether it begins like a number (+ or 0) */
+interface Run {
+	digits: number;
+	/** null until something other than a space or a bracket was read */
+	begins: boolean | null;
+}
+
+/** Whether the gap after `run` stands between two numbers, not inside one */
+function separates(run: Run, gap: string, rest: string): boolean {
+	if (run.digits < 7) return false;
+	const right = digitsOf(PHONE_RUN.exec(rest)?.[0] ?? '').length;
+	if (!right) return false;
+	const lines = gap.includes('\n');
+	if (STARTS_NUMBER.test(rest)) return lines || right >= 7;
+	// "0049 (0)221 / 4710123" is one number: before a gap stands a whole one
+	const whole = run.digits >= (run.begins ? 11 : 9);
+	return whole && (lines || (/\s\/\s/.test(gap) && right >= 7));
+}
+
+/** The text with a "|" between numbers that only a space, a slash or a line parts */
+function apart(text: string): string {
+	let out = '';
+	let run: Run = { digits: 0, begins: null };
+	let from = 0;
+	for (const m of text.matchAll(GAP)) {
+		const part = text.slice(from, m.index);
+		const words = part.split(NOT_PHONE_CHAR);
+		if (words.length > 1) run = { digits: 0, begins: null };
+		const last = words.at(-1) ?? '';
+		run.digits += digitsOf(last).length;
+		const first = run.begins === null ? /[^\s(]/.exec(last) : null;
+		if (first) run.begins = first[0] === '+' || first[0] === '0';
+		else if (run.begins === null && m[0].includes('/')) run.begins = false;
+		from = m.index + m[0].length;
+		out += part;
+		if (separates(run, m[0], text.slice(from, from + 40))) {
+			out += `|${m[0]}`;
+			run = { digits: 0, begins: null };
+		} else out += m[0];
+	}
+	return out + text.slice(from);
+}
+
+/** "+49 30 23125 417" and "030 23125 417", which one text writes for the same phone */
+function sameNumber(a: string, b: string): boolean {
+	const [x, y] = [a.replace(SERVICE_CODE, ''), b.replace(SERVICE_CODE, '')];
+	if (x === y) return true;
+	const [long, short] = x.startsWith('+') ? [x, y] : [y, x];
+	if (!long.startsWith('+') || !/^0[1-9]/.test(short)) return false;
+	return new RegExp(`^\\+\\d{1,3}0?${short.slice(1)}$`).test(long);
+}
+
+/**
+ * The phone numbers of a text that holds several, in their order. Only what
+ * is clearly one counts: it starts with + or 0, stands behind a word like
+ * Tel or Fax, or, where none of these is in the text, is written in groups
+ * of nine digits and more ("555-123-4567"). Never an emergency number.
+ */
+function severalNumbers(sanitized: string): Pasted[] {
+	if (URI_SCHEME.test(sanitized) || sanitized.search(EMBEDDED_URI) >= 0) return [];
+	const text = apart(
+		sanitized
+			.replace(URL, ' ')
+			.replace(EMAIL, ' ')
+			.replace(IPV4, ' ')
+			.replace(ISO_DATE, ' ')
+			.replace(DOTTED_DATE, ' ')
+			.replace(TIME, ' ')
+			.replace(MONEY, ' ')
+	);
+	const found: (Pasted & { clear: boolean })[] = [];
+	let from = 0;
+	for (const m of text.matchAll(CANDIDATE)) {
+		if (MIXED_BEFORE.test(text.slice(Math.max(0, m.index - 80), m.index))) continue;
+		const token = m[0].replace(/[\s\-()/.]+$/, '').trim();
+		const end = m.index + m[0].length;
+		const before = text.slice(Math.max(from, m.index - 40), m.index);
+		from = end;
+		// The digits after a pause are keys to press, not a number
+		if (!token || notAPhoneNumber(token) || /,,\s*$/.test(before) || text[end] === '#') continue;
+		const cleaned = cleanChunk(token);
+		const plain = cleaned.replace(SERVICE_CODE, '');
+		const digits = digitsOf(plain);
+		const label = FAX_BEFORE.exec(before) ?? F_BEFORE.exec(before);
+		let fax = label !== null && !PHONE_AND.test(before.slice(0, label.index));
+		const after = FAX_AFTER.exec(text.slice(end, end + 40));
+		if (after) {
+			fax = true;
+			from = end + after[0].length;
+		}
+		if (digits.length > 16 || EMERGENCY.has(digits)) continue;
+		const clear =
+			(/^[+0]/.test(plain) && digits.length >= 7) ||
+			((label !== null || PHONE_BEFORE.test(before)) && digits.length >= 6);
+		if (!clear && (digits.length < 9 || !/\d[\s\-()/.]+\d/.test(token))) continue;
+		const had = found.find((f) => sameNumber(f.number, cleaned));
+		if (!had) found.push({ number: cleaned, fax, clear });
+		else {
+			had.fax &&= fax;
+			had.clear ||= clear;
+			if (plain.startsWith('+') && had.number.startsWith('0')) had.number = cleaned;
+		}
+	}
+	const clear = found.filter((f) => f.clear);
+	return (clear.length ? clear : found).slice(0, MAX_CHOICE).map(({ number, fax }) => ({ number, fax }));
+}
+
+/** An emergency number or help line, also with a code or a country code before it ("+49 112") */
+function isHelpNumber(number: string): boolean {
+	const plain = number.replace(SERVICE_CODE, '');
+	const digits = plain.replace(/\D/g, '');
+	return (
+		EMERGENCY.has(digits) || (plain.startsWith('+') && [1, 2, 3].some((n) => EMERGENCY.has(digits.slice(n))))
+	);
+}
+
+/** An emergency number, a blank, and a whole number after it: "911 (212) 555-0142" is two */
+const HELP_FIRST = /(?<![\d+*#]|\d[\s()\-/.])(\d{2,6})\s+(?=[+(\d])([\d\s+()\-/.]*)/g;
+
+function helpNumberApart(text: string): string {
+	return text.replace(HELP_FIRST, (all: string, help: string, rest: string) => {
+		const digits = rest.replace(/\D/g, '').length;
+		const whole = digits >= 7 && (help.length > 2 || /^\(?[+0]/.test(rest));
+		return EMERGENCY.has(help) && whole ? `${help} | ${rest}` : all;
+	});
+}
+
+/** All numbers of a text with several, or the one of `one`; none where it holds none */
+function numbersIn(text: string | null, one: string | null): Pasted[] {
+	const several = text === null ? [] : severalNumbers(text);
+	// "112, office 030 23125 417": the first number is not the one that is meant
+	const [other] = several;
+	if (several.length > 1 || (other && one !== null && isHelpNumber(one))) return several;
+	return one === null ? [] : [{ number: one, fax: false }];
+}
+
 function usable(raw: string, max: number): string | null {
 	if (raw.length > max || RLO.test(raw)) return null;
-	const text = sanitize(raw);
+	const text = helpNumberApart(sanitize(raw));
 	if (!text || NON_ASCII_NUMBER.test(text) || !HAS_DIGIT.test(text)) return null;
 	if (whole(URL, text) || whole(EMAIL, text)) return null;
 	return text;
 }
 
+/** The numbers Paste takes from `raw`: one, several to pick from, or none */
+export function pastedNumbers(raw: string): Pasted[] {
+	return numbersIn(usable(raw, MAX_PASTE_CHARS), pastedNumber(raw));
+}
+
+/** The numbers the dial pad offers by itself for `raw` */
+export function smartPasteNumbers(raw: string): Pasted[] {
+	const text = usable(raw, MAX_OFFER_CHARS);
+	return numbersIn(text !== null && text.length > 160 ? null : text, smartPasteNumber(raw));
+}
+
 /** The number Paste takes from `raw`, or null when it holds none */
-export function pastedNumber(raw: string): string | null {
+function pastedNumber(raw: string): string | null {
 	const text = usable(raw, MAX_PASTE_CHARS);
 	if (text === null) return null;
 	const n = direct(text, 2, 18);
@@ -277,7 +461,7 @@ export function pastedNumber(raw: string): string | null {
 }
 
 /** The number the dial pad offers by itself for `raw`, or null */
-export function smartPasteNumber(raw: string): string | null {
+function smartPasteNumber(raw: string): string | null {
 	const text = usable(raw, MAX_OFFER_CHARS);
 	if (text === null || text.length > 160) return null;
 	if (URI_SCHEME.test(text)) return direct(text, 3, 16);
@@ -285,4 +469,25 @@ export function smartPasteNumber(raw: string): string | null {
 	if (n) return CODE_LIKE.test(n) ? null : n;
 	if (PHONE_CHARS.test(text) || notAPhoneNumber(text)) return null;
 	return fromSentence(text, true);
+}
+
+/** What the desktop app's dial shortcut does with a selected text */
+export type Selected = { call: string } | { choose: Pasted[] } | { fill: string };
+
+/**
+ * Calls the number that is meant: the only one in the text. Several are to
+ * pick from. Anything else goes into the field and nobody is called: a text
+ * in which no number is read, one whose number would be put together from
+ * two lines, and an emergency number with other words around it.
+ */
+export function selectedNumber(raw: string): Selected {
+	const found = pastedNumbers(raw);
+	if (found.length > 1) return { choose: found };
+	const number = found[0]?.number;
+	const text = sanitize(raw);
+	if (!number) return { fill: text };
+	const end = number.replace(/\D/g, '').slice(-7);
+	if (!text.split('\n').some((line) => line.replace(/\D/g, '').includes(end))) return { fill: text };
+	const alone = PHONE_CHARS.test(text) || (URI_SCHEME.test(text) && !/\s/.test(text));
+	return isHelpNumber(number) && !alone ? { fill: number } : { call: number };
 }

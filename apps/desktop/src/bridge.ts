@@ -121,6 +121,11 @@ const USER_STATUS_SET = new Set<string>(USER_STATUSES);
 export interface DialRequest {
 	number: string;
 	call: boolean;
+	/**
+	 * The selected text, when it is more than the number: the page decides which
+	 * number is meant. `number` is for a page of an older server, '' for none
+	 */
+	text?: string;
 }
 
 export type CallActionKind = 'answer' | 'decline' | 'hangup' | 'hold';
@@ -277,9 +282,11 @@ export function readState(v: unknown): DesktopState | null {
 
 /** A dial request for the page, or null. */
 export function readDial(v: unknown): DialRequest | null {
-	if (!isObject(v) || typeof v.number !== 'string' || !NUMBER.test(v.number) || typeof v.call !== 'boolean')
-		return null;
-	return { number: v.number, call: v.call };
+	if (!isObject(v) || typeof v.number !== 'string' || typeof v.call !== 'boolean') return null;
+	if (!NUMBER.test(v.number) && (v.number !== '' || v.text === undefined)) return null;
+	if (v.text === undefined) return { number: v.number, call: v.call };
+	if (typeof v.text !== 'string' || v.text.length > 200) return null;
+	return { number: v.number, call: v.call, text: v.text };
 }
 
 /** A call action sent from the app to a phone system page. */

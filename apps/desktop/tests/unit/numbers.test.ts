@@ -50,6 +50,12 @@ describe('numbers from outside', () => {
 		// An emergency number beside another number: not one to dial
 		for (const t of ['030 23125 417 / 112', '110/03023125417', 'Call 030 23125 417 / 112 now', '1/12', 'on 1/12 at 9'])
 			expect(numberInText(t), t).toBeNull();
+		// Out of a text never an emergency number, and never two numbers as one
+		expect(numberInText('112')).toBe('112');
+		expect(numberInText('Notruf 112, Büro 030 23125 417')).toBe('03023125417');
+		expect(numberInText('Emergency: 112')).toBeNull();
+		expect(numberInText('030 23125 417 030 23125 418')).toBeNull();
+		expect(numberInText('030 23125 417\n030 23125 418')).toBe('03023125417');
 		expect(numberInText('030/23125417')).toBe('03023125417');
 		expect(numberInText('030 23125 - 100')).toBe('03023125100');
 		expect(numberInText('069 / 90009 - 110')).toBe('06990009110');
