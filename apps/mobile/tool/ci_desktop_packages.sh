@@ -575,22 +575,25 @@ macos_update() {
   result="$HOME/Library/Application Support/org.neopbx.app/update-result"
   old="$(short_version "$app")"
 
-  # An image with the app as version $1; $2 changes it before it is signed.
+  # An image with the app as version $1. $2, before it is signed: "hangs" gives it a program that runs and
+  # shows no life, "another" makes it an app that is not NeoPBX.
   image() {
     rm -rf "$work/image"
     mkdir "$work/image"
     ditto "$app" "$work/image/NeoPBX.app"
     plutil -replace CFBundleShortVersionString -string "$1" "$work/image/NeoPBX.app/Contents/Info.plist"
-    [ -z "${2:-}" ] || "$2" "$work/image/NeoPBX.app"
+    case "${2:-}" in
+      hangs)
+        printf '#include <unistd.h>\nint main(void) { for (;;) sleep(60); }\n' >"$work/hangs.c"
+        cc -o "$work/image/NeoPBX.app/Contents/MacOS/NeoPBX" "$work/hangs.c"
+        ;;
+      another)
+        plutil -replace CFBundleIdentifier -string org.example.other "$work/image/NeoPBX.app/Contents/Info.plist"
+        ;;
+    esac
     codesign --force --deep --sign - "$work/image/NeoPBX.app"
     bash tool/mac_image.sh "$work/image" "$work/$1.dmg"
   }
-  # Runs and shows no life: what an update that hangs at its start looks like.
-  hangs() {
-    printf '#include <unistd.h>\nint main(void) { for (;;) sleep(60); }\n' >"$work/hangs.c"
-    cc -o "$1/Contents/MacOS/NeoPBX" "$work/hangs.c"
-  }
-  another() { plutil -replace CFBundleIdentifier -string org.example.other "$1/Contents/Info.plist"; }
   running() { pgrep -f "^$app/Contents/MacOS/NeoPBX" || true; }
   # Starts the installed app as the Finder does and leaves its process in $pid.
   open_app() {

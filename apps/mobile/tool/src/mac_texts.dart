@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-/// Info.plist's keys and the product's texts for them (`mobile.desktop`).
+/// Info.plist's keys and the product's texts for them.
 const macQuestions = {
-  'NSMicrophoneUsageDescription': 'mac_microphone',
-  'NSLocalNetworkUsageDescription': 'mac_network',
+  'NSMicrophoneUsageDescription': 'mobile.desktop.mac_microphone',
+  'NSLocalNetworkUsageDescription': 'mobile.desktop.mac_network',
 };
 
 /// The InfoPlist.strings of each of [languages] (code to the text of its JSON
@@ -20,12 +20,11 @@ String _folder(String code) => switch (code) {
 };
 
 String _strings(String code, String json) {
-  final mobile = (jsonDecode(json) as Map<String, Object?>)['mobile'] as Map<String, Object?>?;
-  final texts = mobile?['desktop'] as Map<String, Object?>?;
+  final texts = jsonDecode(json) as Map<String, Object?>;
   final out = StringBuffer();
   for (final e in macQuestions.entries) {
-    final text = texts?[e.value];
-    if (text is! String || text.trim().isEmpty) throw FormatException('$code.json lacks mobile.desktop.${e.value}');
+    final text = e.value.split('.').fold<Object?>(texts, (at, name) => at is Map ? at[name] : null);
+    if (text is! String || text.trim().isEmpty) throw FormatException('$code.json lacks ${e.value}');
     out.writeln('"${e.key}" = "${text.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}";');
   }
   return out.toString();
