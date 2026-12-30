@@ -44,6 +44,7 @@ import '../tool/src/ecdsa_p256.dart';
 
 const _serverUrl = String.fromEnvironment('NEOPBX_TEST_URL');
 const _password = String.fromEnvironment('NEOPBX_TEST_PASSWORD');
+const _tray = String.fromEnvironment('NEOPBX_TEST_TRAY', defaultValue: 'required');
 const _audio = String.fromEnvironment('NEOPBX_TEST_AUDIO', defaultValue: 'optional');
 
 void main() {
@@ -249,7 +250,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     final trayShown = container.read(trayShownProvider);
-    expect(trayShown, isTrue, reason: 'the system takes the tray icon');
+    if (_tray == 'optional' && !trayShown) {
+      debugPrint('desktop smoke: this runner takes no tray icon, not checked');
+    } else {
+      expect(trayShown, isTrue, reason: 'the system takes the tray icon');
+    }
 
     // The shortcut Show NeoPBX opens the column from wherever the person
     // is: pressed for real through the X server (Linux) or SendInput
