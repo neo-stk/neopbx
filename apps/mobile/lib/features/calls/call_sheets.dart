@@ -375,10 +375,12 @@ Future<void> showCallDevices(
   required CallActions actions,
   required BuildContext anchor,
   required KeptFree? Function() free,
+  required FocusNode hangUp,
 }) => showNeoSheetBesideCall(
   context: context,
   anchor: anchor,
   free: free,
+  next: hangUp,
   builder: (context) => _OfCall(
     id: live.value.id,
     ringing: false,

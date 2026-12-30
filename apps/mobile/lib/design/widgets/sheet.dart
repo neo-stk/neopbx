@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons.dart';
@@ -193,19 +194,22 @@ typedef KeptFree = ({Rect page, Rect keys, Rect hangUp});
 
 /// Opens a popover beside a running call. The call under it stays in use:
 /// Hang up works with the first click, which also closes the popover. A press
-/// on [anchor] is its own, so the control that opened it can close it.
+/// on [anchor] is its own, so the control that opened it can close it. Tab
+/// goes on from the popover to [next].
 Future<void> showNeoSheetBesideCall({
   required BuildContext context,
   required BuildContext anchor,
   required KeptFree? Function() free,
+  required FocusNode next,
   required WidgetBuilder builder,
-}) => Navigator.of(context).push(_BesideCallRoute(anchor: anchor, free: free, builder: builder));
+}) => Navigator.of(context).push(_BesideCallRoute(anchor: anchor, free: free, next: next, builder: builder));
 
 class _BesideCallRoute extends PopupRoute<void> {
-  _BesideCallRoute({required this.anchor, required this.free, required this.builder});
+  _BesideCallRoute({required this.anchor, required this.free, required this.next, required this.builder});
 
   final BuildContext anchor;
   final KeptFree? Function() free;
+  final FocusNode next;
   final WidgetBuilder builder;
 
   @override
@@ -234,10 +238,30 @@ class _BesideCallRoute extends PopupRoute<void> {
   );
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) => _BesideCall(
-    free: free,
-    child: Builder(builder: builder),
-  );
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondary) =>
+      FocusTraversalGroup(
+        policy: _ThenOut(next),
+        child: _BesideCall(
+          free: free,
+          child: Builder(builder: builder),
+        ),
+      );
+}
+
+/// Through the popover, then out of it to [out].
+class _ThenOut extends ReadingOrderTraversalPolicy {
+  _ThenOut(this.out);
+
+  final FocusNode out;
+
+  @override
+  bool next(FocusNode currentNode) {
+    if (currentNode != findLastFocus(currentNode, ignoreCurrentFocus: true) || out.context == null) {
+      return super.next(currentNode);
+    }
+    out.requestFocus();
+    return true;
+  }
 }
 
 class _BesideCall extends StatefulWidget {
@@ -253,6 +277,28 @@ class _BesideCall extends StatefulWidget {
 class _BesideCallState extends State<_BesideCall> {
   late KeptFree? _free = widget.free();
   Size? _size;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_escape);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_escape);
+    super.dispose();
+  }
+
+  /// Escape closes it from the call too, where Tab goes on to; inside it the
+  /// route does.
+  bool _escape(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return false;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent || FocusScope.of(context).hasFocus) return false;
+    Navigator.of(context).pop();
+    return true;
+  }
 
   @override
   void didChangeDependencies() {

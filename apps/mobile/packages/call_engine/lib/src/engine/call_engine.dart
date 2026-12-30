@@ -211,6 +211,7 @@ class CallEngine {
   bool _captureSeen = false;
   int _captureStalls = 0;
   Timer? _micRetryTimer;
+  Timer? _captureStart;
   int _micRetryTicksLeft = 0;
   bool _recoveringMic = false;
 
@@ -2024,6 +2025,7 @@ class CallEngine {
     if (iceState == PeerIceState.connected ||
         iceState == PeerIceState.completed) {
       call.iceRestartAttempts = 0;
+      _watchCaptureStart();
       return;
     }
     if (iceState == PeerIceState.failed && call.isEstablished) {
@@ -2681,7 +2683,6 @@ class CallEngine {
     var changed = false;
     final now = _config.clock();
     List<RtcStatEntry>? sending;
-    var connected = false;
     for (final call in _liveCalls()) {
       final pc = call.peerConnection;
       if (pc == null || call.answeredAt == null) {
@@ -2695,10 +2696,7 @@ class CallEngine {
         // A call on hold, or one the other side holds (receive-only),
         // sends no sound: its capture says nothing about the microphone.
         if (!call.localHold && !call.remoteHold && !_isMuted(call)) {
-          if (sending == null) {
-            sending = raw;
-            connected = pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed;
-          }
+          sending ??= raw;
         }
         call.statistics = parseCallStatistics(raw, sampledAt: now);
         changed = true;
@@ -2710,7 +2708,7 @@ class CallEngine {
       _emit();
     }
     if (!_disposed && _started) {
-      _checkCapture(sending, connected: connected);
+      _checkCapture(sending);
     }
   }
 
@@ -2798,6 +2796,7 @@ class CallEngine {
       // Its capture counts from the start
       _captureTrack = null;
       _captureStalls = 0;
+      _watchCaptureStart();
       for (final call in _liveCalls()) {
         call.microphoneChangedTo = null;
       }
@@ -2806,16 +2805,53 @@ class CallEngine {
     }
   }
 
-  /// Moves the calls on from a microphone that delivers nothing.
-  Future<void> _leaveSilentMicrophone(LocalAudioTrack mic) async {
+  /// Twice a second, at a call's start and after another microphone is taken:
+  /// one that delivers nothing in three seconds, not even silence, gives way
+  /// to another one. A Bluetooth headset takes up to two to begin.
+  void _watchCaptureStart() {
     final watch = _config.mediaEngine.microphoneWatch;
-    final id = mic.deviceId;
-    if (watch == null || id == null) {
+    _captureStart?.cancel();
+    if (watch == null) {
       return;
     }
-    _captureStalls = 0;
-    watch.failed(id);
-    await _followMicrophone(mic, watch, (await watch.microphones()).length);
+    double? begun;
+    var silent = 0;
+    _captureStart = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
+      final calls = _liveCalls();
+      if (_disposed || calls.isEmpty) {
+        timer.cancel();
+        return;
+      }
+      final mic = _micTrack;
+      final pc = calls
+          .where((c) => c.answeredAt != null && !c.localHold && !c.remoteHold && !c.microphoneLost && !_isMuted(c))
+          .map((c) => c.peerConnection)
+          .nonNulls
+          .where((pc) => pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed)
+          .firstOrNull;
+      if (mic == null || pc == null || !_micOpen) {
+        return;
+      }
+      final double? seconds;
+      try {
+        seconds = capturedAudioSeconds(await pc.getStats(), mic.id);
+      } on Object {
+        return;
+      }
+      final before = begun ??= seconds;
+      if (!timer.isActive) {
+        return;
+      }
+      if (seconds == null || before == null || seconds > before) {
+        timer.cancel();
+      } else if (++silent > 6 && identical(_micTrack, mic)) {
+        silent = 0;
+        if (mic.deviceId case final id?) {
+          watch.failed(id);
+          await _followMicrophone(mic, watch, (await watch.microphones()).length);
+        }
+      }
+    });
   }
 
   /// Every live call says which microphone it has now: [next]'s name.
@@ -3021,10 +3057,7 @@ class CallEngine {
   /// the person has muted it, or no call sends sound (on hold, held by the
   /// other side), there is nothing to read: the count starts from zero when
   /// a call sends sound again.
-  ///
-  /// One that has delivered nothing since the call is [connected], not even
-  /// silence, gives way to another one when the computer has one.
-  void _checkCapture(List<RtcStatEntry>? report, {required bool connected}) {
+  void _checkCapture(List<RtcStatEntry>? report) {
     if (_config.mediaEngine.microphoneWatch == null) {
       return;
     }
@@ -3063,11 +3096,6 @@ class CallEngine {
     }
     _captureStalls++;
     if (lost || !_captureSeen) {
-      if (!lost && !connected) {
-        _captureStalls = 0;
-      } else if (!lost && _captureStalls >= _config.microphoneStallPolls) {
-        unawaited(_leaveSilentMicrophone(mic));
-      }
       return;
     }
     if (_captureStalls >= _config.microphoneStallPolls) {
@@ -3117,6 +3145,8 @@ class CallEngine {
     }
     _micRetryTimer?.cancel();
     _micRetryTimer = null;
+    _captureStart?.cancel();
+    _captureStart = null;
   }
 
   void _enterFailedRegistration(CallEngineErrorCode error) {

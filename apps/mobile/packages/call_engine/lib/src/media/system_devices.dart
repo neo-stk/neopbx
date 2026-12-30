@@ -16,8 +16,8 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   /// Windows: the app asks the system there.
   final Future<({String? microphone, String? speaker})> Function()? _defaults;
 
-  /// WebRTC's own entry for the default: "default: <its name>" on Linux,
-  /// "default" on macOS, none on Windows. The sound on it moves along when the
+  /// WebRTC's own entry for the default: `default: ` and its name on Linux,
+  /// `default` on macOS, none on Windows. The sound on it moves along when the
   /// default changes.
   static bool _isDefault(rtc.MediaDeviceInfo d) =>
       Platform.isLinux && d.deviceId.startsWith('default: ') || Platform.isMacOS && d.deviceId == 'default';
@@ -74,6 +74,8 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
     Timer? timer;
     Timer? settle;
     String? before;
+    // Closed with its last listener, below
+    // ignore: close_sinks
     late final StreamController<void> out;
 
     Future<void> look() async {

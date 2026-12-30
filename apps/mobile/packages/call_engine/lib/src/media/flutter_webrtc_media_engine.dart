@@ -793,7 +793,7 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
     if (device != null && rtc.WebRTC.platformIsMacOS) {
       // There it does not take the id below
       try {
-        await devices!.use(device);
+        await devices!.use(device).timeout(const Duration(milliseconds: 700));
       } catch (_) {
         // Gone meanwhile: the calls hear of it as of an unplugged one
       }

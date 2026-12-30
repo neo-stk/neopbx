@@ -4824,9 +4824,9 @@ void main() {
         async.elapse(const Duration(seconds: 12));
         expect(track.deviceId, 'headset', reason: 'not connected yet');
         pc.emitIceState(PeerIceState.connected);
-        async.elapse(const Duration(seconds: 4));
-        expect(track.deviceId, 'headset');
-        async.elapse(const Duration(seconds: 3));
+        async.elapse(const Duration(milliseconds: 2900));
+        expect(track.deviceId, 'headset', reason: 'a Bluetooth headset takes its time');
+        async.elapse(const Duration(seconds: 1));
         expect(track.deviceId, 'own');
         expect(pc.attachedTrack, same(track));
         // It is heard now, and stays
@@ -4835,6 +4835,14 @@ void main() {
         pc.nextStats = <RtcStatEntry>[capture(track, 3)];
         async.elapse(const Duration(seconds: 2));
         expect(track.deviceId, 'own');
+
+        // As one picked during the call
+        devices.choose(microphone: webcam, speaker: null);
+        async.elapse(const Duration(seconds: 1));
+        expect(track.deviceId, 'webcam');
+        async.elapse(const Duration(seconds: 4));
+        expect(track.deviceId, 'own');
+        expect(h.engine.state.callById(id)!.microphoneMissing, isFalse);
         ends(async, h);
       });
     });

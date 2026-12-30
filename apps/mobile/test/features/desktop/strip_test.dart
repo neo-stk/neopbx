@@ -996,6 +996,17 @@ void main() {
         // The chosen speaker is gone: the call page says so
         expect(find.textContaining('Jabra Evolve2 65 is gone'), findsOneWidget);
 
+        // Tab goes on from the list to Hang up
+        final hangUpFocus = tester.widget<HangUpButton>(find.byType(HangUpButton)).focusNode!;
+        var tabs = 0;
+        while (!hangUpFocus.hasFocus && tabs++ < 12) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(tabs, greaterThan(3), reason: 'through the list first');
+        expect(hangUpFocus.hasFocus, isTrue);
+        expect(list, findsOneWidget);
+
         // Escape closes it, and so does the first click on Hang up, which counts
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await _settle(tester);

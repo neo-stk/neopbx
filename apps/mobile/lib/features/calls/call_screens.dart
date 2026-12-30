@@ -615,6 +615,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
   final _keyGrid = GlobalKey();
   final _hangUp = GlobalKey();
   final _audioKey = GlobalKey();
+  final _hangUpFocus = FocusNode();
   bool _devicesOpen = false;
 
   KeptFree? _keptFree() {
@@ -638,7 +639,14 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
     }
     if (anchor == null) return;
     _devicesOpen = true;
-    await showCallDevices(context, live: _live, actions: widget.actions, anchor: anchor, free: _keptFree);
+    await showCallDevices(
+      context,
+      live: _live,
+      actions: widget.actions,
+      anchor: anchor,
+      free: _keptFree,
+      hangUp: _hangUpFocus,
+    );
     _devicesOpen = false;
   }
 
@@ -666,6 +674,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
   @override
   void dispose() {
     _live.dispose();
+    _hangUpFocus.dispose();
     super.dispose();
   }
 
@@ -1043,6 +1052,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
         // reconnects.
         final hangUp = HangUpButton(
           key: _hangUp,
+          focusNode: _hangUpFocus,
           label: l10n.callHangUp,
           height: layout.hangUpHeight,
           onPressed: actions.hangUp,

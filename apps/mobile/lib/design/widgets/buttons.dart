@@ -273,17 +273,25 @@ class CallButton extends StatelessWidget {
 /// Hang up: red, 56 high by default, the full width of the call area. Never
 /// hidden and never moved, also while the call reconnects.
 class HangUpButton extends StatelessWidget {
-  const HangUpButton({required this.label, super.key, this.onPressed, this.height = NeoSize.callButton});
+  const HangUpButton({
+    required this.label,
+    super.key,
+    this.onPressed,
+    this.height = NeoSize.callButton,
+    this.focusNode,
+  });
 
   final String label;
   final VoidCallback? onPressed;
   final double height;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
     return NeoPressable(
       onPressed: onPressed,
+      focusNode: focusNode,
       pressScale: NeoMotion.pressScale,
       builder: (context, state) => AnimatedContainer(
         duration: context.reduceMotion ? Duration.zero : NeoMotion.press,
