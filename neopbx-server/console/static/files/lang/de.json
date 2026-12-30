@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Für {extension}",
-      "nat_media_warning": "Bei Anrufen außerhalb deiner lokalen Netze kann Asterisk weiterhin eine private Audio-Adresse ankündigen."
+      "nat_media_warning": "Bei Anrufen außerhalb deiner lokalen Netze kann Asterisk weiterhin eine private Audio-Adresse ankündigen.",
+      "website_visitor": "Website: {name}"
     },
     "provisioning": {
       "shared_idle": "Hotdesk {number}",

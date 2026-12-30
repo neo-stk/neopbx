@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Till {extension}",
-      "nat_media_warning": "Samtal utanför dina lokala nätverk kan fortfarande ange en privat ljudadress."
+      "nat_media_warning": "Samtal utanför dina lokala nätverk kan fortfarande ange en privat ljudadress.",
+      "website_visitor": "Webbplats: {name}"
     },
     "provisioning": {
       "shared_idle": "Delad plats {number}",

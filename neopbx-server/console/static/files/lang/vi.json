@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Gọi đến {extension}",
-      "nat_media_warning": "Cuộc gọi bên ngoài mạng cục bộ của bạn vẫn có thể thông báo địa chỉ âm thanh riêng."
+      "nat_media_warning": "Cuộc gọi bên ngoài mạng cục bộ của bạn vẫn có thể thông báo địa chỉ âm thanh riêng.",
+      "website_visitor": "Trang web: {name}"
     },
     "provisioning": {
       "shared_idle": "Bàn dùng chung {number}",

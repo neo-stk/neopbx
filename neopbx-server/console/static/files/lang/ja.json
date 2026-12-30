@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "{extension} 宛て",
-      "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。"
+      "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。",
+      "website_visitor": "ウェブサイト: {name}"
     },
     "provisioning": {
       "shared_idle": "共用デスク {number}",

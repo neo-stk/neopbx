@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Numerolle {extension}",
-      "nat_media_warning": "Paikallisverkkojesi ulkopuoliset puhelut voivat yhä ilmoittaa yksityisen ääniliikenteen osoitteen."
+      "nat_media_warning": "Paikallisverkkojesi ulkopuoliset puhelut voivat yhä ilmoittaa yksityisen ääniliikenteen osoitteen.",
+      "website_visitor": "Verkkosivusto: {name}"
     },
     "provisioning": {
       "shared_idle": "Yhteiskäyttöpiste {number}",

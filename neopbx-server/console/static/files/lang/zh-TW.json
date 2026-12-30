@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "撥給 {extension}",
-      "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。"
+      "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。",
+      "website_visitor": "網站：{name}"
     },
     "provisioning": {
       "shared_idle": "共用座位 {number}",

@@ -87,6 +87,11 @@ type Config struct {
 	// another extension, by that extension's number: "For 201". Nil shows
 	// the number alone. It must not block.
 	CalledForText func(number string) string
+	// GuestText is the name of a website visitor as phones, the live board and
+	// the call log show it: "Website: Pia Winter". Visitors choose their name, so
+	// it says where the call comes from, whatever they typed. Nil shows the name
+	// alone. It must not block.
+	GuestText func(name string) string
 	// FromBlocked reports whether a device's call came from a blocked address,
 	// and from which; that is "" when it can't tell where a web caller or an
 	// app called from. source is the address Asterisk took the call from, ""

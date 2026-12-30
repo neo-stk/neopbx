@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "{extension} için",
-      "nat_media_warning": "Yerel ağlarınızın dışındaki aramalar hâlâ özel bir ses adresi bildirebilir."
+      "nat_media_warning": "Yerel ağlarınızın dışındaki aramalar hâlâ özel bir ses adresi bildirebilir.",
+      "website_visitor": "Web sitesi: {name}"
     },
     "provisioning": {
       "shared_idle": "Ortak masa {number}",

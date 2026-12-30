@@ -11375,7 +11375,8 @@
     },
     "pbx": {
       "called_for": "للداخلي {extension}",
-      "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص."
+      "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص.",
+      "website_visitor": "الموقع: {name}"
     },
     "provisioning": {
       "shared_idle": "مكتب مشترك {number}",

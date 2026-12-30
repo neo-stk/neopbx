@@ -416,8 +416,10 @@ A visitor's call is audio only and can reach exactly one destination, the widget
 4. The call engine asks the widget service for the slot's grant, once. Without one the call is
    refused. With one it sends the call to the grant's destination, names the caller with the
    visitor's name, and ends it after the longest call. The number the browser dialled chooses
-   nothing. Phones show the visitor's name and `website` in place of a number: without one Asterisk
-   calls them "anonymous", and a phone may refuse such a caller.
+   nothing. Visitors choose their name, so every phone, the live board and the call log show where
+   the call comes from: `Website: Pia Winter`, in the server's language. Phones show `website` in
+   place of a number: without one Asterisk calls them "anonymous", and a phone may refuse such a
+   caller. Whoever dials `website` back gets a 404.
 
 A grant needs a visitor session, which the pre-chat form opens with the visitor's first message
 (the form asks for a message every time). So the visitor presses Call in the running chat, right

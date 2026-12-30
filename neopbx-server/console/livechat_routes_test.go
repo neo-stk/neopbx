@@ -897,6 +897,12 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 		if n := lc.svc.ActiveCalls(); n != 1 {
 			t.Errorf("%d calls hold a slot, want 1", n)
 		}
+		back := func(cl *client, token string) answer {
+			return cl.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token, "back": true})
+		}
+		if a := back(v, token); a.status != 409 || a.code() != "widget_call_over" {
+			t.Errorf("a way back into a call that never opened: %d %s", a.status, a.raw)
+		}
 		user := g["user"].(string)
 		if _, ok := lc.svc.ClaimGuest(context.Background(), user); ok {
 			t.Error("the engine admits a guest whose socket is not open")
@@ -926,9 +932,6 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 		}
 		// The page is loaded again: a new token for the same call, once, only
 		// for the visitor of the call and only from the widget's pages
-		back := func(cl *client, token string) answer {
-			return cl.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token, "back": true})
-		}
 		if a := back(other, second); a.status != 409 || a.code() != "widget_call_over" {
 			t.Errorf("a visitor without a call comes back into one: %d %s", a.status, a.raw)
 		}

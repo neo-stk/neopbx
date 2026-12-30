@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Untuk {extension}",
-      "nat_media_warning": "Panggilan di luar jaringan lokal Anda mungkin masih mengumumkan alamat audio pribadi."
+      "nat_media_warning": "Panggilan di luar jaringan lokal Anda mungkin masih mengumumkan alamat audio pribadi.",
+      "website_visitor": "Situs web: {name}"
     },
     "provisioning": {
       "shared_idle": "Meja bersama {number}",

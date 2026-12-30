@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Til {extension}",
-      "nat_media_warning": "Anrop utenfor de lokale nettverkene dine kan fortsatt oppgi en privat lydadresse."
+      "nat_media_warning": "Anrop utenfor de lokale nettverkene dine kan fortsatt oppgi en privat lydadresse.",
+      "website_visitor": "Nettsted: {name}"
     },
     "provisioning": {
       "shared_idle": "Delt plass {number}",

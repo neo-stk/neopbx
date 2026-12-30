@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Per {extension}",
-      "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato."
+      "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato.",
+      "website_visitor": "Sito web: {name}"
     },
     "provisioning": {
       "shared_idle": "Postazione condivisa {number}",

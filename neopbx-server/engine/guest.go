@@ -68,6 +68,9 @@ func (e *Engine) routeGuestCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
+	if e.cfg.GuestText != nil {
+		g.Name = e.cfg.GuestText(g.Name)
+	}
 	if g.Back {
 		e.guestBack(c, g)
 		return

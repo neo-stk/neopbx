@@ -332,6 +332,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.CalledForText = func(number string) string {
 				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})
 			}
+			c.GuestText = func(name string) string {
+				return texts.T(texts.Default(), "server.pbx.website_visitor", i18n.Vars{"name": name})
+			}
 			if widgets != nil {
 				widgets.Tune(c)
 			}

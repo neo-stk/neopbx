@@ -11372,7 +11372,8 @@
     },
     "pbx": {
       "called_for": "Voor {extension}",
-      "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen."
+      "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen.",
+      "website_visitor": "Website: {name}"
     },
     "provisioning": {
       "shared_idle": "Flexplek {number}",
