@@ -227,6 +227,7 @@ test('muted before the emergency call: each far end hears the person exactly whe
 	const benCall = await newestCallId(page);
 	await first.do('answer');
 	await expectCallState(page, benCall, 'active');
+	await first.do('hears-only', { hz: BROWSER_TONE });
 	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Mute' }).click();
 	await first.do('hears-silence');
 
