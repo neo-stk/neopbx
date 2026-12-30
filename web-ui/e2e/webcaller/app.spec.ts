@@ -1489,6 +1489,38 @@ test.describe('Call calls the marked person', () => {
 		await expect.poll(() => called(page)).toEqual([wanted!.number]);
 	});
 
+	test('whoever types again while a person still opens keeps the field and its results (#3548)', async ({
+		page
+	}) => {
+		await openDemo(page, 'idle');
+		const [, opened] = await findPeople(page, 'an');
+		// The page of the person comes only once somebody typed again
+		let arrives = () => {};
+		const typed = new Promise<void>((r) => (arrives = r));
+		await page.route(/\/immutable\/.*\.js$/, async (route) => {
+			await typed;
+			await route.continue();
+		});
+		const results = page.getByRole('grid', { name: 'Search results' });
+		await results.getByRole('row').nth(1).getByRole('gridcell').first().click();
+		const field = page.getByRole('combobox', { name: 'Name or number' });
+		await field.click();
+		await field.fill('b');
+		arrives();
+		await expect(page.getByRole('heading', { level: 2, name: opened!.name })).toBeVisible();
+		await page.keyboard.type('e');
+		await expect(field).toHaveValue('be');
+		await expect(field).toBeFocused();
+		await expect(results).toBeVisible();
+
+		// Whoever only opens somebody hears the new page's heading
+		await field.fill('an');
+		await page.keyboard.press('Enter');
+		await expect(field).not.toBeFocused();
+		await page.getByRole('link', { name: 'Calls', exact: true }).first().click();
+		await expect(page.locator('h1')).toBeFocused();
+	});
+
 	test('nobody stays marked once the field is cleared or the dial pad opens', async ({ page }) => {
 		await openDemo(page, 'idle');
 		await markThird(page, 'an');
