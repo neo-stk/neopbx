@@ -128,6 +128,7 @@ OWN = {
                           "apps/mobile/test/core/platform/desktop_connectivity_test.dart"],
     "desktop-packages": ["apps/mobile/linux/**", "apps/mobile/windows/**", "apps/mobile/tool/package_*",
                          "apps/mobile/tool/ci_desktop_packages.sh", "apps/mobile/tool/*fax_printer*",
+                         "apps/mobile/tool/windows_*.sh", "apps/mobile/tool/ci_desktop_smoke.sh",
                          "@helper"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/sipcore/**"],
     "sip-core-macos": ["apps/mobile/packages/sip_core/**"],

@@ -131,6 +131,15 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
 
+  windows-arm64:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: windows-arm64
+      runner: windows-11-arm
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
+
   macos:
     needs: check
     uses: ./.github/workflows/desktop-release-build.yml
@@ -359,11 +368,12 @@ jobs:
           retention-days: 7
 
   sign:
-    needs: [check, linux, windows, macos-sign, android, android-sign]
+    needs: [check, linux, windows, windows-arm64, macos-sign, android, android-sign]
     # The desktop app does not wait for an Android app that failed: the release then says it has none
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.linux.result == 'success' &&
-      needs.windows.result == 'success' && needs.macos-sign.result == 'success'
+      needs.windows.result == 'success' && needs.windows-arm64.result == 'success' &&
+      needs.macos-sign.result == 'success'
     name: sign and check
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -394,6 +404,10 @@ jobs:
           path: parts/windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          name: desktop-release-windows-arm64
+          path: parts/windows-arm64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
           name: desktop-release-macos-signed
           path: parts/macos
 
@@ -404,15 +418,17 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           SUMS_LINUX: ${{ needs.linux.outputs.sums }}
           SUMS_WINDOWS: ${{ needs.windows.outputs.sums }}
+          SUMS_WINDOWS_ARM64: ${{ needs.windows-arm64.outputs.sums }}
           SUMS_MACOS: ${{ needs.macos-sign.outputs.sums }}
         run: |
-          for part in linux windows macos; do
+          for part in linux windows windows-arm64 macos; do
             var="SUMS_${part^^}"
+            var="${var//-/_}"
             SUMS="${!var}" NAMES="$("$RUNNER_TEMP/releasesign" desktop-names -version "$VERSION" -os "$part")" \
               bash apps/mobile/tool/desktop_release_check.sh "parts/$part" "$part"
           done
           mkdir dist
-          mv parts/linux/* parts/windows/* parts/macos/* dist/
+          mv parts/linux/* parts/windows/* parts/windows-arm64/* parts/macos/* dist/
 
       # The Android app, when there is one: what the signing job made, with the certificate the repository
       # names (a dry run's own in a dry run), read again here

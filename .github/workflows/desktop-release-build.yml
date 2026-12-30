@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       part:
-        description: "linux, windows or macos"
+        description: "linux, windows, windows-arm64 or macos"
         type: string
         required: true
       runner:
@@ -81,7 +81,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: NSIS and WiX
-        if: inputs.part == 'windows'
+        if: startsWith(inputs.part, 'windows')
         run: |
           if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
             choco install nsis --version=3.11 --no-progress -y

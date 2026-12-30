@@ -110,7 +110,9 @@
 #   desktop-packages        apps/mobile/linux, apps/mobile/windows,
 #                           apps/mobile/tool/package_*,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
-#                           apps/mobile/tool/*fax_printer*, @helper
+#                           apps/mobile/tool/*fax_printer*,
+#                           apps/mobile/tool/windows_*.sh,
+#                           apps/mobile/tool/ci_desktop_smoke.sh, @helper
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls/sipcore
 #   sip-core-macos          apps/mobile/packages/sip_core,
@@ -3278,7 +3280,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-packages')
     name: desktop packages (${{ matrix.part }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.part == 'windows-arm64' && 60 || 40 }}
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 10 || 1 }}
@@ -3290,6 +3292,8 @@ jobs:
             os: ubuntu-22.04
           - part: windows
             os: windows-latest
+          - part: windows-arm64
+            os: windows-11-arm
     defaults:
       run:
         shell: bash
@@ -3305,7 +3309,8 @@ jobs:
             mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
             apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/check_bare_linux.sh \
-            apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
+            apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh \
+            apps/mobile/tool/windows_arch.sh apps/mobile/tool/windows_native.sh
 
       - uses: ./.github/actions/go
 
@@ -3347,7 +3352,7 @@ jobs:
       # NSIS for the installer (the runner's, else Chocolatey's) and WiX 5
       # for the MSI
       - name: NSIS and WiX
-        if: matrix.part == 'windows'
+        if: startsWith(matrix.part, 'windows')
         run: |
           if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
             choco install nsis --version=3.11 --no-progress -y
@@ -3362,6 +3367,12 @@ jobs:
       - name: Release build, packages, and each installed, started and removed
         working-directory: apps/mobile
         run: bash tool/ci_desktop_packages.sh "$(cat ../../VERSION)"
+
+      # On x64 the job desktop-app runs it. Windows on ARM has its own key store, libwebrtc and engine
+      - name: The app on Windows on ARM
+        if: matrix.part == 'windows-arm64'
+        working-directory: apps/mobile
+        run: bash tool/ci_desktop_smoke.sh windows optional
 
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
