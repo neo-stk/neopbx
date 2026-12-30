@@ -1851,7 +1851,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     } on Object {
       // Defaults stay conservative until profile loads.
     }
-    await _refreshSlotOwnState(slot.system.id);
+    // The active phone system's are read as the app starts, those of another here
+    if (slot.ownRead == null && !slot.ownStateRead) await _refreshSlotOwnState(slot.system.id);
     _rebuildAndEmit();
   }
 
@@ -1905,7 +1906,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
     try {
       final calls = await slot.connection.api.listMyLiveCalls(limit: 20);
-      slot.ownCalls = calls.items;
+      slot
+        ..ownCalls = calls.items
+        ..ownStateRead = true;
       slot.ownCallsAgain?.cancel();
       _markServerEmergencies(slot);
       _markCallBacks(slot);
@@ -4952,6 +4955,7 @@ class _SystemSlot {
   List<api.OwnDevice> devices = const <api.OwnDevice>[];
   List<api.OwnCall> ownCalls = const <api.OwnCall>[];
   _OwnRead? ownRead;
+  bool ownStateRead = false;
   Timer? ownCallsAgain;
 
   /// The names of the fax boxes the person reads, for a fax call's screen.
