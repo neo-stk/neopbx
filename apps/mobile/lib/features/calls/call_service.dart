@@ -597,10 +597,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     return question.answer.future;
   }
 
-  /// Whether the person goes on with what they asked for: they said yes, or
-  /// the emergency call ended before they answered.
-  Future<bool> _goesOnBesideEmergency(String? key, {bool emergency = false}) async =>
-      const {_Beside.take, _Beside.emergencyOver}.contains(await _askBesideEmergency(key, emergency: emergency));
+  /// How long what the person pressed still counts when the emergency call
+  /// ends before they answered the question.
+  static const besideCountsFor = Duration(minutes: 1);
+
+  /// Whether the person goes on with a number they dialled or a call they
+  /// resumed: they said yes, or the emergency call ended before they answered,
+  /// soon enough that they still expect it. An emergency number always goes out.
+  Future<bool> _goesOnBesideEmergency(String? key, {bool emergency = false}) async {
+    final asked = _clock();
+    final answer = await _askBesideEmergency(key, emergency: emergency);
+    return answer == _Beside.take ||
+        answer == _Beside.emergencyOver && (emergency || _clock().difference(asked) < besideCountsFor);
+  }
 
   void _closeQuestion(_Beside answer) {
     final question = _besideEmergency;

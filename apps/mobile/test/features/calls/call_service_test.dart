@@ -3021,6 +3021,43 @@ void main() {
           expect(asks(), isFalse);
         });
 
+        for (final (what, after, goes) in [
+          ('a dialled number', const Duration(seconds: 59), true),
+          ('a dialled number', const Duration(minutes: 1), false),
+          ('Resume', const Duration(seconds: 59), true),
+          ('Resume', const Duration(minutes: 1), false),
+          ('an emergency number', const Duration(minutes: 5), true),
+          ('an answered call', const Duration(minutes: 5), true),
+        ]) {
+          test('the emergency call ends ${after.inSeconds} s after the question about $what: '
+              '${goes ? 'it goes on' : 'nothing happens'}', () async {
+            final held = await emergencyBeside('branch', talked: true);
+            final call = uas['branch']!.simulateIncoming(number: '302', displayName: 'Mira');
+            await _pumpMicrotasks();
+            await active('branch');
+            final dialled = [for (final ua in uas.values) ...ua.dialedTargets].length;
+            switch (what) {
+              case 'Resume':
+                service.swap();
+              case 'an answered call':
+                service.holdAndAnswer();
+              default:
+                unawaited(service.call(what == 'an emergency number' ? '110' : '305'));
+            }
+            await _pumpMicrotasks(12);
+            expect(asks(), isTrue);
+            now = now.add(after);
+            uas['fernhill']!.sessions.last.simulateRemoteEnd();
+            await _pumpMicrotasks(20);
+            expect(asks(), isFalse);
+            expect(switch (what) {
+              'Resume' => sound(held!) == on,
+              'an answered call' => call.answered,
+              _ => [for (final ua in uas.values) ...ua.dialedTargets].length > dialled,
+            }, goes);
+          });
+        }
+
         test('an emergency number dialled while asking goes out when the first emergency call ends', () async {
           await emergencyBeside('branch');
           unawaited(service.call('110'));

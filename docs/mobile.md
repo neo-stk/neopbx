@@ -1284,8 +1284,9 @@ Who else can use the install key and the session on the same computer:
   sound, and the row of the other one has Hold instead of Swap. An emergency call that still rings
   counts too; another emergency number asks nothing until the first one is answered. A call back from
   the service is a call like any other here. When the emergency call ends before the answer, what the
-  person asked for goes on: the call is answered, the number dialled. There is one question at a time,
-  for the call they turned to last; one about an emergency number stays until it is answered. A call
+  person asked for goes on: the call is answered, the number dialled, the held call resumed. A number
+  or a held call only within a minute (`besideCountsFor`), an emergency number always. There is one
+  question at a time, for the call they turned to last; one about an emergency number stays until it is answered. A call
   answered on the phone's own call screen asks in the app; who stays sends it on as unavailable, but
   never one that may be the service calling back: that one rings on, also with call waiting off. When
   the phone's call system holds the emergency call for another one, the call goes on all the same. On a
