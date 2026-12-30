@@ -7734,6 +7734,7 @@
     "kind_personal": "ห้องส่วนตัว",
     "kind_scheduled": "กำหนดเวลาไว้",
     "knock_more": "รออีก {count} คน",
+    "knock_none": "ตอนนี้ไม่มีใครรออยู่",
     "knock_said": "{name} กำลังรอ {title}",
     "knock_title": "คนที่รอเข้าประชุมของคุณ",
     "link_copied": "คัดลอกลิงก์แล้ว",

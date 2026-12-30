@@ -3277,6 +3277,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get keypad => 'キーパッド';
 
   @override
+  String get knockAdmit => '入室を許可';
+
+  @override
+  String get knockDeny => '拒否';
+
+  @override
+  String get knockFailed => 'うまくいきませんでした。もう一度お試しください。';
+
+  @override
+  String get knockJoin => '参加';
+
+  @override
+  String get knockNone => '現在、待っている人はいません';
+
+  @override
+  String get knockNotice => '会議の開始を待っている人がいます';
+
+  @override
+  String get knockPersonal => '個人ルーム';
+
+  @override
+  String get knockTitle => 'あなたの会議を待っている人';
+
+  @override
   String get microphone => 'マイク';
 
   @override
@@ -3840,6 +3864,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'NeoPBX と新しいメッセージのみを表示し、クイック返信は表示しません。';
+
+  @override
+  String get settingsNotifyMeetings => '会議';
 
   @override
   String get settingsNotifyMessages => 'メッセージ';

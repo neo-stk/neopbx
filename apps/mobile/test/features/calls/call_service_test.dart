@@ -954,6 +954,11 @@ class _FakePushAlerts implements PushAlertSink {
   @override
   Future<void> fax({required String systemId, required String faxId}) async => faxes.add((systemId, faxId));
 
+  final List<(String, String)> knocks = [];
+
+  @override
+  Future<void> knock({required String systemId, required String meetingId}) async => knocks.add((systemId, meetingId));
+
   @override
   Future<void> callEndedOffline({required String systemId}) async => endedOffline.add(systemId);
 }

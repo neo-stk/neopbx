@@ -202,6 +202,13 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
         ref.read(routerProvider).go('/fax');
         return;
       }
+      if (conversationId.startsWith(knockNotificationConversation)) {
+        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
+          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
+        }
+        unawaited(ref.read(routerProvider).push('/meetings/waiting'));
+        return;
+      }
       if (conversationId == missedCallNotificationConversation) {
         if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
           await ref.read(phoneSystemsProvider.notifier).setActive(systemId);

@@ -75,6 +75,7 @@ class ChatNotifications(context: Context) {
                     val channelName = call.argument<String>("channelName") ?: "Chat messages"
                     val publicBody = call.argument<String>("publicBody") ?: "New message"
                     val hidePreview = call.argument<Boolean>("hidePreview") ?: false
+                    val canReply = call.argument<Boolean>("canReply") ?: true
                     if (systemId.isNotEmpty() && conversationId.isNotEmpty()) {
                         showNotification(
                             context = appContext,
@@ -89,6 +90,7 @@ class ChatNotifications(context: Context) {
                             channelName = channelName,
                             publicBody = publicBody,
                             hidePreview = hidePreview,
+                            canReply = canReply,
                         )
                     }
                     result.success(null)
@@ -199,6 +201,7 @@ class ChatNotifications(context: Context) {
             channelName: String,
             publicBody: String,
             hidePreview: Boolean,
+            canReply: Boolean = true,
         ) {
             ensureChannel(context, channelName)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -224,12 +227,14 @@ class ChatNotifications(context: Context) {
                 .setContentIntent(contentPending)
                 .build()
 
-            val notification = if (hidePreview) {
+            val notification = if (hidePreview || !canReply) {
+                val text = if (hidePreview) publicBody else body
                 Notification.Builder(context, NOTIF_CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_neopbx)
                     .setColor(context.getColor(R.color.neopbx_notification_accent))
-                    .setContentTitle("NeoPBX")
-                    .setContentText(publicBody)
+                    .setContentTitle(if (hidePreview) "NeoPBX" else title)
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
                     .setCategory(Notification.CATEGORY_MESSAGE)
                     .setNumber(AppBadge.count(context))
                     .setVisibility(Notification.VISIBILITY_PRIVATE)

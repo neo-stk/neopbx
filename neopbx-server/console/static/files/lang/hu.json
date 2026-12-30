@@ -7734,6 +7734,7 @@
     "kind_personal": "Személyes szoba",
     "kind_scheduled": "Ütemezett",
     "knock_more": "Még {count} várakozik",
+    "knock_none": "Most senki sem vár",
     "knock_said": "{name} erre vár: {title}",
     "knock_title": "Akik a megbeszéléseire várnak",
     "link_copied": "Link másolva.",

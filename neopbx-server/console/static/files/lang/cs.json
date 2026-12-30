@@ -7734,6 +7734,7 @@
     "kind_personal": "Osobní místnost",
     "kind_scheduled": "Naplánovaná",
     "knock_more": "Čekají ještě: {count}",
+    "knock_none": "Teď nikdo nečeká",
     "knock_said": "{name} čeká na: {title}",
     "knock_title": "Kdo čeká na vaše schůzky",
     "link_copied": "Odkaz zkopírován.",

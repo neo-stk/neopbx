@@ -7734,6 +7734,7 @@
     "kind_personal": "Salle personnelle",
     "kind_scheduled": "Planifiée",
     "knock_more": "{count} autres attendent",
+    "knock_none": "Personne n'attend pour le moment",
     "knock_said": "{name} attend : {title}",
     "knock_title": "Personnes qui attendent vos réunions",
     "link_copied": "Lien copié.",

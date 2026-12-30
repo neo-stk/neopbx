@@ -37,16 +37,16 @@ func keepAlerts(ctx context.Context, tx *store.Tx, devices []int64, now time.Tim
 	}
 	at := store.TimeValue(now)
 	type leaving struct {
-		device                 int64
-		account                int64
-		column                 string
-		value                  any
-		credential             string
-		message, voicemail, fx int
+		device     int64
+		account    int64
+		column     string
+		value      any
+		credential string
+		alerts     [4]int
 	}
 	// The sign-in's own account, not the extension's: the extension may
 	// already name its next holder
-	rows, err := tx.Query(ctx, `SELECT p.device_id, a.id, p.session_id, p.app_session_id, p.credential_hash, p.alert_message, p.alert_voicemail, p.alert_fax
+	rows, err := tx.Query(ctx, `SELECT p.device_id, a.id, p.session_id, p.app_session_id, p.credential_hash, p.alert_message, p.alert_voicemail, p.alert_fax, p.alert_knock
 		FROM mobile_push_devices p
 		LEFT JOIN sessions s ON s.id = p.session_id
 		LEFT JOIN app_sessions ap ON ap.id = p.app_session_id
@@ -63,7 +63,7 @@ func keepAlerts(ctx context.Context, tx *store.Tx, devices []int64, now time.Tim
 		var l leaving
 		var session *int64
 		var app *string
-		if err := rows.Scan(&l.device, &l.account, &session, &app, &l.credential, &l.message, &l.voicemail, &l.fx); err != nil {
+		if err := rows.Scan(&l.device, &l.account, &session, &app, &l.credential, &l.alerts[0], &l.alerts[1], &l.alerts[2], &l.alerts[3]); err != nil {
 			rows.Close()
 			return err
 		}
@@ -82,14 +82,14 @@ func keepAlerts(ctx context.Context, tx *store.Tx, devices []int64, now time.Tim
 		return err
 	}
 	for _, l := range moves {
-		if err := keepAlert(ctx, tx, l.device, l.account, l.column, l.value, l.credential, [3]int{l.message, l.voicemail, l.fx}, in, ids, at); err != nil {
+		if err := keepAlert(ctx, tx, l.device, l.account, l.column, l.value, l.credential, l.alerts, in, ids, at); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func keepAlert(ctx context.Context, tx *store.Tx, device, account int64, column string, value any, credential string, alerts [3]int, in string, leaving []any, at any) error {
+func keepAlert(ctx context.Context, tx *store.Tx, device, account int64, column string, value any, credential string, alerts [4]int, in string, leaving []any, at any) error {
 	type tok struct {
 		platform, kind, version, app, sealed, hash string
 	}
@@ -135,8 +135,8 @@ func keepAlert(ctx context.Context, tx *store.Tx, device, account int64, column 
 	err = tx.QueryRow(ctx, `SELECT id, credential_hash FROM mobile_push_installs WHERE `+column+` = ?`, value).Scan(&id, &stored)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		if id, err = tx.Insert(ctx, `INSERT INTO mobile_push_installs (account_id, `+column+`, credential_hash, alert_message, alert_voicemail, alert_fax)
-			VALUES (?, ?, ?, ?, ?, ?)`, account, value, credential, alerts[0], alerts[1], alerts[2]); err != nil {
+		if id, err = tx.Insert(ctx, `INSERT INTO mobile_push_installs (account_id, `+column+`, credential_hash, alert_message, alert_voicemail, alert_fax, alert_knock)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, account, value, credential, alerts[0], alerts[1], alerts[2], alerts[3]); err != nil {
 			return err
 		}
 	case err != nil:
@@ -147,8 +147,8 @@ func keepAlert(ctx context.Context, tx *store.Tx, device, account int64, column 
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE mobile_push_installs SET credential_hash = ?, alert_message = ?, alert_voicemail = ?, alert_fax = ? WHERE id = ?`,
-			credential, alerts[0], alerts[1], alerts[2], id); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE mobile_push_installs SET credential_hash = ?, alert_message = ?, alert_voicemail = ?, alert_fax = ?, alert_knock = ? WHERE id = ?`,
+			credential, alerts[0], alerts[1], alerts[2], alerts[3], id); err != nil {
 			return err
 		}
 	}

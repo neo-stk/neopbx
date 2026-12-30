@@ -3338,6 +3338,30 @@ class AppLocalizationsSv extends AppLocalizations {
   String get keypad => 'Knappsats';
 
   @override
+  String get knockAdmit => 'Släpp in';
+
+  @override
+  String get knockDeny => 'Neka';
+
+  @override
+  String get knockFailed => 'Det fungerade inte. Försök igen.';
+
+  @override
+  String get knockJoin => 'Anslut';
+
+  @override
+  String get knockNone => 'Ingen väntar just nu';
+
+  @override
+  String get knockNotice => 'Någon väntar på ditt möte';
+
+  @override
+  String get knockPersonal => 'Personligt rum';
+
+  @override
+  String get knockTitle => 'Personer som väntar på dina möten';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3912,6 +3936,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Visar bara NeoPBX och Nytt meddelande, utan snabbsvar.';
+
+  @override
+  String get settingsNotifyMeetings => 'Möten';
 
   @override
   String get settingsNotifyMessages => 'Meddelanden';

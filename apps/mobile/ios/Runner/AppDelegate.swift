@@ -1143,7 +1143,9 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenter
       } else {
         content.title = title
         content.body = body
-        content.categoryIdentifier = Self.categoryId
+        if (args["canReply"] as? Bool) ?? true {
+          content.categoryIdentifier = Self.categoryId
+        }
       }
       content.sound = .default
       content.threadIdentifier = "neopbx-chat-\(systemId)-\(conversationId)"

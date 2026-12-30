@@ -2,7 +2,7 @@
 
 [Deutsch](push-relay.de.md)
 
-NeoPBX wakes the phone app for calls, chat, voicemail and faxes. The app reads the details from the phone
+NeoPBX wakes the phone app for calls, chat, voicemail, faxes and people who wait to be let into a meeting. The app reads the details from the phone
 system that sent the wake. NeoPBX selects `https://push.neopbx.org` by default. Change the mode in
 Settings → General → Mobile push. Off stops sending new wakes. Own relay uses an HTTPS origin you
 provide. The Phone system page shows registration and delivery counts since this server started. An own relay in a private network, such as `10.0.0.0/8`, is reached only when that
@@ -64,7 +64,7 @@ registration when the push service issues a new token. The result `server_id` ma
 the relay is off or awaiting registration.
 
 The registration also carries `alerts_off`, the alert wakes the app's notification settings turned
-off (`message`, `voicemail`, `fax`), each at most once; left out, every alert is on. The server
+off (`message`, `voicemail`, `fax`, `knock`), each at most once; left out, every alert is on. The server
 sends no wake of such a kind to the device, through the relay or otherwise, and keeps no pending
 item for it. The app sends the field only when something is off, and registers again whenever a
 switch changes. Calls always wake the phone.
@@ -103,7 +103,9 @@ After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=2
 to list pending items. It receives `items`, `total`, `limit` and `offset`. A call has `item_id`
 (the call id), `state` (`ringing` or `missed`), `from_name` and `from_number`. Chat, voicemail and
 fax items give the id to fetch through the regular signed-in API. A fax wakes the people who read
-its box when it arrived, and the person who sent it when it went out or failed ([fax.md](fax.md#where-it-goes)). Only the device can read these
+its box when it arrived, and the person who sent it when it went out or failed ([fax.md](fax.md#where-it-goes)). A `knock`
+wakes the Android phones of a meeting's organiser when somebody waits to be let in and once more when nobody does
+([meetings.md](meetings.md#who-knocks)); its item is the meeting's id, and the app reads who waits. Only the device can read these
 pending items. A mobile push registration and its pending items go away with the sign-in or the
 device. Pending items expire after seven days. The phone can also use
 `DELETE /api/me/devices/{id}/push` with its session and SIP password to remove its registrations.
@@ -191,10 +193,10 @@ POST
 }
 ```
 
-Kinds are `incoming_call`, `ended_elsewhere`, `message`, `voicemail` and `fax`. `ios_voip` takes
-`incoming_call`. `ios_alert` takes the other four. `android` takes all five. A relay from before
-`fax` refuses such a wake as `invalid_request`: the phone then gets no notice of the fax, and
-calls, chat and voicemail are not affected. An authenticated
+Kinds are `incoming_call`, `ended_elsewhere`, `message`, `voicemail`, `fax` and `knock`. `ios_voip`
+takes `incoming_call`. `ios_alert` takes `ended_elsewhere`, `message`, `voicemail` and `fax`.
+`android` takes all six. A relay from before `fax` or `knock` refuses such a wake as
+`invalid_request`: the phone then gets no notice of it, and the other kinds are not affected. An authenticated
 wake admits a timestamp up to 30 seconds old and 5 seconds ahead. Nonces are single use within
 that window. The limits are in [Limits](#limits).
 

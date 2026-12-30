@@ -7734,6 +7734,7 @@
     "kind_personal": "Особиста кімната",
     "kind_scheduled": "Запланована",
     "knock_more": "Чекають ще: {count}",
+    "knock_none": "Зараз ніхто не чекає",
     "knock_said": "{name} чекає на: {title}",
     "knock_title": "Хто чекає на ваші наради",
     "link_copied": "Посилання скопійовано.",

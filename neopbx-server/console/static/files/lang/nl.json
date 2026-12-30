@@ -7734,6 +7734,7 @@
     "kind_personal": "Persoonlijke ruimte",
     "kind_scheduled": "Gepland",
     "knock_more": "Nog {count} wachten",
+    "knock_none": "Er wacht nu niemand",
     "knock_said": "{name} wacht op {title}",
     "knock_title": "Wie op uw vergaderingen wacht",
     "link_copied": "Link gekopieerd.",

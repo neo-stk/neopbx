@@ -7734,6 +7734,7 @@
     "kind_personal": "Personligt rum",
     "kind_scheduled": "Schemalagt",
     "knock_more": "{count} till väntar",
+    "knock_none": "Ingen väntar just nu",
     "knock_said": "{name} väntar på {title}",
     "knock_title": "Personer som väntar på dina möten",
     "link_copied": "Länken kopierades.",

@@ -767,6 +767,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       onPressed: () =>
           unawaited(ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(fax: !s.fax))),
     );
+    // On every NeoPBX system, as fax
+    final meetings = LineRow(
+      icon: NeoIcons.door,
+      label: l10n.settingsNotifyMeetings,
+      switchValue: notifySettings.meetings,
+      onPressed: () => unawaited(
+        ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(meetings: !s.meetings)),
+      ),
+    );
     final missed = LineRow(
       icon: NeoIcons.missed,
       label: l10n.settingsNotifyMissed,
@@ -781,6 +790,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ...messages,
       voicemail,
       if (hasFax && !isDesktopPlatform) faxAlert,
+      if (hasFax) meetings,
       missed,
     ];
 

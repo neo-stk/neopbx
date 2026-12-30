@@ -7734,6 +7734,7 @@
     "kind_personal": "Persönlicher Raum",
     "kind_scheduled": "Geplant",
     "knock_more": "{count} weitere warten",
+    "knock_none": "Gerade wartet niemand",
     "knock_said": "{name} wartet auf {title}",
     "knock_title": "Wer auf deine Meetings wartet",
     "link_copied": "Link kopiert.",

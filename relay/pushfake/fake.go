@@ -221,7 +221,7 @@ func NewGoogle(now func() time.Time) (*Fake, relay.Delivery, func(), error) {
 		switch data["kind"] {
 		case "incoming_call", "ended_elsewhere":
 			ok = android["ttl"] == "20s"
-		case "message", "voicemail", "fax":
+		case "message", "voicemail", "fax", "knock":
 			ok = android["ttl"] == "60s"
 		default:
 			ok = false

@@ -58,6 +58,7 @@ Future<void> showFaxNotification(
       channelName: strings.channelName,
       publicBody: fax != null && !fax.incoming ? l10n.tabsFax : l10n.pushNewFax,
       hidePreview: fax == null || fax.incoming,
+      canReply: false,
     ),
   );
 }

@@ -7734,6 +7734,7 @@
     "kind_personal": "Personligt rum",
     "kind_scheduled": "Planlagt",
     "knock_more": "{count} mere venter",
+    "knock_none": "Ingen venter nu",
     "knock_said": "{name} venter på {title}",
     "knock_title": "Personer, der venter på dine møder",
     "link_copied": "Link kopieret.",

@@ -3332,6 +3332,30 @@ class AppLocalizationsHi extends AppLocalizations {
   String get keypad => 'कीपैड';
 
   @override
+  String get knockAdmit => 'अंदर आने दें';
+
+  @override
+  String get knockDeny => 'अस्वीकार करें';
+
+  @override
+  String get knockFailed => 'यह काम नहीं किया। फिर से प्रयास करें।';
+
+  @override
+  String get knockJoin => 'शामिल हों';
+
+  @override
+  String get knockNone => 'अभी कोई इंतज़ार नहीं कर रहा है';
+
+  @override
+  String get knockNotice => 'कोई आपकी मीटिंग का इंतज़ार कर रहा है';
+
+  @override
+  String get knockPersonal => 'व्यक्तिगत कक्ष';
+
+  @override
+  String get knockTitle => 'आपकी मीटिंग का इंतज़ार कर रहे लोग';
+
+  @override
   String get microphone => 'माइक्रोफ़ोन';
 
   @override
@@ -3900,6 +3924,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'केवल NeoPBX और नया संदेश दिखाता है, बिना त्वरित उत्तर के।';
+
+  @override
+  String get settingsNotifyMeetings => 'मीटिंग';
 
   @override
   String get settingsNotifyMessages => 'संदेश';

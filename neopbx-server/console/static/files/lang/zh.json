@@ -7734,6 +7734,7 @@
     "kind_personal": "个人会议室",
     "kind_scheduled": "已预约",
     "knock_more": "还有 {count} 人在等候",
+    "knock_none": "现在没有人在等待",
     "knock_said": "{name} 正在等候 {title}",
     "knock_title": "等候您会议的人",
     "link_copied": "已复制链接。",

@@ -3332,6 +3332,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get keypad => 'Bàn phím';
 
   @override
+  String get knockAdmit => 'Cho vào';
+
+  @override
+  String get knockDeny => 'Từ chối';
+
+  @override
+  String get knockFailed => 'Không thành công. Hãy thử lại.';
+
+  @override
+  String get knockJoin => 'Tham gia';
+
+  @override
+  String get knockNone => 'Hiện không có ai đang chờ';
+
+  @override
+  String get knockNotice => 'Có người đang chờ cuộc họp của bạn';
+
+  @override
+  String get knockPersonal => 'Phòng cá nhân';
+
+  @override
+  String get knockTitle => 'Những người chờ cuộc họp của bạn';
+
+  @override
   String get microphone => 'Micrô';
 
   @override
@@ -3906,6 +3930,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Chỉ hiển thị NeoPBX và Tin nhắn mới, không có trả lời nhanh.';
+
+  @override
+  String get settingsNotifyMeetings => 'Cuộc họp';
 
   @override
   String get settingsNotifyMessages => 'Tin nhắn';

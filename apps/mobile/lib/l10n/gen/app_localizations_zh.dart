@@ -3274,6 +3274,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keypad => '拨号键盘';
 
   @override
+  String get knockAdmit => '准许进入';
+
+  @override
+  String get knockDeny => '拒绝';
+
+  @override
+  String get knockFailed => '没有成功。请重试。';
+
+  @override
+  String get knockJoin => '加入';
+
+  @override
+  String get knockNone => '现在没有人在等待';
+
+  @override
+  String get knockNotice => '有人在等候您的会议';
+
+  @override
+  String get knockPersonal => '个人会议室';
+
+  @override
+  String get knockTitle => '等候您会议的人';
+
+  @override
   String get microphone => '麦克风';
 
   @override
@@ -3837,6 +3861,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => '仅显示 NeoPBX 和新消息，不提供快捷回复。';
+
+  @override
+  String get settingsNotifyMeetings => '会议';
 
   @override
   String get settingsNotifyMessages => '消息';
@@ -8267,6 +8294,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get keypad => '撥號鍵盤';
 
   @override
+  String get knockAdmit => '准許進入';
+
+  @override
+  String get knockDeny => '拒絕';
+
+  @override
+  String get knockFailed => '沒有成功。請再試一次。';
+
+  @override
+  String get knockJoin => '加入';
+
+  @override
+  String get knockNone => '現在沒有人在等待';
+
+  @override
+  String get knockNotice => '有人在等候您的會議';
+
+  @override
+  String get knockPersonal => '個人會議室';
+
+  @override
+  String get knockTitle => '等候您會議的人';
+
+  @override
   String get microphone => '麥克風';
 
   @override
@@ -8830,6 +8881,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsNotifyHidePreviewHint => '只顯示 NeoPBX 與新訊息，不提供快速回覆。';
+
+  @override
+  String get settingsNotifyMeetings => '會議';
 
   @override
   String get settingsNotifyMessages => '訊息';

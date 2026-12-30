@@ -7734,6 +7734,7 @@
     "kind_personal": "개인 회의실",
     "kind_scheduled": "예약됨",
     "knock_more": "{count}명 더 대기 중",
+    "knock_none": "지금 기다리는 사람이 없습니다",
     "knock_said": "{name} 님이 {title}에서 대기 중입니다",
     "knock_title": "내 회의를 기다리는 사람",
     "link_copied": "링크를 복사했습니다.",

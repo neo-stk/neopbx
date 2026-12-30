@@ -7734,6 +7734,7 @@
     "kind_personal": "व्यक्तिगत कक्ष",
     "kind_scheduled": "निर्धारित",
     "knock_more": "{count} और इंतज़ार कर रहे हैं",
+    "knock_none": "अभी कोई इंतज़ार नहीं कर रहा है",
     "knock_said": "{name}, {title} का इंतज़ार कर रहे हैं",
     "knock_title": "आपकी मीटिंग का इंतज़ार कर रहे लोग",
     "link_copied": "लिंक कॉपी हुआ।",

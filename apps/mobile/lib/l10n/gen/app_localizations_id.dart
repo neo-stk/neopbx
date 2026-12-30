@@ -3335,6 +3335,30 @@ class AppLocalizationsId extends AppLocalizations {
   String get keypad => 'Papan tombol';
 
   @override
+  String get knockAdmit => 'Izinkan masuk';
+
+  @override
+  String get knockDeny => 'Tolak';
+
+  @override
+  String get knockFailed => 'Itu tidak berhasil. Coba lagi.';
+
+  @override
+  String get knockJoin => 'Bergabung';
+
+  @override
+  String get knockNone => 'Tidak ada yang menunggu sekarang';
+
+  @override
+  String get knockNotice => 'Seseorang menunggu rapat Anda';
+
+  @override
+  String get knockPersonal => 'Ruang pribadi';
+
+  @override
+  String get knockTitle => 'Orang yang menunggu rapat Anda';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3912,6 +3936,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Hanya menampilkan NeoPBX dan Pesan baru, tanpa balas cepat.';
+
+  @override
+  String get settingsNotifyMeetings => 'Rapat';
 
   @override
   String get settingsNotifyMessages => 'Pesan';

@@ -3340,6 +3340,30 @@ class AppLocalizationsHu extends AppLocalizations {
   String get keypad => 'Billentyűzet';
 
   @override
+  String get knockAdmit => 'Beengedés';
+
+  @override
+  String get knockDeny => 'Elutasítás';
+
+  @override
+  String get knockFailed => 'Ez nem sikerült. Próbáld újra.';
+
+  @override
+  String get knockJoin => 'Csatlakozás';
+
+  @override
+  String get knockNone => 'Most senki sem vár';
+
+  @override
+  String get knockNotice => 'Valaki a megbeszélésére vár';
+
+  @override
+  String get knockPersonal => 'Személyes szoba';
+
+  @override
+  String get knockTitle => 'Akik a megbeszéléseire várnak';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3919,6 +3943,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Csak a NeoPBX és az Új üzenet jelenik meg, gyors válasz nélkül.';
+
+  @override
+  String get settingsNotifyMeetings => 'Megbeszélések';
 
   @override
   String get settingsNotifyMessages => 'Üzenetek';

@@ -3328,6 +3328,30 @@ class AppLocalizationsCs extends AppLocalizations {
   String get keypad => 'Klávesnice';
 
   @override
+  String get knockAdmit => 'Vpustit';
+
+  @override
+  String get knockDeny => 'Odmítnout';
+
+  @override
+  String get knockFailed => 'To se nepovedlo. Zkuste to znovu.';
+
+  @override
+  String get knockJoin => 'Připojit se';
+
+  @override
+  String get knockNone => 'Teď nikdo nečeká';
+
+  @override
+  String get knockNotice => 'Někdo čeká na vaši schůzku';
+
+  @override
+  String get knockPersonal => 'Osobní místnost';
+
+  @override
+  String get knockTitle => 'Kdo čeká na vaše schůzky';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3901,6 +3925,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Zobrazí jen NeoPBX a Nová zpráva, bez rychlé odpovědi.';
+
+  @override
+  String get settingsNotifyMeetings => 'Schůzky';
 
   @override
   String get settingsNotifyMessages => 'Zprávy';

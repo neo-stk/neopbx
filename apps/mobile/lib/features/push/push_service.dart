@@ -24,6 +24,9 @@ abstract interface class PushAlertSink {
 
   Future<void> voicemail({required String systemId, required String messageId});
 
+  /// Who waits to be let into a meeting of the person changed.
+  Future<void> knock({required String systemId, required String meetingId});
+
   /// A fax arrived in a box the person reads, or a fax they sent went out
   /// or failed; the fax says which.
   Future<void> fax({required String systemId, required String faxId});
@@ -277,7 +280,7 @@ class PushService {
   }
 
   /// The alert wakes the notification settings turned off (`message`,
-  /// `voicemail`, `fax`). A change registers again with every signed-in
+  /// `voicemail`, `fax`, `knock`). A change registers again with every signed-in
   /// phone system, so the server stops or starts sending them (#1527).
   void setAlertsOff(Iterable<String> kinds) {
     final next = kinds.toSet().toList()..sort();
@@ -634,6 +637,8 @@ class PushService {
           await _alerts.voicemail(systemId: systemId, messageId: item.itemId);
         case 'fax':
           await _alerts.fax(systemId: systemId, faxId: item.itemId);
+        case 'knock':
+          await _alerts.knock(systemId: systemId, meetingId: item.itemId);
       }
     }
   }

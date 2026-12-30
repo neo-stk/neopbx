@@ -3331,6 +3331,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get keypad => 'Tuş takımı';
 
   @override
+  String get knockAdmit => 'Kabul et';
+
+  @override
+  String get knockDeny => 'Reddet';
+
+  @override
+  String get knockFailed => 'Bu işe yaramadı. Yeniden dene.';
+
+  @override
+  String get knockJoin => 'Katıl';
+
+  @override
+  String get knockNone => 'Şu anda bekleyen kimse yok';
+
+  @override
+  String get knockNotice => 'Toplantınızı bekleyen biri var';
+
+  @override
+  String get knockPersonal => 'Kişisel oda';
+
+  @override
+  String get knockTitle => 'Toplantılarınızı bekleyenler';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3905,6 +3929,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Hızlı yanıt olmadan yalnızca NeoPBX ve Yeni mesaj gösterir.';
+
+  @override
+  String get settingsNotifyMeetings => 'Toplantılar';
 
   @override
   String get settingsNotifyMessages => 'Mesajlar';

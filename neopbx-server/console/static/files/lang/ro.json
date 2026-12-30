@@ -7734,6 +7734,7 @@
     "kind_personal": "Cameră personală",
     "kind_scheduled": "Programată",
     "knock_more": "Mai așteaptă: {count}",
+    "knock_none": "Acum nu așteaptă nimeni",
     "knock_said": "{name} așteaptă: {title}",
     "knock_title": "Persoane care așteaptă întâlnirile dvs.",
     "link_copied": "Link copiat.",

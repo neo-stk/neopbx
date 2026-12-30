@@ -118,8 +118,8 @@ func (s *Service) RegisterAccount(ctx context.Context, account int64, owner Owne
 		}
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			if id, err = tx.Insert(ctx, `INSERT INTO mobile_push_installs (account_id, `+column+`, credential_hash, alert_message, alert_voicemail, alert_fax)
-				VALUES (?, ?, ?, ?, ?, ?)`, account, value, credential, in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax)); err != nil {
+			if id, err = tx.Insert(ctx, `INSERT INTO mobile_push_installs (account_id, `+column+`, credential_hash, alert_message, alert_voicemail, alert_fax, alert_knock)
+				VALUES (?, ?, ?, ?, ?, ?, ?)`, account, value, credential, in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax), in.alertOn(protocol.Knock)); err != nil {
 				return err
 			}
 		case err != nil:
@@ -132,8 +132,8 @@ func (s *Service) RegisterAccount(ctx context.Context, account int64, owner Owne
 					return err
 				}
 			}
-			if _, err := tx.Exec(ctx, `UPDATE mobile_push_installs SET credential_hash = ?, alert_message = ?, alert_voicemail = ?, alert_fax = ?
-				WHERE id = ?`, credential, in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax), id); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE mobile_push_installs SET credential_hash = ?, alert_message = ?, alert_voicemail = ?, alert_fax = ?, alert_knock = ?
+				WHERE id = ?`, credential, in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax), in.alertOn(protocol.Knock), id); err != nil {
 				return err
 			}
 		}
@@ -263,9 +263,13 @@ func (s *Service) installTokens(ctx context.Context, accounts []any, kind protoc
 	if !ok || len(accounts) == 0 {
 		return nil, nil
 	}
+	platforms := `t.platform IN ('ios_alert', 'android')`
+	if kind == protocol.Knock {
+		platforms = `t.platform = 'android'`
+	}
 	now := store.TimeValue(s.now())
 	query := `SELECT p.id, t.platform, t.sealed_token, t.token_hash` + installJoins + `JOIN mobile_push_install_tokens t ON t.install_id = p.id WHERE ` +
-		installActive + ` AND t.platform IN ('ios_alert', 'android') AND p.` + column + ` = 1 AND p.account_id IN (` +
+		installActive + ` AND ` + platforms + ` AND p.` + column + ` = 1 AND p.account_id IN (` +
 		strings.TrimSuffix(strings.Repeat("?,", len(accounts)), ",") + `) ORDER BY p.id, t.platform`
 	rows, err := s.db.Query(ctx, query, append([]any{now, now}, accounts...)...)
 	if err != nil {

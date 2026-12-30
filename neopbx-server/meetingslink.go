@@ -115,8 +115,11 @@ func knockNotice(bus *events.Bus, notifier *notifications.Notifier) func(int64, 
 			m.Waiting = append(m.Waiting, live.MeetingKnocker(w))
 		}
 		live.PublishKnock(bus, accountID, m)
-		if push {
-			notifier.Knock(accountID, k.Link, time.Now())
+		switch {
+		case push && k.Count > 0:
+			notifier.Knock(accountID, k.MeetingID, k.Link, time.Now())
+		case push:
+			notifier.KnockOver(accountID, k.MeetingID, time.Now())
 		}
 	}
 }

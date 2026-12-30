@@ -5995,6 +5995,54 @@ abstract class AppLocalizations {
   /// **'Keypad'**
   String get keypad;
 
+  /// Product key meet.admit
+  ///
+  /// In en, this message translates to:
+  /// **'Admit'**
+  String get knockAdmit;
+
+  /// Product key meet.deny
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get knockDeny;
+
+  /// Product key meet.action_failed
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get knockFailed;
+
+  /// Product key meet.join
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get knockJoin;
+
+  /// Product key meetings.knock_none
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is waiting now'**
+  String get knockNone;
+
+  /// Product key webcaller.push.knock_title
+  ///
+  /// In en, this message translates to:
+  /// **'Someone is waiting for your meeting'**
+  String get knockNotice;
+
+  /// Product key meetings.kind_personal
+  ///
+  /// In en, this message translates to:
+  /// **'Personal room'**
+  String get knockPersonal;
+
+  /// Product key meetings.knock_title
+  ///
+  /// In en, this message translates to:
+  /// **'People waiting for your meetings'**
+  String get knockTitle;
+
   /// Product key webcaller.settings.microphone
   ///
   /// In en, this message translates to:
@@ -7080,6 +7128,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shows only NeoPBX and New message, without quick reply.'**
   String get settingsNotifyHidePreviewHint;
+
+  /// Product key meetings.list_heading
+  ///
+  /// In en, this message translates to:
+  /// **'Meetings'**
+  String get settingsNotifyMeetings;
 
   /// Product key mobile.settings.notify_messages
   ///

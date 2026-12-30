@@ -92,10 +92,19 @@ func (n *Notifier) FaxReceived(accounts []int64, fax int64, at time.Time) {
 	n.toBrowsers(accounts, webpush.Message{Type: "fax", FaxID: strconv.FormatInt(fax, 10), At: httpx.TimeOf(at).String()})
 }
 
-// Knock tells an organiser's browsers that somebody waits to be let into a
-// meeting of theirs (meetings.Service.SetKnocked).
-func (n *Notifier) Knock(account int64, link string, at time.Time) {
+// Knock tells an organiser's browsers and phones that somebody waits to be
+// let into a meeting of theirs (meetings.Service.SetKnocked).
+func (n *Notifier) Knock(account int64, meetingID, link string, at time.Time) {
+	n.KnockOver(account, meetingID, at)
 	n.toBrowsers([]int64{account}, webpush.Message{Type: "knock", MeetingLink: link, At: httpx.TimeOf(at).String()})
+}
+
+// KnockOver wakes the organiser's phones once nobody waits any more: the app
+// reads that, and takes its notification back.
+func (n *Notifier) KnockOver(account int64, meetingID string, at time.Time) {
+	if n.mobile != nil {
+		n.mobile.Knock(account, meetingID, at)
+	}
 }
 
 // toBrowsers queues a push for the browsers of accounts; the queue keeps

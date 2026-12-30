@@ -3331,6 +3331,30 @@ class AppLocalizationsDa extends AppLocalizations {
   String get keypad => 'Tastatur';
 
   @override
+  String get knockAdmit => 'Lukke ind';
+
+  @override
+  String get knockDeny => 'Afvis';
+
+  @override
+  String get knockFailed => 'Det virkede ikke. Prøv igen.';
+
+  @override
+  String get knockJoin => 'Deltag';
+
+  @override
+  String get knockNone => 'Ingen venter nu';
+
+  @override
+  String get knockNotice => 'Nogen venter på dit møde';
+
+  @override
+  String get knockPersonal => 'Personligt rum';
+
+  @override
+  String get knockTitle => 'Personer, der venter på dine møder';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3904,6 +3928,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Viser kun NeoPBX og Ny besked, uden hurtigt svar.';
+
+  @override
+  String get settingsNotifyMeetings => 'Møder';
 
   @override
   String get settingsNotifyMessages => 'Beskeder';

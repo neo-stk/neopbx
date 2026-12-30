@@ -3313,6 +3313,30 @@ class AppLocalizationsTh extends AppLocalizations {
   String get keypad => 'แป้นตัวเลข';
 
   @override
+  String get knockAdmit => 'ให้เข้า';
+
+  @override
+  String get knockDeny => 'ปฏิเสธ';
+
+  @override
+  String get knockFailed => 'ไม่สำเร็จ ลองอีกครั้ง';
+
+  @override
+  String get knockJoin => 'เข้าร่วม';
+
+  @override
+  String get knockNone => 'ตอนนี้ไม่มีใครรออยู่';
+
+  @override
+  String get knockNotice => 'มีคนกำลังรอเข้าประชุมของคุณ';
+
+  @override
+  String get knockPersonal => 'ห้องส่วนตัว';
+
+  @override
+  String get knockTitle => 'คนที่รอเข้าประชุมของคุณ';
+
+  @override
   String get microphone => 'ไมโครโฟน';
 
   @override
@@ -3881,6 +3905,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'แสดงเฉพาะ NeoPBX และข้อความใหม่ โดยไม่มีการตอบกลับด่วน';
+
+  @override
+  String get settingsNotifyMeetings => 'การประชุม';
 
   @override
   String get settingsNotifyMessages => 'ข้อความ';

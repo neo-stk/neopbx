@@ -17,6 +17,7 @@ import '../features/fax/fax_reader.dart';
 import '../features/fax/fax_screen.dart';
 import '../features/fax/fax_sender.dart';
 import '../features/gallery/gallery_screen.dart';
+import '../features/meetings/meeting_knocks_screen.dart';
 import '../features/push/phone_checks.dart';
 import '../features/recent/recent_detail_screen.dart';
 import '../features/recent/recent_screen.dart';
@@ -110,6 +111,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DesktopWindowPage(child: LicencesScreen()),
       ),
       GoRoute(path: '/settings/calls-closed', builder: (context, state) => const PhoneChecksScreen()),
+      GoRoute(path: '/meetings/waiting', builder: (context, state) => const MeetingKnocksScreen()),
       GoRoute(
         path: '/gallery',
         builder: (context, state) => const DesktopWindowPage(child: GalleryScreen()),

@@ -2100,11 +2100,22 @@ voicemail and faxes still wake the phone, and reads the wake's item from the acc
 When the app comes back to the screen it asks for SIP credentials again, so a person who has
 been given an extension meanwhile gets the calling device, and the phone's alert token moves to
 it. The "no extension" notice shows once until then.
-The three switches also go to every signed-in phone system with the push registration
+The switches also go to every signed-in phone system with the push registration
 (`alerts_off`, [push-relay.md](push-relay.md)), and the app registers again whenever one changes,
 so a phone system sends no wake at all for a kind that is off. On iOS that matters because the
 system shows an alert wake (`push_message`, `push_voicemail`, `push_fax`) by itself until a
 notification service extension exists (#861).
+
+### Who waits for a meeting
+
+A `knock` wake, or the live event `meeting.knock` while the app runs, says that who waits for one of the person's
+meetings changed (`MeetingKnocks`, `lib/features/meetings/meeting_knocks.dart`). The app reads `GET /api/meetings/knocks`
+and shows "Someone is waiting for your meeting" with the meeting's title, never with a name; the locked screen and hidden
+previews leave the title out too. At most one a minute per meeting, none while the page is open, and it goes once nobody
+waits. A tap opens `/meetings/waiting`: who waits, Admit and Deny through the console's own route
+(`POST /api/meetings/{id}/participants/{pid}/actions`), and Join, which opens the meeting in the browser. Meetings off in
+Settings, Notifications shows nothing and goes to the server as `knock` in `alerts_off`; a server from before it refuses
+that, and the app registers again without it. The iPhone gets no push for it until #861.
 
 The app's icon carries the count of missed calls, new voicemail and unread chat, the sum the
 tabs show (`phoneIconBadgeKeeperProvider`, `lib/features/shell/app_icon_badge.dart`). It is

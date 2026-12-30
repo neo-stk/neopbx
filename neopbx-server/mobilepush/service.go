@@ -112,7 +112,7 @@ type Registration struct {
 	AppID            string            `json:"app_id"`
 	DeviceCredential string            `json:"device_credential"`
 	// AlertsOff names the alert wakes the app's notification settings
-	// turned off: "message", "voicemail", "fax". The server sends no wake
+	// turned off: "message", "voicemail", "fax", "knock". The server sends no wake
 	// for them to this device. Left out, every alert is on.
 	AlertsOff []protocol.Kind `json:"alerts_off,omitempty"`
 }
@@ -123,6 +123,7 @@ var alertColumns = map[protocol.Kind]string{
 	protocol.Message:   "alert_message",
 	protocol.Voicemail: "alert_voicemail",
 	protocol.Fax:       "alert_fax",
+	protocol.Knock:     "alert_knock",
 }
 
 func (r Registration) alertOn(kind protocol.Kind) int {
@@ -240,20 +241,20 @@ func (s *Service) Register(ctx context.Context, calls *calling.Store, account in
 			if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_devices WHERE device_id = ? AND (app_session_id IS NULL OR app_session_id <> ?)`, device, owner.AppSessionID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax) VALUES (?, NULL, ?, ?, ?, ?, ?)
+			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax, alert_knock) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (device_id) DO UPDATE SET session_id = NULL, app_session_id = excluded.app_session_id, credential_hash = excluded.credential_hash,
-				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax`,
-				device, owner.AppSessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax)); err != nil {
+				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax, alert_knock = excluded.alert_knock`,
+				device, owner.AppSessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax), in.alertOn(protocol.Knock)); err != nil {
 				return err
 			}
 		} else {
 			if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_devices WHERE device_id = ? AND (session_id IS NULL OR session_id <> ?)`, device, owner.SessionID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax) VALUES (?, ?, NULL, ?, ?, ?, ?)
+			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax, alert_knock) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)
 				ON CONFLICT (device_id) DO UPDATE SET session_id = excluded.session_id, app_session_id = NULL, credential_hash = excluded.credential_hash,
-				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax`,
-				device, owner.SessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax)); err != nil {
+				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax, alert_knock = excluded.alert_knock`,
+				device, owner.SessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax), in.alertOn(protocol.Knock)); err != nil {
 				return err
 			}
 		}
@@ -508,6 +509,9 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 	cond := ` t.platform IN ('ios_alert', 'android')`
 	if kind == protocol.IncomingCall {
 		cond = ` t.platform IN ('ios_voip', 'android')`
+	}
+	if kind == protocol.Knock {
+		cond = ` t.platform = 'android'`
 	}
 	// A device whose app turned this alert off gets no wake and no item.
 	if column, ok := alertColumns[kind]; ok {

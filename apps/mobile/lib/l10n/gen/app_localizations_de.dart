@@ -3355,6 +3355,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get keypad => 'Tastenfeld';
 
   @override
+  String get knockAdmit => 'Hereinlassen';
+
+  @override
+  String get knockDeny => 'Ablehnen';
+
+  @override
+  String get knockFailed => 'Das hat nicht geklappt. Versuche es noch einmal.';
+
+  @override
+  String get knockJoin => 'Beitreten';
+
+  @override
+  String get knockNone => 'Gerade wartet niemand';
+
+  @override
+  String get knockNotice => 'Jemand wartet auf dein Meeting';
+
+  @override
+  String get knockPersonal => 'Persönlicher Raum';
+
+  @override
+  String get knockTitle => 'Wer auf deine Meetings wartet';
+
+  @override
   String get microphone => 'Mikrofon';
 
   @override
@@ -3934,6 +3958,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsNotifyHidePreviewHint => 'Zeigt nur NeoPBX und Neue Nachricht, ohne Direktantwort.';
+
+  @override
+  String get settingsNotifyMeetings => 'Meetings';
 
   @override
   String get settingsNotifyMessages => 'Nachrichten';
