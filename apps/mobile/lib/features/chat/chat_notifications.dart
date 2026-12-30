@@ -103,7 +103,7 @@ class ChatNotificationAction {
   final String conversationId;
   final String replyText;
 
-  /// Android keeps a reply and a read mark under this id until
+  /// The phone keeps a reply and a read mark under this id until
   /// [ChatLocalNotifier.actionDone]; empty elsewhere.
   final String keptId;
 }
@@ -142,14 +142,14 @@ class PlatformChatLocalNotifier implements ChatLocalNotifier {
   @override
   Stream<ChatNotificationAction> get actions => _actions.stream;
 
-  /// What the person did in a notification while the app was closed. Android
+  /// What the person did in a notification while the app was closed. The phone
   /// keeps it until it is done, so it survives the end of the app.
   Future<void> _takeKept() async {
     final List<Object?> kept;
     try {
       kept = await channel.invokeListMethod<Object?>('keptActions') ?? const [];
     } on MissingPluginException {
-      return; // Only Android keeps them.
+      return; // A computer keeps none.
     } on PlatformException {
       return;
     }

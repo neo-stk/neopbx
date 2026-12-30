@@ -486,9 +486,11 @@ SMS where the server and permissions allow it).
 - **Platform channels.** `org.neopbx.app/chat_platform` handles system browser links, file and
   photo pickers, camera capture, opening or saving received files, and the cache folder.
   `org.neopbx.app/chat_notifications` shows and cancels local notifications and returns tap and
-  inline-reply actions. On Android a reply or a read mark is kept on the phone until the app has
+  inline-reply actions. A reply (on Android also a read mark) is kept on the phone until the app has
   dealt with it (`keptActions`, `actionDone`), and starts the engine without a screen when the app
-  is closed. Both live in `ios/Runner/AppDelegate.swift` and
+  is closed. On the iPhone `NotificationResponses` is there before any engine, holds the tap that
+  starts the app until Dart listens, and tells iOS that a reply is done once it was sent or queued,
+  after 25 seconds at the latest; it then goes out at the next start. Both live in `ios/Runner/AppDelegate.swift` and
   `android/app/src/main/kotlin/org/neopbx/app/{ChatPlatform,PhotoMetadataStripper,ChatNotifications}.kt`.
 
 ## Voicemail

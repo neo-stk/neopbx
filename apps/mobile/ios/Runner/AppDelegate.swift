@@ -32,6 +32,9 @@ final class AppSecurityState {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Before the launch ends: iOS hands over what the person did in a notification
+    // only to a delegate that is there by then
+    UNUserNotificationCenter.current().delegate = NotificationResponses.shared
     TelecomRuntime.shared.configureBackgroundEngine { registry in
       Self.registerPlugins(with: registry)
     }
@@ -1071,12 +1074,153 @@ enum PhotoMetadataStripper {
   }
 }
 
+/// The replies from chat notifications, kept on the phone until the app's Dart
+/// side has sent or queued them, as Android does (ChatNotifications.kt). Each has
+/// an id of its own, which the server takes once.
+final class KeptReplies {
+  private static let key = "org.neopbx.app.kept_chat_actions"
+
+  private let defaults: UserDefaults
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+  }
+
+  private var kept: [String: [String: String]] {
+    get { defaults.dictionary(forKey: Self.key) as? [String: [String: String]] ?? [:] }
+    set { defaults.set(newValue, forKey: Self.key) }
+  }
+
+  /// Keeps a reply and returns its id. The time comes first in it: replies are
+  /// handed over in the order of their ids.
+  func keep(systemId: String, conversationId: String, text: String, at: Date = Date()) -> String {
+    let id = "nr-\(Int(at.timeIntervalSince1970 * 1000))-\(UUID().uuidString.lowercased().prefix(8))"
+    kept[id] = [
+      "method": "onNotificationReply",
+      "systemId": systemId,
+      "conversationId": conversationId,
+      "replyText": text,
+    ]
+    return id
+  }
+
+  func all() -> [[String: String]] {
+    kept.sorted { $0.key < $1.key }.map { id, action in action.merging(["id": id]) { _, new in new } }
+  }
+
+  func done(_ id: String) {
+    kept[id] = nil
+  }
+
+  func ids(ofSystem systemId: String) -> [String] {
+    kept.filter { $0.value["systemId"] == systemId }.map(\.key)
+  }
+}
+
+/// What the person did in a notification. It is there from the start of the
+/// app, before any Flutter engine, because the tap or the reply may start it.
+final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = NotificationResponses()
+
+  /// iOS ends an app that takes about 30 seconds for a response.
+  private static let limit: TimeInterval = 25
+  /// How long a screen has to bring its engine along before one starts without it.
+  private static let screenComes: TimeInterval = 1
+
+  let replies = KeptReplies()
+  private var channel: FlutterMethodChannel?
+  private var toOpen: [String: String]?
+  /// The replies iOS still leaves the app running for.
+  private var running: [String: () -> Void] = [:]
+
+  /// Dart listens on [channel]: it gets the tap that started the app, and asks
+  /// for the kept replies itself.
+  func listens(_ channel: FlutterMethodChannel) {
+    self.channel = channel
+    if let tap = toOpen {
+      toOpen = nil
+      channel.invokeMethod("onNotificationOpen", arguments: tap)
+    }
+  }
+
+  func done(_ id: String) {
+    replies.done(id)
+    running.removeValue(forKey: id)?()
+  }
+
+  func cancelSystem(_ systemId: String) {
+    replies.ids(ofSystem: systemId).forEach(done)
+  }
+
+  private func open(systemId: String, conversationId: String) {
+    let tap = ["systemId": systemId, "conversationId": conversationId]
+    if let channel {
+      channel.invokeMethod("onNotificationOpen", arguments: tap)
+    } else {
+      toOpen = tap
+    }
+  }
+
+  private func reply(systemId: String, conversationId: String, text: String, completion: @escaping () -> Void) {
+    let id = replies.keep(systemId: systemId, conversationId: conversationId, text: text)
+    var task = UIBackgroundTaskIdentifier.invalid
+    running[id] = {
+      completion()
+      UIApplication.shared.endBackgroundTask(task)
+    }
+    // Out of time it stays kept, and goes out at the next start of the app
+    let release = { [weak self] in self?.running.removeValue(forKey: id)?() }
+    task = UIApplication.shared.beginBackgroundTask(withName: "chat reply") { release() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.limit) { release() }
+    if let channel {
+      channel.invokeMethod("onActionKept", arguments: nil)
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.screenComes) {
+      TelecomRuntime.shared.ensureDartRunning()
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .sound])
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let info = response.notification.request.content.userInfo
+    let action = response.actionIdentifier
+    let text = (response as? UNTextInputNotificationResponse)?.userText
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    DispatchQueue.main.async {
+      guard let systemId = info["systemId"] as? String, let conversationId = info["conversationId"] as? String else {
+        completionHandler()
+        return
+      }
+      if action == ChatNotificationsPlugin.replyActionId, !text.isEmpty {
+        self.reply(systemId: systemId, conversationId: conversationId, text: text, completion: completionHandler)
+        return
+      }
+      if action == UNNotificationDefaultActionIdentifier {
+        self.open(systemId: systemId, conversationId: conversationId)
+      }
+      completionHandler()
+    }
+  }
+}
+
 /// The channel org.neopbx.app/chat_notifications: local notifications for
-/// background messages and push wakes, with inline reply and tap-to-open.
-class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenterDelegate {
+/// background messages and push wakes. NotificationResponses has the taps and
+/// the replies.
+class ChatNotificationsPlugin: NSObject, FlutterPlugin {
   private static let categoryId = "NEOPBX_CHAT_MESSAGE"
-  private static let replyActionId = "NEOPBX_CHAT_REPLY"
-  private static var shared: ChatNotificationsPlugin?
+  static let replyActionId = "NEOPBX_CHAT_REPLY"
 
   private let channel: FlutterMethodChannel
 
@@ -1090,10 +1234,7 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenter
       name: "org.neopbx.app/chat_notifications",
       binaryMessenger: registrar.messenger()
     )
-    let plugin = ChatNotificationsPlugin(channel: channel)
-    shared = plugin
-    registrar.addMethodCallDelegate(plugin, channel: channel)
-    UNUserNotificationCenter.current().delegate = plugin
+    registrar.addMethodCallDelegate(ChatNotificationsPlugin(channel: channel), channel: channel)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -1189,50 +1330,23 @@ class ChatNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotificationCenter
         }
         center.removePendingNotificationRequests(withIdentifiers: ids)
       }
+      NotificationResponses.shared.cancelSystem(systemId)
+      result(nil)
+
+    // Dart's first call, once it listens
+    case "keptActions":
+      NotificationResponses.shared.listens(channel)
+      result(NotificationResponses.shared.replies.all())
+
+    case "actionDone":
+      if let id = args["id"] as? String {
+        NotificationResponses.shared.done(id)
+      }
       result(nil)
 
     default:
       result(FlutterMethodNotImplemented)
     }
-  }
-
-  func userNotificationCenter(
-    _ center: UNUserNotificationCenter,
-    willPresent notification: UNNotification,
-    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-  ) {
-    completionHandler([.banner, .sound])
-  }
-
-  func userNotificationCenter(
-    _ center: UNUserNotificationCenter,
-    didReceive response: UNNotificationResponse,
-    withCompletionHandler completionHandler: @escaping () -> Void
-  ) {
-    let info = response.notification.request.content.userInfo
-    if let systemId = info["systemId"] as? String,
-       let conversationId = info["conversationId"] as? String
-    {
-      if response.actionIdentifier == Self.replyActionId,
-         let textResponse = response as? UNTextInputNotificationResponse
-      {
-        DispatchQueue.main.async {
-          self.channel.invokeMethod("onNotificationReply", arguments: [
-            "systemId": systemId,
-            "conversationId": conversationId,
-            "replyText": textResponse.userText,
-          ])
-        }
-      } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-        DispatchQueue.main.async {
-          self.channel.invokeMethod("onNotificationOpen", arguments: [
-            "systemId": systemId,
-            "conversationId": conversationId,
-          ])
-        }
-      }
-    }
-    completionHandler()
   }
 }
 
