@@ -1104,6 +1104,7 @@ test.describe('on a desktop', () => {
 		await person.getByRole('button', { name: 'Save contact' }).click();
 		const form = page.getByRole('form', { name: 'Add contact' });
 		await expect(form.getByRole('textbox', { name: 'Work' })).toHaveValue(extNumber);
+		await expect(form.getByRole('textbox', { name: 'Company' })).toHaveValue('');
 		await form.getByRole('textbox', { name: 'Company' }).fill('Nordlicht Backhaus');
 		const created = page.waitForResponse(
 			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/phonebook'
@@ -1379,5 +1380,158 @@ test.describe('in dark, in German and in Arabic', () => {
 		// The keys keep the phone's order; the bar around them mirrors
 		expect(one && three && one.x < three.x).toBe(true);
 		await expectNoAxeViolations(page);
+	});
+});
+
+interface Row {
+	name: string;
+	/** What Call dials there, as digits */
+	number: string;
+	marked: boolean;
+}
+
+/** The rows under the field */
+async function rowsUnder(page: Page): Promise<Row[]> {
+	return page
+		.getByRole('grid', { name: 'Search results' })
+		.getByRole('row')
+		.evaluateAll((rows) =>
+			rows.map((r) => ({
+				name: r.querySelector('strong')?.textContent?.trim() ?? '',
+				number: (
+					/[+\d][\d ]+$/.exec(r.querySelector('.copy > span')?.textContent?.trim() ?? '')?.[0] ?? ''
+				).replace(/\D/g, ''),
+				marked: !!r.querySelector('[aria-selected="true"]')
+			}))
+		);
+}
+
+/** The numbers called so far, as digits */
+const called = (page: Page) =>
+	page.evaluate(() =>
+		(window as unknown as { neopbxDemo: { ua(): { sessions: { remote: { number: string } }[] } } }).neopbxDemo
+			.ua()
+			.sessions.map((s) => s.remote.number.replace(/\D/g, ''))
+	);
+
+/** Finds people for the words, or the favourites for none */
+async function findPeople(page: Page, words: string): Promise<Row[]> {
+	const box = page.getByRole('combobox', { name: 'Name or number' });
+	await box.click();
+	if (words) {
+		// The phonebooks answer after the colleagues, and sort among them
+		const books = page.waitForResponse(/\/api\/phonebook\?/);
+		await box.fill(words);
+		await books;
+	}
+	await expect.poll(async () => (await rowsUnder(page)).length).toBeGreaterThan(2);
+	return rowsUnder(page);
+}
+
+/** Marks the third one with the arrow keys */
+async function markThird(page: Page, words: string): Promise<Row> {
+	await findPeople(page, words);
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+	const rows = await rowsUnder(page);
+	expect(rows.map((r) => r.marked)).toEqual(rows.map((_, i) => i === 2));
+	expect(rows[2]!.number).toMatch(/^\d{3,}$/);
+	expect(rows[2]!.number).not.toBe(rows[0]!.number);
+	return rows[2]!;
+}
+
+const callButton = (page: Page) => page.getByRole('search').getByRole('button', { name: /^Call( |$)/ });
+
+test.describe('Call calls the marked person', () => {
+	test.use({ role: 'owner', viewport: DESKTOP });
+
+	const ways: [string, (page: Page) => Promise<void>][] = [
+		['a click on Call', (page) => callButton(page).click()],
+		[
+			'the Tab key and Enter on Call',
+			async (page) => {
+				const focused = () => callButton(page).evaluate((b) => b === document.activeElement);
+				for (let i = 0; i < 4 && !(await focused()); i++) await page.keyboard.press('Tab');
+				await expect(callButton(page)).toBeFocused();
+				await page.keyboard.press('Enter');
+			}
+		],
+		[
+			'the arrow to its Call and Enter',
+			async (page) => {
+				await page.keyboard.press('ArrowRight');
+				await page.keyboard.press('Enter');
+			}
+		],
+		['Ctrl+Enter', (page) => page.keyboard.press('Control+Enter')]
+	];
+	// The favourites stand there without a word, and go the same way
+	for (const words of ['an', ''])
+		for (const [how, call] of words ? ways : ways.slice(0, 1))
+			test(`${words ? 'found by name' : 'a favourite with an empty field'}: ${how}`, async ({ page }) => {
+				await openDemo(page, 'idle');
+				const { number } = await markThird(page, words);
+				await call(page);
+				await expect.poll(() => called(page)).toEqual([number]);
+			});
+
+	test('Enter opens the marked person, a click opens or calls the one it is on', async ({ page }) => {
+		await openDemo(page, 'idle');
+		const marked = await markThird(page, 'an');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('heading', { level: 2, name: marked.name })).toBeVisible();
+		const row = page.getByRole('grid', { name: 'Search results' }).getByRole('row').nth(1);
+		const [, opened] = await findPeople(page, 'an');
+		await row.getByRole('gridcell').first().click();
+		await expect(page.getByRole('heading', { level: 2, name: opened!.name })).toBeVisible();
+		expect(await called(page)).toEqual([]);
+		const [, wanted] = await findPeople(page, 'an');
+		await row.getByRole('gridcell').last().click();
+		await expect.poll(() => called(page)).toEqual([wanted!.number]);
+	});
+
+	test('nobody stays marked once the field is cleared or the dial pad opens', async ({ page }) => {
+		await openDemo(page, 'idle');
+		await markThird(page, 'an');
+		await page.getByRole('button', { name: 'Clear search' }).click();
+		expect((await rowsUnder(page)).some((r) => r.marked)).toBe(false);
+		await expect(callButton(page)).toBeDisabled();
+		await markThird(page, '');
+		await page.getByRole('button', { name: 'Dial pad' }).click();
+		await expect(page.locator('.np-call-button.inline')).toBeDisabled();
+	});
+
+	test('a digit typed on Call begins a number and calls nobody marked before', async ({ page }) => {
+		await openDemo(page, 'idle');
+		await markThird(page, '');
+		await callButton(page).focus();
+		await page.keyboard.type('203');
+		await page.keyboard.press('Enter');
+		await expect.poll(() => called(page)).toEqual(['203']);
+	});
+
+	test('on a phone the keys call the marked person, and a tap the one it is on', async ({ page }) => {
+		await page.setViewportSize(PHONE);
+		await openDemo(page, 'idle');
+		await page
+			.getByRole('navigation', { name: 'Sections' })
+			.getByRole('link', { name: /^People/ })
+			.click();
+		const { number } = await markThird(page, 'an');
+		await page.keyboard.press('Control+Enter');
+		await expect.poll(() => called(page)).toEqual([number]);
+		await page.getByRole('button', { name: 'Hang up' }).click();
+		await page
+			.getByRole('navigation', { name: 'Sections' })
+			.getByRole('link', { name: /^People/ })
+			.click();
+		const [, wanted] = await findPeople(page, 'an');
+		await page
+			.getByRole('grid', { name: 'Search results' })
+			.getByRole('row')
+			.nth(1)
+			.getByRole('gridcell')
+			.last()
+			.click();
+		await expect.poll(() => called(page)).toEqual([number, wanted!.number]);
 	});
 });
