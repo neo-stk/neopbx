@@ -318,7 +318,7 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 | `folder` | `path` | An absolute path the server may write to ([on a native install](#a-folder-on-a-native-install)). Not the backup folder itself. |
 | `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
 | `smb` | `host`, `port`, `share`, `user`, `password`, `domain`, `folder` | A share on Windows, Samba or a NAS, with SMB 2 or 3. Every message is signed, and the password itself is not sent. A share that asks for encryption gets it; without that, whoever reads along on the network sees the files, so give the backups a passphrase. `domain` is only for an account of a Windows domain. |
-| `ftp` | `host`, `port`, `tls`, `user`, `password`, `folder`, `host_key` | `tls` is `explicit` (the default: TLS before the password, on port 21), `implicit` (port 990) or `none`. `none` sends the password and the files in the clear, so it needs `allowed_networks` and goes only to an address in one of them. The certificate has to come from a public authority for the host's name. Test shows any other one with its SHA-256 fingerprint, and Trust saves that in `host_key`. Files come over connections the server opens a port for (passive mode). |
+| `ftp` | `host`, `port`, `tls`, `user`, `password`, `folder`, `host_key` | `tls` is `explicit` (the default: TLS before the password, on port 21), `implicit` (port 990) or `none`. `none` sends the password and the files in the clear, so the console asks first, it needs `allowed_networks`, and it goes only to an address in one of them. The certificate has to come from a public authority for the host's name. Test shows any other one with its SHA-256 fingerprint, and Trust saves that in `host_key`. Files come over connections the server opens a port for (passive mode). |
 | `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
 
 Secrets are sealed with the server secret and never answered. A change that leaves a secret empty
@@ -328,6 +328,13 @@ but the folder connect only to public addresses, and to private ones inside the 
 addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `http` is taken only
 with allowed networks. A copy goes to a temporary name first (all but S3) and appears under its
 own name once it is complete. On SMB and FTP the server's size of it is compared first.
+
+The SMB client runs in a process of its own (`backup/target/smb_process.go`): the server connects, where the
+target's networks are checked, and hands the connection over. Whatever a file server sends, only that target can
+fail by it. The process gets nothing of the server's environment and ends with the target.
+
+A full share or FTP server is named as such, when the server says it. The half copy is removed, and the copy that
+was there before stays.
 
 **Test** opens the target as a copy does and counts the backups there. Then it writes the small file `.neopbx-test` next to them and
 deletes it again, with the folders it had to make for it. So it finds a missing right, a full disk, or a drive that is away and held
