@@ -11404,6 +11404,13 @@
           "type": "int",
           "help": "how many names an outside caller looks for in 24 hours; 0 for no limit",
           "field": "dial_by_name_per_day"
+        },
+        {
+          "name": "transfer-code",
+          "in": "body",
+          "type": "string",
+          "help": "the keys that begin an attended transfer during a call that came in, such as #; empty is off",
+          "field": "transfer_code"
         }
       ],
       "examples": [

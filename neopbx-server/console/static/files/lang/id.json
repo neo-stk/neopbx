@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Satu ekstensi bisa punya hingga 50 pengecualian.",
     "too_many_schedule_entries": "Satu ekstensi bisa punya hingga 50 entri jadwal.",
     "totp_not_started": "Mulai siapkan aplikasi autentikator terlebih dahulu.",
+    "transfer_code_invalid": "Kode transfer terdiri dari 1 sampai 4 tombol dan diawali * atau #.",
+    "transfer_code_taken": "Kode transfer dan kode rekaman tidak boleh diawali tombol yang sama. Pilih yang lain.",
     "transfer_refused": "Nomor ini tidak dapat dihubungi dari ekstensi ini.",
     "transfer_target_missing": "Berikan nomor atau panggilan lain.",
     "transport_invalid": "Transport adalah udp, tcp, atau tls; ws hanya untuk perangkat web dan aplikasi.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Masukkan 0 sampai 3650.",
       "ring_back": "Dering kembali jika transfer gagal",
       "ring_back_help": "Jika tidak ada yang menjawab, panggilan berdering lagi di orang yang mentransfernya.",
+      "transfer_code": "Kode transfer",
+      "transfer_code_help": "Ditekan saat panggilan masuk berlangsung, misalnya #, lalu nomornya. Menutup telepon menyambungkan penelepon, * mengembalikannya. Nomor darurat perlu panggilan tersendiri. Kosong berarti nonaktif.",
+      "transfer_code_invalid": "Masukkan 1 sampai 4 tombol yang diawali * atau #.",
       "transfer_ring": "Waktu dering transfer dalam detik",
       "transfer_ring_help": "Juga untuk orang yang ditambahkan ke panggilan. 0 memakai waktu dering orang itu sendiri.",
       "transfer_ring_invalid": "Masukkan 0 sampai {max}."

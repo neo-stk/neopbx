@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Un interno può avere fino a 50 eccezioni.",
     "too_many_schedule_entries": "Un interno può avere fino a 50 voci di programmazione.",
     "totp_not_started": "Inizia prima a configurare l'app di autenticazione.",
+    "transfer_code_invalid": "Il codice di trasferimento ha da 1 a 4 tasti e inizia con * o #.",
+    "transfer_code_taken": "Il codice di trasferimento e i codici di registrazione non possono iniziare con gli stessi tasti. Scegline un altro.",
     "transfer_refused": "Questo numero non è raggiungibile da questo interno.",
     "transfer_target_missing": "Indica un numero oppure un'altra chiamata.",
     "transport_invalid": "Il trasporto è udp, tcp o tls; ws solo per dispositivi web e app.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Inserisci da 0 a 3650.",
       "ring_back": "Richiama se il trasferimento non riesce",
       "ring_back_help": "Se nessuno risponde, la chiamata squilla di nuovo da chi l'ha trasferita.",
+      "transfer_code": "Codice di trasferimento",
+      "transfer_code_help": "Si preme durante una chiamata ricevuta, per esempio #, poi il numero. Riagganciando si collega chi ha chiamato, * lo riprende. Un numero di emergenza richiede una chiamata a parte. Vuoto: disattivato.",
+      "transfer_code_invalid": "Inserisci da 1 a 4 tasti che iniziano con * o #.",
       "transfer_ring": "Durata dello squillo nei trasferimenti in secondi",
       "transfer_ring_help": "Anche per una persona aggiunta a una chiamata. 0 usa la durata propria della persona.",
       "transfer_ring_invalid": "Inserisci un valore da 0 a {max}."

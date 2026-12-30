@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -19,6 +20,7 @@ const (
 	KeyTransferRingSeconds = "calling.transfer_ring_seconds"
 	KeyTransferRingBack    = "calling.transfer_ring_back"
 	KeyDialByNamePerDay    = "calling.dial_by_name_per_day"
+	KeyTransferCode        = "calling.transfer_code"
 )
 
 // CallHandling are the server's settings for hold, transfer and dial by
@@ -35,6 +37,9 @@ type CallHandling struct {
 	// DialByNamePerDay is how many names an outside caller looks for in 24
 	// hours, over every call; 0 sets no limit.
 	DialByNamePerDay int `json:"dial_by_name_per_day"`
+	// TransferCode are the keys that begin an attended transfer during a call
+	// that came in; "" is off.
+	TransferCode string `json:"transfer_code"`
 }
 
 // DefaultCallHandling is what a server that set nothing uses.
@@ -49,11 +54,16 @@ func DefaultCallHandling() CallHandling {
 var (
 	ErrMusicClassInvalid = invalid("music_class_invalid")
 	ErrSettingOutOfRange = invalid("setting_out_of_range")
+	// ErrTransferCodeInvalid: not 1 to 4 keys that begin with * or #.
+	ErrTransferCodeInvalid = invalid("transfer_code_invalid")
+	// ErrTransferCodeTaken: the transfer code and a code of the recordings begin
+	// with each other, so one of them would never be heard.
+	ErrTransferCodeTaken = invalid("transfer_code_taken")
 )
 
 // CallHandlingRefusals lists the refusals above, for the test that each
 // has its text.
-var CallHandlingRefusals = []error{ErrMusicClassInvalid, ErrSettingOutOfRange}
+var CallHandlingRefusals = []error{ErrMusicClassInvalid, ErrSettingOutOfRange, ErrTransferCodeInvalid, ErrTransferCodeTaken}
 
 // The limits of the settings, and how many names a day a caller looks for on
 // a server that set nothing: enough for the people behind one company's
@@ -64,7 +74,16 @@ const (
 	DefaultDialByNamePerDay = 30
 )
 
-var reMusicClass = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+var (
+	reMusicClass   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+	reTransferCode = regexp.MustCompile(`^([*#][0-9*#]{0,3})?$`)
+)
+
+// CodesClash says whether two codes pressed during a call begin with each other.
+// One that is not set clashes with none.
+func CodesClash(a, b string) bool {
+	return a != "" && b != "" && (strings.HasPrefix(a, b) || strings.HasPrefix(b, a))
+}
 
 // Check refuses settings out of range.
 func (c CallHandling) Check() error {
@@ -74,13 +93,16 @@ func (c CallHandling) Check() error {
 	if c.TransferRingSeconds < 0 || c.TransferRingSeconds > MaxTransferRingSeconds || c.DialByNamePerDay < 0 || c.DialByNamePerDay > MaxDialByNamePerDay {
 		return ErrSettingOutOfRange
 	}
+	if !reTransferCode.MatchString(c.TransferCode) {
+		return ErrTransferCodeInvalid
+	}
 	return nil
 }
 
 // Features turns the settings into the engine's features.
 func (c CallHandling) Features() engine.Features {
 	return engine.Features{MusicClass: c.MusicClass, TransferRingTimeout: time.Duration(c.TransferRingSeconds) * time.Second,
-		TransferRingBack: c.TransferRingBack}
+		TransferRingBack: c.TransferRingBack, TransferCode: c.TransferCode}
 }
 
 // GetCallHandling reads the settings; a value that is not set has its
@@ -112,6 +134,9 @@ func GetCallHandling(ctx context.Context, q store.Querier) (CallHandling, error)
 	if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 		out.DialByNamePerDay = n
 	}
+	if out.TransferCode, err = config(ctx, q, KeyTransferCode); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -125,6 +150,7 @@ func (s *Store) SetCallHandling(ctx context.Context, tx *store.Tx, c CallHandlin
 		KeyTransferRingSeconds: strconv.Itoa(c.TransferRingSeconds),
 		KeyTransferRingBack:    strconv.FormatBool(c.TransferRingBack),
 		KeyDialByNamePerDay:    strconv.Itoa(c.DialByNamePerDay),
+		KeyTransferCode:        c.TransferCode,
 	} {
 		if err := setConfig(ctx, tx, key, value, s.now()); err != nil {
 			return err

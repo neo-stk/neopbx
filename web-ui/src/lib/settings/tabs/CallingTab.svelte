@@ -45,6 +45,7 @@
 		transfer_ring_seconds: string;
 		transfer_ring_back: 'on' | 'off';
 		dial_by_name_per_day: string;
+		transfer_code: string;
 		forwarded_caller: string;
 		phones_forward_outside: 'on' | 'off';
 	};
@@ -64,6 +65,7 @@
 		transfer_ring_seconds: String(h?.transfer_ring_seconds ?? 20),
 		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off',
 		dial_by_name_per_day: String(h?.dial_by_name_per_day ?? 30),
+		transfer_code: h?.transfer_code ?? '',
 		forwarded_caller: s?.forwarded_caller ?? 'own',
 		phones_forward_outside: s?.phones_forward_outside ? 'on' : 'off'
 	});
@@ -84,6 +86,7 @@
 			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
 		},
 		dial_by_name_per_day: { label: t('settings.calling.names_per_day') },
+		transfer_code: { label: t('settings.calling.transfer_code') },
 		forwarded_caller: {
 			label: t('extensions.forwarded_caller'),
 			format: (v) => t(v === 'caller' ? 'extensions.forwarded_caller_number' : 'extensions.forwarded_own')
@@ -157,6 +160,7 @@
 					handling.transfer_ring_back = draft.values.transfer_ring_back === 'on';
 				else if (c.field === 'dial_by_name_per_day')
 					handling.dial_by_name_per_day = Number(draft.values.dial_by_name_per_day);
+				else if (c.field === 'transfer_code') handling.transfer_code = draft.values.transfer_code.trim();
 			}
 			const saved = Object.keys(body).length
 				? await withStepUp(() => saveCallingSettings(body))
@@ -190,6 +194,11 @@
 			? ''
 			: t('settings.calling.transfer_ring_invalid', { max: formatNumber(NAMES_MAX) });
 	});
+	const codeError = $derived(
+		/^([*#][0-9*#]{0,3})?$/.test(draft.values.transfer_code.trim())
+			? ''
+			: t('settings.calling.transfer_code_invalid')
+	);
 	const classOptions = $derived(
 		[...new Set([draft.values.music_on_hold_class, ...classes])]
 			.sort()
@@ -203,6 +212,7 @@
 		journal_retention_days: retentionError,
 		transfer_ring_seconds: ringError,
 		dial_by_name_per_day: namesError,
+		transfer_code: codeError,
 		area_code: areaError
 	});
 </script>
@@ -314,6 +324,26 @@
 				onchange={(on) => draft.set('transfer_ring_back', on ? 'on' : 'off')}
 				changed={draft.isChanged('transfer_ring_back')}
 			/>
+			<SettingRow
+				id="calling-transfer-code"
+				label={t('settings.calling.transfer_code')}
+				help={t('settings.calling.transfer_code_help')}
+				changed={draft.isChanged('transfer_code')}
+				error={codeError}
+			>
+				{#snippet control(f)}
+					<Input
+						id={f.id}
+						describedby={f.describedby}
+						invalid={f.invalid}
+						width="short"
+						maxlength={4}
+						placeholder="#"
+						value={draft.values.transfer_code}
+						oninput={(e) => draft.set('transfer_code', e.currentTarget.value)}
+					/>
+				{/snippet}
+			</SettingRow>
 			<SettingRow
 				id="calling-forwarded-caller"
 				label={t('extensions.forwarded_caller')}

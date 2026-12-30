@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Alanumerolla voi olla enintään 50 poikkeusta.",
     "too_many_schedule_entries": "Alanumerolla voi olla enintään 50 aikataulun riviä.",
     "totp_not_started": "Aloita ensin todennussovelluksen käyttöönotto.",
+    "transfer_code_invalid": "Siirtokoodissa on 1–4 näppäintä, ja se alkaa merkillä * tai #.",
+    "transfer_code_taken": "Siirtokoodi ja tallennuksen koodit eivät saa alkaa samoilla näppäimillä. Valitse toinen.",
     "transfer_refused": "Tähän numeroon ei voi soittaa tästä alanumerosta.",
     "transfer_target_missing": "Anna joko numero tai toinen puhelu.",
     "transport_invalid": "Kuljetus on udp, tcp tai tls; ws vain verkko- ja sovelluslaitteille.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Anna 0–3650.",
       "ring_back": "Soita takaisin, jos siirto epäonnistuu",
       "ring_back_help": "Jos kukaan ei vastaa, puhelu soi uudelleen sen siirtäneellä henkilöllä.",
+      "transfer_code": "Siirtokoodi",
+      "transfer_code_help": "Näppäile se saapuvan puhelun aikana, esimerkiksi #, ja sitten numero. Kun lopetat puhelun, soittaja yhdistetään, ja * tuo soittajan takaisin. Hätänumeroon soitetaan omalla puhelulla. Tyhjä on pois päältä.",
+      "transfer_code_invalid": "Anna 1–4 näppäintä, joista ensimmäinen on * tai #.",
       "transfer_ring": "Siirron soittoaika sekunteina",
       "transfer_ring_help": "Koskee myös puheluun lisättävää henkilöä. 0 käyttää henkilön omaa soittoaikaa.",
       "transfer_ring_invalid": "Anna arvo 0–{max}."

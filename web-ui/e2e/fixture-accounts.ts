@@ -265,7 +265,8 @@ export async function accountsAnswer(
 				music_on_hold_class: 'default',
 				transfer_ring_seconds: 20,
 				transfer_ring_back: true,
-				dial_by_name_per_day: 30
+				dial_by_name_per_day: 30,
+				transfer_code: ''
 			}
 		});
 		return true;

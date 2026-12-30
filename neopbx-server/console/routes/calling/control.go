@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 )
 
@@ -348,6 +349,7 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		TransferRingSeconds *int    `json:"transfer_ring_seconds"`
 		TransferRingBack    *bool   `json:"transfer_ring_back"`
 		DialByNamePerDay    *int    `json:"dial_by_name_per_day"`
+		TransferCode        *string `json:"transfer_code"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -370,10 +372,22 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 	if in.DialByNamePerDay != nil {
 		c.DialByNamePerDay = *in.DialByNamePerDay
 	}
+	if in.TransferCode != nil {
+		c.TransferCode = *in.TransferCode
+	}
 	if !h.write(w, r, "call handling", func(tx *store.Tx) error {
 		if c.MusicClass != old {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, c.MusicClass); err != nil {
 				return err
+			}
+		}
+		if in.TransferCode != nil {
+			rec, err := recording.LoadSettings(r.Context(), tx)
+			if err != nil {
+				return err
+			}
+			if calling.CodesClash(c.TransferCode, rec.ToggleCode) || calling.CodesClash(c.TransferCode, rec.PauseCode) {
+				return calling.ErrTransferCodeTaken
 			}
 		}
 		if err := h.s.SetCallHandling(r.Context(), tx, c); err != nil {
@@ -381,7 +395,7 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		}
 		return audit(r, tx, auditlog.Entry{Action: "calling.call_handling_updated", TargetType: "settings", TargetID: "call_handling",
 			Details: map[string]any{"music_on_hold_class": c.MusicClass, "transfer_ring_seconds": c.TransferRingSeconds,
-				"transfer_ring_back": c.TransferRingBack, "dial_by_name_per_day": c.DialByNamePerDay}})
+				"transfer_ring_back": c.TransferRingBack, "dial_by_name_per_day": c.DialByNamePerDay, "transfer_code": c.TransferCode}})
 	}) {
 		return
 	}

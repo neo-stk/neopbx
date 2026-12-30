@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Numer wewnętrzny może mieć do 50 wyjątków.",
     "too_many_schedule_entries": "Numer wewnętrzny może mieć do 50 wpisów harmonogramu.",
     "totp_not_started": "Najpierw zacznij konfigurować aplikację uwierzytelniającą.",
+    "transfer_code_invalid": "Kod przekazywania ma od 1 do 4 klawiszy i zaczyna się od * lub #.",
+    "transfer_code_taken": "Kod przekazywania i kody nagrywania nie mogą zaczynać się od tych samych klawiszy. Wybierz inny.",
     "transfer_refused": "Ten numer jest nieosiągalny z tego numeru wewnętrznego.",
     "transfer_target_missing": "Podaj numer albo inne połączenie.",
     "transport_invalid": "Transport to udp, tcp lub tls; ws tylko dla urządzeń web i app.",
@@ -11882,6 +11884,9 @@
       "retention_invalid": "Wpisz od 0 do 3650.",
       "ring_back": "Oddzwoń, gdy przekazanie się nie uda",
       "ring_back_help": "Gdy nikt nie odbierze, połączenie znów dzwoni u osoby, która je przekazała.",
+      "transfer_code": "Kod przekazywania",
+      "transfer_code_help": "Naciśnij go podczas połączenia przychodzącego, na przykład #, a potem numer. Rozłączenie się łączy dzwoniącego, * przywraca go. Numer alarmowy wymaga osobnego połączenia. Puste pole wyłącza.",
+      "transfer_code_invalid": "Wpisz od 1 do 4 klawiszy zaczynających się od * lub #.",
       "transfer_ring": "Czas dzwonienia przy przekazywaniu w sekundach",
       "transfer_ring_help": "Także dla osoby dodawanej do połączenia. 0 oznacza własny czas dzwonienia tej osoby.",
       "transfer_ring_invalid": "Wpisz wartość od 0 do {max}."

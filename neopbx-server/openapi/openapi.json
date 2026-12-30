@@ -27494,6 +27494,9 @@
                   },
                   "dial_by_name_per_day": {
                     "type": "integer"
+                  },
+                  "transfer_code": {
+                    "type": "string"
                   }
                 }
               }
@@ -84537,7 +84540,8 @@
           "music_on_hold_class",
           "transfer_ring_seconds",
           "transfer_ring_back",
-          "dial_by_name_per_day"
+          "dial_by_name_per_day",
+          "transfer_code"
         ],
         "additionalProperties": false,
         "properties": {
@@ -84556,6 +84560,10 @@
           "dial_by_name_per_day": {
             "type": "integer",
             "description": "How many names an outside caller looks for in 24 hours in the menus that dial by name, over every call; 0 for no limit. At most 1000."
+          },
+          "transfer_code": {
+            "type": "string",
+            "description": "The keys an extension presses during a call that came in to begin an attended transfer: 1 to 4 keys, the first * or #; empty is off. It and the recording's codes must not begin with each other (transfer_code_taken)."
           }
         }
       },

@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "一個分機最多可有 50 條例外。",
     "too_many_schedule_entries": "一個分機最多可有 50 條排程。",
     "totp_not_started": "請先開始設定驗證器應用程式。",
+    "transfer_code_invalid": "轉接代碼為 1 到 4 個按鍵，以 * 或 # 開頭。",
+    "transfer_code_taken": "轉接代碼和錄音代碼不能以相同的按鍵開頭。請選擇其他代碼。",
     "transfer_refused": "從這個分機無法撥打這個號碼。",
     "transfer_target_missing": "請提供號碼或另一通通話。",
     "transport_invalid": "傳輸方式為 udp、tcp 或 tls；ws 僅用於網頁和應用程式裝置。",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "請輸入 0 到 3650。",
       "ring_back": "轉接失敗後回撥",
       "ring_back_help": "若無人接聽，會再次呼叫轉接者。",
+      "transfer_code": "轉接代碼",
+      "transfer_code_help": "在來電通話中按下，例如 #，然後按號碼。掛斷後來電者即被接通，按 * 可回到來電者。緊急號碼需要單獨撥打。留空表示關閉。",
+      "transfer_code_invalid": "輸入 1 到 4 個以 * 或 # 開頭的按鍵。",
       "transfer_ring": "轉接響鈴時間（秒）",
       "transfer_ring_help": "也適用於加入通話的人員。0 表示使用其本身的響鈴時間。",
       "transfer_ring_invalid": "請輸入 0 到 {max}。"

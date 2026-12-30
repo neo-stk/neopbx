@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Un poste peut avoir jusqu'à 50 exceptions.",
     "too_many_schedule_entries": "Un poste peut avoir jusqu'à 50 entrées de planning.",
     "totp_not_started": "Commencez d'abord la configuration de l'application d'authentification.",
+    "transfer_code_invalid": "Le code de transfert compte 1 à 4 touches et commence par * ou #.",
+    "transfer_code_taken": "Le code de transfert et les codes d'enregistrement ne doivent pas commencer par les mêmes touches. Choisissez-en un autre.",
     "transfer_refused": "Ce numéro n'est pas joignable depuis ce poste.",
     "transfer_target_missing": "Indiquez un numéro ou un autre appel.",
     "transport_invalid": "Le transport est udp, tcp ou tls ; ws seulement pour les appareils web et app.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Saisissez 0 à 3650.",
       "ring_back": "Rappeler si le transfert échoue",
       "ring_back_help": "Si personne ne prend l'appel, il sonne à nouveau chez la personne qui l'a transféré.",
+      "transfer_code": "Code de transfert",
+      "transfer_code_help": "À composer pendant un appel reçu, par exemple #, puis le numéro. Raccrocher met l'appelant en relation, * le reprend. Un numéro d'urgence demande un appel à part. Vide : désactivé.",
+      "transfer_code_invalid": "Saisissez 1 à 4 touches commençant par * ou #.",
       "transfer_ring": "Durée de sonnerie des transferts en secondes",
       "transfer_ring_help": "Aussi pour une personne ajoutée à un appel. 0 prend la durée de sonnerie de la personne.",
       "transfer_ring_invalid": "Saisissez une valeur de 0 à {max}."

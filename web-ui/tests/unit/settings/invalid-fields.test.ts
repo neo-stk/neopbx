@@ -72,7 +72,8 @@ vi.mock('#lib/api/media.ts', async (orig) => ({
 		music_on_hold_class: 'default',
 		transfer_ring_seconds: 20,
 		transfer_ring_back: true,
-		dial_by_name_per_day: 30
+		dial_by_name_per_day: 30,
+		transfer_code: ''
 	}),
 	listMusicClasses: async () => [],
 	saveCallHandling: api.saveCallHandling
@@ -146,6 +147,7 @@ test.each([
 	['the storage recordings may take', RecordingsTab, rec.quota, 'much'],
 	['the retention of calls', CallingTab, calling.retention, ''],
 	['the ring time of transfers', CallingTab, calling.transfer_ring, ''],
+	['the transfer code', CallingTab, calling.transfer_code, '5'],
 	['a limit of call flows', CallFlowLimitsTab, en.settings.call_flow_limits.sms_per_flow_hour, '0']
 ])('%s is not saved while it is wrong', async (_name, tab, label, wrong) => {
 	render(tab as typeof RecordingsTab);

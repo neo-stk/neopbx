@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Un interior poate avea până la 50 de excepții.",
     "too_many_schedule_entries": "Un interior poate avea până la 50 de intrări în program.",
     "totp_not_started": "Începe mai întâi configurarea aplicației de autentificare.",
+    "transfer_code_invalid": "Codul de transfer are 1 până la 4 taste și începe cu * sau #.",
+    "transfer_code_taken": "Codul de transfer și codurile înregistrării nu pot începe cu aceleași taste. Alege altul.",
     "transfer_refused": "Acest număr nu poate fi apelat din această extensie.",
     "transfer_target_missing": "Indicați un număr sau un alt apel.",
     "transport_invalid": "Transportul este udp, tcp sau tls; ws doar pentru dispozitive web și app.",
@@ -11881,6 +11883,9 @@
       "retention_invalid": "Introdu între 0 și 3650.",
       "ring_back": "Sună înapoi dacă transferul eșuează",
       "ring_back_help": "Dacă nu răspunde nimeni, apelul sună din nou la persoana care l-a transferat.",
+      "transfer_code": "Cod de transfer",
+      "transfer_code_help": "Se apasă în timpul unui apel primit, de exemplu #, apoi numărul. Când închizi, apelantul este conectat, iar * îl aduce înapoi. Un număr de urgență are nevoie de un apel separat. Gol înseamnă dezactivat.",
+      "transfer_code_invalid": "Introdu 1 până la 4 taste care încep cu * sau #.",
       "transfer_ring": "Durata soneriei la transfer, în secunde",
       "transfer_ring_help": "Și pentru o persoană adăugată la un apel. 0 folosește durata proprie a persoanei.",
       "transfer_ring_invalid": "Introdu o valoare de la 0 la {max}."

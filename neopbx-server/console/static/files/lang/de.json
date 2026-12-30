@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "Eine Nebenstelle kann bis zu 50 Ausnahmen haben.",
     "too_many_schedule_entries": "Eine Nebenstelle kann bis zu 50 Zeitplaneinträge haben.",
     "totp_not_started": "Beginne zuerst mit der Einrichtung der Authenticator-App.",
+    "transfer_code_invalid": "Der Code zum Weiterleiten hat 1 bis 4 Tasten und beginnt mit * oder #.",
+    "transfer_code_taken": "Der Code zum Weiterleiten und die Codes der Aufnahme dürfen nicht mit denselben Tasten beginnen. Wähle einen anderen.",
     "transfer_refused": "Diese Nummer ist von der Nebenstelle aus nicht erreichbar.",
     "transfer_target_missing": "Gib entweder eine Nummer oder einen anderen Anruf an.",
     "transport_invalid": "Der Transport ist udp, tcp oder tls; ws nur für Web- und App-Geräte.",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "Gib 0 bis 3650 ein.",
       "ring_back": "Zurückklingeln, wenn das Weiterleiten scheitert",
       "ring_back_help": "Nimmt niemand ab, klingelt der Anruf wieder bei der Person, die ihn weitergeleitet hat.",
+      "transfer_code": "Code zum Weiterleiten",
+      "transfer_code_help": "Den Code während eines eingehenden Anrufs drücken, zum Beispiel #, dann die Nummer. Auflegen verbindet den Anrufer, * holt ihn zurück. Ein Notruf braucht einen eigenen Anruf. Leer ist aus.",
+      "transfer_code_invalid": "Gib 1 bis 4 Tasten ein, die mit * oder # beginnen.",
       "transfer_ring": "Klingelzeit beim Weiterleiten in Sekunden",
       "transfer_ring_help": "Auch für eine Person, die zu einem Anruf hinzugefügt wird. 0 nimmt die eigene Klingelzeit der Person.",
       "transfer_ring_invalid": "Gib 0 bis {max} ein."

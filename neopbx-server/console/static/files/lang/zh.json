@@ -1378,6 +1378,8 @@
     "too_many_exceptions": "一个分机最多可有 50 条例外。",
     "too_many_schedule_entries": "一个分机最多可有 50 条计划。",
     "totp_not_started": "请先开始设置身份验证应用。",
+    "transfer_code_invalid": "转接代码为 1 到 4 个按键，以 * 或 # 开头。",
+    "transfer_code_taken": "转接代码和录音代码不能以相同的按键开头。请选择其他代码。",
     "transfer_refused": "从该分机无法拨打此号码。",
     "transfer_target_missing": "请提供号码或另一个通话。",
     "transport_invalid": "传输方式为 udp、tcp 或 tls；ws 仅用于网页和应用设备。",
@@ -11880,6 +11882,9 @@
       "retention_invalid": "请输入 0 到 3650。",
       "ring_back": "转接失败后回呼",
       "ring_back_help": "如果无人接听，会再次呼叫转接者。",
+      "transfer_code": "转接代码",
+      "transfer_code_help": "在来电通话中按下，例如 #，然后按号码。挂断后来电者即被接通，按 * 可回到来电者。紧急号码需要单独拨打。留空表示关闭。",
+      "transfer_code_invalid": "输入 1 到 4 个以 * 或 # 开头的按键。",
       "transfer_ring": "转接振铃时间（秒）",
       "transfer_ring_help": "也适用于添加到通话的人员。0 表示使用其自身的振铃时间。",
       "transfer_ring_invalid": "请输入 0 到 {max}。"
