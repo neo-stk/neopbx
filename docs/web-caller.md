@@ -894,7 +894,9 @@ small in a corner, as in a mirror. When the call stops carrying video the camera
 call goes on with audio. Every call of the web caller offers a video line that only receives, so
 no camera is asked for; turning the camera on sends its picture on that line and changes the
 line's direction with one re-INVITE, so Asterisk never has to add a stream to the other leg
-(`lib/softphone/jssip.ts`). While no picture comes on it the audio alone keeps the call up: Asterisk's
+(`lib/softphone/jssip.ts`). Firefox gives that line port 0, as it shares the audio's connection; the
+web caller sends it with the audio's port, because Asterisk takes port 0 for a refusal (#3584).
+While no picture comes on it the audio alone keeps the call up: Asterisk's
 `rtp_timeout` looks at all streams of a call (build level 13,
 `docker/asterisk/rtp-timeout-any-stream.patch`, #3016). The department page has the switch Video
 calls between colleagues.
@@ -951,7 +953,8 @@ sandbox network (internal: no route out)
   Asterisk's endpoint state).
 - The engine writes its call journal into the console's store too, so the quality summaries the
   browser sends find their leg.
-- `connection.spec.ts` also runs in Firefox, whose fake microphone plays the same tone. It measures
+- `connection.spec.ts` and the camera specs of `video.spec.ts` also run in Firefox, whose fake
+  microphone plays the same tone. `connection.spec.ts` measures
   the time from the answer to the first sound of a dialled and an answered call (600 ms at most),
   and checks that a call held right at the answer has sound after Resume and keeps its encrypted
   connection through every later offer (#3582, #3583).

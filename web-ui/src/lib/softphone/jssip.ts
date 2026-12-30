@@ -79,6 +79,30 @@ export function withOpeningRole(sdp: string): string {
 	return sdp.replace(/^a=setup:actpass(?=\s*$)/gm, 'a=setup:active');
 }
 
+/**
+ * Our SDP with a port on every line that shares the audio's connection.
+ * Firefox writes the picture line of a first offer with port 0 and
+ * a=bundle-only, which RFC 8843 allows. Asterisk reads port 0 as a refused
+ * line, and the call could never carry a camera (#3584). The first line's port
+ * is the one they share. A line with port 0 and no a=bundle-only is refused
+ * for real and stays so.
+ */
+export function withSharedPort(sdp: string): string {
+	const [session = '', ...lines] = sdp.split(/^(?=m=)/m);
+	const port = /^m=\w+ (\d+) /.exec(lines[0] ?? '')?.[1];
+	if (!port || port === '0') return sdp;
+	return (
+		session +
+		lines
+			.map((m) =>
+				/^m=\w+ 0 /.test(m) && /^a=bundle-only\s*$/m.test(m)
+					? m.replace(/^(m=\w+) 0 /, `$1 ${port} `).replace(/^a=bundle-only\r?\n/m, '')
+					: m
+			)
+			.join('')
+	);
+}
+
 /** RTCConfiguration of a call. */
 export function pcConfig(relay = relayOnly): RTCConfiguration {
 	return {
@@ -186,7 +210,7 @@ class JsSIPSession implements SipSession {
 		);
 		rtc.on('sdp', (e: { originator: string; type: string; sdp: string }) => {
 			if (e.originator !== 'local') return;
-			e.sdp = withConnectionAddress(e.sdp);
+			e.sdp = withSharedPort(withConnectionAddress(e.sdp));
 			if (e.type === 'offer') e.sdp = withOpeningRole(e.sdp);
 		});
 		rtc.on('accepted', () => this.on_.get('accepted')?.());
