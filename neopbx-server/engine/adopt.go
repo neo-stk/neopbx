@@ -260,6 +260,10 @@ type adoptDial struct {
 	TimeLeft *int `json:"time_left,omitempty"`
 	// Addressed are the hops that had their try by address.
 	Addressed []adoptHop `json:"addressed,omitempty"`
+	// RangLast is the hop that rang last, or sent sound: it has the outbound ring time before
+	// the call ends (ringsLast). RangLong says that one had it already.
+	RangLast *adoptHop `json:"rang_last,omitempty"`
+	RangLong bool      `json:"rang_long,omitempty"`
 }
 
 // adoptHop is a hop of an emergency call's route: a line, at its second

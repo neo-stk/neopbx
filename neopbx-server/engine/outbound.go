@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -119,10 +120,15 @@ type OutboundDial struct {
 	// alive is the ringing leg whose own provider answers checks since aliveAt.
 	alive   *Leg
 	aliveAt time.Time
-	// until is when an emergency call dials nobody any more but as a last resort (overdue),
-	// and over says that it does so by now.
+	// over says that the call had its time. longRing is the hop that rang last: before the call
+	// ends it has the outbound ring time (ringsLast), unless one had it already (rangLong).
+	// ringNow is that hop once its turn has come.
+	// endsBy is when the call is over at the latest (hasTimeFor).
+	over, rangLong    bool
+	endsBy            time.Time
+	longRing, ringNow *TrunkChoice
+	// until is when an emergency call dials nobody any more but as a last resort (overdue).
 	until time.Time
-	over  bool
 	// turns counts the hops of an emergency call's short first round, and queued says
 	// that those Asterisk refused have their turn among the silent ones. whole is the
 	// timetable the call would have without that round.
@@ -409,7 +415,8 @@ func (c *Call) lineCut(leg *Leg, ev asterisk.Event) bool {
 // had hung it up at once.
 func (o *OutboundDial) beginAgain(c *Call, leg *Leg) {
 	c.RingCaller()
-	o.until, o.over, o.addressed = time.Time{}, false, nil // somebody had answered: the time is new
+	// Somebody had answered: the time is new
+	o.until, o.endsBy, o.over, o.addressed, o.rangLong, o.longRing = time.Time{}, time.Time{}, false, nil, false, nil
 	o.winner = nil
 	o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l.Gone })
 	switch {
@@ -906,6 +913,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		}
 		var choice TrunkChoice
 		var checked *refusedHop
+		last := false // it is the hop that rang last, before the call ends
 		var rest time.Duration
 		if o.plain != nil {
 			// The same line at once, without the location its provider did
@@ -963,6 +971,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 				o.pass++
 			}
 			choice, o.again = o.again[0], o.again[1:]
+			last, o.ringNow = o.ringNow != nil, nil
 			c.Logger().Warn("a call goes back to a line that did not take or answer it", "trunk", choice.TrunkID,
 				"second_server", choice.Second, "round", o.pass+1)
 		} else {
@@ -1057,6 +1066,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 				}
 				// asked: with the caller's location again, where it had one
 				o.silent, o.unheard = append(o.silent, asked), append(o.unheard, leg.Channel)
+			} else if last && c.e.addressOf(asked) != "" {
+				// It rang, so its provider is there: at its address, also when it had that try
+				delete(o.addressed, hopEndpoint(asked))
+				o.rest(c, asked)
 			} else {
 				o.keepRefused(c, asked, checked)
 			}
@@ -1123,7 +1136,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		o.awaitAsterisk(c)
 		return
 	}
-	if o.emergency && len(o.resting) > 0 && c.e.cfg.LineAnswers != nil && (!o.looked && c.e.now().Sub(o.restSince) >= lineCheckFor || o.staysFor(c)) {
+	if o.emergency && len(o.resting) > 0 && c.e.cfg.LineAnswers != nil && o.hasTimeFor(c) && (!o.looked && c.e.now().Sub(o.restSince) >= lineCheckFor || o.staysFor(c)) {
 		// Before the call ends: one of them may have come back since its check, as
 		// during the dials by address
 		if wait := o.lookedAt.Add(quietAgain).Sub(c.e.now()); wait > 0 {
@@ -1136,6 +1149,10 @@ func (o *OutboundDial) tryNext(c *Call) {
 			o.places++
 		}
 		o.resting = nil
+		o.tryNext(c)
+		return
+	}
+	if o.ringsLast() {
 		o.tryNext(c)
 		return
 	}
@@ -1434,13 +1451,17 @@ func (o *OutboundDial) checkResting(c *Call) {
 			if c.ended || c.app != Application(o) || c.e.runCtx.Err() != nil {
 				return
 			}
-			if delete(o.asking, name); !up || o.overdue(c) {
+			turn, sooner := c.e.now(), o.quiet() && !o.soon[name]
+			if !sooner && o.ends.After(turn) {
+				turn = o.ends // after the line that rings
+			}
+			if delete(o.asking, name); !up || o.overdue(c) || !o.hasTimeAt(c, turn) {
 				if o.looks && len(o.asking) == 0 {
 					c.After("outbound", 0)
 				}
 				return
 			}
-			if o.quiet() && !o.soon[name] {
+			if sooner {
 				if o.choice.at(ch.TrunkID, ch.Second) && o.alive != o.leg {
 					o.alive, o.aliveAt = o.leg, c.e.now()
 				}
@@ -1492,7 +1513,7 @@ func (o *OutboundDial) isSooner(c *Call, ch TrunkChoice) {
 		if o.asked == leg {
 			o.asked = nil
 		}
-		if c.ended || c.app != Application(o) || o.leg != leg || !o.quiet() || err != nil || said || !o.queues(ch) {
+		if c.ended || c.app != Application(o) || o.leg != leg || !o.quiet() || err != nil || said || !o.queues(ch) || !o.hasTimeFor(c) {
 			return
 		}
 		o.sooner = &ch
@@ -1930,7 +1951,7 @@ func (o *OutboundDial) endRing(c *Call) {
 		if !o.hopUntried() && !o.silentFirst(c) && len(o.refused) > 0 && o.checkedHop(c) == nil {
 			return // hopChecked asks again
 		}
-		if !over && !o.hasNextHop() && !o.swallowed() {
+		if (!over || rang(legs) && !o.hasAddress(c)) && !o.hasNextHop() && !o.swallowed() {
 			o.ringOn(c, legs)
 			return
 		}
@@ -1956,9 +1977,13 @@ func (o *OutboundDial) endRing(c *Call) {
 		o.checkResting(c)
 		return
 	}
-	byAddress := func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" }
-	if len(o.lineLegs()) > 0 && slices.ContainsFunc(o.resting, byAddress) {
-		// Before the call ends, the lines that rest have their try by address
+	rang := rang(o.lineLegs())
+	if rang {
+		o.rangLong, o.longRing = true, nil
+	}
+	if len(o.lineLegs()) > 0 && (o.hasAddress(c) || o.longRing != nil) || rang && o.over {
+		// Before the call ends, the lines that rest have their try by address, and the one that
+		// rang last its two minutes. A call that had its time ends with the announcement
 		o.until = c.e.now()
 		o.leaveRinging(c)
 		return
@@ -1972,6 +1997,28 @@ func (o *OutboundDial) endRing(c *Call) {
 		return
 	}
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+}
+
+// hasAddress reports whether a line that rests still has its one try by address.
+func (o *OutboundDial) hasAddress(c *Call) bool {
+	return slices.ContainsFunc(o.resting, func(ch TrunkChoice) bool { return !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" })
+}
+
+// ringsLast gives an emergency call that is to end now the hop that rang last once more, for the
+// outbound ring time, whatever ended the rounds. The emergency service may answer late, and each
+// hop with another one behind it rang only for the ring time per line.
+func (o *OutboundDial) ringsLast() bool {
+	if o.longRing == nil {
+		return false
+	}
+	o.ringNow, o.longRing, o.rangLong = o.longRing, nil, true
+	o.again = []TrunkChoice{*o.ringNow}
+	return true
+}
+
+// rang reports whether one of the line legs rings, or sends sound without an answer.
+func rang(legs []*Leg) bool {
+	return slices.ContainsFunc(legs, func(l *Leg) bool { return !l.RingingAt.IsZero() || l.progress })
 }
 
 // overdue reports whether an emergency call has had its time. Providers that answer checks and
@@ -1989,15 +2036,24 @@ func (o *OutboundDial) overdue(c *Call) bool {
 	}
 	now := c.e.now()
 	if o.until.IsZero() {
-		o.until = now.Add(o.mostTime(c))
+		o.until, o.endsBy = now.Add(o.mostTime(c)), now.Add(longestCall(o.emergencyRing(c)))
 		c.After(timeLeftTimer, timeLeftEvery)
 	}
-	if now.Before(o.until) {
+	if now.Add(o.endTakesLonger(c)).Before(o.until) {
 		return false
 	}
 	if !o.over {
-		o.over = true
+		if o.over = true; o.endsBy.IsZero() {
+			// Taken over from a server that did not say when the call began
+			ring := o.emergencyRing(c)
+			o.endsBy = o.until.Add(longestCall(ring) - mostRings*ring)
+		}
 		left := slices.Concat(o.d.Trunks[min(o.next, len(o.d.Trunks)):], o.again, o.left)
+		if !o.silentFirst(c) {
+			// Asterisk did not answer their dial, and answers by now
+			left = append(slices.Concat(left, o.redial), o.silent...)
+			o.redial, o.silent = nil, nil
+		}
 		for _, h := range o.refused {
 			left = append(left, h.TrunkChoice)
 		}
@@ -2012,6 +2068,9 @@ func (o *OutboundDial) overdue(c *Call) bool {
 	}
 	o.d.Trunks = o.d.Trunks[:min(o.next, len(o.d.Trunks))]
 	o.again, o.left, o.refused, o.sooner, o.looked, o.choice.waited = nil, nil, nil, nil, true, false
+	if o.ringNow != nil {
+		o.again = []TrunkChoice{*o.ringNow}
+	}
 	return true
 }
 
@@ -2066,6 +2125,62 @@ func (o *OutboundDial) mostTime(c *Call) time.Duration {
 	return max(min(most, mostRings*ring), time.Duration(hops)*(ring+connectSilence))
 }
 
+// endTakesLonger is by how much the lines are dialled in turn for less than mostRings, so that a
+// call nobody takes stays under ten minutes. After that time the line that rings has its ring
+// time, each line that said nothing or was refused its try by address, the last of them for
+// inviteLasts, and the one that rang last the outbound ring time (ringsLast).
+func (o *OutboundDial) endTakesLonger(c *Call) time.Duration {
+	if o.over {
+		return 0
+	}
+	ring, tries, rang := o.emergencyRing(c), 0, rang(o.lineLegs())
+	count := func(ch TrunkChoice) {
+		rang = rang || ch.rang
+		if ch.Skipped == "" && !ch.rang && !o.addressed[hopEndpoint(ch)] && c.e.addressOf(ch) != "" {
+			tries++
+		}
+	}
+	for _, ch := range slices.Concat(o.d.Trunks[min(o.next, len(o.d.Trunks)):], o.again, o.left, o.silent, o.redial, o.resting) {
+		count(ch)
+	}
+	for _, h := range o.refused {
+		count(h.TrunkChoice)
+	}
+	takes := ring + lineCheckFor
+	if tries > 0 {
+		// A line that answers a check meanwhile is dialled once more (hasTimeFor)
+		takes += time.Duration(tries-1)*connectSilence + inviteLasts + ring
+	}
+	if rang && !o.rangLong {
+		takes += c.e.cfg.OutboundRingTimeout
+	}
+	return max(0, mostRings*ring+takes-longestCall(ring))
+}
+
+// longestCall is how long an emergency call nobody takes lasts at most: just under ten minutes
+// with the default ring time per line, and with a longer one as many ring times.
+func longestCall(ring time.Duration) time.Duration {
+	const most = 595 * time.Second
+	return max(most, most/DefaultEmergencyRing*ring)
+}
+
+// hasTimeFor reports whether a line that is back can still be dialled once more for its ring
+// time. When the call had its time, that is so as long as the line that rang last has the
+// outbound ring time after it and the call stays under its longest time.
+func (o *OutboundDial) hasTimeFor(c *Call) bool { return o.hasTimeAt(c, c.e.now()) }
+
+// hasTimeAt is hasTimeFor for a dial that goes out at then.
+func (o *OutboundDial) hasTimeAt(c *Call, then time.Time) bool {
+	if !o.over {
+		return true
+	}
+	then = then.Add(o.emergencyRing(c))
+	if o.longRing != nil {
+		then = then.Add(c.e.cfg.OutboundRingTimeout)
+	}
+	return !then.After(o.endsBy)
+}
+
 // mostRings is how many ring times an emergency call goes from line to line at most, six
 // and a half minutes by default. The last tries come after it, and all in all it is less than ten.
 const mostRings = 13
@@ -2105,9 +2220,8 @@ type leaving struct {
 func (o *OutboundDial) leaveRinging(c *Call) {
 	a := &leaving{legs: o.lineLegs()}
 	a.again = len(a.legs) > 0
-	rang := false
+	rang := rang(a.legs)
 	for _, l := range a.legs {
-		rang = rang || !l.RingingAt.IsZero() || l.progress
 		a.trunk = l.Trunk
 		a.again = a.again && l.Result != ""
 	}
@@ -2121,7 +2235,9 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 			// without it
 			left.Location, left.noLocation = "", true
 		}
-		left.rang = rang
+		if left.rang = rang; rang && o.emergency && !o.rangLong {
+			o.longRing = &left
+		}
 		o.comesBack(left)
 	}
 	o.leaving = a
@@ -2227,6 +2343,10 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 	for _, ch := range o.resting {
 		p.Left = append(p.Left, adoptHop{Line: ch.TrunkID, Second: ch.Second, NoLocation: true, Refused: true})
 	}
+	if last := cmp.Or(o.longRing, o.ringNow); last != nil {
+		p.RangLast = &adoptHop{Line: last.TrunkID, Second: last.Second, NoLocation: last.noLocation}
+	}
+	p.RangLong = o.rangLong
 	return p
 }
 
@@ -2391,7 +2511,12 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			return
 		}
 		c.e.noteTrunkFailure(leg.Trunk, fmt.Sprintf("cause_%d", leg.Cause))
-		if o.emergency && o.limited && leg.Trunk == o.choice.TrunkID && !c.e.now().Before(o.ends) {
+		overdue := o.emergency && o.limited && leg.Trunk == o.choice.TrunkID && !c.e.now().Before(o.ends)
+		if last := o.longRing; last != nil && !overdue && leg.Trunk == o.choice.TrunkID && last.at(o.choice.TrunkID, o.choice.Second) &&
+			leg.Cause != asterisk.CauseNoUserResponse {
+			o.longRing = nil // it refuses the call by now
+		}
+		if overdue {
 			// Its ring time was over: a server that stopped as it left the line
 			// may have had it hung up (#3246)
 			o.comesBack(o.choice)

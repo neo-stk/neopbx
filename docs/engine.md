@@ -652,13 +652,19 @@ While the call waits with no line ringing (`waitsForRoute`), the resting hops ar
 the route take when every hop is left each time (`mostTime`): each round is one hop shorter, the last hop rings for the
 outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 13 ring times at most, six and
 a half minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
-is checked. The line that rings keeps its ring time, each hop that said nothing has its one try by address, the last one for
-up to 32 seconds, and after a last check the caller hears the announcement. All in all it stays under ten minutes
-([lines.md](lines.md#emergency-calls)). The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
+is checked. Each hop that said nothing has its one try by address, the last one for up to 32 seconds. All in all the call stays
+under ten minutes ([lines.md](lines.md#emergency-calls)): the more hops still have their try by address, the sooner the rounds are
+over (`endTakesLonger`), and a line that is back is dialled once more only while there is time for it (`hasTimeFor`). The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
 since the next server may have another clock) and which hops had their try by address (`Addressed`). The server saves it
 every 10 seconds while it dials. So a call goes on with its time over a restart, however often the server restarts, and
-gets a line for one ring time at least from each server. When the last line rang for the outbound ring time and nobody answered,
-the resting hops have their try by address too before the call ends.
+gets a line for one ring time at least from each server. When the last line rang for the outbound ring time before the time was
+over and nobody answered, the resting hops have their try by address too before the call ends.
+
+**Before it ends, a line has rung for the outbound ring time** (`ringsLast`), whatever ended the rounds: an emergency service may
+answer late, and a hop with another one behind it rings only for the ring time per line. A line that rings when nothing else is
+left goes on ringing. Else the hop that rang last is dialled once more, and at its address when Asterisk refuses it. A line that
+rings at its try by address counts too: then it has that time, and the call does not go back to the other one. It happens once in a
+call, and not for a line that refused the call since. The snapshot has the hop and whether one had the time (`RangLast`, `RangLong`).
 
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
 that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call

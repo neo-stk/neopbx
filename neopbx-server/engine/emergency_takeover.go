@@ -343,6 +343,12 @@ func dialFrom(choices []TrunkChoice, number string, built builtFor, place *adopt
 	for _, ch := range hopsAgain(place.Addressed, choices) {
 		o.wasAddressed(ch)
 	}
+	if o.rangLong = place.RangLong; place.RangLast != nil {
+		for _, ch := range hopsAgain([]adoptHop{*place.RangLast}, choices) {
+			ch.rang = true
+			o.longRing = &ch
+		}
+	}
 	for i, ch := range hopsAgain(slices.DeleteFunc(slices.Clone(place.Left), func(h adoptHop) bool { return !refused(h) }), choices) {
 		if !rings(ch) {
 			o.refused = append(o.refused, &refusedHop{TrunkChoice: ch, place: i})
