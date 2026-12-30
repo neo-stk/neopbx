@@ -177,9 +177,8 @@ async function heard(call: PhoneCall): Promise<Heard> {
 	return (await call.do('heard', { hz: BROWSER_TONE })) as unknown as Heard;
 }
 
-test('beside an emergency call another one has sound too, and the emergency service hears the person all the time and nobody else', async ({
-	page
-}, info) => {
+/** Opens the app and waits for its device; notes the elements that play the calls */
+async function openApp(page: Page): Promise<void> {
 	await serveAdasProfile(page);
 	await page.addInitScript(() => {
 		localStorage.setItem('neopbx_caller_first_run', 'done');
@@ -196,6 +195,81 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	await expect
 		.poll(() => deviceState('7001'), { timeout: 30_000, message: 'the web device is online' })
 		.toBe('online');
+}
+
+/** Whether a call shows itself as muted */
+async function showsMuted(page: Page, callId: string): Promise<boolean> {
+	return page.evaluate((id) => {
+		const w = window as unknown as {
+			neopbxWebCaller: { snapshot: { calls: { id: string; muted: boolean }[] } };
+		};
+		return w.neopbxWebCaller.snapshot.calls.find((c) => c.id === id)!.muted;
+	}, callId);
+}
+
+test('muted before the emergency call: each far end hears the person exactly when the screen says so', async ({
+	page
+}) => {
+	await openApp(page);
+	const [operator, ben, cleo] = [phone('operator'), phone('b1'), phone('c1')];
+	const dial = async (number: string) => {
+		await page.getByRole('combobox', { name: 'Name or number' }).fill(number);
+		await page.locator('.np-call-button').click();
+	};
+	const row = (name: string) => page.getByRole('group', { name: `Call with ${name}` });
+	const take = page
+		.getByRole('alertdialog', { name: 'Emergency call' })
+		.getByRole('button', { name: 'Take the other call' });
+	await dial('202');
+	const first = await ben.waitCall();
+	const benCall = await newestCallId(page);
+	await first.do('answer');
+	await expectCallState(page, benCall, 'active');
+	await page.getByRole('group', { name: 'Call controls' }).getByRole('button', { name: 'Mute' }).click();
+	await first.do('hears-silence');
+
+	await dial('112');
+	const service = await operator.waitCall();
+	await service.do('answer');
+	await service.do('hears-only', { hz: BROWSER_TONE });
+
+	// A new call hears the person, whether they answer it or dial it
+	const incoming = await cleo.dial('201');
+	const ring = page.getByRole('group', { name: 'Second call' });
+	await ring.getByRole('button', { name: 'Answer', exact: true }).click();
+	await take.click();
+	await incoming.do('wait-answered');
+	const cleoCall = await newestCallId(page);
+	await expectCallState(page, cleoCall, 'active');
+	expect(await showsMuted(page, cleoCall)).toBe(false);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await row('Cleo Brandt').getByRole('button', { name: 'Hang up' }).click();
+	await incoming.do('wait-ended');
+	await dial('203');
+	await take.click();
+	const dialled = await cleo.waitCall();
+	const again = await newestCallId(page);
+	await dialled.do('answer');
+	await expectCallState(page, again, 'active');
+	expect(await showsMuted(page, again)).toBe(false);
+	await dialled.do('hears-only', { hz: BROWSER_TONE });
+
+	// The first call comes back as it was, and says so
+	await row('Ben Kohl').getByRole('button', { name: 'Resume' }).click();
+	await take.click();
+	await expectCallState(page, benCall, 'active');
+	const mute = row('Ben Kohl').getByRole('button', { name: 'Mute' });
+	await expect(mute).toHaveAttribute('aria-pressed', 'true');
+	await first.do('hears-silence');
+	await mute.click();
+	await first.do('hears-only', { hz: BROWSER_TONE });
+	await service.do('hears-only', { hz: BROWSER_TONE });
+});
+
+test('beside an emergency call another one has sound too, and the emergency service hears the person all the time and nobody else', async ({
+	page
+}, info) => {
+	await openApp(page);
 	const operator = phone('operator');
 	const ben = phone('b1');
 	const [operatorTone, benTone] = [await operator.tone(), await ben.tone()];
