@@ -1281,7 +1281,8 @@ Who else can use the install key and the session on the same computer:
   says yes: Enter and Escape stay in the emergency call. The question stands on the call screen in the
   place of the keys, with Hang up under it, and comes to the front by itself. Until then nothing goes
   out, and the other call rings on or stays on hold. After the yes both calls have microphone and
-  sound, and the row of the other one has Hold instead of Swap. An emergency call that still rings
+  sound, and the row of the other one has Hold instead of Swap. The same call comes back from
+  hold without a question while that emergency call lasts. An emergency call that still rings
   counts too; another emergency number asks nothing until the first one is answered. A call back from
   the service is a call like any other here. When the emergency call ends before the answer, what the
   person asked for goes on: the call is answered, the number dialled, the held call resumed. A number

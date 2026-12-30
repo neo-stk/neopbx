@@ -419,8 +419,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// The keys of the calls, the one the person was in last at the end.
   final _turns = <String>[];
 
-  void _turnTo(String key) {
+  /// [byItself]: another call ended, and nobody pressed anything.
+  void _turnTo(String key, {bool byItself = false}) {
     _turnedTo = key;
+    // Beside an emergency call only after the person's yes
+    if (!byItself) _callMeta[key]?.takenBeside = _emergenciesUp();
     _turns
       ..remove(key)
       ..add(key);
@@ -574,7 +577,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// has the microphone: an emergency call keeps it alone until they say that
   /// they take another call too. A call back from the service is a call like
   /// any other here.
-  bool _asksFirst(String? key) => !(key != null && _staysUp(key)) && _emergencyBeside(key);
+  bool _asksFirst(String? key) => !(key != null && (_staysUp(key) || _agreedBeside(key))) && _emergencyBeside(key);
+
+  Set<String> _emergenciesUp() => {
+    for (final c in _allLiveCalls())
+      if (_staysUp(c.key)) c.key,
+  };
+
+  /// Whether the person took the call [key] beside the emergency calls that are
+  /// up now: it comes back from hold without a question while they last.
+  bool _agreedBeside(String key) =>
+      _emergencyWaits.isEmpty &&
+      !_slots.values.any((slot) => slot.placingEmergency > 0) &&
+      (_callMeta[key]?.takenBeside.containsAll(_emergenciesUp()) ?? false);
 
   /// Shows the question. The call the person turned to last has it: one that
   /// is open for another call makes room, so that nothing is refused without a
@@ -3624,7 +3639,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _backToConversation(List<String> left) {
     final call = _allLiveCalls().where((c) => left.contains(c.key)).firstOrNull;
     if (call == null || !_inNoOtherCall(call.key)) return;
-    _turnTo(call.key);
+    _turnTo(call.key, byItself: true);
     unawaited(call.slot.engine.resume(call.snapshot.id).catchError((Object _) {}));
   }
 
@@ -3633,7 +3648,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _backToDials(_SystemSlot slot) {
     for (final c in _allLiveCalls()) {
       if (!_ringsOut(c.snapshot) || identical(c.slot, slot) || !_inNoOtherCall(c.key)) continue;
-      _turnTo(c.key);
+      _turnTo(c.key, byItself: true);
       unawaited(c.slot.engine.resume(c.snapshot.id).catchError((Object _) {}));
     }
   }
@@ -5356,6 +5371,9 @@ class _CallMeta {
   /// The emergency service may be calling this phone back, and the person
   /// answered: the call outlives the session (#3183).
   bool callBack = false;
+
+  /// The emergency calls beside which the person turned to this one.
+  Set<String> takenBeside = const {};
 
   /// The server listed it among the person's own calls.
   bool listed = false;
