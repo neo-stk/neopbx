@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+	asterisk,
 	BROWSER_TONE,
 	deviceState,
 	expectCallState,
@@ -38,6 +39,8 @@ interface Heard {
 	tone: number;
 	gap_ms: number;
 	gap_at: number;
+	start: number;
+	lost: number;
 	silent: number;
 	mixed: number;
 	others: Record<string, number>;
@@ -95,6 +98,61 @@ async function playing([callId, tones]: readonly [string, readonly number[]]): P
 	return share(best) >= 0.5 ? best : 'no tone';
 }
 
+/** What a side of the emergency call's path had counted at a time */
+interface Count {
+	t: number;
+	what: string;
+}
+
+/**
+ * Notes ten times a second what the browser sends to the emergency service, and
+ * twice a second what Asterisk gets of it and sends on: a gap at the far end is
+ * the browser's, Asterisk's or the network's.
+ */
+async function watchPath(page: Page, callId: string): Promise<() => Promise<Count[]>> {
+	await page.evaluate((id) => {
+		const w = window as unknown as {
+			neopbxWebCaller: { phone: { connection(id: string): RTCPeerConnection | null } };
+			__sent: Count[];
+		};
+		w.__sent = [];
+		const pc = w.neopbxWebCaller.phone.connection(id);
+		let last = Date.now();
+		setInterval(() => {
+			const late = Date.now() - last - 100;
+			last = Date.now();
+			void pc?.getStats().then((all) => {
+				let what = late > 50 ? `page late ${late} ms, ` : '';
+				all.forEach((s: Record<string, unknown>) => {
+					if (s.type === 'outbound-rtp' && s.kind === 'audio') what += `sent ${String(s.packetsSent)} `;
+					if (s.type === 'media-source' && s.kind === 'audio')
+						what += `microphone ${Number(s.totalSamplesDuration ?? 0).toFixed(2)} s, energy ${Number(s.totalAudioEnergy ?? 0).toFixed(3)}`;
+				});
+				w.__sent.push({ t: Date.now(), what: `browser: ${what}` });
+			});
+		}, 100);
+	}, callId);
+	const counts: Count[] = [];
+	let on = true;
+	const poll = (async () => {
+		while (on) {
+			const out = await asterisk('pjsip show channelstats').catch(() => '');
+			const rows = out.split('\n').filter((l) => /\d\d:\d\d:\d\d/.test(l));
+			counts.push({
+				t: Date.now(),
+				what: `Asterisk: ${rows.map((l) => l.trim().replace(/\s+/g, ' ')).join(' | ')}`
+			});
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	})();
+	return async () => {
+		on = false;
+		await poll;
+		const sent = await page.evaluate(() => (window as unknown as { __sent: Count[] }).__sent);
+		return [...counts, ...sent].sort((a, b) => a.t - b.t);
+	};
+}
+
 async function heard(call: PhoneCall): Promise<Heard> {
 	return (await call.do('heard', { hz: BROWSER_TONE })) as unknown as Heard;
 }
@@ -132,6 +190,7 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	await service.do('hears-only', { hz: BROWSER_TONE });
 	await plays(page, emergency, operatorTone);
 
+	const path = await watchPath(page, emergency);
 	await service.do('listen');
 	const from = Date.now();
 	const at: string[] = [];
@@ -182,8 +241,15 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	await call.do('wait-ended');
 	await lasts();
 	const all = await heard(service);
+	const counts = await path();
 	await plays(page, emergency, operatorTone);
 	console.warn(info.project.name, JSON.stringify({ service: all, other: beside, at }));
+	if (all.gap_ms > LONGEST_GAP_MS / 2) {
+		const [from, to] = [all.gap_at * 1000 - 1000, all.gap_at * 1000 + all.gap_ms + 1000];
+		for (const c of counts)
+			if (c.t - all.start >= from && c.t - all.start <= to)
+				console.warn(`gap ${((c.t - all.start) / 1000).toFixed(2)} s ${c.what}`);
+	}
 
 	expect(all.others, 'other tones at the emergency service').toEqual({});
 	expect(all.gap_ms, `the longest gap at the emergency service: ${at.join(', ')}`).toBeLessThan(

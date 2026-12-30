@@ -21,10 +21,11 @@ type listener struct {
 	done   chan struct{}
 	blocks []phonefarm.Block
 	rate   int
+	before phonefarm.RTPStats
 }
 
 func (c *control) listen(id string, call *phonefarm.Call) {
-	l := &listener{call: call, start: time.Now(), stop: make(chan struct{}), done: make(chan struct{})}
+	l := &listener{call: call, start: time.Now(), before: call.Stats(), stop: make(chan struct{}), done: make(chan struct{})}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.listening[id] = l
@@ -69,6 +70,11 @@ type heard struct {
 	// seconds from the start.
 	GapMS float64 `json:"gap_ms"`
 	GapAt float64 `json:"gap_at"`
+	// Start is when it began, in milliseconds since the epoch, to compare it
+	// with what the browser and Asterisk counted. Lost are the packets missing
+	// from the numbers Asterisk gave them.
+	Start int64 `json:"start"`
+	Lost  int   `json:"lost"`
 	// Silent and Mixed are the 20 ms blocks with nothing in them, and with
 	// something else than the tone. What is missing beyond them never came.
 	Silent int `json:"silent"`
@@ -87,7 +93,9 @@ func (c *control) heard(id string, hz float64) (heard, error) {
 	}
 	close(l.stop)
 	<-l.done
-	return heardIn(l.blocks, l.rate, l.start, time.Now(), hz), nil
+	h := heardIn(l.blocks, l.rate, l.start, time.Now(), hz)
+	h.Start, h.Lost = l.start.UnixMilli(), l.call.Stats().PacketsLost-l.before.PacketsLost
+	return h, nil
 }
 
 // A tone counts as heard as Hears and HearsOnly count it.
