@@ -119,12 +119,12 @@ func (a *connecting) try(c *Call) {
 	var others []seat // sit there already
 	for _, l := range c.legs {
 		if l != a.leg && l != caller && !l.Gone && l.bridge != "" && l.bridge == id {
-			absorb := door || c.deafDoor(l)
+			absorb := door || c.deaf(l)
 			others = append(others, seat{leg: l, ch: l.Channel, absorb: absorb, again: absorb != l.absorbed})
 		}
 	}
-	answered := seat{leg: a.leg, ch: a.leg.Channel, absorb: c.deafDoor(a.leg), again: a.leg.bridge == id && a.leg.absorbed != c.deafDoor(a.leg)}
-	calling := seat{leg: caller, ch: caller.Channel, absorb: c.deafDoor(caller), again: caller.bridge == id && caller.absorbed != c.deafDoor(caller)}
+	answered := seat{leg: a.leg, ch: a.leg.Channel, absorb: c.deaf(a.leg), again: a.leg.bridge == id && a.leg.absorbed != c.deaf(a.leg)}
+	calling := seat{leg: caller, ch: caller.Channel, absorb: c.deaf(caller), again: caller.bridge == id && caller.absorbed != c.deaf(caller)}
 
 	// What the requests below write is read once their answer is in the loop
 	made, created, up := false, false, false

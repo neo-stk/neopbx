@@ -117,6 +117,8 @@ type Leg struct {
 	// absorbed says the leg's tones stay out of the bridge, because a door
 	// station is in it (door.go).
 	absorbed bool
+	// code are its last keys, while they may become the transfer code.
+	code codeKeys
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
 	// it yet (dialAgain), or the dial waits for its app (kept.go).
 	unmade bool
@@ -621,7 +623,9 @@ type Call struct {
 	move *moving
 	// adding is the party that rings to join the call, addFailed why the
 	// last one did not, for a moment (add.go).
-	adding         *adding
+	adding *adding
+	// consult is a transfer with the code that goes on (consult.go).
+	consult        *consult
 	addFailed      *AddState
 	addFailedTimer *timer
 	// listen is the call's listening for a fax machine, nil when its
@@ -1977,7 +1981,7 @@ func (c *Call) addToBridge(l *Leg) error {
 	id := l.Channel
 	err := c.seatForDoor(l)
 	if err == nil {
-		err = c.seatIn(l, c.bridge, c.deafDoor(l))
+		err = c.seatIn(l, c.bridge, c.deaf(l))
 	}
 	if err != nil && c.bridgeUnread && !errors.Is(err, asterisk.ErrNotFound) {
 		c.Logger().Error("could not see whether an emergency call taken over at the start is connected; it is left as it is", "channel", id, "err", err)
@@ -2041,6 +2045,9 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.dropWaits()
 	c.endCompanions()
 	c.ended = true
+	if k := c.consult; k != nil {
+		c.endConsult(k)
+	}
 	c.endAdd("")
 	c.clearAddFailed()
 	if c.caller != nil && c.caller.Gone {

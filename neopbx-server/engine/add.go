@@ -443,6 +443,9 @@ func (c *Call) completeAdd(a *adding) {
 
 func (c *Call) completeAddNow(a *adding) error {
 	x, nl := a.by, a.winner
+	if k := c.consult; k != nil && !nl.Gone && !x.Gone {
+		return c.consultAnswered(k, a)
+	}
 	other := c.other(x)
 	if nl.Gone || x.Gone || other == nil || !c.isParty(x) {
 		c.endAdd(AddNoAnswer)
@@ -521,6 +524,10 @@ func (c *Call) endAdd(reason string) {
 	c.takeBackAdd(a)
 	c.dirty = true
 	if c.ended {
+		return
+	}
+	if k := c.consult; k != nil && reason != "" {
+		c.consultFailed(k, reason)
 		return
 	}
 	if reason != "" {

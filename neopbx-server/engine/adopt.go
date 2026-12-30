@@ -190,7 +190,11 @@ type adoptSnapshot struct {
 	App        *Ref            `json:"app,omitempty"`
 	AppState   json.RawMessage `json:"app_state,omitempty"`
 	HoldBridge string          `json:"hold_bridge,omitempty"`
-	CallState  CallState       `json:"call_state,omitempty"`
+	// Consult: a transfer with the code goes on (consult.go). Holder is the
+	// caller then, who waits in HoldBridge, and ConsultTone what the person hears.
+	Consult     bool      `json:"consult,omitempty"`
+	ConsultTone string    `json:"consult_tone,omitempty"`
+	CallState   CallState `json:"call_state,omitempty"`
 	// Tones is the call's ringingTone: the caller hears the ringing tone
 	// inside the call (a menu answered it), so it stops when the ringing
 	// does.
@@ -375,7 +379,7 @@ type adoptLeg struct {
 // takes over while it talks: answered, two parties up in the call's own
 // bridge, nothing else going on.
 func (c *Call) adoptable() bool {
-	if c.ended || c.state != CallTalking || len(c.parties) != 2 || !c.bridgeAlive || c.holdBridgeAlive || c.leavingHold != "" {
+	if c.ended || c.state != CallTalking || len(c.parties) != 2 || !c.bridgeAlive || c.holdBridgeAlive && c.consult == nil || c.leavingHold != "" {
 		return false
 	}
 	if _, talk := c.app.(*Talk); !talk {
@@ -392,6 +396,9 @@ func (c *Call) adoptable() bool {
 				return false
 			}
 			continue
+		}
+		if c.consult != nil && l == c.consult.r {
+			continue // waits in the holding bridge
 		}
 		if l.bridge != c.bridge {
 			return false
@@ -584,6 +591,10 @@ func (c *Call) keepForAdoption() {
 		}
 		if l == c.holder && state == adoptTalking {
 			s.Holder = string(l.Channel)
+		}
+		if k := c.consult; k != nil && l == k.r {
+			s.Consult, s.ConsultTone = true, string(k.tone)
+			s.Holder, s.HoldBridge = string(l.Channel), string(c.holdBridge)
 		}
 	}
 	if state == adoptTalking && s.Callee == "" {
@@ -1847,6 +1858,17 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		got := slices.Clone(br.Channels)
 		slices.Sort(want)
 		slices.Sort(got)
+		if s.Consult && len(want) == 1 && slices.Contains(got, want[0]) {
+			// Whom the person asked: the caller comes back instead
+			for _, id := range got {
+				if id != want[0] {
+					ctx, cancel := e.command()
+					_ = e.port.Hangup(ctx, id, asterisk.CauseNormal)
+					cancel()
+				}
+			}
+			got = want
+		}
 		if !slices.Equal(want, got) {
 			return "the bridge holds other channels"
 		}
@@ -2074,7 +2096,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	}
 	c.app = &Talk{Callee: callee}
 	if s.Holder != "" {
-		// Held through the API: the holder is out of the bridge, which
+		// Waits for a transfer with the code, or held through the API: the holder is out of the bridge, which
 		// plays music to the other party
 		for _, l := range c.parties {
 			if string(l.Channel) == s.Holder {
@@ -2087,6 +2109,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	// at the call again, as at an answer.
 	c.companionsDue = true
 	c.takeCompanions(s, app)
+	if s.Consult {
+		c.adoptConsult(s)
+	}
 	if !c.rec.Emergency && !s.LimitEnds.IsZero() && s.Limit > 0 {
 		if left := s.LimitEnds.Sub(e.now()); left > 0 {
 			c.limitFor = left

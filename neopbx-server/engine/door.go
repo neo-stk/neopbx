@@ -287,7 +287,7 @@ func (c *Call) seatForDoor(joining *Leg) error {
 		if l == joining || l.Gone || l.bridge != c.bridge {
 			continue
 		}
-		absorb := coming || c.deafDoor(l)
+		absorb := coming || c.deaf(l)
 		if l.absorbed == absorb {
 			continue
 		}
