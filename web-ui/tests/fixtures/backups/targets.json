@@ -28,7 +28,9 @@
 				"last_upload_at": null,
 				"last_error": null,
 				"same_place_as": [],
-				"other_server_since": null
+				"other_server_since": null,
+				"on_own_disk": false,
+				"own_disk": false
 			}
 		],
 		"total": 1,

@@ -59,7 +59,7 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		_, box := vmExtension(t, s, owner, "201", "Ben", main, "")
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		set := func(body map[string]any) map[string]any {
 			t.Helper()
@@ -189,7 +189,7 @@ func TestADeletedAccountLeavesNoCopiesInTheVoicemailArchive(t *testing.T) {
 		benID := s.addUser(owner, "ben", main, "user")
 		_, box := vmExtension(t, s, owner, "201", "Ben", main, benID)
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "settings")
 		leaveMessage(t, s, box, "+493023125017")
@@ -230,7 +230,7 @@ func TestACopyThatCannotBeRemovedShowsInTheVoicemailSettings(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		token := owner.do("POST", "/api/tokens", map[string]any{"name": "Settings", "permissions": []string{"server.config"}}).
 			want(t, 201, "token").data()["token"].(string)
@@ -300,7 +300,7 @@ func TestVoicemailWithoutItsRecordingExpiresAndHoldsUpNoCopy(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		run := func() {
 			t.Helper()
@@ -404,7 +404,7 @@ func TestTheVoicemailArchiveNeedsTheRightToSeeBackupTargets(t *testing.T) {
 		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
 		leaveMessage(t, s, box, "+493023125017")
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		token := owner.do("POST", "/api/tokens", map[string]any{"name": "Settings", "permissions": []string{"server.config"}}).
 			want(t, 201, "token").data()["token"].(string)

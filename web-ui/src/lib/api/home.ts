@@ -94,6 +94,7 @@ export const ATTENTION_KINDS = [
 	'backup_target_away',
 	'backup_target_moved',
 	'backup_targets_same_place',
+	'backup_target_own_disk',
 	'backup_target_other_server',
 	'standby_sync_failed',
 	'standby_takeover_unfinished',

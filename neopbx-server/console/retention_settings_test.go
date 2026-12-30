@@ -88,7 +88,7 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 			want(t, 201, "rule").data()["id"].(string)
 		var targets []string
 		for _, name := range []string{"NAS", "Cellar"} {
-			targets = append(targets, owner.do("POST", "/api/backup-targets", map[string]any{"name": name, "kind": "folder", "path": t.TempDir()}).
+			targets = append(targets, owner.do("POST", "/api/backup-targets", map[string]any{"name": name, "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 				want(t, 201, "target").data()["id"].(string))
 		}
 		schedule := func(count, days int) map[string]any {

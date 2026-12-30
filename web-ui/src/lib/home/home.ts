@@ -465,6 +465,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_same_place_detail'),
 				actionLabel: t('home.att_backup_action')
 			};
+		case 'backup_target_own_disk':
+			return {
+				title: t('home.att_target_own_disk_title', { targets: d.targets ?? '' }),
+				detail: t('home.att_target_own_disk_detail'),
+				actionLabel: t('home.att_backup_action')
+			};
 		case 'backup_target_other_server':
 			return {
 				title: t('home.att_target_other_title', { targets: d.targets ?? '' }),

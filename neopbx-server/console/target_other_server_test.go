@@ -19,7 +19,7 @@ func TestAnAdminSaysWhichServerGoesOnAtATarget(t *testing.T) {
 		ctx := t.Context()
 		folder := t.TempDir()
 		owner.stepUp(ownerPassword)
-		id := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder}).want(t, 201, "target").data()["id"].(string)
+		id := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder, "own_disk": true}).want(t, 201, "target").data()["id"].(string)
 		look := func(dataDir string) error {
 			return marks.Marks{DB: db, DataDir: dataDir, TargetID: vmID(t, id), Settings: target.Settings{Kind: target.KindFolder, Path: folder}, Now: s.clock.Now()}.Look(ctx, true)
 		}

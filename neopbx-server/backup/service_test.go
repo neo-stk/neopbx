@@ -109,6 +109,10 @@ func (n *notes) add(op Operation) {
 	n.mu.Unlock()
 }
 
+// elsewhere takes every folder for one on a drive: the tests' folders are all on
+// one disk.
+func elsewhere(string) bool { return false }
+
 func newService(t *testing.T, in *install, c clock.Clock, n *notes) *Service {
 	t.Helper()
 	secret, _ := in.cfg().LoadSecret()
@@ -116,7 +120,7 @@ func newService(t *testing.T, in *install, c clock.Clock, n *notes) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewService(Options{Env: in.env, Sealer: sealer, Clock: c, Notify: n.add})
+	s := NewService(Options{Env: in.env, Sealer: sealer, Clock: c, Notify: n.add, OwnDisk: elsewhere})
 	t.Cleanup(s.Stop)
 	return s
 }
@@ -395,7 +399,7 @@ func TestASchedulePassphraseThatDoesNotOpenIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored := NewService(Options{Env: in.env, Sealer: other, Clock: clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))})
+	restored := NewService(Options{OwnDisk: elsewhere, Env: in.env, Sealer: other, Clock: clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))})
 	t.Cleanup(restored.Stop)
 	if got, err := restored.SchedulePassphrase(ctx); err == nil || got != "" {
 		t.Errorf("a passphrase sealed with another secret: %q %v, want an error", got, err)

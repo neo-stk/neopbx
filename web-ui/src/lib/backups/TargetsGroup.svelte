@@ -6,7 +6,8 @@
   trusted yet shows its fingerprint, and Trust this key saves it. Restore
   from here… lists the target's backups and restores one. A target that
   another server with the same id uses says so, and This server goes on
-  here… ends that. Remove… asks first; the files on the target stay.
+  here… ends that. One whose folder is on the server's own disk, though
+  nobody confirmed that, says so, and its menu does. Remove… asks first; the files on the target stay.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -35,6 +36,7 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { askOwnDisk } from './own-disk.ts';
 	import RemoteBackupsDialog from './RemoteBackupsDialog.svelte';
 	import RestoreDialog from './RestoreDialog.svelte';
 	import TargetSheet from './TargetSheet.svelte';
@@ -92,6 +94,7 @@
 					})
 				);
 				if (r.warning) toast.warning(r.warning);
+				if (tg.kind === 'folder') void load(); // it looked on which disk the folder is
 				return;
 			}
 			if (r.host_key) {
@@ -109,8 +112,24 @@
 				return;
 			}
 			toast.error(r.error ?? t('backups.test_failed'));
+			if (tg.kind === 'folder') void load();
 		} catch (err) {
 			const why = failureText(err, t('backups.test_failed'));
+			if (why) toast.error(why);
+		}
+	}
+
+	/** A folder that may miss its drive */
+	const asksDisk = (tg: BackupTarget) => tg.on_own_disk && !tg.own_disk;
+
+	async function useOwnDisk(tg: BackupTarget) {
+		if (!(await askOwnDisk(tg.path))) return;
+		try {
+			await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), own_disk: true }));
+			toast.success(t('backups.target_saved', { name: tg.name }));
+			void load();
+		} catch (err) {
+			const why = failureText(err, t('backups.target_save_failed'));
 			if (why) toast.error(why);
 		}
 	}
@@ -176,6 +195,7 @@
 							{#if tg.same_place_as.length}<span class="same-place"
 									>{t('backups.target_same_place', { names: tg.same_place_as.join(', ') })}</span
 								>{/if}
+							{#if asksDisk(tg)}<span class="own-disk">{t('backups.target_own_disk')}</span>{/if}
 							{#if tg.other_server_since}<span class="other-server">{t('backups.target_other_server')}</span
 								>{/if}{/snippet}
 						{#snippet end()}<Status
@@ -198,6 +218,14 @@
 										haspopup="dialog"
 										onselect={() => (listing = tg)}>{t('backups.remote_menu')}</MenuItem
 									>
+									{#if asksDisk(tg)}
+										<MenuItem
+											class="act-own-disk"
+											icon={ICONS.approve}
+											haspopup="dialog"
+											onselect={() => void useOwnDisk(tg)}>{t('backups.own_disk_menu')}</MenuItem
+										>
+									{/if}
 									{#if tg.other_server_since}
 										<MenuItem
 											class="act-take-over"
@@ -253,6 +281,7 @@
 
 <style>
 	.same-place,
+	.own-disk,
 	.other-server {
 		display: block;
 		color: var(--warning);

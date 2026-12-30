@@ -89,15 +89,15 @@ func init() {
 		},
 		contract.Case{
 			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
-			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies"},
+			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies", "own_disk": true},
 		},
 		contract.Case{
 			Name: "target-create-without-step-up", Method: "POST", Path: "/api/backup-targets", Roles: owner,
-			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite", "own_disk": true},
 		},
 		contract.Case{
 			Name: "target-change-without-step-up", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner,
-			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite"},
+			Body: map[string]any{"name": "Offsite folder", "kind": "folder", "path": "/srv/neopbx-offsite", "own_disk": true},
 		},
 		contract.Case{
 			Name: "backup-with-keys-without-step-up", Method: "POST", Path: "/api/backups", Roles: owner,
@@ -113,6 +113,10 @@ func init() {
 			Name: "target-change", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner, StepUp: true,
 			Body: map[string]any{"name": "Offsite S3", "kind": "s3", "enabled": false, "endpoint": "https://s3.eu-central-1.amazonaws.com",
 				"region": "eu-central-1", "bucket": "fernhill-pbx-backups", "prefix": "pbx", "access_key_id": "AKIDFERNHILLEXAMPLE"},
+		},
+		contract.Case{
+			Name: "target-create-own-disk", Method: "POST", Path: "/api/backup-targets", Roles: owner, StepUp: true,
+			Body: map[string]any{"name": "Not asked", "kind": "folder", "path": "/srv/neopbx-not-asked"},
 		},
 		contract.Case{Name: "target-in-use", Method: "DELETE", Path: "/api/backup-targets/1", Roles: owner},
 		contract.Case{Name: "target-delete", Method: "DELETE", Path: "/api/backup-targets/{target}", Roles: owner},
@@ -131,10 +135,10 @@ func init() {
 		// TestABackupWithKeysAndTheTargetsNeedBackupRestore makes one.
 		contract.Case{
 			Name: "target-create-refused", Method: "POST", Path: "/api/backup-targets", Roles: admin,
-			Body: map[string]any{"name": "Mine", "kind": "folder", "path": "/srv/neopbx-mine"},
+			Body: map[string]any{"name": "Mine", "kind": "folder", "path": "/srv/neopbx-mine", "own_disk": true},
 		},
 		contract.Case{Name: "target-change-refused", Method: "PATCH", Path: "/api/backup-targets/1", Roles: admin,
-			Body: map[string]any{"name": "Elsewhere", "kind": "folder", "path": "/srv/neopbx-elsewhere"}},
+			Body: map[string]any{"name": "Elsewhere", "kind": "folder", "path": "/srv/neopbx-elsewhere", "own_disk": true}},
 		contract.Case{Name: "target-test-refused", Method: "POST", Path: "/api/backup-targets/1/test", Roles: admin},
 		contract.Case{Name: "target-delete-refused", Method: "DELETE", Path: "/api/backup-targets/1", Roles: admin},
 		contract.Case{Name: "backup-with-keys-refused", Method: "POST", Path: "/api/backups", Roles: admin,

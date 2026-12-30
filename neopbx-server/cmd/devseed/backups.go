@@ -36,7 +36,7 @@ func offsiteDir(cfg *config.Config) string {
 // schedule (daily at 02:30, seven kept for 30 days, copied to the
 // target). Its directory is made by seedBackupFiles.
 func seedBackupSettings(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
-	settings, err := json.Marshal(map[string]any{"kind": "folder", "path": s.offsite})
+	settings, err := json.Marshal(map[string]any{"kind": "folder", "path": s.offsite, "own_disk": true})
 	if err != nil {
 		return "", err
 	}

@@ -1,0 +1,47 @@
+{
+ "id": "backups/target-create-own-disk",
+ "request": {
+  "method": "POST",
+  "path": "/api/backup-targets",
+  "body": {
+   "kind": "folder",
+   "name": "Not asked",
+   "path": "/srv/neopbx-not-asked"
+  },
+  "notes": [
+   "after a step-up"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 409,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "backup_target_own_disk",
+     "error": "The folder /srv/neopbx-not-asked is on the server's own disk. Is its drive mounted? If backups belong on this disk, confirm it: in the target's menu, or with own_disk (--own-disk on the command line).",
+     "success": false
+    }
+   }
+  }
+ ]
+}

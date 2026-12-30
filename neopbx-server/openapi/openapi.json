@@ -18156,7 +18156,7 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. A folder on the server's own disk is refused with 409 `backup_target_own_disk` unless `own_disk` is true: its drive may not be mounted. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -18178,6 +18178,10 @@
                     "description": "Off keeps the target without copying to it. Default on."
                   },
                   "path": { "type": "string", "description": "folder: an absolute path on the server." },
+                  "own_disk": {
+                    "type": "boolean",
+                    "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
+                  },
                   "host": { "type": "string", "description": "sftp: host name or address." },
                   "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
                   "user": { "type": "string", "description": "sftp: the user name." },
@@ -18326,6 +18330,10 @@
                     "description": "Off keeps the target without copying to it. Default on."
                   },
                   "path": { "type": "string", "description": "folder: an absolute path on the server." },
+                  "own_disk": {
+                    "type": "boolean",
+                    "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
+                  },
                   "host": { "type": "string", "description": "sftp: host name or address." },
                   "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
                   "user": { "type": "string", "description": "sftp: the user name." },
@@ -79841,7 +79849,9 @@
           "last_upload_at",
           "last_error",
           "same_place_as",
-          "other_server_since"
+          "other_server_since",
+          "on_own_disk",
+          "own_disk"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79884,6 +79894,14 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the server noticed another one with the same id on the target, such as a copy of the whole install; null for none. Neither removes anything there until an administrator says which one goes on (POST /api/backup-targets/{id}/take-over)."
+          },
+          "on_own_disk": {
+            "type": "boolean",
+            "description": "The folder is on the server's own disk: the one of the system or of the server's data. As of the last save, test or copy."
+          },
+          "own_disk": {
+            "type": "boolean",
+            "description": "An administrator said that the folder may be there. While `on_own_disk` is true and this is false, a target that never took a backup gets none and Admin home asks."
           }
         }
       },
@@ -79906,7 +79924,7 @@
           "backups_count": { "type": "integer" },
           "error_code": {
             "type": ["string", "null"],
-            "description": "backup_target_failed, backup_target_host_key, or backup_target_write_failed when the target answers and takes no file."
+            "description": "backup_target_failed, backup_target_host_key, backup_target_write_failed when the target answers and takes no file, or backup_target_own_disk when the folder is on the server's own disk and nobody confirmed that."
           },
           "error": { "type": ["string", "null"] },
           "host_key": {
@@ -79925,7 +79943,7 @@
           },
           "warning_code": {
             "type": ["string", "null"],
-            "description": "What the target's rights left open while `ok` is true: backup_target_not_tried (the server may not delete there, so it wrote no file) or backup_target_no_delete (it could write the file and not delete it)."
+            "description": "What the target's rights left open while `ok` is true: backup_target_not_tried (the server may not delete there, so it wrote no file) backup_target_no_delete (it could write the file and not delete it) or backup_target_own_disk (the folder is on the server's own disk and already has backups)."
           },
           "warning": { "type": ["string", "null"] }
         }
@@ -89078,6 +89096,7 @@
               "backup_target_away",
               "backup_target_moved",
               "backup_targets_same_place",
+              "backup_target_own_disk",
               "backup_target_other_server",
               "standby_sync_failed",
               "standby_takeover_unfinished",

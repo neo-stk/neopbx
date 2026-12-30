@@ -27,7 +27,7 @@ func TestRestoringFromATargetNeedsTheRightAStepUpAndThePassphrase(t *testing.T) 
 		dept := defaultDepartment(t, owner)
 		owner.stepUp(ownerPassword)
 		folder := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Offsite", "kind": "folder", "path": folder}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Offsite", "kind": "folder", "path": folder, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		const passphrase = "a passphrase of the test"
 		info, err := backup.Create(context.Background(), backup.Env{Config: s.srv.deps.Config, Store: db, Version: s.srv.deps.Version},

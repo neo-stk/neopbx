@@ -306,7 +306,7 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		folder := t.TempDir()
 		owner.stepUp(ownerPassword)
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": folder}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": folder, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": tgt, "archive_after_days": 1, "archive_mode": "move"}).
 			want(t, 200, "settings")
@@ -377,7 +377,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		mara := s.login("mara", "mara-password", "192.0.2.175")
 		folder := t.TempDir()
 		owner.stepUp(ownerPassword)
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": tgt, "archive_after_days": 1}).want(t, 200, "settings")
 		const id, free = "00000000000000d2", "00000000000000d3"
@@ -488,7 +488,7 @@ func TestRecordingsThatStayDoNotHoldBackTheRestOfAFilter(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		folder := t.TempDir()
 		owner.stepUp(ownerPassword)
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		ctx := context.Background()
 		const stuck, others = 200, 3

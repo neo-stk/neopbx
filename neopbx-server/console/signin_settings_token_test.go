@@ -346,14 +346,14 @@ func TestATokenChangesAppSignInAndTheStandbysTargetOnlyWithTheSetting(t *testing
 		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
 			"permissions": []string{"server.config", "backup.view", "backup.run", "backup.restore"}}).want(t, 201, "token").data()["token"].(string)
 		apps := map[string]any{"return_urls": []string{"org.neopbx.app:/sign-in", "https://elsewhere.example/app/return"}}
-		standbyTarget := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir()}).
+		standbyTarget := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "standby target").data()["id"].(string)
-		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "other target").data()["id"].(string)
 		owner.stepUp(ownerPassword)
 		owner.do("PUT", "/api/system/standby", map[string]any{"role": "standby", "active_url": "https://pbx.elsewhere.example", "target_id": standbyTarget,
 			"sync_minutes": 5, "probe_seconds": 10, "failures_to_take_over": 2, "auto_take_over": true}).want(t, 200, "standby in the console")
-		repoint := map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir()}
+		repoint := map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir(), "own_disk": true}
 
 		for what, a := range map[string]answer{
 			"app sign-in settings": script.do("PATCH", "/api/settings/apps", apps),
@@ -367,7 +367,7 @@ func TestATokenChangesAppSignInAndTheStandbysTargetOnlyWithTheSetting(t *testing
 			t.Errorf("the return addresses changed: %v", got)
 		}
 		// Another target and the standby's own sync stay open to the token
-		script.do("PATCH", "/api/backup-targets/"+other, map[string]any{"name": "Archive 2", "kind": "folder", "path": t.TempDir()}).
+		script.do("PATCH", "/api/backup-targets/"+other, map[string]any{"name": "Archive 2", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 200, "another target by a token")
 
 		s.deliver()
