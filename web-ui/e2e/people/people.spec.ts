@@ -446,6 +446,26 @@ test.describe('One person', () => {
 		expect(request.headers()['if-match']).toBe('"2026-12-08T09:40:00.000Z"');
 	});
 
+	test('what is typed while the rest of the person still loads stays', async ({ page }) => {
+		let answer = () => {};
+		const held = new Promise<void>((done) => (answer = done));
+		await page.route(/\/api\/extensions\/102$/, async (route) => {
+			if (route.request().method() === 'GET') await held;
+			await route.fallback();
+		});
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		const last = page.getByLabel('Last name', { exact: true });
+		await expect(last).toHaveValue('Becker');
+		await last.fill('Lang');
+		const loaded = page.waitForResponse(/\/api\/extensions\/102$/);
+		answer();
+		await loaded;
+		await page.getByLabel('Extension', { exact: true }).fill('209');
+		const sent = nextRequest(page, 'PATCH', /^\/api\/users\/2$/);
+		await page.locator('#person-form').getByRole('button', { name: 'Save' }).click();
+		expect(bodyOf(await sent)).toEqual({ last_name: 'Lang' });
+	});
+
 	test('a part refused as changed meanwhile names only what the other admin changed', async ({
 		page,
 		problems
