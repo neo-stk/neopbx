@@ -437,3 +437,140 @@ func TestFaxDetectionIsOverBeforeTheTransferCode(t *testing.T) {
 		t.Errorf("a transfer %v, listening %+v", c.consult != nil, c.listen)
 	}
 }
+
+// The digit for an outside line is that of the person's department, not of the one whose
+// number was called.
+func TestAnEmergencyNumberInThePersonsDepartment(t *testing.T) {
+	for number, want := range map[string]string{"9112": "tone:congestion", "8112": "tone:dial"} {
+		var heard plays
+		h := callBackHarnessWith(t, func(c *Config) {
+			c.Features = StaticFeatures{F: withCode("#")}
+			c.Asterisk = &playsPort{Port: c.Asterisk, plays: &heard}
+		})
+		h.r.Outbound = []OutboundRule{{ID: "r1", DepartmentID: "d1", TrunkIDs: []string{"1"}, Prefix: "9", StripDigits: 1},
+			{ID: "r2", DepartmentID: "d2", TrunkIDs: []string{"1"}, Prefix: "8", StripDigits: 1}}
+		// A number of department d2 rings Bob of d1
+		h.carrierA.CallIn("+493023125003", asterisk.Party{Number: "03023125999"}, nil)
+		h.settle()
+		h.b1.Answer()
+		h.advance(time.Second)
+		h.press(h.b1, "#"+number)
+		if got := heard.last().Media[0]; got != want || lineDials(h) != "" {
+			t.Errorf("%s: Bob hears %s, want %s; dialled %q", number, got, want, lineDials(h))
+		}
+	}
+}
+
+// The caller never left, or is back and only the answer got lost: Asterisk says so, and they
+// are not moved once more.
+func TestACallerWhoIsThereIsNotMovedAgain(t *testing.T) {
+	for name, tc := range map[string]struct {
+		way   func(s *threeUsers)
+		moves int
+	}{
+		"the code did nothing": {func(s *threeUsers) { s.ast.Stall("add channel to bridge", 1); s.press(s.b1, "#") }, 0},
+		"back without an answer": {func(s *threeUsers) {
+			s.press(s.b1, "#")
+			s.ast.LoseAnswers("add channel to bridge", 1)
+			s.press(s.b1, "*")
+		}, 1},
+	} {
+		s := newThreeUsers(t, withCode("#"), noAnswer())
+		s.givesUpSoon()
+		s.talking()
+		alice := string(s.eng.calls["c1"].caller.Channel)
+		from := len(s.ast.Actions())
+		tc.way(s)
+		s.advance(3 * time.Second)
+		moved := 0
+		for _, a := range s.ast.Actions()[from:] {
+			if strings.HasPrefix(a, "bridge-add c1 "+alice) {
+				moved++
+			}
+		}
+		if moved != tc.moves || !s.a1.TalksTo(s.b1) {
+			t.Errorf("%s: moved %d times, want %d; alice talks to bob: %v", name, moved, tc.moves, s.a1.TalksTo(s.b1))
+		}
+	}
+}
+
+// lostPort loses the answer to every move into a holding bridge, which Asterisk carries out,
+// and then does not carry out the next moves back.
+type lostPort struct {
+	asterisk.Port
+	fails int
+}
+
+func (p *lostPort) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, ch asterisk.ChannelID, o asterisk.BridgeOptions) error {
+	lost := &asterisk.Error{Op: "add channel to bridge", Kind: asterisk.ErrUnavailable, Err: context.DeadlineExceeded}
+	if strings.Contains(string(bridge), "-hold") {
+		p.fails = 3
+		if err := p.Port.AddToBridge(ctx, bridge, ch, o); err != nil {
+			return err
+		}
+		return lost
+	}
+	if p.fails > 0 {
+		p.fails--
+		return lost
+	}
+	return p.Port.AddToBridge(ctx, bridge, ch, o)
+}
+
+// Somebody hangs up while the engine still tries to bring the caller back. Whoever is left
+// talks, rings again or is let go: nobody stays alone.
+func TestSomebodyHangsUpWhileTheCallerIsOnTheWayBack(t *testing.T) {
+	for name, tc := range map[string]struct {
+		phase string // "" for the code itself
+		way   func(s *threeUsers)
+		gone  func(s *threeUsers) *fake.Phone
+		want  string // whom alice talks to, "bob rings", or "over"
+	}{
+		"the caller, after the code":             {way: func(s *threeUsers) { s.press(s.b1, "#") }, gone: alicesPhone, want: "over"},
+		"the person, after the code":             {way: func(s *threeUsers) { s.press(s.b1, "#") }, gone: bobsPhone, want: "bob rings"},
+		"the caller, after the key back":         {phase: "talks", way: func(s *threeUsers) { s.press(s.b1, "*") }, gone: alicesPhone, want: "over"},
+		"the person, after the key back":         {phase: "talks", way: func(s *threeUsers) { s.press(s.b1, "*") }, gone: bobsPhone, want: "bob rings"},
+		"the caller, once the person is gone":    {phase: "talks", way: func(s *threeUsers) { s.b1.HangUp() }, gone: alicesPhone, want: "over"},
+		"the colleague, once the person is gone": {phase: "talks", way: func(s *threeUsers) { s.b1.HangUp() }, gone: func(s *threeUsers) *fake.Phone { return s.c1 }, want: "bob rings"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var s *threeUsers
+			if tc.phase == "" {
+				// The caller is in the holding bridge, and the engine is not told
+				s = newThreeUsers(t, withCode("#"), noAnswer())
+				s.stopEngine()
+				s.cfg.Asterisk = &lostPort{Port: s.cfg.Asterisk}
+				s.startEngine()
+				s.settle()
+				s.talking()
+			} else {
+				s = asking(t, tc.phase)
+				s.ast.Stall("add channel to bridge", 3)
+			}
+			tc.way(s)
+			s.settle()
+			if c := s.eng.calls["c1"]; c == nil || c.consult == nil || c.consult.phase != consultReturns {
+				t.Fatal("the caller is not on the way back")
+			}
+			tc.gone(s).HangUp()
+			s.advance(6 * time.Second)
+			switch tc.want {
+			case "over":
+				if s.b1.Calls() != 0 || s.c1.Calls() != 0 {
+					t.Fatalf("bob has %d calls, carol %d", s.b1.Calls(), s.c1.Calls())
+				}
+			case "bob rings":
+				// His phone answers after a second
+				if !s.a1.TalksTo(s.b1) || s.c1.Calls() != 0 {
+					t.Fatalf("alice does not talk to bob again, she hears %s; carol has %d calls", s.a1.Hears(), s.c1.Calls())
+				}
+				s.a1.HangUp()
+			}
+			s.advance(5 * time.Second)
+			s.assertClean()
+		})
+	}
+}
+
+func alicesPhone(s *threeUsers) *fake.Phone { return s.a1 }
+func bobsPhone(s *threeUsers) *fake.Phone   { return s.b1 }
