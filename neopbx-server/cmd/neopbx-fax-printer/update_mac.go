@@ -17,7 +17,8 @@ import (
 //     team, be NeoPBX, and have the version it was announced as. Until then nothing is touched.
 //  2. The helper waits until the app has ended, or cancels: a call or a fax that began meanwhile.
 //  3. The two change places in one step, and the new one starts. It takes the file --result as its first
-//     sign of life; only then the old one goes. Without that sign the old one comes back and starts.
+//     sign of life; only then the old one goes. Without that sign, or when it crashes before, the old one
+//     comes back and starts.
 
 // macSystem is what the steps ask of macOS.
 type macSystem interface {
@@ -44,6 +45,8 @@ var (
 	// How long the new app has to show that it started.
 	macStartWait = 90 * time.Second
 	macLooks     = 500 * time.Millisecond
+	// So many looks in a row without the new app, after it was there, are a crash at its start.
+	macGoneLooks = 6
 )
 
 func updateMac(a updateArgs, sys macSystem) int {
@@ -112,7 +115,7 @@ func updateMac(a updateArgs, sys macSystem) int {
 		return failed("installer")
 	}
 	// next is the old one from here on
-	if err := sys.start(app, macStartArgs(a)); err == nil && macStarted(a.result) {
+	if err := sys.start(app, macStartArgs(a)); err == nil && macStarted(sys, app, a.result) {
 		_ = os.RemoveAll(work)
 		return 0
 	}
@@ -168,11 +171,24 @@ func macStartArgs(a updateArgs) []string {
 	return args
 }
 
-// macStarted waits until the new app has taken the result.
-func macStarted(result string) bool {
+// macStarted waits until the new app has taken the result. An app that was there and ended without that
+// crashed: nobody waits the whole time without a phone for it. One that was never seen may still be held up
+// by macOS, which looks through a new app before its first start.
+func macStarted(sys macSystem, app, result string) bool {
+	seen, gone := false, 0
 	for until := time.Now().Add(macStartWait); time.Now().Before(until); time.Sleep(macLooks) {
 		if !exists(result) {
 			return true
+		}
+		own, _, err := sys.running(app)
+		switch {
+		case err != nil:
+		case len(own) > 0:
+			seen, gone = true, 0
+		case seen:
+			if gone++; gone >= macGoneLooks {
+				return !exists(result)
+			}
 		}
 	}
 	return false

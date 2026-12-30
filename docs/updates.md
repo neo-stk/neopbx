@@ -583,8 +583,8 @@ for Applications. The helper beside the app (`neopbx-fax-printer update helper -
    isn't signed by our team or has another version than announced. Nothing was changed until then;
 2. waits until the app has ended. A call or a fax that begins meanwhile cancels the update;
 3. lets the two apps change places in one step and starts the new one;
-4. deletes the old one once the new one has started. When it doesn't show that within 90 seconds, the old one
-   comes back and starts, and Settings says that the update failed.
+4. deletes the old one once the new one has started. When the new one crashes, or doesn't show within 90
+   seconds that it runs, the old one comes back and starts, and Settings says that the update failed.
 
 Without the right to change the folder, Settings says that the version is out and that an administrator
 installs it. An app that runs from its disk image or from Downloads asks to be moved to Applications first.

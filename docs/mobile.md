@@ -1899,7 +1899,7 @@ turn the printer off in Settings.
   installed by the fax printer program's helper (`update_mac.go`): it takes the new app out of the
   image, checks its signature, team and version, waits until the app has ended, lets the two change
   places and starts the new one. That one reads the helper's result as its first sign of life; without
-  it within 90 seconds the old app comes back. An app the account may not change says who installs the
+  it within 90 seconds, or when the new app crashes before, the old app comes back. An app the account may not change says who installs the
   update, and one that runs from the disk image asks to be moved to Applications (`mac_install.dart`).
 - The job `desktop-packages` (`tool/ci_desktop_packages.sh`) builds and packages the app, then
   installs the deb with apt, starts it as a new person under its own X server and checks the log's

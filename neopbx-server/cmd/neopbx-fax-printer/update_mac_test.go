@@ -17,6 +17,7 @@ type fakeMac struct {
 	tampered bool   // it is changed while the helper waits
 	noSwap   bool
 	mute     bool // the new version starts without a sign of life
+	crash    int  // looks until the new version, started without a sign of life, is gone
 	others   int
 	own      []int
 	app      int // looks until the app has ended
@@ -58,7 +59,14 @@ func (m *fakeMac) swap(a, b string) error {
 	}
 	return errors.Join(os.Rename(a, a+".x"), os.Rename(b, a), os.Rename(a+".x", b))
 }
-func (m *fakeMac) running(string) ([]int, int, error) { return m.own, m.others, nil }
+func (m *fakeMac) running(string) ([]int, int, error) {
+	if m.crash > 0 && len(m.own) > 0 {
+		if m.crash--; m.crash == 0 {
+			m.own = nil
+		}
+	}
+	return m.own, m.others, nil
+}
 func (m *fakeMac) alive(int) bool {
 	m.app--
 	if m.atLook != nil {
@@ -94,6 +102,27 @@ func TestTheMacsUpdateNeedsAPlaceForTheResult(t *testing.T) {
 	updateMac(updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(t.TempDir(), "status"), result: filepath.Join(blocked, "result")}, m)
 	if v, _ := m.version(app); v != "1.5.0" || !slices.Equal(m.started, []string{"1.5.0"}) {
 		t.Errorf("the app is %s, started %q", v, m.started)
+	}
+}
+
+// A new app that crashes at its start is noticed at once: the old one is back long before the time is over.
+func TestTheMacsUpdateNoticesACrash(t *testing.T) {
+	oldLooks := macLooks
+	macLooks = time.Millisecond
+	t.Cleanup(func() { macLooks = oldLooks })
+	app, say := filepath.Join(t.TempDir(), "NeoPBX.app"), t.TempDir()
+	if err := macApp(app, "1.5.0"); err != nil {
+		t.Fatal(err)
+	}
+	a := updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(say, "status"), result: filepath.Join(say, "result")}
+	m := &fakeMac{image: "1.6.0", mute: true, crash: 3, result: a.result}
+	from := time.Now()
+	updateMac(a, m)
+	if v, _ := m.version(app); v != "1.5.0" || !slices.Equal(m.started, []string{"1.6.0", "1.5.0"}) || !slices.Equal(m.read, []string{"failed start 1.6.0"}) {
+		t.Errorf("the app is %s, started %q, read %q", v, m.started, m.read)
+	}
+	if took := time.Since(from); took > macStartWait/3 {
+		t.Errorf("it took %s", took)
 	}
 }
 
