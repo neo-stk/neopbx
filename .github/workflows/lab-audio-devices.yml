@@ -5,32 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-        working-directory: apps/mobile
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/flutter
-        with:
-          flutter-version-file: apps/mobile/pubspec.yaml
-          cache: true
-          pub-cache: true
-      - run: |
-          git clone -q --depth 1 https://github.com/LABSN/sound-ci-helpers "$RUNNER_TEMP/sound"
-          cd "$RUNNER_TEMP/sound" && powershell -ExecutionPolicy Bypass -File windows/setup_sound.ps1
-          curl -fsSL -o vad.zip 'https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases/download/25.7.14/Virtual.Audio.Driver.Signed.-.25.7.14.zip'
-          powershell -Command "Expand-Archive vad.zip vad -Force"; find vad -type f
-          inf=$(find vad -name '*.inf' | grep -i -E 'x64|audio' | head -1); hw=$(tr -d '\000' < "$inf" | grep -a -o -i 'ROOT\\[A-Za-z]*' | head -1); echo "inf $inf hw $hw"
-          powershell -Command "Get-ChildItem vad -Recurse -Filter *.cat | ForEach-Object { \$c=(Get-AuthenticodeSignature \$_.FullName).SignerCertificate; if (\$c) { \$s=New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher','LocalMachine'); \$s.Open('ReadWrite'); \$s.Add(\$c); \$s.Close(); \$c.Subject } }"
-          (timeout 120 windows/devcon.exe install "$(cygpath -w "$inf")" "$hw") || true
-          powershell -Command "Restart-Service AudioEndpointBuilder -Force; Restart-Service AudioSrv -Force; Start-Sleep 5"
-          powershell -Command "Get-CimInstance Win32_SoundDevice | Select Name,Status; Get-PnpDevice -Class AudioEndpoint | Select Status,FriendlyName"
-      - run: flutter pub get --enforce-lockfile && dart run tool/gen_api.dart
-      - run: timeout 1500 flutter test integration_test/zz_devices_lab_test.dart -d windows 2>&1 | grep -v "^$" | tail -160
   macos:
     runs-on: macos-latest
     timeout-minutes: 40

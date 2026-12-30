@@ -65,42 +65,46 @@ void main() {
       }
 
       await lost('nothing', () async {});
-      for (var i = 0; i < 2; i++) {
-        for (final m in [...l.microphones, null]) {
-          await lost('to ${m?.name}', () async => devices.choose(microphone: m, speaker: null));
-          await lost('nothing', () async {}, 1000);
-        }
-      }
-      for (var i = 0; i < 2; i++) {
-        for (final s in [...l.speakers, null]) {
-          await lost('to speaker ${s?.name}', () async => devices.choose(microphone: null, speaker: s));
-          await lost('nothing', () async {}, 1000);
-        }
-      }
-      mic.enabled = false;
-      await a.attachLocalTrack(mic);
-      await lost('muted, to ${l.microphones.last.name}', () async => devices.choose(microphone: l.microphones.last, speaker: null));
-      await lost('unmuted', () async => mic.enabled = true);
-      await lost('nothing', () async {});
-      if (Platform.isMacOS) {
+      final other = l.speakers.first.id;
+      final micId = l.microphones.first.id;
+      Future<void> quiet(Future<void> Function() f) => FlutterWebRtcPeerConnection.whileNoneSends(f);
+      Future<void> revive() async {
+        devices.choose(microphone: l.microphones.first, speaker: null);
+        await wait(3000);
         devices.choose(microphone: null, speaker: null);
         await wait(3000);
-        for (final kind in ['input', 'output']) {
-          await lost('the system default $kind 2ch', () => Process.run('SwitchAudioSource', ['-t', kind, '-s', 'BlackHole 2ch']));
+        await lost('revived', () async {}, 1000);
+      }
+
+      final ways = <String, Future<void> Function(String id)>{
+        'paused': (id) => quiet(() => rtc.Helper.selectAudioOutput(id)),
+        'paused, then the microphone again': (id) => quiet(() async {
+          await rtc.Helper.selectAudioOutput(id);
+          await rtc.Helper.selectAudioInput('default');
+        }),
+        'plain, then the microphone paused': (id) async {
+          await rtc.Helper.selectAudioOutput(id);
+          await quiet(() => rtc.Helper.selectAudioInput('default'));
+        },
+        'paused and deaf': (id) => quiet(() async {
+          await b.setRemoteAudioEnabled(enabled: false);
+          await rtc.Helper.selectAudioOutput(id);
+          await b.setRemoteAudioEnabled(enabled: true);
+        }),
+      };
+      for (final w in ways.entries) {
+        for (final id in [other, 'default', other, 'default']) {
+          await lost('${w.key}: speaker $id', () => w.value(id));
           await lost('nothing', () async {}, 1000);
         }
+        await revive();
       }
-      if (Platform.isWindows) {
-        for (final m in l.microphones) {
-          devices.choose(microphone: m, speaker: null);
-          await wait(1500);
-          for (final s in await a.getStats()) {
-            if (s.type == 'media-source') say('level on ${m.name}: ${s.values}');
-          }
-        }
-        for (final d in await rtc.navigator.mediaDevices.enumerateDevices()) {
-          say('${d.kind} ${d.label}');
-        }
+      // With the other microphone in use
+      devices.choose(microphone: l.microphones.first, speaker: null);
+      await wait(3000);
+      for (final id in [other, 'default']) {
+        await lost('paused, on $micId: speaker $id', () => quiet(() => rtc.Helper.selectAudioOutput(id)));
+        await lost('nothing', () async {}, 1000);
       }
       await a.close();
       await b.close();
