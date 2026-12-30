@@ -2626,6 +2626,7 @@ class CallEngine {
     var changed = false;
     final now = _config.clock();
     List<RtcStatEntry>? sending;
+    var connected = false;
     for (final call in _liveCalls()) {
       final pc = call.peerConnection;
       if (pc == null || call.answeredAt == null) {
@@ -2638,8 +2639,9 @@ class CallEngine {
         }
         // A call on hold, or one the other side holds (receive-only),
         // sends no sound: its capture says nothing about the microphone.
-        if (!call.localHold && !call.remoteHold) {
-          sending ??= raw;
+        if (!call.localHold && !call.remoteHold && sending == null) {
+          sending = raw;
+          connected = pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed;
         }
         call.statistics = parseCallStatistics(raw, sampledAt: now);
         changed = true;
@@ -2651,7 +2653,7 @@ class CallEngine {
       _emit();
     }
     if (!_disposed && _started) {
-      _checkCapture(sending);
+      _checkCapture(sending, connected: connected);
     }
   }
 
@@ -2910,7 +2912,12 @@ class CallEngine {
   /// the person has muted it, or no call sends sound (on hold, held by the
   /// other side), there is nothing to read: the count starts from zero when
   /// a call sends sound again.
-  void _checkCapture(List<RtcStatEntry>? report) {
+  ///
+  /// A microphone that has delivered nothing since the call began counts too
+  /// (#1507): on a computer whose privacy settings block it, or while another
+  /// program holds it, it still opens. A quiet one delivers samples all the
+  /// time. Only once the call is [connected]: before, WebRTC may take none.
+  void _checkCapture(List<RtcStatEntry>? report, {required bool connected}) {
     if (_config.mediaEngine.microphoneWatch == null) {
       return;
     }
@@ -2944,11 +2951,11 @@ class CallEngine {
       }
       return;
     }
-    if (before == null) {
+    if (before == null || (!lost && !_captureSeen && !connected)) {
       return;
     }
     _captureStalls++;
-    if (lost || !_captureSeen) {
+    if (lost) {
       return;
     }
     if (_captureStalls >= _config.microphoneStallPolls) {

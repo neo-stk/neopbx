@@ -4662,6 +4662,73 @@ void main() {
       });
     });
 
+    group('a microphone that delivers nothing from the start (#1507)', () {
+      void run(void Function(FakeAsync async, _TestHarness h, String id, FakePeerConnection pc) body) {
+        fakeAsync((async) {
+          final (:h, :id, :pc) = call(async, watch: FakeMicrophoneWatch());
+          body(async, h, id, pc);
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+
+      bool missing(_TestHarness h, String id) => h.engine.state.callById(id)!.microphoneMissing;
+
+      test('the call says so once it is connected, and has it back when it delivers', () {
+        run((async, h, id, pc) {
+          final mic = h.media.openedTracks.last;
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = <RtcStatEntry>[capture(mic, 0)];
+          async.elapse(const Duration(seconds: 6));
+          expect(missing(h, id), isFalse, reason: 'a headset may take a moment');
+          async.elapse(const Duration(seconds: 2));
+          expect(missing(h, id), isTrue);
+          expect(h.engine.state.callById(id)!.isLive, isTrue);
+
+          // Allowed in the system's settings: the engine opened it again
+          async.elapse(const Duration(seconds: 2));
+          pc.nextStats = <RtcStatEntry>[capture(h.media.openedTracks.last, 0.5)];
+          async.elapse(const Duration(seconds: 2));
+          expect(missing(h, id), isFalse);
+        });
+      });
+
+      test('a quiet person is not told so: the microphone delivers silence', () {
+        run((async, h, id, pc) {
+          final mic = h.media.openedTracks.last;
+          pc.emitIceState(PeerIceState.connected);
+          for (var i = 0; i < 30; i++) {
+            pc.nextStats = <RtcStatEntry>[capture(mic, 2.0 * i)];
+            async.elapse(const Duration(seconds: 2));
+            expect(missing(h, id), isFalse);
+          }
+        });
+      });
+
+      test('nor is one who has muted, nor while the call still connects', () {
+        run((async, h, id, pc) {
+          pc.nextStats = <RtcStatEntry>[capture(h.media.openedTracks.last, 0)];
+          async.elapse(const Duration(seconds: 20));
+          expect(missing(h, id), isFalse, reason: 'not connected');
+          pc.emitIceState(PeerIceState.connected);
+          h.engine.setMuted(muted: true);
+          async.elapse(const Duration(seconds: 20));
+          expect(missing(h, id), isFalse, reason: 'muted');
+        });
+      });
+
+      test('nor where the statistics do not say what was captured', () {
+        run((async, h, id, pc) {
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = const <RtcStatEntry>[];
+          async.elapse(const Duration(seconds: 20));
+          expect(missing(h, id), isFalse);
+        });
+      });
+    });
+
     test('the microphones are watched only while a call is live', () {
       fakeAsync((async) {
         final watch = FakeMicrophoneWatch(<String>['headset']);
