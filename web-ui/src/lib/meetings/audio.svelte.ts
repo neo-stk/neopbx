@@ -30,6 +30,7 @@ export class MeetingAudio {
 	speaker = $state('');
 	private chosen: ChosenDevices = NO_CHOICE;
 	/** Ones that did not open: left alone until they were away or are chosen */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private broken = new Set<string>();
 
 	constructor(
@@ -51,6 +52,7 @@ export class MeetingAudio {
 		if (!d) return;
 		this.microphones = d.microphones;
 		this.speakers = this.media.canChooseSpeaker() ? d.speakers : [];
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const there = new Set([...d.microphones, ...d.speakers].map((x) => x.id));
 		for (const id of this.broken) if (!there.has(id)) this.broken.delete(id);
 		await Promise.all([this.follow('microphone'), this.follow('speaker')]);
