@@ -162,7 +162,7 @@ class DialController extends Notifier<DialState> {
   /// from. Already-typed digits stay untouched and [DialState.pasteRejected]
   /// is marked when none is found.
   bool tryPasteNumber(String raw) {
-    final found = pastedNumbers(raw);
+    final found = pastedNumbers(raw, country: ref.read(systemCountryProvider).value);
     if (found.isEmpty) {
       state = DialState(typed: state.typed, pasteRejected: true);
       return false;

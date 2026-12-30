@@ -69,3 +69,18 @@ describe('a selected or typed emergency number and the number plans (#1325)', ()
 		expect(numberInSelection('3651 +33 17', de, plans)).toBe('3651+3317');
 	});
 });
+
+describe('the shared cases of what a text means', () => {
+	// The rows the web caller, the phone app and the Electron app are held to as well
+	const { reads } = JSON.parse(
+		fs.readFileSync(path.resolve(plansDir, '../../../web-ui/tests/fixtures/smart-paste.json'), 'utf8')
+	) as { reads: { home: string; text: string; selection: string | null }[] };
+
+	it('a selection is called when it is one number, also over a line break only then', () => {
+		for (const { home, text, selection } of reads) {
+			const plan = plans.find((p) => p.country === home)!;
+			expect(numberInSelection(text, plan, plans), `${home}: ${text}`).toBe(selection);
+		}
+		expect(reads.filter((r) => r.text.includes('\n')).length).toBeGreaterThan(3);
+	});
+});

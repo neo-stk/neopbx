@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/features/calls/emergency_numbers.dart';
+import 'package:neopbx/features/desktop/desktop_link.dart';
 import 'package:neopbx/features/dialpad/number_format.dart';
 
 void main() {
@@ -46,19 +47,41 @@ void main() {
       expect(onOneLine('1\n' * 8000), List.filled(8000, '1').join(' '));
       expect(pasteCharactersLookedAt, 0);
     });
-    test('the dial shortcut calls only the number that is meant', () {
-      for (final p in (cases['selected']! as List<Object?>).cast<List<Object?>>()) {
-        final (input, does, want) = (p[0]! as String, p[1]! as String, p[2]! as String);
-        expect(selectedNumber(input), (
-          call: does == 'call' ? want : null,
+    test('a text is read the same in Paste, for the dial shortcut and as a link', () {
+      for (final row in (cases['reads']! as List<Object?>).cast<Map<String, Object?>>()) {
+        final (home, text) = (row['home']! as String, row['text']! as String);
+        final paste = row['paste'] as String?;
+        final does = row['shortcut']! as Map<String, Object?>;
+        expect(pastedNumbers(text, country: home), [
+          if (paste != null) (number: paste, fax: false),
+        ], reason: 'Paste of "$text" in $home');
+        expect(selectedNumber(text, country: home), (
+          call: does['call'],
           choose: const <Pasted>[],
-          fill: does == 'fill' ? want : '',
-        ), reason: 'selected "$input"');
+          fill: does['fill'] ?? '',
+        ), reason: 'selected "$text" in $home');
+        if (row.containsKey('tel')) {
+          final link = classifyDesktopLink('tel:$text');
+          expect(link is PhoneLink ? link.number : null, row['tel'], reason: 'tel:$text');
+        }
       }
+    });
+    test('the dial shortcut shows several numbers, and cuts a long text at a word', () {
       for (final p in (cases['several']! as List<Object?>).cast<List<Object?>>()) {
         final got = selectedNumber(p[0]! as String);
         expect((got.call, got.choose.length), (null, (p[1]! as List<Object?>).length), reason: 'selected "${p[0]}"');
       }
+      expect(selectedNumber('202 ' * 40).fill, List.filled(15, '202').join(' '));
+    });
+    test('the dial shortcut calls every form of an emergency number the server takes, alone', () {
+      final forms = jsonDecode(
+        File('../../neopbx-server/numbering/testdata/emergency_forms.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      expect([
+        for (final MapEntry(key: home, value: list) in forms.entries)
+          for (final form in (list! as Map<String, Object?>).keys)
+            if (selectedNumber(form, country: home).call == null) '$home $form',
+      ], isEmpty);
     });
     test('blanks and empty lines between two numbers go, and the numbers stay two', () {
       for (final between in ['\n', ' \n\n \r\n', '${' ' * 3900}\n', '\n${' ' * 3900}']) {

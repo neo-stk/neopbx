@@ -379,19 +379,20 @@ String? _extractFromSentence(String raw, {required bool strictSmartPaste}) {
 /// 030 23125 417 tomorrow"), keeps emergency numbers (`112`, `tel:112`) and
 /// extensions (`202`), and returns null when the clipboard does not hold a
 /// phone number.
-String? extractPastedPhoneNumber(String raw) {
+String? extractPastedPhoneNumber(String raw, {String? country}) {
   if (raw.length > _maxPasteChars || raw.contains(_rloOverride)) return null;
-  final cleaned = _helpNumberApart(_sanitizePasteText(raw));
+  final cleaned = _helpNumberApart(_sanitizePasteText(raw), country);
   if (cleaned.isEmpty || _nonAsciiNumber.hasMatch(cleaned) || !_hasDigit.hasMatch(cleaned)) return null;
   if (_urlPattern.stringMatch(cleaned) == cleaned || _emailPattern.stringMatch(cleaned) == cleaned) {
     return null;
   }
-  final direct = _validateDirectChunk(cleaned, minDigits: 2, maxDigits: 18);
+  final direct = _helpNumberAlone(cleaned) ?? _validateDirectChunk(cleaned, minDigits: 2, maxDigits: 18);
   if (direct != null) return direct;
   // A standalone tel:/callto:/sip:/sips: URI whose target is not a valid phone
   // number (for example sip:alice@pbx.example:5060/03023125417) must not fall
   // back to scraping digits out of its host or path.
-  if (_pastedUriScheme.hasMatch(cleaned) && !cleaned.contains(' ')) {
+  if (_pastedUriScheme.hasMatch(cleaned) &&
+      (!cleaned.contains(' ') || _directPhoneChars.hasMatch(cleaned.replaceFirst(_pastedUriScheme, '')))) {
     return null;
   }
   // If the entire string is only digits/phone punctuation and failed direct
@@ -407,9 +408,9 @@ String? extractPastedPhoneNumber(String raw) {
 /// long clipboard bodies (> 160 chars) and short ambiguous numbers such as
 /// years or counts, while recognizing phone numbers, `tel:` links and
 /// standalone emergency numbers.
-String? extractSmartPastePhoneNumber(String raw) {
+String? extractSmartPastePhoneNumber(String raw, {String? country}) {
   if (raw.length > _maxSmartPasteRawChars || raw.contains(_rloOverride)) return null;
-  final cleaned = _helpNumberApart(_sanitizePasteText(raw));
+  final cleaned = _helpNumberApart(_sanitizePasteText(raw), country);
   if (cleaned.isEmpty || cleaned.length > 160 || _nonAsciiNumber.hasMatch(cleaned) || !_hasDigit.hasMatch(cleaned)) {
     return null;
   }
@@ -477,10 +478,12 @@ final _notSpaceOrBracket = RegExp(r'[^\s(]');
 /// Whether a gap stands between two numbers, not inside one. Before it, since
 /// the last word, are [left] digits, which [begins] like a number (+ or 0).
 bool _separates(int left, bool begins, String gap, String rest) {
-  if (left < 7) return false;
+  final lines = gap.contains('\n');
+  if (left < 7 && !lines) return false;
   final right = _digitsIn(_phoneRun.stringMatch(rest)!);
   if (right == 0) return false;
-  final lines = gap.contains('\n');
+  // "Zimmer 12", and a number on the next line
+  if (left < 7) return _startsNumber.hasMatch(rest) && right >= 7;
   if (_startsNumber.hasMatch(rest)) return lines || right >= 7;
   // "0049 (0)221 / 4710123" is one number: before a gap stands a whole one
   final whole = left >= (begins ? 11 : 9);
@@ -570,7 +573,7 @@ List<Pasted> _severalNumbers(String sanitized) {
       fax = true;
       from = m.end + after.length;
     }
-    if (digits > 16 || proseEmergencyNumbers.contains(plain.replaceAll(_notDigit, ''))) continue;
+    if (digits > 16 || _isHelpNumber(cleaned)) continue;
     final clear =
         (plain.startsWith(RegExp('[+0]')) && digits >= 7) ||
         ((label != null || _phoneBefore.hasMatch(before)) && digits >= 6);
@@ -594,29 +597,97 @@ List<Pasted> _severalNumbers(String sanitized) {
   return [for (final f in (clear.isEmpty ? found : clear).take(_maxChoice)) (number: f.number, fax: f.fax)];
 }
 
-/// An emergency number or help line, also with a code or a country code before
-/// it ("+49 112").
+/// An emergency number or help line of any country, also behind a code, a
+/// country code ("+49 112") or the digit for an outside line ("0 112"), which
+/// the server takes off the front.
 bool _isHelpNumber(String number) {
   final plain = number.replaceFirst(_leadingServiceCode, '');
   final digits = plain.replaceAll(_notDigit, '');
-  return proseEmergencyNumbers.contains(digits) ||
-      plain.startsWith('+') &&
-          [1, 2, 3].any((n) => n < digits.length && proseEmergencyNumbers.contains(digits.substring(n)));
+  bool help(int n) => n < digits.length && proseEmergencyNumbers.contains(digits.substring(n));
+  return help(0) || (plain.startsWith('+') ? [1, 2, 3].any(help) : digits.length > 3 && help(1));
 }
 
-/// An emergency number, a blank, and a whole number after it:
-/// "911 (212) 555-0142" is two.
-final _helpFirst = RegExp(r'(?<![\d+*#]|\d[\s()\-/.])(\d{2,6})\s+(?=[+(\d])([\d\s+()\-/.]*)');
-final _startsWhole = RegExp(r'^\(?[+0]');
+/// The emergency numbers and help lines of the phone system's [country]; none
+/// while it is not known.
+Set<String> _helpAtHome(String? country) => EmergencyNumbers.byCountry[country] ?? const {};
 
-String _helpNumberApart(String text) => text.replaceAllMapped(_helpFirst, (m) {
-  final help = m[1]!, rest = m[2]!;
-  final whole = rest.replaceAll(_notDigit, '').length >= 7 && (help.length > 2 || _startsWhole.hasMatch(rest));
-  return proseEmergencyNumbers.contains(help) && whole ? '$help | $rest' : m[0]!;
-});
+/// A number at the start of what is written with digits, a blank, and more
+/// after it.
+final _helpFirst = RegExp(r'(?<=(?:^|[^\d\s()\-/.+*#])[\s(]*)(\d{2,6})\s+(?=[+(\d])([\d\s+()\-/.]*)');
+final _startsWhole = RegExp('^[+0(]');
 
-List<Pasted> _numbersIn(String raw, int max, String? one) {
-  final text = raw.length > max || raw.contains(_rloOverride) ? '' : _helpNumberApart(_sanitizePasteText(raw));
+/// "911 (212) 555-0142" in the US is two numbers. Only the country's own
+/// emergency numbers are taken off, and only before a whole number: with +, 0
+/// or a bracket in front, or of ten digits. Other countries' ones are the
+/// beginning of ordinary numbers ("984 555 0142"). A link is one number.
+String _helpNumberApart(String text, String? country) {
+  final home = _helpAtHome(country);
+  if (home.isEmpty || _pastedUriScheme.hasMatch(text)) return text;
+  return text.replaceAllMapped(_helpFirst, (m) {
+    final help = m[1]!, rest = m[2]!;
+    final digits = rest.replaceAll(_notDigit, '').length;
+    return home.contains(help) && digits >= 7 && (_startsWhole.hasMatch(rest) || digits >= 10)
+        ? '$help | $rest'
+        : m[0]!;
+  });
+}
+
+final _alone = RegExp(r'^((?:#31#|\*31#|\*67|\*82)\s*)?(\+\d{1,3}\s*(?:\(0\))?\s*)?(\d[\d .-]*)$');
+
+/// "112", "1.1.2", "116 117": not "1.12" or "11 2", which may be a date or two
+/// numbers.
+final _asOne = RegExp(r'^(?:\d{2,6}|\d(?:([ .-])\d(?:\1\d)*)|\d{3} \d{3})$');
+final _plusAlone = RegExp(r'^(?:#31#|\*31#)?\+(\d+)$');
+final _telScheme = RegExp('^tel:', caseSensitive: false);
+
+/// The emergency number a text consists of, as it is dialled.
+String? _helpNumberAlone(String text) {
+  final written = text.replaceFirst(_telScheme, '');
+  // France's "+15" is no country code
+  if (_plusAlone.firstMatch(written) case final m? when proseEmergencyNumbers.contains(m[1])) return written;
+  final m = _alone.firstMatch(written);
+  if (m == null || !_asOne.hasMatch(m[3]!)) return null;
+  final digits = m[3]!.replaceAll(_notDigit, '');
+  return proseEmergencyNumbers.contains(digits) ? _cleanDialChunk('${m[1] ?? ''}${m[2] ?? ''}$digits') : null;
+}
+
+final _run = RegExp(r'[\d+(#*][\d \t+()\-/.#*]*\d');
+final _parted = RegExp(r'\d[\s.()-]+\d');
+
+/// "1 4 1 1 1 2"
+final _digitByDigit = RegExp(r'^[+*#\s]*\d(?:[ .-]+(?:[+*#]\s*)?\d)+$');
+final _digitsOnly = RegExp(r'^\d+$');
+final _blanks = RegExp(r'\s+');
+
+/// Whether a number, as it is written, may be two: "202 203", "112 110",
+/// "030 23125 417 112". "030 23125 112" is one, with the extension 112.
+bool _mayBeTwo(String run, String? country) {
+  if (_digitByDigit.hasMatch(run)) return false;
+  final all = run.replaceAll(_notDigit, '');
+  if (all.length < 7) {
+    return _parted.hasMatch(run) && !_isHelpNumber(all) && !run.startsWith(RegExp('[+0(#*]'));
+  }
+  final groups = run.trim().split(_blanks);
+  if (groups.length < 2) return false;
+  final first = groups.first, last = groups.last;
+  final cut = all.substring(0, all.length - last.replaceAll(_notDigit, '').length);
+  final before = run.startsWith('+') ? cut : cut.replaceFirst(RegExp('^00?'), '');
+  if (last.length >= 3 && proseEmergencyNumbers.contains(last) && before.length >= 10) return true;
+  final rest = all.length - first.length;
+  return _digitsOnly.hasMatch(first) &&
+      (_helpAtHome(country).contains(first) && rest >= 7 || proseEmergencyNumbers.contains(first) && all.length >= 12);
+}
+
+/// A text as it goes into the dial field: never half a word or a number.
+String _forField(String text) {
+  final line = text.replaceAll(_blanks, ' ');
+  if (line.length <= 60) return line;
+  final end = line.lastIndexOf(' ', 60);
+  return line.substring(0, end < 0 ? 0 : end);
+}
+
+List<Pasted> _numbersIn(String raw, int max, String? one, String? country) {
+  final text = raw.length > max || raw.contains(_rloOverride) ? '' : _helpNumberApart(_sanitizePasteText(raw), country);
   if (text.isNotEmpty && text.length <= max && !_nonAsciiNumber.hasMatch(text)) {
     final several = _severalNumbers(text);
     // "112, office 030 23125 417": the first number is not the one that is meant
@@ -628,7 +699,11 @@ List<Pasted> _numbersIn(String raw, int max, String? one) {
 /// The numbers Paste takes from [raw]: one, several to pick from with a fax
 /// named as such, or none. The same rules as the web caller's
 /// (web-ui/src/lib/caller/smartpaste.ts), held to the same cases.
-List<Pasted> pastedNumbers(String raw) => _numbersIn(raw, _maxPasteChars, extractPastedPhoneNumber(raw));
+///
+/// [country] is the phone system's: its own emergency numbers are kept apart
+/// from a number right after them.
+List<Pasted> pastedNumbers(String raw, {String? country}) =>
+    _numbersIn(raw, _maxPasteChars, extractPastedPhoneNumber(raw, country: country), country);
 
 /// What the dial shortcut does with a selected text: it calls [call], shows
 /// [choose] to pick from, or puts [fill] into the field.
@@ -636,30 +711,39 @@ typedef Selected = ({String? call, List<Pasted> choose, String fill});
 
 /// Calls the number that is meant: the only one in the text. Several are to
 /// pick from. Anything else goes into the field and nobody is called: a text
-/// in which no number is read, one whose number would be put together from
-/// two lines, and an emergency number with other words around it.
-Selected selectedNumber(String raw) {
-  final found = pastedNumbers(raw);
-  if (found.length > 1) return (call: null, choose: found, fill: '');
+/// in which no number is read, one whose number may be two or would be put
+/// together from two lines, and an emergency number with other words around
+/// it.
+Selected selectedNumber(String raw, {String? country}) {
+  Selected call(String number) => (call: number, choose: const [], fill: '');
   final text = _sanitizePasteText(raw);
-  final Selected asText = (call: null, choose: const [], fill: text);
-  if (found.isEmpty) return asText;
+  if (_helpNumberAlone(text) case final alone?) return call(alone);
+  final found = pastedNumbers(raw, country: country);
+  if (found.length > 1) return (call: null, choose: found, fill: '');
+  final Selected fill = (call: null, choose: const [], fill: _forField(text));
+  if (found.isEmpty) return fill;
   final number = found.single.number;
-  final digits = number.replaceAll(_notDigit, '');
-  final end = digits.length > 7 ? digits.substring(digits.length - 7) : digits;
-  if (!text.split('\n').any((line) => line.replaceAll(_notDigit, '').contains(end))) return asText;
-  final alone = _directPhoneChars.hasMatch(text) || _pastedUriScheme.hasMatch(text) && !text.contains(RegExp(r'\s'));
-  return _isHelpNumber(number) && !alone
+  if (_pastedUriScheme.hasMatch(text) && !text.contains(_blanks)) return call(number);
+  final line = text
+      .split('\n')
+      .map((l) => _helpNumberApart(l, country))
+      .where((l) => pastedNumbers(l, country: country).firstOrNull?.number == number)
+      .firstOrNull;
+  final run = line == null
+      ? null
+      : _run.allMatches(line).map((m) => m[0]!).where((w) => _cleanDialChunk(w) == number).firstOrNull;
+  if (run == null || _mayBeTwo(run, country)) return fill;
+  return _isHelpNumber(number) && !_directPhoneChars.hasMatch(text)
       ? (call: null, choose: const [], fill: number)
-      : (call: number, choose: const [], fill: '');
+      : call(number);
 }
 
 /// [text] for a field of one line: a "|" stands for the line breaks that part
 /// its numbers.
-String onOneLine(String text) {
+String onOneLine(String text, {String? country}) {
   // Nothing is read for numbers above the limit
   final read = text.length <= _maxPasteChars;
-  final several = read && pastedNumbers(text).length > 1;
+  final several = read && pastedNumbers(text, country: country).length > 1;
   final out = StringBuffer();
   var parted = false;
   for (final line in (read ? _apart(text) : text).split('\n')) {
@@ -677,10 +761,11 @@ String onOneLine(String text) {
 }
 
 /// The numbers the dial pad offers by itself for [raw].
-List<Pasted> smartPasteNumbers(String raw) => _numbersIn(
+List<Pasted> smartPasteNumbers(String raw, {String? country}) => _numbersIn(
   _sanitizePasteText(raw).length > 160 ? '' : raw,
   _maxSmartPasteRawChars,
-  extractSmartPastePhoneNumber(raw),
+  extractSmartPastePhoneNumber(raw, country: country),
+  country,
 );
 
 /// German area codes of two digits after the 0: Berlin, Hamburg, Frankfurt

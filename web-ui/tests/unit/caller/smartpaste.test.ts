@@ -16,12 +16,28 @@ const cases = JSON.parse(
 ) as {
 	several: [string, [string, boolean][]][];
 	notSeveral: [string, string][];
-	selected: [string, 'call' | 'fill', string][];
+	reads: {
+		home: string;
+		text: string;
+		paste: string | null;
+		shortcut: { call: string } | { fill: string };
+		tel?: string | null;
+	}[];
 	paste: [string, string][];
 	pasteRefused: string[];
 	offer: [string, string][];
 	offerRefused: string[];
 };
+
+const countries = path.resolve(__dirname, '../../../../neopbx-server/numbering/countries');
+const helpAt = (country: string) =>
+	new Set(
+		(
+			JSON.parse(fs.readFileSync(path.join(countries, `${country.toLowerCase()}.json`), 'utf8')) as {
+				emergency: { numbers: string[] };
+			}
+		).emergency.numbers
+	);
 
 const one = (number: string) => [{ number, fax: false }];
 
@@ -62,13 +78,33 @@ describe('smart paste, the same rules as the phone app', () => {
 		}
 	});
 
-	it('the dial shortcut calls only the number that is meant', () => {
-		for (const [input, does, want] of cases.selected)
-			expect(selectedNumber(input), input).toEqual({ [does]: want });
+	it('reads a text the same in Paste, for the dial shortcut and as a link', () => {
+		for (const { home, text, paste, shortcut, tel } of cases.reads) {
+			const help = helpAt(home);
+			const at = `${home}: ${text}`;
+			expect(pastedNumbers(text, help), at).toEqual(paste === null ? [] : one(paste));
+			expect(selectedNumber(text, help), at).toEqual(shortcut);
+			if (tel !== undefined)
+				expect(pastedNumbers('tel:' + text, help), at).toEqual(tel === null ? [] : one(tel));
+		}
+	});
+
+	it('the dial shortcut shows several numbers to pick from, and cuts a long text at a word', () => {
 		for (const [input, want] of cases.several)
 			expect(selectedNumber(input), input).toEqual({
 				choose: want.map(([number, fax]) => ({ number, fax }))
 			});
+		expect(selectedNumber('202 '.repeat(40))).toEqual({ fill: Array(15).fill('202').join(' ') });
+	});
+
+	it('the dial shortcut calls every form of an emergency number the server takes, alone', () => {
+		const forms = JSON.parse(
+			fs.readFileSync(path.resolve(countries, '../testdata/emergency_forms.json'), 'utf8')
+		) as Record<string, Record<string, string>>;
+		const refused = Object.entries(forms).flatMap(([home, list]) =>
+			Object.keys(list).filter((form) => !('call' in selectedNumber(form, helpAt(home))))
+		);
+		expect(refused).toEqual([]);
 	});
 
 	it('gives at most six', () => {

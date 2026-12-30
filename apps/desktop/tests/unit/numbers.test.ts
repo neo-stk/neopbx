@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	cleanNumber,
@@ -76,5 +78,31 @@ describe('numbers from outside', () => {
 		expect(formatDisplayNumber('+493023125417')).toBe('+49 30 23125 417');
 		expect(formatDisplayNumber('03023125234')).toBe('030 23125 234');
 		expect(formatDisplayNumber('202')).toBe('202');
+	});
+});
+
+/** The rows the web caller, the phone app and the browser extension are held to as well */
+const { reads } = JSON.parse(
+	fs.readFileSync(path.resolve(__dirname, '../../../../web-ui/tests/fixtures/smart-paste.json'), 'utf8')
+) as {
+	reads: { text: string; shortcut: { call?: string; fill?: string }; tel?: string | null }[];
+};
+
+describe('the shared cases of what a text means', () => {
+	it('a tel: link gives the number of its row', () => {
+		for (const { text, tel } of reads)
+			if (tel !== undefined)
+				expect(numberOfLink(`tel:${text}`)?.replace('*67', '#31#') ?? null, text).toBe(tel);
+	});
+
+	it('for the page of an older server a text gives the number that is meant or none', () => {
+		for (const { text, shortcut } of reads) {
+			const number = numberInText(text)?.replace('*67', '#31#') ?? null;
+			// A number that stands on a line of its own is one, though the page has to ask
+			const line = text.split('\n').find((l) => l.replace(/\D/g, '') === number);
+			// and an extension out of a sentence is called, as before
+			const extension = !!number && number.length < 6 && !isEmergencyNumber(number);
+			if (number && !extension && !(text.includes('\n') && line)) expect(number, text).toBe(shortcut.call);
+		}
 	});
 });

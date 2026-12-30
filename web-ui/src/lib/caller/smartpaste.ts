@@ -201,6 +201,20 @@ function notAPhoneNumber(token: string): boolean {
 	return SEMVER.test(t) && t.replace(/\D/g, '').length <= 6;
 }
 
+const ALONE = /^((?:#31#|\*31#|\*67|\*82)\s*)?(\+\d{1,3}\s*(?:\(0\))?\s*)?(\d[\d .-]*)$/;
+/** "112", "1.1.2", "116 117": not "1.12" or "11 2", which may be a date or two numbers */
+const AS_ONE = /^(?:\d{2,6}|\d(?:([ .-])\d(?:\1\d)*)|\d{3} \d{3})$/;
+
+/** The emergency number a text consists of, as it is dialled */
+function helpNumberAlone(text: string): string | null {
+	// France's "+15" is no country code
+	if (/^(?:#31#|\*31#)?\+\d+$/.test(text) && EMERGENCY.has(text.replace(/^.*\+/, ''))) return text;
+	const m = ALONE.exec(text);
+	if (!m?.[3] || !AS_ONE.test(m[3])) return null;
+	const digits = m[3].replace(/\D/g, '');
+	return EMERGENCY.has(digits) ? cleanChunk(`${m[1] ?? ''}${m[2] ?? ''}${digits}`) : null;
+}
+
 function direct(raw: string, minDigits: number, maxDigits: number): string | null {
 	if (RLO.test(raw)) return null;
 	let body = sanitize(raw);
@@ -302,10 +316,12 @@ interface Run {
 
 /** Whether the gap after `run` stands between two numbers, not inside one */
 function separates(run: Run, gap: string, rest: string): boolean {
-	if (run.digits < 7) return false;
+	const lines = gap.includes('\n');
+	if (run.digits < 7 && !lines) return false;
 	const right = digitsOf(PHONE_RUN.exec(rest)?.[0] ?? '').length;
 	if (!right) return false;
-	const lines = gap.includes('\n');
+	// "Zimmer 12", and a number on the next line
+	if (run.digits < 7) return STARTS_NUMBER.test(rest) && right >= 7;
 	if (STARTS_NUMBER.test(rest)) return lines || right >= 7;
 	// "0049 (0)221 / 4710123" is one number: before a gap stands a whole one
 	const whole = run.digits >= (run.begins ? 11 : 9);
@@ -383,7 +399,7 @@ function severalNumbers(sanitized: string): Pasted[] {
 			fax = true;
 			from = end + after[0].length;
 		}
-		if (digits.length > 16 || EMERGENCY.has(digits)) continue;
+		if (digits.length > 16 || isHelpNumber(cleaned)) continue;
 		const clear =
 			(/^[+0]/.test(plain) && digits.length >= 7) ||
 			((label !== null || PHONE_BEFORE.test(before)) && digits.length >= 6);
@@ -400,23 +416,40 @@ function severalNumbers(sanitized: string): Pasted[] {
 	return (clear.length ? clear : found).slice(0, MAX_CHOICE).map(({ number, fax }) => ({ number, fax }));
 }
 
-/** An emergency number or help line, also with a code or a country code before it ("+49 112") */
+/**
+ * An emergency number or help line of any country, also behind a code, a
+ * country code ("+49 112") or the digit for an outside line ("0 112"), which
+ * the server takes off the front.
+ */
 function isHelpNumber(number: string): boolean {
 	const plain = number.replace(SERVICE_CODE, '');
 	const digits = plain.replace(/\D/g, '');
-	return (
-		EMERGENCY.has(digits) || (plain.startsWith('+') && [1, 2, 3].some((n) => EMERGENCY.has(digits.slice(n))))
-	);
+	if (EMERGENCY.has(digits)) return true;
+	if (plain.startsWith('+')) return [1, 2, 3].some((n) => EMERGENCY.has(digits.slice(n)));
+	return digits.length > 3 && EMERGENCY.has(digits.slice(1));
 }
 
-/** An emergency number, a blank, and a whole number after it: "911 (212) 555-0142" is two */
-const HELP_FIRST = /(?<![\d+*#]|\d[\s()\-/.])(\d{2,6})\s+(?=[+(\d])([\d\s+()\-/.]*)/g;
+/** The emergency numbers and help lines of the server's country; empty while they are not known */
+let homeHelp: ReadonlySet<string> = new Set();
 
-function helpNumberApart(text: string): string {
+export function setHomeHelpNumbers(numbers: Iterable<string>): void {
+	homeHelp = new Set(numbers);
+}
+
+/** A number at the start of what is written with digits, a blank, and more after it */
+const HELP_FIRST = /(?<=(?:^|[^\d\s()\-/.+*#])[\s(]*)(\d{2,6})\s+(?=[+(\d])([\d\s+()\-/.]*)/g;
+
+/**
+ * "911 (212) 555-0142" in the US is two numbers. Only the country's own
+ * emergency numbers are taken off, and only before a whole number: with +, 0
+ * or a bracket in front, or of ten digits. Other countries' ones are the
+ * beginning of ordinary numbers ("984 555 0142"). A link is one number.
+ */
+function helpNumberApart(text: string, home: ReadonlySet<string>): string {
+	if (!home.size || URI_SCHEME.test(text)) return text;
 	return text.replace(HELP_FIRST, (all: string, help: string, rest: string) => {
 		const digits = rest.replace(/\D/g, '').length;
-		const whole = digits >= 7 && (help.length > 2 || /^\(?[+0]/.test(rest));
-		return EMERGENCY.has(help) && whole ? `${help} | ${rest}` : all;
+		return home.has(help) && digits >= 7 && (/^[+0(]/.test(rest) || digits >= 10) ? `${help} | ${rest}` : all;
 	});
 }
 
@@ -429,40 +462,41 @@ function numbersIn(text: string | null, one: string | null): Pasted[] {
 	return one === null ? [] : [{ number: one, fax: false }];
 }
 
-function usable(raw: string, max: number): string | null {
+function usable(raw: string, max: number, home: ReadonlySet<string>): string | null {
 	if (raw.length > max || RLO.test(raw)) return null;
-	const text = helpNumberApart(sanitize(raw));
+	const text = helpNumberApart(sanitize(raw), home);
 	if (!text || NON_ASCII_NUMBER.test(text) || !HAS_DIGIT.test(text)) return null;
 	if (whole(URL, text) || whole(EMAIL, text)) return null;
 	return text;
 }
 
 /** The numbers Paste takes from `raw`: one, several to pick from, or none */
-export function pastedNumbers(raw: string): Pasted[] {
-	return numbersIn(usable(raw, MAX_PASTE_CHARS), pastedNumber(raw));
+export function pastedNumbers(raw: string, home = homeHelp): Pasted[] {
+	return numbersIn(usable(raw, MAX_PASTE_CHARS, home), pastedNumber(raw, home));
 }
 
 /** The numbers the dial pad offers by itself for `raw` */
-export function smartPasteNumbers(raw: string): Pasted[] {
-	const text = usable(raw, MAX_OFFER_CHARS);
-	return numbersIn(text !== null && text.length > 160 ? null : text, smartPasteNumber(raw));
+export function smartPasteNumbers(raw: string, home = homeHelp): Pasted[] {
+	const text = usable(raw, MAX_OFFER_CHARS, home);
+	return numbersIn(text !== null && text.length > 160 ? null : text, smartPasteNumber(raw, home));
 }
 
 /** The number Paste takes from `raw`, or null when it holds none */
-function pastedNumber(raw: string): string | null {
-	const text = usable(raw, MAX_PASTE_CHARS);
+function pastedNumber(raw: string, home: ReadonlySet<string>): string | null {
+	const text = usable(raw, MAX_PASTE_CHARS, home);
 	if (text === null) return null;
-	const n = direct(text, 2, 18);
+	const n = helpNumberAlone(text.replace(/^tel:/i, '')) ?? direct(text, 2, 18);
 	if (n) return n;
 	// A link whose target is no phone number is not scraped for digits
-	if (URI_SCHEME.test(text) && !text.includes(' ')) return null;
+	if (URI_SCHEME.test(text) && (!text.includes(' ') || PHONE_CHARS.test(text.replace(URI_SCHEME, ''))))
+		return null;
 	if (PHONE_CHARS.test(text) || notAPhoneNumber(text)) return null;
 	return fromSentence(text, false);
 }
 
 /** The number the dial pad offers by itself for `raw`, or null */
-function smartPasteNumber(raw: string): string | null {
-	const text = usable(raw, MAX_OFFER_CHARS);
+function smartPasteNumber(raw: string, home: ReadonlySet<string>): string | null {
+	const text = usable(raw, MAX_OFFER_CHARS, home);
 	if (text === null || text.length > 160) return null;
 	if (URI_SCHEME.test(text)) return direct(text, 3, 16);
 	const n = direct(text, 6, 16);
@@ -474,20 +508,55 @@ function smartPasteNumber(raw: string): string | null {
 /** What the desktop app's dial shortcut does with a selected text */
 export type Selected = { call: string } | { choose: Pasted[] } | { fill: string };
 
+const RUN = /[\d+(#*][\d \t+()\-/.#*]*\d/g;
+
+/**
+ * Whether a number, as it is written, may be two: "202 203", "112 110",
+ * "030 23125 417 112". "030 23125 112" is one, with the extension 112.
+ */
+function mayBeTwo(run: string, home: ReadonlySet<string>): boolean {
+	// Digit by digit: "1 4 1 1 1 2"
+	if (/^[+*#\s]*\d(?:[ .-]+(?:[+*#]\s*)?\d)+$/.test(run)) return false;
+	const all = run.replace(/\D/g, '');
+	const groups = run.trim().split(/\s+/);
+	const first = groups[0] ?? '';
+	const last = groups.at(-1) ?? '';
+	if (all.length < 7) return /\d[\s.()-]+\d/.test(run) && !isHelpNumber(all) && !/^[+0(#*]/.test(run);
+	if (groups.length < 2) return false;
+	const before = all.slice(0, -last.length).replace(run.startsWith('+') ? /^$/ : /^00?/, '');
+	if (/^\d{3,}$/.test(last) && EMERGENCY.has(last) && before.length >= 10) return true;
+	const rest = all.length - first.length;
+	return (
+		/^\d+$/.test(first) && ((home.has(first) && rest >= 7) || (EMERGENCY.has(first) && all.length >= 12))
+	);
+}
+
+/** A text as it goes into the dial field: never half a word or a number */
+function forField(text: string): string {
+	const line = text.replace(/\s+/g, ' ');
+	return line.length <= 60 ? line : line.slice(0, line.lastIndexOf(' ', 60)).slice(0, 60);
+}
+
 /**
  * Calls the number that is meant: the only one in the text. Several are to
  * pick from. Anything else goes into the field and nobody is called: a text
- * in which no number is read, one whose number would be put together from
- * two lines, and an emergency number with other words around it.
+ * in which no number is read, one whose number may be two or would be put
+ * together from two lines, and an emergency number with other words around it.
  */
-export function selectedNumber(raw: string): Selected {
-	const found = pastedNumbers(raw);
-	if (found.length > 1) return { choose: found };
-	const number = found[0]?.number;
+export function selectedNumber(raw: string, home = homeHelp): Selected {
 	const text = sanitize(raw);
-	if (!number) return { fill: text };
-	const end = number.replace(/\D/g, '').slice(-7);
-	if (!text.split('\n').some((line) => line.replace(/\D/g, '').includes(end))) return { fill: text };
-	const alone = PHONE_CHARS.test(text) || (URI_SCHEME.test(text) && !/\s/.test(text));
-	return isHelpNumber(number) && !alone ? { fill: number } : { call: number };
+	const alone = helpNumberAlone(text.replace(/^tel:/i, ''));
+	if (alone) return { call: alone };
+	const found = pastedNumbers(raw, home);
+	if (found.length > 1) return { choose: found };
+	const fill = { fill: forField(text) };
+	const number = found[0]?.number;
+	if (!number) return fill;
+	const link = URI_SCHEME.test(text) && !/\s/.test(text);
+	if (link) return { call: number };
+	const lines = text.split('\n').map((l) => helpNumberApart(l, home));
+	const line = lines.find((l) => pastedNumbers(l, home)[0]?.number === number);
+	const run = line?.match(RUN)?.find((w) => cleanChunk(w) === number);
+	if (!run || mayBeTwo(run, home)) return fill;
+	return isHelpNumber(number) && !PHONE_CHARS.test(text) ? { fill: number } : { call: number };
 }

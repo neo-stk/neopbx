@@ -117,7 +117,7 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
             return;
           }
         }
-        final found = smartPasteNumbers(probe.text ?? '');
+        final found = smartPasteNumbers(probe.text ?? '', country: ref.read(systemCountryProvider).value);
         if (found.isEmpty) {
           if (token != null) _handledTokens.add(token);
           state = null;
@@ -169,7 +169,7 @@ class SmartPasteController extends Notifier<SmartPasteOffer?> {
     // The offer's rules, not Paste's: iOS offered it without the text, and a
     // sign-in code it took for a number goes into the field, never a call.
     // Several are shown to pick from.
-    final found = smartPasteNumbers(raw);
+    final found = smartPasteNumbers(raw, country: ref.read(systemCountryProvider).value);
     if (found.length != 1) {
       if (ref.read(dialProvider.notifier).tryPasteNumber(raw)) markHandled(ref.read(dialProvider));
       return null;

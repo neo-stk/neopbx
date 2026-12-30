@@ -851,10 +851,11 @@ class _Column extends ConsumerWidget {
   Widget _content(WidgetRef ref, StripState strip) {
     if (strip.query.isEmpty) return shell;
     final StripState(:query, :pasted) = strip;
-    if (!_filtersInPlace(strip.section) || _numbersIn(query, pasted: pasted).length > 1) {
+    if (!_filtersInPlace(strip.section) ||
+        _numbersIn(query, pasted: pasted, country: ref.watch(systemCountryProvider).value).length > 1) {
       return _keepDraft(ref, shell, _Results(query: query, pasted: pasted));
     }
-    final number = _numberIn(query, pasted: pasted);
+    final number = _numberIn(query, pasted: pasted, country: ref.watch(systemCountryProvider).value);
     if (number == null || number.isEmpty) return shell;
     return Column(
       children: [
@@ -1035,7 +1036,7 @@ class _Head extends ConsumerWidget {
                 controller: field,
                 autofocus: true,
                 textInputAction: TextInputAction.go,
-                pastedLines: onOneLine,
+                pastedLines: (text) => onOneLine(text, country: ref.read(systemCountryProvider).value),
                 onChanged: controller.type,
                 onSubmitted: (text) => unawaited(_callFirst(ref, text, section)),
               ),
@@ -1081,15 +1082,15 @@ class _CallNumber extends ConsumerWidget {
 /// The numbers in the field's text, several to pick from. One that was typed is
 /// called as typed, such as 0, *8 or *67 before a number; a pasted text is read
 /// for the numbers in it.
-List<Pasted> _numbersIn(String text, {required bool pasted}) {
-  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return pastedNumbers(text);
+List<Pasted> _numbersIn(String text, {required bool pasted, required String? country}) {
+  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return pastedNumbers(text, country: country);
   final typed = dialDigits(text);
   return [if (typed.isNotEmpty && typed != '+') (number: typed, fax: false)];
 }
 
 /// The one number in the field's text.
-String? _numberIn(String text, {required bool pasted}) {
-  final found = _numbersIn(text, pasted: pasted);
+String? _numberIn(String text, {required bool pasted, required String? country}) {
+  final found = _numbersIn(text, pasted: pasted, country: country);
   return found.length == 1 ? found.single.number : null;
 }
 
@@ -1102,7 +1103,11 @@ final _oneKey = RegExp(r'^\s*[*#]?\d\s*$');
 Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async {
   final query = text.trim();
   if (query.isEmpty) return;
-  final found = _numbersIn(query, pasted: ref.read(stripProvider).pasted);
+  final found = _numbersIn(
+    query,
+    pasted: ref.read(stripProvider).pasted,
+    country: ref.read(systemCountryProvider).value,
+  );
   // Several numbers: the person picks one
   if (found.length > 1) return;
   final inText = found.firstOrNull?.number;
@@ -1144,8 +1149,8 @@ class _Results extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final matches = ref.watch(stripMatchesProvider(query)).value ?? const <DialContact>[];
-    final several = _numbersIn(query, pasted: pasted);
-    final number = _numberIn(query, pasted: pasted);
+    final several = _numbersIn(query, pasted: pasted, country: ref.watch(systemCountryProvider).value);
+    final number = _numberIn(query, pasted: pasted, country: ref.watch(systemCountryProvider).value);
     final name = isNameQuery(query);
     Widget row(
       String name,

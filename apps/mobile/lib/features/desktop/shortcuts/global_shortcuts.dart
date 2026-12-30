@@ -201,12 +201,13 @@ Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) asy
       var text = await shortcuts.selection() ?? '';
       // Without a number in it an older copy may be meant, but not for one that cannot be read, such as two
       // numbers with only a blank between them
-      if (pastedNumbers(text).isEmpty &&
+      final country = ref.read(systemCountryProvider).value;
+      if (pastedNumbers(text, country: country).isEmpty &&
           text.replaceAll(RegExp(r'\D'), '').length < 7 &&
           !holdsSeparateHelpNumber(text)) {
         text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
       }
-      final selected = selectedNumber(text);
+      final selected = selectedNumber(text, country: country);
       if (selected.call case final number?) {
         await ref.read(callStarterProvider).call(number);
       } else {
@@ -214,7 +215,7 @@ Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) asy
         await window.show();
         final strip = ref.read(stripProvider.notifier)..dial();
         final field = selected.choose.isNotEmpty ? text : selected.fill;
-        if (field.contains(RegExp(r'\d'))) strip.type(onOneLine(field));
+        if (field.contains(RegExp(r'\d'))) strip.type(onOneLine(field, country: country));
       }
     case ShortcutAction.answer:
       if (call?.phase == CallPhase.incoming) source.actions.answer();
