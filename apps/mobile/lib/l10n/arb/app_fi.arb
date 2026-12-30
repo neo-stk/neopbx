@@ -651,6 +651,7 @@
   "desktopUpdateInstall": "Asenna versio {version}",
   "desktopUpdateInterrupted": "Aiempi ohjelmistoasennus tässä tietokoneessa keskeytyi. Ylläpitäjän on suoritettava ”sudo dpkg --configure -a”, ennen kuin päivityksen voi asentaa.",
   "desktopUpdateLocked": "Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.",
+  "desktopUpdateMoveApp": "Saat päivitykset, kun vedät NeoPBX:n Ohjelmat-kansioon ja avaat sen sieltä.",
   "desktopUpdateNoSpace": "Tässä tietokoneessa ei ole tarpeeksi vapaata tilaa päivitykselle.",
   "desktopUpdateNotWritable": "NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.",
   "desktopUpdateOthersOpen": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",

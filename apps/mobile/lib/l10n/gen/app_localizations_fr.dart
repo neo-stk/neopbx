@@ -2238,6 +2238,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un autre programme installe des logiciels en ce moment. Réessaie la mise à jour plus tard.';
 
   @override
+  String get desktopUpdateMoveApp =>
+      'Pour recevoir les mises à jour, faites glisser NeoPBX dans le dossier Applications et ouvrez-le depuis là.';
+
+  @override
   String get desktopUpdateNoSpace => 'Il n’y a pas assez d’espace libre sur cet ordinateur pour la mise à jour.';
 
   @override

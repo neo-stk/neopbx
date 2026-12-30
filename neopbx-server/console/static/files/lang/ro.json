@@ -8049,6 +8049,7 @@
       "update_install": "Instalează versiunea {version}",
       "update_interrupted": "O instalare anterioară de software pe acest computer a fost întreruptă. Un administrator trebuie să ruleze „sudo dpkg --configure -a” înainte ca actualizarea să poată fi instalată.",
       "update_locked": "Alt program instalează software în acest moment. Încearcă din nou actualizarea mai târziu.",
+      "update_move_app": "Pentru actualizări, trage NeoPBX în dosarul Aplicații și deschide-l de acolo.",
       "update_no_space": "Nu există suficient spațiu liber pe acest computer pentru actualizare.",
       "update_not_writable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
       "update_others_open": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",

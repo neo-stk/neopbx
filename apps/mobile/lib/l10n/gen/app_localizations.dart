@@ -4045,6 +4045,12 @@ abstract class AppLocalizations {
   /// **'Another program is installing software at the moment. Try the update again later.'**
   String get desktopUpdateLocked;
 
+  /// Product key mobile.desktop.update_move_app
+  ///
+  /// In en, this message translates to:
+  /// **'To get updates, drag NeoPBX into the Applications folder and open it from there.'**
+  String get desktopUpdateMoveApp;
+
   /// Product key mobile.desktop.update_no_space
   ///
   /// In en, this message translates to:

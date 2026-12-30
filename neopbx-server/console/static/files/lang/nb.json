@@ -8049,6 +8049,7 @@
       "update_install": "Installer versjon {version}",
       "update_interrupted": "En tidligere programvareinstallasjon på denne datamaskinen ble avbrutt. En administrator må kjøre «sudo dpkg --configure -a» før oppdateringen kan installeres.",
       "update_locked": "Et annet program installerer programvare akkurat nå. Prøv oppdateringen igjen senere.",
+      "update_move_app": "Dra NeoPBX til Programmer-mappen og åpne det derfra for å få oppdateringer.",
       "update_no_space": "Det er ikke nok ledig plass på denne datamaskinen til oppdateringen.",
       "update_not_writable": "NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.",
       "update_others_open": "Noen andre på denne datamaskinen har NeoPBX åpen. Installer oppdateringen når de har lukket den.",

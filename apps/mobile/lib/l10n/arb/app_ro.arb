@@ -651,6 +651,7 @@
   "desktopUpdateInstall": "Instalează versiunea {version}",
   "desktopUpdateInterrupted": "O instalare anterioară de software pe acest computer a fost întreruptă. Un administrator trebuie să ruleze „sudo dpkg --configure -a” înainte ca actualizarea să poată fi instalată.",
   "desktopUpdateLocked": "Alt program instalează software în acest moment. Încearcă din nou actualizarea mai târziu.",
+  "desktopUpdateMoveApp": "Pentru actualizări, trage NeoPBX în dosarul Aplicații și deschide-l de acolo.",
   "desktopUpdateNoSpace": "Nu există suficient spațiu liber pe acest computer pentru actualizare.",
   "desktopUpdateNotWritable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
   "desktopUpdateOthersOpen": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",

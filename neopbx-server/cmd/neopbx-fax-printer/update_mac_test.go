@@ -83,6 +83,20 @@ func macApp(path, version string) error {
 	return errors.Join(os.MkdirAll(path, 0o755), os.WriteFile(filepath.Join(path, "version"), []byte(version), 0o600))
 }
 
+// Without a place for the new app's sign of life nothing is replaced.
+func TestTheMacsUpdateNeedsAPlaceForTheResult(t *testing.T) {
+	dir := t.TempDir()
+	app, blocked := filepath.Join(dir, "NeoPBX.app"), filepath.Join(t.TempDir(), "file")
+	if err := errors.Join(macApp(app, "1.5.0"), os.WriteFile(blocked, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	m := &fakeMac{image: "1.6.0"}
+	updateMac(updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(t.TempDir(), "status"), result: filepath.Join(blocked, "result")}, m)
+	if v, _ := m.version(app); v != "1.5.0" || !slices.Equal(m.started, []string{"1.5.0"}) {
+		t.Errorf("the app is %s, started %q", v, m.started)
+	}
+}
+
 // Whatever happens, the folder holds one app that works, and nothing beside it.
 func TestTheMacsUpdateLeavesAnAppThatStarts(t *testing.T) {
 	oldLooks, oldWait := macLooks, macStartWait

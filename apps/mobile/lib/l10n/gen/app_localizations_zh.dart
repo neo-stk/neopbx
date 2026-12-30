@@ -2187,6 +2187,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopUpdateLocked => '另一个程序正在安装软件。请稍后再试更新。';
 
   @override
+  String get desktopUpdateMoveApp => '要获取更新，请将 NeoPBX 拖到“应用程序”文件夹，然后从那里打开。';
+
+  @override
   String get desktopUpdateNoSpace => '此计算机上没有足够的可用空间进行更新。';
 
   @override
@@ -7178,6 +7181,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopUpdateLocked => '另一個程式正在安裝軟體。請稍後再試更新。';
+
+  @override
+  String get desktopUpdateMoveApp => '若要取得更新，請將 NeoPBX 拖到「應用程式」檔案夾，然後從那裡打開。';
 
   @override
   String get desktopUpdateNoSpace => '此電腦沒有足夠的可用空間進行更新。';

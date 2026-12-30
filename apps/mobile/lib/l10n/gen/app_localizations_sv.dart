@@ -2226,6 +2226,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ett annat program installerar programvara just nu. Försök med uppdateringen igen senare.';
 
   @override
+  String get desktopUpdateMoveApp => 'Dra NeoPBX till mappen Program och öppna det därifrån för att få uppdateringar.';
+
+  @override
   String get desktopUpdateNoSpace =>
       'Det finns inte tillräckligt med ledigt utrymme på den här datorn för uppdateringen.';
 

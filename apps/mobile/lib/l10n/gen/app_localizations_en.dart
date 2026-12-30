@@ -2217,6 +2217,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopUpdateLocked => 'Another program is installing software at the moment. Try the update again later.';
 
   @override
+  String get desktopUpdateMoveApp => 'To get updates, drag NeoPBX into the Applications folder and open it from there.';
+
+  @override
   String get desktopUpdateNoSpace => 'There is not enough free space on this computer for the update.';
 
   @override

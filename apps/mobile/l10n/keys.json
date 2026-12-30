@@ -650,6 +650,7 @@
   "desktopUpdateInstall": "mobile.desktop.update_install",
   "desktopUpdateInterrupted": "mobile.desktop.update_interrupted",
   "desktopUpdateLocked": "mobile.desktop.update_locked",
+  "desktopUpdateMoveApp": "mobile.desktop.update_move_app",
   "desktopUpdateNoSpace": "mobile.desktop.update_no_space",
   "desktopUpdateNotWritable": "mobile.desktop.update_not_writable",
   "desktopUpdateOthersOpen": "mobile.desktop.update_others_open",

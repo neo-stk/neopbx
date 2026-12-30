@@ -2232,6 +2232,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Outro programa está a instalar software neste momento. Tenta a atualização mais tarde.';
 
   @override
+  String get desktopUpdateMoveApp =>
+      'Para receber atualizações, arraste o NeoPBX para a pasta Aplicações e abra-o a partir daí.';
+
+  @override
   String get desktopUpdateNoSpace => 'Não há espaço livre suficiente neste computador para a atualização.';
 
   @override

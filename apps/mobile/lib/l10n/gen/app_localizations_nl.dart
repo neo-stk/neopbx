@@ -2233,6 +2233,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Een ander programma installeert op dit moment software. Probeer de update later opnieuw.';
 
   @override
+  String get desktopUpdateMoveApp => 'Sleep NeoPBX voor updates naar de map Apps en open het vanaf daar.';
+
+  @override
   String get desktopUpdateNoSpace => 'Er is niet genoeg vrije ruimte op deze computer voor de update.';
 
   @override

@@ -8049,6 +8049,7 @@
       "update_install": "Instalar a versão {version}",
       "update_interrupted": "Uma instalação de software anterior neste computador foi interrompida. Um administrador tem de executar “sudo dpkg --configure -a” antes de a atualização poder ser instalada.",
       "update_locked": "Outro programa está a instalar software neste momento. Tenta a atualização mais tarde.",
+      "update_move_app": "Para receber atualizações, arraste o NeoPBX para a pasta Aplicações e abra-o a partir daí.",
       "update_no_space": "Não há espaço livre suficiente neste computador para a atualização.",
       "update_not_writable": "O NeoPBX não consegue se substituir na própria pasta. Para receber atualizações, mova o AppImage para uma pasta que você possa alterar.",
       "update_others_open": "Outra pessoa está com o NeoPBX aberto neste computador. Instale a atualização depois que ela o fechar.",

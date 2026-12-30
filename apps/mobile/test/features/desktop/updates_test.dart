@@ -22,6 +22,7 @@ import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/mac_install.dart';
 import 'package:neopbx/features/desktop/updates/quiet_moment.dart';
 import 'package:neopbx/features/desktop/updates/release_key.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
@@ -650,6 +651,7 @@ void main() {
       bool admin = true,
       bool replaceable = true,
       bool password = false,
+      MacPlace place = MacPlace.own,
       String? failure,
       PreferencesStore? preferences,
       String current = '1.0.0',
@@ -669,6 +671,7 @@ void main() {
           linuxCanInstallProvider.overrideWithValue(() async => password),
           linuxFailureProvider.overrideWithValue((_) => failure),
           appImageReplaceableProvider.overrideWithValue(() async => replaceable),
+          macPlaceProvider.overrideWithValue(() async => place),
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
           desktopWindowProvider.overrideWithValue(window),
           callStateSourceProvider.overrideWithValue(calls),
@@ -926,12 +929,12 @@ void main() {
       },
     );
 
-    // P155a (5): deb, rpm and the disk image are installed for the whole computer and have no raised step
+    // P155a (5): deb, rpm and a macOS app that only an administrator may change are installed for the whole computer and have no raised step
     // of the app's: a new version is only said, nothing is downloaded and no installer is offered
     for (final kind in ['deb', 'rpm', 'dmg']) {
       test('a $kind install only says that a version is out', () async {
         source = _Releases()..release('1.1.0', kind: kind);
-        final c = start(kind: kind);
+        final c = start(kind: kind, place: MacPlace.administrator);
         await c.read(updatesProvider.notifier).check();
         expect(c.read(updatesProvider).byAdministrator, AppVersion.parse('1.1.0'));
         expect(c.read(updatesProvider).ready, isNull);
@@ -940,6 +943,43 @@ void main() {
         expect(installed, isEmpty);
       });
     }
+
+    test('a macOS app installs its update where the account may change it, never during a call', () async {
+      source = _Releases()..release('1.1.0', kind: 'dmg');
+      final c = start(kind: 'dmg');
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).ready!.update.version, AppVersion.parse('1.1.0'));
+      calls.set(CallSamples.active);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      calls.set(null);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+      expect(installed, hasLength(1));
+    });
+
+    test('a macOS app that still runs from its disk image is offered none', () async {
+      source = _Releases()..release('1.1.0', kind: 'dmg');
+      final c = start(kind: 'dmg', place: MacPlace.elsewhere);
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).cannotReplace, isTrue);
+      expect(source.fetched, isEmpty);
+    });
+
+    test(
+      'where a macOS app runs from: its folder is asked, a disk image and a moved download are no install',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('mac-place');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        expect(macApp(executable: '${dir.path}/NeoPBX.app/Contents/MacOS/NeoPBX'), '${dir.path}/NeoPBX.app');
+        expect(macApp(executable: '${dir.path}/NeoPBX'), isNull);
+        Future<MacPlace> at(String folder) => macPlace(executable: '$folder/NeoPBX.app/Contents/MacOS/NeoPBX');
+        expect(await at(dir.path), MacPlace.own);
+        expect(dir.listSync(), isEmpty);
+        expect(await at('/no/Applications'), MacPlace.administrator);
+        expect(await at('/Volumes/NeoPBX'), MacPlace.elsewhere);
+        expect(await at('/private/var/folders/x/AppTranslocation/1/d'), MacPlace.elsewhere);
+      },
+    );
 
     test('an AppImage the account cannot replace is not offered', () async {
       final c = start(kind: 'appimage', replaceable: false);

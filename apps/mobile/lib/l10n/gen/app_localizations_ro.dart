@@ -2230,6 +2230,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Alt program instalează software în acest moment. Încearcă din nou actualizarea mai târziu.';
 
   @override
+  String get desktopUpdateMoveApp => 'Pentru actualizări, trage NeoPBX în dosarul Aplicații și deschide-l de acolo.';
+
+  @override
   String get desktopUpdateNoSpace => 'Nu există suficient spațiu liber pe acest computer pentru actualizare.';
 
   @override

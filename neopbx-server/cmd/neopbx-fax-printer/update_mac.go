@@ -100,12 +100,18 @@ func updateMac(a updateArgs, sys macSystem) int {
 	if err := sys.check(next); err != nil {
 		return failed("refused")
 	}
+	// The sign of life is that this file goes: without it nobody could tell
+	_ = os.MkdirAll(filepath.Dir(a.result), 0o700)
+	writeText(a.result, "ok "+a.version)
+	if !exists(a.result) {
+		fmt.Fprintln(os.Stderr, "update: the result can't be written to", a.result)
+		return failed("installer")
+	}
 	if err := sys.swap(app, next); err != nil {
 		fmt.Fprintln(os.Stderr, "update:", err)
 		return failed("installer")
 	}
 	// next is the old one from here on
-	writeText(a.result, "ok "+a.version)
 	if err := sys.start(app, macStartArgs(a)); err == nil && macStarted(a.result) {
 		_ = os.RemoveAll(work)
 		return 0

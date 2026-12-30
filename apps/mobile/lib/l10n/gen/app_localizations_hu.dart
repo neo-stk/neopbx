@@ -2228,6 +2228,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopUpdateLocked => 'Egy másik program éppen szoftvert telepít. Próbáld újra a frissítést később.';
 
   @override
+  String get desktopUpdateMoveApp => 'A frissítésekhez húzd a NeoPBX-et az Alkalmazások mappába, és onnan nyisd meg.';
+
+  @override
   String get desktopUpdateNoSpace => 'Nincs elég szabad hely ezen a számítógépen a frissítéshez.';
 
   @override

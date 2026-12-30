@@ -2190,6 +2190,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopUpdateLocked => '지금 다른 프로그램이 소프트웨어를 설치하고 있습니다. 나중에 업데이트를 다시 시도하세요.';
 
   @override
+  String get desktopUpdateMoveApp => '업데이트를 받으려면 NeoPBX를 응용 프로그램 폴더로 드래그한 다음 거기에서 여세요.';
+
+  @override
   String get desktopUpdateNoSpace => '이 컴퓨터에 업데이트를 위한 여유 공간이 부족합니다.';
 
   @override

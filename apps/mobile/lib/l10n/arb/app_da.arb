@@ -651,6 +651,7 @@
   "desktopUpdateInstall": "Installer version {version}",
   "desktopUpdateInterrupted": "En tidligere softwareinstallation på denne computer blev afbrudt. En administrator skal køre »sudo dpkg --configure -a«, før opdateringen kan installeres.",
   "desktopUpdateLocked": "Et andet program installerer software lige nu. Prøv opdateringen igen senere.",
+  "desktopUpdateMoveApp": "Træk NeoPBX til mappen Programmer, og åbn det derfra for at få opdateringer.",
   "desktopUpdateNoSpace": "Der er ikke nok ledig plads på denne computer til opdateringen.",
   "desktopUpdateNotWritable": "NeoPBX kan ikke erstatte sig selv i sin mappe. Flyt AppImage-filen til en mappe, du kan ændre, for at få opdateringer.",
   "desktopUpdateOthersOpen": "En anden på denne computer har NeoPBX åben. Installer opdateringen, når de har lukket den.",

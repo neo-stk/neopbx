@@ -20,6 +20,7 @@ import '../strip/strip_state.dart';
 import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
 import 'linux_install.dart';
+import 'mac_install.dart';
 import 'quiet_moment.dart';
 import 'release_key.dart';
 import 'windows_install.dart';
@@ -301,6 +302,35 @@ Future<InstallStart> installPackage(
       final said = await handOver(status, cancel, Duration(minutes: kind == 'msi' ? 15 : 1));
       if (said != 'ready') throw UpdateInstallRefused(said);
       return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
+    case 'dmg':
+      final app = macApp();
+      if (app == null) throw const UpdateInstallRefused('failed');
+      final status = File('${package.parent.path}/status');
+      final cancel = File('${package.parent.path}/cancel');
+      for (final f in [status, cancel]) {
+        if (f.existsSync()) f.deleteSync();
+      }
+      await Process.start(
+        '$app/Contents/MacOS/neopbx-fax-printer',
+        windowsHelperArgs(
+          kind: kind,
+          dir: app,
+          package: package.path,
+          version: '$version',
+          result: macUpdateResult(),
+          status: status.path,
+          cancel: cancel.path,
+          nonce: updateNonce(),
+          app: pid,
+          hidden: hidden,
+          behind: behind,
+        ),
+        mode: ProcessStartMode.detached,
+      );
+      // It copies the new app and has macOS check every file of it
+      final said = await handOver(status, cancel, const Duration(minutes: 10));
+      if (said != 'ready') throw UpdateInstallRefused(said);
+      return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
     case 'appimage':
       final replacement = await AppImageReplacement.prepare(
         package,
@@ -347,7 +377,6 @@ Future<InstallStart> installPackage(
         },
       );
     default:
-      // The disk image is installed for the whole computer and only said (P155a (5))
       throw const UpdateInstallRefused('failed');
   }
 }
@@ -376,7 +405,8 @@ class UpdateState {
   final AppVersion? failed;
 
   /// Why: `cancelled` (the system's prompt was declined), `others_open`,
-  /// `refused`, `fax_printer`, `app_running`, `installer`, `failed`.
+  /// `refused`, `fax_printer`, `app_running`, `installer`, `start` (the new
+  /// version did not start, and the one before is back), `failed`.
   final String? failedReason;
 
   /// A newer version for an app installed for the whole computer, which a
@@ -384,8 +414,8 @@ class UpdateState {
   /// who does (P155).
   final AppVersion? byAdministrator;
 
-  /// The AppImage is in a folder the account cannot change: Settings says
-  /// so instead of offering the update.
+  /// The AppImage is in a folder the account cannot change, or the macOS app
+  /// runs from its disk image: Settings says so instead of offering the update.
   final bool cannotReplace;
 
   /// The administrator's install waits: someone else on the computer has
@@ -471,7 +501,7 @@ class UpdateTry {
 }
 
 /// The packages that replace themselves without an administrator.
-const selfInstalling = {'exe', 'appimage'};
+const selfInstalling = {'exe', 'appimage', 'dmg'};
 
 /// Why this build does not look for updates; null when it does.
 final updaterOffProvider = Provider<String?>(
@@ -740,10 +770,18 @@ Future<bool> appImageReplaceable({String? executable, Map<String, String>? envir
 
 final appImageReplaceableProvider = Provider<Future<bool> Function()>((ref) => appImageReplaceable);
 
-/// Where the Windows install helper leaves its result for the next start;
-/// null elsewhere.
+/// Whether the running macOS app can take the place of itself.
+final macPlaceProvider = Provider<Future<MacPlace> Function()>((ref) => macPlace);
+
+/// Where the install helper of Windows and macOS leaves its result for the
+/// next start; null elsewhere. On macOS taking it is the new version's sign
+/// that it started, so it is read as the app starts.
 final updateResultFileProvider = Provider<String?>(
-  (ref) => defaultTargetPlatform == TargetPlatform.windows ? windowsUpdateResult() : null,
+  (ref) => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => windowsUpdateResult(),
+    TargetPlatform.macOS => macUpdateResult(),
+    _ => null,
+  },
 );
 
 /// Whether this Windows account is an administrator (also one whose rights
@@ -1017,13 +1055,20 @@ class Updates extends Notifier<UpdateState> {
         state = UpdateState(cannotReplace: true, checkedAt: DateTime.now());
         return;
       }
+      final place = updater.kind == 'dmg' ? await ref.read(macPlaceProvider)() : null;
+      if (place == MacPlace.elsewhere) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(cannotReplace: true, checkedAt: DateTime.now());
+        return;
+      }
       final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
       // An app installed for the whole computer is updated by an administrator, not from a person's
       // account: without those rights Settings only says that a version is out and who installs it (P155).
-      // The disk image has no raised step of the app's: always only said, nothing downloaded and no installer
-      // offered (P155a (5)), and so are deb and rpm where no password could install them (#3229)
+      // Nothing is downloaded and no installer offered (P155a (5)), and so it is for deb and rpm where no
+      // password could install them (#3229)
       final saidOnly =
-          updater.kind == 'dmg' ||
+          place == MacPlace.administrator ||
           linuxPackages.contains(updater.kind) && !await ref.read(linuxCanInstallProvider)() ||
           updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)();
       if (update != null && saidOnly) {

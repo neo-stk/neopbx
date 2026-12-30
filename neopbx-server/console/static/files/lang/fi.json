@@ -8049,6 +8049,7 @@
       "update_install": "Asenna versio {version}",
       "update_interrupted": "Aiempi ohjelmistoasennus tässä tietokoneessa keskeytyi. Ylläpitäjän on suoritettava ”sudo dpkg --configure -a”, ennen kuin päivityksen voi asentaa.",
       "update_locked": "Toinen ohjelma asentaa juuri ohjelmistoa. Yritä päivitystä myöhemmin uudelleen.",
+      "update_move_app": "Saat päivitykset, kun vedät NeoPBX:n Ohjelmat-kansioon ja avaat sen sieltä.",
       "update_no_space": "Tässä tietokoneessa ei ole tarpeeksi vapaata tilaa päivitykselle.",
       "update_not_writable": "NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.",
       "update_others_open": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",

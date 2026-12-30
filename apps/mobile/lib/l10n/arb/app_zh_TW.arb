@@ -651,6 +651,7 @@
   "desktopUpdateInstall": "安裝版本 {version}",
   "desktopUpdateInterrupted": "此電腦上先前的軟體安裝被中斷。管理員需要先執行「sudo dpkg --configure -a」，才能安裝更新。",
   "desktopUpdateLocked": "另一個程式正在安裝軟體。請稍後再試更新。",
+  "desktopUpdateMoveApp": "若要取得更新，請將 NeoPBX 拖到「應用程式」檔案夾，然後從那裡打開。",
   "desktopUpdateNoSpace": "此電腦沒有足夠的可用空間進行更新。",
   "desktopUpdateNotWritable": "NeoPBX 無法在其資料夾中取代自身。若要取得更新，請將 AppImage 移到你可以修改的資料夾。",
   "desktopUpdateOthersOpen": "此電腦上有其他人開啟了 NeoPBX。請在對方關閉後再安裝更新。",

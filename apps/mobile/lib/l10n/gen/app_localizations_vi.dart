@@ -2221,6 +2221,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopUpdateLocked => 'Một chương trình khác đang cài đặt phần mềm. Hãy thử cập nhật lại sau.';
 
   @override
+  String get desktopUpdateMoveApp => 'Để nhận bản cập nhật, hãy kéo NeoPBX vào thư mục Ứng dụng và mở từ đó.';
+
+  @override
   String get desktopUpdateNoSpace => 'Máy tính này không đủ dung lượng trống cho bản cập nhật.';
 
   @override
