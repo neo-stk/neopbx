@@ -204,3 +204,50 @@ func TestWhoWaitsIsReadWithTheRightToLetThemIn(t *testing.T) {
 		t.Errorf("without the right: %+v, %v", list, err)
 	}
 }
+
+// Whoever waits is told of also when the store gave no answer the first time.
+func TestAnUnreadLobbyIsToldInAMoment(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	var told []Knock
+	w.svc.SetKnocked(func(_ int64, k Knock, _ bool) { told = append(told, k) })
+	var later []func()
+	w.svc.later = func(_ time.Duration, fn func()) { later = append(later, fn) }
+	m := roomOf(w, anna)
+	for _, name := range []string{"Mira", "Lea"} {
+		if _, err := w.join(m, name, nil, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The second one waits to be told, and the store answers nothing meanwhile
+	if len(told) != 1 || len(later) != 1 {
+		t.Fatalf("told %+v, %d waits", told, len(later))
+	}
+	if _, err := w.db.Exec(w.ctx, `ALTER TABLE meeting_participants RENAME TO away`); err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(knockTellEvery)
+	later[0]()
+	if len(told) != 1 || len(later) != 2 {
+		t.Fatalf("without the store: told %+v, %d waits", told[1:], len(later))
+	}
+	if _, err := w.db.Exec(w.ctx, `ALTER TABLE away RENAME TO meeting_participants`); err != nil {
+		t.Fatal(err)
+	}
+	later[1]()
+	if len(told) != 2 || told[1].Count != 2 || len(later) != 2 {
+		t.Errorf("once it answers: told %+v, %d waits", told[1:], len(later))
+	}
+	// A meeting that is gone is nobody's news
+	if _, err := w.join(m, "Ben", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.db.Exec(w.ctx, `DELETE FROM meetings`); err != nil {
+		t.Fatal(err)
+	}
+	n := len(later)
+	later[n-1]()
+	if len(later) != n {
+		t.Error("a deleted meeting is tried again")
+	}
+}

@@ -254,3 +254,48 @@ func TestTwoRoomsInOneCallAreNotRecorded(t *testing.T) {
 		}
 	}
 }
+
+// A server that crashed between muting somebody and noting it leaves nobody
+// silent: the next one unmutes whoever may be heard, whatever its list says.
+func TestNobodyStaysSilentAfterACrash(t *testing.T) {
+	h := newDialHarness(t)
+	anna, m := h.live()
+	h.bobIn(anna, m)
+	// As the server before left them, without a word in its snapshot
+	mute := func() {
+		t.Helper()
+		ways := map[asterisk.ChannelID]asterisk.Direction{}
+		h.inCall(func(c *engine.Call, _ *roomCall) {
+			for _, l := range c.Parties() {
+				ways[l.Channel] = asterisk.DirectionIn
+				if l.ToEndpoint() {
+					ways[l.Channel] = asterisk.DirectionOut
+				}
+			}
+		})
+		if len(ways) != 2 {
+			t.Fatalf("legs %v", ways)
+		}
+		for id, way := range ways {
+			if err := h.ast.Mute(h.ctx, id, way); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if h.sfu.TalksTo(h.bob) {
+			t.Fatal("nobody is silent, so nothing is given back")
+		}
+	}
+	mute()
+	h.restart()
+	h.until("bob and the room to hear each other", func() bool { return h.sfu.TalksTo(h.bob) && h.bob.TalksTo(h.sfu) })
+
+	// The next server knows the meeting, so whoever was not told of a recording
+	// stays muted until they were
+	h.record(anna, m)
+	h.settle()
+	if h.bob.Muted() != asterisk.DirectionIn {
+		t.Fatalf("bob is heard in the recording before he was told: muted %q", h.bob.Muted())
+	}
+	h.restart()
+	h.until("bob to be heard after the notice", func() bool { h.advance(time.Second); return h.notices() >= 2 && h.sfu.TalksTo(h.bob) })
+}

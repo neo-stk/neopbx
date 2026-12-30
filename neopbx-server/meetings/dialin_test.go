@@ -40,6 +40,8 @@ type dialHarness struct {
 	bob   *fake.Phone
 	dept  int64
 	ids   int
+	// restart crashes the server and starts the next one.
+	restart func()
 }
 
 func newDialHarness(t *testing.T, opts ...func(*engine.Config, *engine.Routing)) *dialHarness {
@@ -78,10 +80,30 @@ func newDialHarness(t *testing.T, opts ...func(*engine.Config, *engine.Routing))
 	}
 	d.Engine = func() *engine.Engine { return h.eng }
 	w.svc.SetDialer(d, func(context.Context, int64) (string, error) { return "bob", nil })
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { _ = h.eng.Run(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	run := func() (stop func()) {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		eng := h.eng
+		go func() { _ = eng.Run(ctx); close(done) }()
+		return func() { cancel(); <-done }
+	}
+	stop := run()
+	t.Cleanup(func() { stop() })
+	h.restart = func() {
+		t.Helper()
+		stop()
+		d.mu.Lock()
+		d.rooms = nil
+		d.mu.Unlock()
+		if h.eng, err = engine.New(cfg); err != nil {
+			t.Fatal(err)
+		}
+		stop = run()
+		h.ast.Disconnect()
+		h.ast.Reconnect()
+		h.settle()
+		h.advance(5 * time.Second)
+	}
 	h.trunk = h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 	h.sfu = h.ast.AddPhone("127.0.0.1:5070", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Millisecond})
 	h.bob = h.ast.AddPhone("dev-b1", asterisk.Party{Name: "Bob", Number: "202"}, fake.Behaviour{})

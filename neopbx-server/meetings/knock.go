@@ -2,6 +2,7 @@ package meetings
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -123,23 +124,54 @@ func (s *Service) tellLobby(meeting int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	m, err := Get(ctx, s.db, meeting)
-	if err != nil {
+	if errors.Is(err, ErrNotFound) {
 		return // deleted meanwhile
 	}
-	s.notify(ctx, m, Update{Kind: UpdateLobby})
-	s.tellOrganiser(ctx, m, came)
+	if err == nil {
+		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		err = s.tryOrganiser(ctx, m, came)
+	}
+	if err == nil {
+		return
+	}
+	s.log.Warn("a meeting's lobby could not be read; it is tried again", "meeting", meeting, "err", err)
+	s.lobbyDue(meeting, came)
 }
 
+// lobbyDue has what was not told go with the next time.
+func (s *Service) lobbyDue(meeting int64, came bool) {
+	s.mu.Lock()
+	n := s.lobbies[meeting]
+	if n == nil {
+		n = &lobbyNews{at: s.now()}
+		s.lobbies[meeting] = n
+	}
+	wait := !n.due
+	n.due, n.came = true, n.came || came
+	s.mu.Unlock()
+	if wait {
+		s.later(knockTellEvery, func() { s.tellLobby(meeting) })
+	}
+}
+
+// tellOrganiser says who waits, now or, when that could not be read, in a moment.
 func (s *Service) tellOrganiser(ctx context.Context, m *Meeting, came bool) {
+	if err := s.tryOrganiser(ctx, m, came); err != nil {
+		s.log.Warn("the organiser was not told who waits; it is tried again", "meeting", m.ID, "err", err)
+		s.lobbyDue(m.id, came)
+	}
+}
+
+func (s *Service) tryOrganiser(ctx context.Context, m *Meeting, came bool) error {
 	if s.knocked == nil || m.organiserID == 0 {
-		return
+		return nil
 	}
 	k, err := s.knock(ctx, m)
 	if err != nil {
-		s.log.Warn("the organiser was not told who waits", "meeting", m.ID, "err", err)
-		return
+		return err
 	}
 	s.knocked(m.organiserID, k, came && len(k.Waiting) > 0 && s.knockPushDue(m.id))
+	return nil
 }
 
 // knockPushDue reports whether a meeting may push now, and notes that it does.
