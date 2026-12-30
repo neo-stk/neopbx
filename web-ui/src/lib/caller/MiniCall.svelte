@@ -135,7 +135,7 @@
 						title={t('caller.call.audio')}
 						aria-expanded={!!devices}
 						disabled={call.reconnectingSeconds !== null}
-						onclick={on.audio}><Glyph name={devices ? 'close' : 'audio'} /></button
+						onclick={on.audio}><Glyph name="audio" /></button
 					>{/if}{/if}
 			<button
 				type="button"
@@ -289,7 +289,8 @@
 			background-color var(--np-motion-fill),
 			color var(--np-motion-fill);
 	}
-	.key[aria-pressed='true'] {
+	.key[aria-pressed='true'],
+	.key[aria-expanded='true'] {
 		border-color: var(--np-ink);
 		background: var(--np-ink);
 		color: var(--np-inverse);
@@ -334,7 +335,7 @@
 		inset-block-end: calc(100% + 4px);
 	}
 	@media (hover: hover) {
-		.key:not([aria-pressed='true']):not(:disabled):hover {
+		.key:not([aria-pressed='true'], [aria-expanded='true']):not(:disabled):hover {
 			background: var(--np-hover);
 		}
 		.hangup:hover,

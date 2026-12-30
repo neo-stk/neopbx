@@ -77,11 +77,6 @@
 		margin: 0 0 var(--np-space-3);
 		color: var(--np-ink-2);
 	}
-	.actions {
-		display: flex;
-		gap: var(--np-space-2);
-		padding-top: var(--np-space-3);
-	}
 	.foot {
 		display: flex;
 		gap: var(--np-space-2);

@@ -494,7 +494,7 @@
 				camera: () => void toggleCamera(),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),
-				audio: (a) => ui.openSheet('audio', a),
+				audio: (a) => (ui.sheet?.kind === 'audio' ? ui.closeSheet() : ui.openSheet('audio', a)),
 				transfer: (a) => ui.openSheet('transfer', a),
 				add: (a) => ui.openSheet('add', a),
 				record: () => void ui.toggleRecord(current),

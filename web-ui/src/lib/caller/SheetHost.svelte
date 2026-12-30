@@ -130,6 +130,22 @@
 		void goto(link(href));
 	}
 	const systems = $derived(desktopSystems.list.length > 1 || desktopSystems.canManage);
+
+	/** Where a running call's keys begin and end, and where Hang up does: the list of devices leaves them free */
+	function hangupAndKeys(): { top: number; right: number; bottom: number } | null {
+		const call = ui.sheet?.anchor?.closest('.np-call');
+		// What is seen of the keys: their cells are wider
+		const keys = [...(call?.querySelectorAll('.controls .face, .controls .label') ?? [])].map((k) =>
+			k.getBoundingClientRect()
+		);
+		const hangup = call?.querySelector('.np-hangup')?.getBoundingClientRect();
+		if (!keys.length || !hangup) return null;
+		return {
+			top: Math.min(...keys.map((k) => k.top)),
+			right: Math.max(hangup.right, ...keys.map((k) => k.right)),
+			bottom: hangup.top
+		};
+	}
 </script>
 
 {#snippet done()}
@@ -140,7 +156,8 @@
 	open={kind !== null}
 	{title}
 	kind={kind ?? undefined}
-	mode={viewport.sheetMode}
+	mode={kind === 'audio' ? 'popover' : viewport.sheetMode}
+	clear={kind === 'audio' ? hangupAndKeys : undefined}
 	anchor={ui.sheet?.anchor ?? null}
 	onclose={() => ui.closeSheet()}
 	foot={kind === 'transfer' || kind === 'add'
@@ -268,13 +285,14 @@
 			onmicrophone={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
 			onspeaker={(id) => void phone.phone.selectSpeaker(id)}
 		/>
-		<LineRow
-			label={t('caller.call.noise')}
-			glyph="noise"
-			checked={snap.noise_suppression}
-			onclick={() =>
-				void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
-		/>
+		<div class="noise">
+			<LineRow
+				label={t('caller.call.noise')}
+				checked={snap.noise_suppression}
+				onclick={() =>
+					void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
+			/>
+		</div>
 	{:else if kind === 'keypad'}
 		<output class="readout" aria-label={t('caller.dial.tones_sent')}>{ui.dtmf}</output>
 		<Keypad label={t('caller.dial.keys')} small pressed={ui.pressed} onkey={(k) => ui.tone(k)} />
@@ -391,6 +409,13 @@
 {/snippet}
 
 <style>
+	/* As the rows of devices above it */
+	.noise :global(.np-line-row) {
+		min-height: var(--np-touch);
+		padding-inline: var(--np-space-1);
+		font-size: var(--np-size-3);
+		font-weight: 500;
+	}
 	.readout {
 		min-height: var(--np-line-4);
 		font: 500 var(--np-size-4) / var(--np-line-4) var(--np-font-display);
