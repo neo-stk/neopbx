@@ -237,8 +237,8 @@ func (s *Service) saved(ctx context.Context, id int64) (TargetRow, error) {
 
 // UpdateTarget changes a target: its name, whether it is on, and its
 // settings. A secret left empty in st keeps the stored one while it would
-// still go to the same place: the same kind, and for SFTP the same host,
-// port and user, for S3 the same endpoint and access key. Otherwise the
+// still go to the same place: the same kind, and for SFTP, SMB and FTP the
+// same host, port and user, for FTP also encrypted the same way, for S3 the same endpoint and access key. Otherwise the
 // secret has to be given again, so nobody can send a stored password to
 // a server of their own.
 //
@@ -309,6 +309,17 @@ func samePlace(have, next target.Settings) bool {
 			port = 22
 		}
 		return strings.EqualFold(have.Host, next.Host) && have.Port == port && have.User == next.User
+	case target.KindSMB, target.KindFTP:
+		have, next := have, next
+		for _, s := range []*target.Settings{&have, &next} {
+			// With the usual port and encryption filled in
+			s.Password = "x"
+			if s.Check("") != nil {
+				return false
+			}
+		}
+		return strings.EqualFold(have.Host, next.Host) && have.Port == next.Port && have.User == next.User &&
+			strings.EqualFold(have.Domain, next.Domain) && have.TLS == next.TLS
 	case target.KindS3:
 		return strings.TrimSuffix(have.Endpoint, "/") == strings.TrimSuffix(next.Endpoint, "/") && have.AccessKeyID == next.AccessKeyID
 	}

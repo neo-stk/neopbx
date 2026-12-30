@@ -6,6 +6,7 @@ toolchain go1.26.12
 
 require (
 	filippo.io/age v1.3.2
+	github.com/cloudsoda/go-smb2 v0.0.0-20261105190815-95be04a983b8
 	github.com/coder/websocket v1.8.15
 	github.com/darui3018823/opus v1.9.1
 	github.com/disgoorg/godave v0.3.0
@@ -18,6 +19,7 @@ require (
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/icholy/digest v1.2.0
 	github.com/jackc/pgx/v5 v5.10.0
+	github.com/jlaffaye/ftp v0.2.4
 	github.com/neodeskapp/neopbx/relay v0.0.0
 	github.com/pion/dtls/v3 v3.1.16
 	github.com/pion/srtp/v3 v3.1.3
@@ -36,6 +38,18 @@ require (
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.55.0
 	rsc.io/qr v0.2.0
+)
+
+require (
+	github.com/cloudsoda/sddl v0.0.0-20261105185302-1c8f96799263 // indirect
+	github.com/geoffgarside/ber v1.1.0 // indirect
+	github.com/hashicorp/go-uuid v1.0.3 // indirect
+	github.com/jcmturner/aescts/v2 v2.0.0 // indirect
+	github.com/jcmturner/dnsutils/v2 v2.0.0 // indirect
+	github.com/jcmturner/gofork v1.7.6 // indirect
+	github.com/jcmturner/goidentity/v6 v6.0.1 // indirect
+	github.com/jcmturner/gokrb5/v8 v8.4.4 // indirect
+	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
 )
 
 require (

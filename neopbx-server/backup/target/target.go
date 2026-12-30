@@ -1,17 +1,17 @@
 // Package target copies backup files to places off the server: a folder
-// (a mounted network drive), an SFTP server and S3-compatible storage. All
-// three are one interface, so the schedule and the console treat them
-// alike.
+// (a mounted network drive), an SFTP server, a share on a file server (SMB), an
+// FTP server and S3-compatible storage. All are one interface, so the schedule
+// and the console treat them alike.
 //
 // A target holds only finished files: an upload goes to a temporary name
-// first and is renamed (SFTP, folder) or appears at once when complete
+// first and is renamed (folder, SFTP, SMB, FTP) or appears at once when complete
 // (S3). Names are the backups' file names; List returns only those, so a
 // target folder may hold other files.
 //
-// The SFTP and S3 targets connect only where package ssrfguard lets them:
-// public addresses, and private ones inside the networks the admin allowed
-// for that target. SFTP checks the server's host key against the one the
-// admin trusted.
+// All but the folder connect only where package ssrfguard lets them: public
+// addresses, and private ones inside the networks the admin allowed for that
+// target. SFTP checks the server's host key against the one the admin trusted,
+// FTP the certificate, which a public authority signed or the admin trusted.
 package target
 
 import (
@@ -23,9 +23,11 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 )
@@ -34,6 +36,8 @@ import (
 const (
 	KindFolder = "folder"
 	KindSFTP   = "sftp"
+	KindSMB    = "smb"
+	KindFTP    = "ftp"
 	KindS3     = "s3"
 )
 
@@ -73,9 +77,9 @@ type Settings struct {
 	// disk, where a drive that is not mounted leaves an empty one.
 	OwnDisk bool `json:"own_disk,omitempty"`
 
-	// SFTP: the server, the account and the folder. HostKey is the
-	// server's public key in authorized_keys form, which the admin trusts,
-	// or several, one a line.
+	// SFTP, SMB and FTP: the server, the account and the folder. HostKey is
+	// what the admin trusts, or several, one a line: an SFTP server's public
+	// key in authorized_keys form, the SHA-256 of an FTP server's certificate.
 	Host     string `json:"host,omitempty"`
 	Port     int    `json:"port,omitempty"`
 	User     string `json:"user,omitempty"`
@@ -84,6 +88,12 @@ type Settings struct {
 	Password string `json:"-"`
 	// PrivateKey is a PEM private key (OpenSSH or PKCS#8), unencrypted.
 	PrivateKey string `json:"-"`
+
+	// SMB: the share the folder is in, and the account's domain, if it has one.
+	Share  string `json:"share,omitempty"`
+	Domain string `json:"domain,omitempty"`
+	// TLS is how an FTP target is encrypted (TLSExplicit when empty).
+	TLS string `json:"tls,omitempty"`
 
 	// S3: the endpoint (https://s3.eu-central-1.amazonaws.com), region,
 	// bucket and a prefix for the names; PathStyle puts the bucket into
@@ -134,6 +144,10 @@ var (
 	regionPattern = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 	hostPattern   = regexp.MustCompile(`^[A-Za-z0-9.:\[\]-]{1,253}$`)
 	userPattern   = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
+	// What Windows takes as an account, a share and a domain
+	smbUserPattern = regexp.MustCompile(`^[^\x00-\x1f"/\\\[\]:;|=,+*?<>]{1,104}$`)
+	sharePattern   = regexp.MustCompile(`^[^\x00-\x1f"/\\\[\]:;|=,+*?<>]{1,80}$`)
+	domainPattern  = regexp.MustCompile(`^[A-Za-z0-9._-]{0,255}$`)
 )
 
 // Check reads the settings of a kind and fills defaults (the SFTP port).
@@ -181,6 +195,8 @@ func (s *Settings) Check(ownBackupDir string) error {
 		if strings.Contains(s.Folder, "\x00") {
 			return bad("folder", "not a path")
 		}
+	case KindSMB, KindFTP:
+		return s.checkRemote()
 	case KindS3:
 		u, err := checkEndpoint(s.Endpoint, len(s.AllowedNetworks) > 0)
 		if err != nil {
@@ -207,9 +223,64 @@ func (s *Settings) Check(ownBackupDir string) error {
 			return bad("secret_access_key", "a secret key is needed")
 		}
 	default:
-		return bad("kind", "folder, sftp or s3")
+		return bad("kind", "folder, sftp, smb, ftp or s3")
 	}
 	return nil
+}
+
+// checkRemote checks the settings of an SMB or FTP target.
+func (s *Settings) checkRemote() error {
+	if !hostPattern.MatchString(s.Host) {
+		return bad("host", "a host name or address is needed")
+	}
+	if strings.ContainsFunc(s.Folder, unicode.IsControl) || slices.Contains(strings.FieldsFunc(s.Folder, func(r rune) bool { return r == '/' || r == '\\' }), "..") {
+		return bad("folder", "not a path")
+	}
+	users, port := smbUserPattern, 445
+	if s.Kind == KindSMB {
+		if !sharePattern.MatchString(s.Share) || strings.TrimSpace(s.Share) != s.Share {
+			return bad("share", "the name of a share is needed")
+		}
+		if !domainPattern.MatchString(s.Domain) {
+			return bad("domain", "not a domain")
+		}
+	} else {
+		switch s.TLS {
+		case "":
+			s.TLS = TLSExplicit
+		case TLSExplicit, TLSImplicit:
+		case TLSNone:
+			if len(s.AllowedNetworks) == 0 {
+				return bad("tls", "without TLS the target has to be in an allowed network")
+			}
+		default:
+			return bad("tls", "explicit, implicit or none")
+		}
+		if _, err := parseFingerprints(s.HostKey); err != nil {
+			return bad("host_key", err.Error())
+		}
+		users, port = userPattern, s.ftpPort()
+	}
+	if s.Port == 0 {
+		s.Port = port
+	}
+	if s.Port < 1 || s.Port > 65535 {
+		return bad("port", "a port from 1 to 65535 is needed")
+	}
+	if !users.MatchString(s.User) {
+		return bad("user", "a user name is needed")
+	}
+	if s.Password == "" || strings.ContainsFunc(s.Password, unicode.IsControl) {
+		return bad("password", "a password is needed")
+	}
+	return nil
+}
+
+func (s Settings) ftpPort() int {
+	if s.TLS == TLSImplicit {
+		return 990
+	}
+	return 21
 }
 
 // ErrHostKey is the error of an SFTP server whose host key is not the
@@ -255,10 +326,30 @@ func (s Settings) Place() string {
 			folder = strings.TrimRight("/~/"+strings.TrimPrefix(folder, "./"), "/")
 		}
 		return "sftp://" + s.User + "@" + net.JoinHostPort(strings.ToLower(strings.Trim(s.Host, "[]")), strconv.Itoa(port)) + folder
+	case KindSMB:
+		user := s.User
+		if s.Domain != "" {
+			user = s.Domain + ";" + user
+		}
+		return "smb://" + user + "@" + s.server(445) + strings.TrimRight("/"+s.Share+"/"+strings.Trim(strings.ReplaceAll(s.Folder, `\`, "/"), "/"), "/")
+	case KindFTP:
+		folder := strings.TrimRight(s.Folder, "/")
+		if !strings.HasPrefix(s.Folder, "/") {
+			folder = strings.TrimRight("/~/"+strings.TrimPrefix(folder, "./"), "/")
+		}
+		return "ftp://" + s.User + "@" + s.server(s.ftpPort()) + folder
 	case KindS3:
 		return strings.TrimRight(strings.TrimSuffix(strings.ToLower(s.Endpoint), "/")+"/"+s.Bucket+"/"+strings.Trim(s.Prefix, "/"), "/")
 	}
 	return path.Clean(s.Path)
+}
+
+// server is the host with its port, usual when none is set.
+func (s Settings) server(usual int) string {
+	if s.Port != 0 {
+		usual = s.Port
+	}
+	return net.JoinHostPort(strings.ToLower(strings.Trim(s.Host, "[]")), strconv.Itoa(usual))
 }
 
 // SamePlace reports whether two targets keep their files at the same place, as
@@ -278,7 +369,12 @@ func (s Settings) plain() string {
 		return h
 	}
 	switch s.Kind {
-	case KindSFTP:
+	case KindSMB:
+		// Neither share nor folder cares about upper case
+		s.Host = host(s.Host)
+		s.User, s.Domain, s.Share = strings.ToLower(s.User), strings.ToLower(s.Domain), strings.ToLower(s.Share)
+		s.Folder = strings.ToLower(strings.TrimPrefix(path.Clean("/"+strings.ReplaceAll(s.Folder, `\`, "/")), "/"))
+	case KindSFTP, KindFTP:
 		s.Host = host(s.Host)
 		s.Folder = path.Clean(s.Folder)
 		if s.Folder == "." {
@@ -329,10 +425,14 @@ func Open(ctx context.Context, s Settings, o Options) (Target, error) {
 		return &folder{dir: s.Path}, nil
 	case KindSFTP:
 		return openSFTP(ctx, s, o)
+	case KindSMB:
+		return openSMB(ctx, s, o)
+	case KindFTP:
+		return openFTP(ctx, s, o)
 	case KindS3:
 		return openS3(s, o)
 	}
-	return nil, bad("kind", "folder, sftp or s3")
+	return nil, bad("kind", "folder, sftp, smb, ftp or s3")
 }
 
 // OpenBackups is Open for the backups on a target, with what tells whether it
@@ -371,7 +471,7 @@ func OpenFiles(ctx context.Context, s Settings, o Options, sub string, names *re
 	switch s.Kind {
 	case KindFolder:
 		s.Path = strings.TrimRight(s.Path, "/") + "/" + sub
-	case KindSFTP:
+	case KindSFTP, KindSMB, KindFTP:
 		if s.Folder == "" {
 			s.Folder = sub
 		} else {
@@ -395,9 +495,12 @@ func OpenFiles(ctx context.Context, s Settings, o Options, sub string, names *re
 	case *sftpTarget:
 		t.names = names
 		return t, nil
+	case *remoteTarget:
+		t.names = names
+		return t, nil
 	case *s3Target:
 		t.names = names
 		return t, nil
 	}
-	return nil, bad("kind", "folder, sftp or s3")
+	return nil, bad("kind", "folder, sftp, smb, ftp or s3")
 }
