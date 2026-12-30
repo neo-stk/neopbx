@@ -137,6 +137,28 @@ describe('ChatState', () => {
 		expect(s.messages.map((m) => m.id)).toEqual(['10', '11', '12']);
 	});
 
+	test('a message that went out before its answer came keeps saying so', async () => {
+		const s = state();
+		await s.loadList('failed');
+		await s.select('7', 'failed');
+		let resolve: (m: unknown) => void = () => {};
+		api.sendMessage.mockReturnValue(new Promise((r) => (resolve = r)));
+		const sending = s.send({ body: 'On my way' });
+		const queued = msg('12', {
+			body: 'On my way',
+			author: { kind: 'account', id: '1', name: 'Clara' },
+			client_id: api.sendMessage.mock.calls[0]?.[1]?.client_id as string,
+			direction: 'out',
+			delivery: 'queued'
+		});
+		const sent = { ...queued, delivery: 'sent' };
+		s.onEvent({ type: 'chat.message', chat: { conversation_id: '7', message_id: '12', message: sent } });
+		resolve(queued);
+		await sending;
+		expect(s.messages.map((m) => [m.id, m.delivery]).at(-1)).toEqual(['12', 'sent']);
+		expect(s.messages).toHaveLength(3);
+	});
+
 	test('a failed send takes the pending message away again', async () => {
 		const s = state();
 		await s.loadList('failed');
