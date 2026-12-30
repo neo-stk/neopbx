@@ -391,10 +391,8 @@ func TestDialOutCallsWithTheOrganisersRulesAndBridgesTheRoom(t *testing.T) {
 		t.Fatalf("bob does not ring; actions %v", h.ast.Actions())
 	}
 	h.bob.Answer()
-	h.settle()
-	if !h.sfu.TalksTo(h.bob) {
-		t.Fatal("the room and bob are not bridged")
-	}
+	// Muted until it is known whether the meeting is recorded
+	h.until("the room hears bob", func() bool { return h.sfu.TalksTo(h.bob) })
 	if p.Via != ViaPhone || h.audit("meeting.dialled_out") != 1 || h.audit("meeting.dial_out_failed") != 0 {
 		t.Error("the dial-out was not recorded")
 	}
