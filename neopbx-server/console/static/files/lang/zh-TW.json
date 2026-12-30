@@ -12523,6 +12523,7 @@
       "ringing_in": "來電",
       "ringing_out": "正在響鈴"
     },
+    "device_gone": "{device} 已中斷連線。通話會在系統預設裝置上繼續。",
     "end": {
       "answered_elsewhere": "已在其他裝置上接聽。",
       "busy": "線路忙碌。",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "請在瀏覽器的網站設定中允許此網站的通知。",
       "play_tone": "播放鈴聲",
       "ring_tone": "鈴聲",
+      "ring_volume": "響鈴音量",
       "ringer": "響鈴裝置",
       "save_failed": "無法儲存設定。",
       "saved": "已儲存。",

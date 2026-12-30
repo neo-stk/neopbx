@@ -28,6 +28,7 @@
   "callAddUnavailable": "supervisor.live_add_unavailable",
   "callAnd": "mobile.call.and",
   "callControls": "caller.call.controls",
+  "callDeviceGone": "softphone.device_gone",
   "callDoorCamera": "caller.door.camera",
   "callDoorNotOpened": "api_errors.door_not_opened",
   "callDoorOpen": "caller.door.open",
@@ -664,6 +665,7 @@
   "desktopWindowMaximize": "mobile.desktop.window_maximize",
   "desktopWindowMinimize": "mobile.desktop.window_minimize",
   "desktopWindowRestore": "mobile.desktop.window_restore",
+  "deviceDefault": "webcaller.settings.default_device",
   "dialCallAgain": "mobile.dial.call_again",
   "dialCallTarget": "mobile.dial.call_target",
   "dialErase": "mobile.dial.erase",
@@ -1515,5 +1517,8 @@
   "forwardingWhenClosed": "incoming.step4_closed",
   "forwardingWhenHoliday": "incoming.on_holidays",
   "forwardingWhenOpen": "incoming.step2_open",
-  "forwardingWhenTimes": "forwarding.when_times"
+  "forwardingWhenTimes": "forwarding.when_times",
+  "ringDevice": "webcaller.settings.ringer",
+  "ringVolume": "webcaller.settings.ring_volume",
+  "settingsTestSpeaker": "webcaller.settings.test_speaker"
 }

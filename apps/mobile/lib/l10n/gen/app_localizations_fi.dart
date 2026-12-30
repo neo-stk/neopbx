@@ -112,6 +112,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callControls => 'Puhelun painikkeet';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device ei ole enää kytketty. Puhelu jatkuu järjestelmän oletuslaitteella.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera: $name';
   }
@@ -2274,6 +2279,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopWindowRestore => 'Palauta';
 
   @override
+  String get deviceDefault => 'Järjestelmän oletus';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Soita uudelleen: $name, $number';
   }
@@ -3723,6 +3731,12 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get retry => 'Yritä uudelleen';
+
+  @override
+  String get ringDevice => 'Soittolaite';
+
+  @override
+  String get ringVolume => 'Soiton voimakkuus';
 
   @override
   String get save => 'Tallenna';

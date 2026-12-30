@@ -112,6 +112,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callControls => 'कॉल नियंत्रण';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device अब जुड़ा नहीं है। कॉल सिस्टम के डिफ़ॉल्ट डिवाइस पर जारी है।';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return '$name का कैमरा';
   }
@@ -2271,6 +2276,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopWindowRestore => 'पहले जैसा करें';
 
   @override
+  String get deviceDefault => 'सिस्टम का डिफ़ॉल्ट';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name को फिर कॉल करें, $number';
   }
@@ -3711,6 +3719,12 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get retry => 'पुनः प्रयास';
+
+  @override
+  String get ringDevice => 'रिंग करने वाला डिवाइस';
+
+  @override
+  String get ringVolume => 'रिंग की आवाज़';
 
   @override
   String get save => 'सहेजें';

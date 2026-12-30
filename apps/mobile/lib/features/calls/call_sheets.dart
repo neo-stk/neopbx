@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -8,9 +9,12 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/dial_contacts.dart';
 import '../dialpad/dial_controller.dart';
+import '../settings/settings_providers.dart';
 import '../team/pictures.dart';
+import 'call_devices.dart';
 import 'call_providers.dart';
 import 'call_state.dart';
+import 'device_options.dart';
 
 /// A sheet of the call [id]. It closes with that call, and when another one
 /// takes its place on the screen: what is picked in it would go there.
@@ -357,6 +361,82 @@ class AudioSheet extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Audio on a computer: the microphone and the speaker, picked during the
+/// call and at once, and the noise suppression. The list stays open, follows
+/// what is plugged in, and leaves the keys and Hang up [free].
+Future<void> showCallDevices(
+  BuildContext context, {
+  required ValueListenable<CallViewState> live,
+  required CallActions actions,
+  required BuildContext anchor,
+  required KeptFree? Function() free,
+  required FocusNode hangUp,
+}) => showNeoSheetBesideCall(
+  context: context,
+  anchor: anchor,
+  free: free,
+  next: hangUp,
+  builder: (context) => _OfCall(
+    id: live.value.id,
+    ringing: false,
+    child: CallDevicesSheet(live: live, actions: actions),
+  ),
+);
+
+class CallDevicesSheet extends ConsumerWidget {
+  const CallDevicesSheet({required this.live, required this.actions, super.key});
+
+  final ValueListenable<CallViewState> live;
+  final CallActions actions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final settings = ref.watch(callSettingsProvider).value ?? const CallSettings();
+    final devices = ref.watch(callDeviceListProvider).value ?? const CallDeviceList();
+    final now = ref.watch(microphoneShownProvider).value;
+    final chosen = findDevice(devices.microphones, settings.microphone)?.id;
+    void set(CallSettings Function(CallSettings s) change) =>
+        unawaited(ref.read(callSettingsProvider.notifier).updateSettings(change));
+    return NeoSheet(
+      title: l10n.audio,
+      bottom: false,
+      flat: true,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DeviceOptions(
+            label: l10n.microphone,
+            compact: true,
+            devices: devices.microphones,
+            // What the call has, which is not the chosen one while that opens
+            selected: now == null ? chosen : now.inUse,
+            opening: now != null && now.moving ? now.to ?? '' : null,
+            onPicked: (device) => set((s) => s.copyWith(microphone: () => device)),
+          ),
+          DeviceOptions(
+            label: l10n.speaker,
+            compact: true,
+            devices: devices.speakers,
+            selected: findDevice(devices.speakers, settings.speaker)?.id,
+            onPicked: (device) => set((s) => s.copyWith(speaker: () => device)),
+          ),
+          const SizedBox(height: NeoSpace.s2),
+          ValueListenableBuilder<CallViewState>(
+            valueListenable: live,
+            builder: (context, state, _) => LineRow(
+              label: l10n.callNoise,
+              compact: true,
+              switchValue: state.noiseSuppression,
+              onPressed: () => actions.setNoiseSuppression(!state.noiseSuppression),
+            ),
+          ),
+        ],
       ),
     );
   }

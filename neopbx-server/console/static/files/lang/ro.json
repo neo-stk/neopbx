@@ -12525,6 +12525,7 @@
       "ringing_in": "Apel primit",
       "ringing_out": "Sună"
     },
+    "device_gone": "{device} nu mai este conectat. Apelul continuă pe dispozitivul implicit al sistemului.",
     "end": {
       "answered_elsewhere": "Preluat pe alt dispozitiv.",
       "busy": "Linia era ocupată.",
@@ -14273,6 +14274,7 @@
       "permission_denied_hint": "Permite notificările pentru acest site în setările site-ului din browser.",
       "play_tone": "Redă tonul de apel",
       "ring_tone": "Ton de apel",
+      "ring_volume": "Volumul soneriei",
       "ringer": "Dispozitiv de sonerie",
       "save_failed": "Setarea nu a putut fi salvată.",
       "saved": "Salvat.",

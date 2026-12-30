@@ -12523,6 +12523,7 @@
       "ringing_in": "Panggilan masuk",
       "ringing_out": "Berdering"
     },
+    "device_gone": "{device} tidak tersambung lagi. Panggilan berlanjut di perangkat bawaan sistem.",
     "end": {
       "answered_elsewhere": "Dijawab di perangkat lain.",
       "busy": "Saluran sedang sibuk.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Izinkan notifikasi untuk situs ini di pengaturan situs peramban.",
       "play_tone": "Putar nada dering",
       "ring_tone": "Nada dering",
+      "ring_volume": "Volume dering",
       "ringer": "Perangkat dering",
       "save_failed": "Pengaturan tidak dapat disimpan.",
       "saved": "Disimpan.",

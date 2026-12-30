@@ -23,6 +23,7 @@ import 'dart:io';
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -224,6 +225,74 @@ void main() {
     // 4. Two-way audio by frequency through PulseAudio's virtual devices.
     await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
     await shot('desktop-call');
+
+    // 4b. Another microphone and speaker from the list, at once and with no
+    // hold; the microphone goes and comes back. The second pair stands on the
+    // first one's sound, so the harness hears both ways on either.
+    if (Platform.isLinux) {
+      Future<String> pactl(List<String> args) async {
+        final r = await Process.run('pactl', args);
+        if (r.exitCode != 0) fail('pactl $args: ${r.stderr}');
+        return '${r.stdout}'.trim();
+      }
+
+      Future<String> secondMic() => pactl([
+        'load-module',
+        'module-remap-source',
+        'master=mic_sink.monitor',
+        'source_name=second_mic',
+        'source_properties=device.description=SecondMic',
+      ]);
+      // The names of the devices this app's sound is on
+      Future<bool> onDevice(String list, String of, String name) async {
+        final devices = {
+          for (final l in const LineSplitter().convert(await pactl(['list', 'short', list])))
+            l.split('\t').first: l.split('\t')[1],
+        };
+        return const LineSplitter()
+            .convert(await pactl(['list', 'short', of]))
+            .any((l) => devices[l.split('\t')[1]] == name);
+      }
+
+      Future<void> until(String what, Future<bool> Function() there) async {
+        for (var i = 0; !await there(); i++) {
+          if (i > 100) fail('$what never came');
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      var microphone = await secondMic();
+      await pactl([
+        'load-module',
+        'module-null-sink',
+        'sink_name=spk_two',
+        'sink_properties=device.description=SecondSpeaker',
+      ]);
+      await pactl(['load-module', 'module-loopback', 'source=spk_two.monitor', 'sink=spk_sink', 'latency_msec=50']);
+      final list = find.byType(CallDevicesSheet);
+      await tester.tap(find.bySemanticsLabel('Audio'));
+      await waitForFinder(tester, find.descendant(of: list, matching: find.text('SecondMic')));
+      await tester.tap(find.descendant(of: list, matching: find.text('SecondMic')));
+      await tester.tap(find.descendant(of: list, matching: find.text('SecondSpeaker')));
+      await until('the second microphone', () => onDevice('sources', 'source-outputs', 'second_mic'));
+      await until('the second speaker', () => onDevice('sinks', 'sink-inputs', 'spk_two'));
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await pactl(['unload-module', microphone]);
+      await waitForFinder(tester, find.textContaining('SecondMic is gone'));
+      expect(callService.current?.phase, CallPhase.active);
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      microphone = await secondMic();
+      await until('the second microphone again', () => onDevice('sources', 'source-outputs', 'second_mic'));
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      final systems = find.descendant(of: list, matching: find.text('The system\'s default'));
+      await tester.tap(systems.first);
+      await tester.tap(systems.last);
+      await until('the default microphone', () => onDevice('sources', 'source-outputs', 'virt_mic'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(list, findsNothing);
+      await pactl(['unload-module', microphone]);
+    }
 
     // 5. Hold and resume.
     await tester.tap(find.text('Hold'));

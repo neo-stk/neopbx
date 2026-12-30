@@ -113,6 +113,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callControls => 'Gespreksknoppen';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device is niet meer verbonden. Het gesprek gaat verder op het standaardapparaat van het systeem.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Camera van $name';
   }
@@ -2281,6 +2286,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopWindowRestore => 'Vorig formaat';
 
   @override
+  String get deviceDefault => 'Standaard van het systeem';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name opnieuw bellen, $number';
   }
@@ -3733,6 +3741,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get retry => 'Opnieuw';
+
+  @override
+  String get ringDevice => 'Belapparaat';
+
+  @override
+  String get ringVolume => 'Belvolume';
 
   @override
   String get save => 'Opslaan';

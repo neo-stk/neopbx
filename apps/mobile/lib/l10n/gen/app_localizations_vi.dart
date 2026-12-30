@@ -111,6 +111,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callControls => 'Điều khiển cuộc gọi';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device không còn kết nối. Cuộc gọi tiếp tục trên thiết bị mặc định của hệ thống.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Camera của $name';
   }
@@ -2271,6 +2276,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopWindowRestore => 'Khôi phục';
 
   @override
+  String get deviceDefault => 'Mặc định của hệ thống';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Gọi lại $name, $number';
   }
@@ -3716,6 +3724,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get retry => 'Thử lại';
+
+  @override
+  String get ringDevice => 'Thiết bị đổ chuông';
+
+  @override
+  String get ringVolume => 'Âm lượng chuông';
 
   @override
   String get save => 'Lưu';

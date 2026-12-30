@@ -12523,6 +12523,7 @@
       "ringing_in": "Chamada recebida",
       "ringing_out": "A tocar"
     },
+    "device_gone": "{device} já não está ligado. A chamada continua no dispositivo predefinido do sistema.",
     "end": {
       "answered_elsewhere": "Atendida noutro dispositivo.",
       "busy": "A linha estava ocupada.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Permita as notificações deste site nas definições do site do navegador.",
       "play_tone": "Reproduzir o toque",
       "ring_tone": "Toque",
+      "ring_volume": "Volume do toque",
       "ringer": "Dispositivo de toque",
       "save_failed": "Não foi possível guardar a definição.",
       "saved": "Guardado.",

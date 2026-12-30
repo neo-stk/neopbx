@@ -12523,6 +12523,7 @@
       "ringing_in": "Innkommende samtale",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} er ikke lenger tilkoblet. Samtalen fortsetter på systemets standardenhet.",
     "end": {
       "answered_elsewhere": "Besvart på en annen enhet.",
       "busy": "Linjen var opptatt.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Tillat varsler for dette nettstedet i nettleserens nettstedsinnstillinger.",
       "play_tone": "Spill av ringetonen",
       "ring_tone": "Ringetone",
+      "ring_volume": "Ringevolum",
       "ringer": "Ringeenhet",
       "save_failed": "Innstillingen kunne ikke lagres.",
       "saved": "Lagret.",

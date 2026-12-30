@@ -6,3 +6,4 @@ export 'src/media/flutter_webrtc_media_engine.dart'
         FlutterWebRtcLocalAudioTrack,
         FlutterWebRtcMediaEngine,
         FlutterWebRtcPeerConnection;
+export 'src/media/system_devices.dart' show FlutterWebRtcSystemDevices;

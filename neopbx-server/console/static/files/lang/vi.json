@@ -12523,6 +12523,7 @@
       "ringing_in": "Cuộc gọi đến",
       "ringing_out": "Đang đổ chuông"
     },
+    "device_gone": "{device} không còn kết nối. Cuộc gọi tiếp tục trên thiết bị mặc định của hệ thống.",
     "end": {
       "answered_elsewhere": "Đã nghe trên thiết bị khác.",
       "busy": "Đường dây bận.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Hãy cho phép thông báo của trang này trong cài đặt trang của trình duyệt.",
       "play_tone": "Phát nhạc chuông",
       "ring_tone": "Nhạc chuông",
+      "ring_volume": "Âm lượng chuông",
       "ringer": "Thiết bị đổ chuông",
       "save_failed": "Không thể lưu cài đặt.",
       "saved": "Đã lưu.",

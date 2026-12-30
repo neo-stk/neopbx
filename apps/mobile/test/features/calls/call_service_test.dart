@@ -155,6 +155,18 @@ class _FakeMicWatch implements ce.MicrophoneWatch {
   @override
   Future<String?> nameOf(String deviceId) async => names[deviceId];
 
+  @override
+  Future<String?> wantedMicrophone() async => inputs.firstOrNull;
+
+  @override
+  Future<void> use(String deviceId) async {}
+
+  @override
+  void failed(String deviceId) {}
+
+  @override
+  void retry() {}
+
   void set(List<String> next) {
     inputs = next;
     _changes.add(null);

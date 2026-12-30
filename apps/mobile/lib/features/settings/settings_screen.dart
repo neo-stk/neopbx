@@ -42,6 +42,7 @@ import 'desktop_settings.dart';
 import 'diagnostics_builder.dart';
 import 'setting_target.dart';
 import 'settings_providers.dart';
+import 'sound_settings.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.onClose});
@@ -90,53 +91,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(appLockSettingsProvider.notifier).setEnabled(true);
   }
 
-  /// The output a computer rings on (#1291): the system's own, or one of
-  /// the outputs the system names.
-  Future<void> _pickRingDevice(BuildContext anchor, CallSettings current, List<SoundDevice> known) async {
-    final l10n = context.l10n;
-    // The outputs as they are now: a speaker plugged in since Settings opened.
-    ref.invalidate(soundDevicesProvider);
-    final devices = await ref.read(soundDevicesProvider.future).catchError((Object _) => known);
-    if (!mounted || !anchor.mounted) return;
-    var selected = current.ringDevice;
-    void pick(String? id) =>
-        unawaited(ref.read(callSettingsProvider.notifier).updateSettings((s) => s.copyWith(ringDevice: () => id)));
-    await showNeoSheet<void>(
-      context: context,
-      anchor: anchor,
-      builder: (context, bottom) => StatefulBuilder(
-        builder: (context, setSheetState) => NeoSheet(
-          key: const ValueKey('ring-device-sheet'),
-          title: l10n.desktopRingDevice,
-          bottom: bottom,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Hairline(),
-              OptionRow(
-                title: l10n.desktopSameAsComputer,
-                selected: selected == null,
-                onPressed: () {
-                  setSheetState(() => selected = null);
-                  pick(null);
-                },
-              ),
-              for (final d in devices)
-                OptionRow(
-                  title: d.name,
-                  selected: selected == d.id,
-                  onPressed: () {
-                    setSheetState(() => selected = d.id);
-                    pick(d.id);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _pickRingTone(BuildContext anchor, CallSettings current) async {
     final l10n = context.l10n;
     final audio = ref.read(callAudioServiceProvider);
@@ -155,7 +109,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const Hairline(),
               for (final tone in RingToneChoice.values)
                 OptionRow(
-                  title: _ringToneLabel(l10n, tone),
+                  title: ringToneLabel(l10n, tone),
                   selected: tone == selected,
                   onPressed: () {
                     setSheetState(() => selected = tone);
@@ -419,7 +373,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final locale = ref.watch(localeProvider).value;
     final callSettings = ref.watch(callSettingsProvider).value ?? const CallSettings();
     final ringDevices = ref.watch(soundDevicesProvider).value ?? const <SoundDevice>[];
-    final ringFellBack = ref.watch(soundFellBackProvider);
     final notifySettings = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
     final appLock = ref.watch(appLockSettingsProvider).value ?? const AppLockSettings();
     final permissions = ref.watch(permissionsProvider).value;
@@ -525,51 +478,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         builder: (anchor) => choice(
           icon: NeoIcons.audio,
           title: l10n.settingsRingTone,
-          subtitle: _ringToneLabel(l10n, callSettings.ringTone),
+          subtitle: ringToneLabel(l10n, callSettings.ringTone),
           onPressed: () => _pickRingTone(anchor, callSettings),
         ),
       ),
-      // A computer can ring on another output than the call talks on
-      // (#1291), where the system names its outputs.
-      if (ringDevices.isNotEmpty)
-        Builder(
-          key: ValueKey(l10n.desktopRingDevice),
-          builder: (anchor) => choice(
-            key: const ValueKey('ring-device'),
-            icon: NeoIcons.headset,
-            title: l10n.desktopRingDevice,
-            subtitle: switch (callSettings.ringDevice) {
-              null => l10n.desktopSameAsComputer,
-              // Chosen, but not there or not playing: the computer's own rings.
-              final id when ringFellBack || !ringDevices.any((d) => d.id == id) => l10n.desktopRingDeviceGone,
-              final id => ringDevices.firstWhere((d) => d.id == id).name,
-            },
-            onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
-          ),
-        ),
-      // A headset rings only with the microphone permission (macOS, P160): the one action that gets it
-      if (ringNeedsMicrophone(
-        platform: defaultTargetPlatform,
-        chosen: callSettings.ringDevice,
-        devices: ringDevices,
-        microphone: permissions?.microphone,
-      ))
-        LineRow(
-          key: const ValueKey('ring-needs-microphone'),
-          icon: NeoIcons.mic,
-          label: permissions?.microphone == PermissionState.denied
-              ? l10n.desktopOpenSystemSettings
-              : l10n.setupMicAllow,
-          subtitle: l10n.desktopRingNeedsMicrophone,
-          onPressed: () {
-            final controller = ref.read(permissionsProvider.notifier);
-            if (permissions?.microphone == PermissionState.denied) {
-              unawaited(controller.openAppSettings());
-            } else {
-              unawaited(controller.requestMicrophone());
-            }
-          },
-        ),
     ];
     final callOptions = <Widget>[
       // A computer neither vibrates nor has an earpiece.
@@ -934,9 +846,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           docks: (ref.watch(dockCapabilitiesProvider).value?.docks ?? false),
           appearance: appearanceItems,
           status: status?.hasExtension == true ? statusForwardingItems : [],
-          ringing: ringing,
           calls: callOptions,
-          noise: noise,
           paste: paste,
           setup: setup,
           notifications: notificationsItems,
@@ -1246,14 +1156,6 @@ class _RenameSystemSheetState extends State<_RenameSystemSheet> {
     );
   }
 }
-
-String _ringToneLabel(AppLocalizations l10n, RingToneChoice tone) => switch (tone) {
-  RingToneChoice.system => isDesktopPlatform ? l10n.desktopRingToneSystem : l10n.settingsRingToneSystem,
-  RingToneChoice.chord => l10n.settingsToneChord,
-  RingToneChoice.classic => l10n.settingsToneClassic,
-  RingToneChoice.bright => l10n.settingsToneBright,
-  RingToneChoice.soft => l10n.settingsToneSoft,
-};
 
 String _routeLabel(AppLocalizations l10n, AudioRouteChoice route) => switch (route) {
   AudioRouteChoice.earpiece => l10n.settingsRouteEarpiece,

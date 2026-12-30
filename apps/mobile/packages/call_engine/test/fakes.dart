@@ -1238,13 +1238,16 @@ class _ServerDialog {
 
 /// Fake microphone track recording mute state and disposal.
 class FakeLocalAudioTrack implements LocalAudioTrack {
-  FakeLocalAudioTrack(this.id, this.captureConfig, {this.deviceId});
+  FakeLocalAudioTrack(this.id, this.captureConfig, {String? deviceId, this.devices}) : _deviceId = deviceId;
 
   @override
   final String id;
 
+  final String? _deviceId;
+  final CallDevices? devices;
+
   @override
-  final String? deviceId;
+  String? get deviceId => devices?.microphoneInUse ?? _deviceId;
 
   final AudioCaptureConfig captureConfig;
 
@@ -1533,8 +1536,11 @@ class FakeMediaEngine implements MediaEngine {
   /// Set to watch the microphones, as on a computer.
   FakeMicrophoneWatch? watch;
 
+  /// Set instead of [watch] for the app's own choice of devices.
+  CallDevices? devices;
+
   @override
-  MicrophoneWatch? get microphoneWatch => watch;
+  MicrophoneWatch? get microphoneWatch => devices ?? watch;
 
   @override
   Future<LocalAudioTrack> openMicrophone(AudioCaptureConfig config) async {
@@ -1547,6 +1553,12 @@ class FakeMediaEngine implements MediaEngine {
         CallEngineErrorCode.microphoneDenied,
         'Simulated microphone denial',
       );
+    }
+    if (devices case final devices?) {
+      devices.microphoneInUse = await devices.wantedMicrophone();
+      final track = FakeLocalAudioTrack('mic-${_trackCounter++}', config, devices: devices);
+      openedTracks.add(track);
+      return track;
     }
     final inputs = watch?.inputs;
     final track = FakeLocalAudioTrack(
@@ -1582,6 +1594,66 @@ class FakeMediaEngine implements MediaEngine {
   }
 }
 
+/// The devices a computer lists and takes.
+class FakeSystemDevices implements SystemDevices {
+  FakeSystemDevices(this.microphones, [this.speakers = const <CallDevice>[]])
+      : microphone = microphones.first.id,
+        speaker = speakers.firstOrNull?.id;
+
+  List<CallDevice> microphones;
+  List<CallDevice> speakers;
+
+  /// The system's default.
+  String? microphone;
+  String? speaker;
+
+  /// Ones that cannot be taken.
+  Set<String> refused = <String>{};
+
+  /// When set, the system does not answer.
+  bool hangs = false;
+
+  /// What the calls were moved to, in order.
+  final List<String> used = <String>[];
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  void changed() => _changes.add(null);
+
+  @override
+  Future<CallDeviceList> list() => hangs
+      ? Completer<CallDeviceList>().future
+      : Future<CallDeviceList>.value(CallDeviceList(microphones: microphones, speakers: speakers));
+
+  @override
+  Future<({String? microphone, String? speaker})> defaults() async => (microphone: microphone, speaker: speaker);
+
+  /// The microphone behind the default the system follows by itself.
+  String? followed;
+
+  @override
+  Future<String?> followedMicrophone() async => followed;
+
+  /// When set, a change of microphone waits for it.
+  Completer<void>? gate;
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<void> useMicrophone(String id) => _use(id);
+
+  @override
+  Future<void> useSpeaker(String id) => _use(id);
+
+  Future<void> _use(String id) async {
+    if (refused.contains(id)) {
+      throw StateError('Not found device id: $id');
+    }
+    await gate?.future;
+    used.add(id);
+  }
+}
+
 /// Controllable [MicrophoneWatch]: the microphones a computer lists.
 class FakeMicrophoneWatch implements MicrophoneWatch {
   FakeMicrophoneWatch([List<String> inputs = const <String>['headset']])
@@ -1601,6 +1673,18 @@ class FakeMicrophoneWatch implements MicrophoneWatch {
 
   @override
   Future<String?> nameOf(String deviceId) async => names[deviceId];
+
+  @override
+  Future<String?> wantedMicrophone() async => inputs.firstOrNull;
+
+  @override
+  Future<void> use(String deviceId) async {}
+
+  @override
+  void failed(String deviceId) {}
+
+  @override
+  void retry() {}
 
   /// Whether the engine listens to the device changes now.
   bool get listened => _changes.hasListener;

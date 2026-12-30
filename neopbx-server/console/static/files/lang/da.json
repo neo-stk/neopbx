@@ -12523,6 +12523,7 @@
       "ringing_in": "Indgående opkald",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} er ikke længere tilsluttet. Opkaldet fortsætter på systemets standardenhed.",
     "end": {
       "answered_elsewhere": "Besvaret på en anden enhed.",
       "busy": "Linjen var optaget.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Tillad notifikationer for dette websted i browserens webstedsindstillinger.",
       "play_tone": "Afspil ringetonen",
       "ring_tone": "Ringetone",
+      "ring_volume": "Ringelydstyrke",
       "ringer": "Ringeenhed",
       "save_failed": "Indstillingen kunne ikke gemmes.",
       "saved": "Gemt.",

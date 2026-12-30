@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
+import 'package:neopbx/features/calls/call_devices.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -98,21 +99,19 @@ void main() {
     final runner = _Runner([..._two])..install();
     addTearDown(runner.uninstall);
     final container = await _settings(tester);
-    expect(_rowSays('Same as the computer'), findsOneWidget);
+    expect(_rowSays('The system\'s default'), findsOneWidget);
 
     // A speaker plugged in since Settings opened is in the list.
     runner.outputs = [
       ..._two,
       {'id': '{0.0.0.00000000}.{dock}', 'name': 'Dock speaker'},
     ];
-    await tester.tap(find.byKey(const ValueKey('ring-device')));
+    await tester.tap(_rowSays('The system\'s default'));
     await tester.pumpAndSettle();
     expect(find.text('Dock speaker'), findsOneWidget);
     await tester.tap(find.text('Headset'));
     await tester.pumpAndSettle();
     expect(container.read(callSettingsProvider).value?.ringDevice, '{0.0.0.00000000}.{headset}');
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
     expect(_rowSays('Headset'), findsOneWidget);
 
     // The ringer plays on it, by its endpoint; ring-back where the call plays.
@@ -149,7 +148,7 @@ void main() {
     expect(_rowSays('USB speaker'), findsOneWidget);
     runner.fallback = true;
     final tones = container.read(callTonePlayerProvider);
-    await tester.runAsync(tones.playTestTone);
+    await tester.runAsync(() => tones.playRingtonePreview(RingToneChoice.chord));
     await tester.pumpAndSettle();
     expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
     await tester.runAsync(tones.dispose);
@@ -194,9 +193,7 @@ void main() {
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
     await openSettingsTopic(tester, 'sound');
-    // The row would sit right under the ring tone.
-    await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
+    expect(find.text('Ring tone'), findsOneWidget);
     expect(find.byKey(const ValueKey('ring-device'), skipOffstage: false), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
@@ -330,6 +327,13 @@ void main() {
   test('the ring output is kept with the call settings, and cleared again', () {
     const set = CallSettings(ringDevice: 'usb-speaker');
     expect(CallSettings.fromJson(set.toJson()).ringDevice, 'usb-speaker');
+    const chosen = CallSettings(
+      ringVolume: 0.4,
+      microphone: CallDevice('mic', 'Jabra Evolve2 65'),
+      speaker: CallDevice('out', 'Jabra Evolve2 65'),
+    );
+    final kept = CallSettings.fromJson(jsonDecode(jsonEncode(chosen.toJson())) as Map<String, Object?>);
+    expect((kept.ringVolume, kept.microphone, kept.speaker), (0.4, chosen.microphone, chosen.speaker));
     expect(set.copyWith(ringDevice: () => null).ringDevice, isNull);
     expect(CallSettings.fromJson(const CallSettings().toJson()).ringDevice, isNull);
     expect(debugDefaultTargetPlatformOverride, isNull);

@@ -12523,6 +12523,7 @@
       "ringing_in": "수신 전화",
       "ringing_out": "신호 가는 중"
     },
+    "device_gone": "{device} 연결이 끊겼습니다. 통화는 시스템 기본 장치로 계속됩니다.",
     "end": {
       "answered_elsewhere": "다른 기기에서 받았습니다.",
       "busy": "통화 중이었습니다.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "브라우저의 사이트 설정에서 이 사이트의 알림을 허용하세요.",
       "play_tone": "벨소리 재생",
       "ring_tone": "벨소리",
+      "ring_volume": "벨소리 크기",
       "ringer": "벨소리 장치",
       "save_failed": "설정을 저장할 수 없습니다.",
       "saved": "저장했습니다.",

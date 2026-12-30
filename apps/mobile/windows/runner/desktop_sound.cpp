@@ -3,6 +3,7 @@
 
 // clang-format off
 #include <windows.h>
+#include <mmdeviceapi.h>
 #include <mmsystem.h>
 // clang-format on
 
@@ -41,6 +42,25 @@ std::string Utf8(const wchar_t* wide) {
   std::string out(size - 1, '\0');
   WideCharToMultiByte(CP_UTF8, 0, wide, -1, out.data(), size, nullptr, nullptr);
   return out;
+}
+
+// The endpoint ID of the system's default for calls: Windows has one of its
+// own, which on a Bluetooth headset is the side with the microphone.
+EncodableValue DefaultForCalls(EDataFlow flow) {
+  EncodableValue id;
+  IMMDeviceEnumerator* devices = nullptr;
+  if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)))) return id;
+  IMMDevice* device = nullptr;
+  if (SUCCEEDED(devices->GetDefaultAudioEndpoint(flow, eCommunications, &device))) {
+    LPWSTR text = nullptr;
+    if (SUCCEEDED(device->GetId(&text))) {
+      id = EncodableValue(Utf8(text));
+      CoTaskMemFree(text);
+    }
+    device->Release();
+  }
+  devices->Release();
+  return id;
 }
 
 // DRV_QUERYFUNCTIONINSTANCEID(SIZE): the endpoint ID of a waveOut device.
@@ -304,6 +324,9 @@ void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
                                                    {EncodableValue("name"), EncodableValue(Utf8(labels[i].c_str()))}}));
       }
       result->Success(EncodableValue(list));
+    } else if (call.method_name() == "defaults") {
+      result->Success(EncodableValue(EncodableMap{{EncodableValue("microphone"), DefaultForCalls(eCapture)},
+                                                  {EncodableValue("speaker"), DefaultForCalls(eRender)}}));
     } else {
       result->NotImplemented();
     }

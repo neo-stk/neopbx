@@ -11,8 +11,8 @@ import '../desktop/desktop_settings_section.dart';
 import '../desktop/fax_printer/printer_settings.dart';
 import '../desktop/shortcuts/shortcut_settings.dart';
 import '../fax/fax_widgets.dart';
-import 'audio_test_panel.dart';
 import 'setting_target.dart';
+import 'sound_settings.dart';
 
 part 'settings_search.dart';
 
@@ -35,9 +35,7 @@ typedef SettingsRows = ({
   void Function(String, String?) openRoute,
   List<Widget> appearance,
   List<Widget> status,
-  List<Widget> ringing,
   List<Widget> calls,
-  Widget noise,
   List<Widget> paste,
   Widget setup,
   List<Widget> notifications,
@@ -215,12 +213,7 @@ class _Menu {
   }
 
   List<Widget> details(SettingsTopic topic) => switch (topic) {
-    SettingsTopic.sound => [
-      ...rows.ringing,
-      rows.noise,
-      const SizedBox(height: NeoSpace.s4),
-      AudioTestPanel(target: target),
-    ],
+    SettingsTopic.sound => [SoundSettings(target: target)],
     SettingsTopic.calls => [...rows.status, ...rows.calls, ...rows.paste, link(SettingsTopic.incomingPage)],
     SettingsTopic.incomingPage => [CallPageSettingsView(target: target)],
     SettingsTopic.notifications => rows.notifications,

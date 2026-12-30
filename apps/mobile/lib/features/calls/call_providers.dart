@@ -21,6 +21,7 @@ import '../recent/recent_providers.dart';
 import '../settings/settings_providers.dart';
 import '../team/pictures.dart';
 import '../updates/app_updates.dart' show directBuildProvider;
+import 'call_devices.dart';
 import 'call_reply.dart';
 import 'call_service.dart';
 import 'call_state.dart';
@@ -130,6 +131,8 @@ DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
       return ref.read(callSettingsProvider).value?.ringDevice;
     }
   },
+  ringVolume: () => ref.read(callSettingsProvider).value?.ringVolume ?? 1,
+  speaker: () => ref.read(callSettingsProvider).value?.speaker,
 );
 
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
@@ -185,6 +188,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     connectivity: ref.watch(connectivityMonitorProvider),
     tonePlayer: ref.watch(callTonePlayerProvider),
     engineBuilder: ref.watch(callEngineBuilderProvider),
+    devices: ref.watch(callDevicesProvider),
     onMissedCall: (systemId, party) async {
       final activeId = ref.read(activeSystemProvider)?.id;
       final notifyMissed = ref.read(notificationSettingsProvider).value?.missedCalls ?? true;

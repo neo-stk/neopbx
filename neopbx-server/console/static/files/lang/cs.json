@@ -12525,6 +12525,7 @@
       "ringing_in": "Příchozí hovor",
       "ringing_out": "Vyzvání"
     },
+    "device_gone": "Zařízení {device} už není připojené. Hovor pokračuje na výchozím zařízení systému.",
     "end": {
       "answered_elsewhere": "Přijato na jiném zařízení.",
       "busy": "Linka byla obsazená.",
@@ -14273,6 +14274,7 @@
       "permission_denied_hint": "Povolte oznámení pro tento web v nastavení webu v prohlížeči.",
       "play_tone": "Přehrát vyzvánění",
       "ring_tone": "Vyzvánění",
+      "ring_volume": "Hlasitost vyzvánění",
       "ringer": "Zařízení pro vyzvánění",
       "save_failed": "Nastavení se nepodařilo uložit.",
       "saved": "Uloženo.",

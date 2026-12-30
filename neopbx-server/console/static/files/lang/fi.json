@@ -12523,6 +12523,7 @@
       "ringing_in": "Saapuva puhelu",
       "ringing_out": "Hälyttää"
     },
+    "device_gone": "{device} ei ole enää kytketty. Puhelu jatkuu järjestelmän oletuslaitteella.",
     "end": {
       "answered_elsewhere": "Vastattu toisella laitteella.",
       "busy": "Linja oli varattu.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Salli tämän sivuston ilmoitukset selaimen sivustoasetuksissa.",
       "play_tone": "Toista soittoääni",
       "ring_tone": "Soittoääni",
+      "ring_volume": "Soiton voimakkuus",
       "ringer": "Soittolaite",
       "save_failed": "Asetusta ei voitu tallentaa.",
       "saved": "Tallennettu.",

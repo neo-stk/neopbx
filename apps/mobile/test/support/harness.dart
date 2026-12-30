@@ -15,6 +15,7 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/app_security.dart';
+import 'package:neopbx/core/platform/desktop_platform.dart';
 import 'package:neopbx/core/platform/device_contacts.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/core/platform/dial_clipboard.dart';
@@ -23,6 +24,7 @@ import 'package:neopbx/core/platform/install_key.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
 import 'package:neopbx/core/platform/recording_audio.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_devices.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
@@ -59,6 +61,7 @@ import 'package:neopbx/features/voicemail/voicemail_repository.dart';
 import 'package:neopbx/l10n/l10n.dart';
 import 'package:telecom/telecom.dart' as tc;
 
+import 'devices.dart';
 import 'memory_install_key.dart';
 
 /// No hang-up waits for a server.
@@ -299,6 +302,8 @@ Future<ProviderContainer> pumpApp(
       return player;
     }),
     callStateSourceProvider.overrideWithValue(const NoCallsSource()),
+    // The real list asks this machine's sound system
+    callDevicesProvider.overrideWith((ref) => isDesktopPlatform ? callDevicesOver(ref, FakeSystemDevices()) : null),
     callDiagnosticsLinesProvider.overrideWithValue(
       () async => const ['2026-12-07T10:00:00.000Z call_state call=c1 direction=outgoing state=answered'],
     ),

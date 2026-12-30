@@ -12523,6 +12523,7 @@
       "ringing_in": "Gelen arama",
       "ringing_out": "Çalıyor"
     },
+    "device_gone": "{device} artık bağlı değil. Görüşme sistemin varsayılan cihazıyla sürüyor.",
     "end": {
       "answered_elsewhere": "Başka bir cihazda yanıtlandı.",
       "busy": "Hat meşguldü.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Tarayıcının site ayarlarında bu site için bildirimlere izin ver.",
       "play_tone": "Zil sesini çal",
       "ring_tone": "Zil sesi",
+      "ring_volume": "Zil sesi düzeyi",
       "ringer": "Zil cihazı",
       "save_failed": "Ayar kaydedilemedi.",
       "saved": "Kaydedildi.",

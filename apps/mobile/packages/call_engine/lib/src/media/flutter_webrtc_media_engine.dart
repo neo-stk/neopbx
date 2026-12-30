@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../models/errors.dart';
 import '../models/ice_server.dart';
+import 'call_devices.dart';
 import 'media_engine.dart';
 import 'quality_stats.dart';
 import 'sdp.dart';
@@ -33,10 +34,14 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
   FlutterWebRtcLocalAudioTrack({
     required this.nativeStream,
     required this.nativeTrack,
+    this.devices,
   }) : _enabled = nativeTrack.enabled;
 
   final rtc.MediaStream nativeStream;
   final rtc.MediaStreamTrack nativeTrack;
+
+  /// The computer has one microphone in use, whichever track hears it.
+  final CallDevices? devices;
   bool _enabled;
   bool _disposed = false;
 
@@ -45,6 +50,9 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
 
   @override
   String? get deviceId {
+    if (devices?.microphoneInUse case final id?) {
+      return id;
+    }
     try {
       final id = nativeTrack.getSettings()['deviceId'];
       return id is String && id.isNotEmpty ? id : null;
@@ -105,6 +113,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   }) : _pc = peerConnection,
        _hasIceServers = hasIceServers,
        _iceGatheringTimeout = iceGatheringTimeout {
+    _open.add(this);
     _pc.onIceConnectionState = (rtc.RTCIceConnectionState state) {
       _iceState = _mapIceState(state);
       if (!_iceStateChanges.isClosed) {
@@ -291,6 +300,94 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       await _pc.addTrack(native.nativeTrack, native.nativeStream);
     }
     return true;
+  }
+
+  /// Every connection that is open: the computer records once for all.
+  static final Set<FlutterWebRtcPeerConnection> _open =
+      <FlutterWebRtcPeerConnection>{};
+
+  /// Runs [change] while no connection sends, so WebRTC records nothing.
+  /// macOS needs that for another microphone: changed while it records, it
+  /// delivers no sound any more, not even after changing back. A call on hold
+  /// counts too: WebRTC records for it, though it sends no track.
+  static Future<void> whileNoneSends(Future<void> Function() change) async {
+    final sending = <FlutterWebRtcPeerConnection>[
+      for (final pc in _open)
+        if (pc._active) pc,
+    ];
+    for (final pc in sending) {
+      pc._again?.cancel();
+      try {
+        await pc._stopSending();
+      } catch (_) {
+        // A closing connection.
+      }
+    }
+    try {
+      await change();
+    } finally {
+      for (final pc in sending) {
+        await pc._sendAsBefore(active: true);
+      }
+    }
+  }
+
+  /// Runs [change] while WebRTC records, also when every call is muted or on
+  /// hold: they send silence meanwhile.
+  static Future<void> whileOneSends(Future<void> Function() change) async {
+    final calls = _open.toList();
+    if (calls.any((pc) => pc._local?.enabled ?? false)) {
+      return change();
+    }
+    final active = <FlutterWebRtcPeerConnection, bool>{
+      for (final pc in calls) pc: pc._active,
+    };
+    _silence = true;
+    try {
+      for (final pc in calls) {
+        try {
+          await pc._stopSending();
+          await pc._setActive(await pc._findAudioSender(), true);
+        } catch (_) {
+          // A closing connection.
+        }
+      }
+      await change();
+    } finally {
+      _silence = false;
+      for (final MapEntry(key: pc, value: was) in active.entries) {
+        await pc._sendAsBefore(active: was);
+      }
+    }
+  }
+
+  static bool _silence = false;
+
+  Future<void> _stopSending() async {
+    final sender = await _findAudioSender();
+    // Without a track nothing of the microphone reaches the other side
+    await sender?.replaceTrack(null);
+    await _setActive(sender, false);
+  }
+
+  /// The microphone again, which can be muted, unmuted or gone meanwhile.
+  /// Without one the call sends silence if it did, [active].
+  Future<void> _sendAsBefore({required bool active}) async {
+    if (_closed) {
+      return;
+    }
+    try {
+      final local = _local;
+      if (local != null && local.enabled) {
+        await _attachUnmuted(local);
+      } else if (local != null && !_silence) {
+        await _keepSilent();
+      } else {
+        await _setActive(await _findAudioSender(), active);
+      }
+    } catch (_) {
+      // A closing connection.
+    }
   }
 
   Timer? _again;
@@ -545,6 +642,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       return;
     }
     _closed = true;
+    _open.remove(this);
     _again?.cancel();
     _local?._waiting.remove(this);
     _remoteAudioTracks.clear();
@@ -709,16 +807,19 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
   const FlutterWebRtcMediaEngine({
     this.defaultIceGatheringTimeout = const Duration(seconds: 3),
     this.disableHardwareAudioProcessing = false,
+    this.devices,
   });
+
+  /// The computer's microphones and speakers: they come and go during a call,
+  /// and the person picks one. Null on a phone, whose microphone stays and
+  /// whose routes have their own hooks.
+  final CallDevices? devices;
 
   final Duration defaultIceGatheringTimeout;
   final bool disableHardwareAudioProcessing;
 
-  /// On a computer the microphones come and go during a call (a headset
-  /// unplugged); a phone's own stays, and its routes have their own hooks.
   @override
-  MicrophoneWatch? get microphoneWatch =>
-      rtc.WebRTC.platformIsDesktop ? FlutterWebRtcMicrophoneWatch.instance : null;
+  MicrophoneWatch? get microphoneWatch => devices;
 
   Future<void> _ensureInitialized({required bool disableHardware}) async {
     if (!disableHardware || rtc.WebRTC.initialized) {
@@ -742,6 +843,15 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
               !config.noiseSuppression &&
               !config.autoGainControl),
     );
+    final device = await devices?.wantedMicrophone();
+    if (device != null && rtc.WebRTC.platformIsMacOS) {
+      // There it does not take the id below
+      try {
+        await devices!.use(device).timeout(const Duration(milliseconds: 700));
+      } catch (_) {
+        // Gone meanwhile: the calls hear of it as of an unplugged one
+      }
+    }
     try {
       final stream = await rtc.navigator.mediaDevices.getUserMedia(<
         String,
@@ -752,6 +862,9 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
           'noiseSuppression': config.noiseSuppression,
           'autoGainControl': config.autoGainControl,
           'optional': <Map<String, Object?>>[
+            // Without an id: the first of the list, which is the default on Linux
+            if (device != null && device != SystemDevices.followed)
+              <String, Object?>{'sourceId': device},
             <String, Object?>{'echoCancellation': config.echoCancellation},
             <String, Object?>{'googEchoCancellation': config.echoCancellation},
             <String, Object?>{'noiseSuppression': config.noiseSuppression},
@@ -770,9 +883,14 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
           'No audio track returned by microphone',
         );
       }
+      if (device != null) {
+        devices!.microphoneInUse = device;
+        unawaited(devices!.followSpeaker());
+      }
       return FlutterWebRtcLocalAudioTrack(
         nativeStream: stream,
         nativeTrack: tracks.first,
+        devices: device == null ? null : devices,
       );
     } on CallEngineException {
       rethrow;
@@ -803,52 +921,5 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
       iceServers: iceServers,
       iceGatheringTimeout: iceGatheringTimeout ?? defaultIceGatheringTimeout,
     );
-  }
-}
-
-/// [MicrophoneWatch] over `flutter_webrtc`'s device list and its
-/// `ondevicechange`, which the desktop plugin fires from the audio device
-/// module.
-class FlutterWebRtcMicrophoneWatch implements MicrophoneWatch {
-  FlutterWebRtcMicrophoneWatch._();
-
-  static final FlutterWebRtcMicrophoneWatch instance =
-      FlutterWebRtcMicrophoneWatch._();
-
-  StreamController<void>? _changes;
-
-  @override
-  Stream<void> get changes {
-    // Lives as long as the app: one watch for every engine.
-    // ignore: close_sinks
-    final controller = _changes ??= StreamController<void>.broadcast(
-      onListen: () {
-        rtc.navigator.mediaDevices.ondevicechange = (_) => _changes?.add(null);
-      },
-      onCancel: () {
-        rtc.navigator.mediaDevices.ondevicechange = null;
-      },
-    );
-    return controller.stream;
-  }
-
-  @override
-  Future<List<String>> microphones() async {
-    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
-    return <String>[
-      for (final d in devices)
-        if (d.kind == 'audioinput' && d.deviceId.isNotEmpty) d.deviceId,
-    ];
-  }
-
-  @override
-  Future<String?> nameOf(String deviceId) async {
-    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
-    for (final d in devices) {
-      if (d.kind == 'audioinput' && d.deviceId == deviceId) {
-        return d.label.isEmpty ? null : d.label;
-      }
-    }
-    return null;
   }
 }

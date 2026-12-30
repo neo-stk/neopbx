@@ -68,6 +68,19 @@ abstract interface class MicrophoneWatch {
   /// The name the system gives the microphone [deviceId], null when it has
   /// none.
   Future<String?> nameOf(String deviceId);
+
+  /// The microphone calls should use now, null when there is none to name.
+  Future<String?> wantedMicrophone();
+
+  /// Moves the running calls to another microphone, with the same track.
+  /// Throws when it cannot be taken.
+  Future<void> use(String deviceId);
+
+  /// [deviceId] delivers nothing: [wantedMicrophone] names another one.
+  void failed(String deviceId);
+
+  /// Another call: every microphone may work by now.
+  void retry();
 }
 
 /// Abstraction of a WebRTC peer connection for one call.

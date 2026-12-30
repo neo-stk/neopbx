@@ -111,6 +111,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callControls => 'Керування викликом';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device більше не підключено. Розмова триває на типовому пристрої системи.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Камера: $name';
   }
@@ -2273,6 +2278,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopWindowRestore => 'Відновити';
 
   @override
+  String get deviceDefault => 'Типовий у системі';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Подзвонити $name ще раз, $number';
   }
@@ -3718,6 +3726,12 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get retry => 'Повторити';
+
+  @override
+  String get ringDevice => 'Пристрій для дзвінка';
+
+  @override
+  String get ringVolume => 'Гучність дзвінка';
 
   @override
   String get save => 'Зберегти';

@@ -51,15 +51,16 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       },
     },
   );
-  final micAction = rows.microphone == PermissionState.granted ? text.settingsTestMic : text.setupMicAllow;
+  final micAction = rows.microphone == PermissionState.granted ? text.microphone : text.setupMicAllow;
   index(
     SettingsTopic.sound,
     [
-      text.settingsRingTone,
-      if (rows.ringOutputs.isNotEmpty) text.desktopRingDevice,
-      text.settingsNoiseDefault,
       micAction,
-      text.setupPlayTestSound,
+      text.speaker,
+      if (rows.ringOutputs.isNotEmpty) text.ringDevice,
+      text.settingsRingTone,
+      text.ringVolume,
+      text.callNoise,
     ],
     aliases: {
       for (final tone in [
@@ -71,9 +72,11 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
         text.settingsToneSoft,
       ])
         tone: text.settingsRingTone,
-      for (final device in rows.ringOutputs) device: text.desktopRingDevice,
-      text.desktopSearchSound: rows.ringOutputs.isEmpty ? text.settingsRingTone : text.desktopRingDevice,
+      for (final device in rows.ringOutputs) device: text.ringDevice,
+      text.desktopSearchSound: rows.ringOutputs.isEmpty ? text.settingsRingTone : text.ringDevice,
       text.settingsInputLevel: micAction,
+      text.settingsTestMic: micAction,
+      text.settingsTestSpeaker: text.speaker,
       text.setupAudioTitle: micAction,
       if (rows.microphone == PermissionState.denied) text.desktopOpenSystemSettings: micAction,
     },

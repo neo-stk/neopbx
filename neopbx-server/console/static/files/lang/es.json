@@ -12523,6 +12523,7 @@
       "ringing_in": "Llamada entrante",
       "ringing_out": "Sonando"
     },
+    "device_gone": "{device} ya no está conectado. La llamada sigue con el dispositivo predeterminado del sistema.",
     "end": {
       "answered_elsewhere": "Contestada en otro dispositivo.",
       "busy": "La línea estaba ocupada.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Permite las notificaciones de este sitio en los ajustes del sitio del navegador.",
       "play_tone": "Reproducir el tono de llamada",
       "ring_tone": "Tono de llamada",
+      "ring_volume": "Volumen del timbre",
       "ringer": "Dispositivo de timbre",
       "save_failed": "No se pudo guardar el ajuste.",
       "saved": "Guardado.",

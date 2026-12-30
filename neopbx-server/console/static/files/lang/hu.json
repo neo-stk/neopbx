@@ -12523,6 +12523,7 @@
       "ringing_in": "Bejövő hívás",
       "ringing_out": "Kicseng"
     },
+    "device_gone": "{device} már nincs csatlakoztatva. A hívás a rendszer alapértelmezett eszközén folytatódik.",
     "end": {
       "answered_elsewhere": "Egy másik eszközön fogadták.",
       "busy": "A vonal foglalt volt.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Engedélyezd az értesítéseket ennél a webhelynél a böngésző webhelybeállításaiban.",
       "play_tone": "Csengőhang lejátszása",
       "ring_tone": "Csengőhang",
+      "ring_volume": "Csengés hangereje",
       "ringer": "Csengő eszköz",
       "save_failed": "A beállítást nem sikerült menteni.",
       "saved": "Mentve.",

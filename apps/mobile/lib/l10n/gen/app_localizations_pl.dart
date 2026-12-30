@@ -113,6 +113,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callControls => 'Przyciski rozmowy';
 
   @override
+  String callDeviceGone(String device) {
+    return 'Urządzenie $device nie jest już podłączone. Rozmowa trwa na domyślnym urządzeniu systemu.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Kamera: $name';
   }
@@ -2279,6 +2284,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopWindowRestore => 'Przywróć';
 
   @override
+  String get deviceDefault => 'Domyślne urządzenie systemu';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Zadzwoń ponownie do $name, $number';
   }
@@ -3729,6 +3737,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get retry => 'Ponów';
+
+  @override
+  String get ringDevice => 'Urządzenie dzwonka';
+
+  @override
+  String get ringVolume => 'Głośność dzwonka';
 
   @override
   String get save => 'Zapisz';

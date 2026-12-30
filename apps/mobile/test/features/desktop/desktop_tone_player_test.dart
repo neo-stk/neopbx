@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_devices.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
@@ -34,7 +35,8 @@ class _Recorder implements SoundPlayer {
   Future<void> stop() async => stops++;
 
   @override
-  Future<List<SoundDevice>> devices() async => const [];
+  Future<List<SoundDevice>> devices() async => outputs;
+  List<SoundDevice> outputs = const [];
 }
 
 /// A program that ends when told, as paplay ends after its file.
@@ -181,25 +183,48 @@ void main() {
   });
 
   test(
-    'the ringer and the test tone ring on the chosen output, ring-back plays where the call plays (#1291)',
+    'it rings on the chosen output, and the test tone, ring-back and call waiting play on the speaker for calls',
     () async {
       final sound = _Recorder();
       String? device = 'alsa_output.usb-speaker';
-      final tones = DesktopTonePlayer(sound, folder: () async => dir, ringDevice: () => device);
+      const speaker = CallDevice('the call engine\'s id', 'Headset');
+      sound.outputs = const [SoundDevice('headset', 'Headset')];
+      final tones = DesktopTonePlayer(sound, folder: () async => dir, ringDevice: () => device, speaker: () => speaker);
       await tones.playRingtone(RingToneChoice.chord);
       await tones.stopRingtone();
-      await tones.playTestTone();
+      await tones.playTestTone(on: speaker);
       await tones.stopTestTone();
       await tones.playRingback();
       await tones.stopRingback();
       await tones.playCallWaiting();
       await tones.stopCallWaiting();
-      expect(sound.devicesUsed, ['alsa_output.usb-speaker', 'alsa_output.usb-speaker', null, null]);
+      expect(sound.devicesUsed, ['alsa_output.usb-speaker', 'headset', 'headset', 'headset']);
       device = null;
       await tones.playRingtone(RingToneChoice.chord);
       expect(sound.devicesUsed.last, isNull, reason: 'the system\'s own output');
     },
   );
+
+  test('the ringing volume is in the sound itself, and the other tones stay as loud as they are', () async {
+    final sound = _Recorder();
+    var volume = 0.5;
+    final tones = DesktopTonePlayer(sound, folder: () async => dir, ringVolume: () => volume);
+    int peak() {
+      final data = ByteData.sublistView(File(sound.played.last.$1).readAsBytesSync(), 44);
+      return [for (var i = 0; i < data.lengthInBytes; i += 2) data.getInt16(i, Endian.little).abs()].reduce(math.max);
+    }
+
+    await tones.playRingtone(RingToneChoice.chord);
+    await tones.stopRingtone();
+    final half = peak();
+    volume = 1;
+    await tones.playRingtone(RingToneChoice.chord);
+    await tones.stopRingtone();
+    expect(half / peak(), closeTo(0.25, 0.01));
+    volume = 0;
+    await tones.playTestTone();
+    expect(peak(), greaterThan(1000));
+  });
 
   test('Linux: each player names the output its own way; aplay plays on the default', () {
     expect(LinuxSoundPlayer.deviceArguments('paplay', 'sink-a'), ['--device=sink-a']);

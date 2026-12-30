@@ -12523,6 +12523,7 @@
       "ringing_in": "Eingehender Anruf",
       "ringing_out": "Klingelt"
     },
+    "device_gone": "{device} ist nicht mehr da. Der Anruf läuft auf dem Standardgerät des Systems weiter.",
     "end": {
       "answered_elsewhere": "Auf einem anderen Gerät angenommen.",
       "busy": "Die Leitung war besetzt.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Erlaube Benachrichtigungen für diese Seite in den Website-Einstellungen des Browsers.",
       "play_tone": "Klingelton abspielen",
       "ring_tone": "Klingelton",
+      "ring_volume": "Klingellautstärke",
       "ringer": "Klingelgerät",
       "save_failed": "Die Einstellung konnte nicht gespeichert werden.",
       "saved": "Gespeichert.",

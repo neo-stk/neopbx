@@ -113,6 +113,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callControls => 'Comenzile apelului';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device nu mai este conectat. Apelul continuă pe dispozitivul implicit al sistemului.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Camera pentru $name';
   }
@@ -2279,6 +2284,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopWindowRestore => 'Restaurare';
 
   @override
+  String get deviceDefault => 'Implicitul sistemului';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Sună din nou pe $name, $number';
   }
@@ -3732,6 +3740,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get retry => 'Reîncearcă';
+
+  @override
+  String get ringDevice => 'Dispozitiv de sonerie';
+
+  @override
+  String get ringVolume => 'Volumul soneriei';
 
   @override
   String get save => 'Salvează';

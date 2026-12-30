@@ -111,6 +111,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callControls => 'Call controls';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device is gone. The call goes on with the system\'s default.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Camera of $name';
   }
@@ -2266,6 +2271,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWindowRestore => 'Restore';
 
   @override
+  String get deviceDefault => 'The system\'s default';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Call $name again, $number';
   }
@@ -3709,6 +3717,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
+
+  @override
+  String get ringDevice => 'Ringing device';
+
+  @override
+  String get ringVolume => 'Ringing volume';
 
   @override
   String get save => 'Save';

@@ -211,6 +211,7 @@ class CallEngine {
   bool _captureSeen = false;
   int _captureStalls = 0;
   Timer? _micRetryTimer;
+  Timer? _captureStart;
   int _micRetryTicksLeft = 0;
   bool _recoveringMic = false;
 
@@ -2024,6 +2025,7 @@ class CallEngine {
     if (iceState == PeerIceState.connected ||
         iceState == PeerIceState.completed) {
       call.iceRestartAttempts = 0;
+      _watchCaptureStart();
       return;
     }
     if (iceState == PeerIceState.failed && call.isEstablished) {
@@ -2577,6 +2579,7 @@ class CallEngine {
     if (_openingMic != null) {
       return _openingMic!;
     }
+    _config.mediaEngine.microphoneWatch?.retry();
     final future = _openRawMicrophone();
     _openingMic = future;
     try {
@@ -2732,7 +2735,7 @@ class CallEngine {
       return;
     }
     final mic = _micTrack;
-    if (mic == null || !_liveCalls().any((c) => c.answeredAt != null)) {
+    if (mic == null) {
       return;
     }
     final generation = _micGeneration;
@@ -2745,12 +2748,19 @@ class CallEngine {
     if (_disposed || !_started || generation != _micGeneration || !identical(_micTrack, mic)) {
       return;
     }
+    final device = mic.deviceId;
+    if (device != null && inputs.contains(device)) {
+      await _followMicrophone(mic, watch, inputs.length);
+      return;
+    }
+    if (!_liveCalls().any((c) => c.answeredAt != null)) {
+      return;
+    }
     if (inputs.isEmpty) {
       await _loseMicrophone();
       return;
     }
-    final device = mic.deviceId;
-    if (device == null || inputs.contains(device)) {
+    if (device == null) {
       return;
     }
     // The one in use is gone: the call goes on with the system's own, and
@@ -2765,6 +2775,83 @@ class CallEngine {
     if (await _useMicrophone(next, previous: mic, generation: generation)) {
       await _sayMicrophoneChanged(next, watch);
     }
+  }
+
+  /// The microphone in use is there, and another one is wanted: the person
+  /// chose it, it came back, or it is the system's new default. The calls keep
+  /// their track, so nothing is held and nobody hears a click.
+  Future<void> _followMicrophone(LocalAudioTrack mic, MicrophoneWatch watch, int tries) async {
+    final before = mic.deviceId;
+    for (var i = 0; i < tries; i++) {
+      final wanted = await watch.wantedMicrophone();
+      if (_disposed || !identical(_micTrack, mic) || wanted == null || wanted == before) {
+        return;
+      }
+      try {
+        await watch.use(wanted);
+      } on Object {
+        watch.failed(wanted);
+        continue;
+      }
+      // Its capture counts from the start
+      _captureTrack = null;
+      _captureStalls = 0;
+      _watchCaptureStart();
+      for (final call in _liveCalls()) {
+        call.microphoneChangedTo = null;
+      }
+      _emit();
+      return;
+    }
+  }
+
+  /// Twice a second, at a call's start and after another microphone is taken:
+  /// one that delivers nothing in three seconds, not even silence, gives way
+  /// to another one. A Bluetooth headset takes up to two to begin.
+  void _watchCaptureStart() {
+    final watch = _config.mediaEngine.microphoneWatch;
+    _captureStart?.cancel();
+    if (watch == null) {
+      return;
+    }
+    double? begun;
+    var silent = 0;
+    _captureStart = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
+      final calls = _liveCalls();
+      if (_disposed || calls.isEmpty) {
+        timer.cancel();
+        return;
+      }
+      final mic = _micTrack;
+      final pc = calls
+          .where((c) => c.answeredAt != null && !c.localHold && !c.remoteHold && !c.microphoneLost && !_isMuted(c))
+          .map((c) => c.peerConnection)
+          .nonNulls
+          .where((pc) => pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed)
+          .firstOrNull;
+      if (mic == null || pc == null || !_micOpen) {
+        return;
+      }
+      final double? seconds;
+      try {
+        seconds = capturedAudioSeconds(await pc.getStats(), mic.id);
+      } on Object {
+        return;
+      }
+      final before = begun ??= seconds;
+      if (!timer.isActive) {
+        return;
+      }
+      if (seconds == null || before == null || seconds > before) {
+        timer.cancel();
+      } else if (++silent > 6 && identical(_micTrack, mic)) {
+        silent = 0;
+        if (mic.deviceId case final id?) {
+          watch.failed(id);
+          await _followMicrophone(mic, watch, (await watch.microphones()).length);
+        }
+      }
+    });
   }
 
   /// Every live call says which microphone it has now: [next]'s name.
@@ -2870,6 +2957,9 @@ class CallEngine {
       }
     }
     final mic = _micTrack;
+    if (mic?.deviceId case final id?) {
+      _config.mediaEngine.microphoneWatch?.failed(id);
+    }
     _lostDevice = mic?.deviceId ?? _lostDevice;
     _micTrack = null;
     _captureTrack = null;
@@ -2926,6 +3016,9 @@ class CallEngine {
             inputs.contains(current.deviceId)) {
           return;
         }
+      }
+      if (current?.deviceId case final id? when watch != null && _captureStalls > 0) {
+        watch.failed(id);
       }
       final next = await _openRawMicrophone();
       final lost = _lostDevice;
@@ -3052,6 +3145,8 @@ class CallEngine {
     }
     _micRetryTimer?.cancel();
     _micRetryTimer = null;
+    _captureStart?.cancel();
+    _captureStart = null;
   }
 
   void _enterFailedRegistration(CallEngineErrorCode error) {

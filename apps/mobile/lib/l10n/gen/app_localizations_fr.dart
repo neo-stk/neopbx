@@ -114,6 +114,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callControls => 'Commandes de l’appel';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device n\'est plus connecté. L\'appel continue avec l\'appareil par défaut du système.';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'Caméra de $name';
   }
@@ -2288,6 +2293,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopWindowRestore => 'Restaurer';
 
   @override
+  String get deviceDefault => 'Valeur par défaut du système';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Rappeler $name, $number';
   }
@@ -3749,6 +3757,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get retry => 'Réessayer';
+
+  @override
+  String get ringDevice => 'Appareil de sonnerie';
+
+  @override
+  String get ringVolume => 'Volume de la sonnerie';
 
   @override
   String get save => 'Enregistrer';

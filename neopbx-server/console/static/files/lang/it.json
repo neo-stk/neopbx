@@ -12523,6 +12523,7 @@
       "ringing_in": "Chiamata in arrivo",
       "ringing_out": "Squilla"
     },
+    "device_gone": "{device} non è più collegato. La chiamata continua sul dispositivo predefinito di sistema.",
     "end": {
       "answered_elsewhere": "Risposto su un altro dispositivo.",
       "busy": "La linea era occupata.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Consenti le notifiche per questo sito nelle impostazioni del sito del browser.",
       "play_tone": "Riproduci la suoneria",
       "ring_tone": "Suoneria",
+      "ring_volume": "Volume dello squillo",
       "ringer": "Dispositivo di squillo",
       "save_failed": "Non è stato possibile salvare l'impostazione.",
       "saved": "Salvato.",

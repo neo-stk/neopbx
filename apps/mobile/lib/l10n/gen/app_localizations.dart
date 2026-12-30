@@ -313,6 +313,12 @@ abstract class AppLocalizations {
   /// **'Call controls'**
   String get callControls;
 
+  /// Product key softphone.device_gone
+  ///
+  /// In en, this message translates to:
+  /// **'{device} is gone. The call goes on with the system\'s default.'**
+  String callDeviceGone(String device);
+
   /// Product key caller.door.camera
   ///
   /// In en, this message translates to:
@@ -4129,6 +4135,12 @@ abstract class AppLocalizations {
   /// **'Restore'**
   String get desktopWindowRestore;
 
+  /// Product key webcaller.settings.default_device
+  ///
+  /// In en, this message translates to:
+  /// **'The system\'s default'**
+  String get deviceDefault;
+
   /// Product key mobile.dial.call_again
   ///
   /// In en, this message translates to:
@@ -6726,6 +6738,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get retry;
+
+  /// Product key webcaller.settings.ringer
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing device'**
+  String get ringDevice;
+
+  /// Product key webcaller.settings.ring_volume
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing volume'**
+  String get ringVolume;
 
   /// Product key webcaller.contacts.save
   ///

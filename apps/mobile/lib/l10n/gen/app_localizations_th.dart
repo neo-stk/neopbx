@@ -111,6 +111,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callControls => 'ปุ่มควบคุมการโทร';
 
   @override
+  String callDeviceGone(String device) {
+    return '$device ไม่ได้เชื่อมต่อแล้ว สายยังดำเนินต่อบนอุปกรณ์เริ่มต้นของระบบ';
+  }
+
+  @override
   String callDoorCamera(String name) {
     return 'กล้องของ $name';
   }
@@ -2256,6 +2261,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopWindowRestore => 'คืนค่าขนาด';
 
   @override
+  String get deviceDefault => 'ค่าเริ่มต้นของระบบ';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'โทรหา $name อีกครั้ง, $number';
   }
@@ -3692,6 +3700,12 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get retry => 'ลองอีกครั้ง';
+
+  @override
+  String get ringDevice => 'อุปกรณ์เสียงเรียกเข้า';
+
+  @override
+  String get ringVolume => 'ระดับเสียงเรียกเข้า';
 
   @override
   String get save => 'บันทึก';

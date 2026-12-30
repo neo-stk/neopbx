@@ -68,6 +68,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     required this._connectivity,
     required this._tonePlayer,
     CallEngineBuilder? engineBuilder,
+    this.devices,
     DateTime Function()? clock,
     this.onMissedCall,
     this.onReplyMessage,
@@ -374,6 +375,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   String? _activeSystemId;
   String? _countryIso;
+
+  /// The computer's microphones and speakers; null on a phone.
+  final ce.CallDevices? devices;
+
   CallSettings _settings = const CallSettings();
   bool _telecomConfigured = false;
   List<String>? _pushServerIds;
@@ -1694,7 +1699,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       mergeDelegate: ce.CallbackCallMergeDelegate(
         ({required first, required second, required deviceId}) => _mergeCallsOnServer(slot, first, second, deviceId),
       ),
-      mediaEngine: const FlutterWebRtcMediaEngine(disableHardwareAudioProcessing: _testPureTones),
+      mediaEngine: FlutterWebRtcMediaEngine(disableHardwareAudioProcessing: _testPureTones, devices: devices),
       clock: _clock,
     );
 

@@ -12527,6 +12527,7 @@
       "ringing_in": "Połączenie przychodzące",
       "ringing_out": "Dzwoni"
     },
+    "device_gone": "Urządzenie {device} nie jest już podłączone. Rozmowa trwa na domyślnym urządzeniu systemu.",
     "end": {
       "answered_elsewhere": "Odebrano na innym urządzeniu.",
       "busy": "Linia była zajęta.",
@@ -14276,6 +14277,7 @@
       "permission_denied_hint": "Zezwól na powiadomienia z tej witryny w ustawieniach witryny przeglądarki.",
       "play_tone": "Odtwórz dzwonek",
       "ring_tone": "Dzwonek",
+      "ring_volume": "Głośność dzwonka",
       "ringer": "Urządzenie dzwonka",
       "save_failed": "Nie udało się zapisać ustawienia.",
       "saved": "Zapisano.",

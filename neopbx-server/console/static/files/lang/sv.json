@@ -12523,6 +12523,7 @@
       "ringing_in": "Inkommande samtal",
       "ringing_out": "Ringer"
     },
+    "device_gone": "{device} är inte längre ansluten. Samtalet fortsätter på systemets standardenhet.",
     "end": {
       "answered_elsewhere": "Besvarat på en annan enhet.",
       "busy": "Linjen var upptagen.",
@@ -14270,6 +14271,7 @@
       "permission_denied_hint": "Tillåt aviseringar för den här webbplatsen i webbläsarens webbplatsinställningar.",
       "play_tone": "Spela upp ringsignalen",
       "ring_tone": "Ringsignal",
+      "ring_volume": "Ringvolym",
       "ringer": "Ringenhet",
       "save_failed": "Inställningen kunde inte sparas.",
       "saved": "Sparat.",
