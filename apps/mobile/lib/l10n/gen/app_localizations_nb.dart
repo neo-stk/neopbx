@@ -3336,6 +3336,11 @@ class AppLocalizationsNb extends AppLocalizations {
   String get knockAdmit => 'Slipp inn';
 
   @override
+  String knockCount(String count) {
+    return 'Venter: $count';
+  }
+
+  @override
   String get knockDeny => 'Avvis';
 
   @override
@@ -3343,6 +3348,11 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get knockJoin => 'Bli med';
+
+  @override
+  String knockMore(String count) {
+    return '$count til venter';
+  }
 
   @override
   String get knockNone => 'Ingen venter nå';

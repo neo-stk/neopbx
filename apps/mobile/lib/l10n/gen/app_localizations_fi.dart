@@ -3340,6 +3340,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get knockAdmit => 'Päästä sisään';
 
   @override
+  String knockCount(String count) {
+    return 'Odottaa: $count';
+  }
+
+  @override
   String get knockDeny => 'Hylkää';
 
   @override
@@ -3347,6 +3352,11 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get knockJoin => 'Liity';
+
+  @override
+  String knockMore(String count) {
+    return 'Odottajia lisäksi: $count';
+  }
 
   @override
   String get knockNone => 'Kukaan ei odota nyt';

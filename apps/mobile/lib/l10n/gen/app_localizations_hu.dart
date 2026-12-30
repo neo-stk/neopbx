@@ -3343,6 +3343,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get knockAdmit => 'Beengedés';
 
   @override
+  String knockCount(String count) {
+    return 'Várakozik: $count';
+  }
+
+  @override
   String get knockDeny => 'Elutasítás';
 
   @override
@@ -3350,6 +3355,11 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get knockJoin => 'Csatlakozás';
+
+  @override
+  String knockMore(String count) {
+    return 'Még $count várakozik';
+  }
 
   @override
   String get knockNone => 'Most senki sem vár';

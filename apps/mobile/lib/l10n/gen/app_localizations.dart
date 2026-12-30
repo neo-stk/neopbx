@@ -6001,6 +6001,12 @@ abstract class AppLocalizations {
   /// **'Admit'**
   String get knockAdmit;
 
+  /// Product key meet.lobby_count
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting: {count}'**
+  String knockCount(String count);
+
   /// Product key meet.deny
   ///
   /// In en, this message translates to:
@@ -6018,6 +6024,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Join'**
   String get knockJoin;
+
+  /// Product key meetings.knock_more
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more are waiting'**
+  String knockMore(String count);
 
   /// Product key meetings.knock_none
   ///

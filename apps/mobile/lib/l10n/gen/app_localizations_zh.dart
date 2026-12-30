@@ -3277,6 +3277,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get knockAdmit => '准许进入';
 
   @override
+  String knockCount(String count) {
+    return '等候中：$count';
+  }
+
+  @override
   String get knockDeny => '拒绝';
 
   @override
@@ -3284,6 +3289,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get knockJoin => '加入';
+
+  @override
+  String knockMore(String count) {
+    return '还有 $count 人在等候';
+  }
 
   @override
   String get knockNone => '现在没有人在等待';
@@ -8297,6 +8307,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get knockAdmit => '准許進入';
 
   @override
+  String knockCount(String count) {
+    return '等候中：$count';
+  }
+
+  @override
   String get knockDeny => '拒絕';
 
   @override
@@ -8304,6 +8319,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get knockJoin => '加入';
+
+  @override
+  String knockMore(String count) {
+    return '還有 $count 人在等候';
+  }
 
   @override
   String get knockNone => '現在沒有人在等待';

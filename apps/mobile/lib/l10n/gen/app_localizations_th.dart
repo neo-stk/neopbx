@@ -3316,6 +3316,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get knockAdmit => 'ให้เข้า';
 
   @override
+  String knockCount(String count) {
+    return 'กำลังรอ: $count';
+  }
+
+  @override
   String get knockDeny => 'ปฏิเสธ';
 
   @override
@@ -3323,6 +3328,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get knockJoin => 'เข้าร่วม';
+
+  @override
+  String knockMore(String count) {
+    return 'รออีก $count คน';
+  }
 
   @override
   String get knockNone => 'ตอนนี้ไม่มีใครรออยู่';

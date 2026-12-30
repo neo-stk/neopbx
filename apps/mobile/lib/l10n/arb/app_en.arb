@@ -4844,6 +4844,15 @@
   "@knockAdmit": {
     "description": "Product key meet.admit"
   },
+  "knockCount": "Waiting: {count}",
+  "@knockCount": {
+    "description": "Product key meet.lobby_count",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "knockDeny": "Deny",
   "@knockDeny": {
     "description": "Product key meet.deny"
@@ -4855,6 +4864,15 @@
   "knockJoin": "Join",
   "@knockJoin": {
     "description": "Product key meet.join"
+  },
+  "knockMore": "{count} more are waiting",
+  "@knockMore": {
+    "description": "Product key meetings.knock_more",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "knockNone": "Nobody is waiting now",
   "@knockNone": {

@@ -3281,6 +3281,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get knockAdmit => '입장 허락';
 
   @override
+  String knockCount(String count) {
+    return '대기 중: $count';
+  }
+
+  @override
   String get knockDeny => '거부';
 
   @override
@@ -3288,6 +3293,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get knockJoin => '참가';
+
+  @override
+  String knockMore(String count) {
+    return '$count명 더 대기 중';
+  }
 
   @override
   String get knockNone => '지금 기다리는 사람이 없습니다';

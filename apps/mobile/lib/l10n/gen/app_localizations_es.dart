@@ -3345,6 +3345,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get knockAdmit => 'Admitir';
 
   @override
+  String knockCount(String count) {
+    return 'En espera: $count';
+  }
+
+  @override
   String get knockDeny => 'Rechazar';
 
   @override
@@ -3352,6 +3357,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get knockJoin => 'Unirse';
+
+  @override
+  String knockMore(String count) {
+    return '$count más esperando';
+  }
 
   @override
   String get knockNone => 'Ahora no espera nadie';

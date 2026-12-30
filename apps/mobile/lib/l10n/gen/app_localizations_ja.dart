@@ -3280,6 +3280,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get knockAdmit => '入室を許可';
 
   @override
+  String knockCount(String count) {
+    return '待機中: $count';
+  }
+
+  @override
   String get knockDeny => '拒否';
 
   @override
@@ -3287,6 +3292,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get knockJoin => '参加';
+
+  @override
+  String knockMore(String count) {
+    return 'ほか$count人が待っています';
+  }
 
   @override
   String get knockNone => '現在、待っている人はいません';

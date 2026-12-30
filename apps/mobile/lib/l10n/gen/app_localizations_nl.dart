@@ -3351,6 +3351,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get knockAdmit => 'Toelaten';
 
   @override
+  String knockCount(String count) {
+    return 'Wachtend: $count';
+  }
+
+  @override
   String get knockDeny => 'Weigeren';
 
   @override
@@ -3358,6 +3363,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get knockJoin => 'Deelnemen';
+
+  @override
+  String knockMore(String count) {
+    return 'Nog $count wachten';
+  }
 
   @override
   String get knockNone => 'Er wacht nu niemand';

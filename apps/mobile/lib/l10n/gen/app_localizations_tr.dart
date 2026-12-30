@@ -3334,6 +3334,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get knockAdmit => 'Kabul et';
 
   @override
+  String knockCount(String count) {
+    return 'Bekleyen: $count';
+  }
+
+  @override
   String get knockDeny => 'Reddet';
 
   @override
@@ -3341,6 +3346,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get knockJoin => 'Katıl';
+
+  @override
+  String knockMore(String count) {
+    return '$count kişi daha bekliyor';
+  }
 
   @override
   String get knockNone => 'Şu anda bekleyen kimse yok';

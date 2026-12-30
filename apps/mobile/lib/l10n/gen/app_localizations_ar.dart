@@ -3313,6 +3313,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get knockAdmit => 'السماح بالدخول';
 
   @override
+  String knockCount(String count) {
+    return 'في الانتظار: $count';
+  }
+
+  @override
   String get knockDeny => 'رفض';
 
   @override
@@ -3320,6 +3325,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get knockJoin => 'انضمام';
+
+  @override
+  String knockMore(String count) {
+    return 'عدد المنتظرين الآخرين: $count';
+  }
 
   @override
   String get knockNone => 'لا أحد ينتظر الآن';

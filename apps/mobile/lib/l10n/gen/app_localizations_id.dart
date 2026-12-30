@@ -3338,6 +3338,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get knockAdmit => 'Izinkan masuk';
 
   @override
+  String knockCount(String count) {
+    return 'Menunggu: $count';
+  }
+
+  @override
   String get knockDeny => 'Tolak';
 
   @override
@@ -3345,6 +3350,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get knockJoin => 'Bergabung';
+
+  @override
+  String knockMore(String count) {
+    return '$count lagi menunggu';
+  }
 
   @override
   String get knockNone => 'Tidak ada yang menunggu sekarang';

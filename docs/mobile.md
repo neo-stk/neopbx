@@ -2110,7 +2110,7 @@ notification service extension exists (#861).
 
 A `knock` wake, or the live event `meeting.knock` while the app runs, says that who waits for one of the person's
 meetings changed (`MeetingKnocks`, `lib/features/meetings/meeting_knocks.dart`). The app reads `GET /api/meetings/knocks`
-and shows "Someone is waiting for your meeting" with the meeting's title, never with a name. The title is left out with
+and shows "Someone is waiting for your meeting", or how many (`count`), with the meeting's title, never with a name. The title is left out with
 hidden previews, and on the locked screen where the phone hides content there. At most one a minute per meeting, none while the page is open, and it goes once nobody
 waits. A tap opens `/meetings/waiting`: who waits, Admit and Deny through the console's own route
 (`POST /api/meetings/{id}/participants/{pid}/actions`), and Join, which opens the meeting in the browser. Meetings off in

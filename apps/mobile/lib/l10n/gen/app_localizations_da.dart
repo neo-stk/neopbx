@@ -3334,6 +3334,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get knockAdmit => 'Lukke ind';
 
   @override
+  String knockCount(String count) {
+    return 'Venter: $count';
+  }
+
+  @override
   String get knockDeny => 'Afvis';
 
   @override
@@ -3341,6 +3346,11 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get knockJoin => 'Deltag';
+
+  @override
+  String knockMore(String count) {
+    return '$count mere venter';
+  }
 
   @override
   String get knockNone => 'Ingen venter nu';

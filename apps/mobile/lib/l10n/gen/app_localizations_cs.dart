@@ -3331,6 +3331,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get knockAdmit => 'Vpustit';
 
   @override
+  String knockCount(String count) {
+    return 'Čeká: $count';
+  }
+
+  @override
   String get knockDeny => 'Odmítnout';
 
   @override
@@ -3338,6 +3343,11 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get knockJoin => 'Připojit se';
+
+  @override
+  String knockMore(String count) {
+    return 'Čekají ještě: $count';
+  }
 
   @override
   String get knockNone => 'Teď nikdo nečeká';

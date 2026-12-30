@@ -3336,6 +3336,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get knockAdmit => 'Впустити';
 
   @override
+  String knockCount(String count) {
+    return 'Очікують: $count';
+  }
+
+  @override
   String get knockDeny => 'Відхилити';
 
   @override
@@ -3343,6 +3348,11 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get knockJoin => 'Приєднатися';
+
+  @override
+  String knockMore(String count) {
+    return 'Чекають ще: $count';
+  }
 
   @override
   String get knockNone => 'Зараз ніхто не чекає';

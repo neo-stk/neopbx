@@ -132,10 +132,12 @@ class _MeetingKnocksScreenState extends ConsumerState<MeetingKnocksScreen> {
                       busy: _busy.isNotEmpty,
                       onAnswer: ({required admit}) => unawaited(_answer(meeting, who, admit: admit)),
                     ),
-                  if (!now.containsKey(meeting.meetingId)) _Nobody(l10n.knockNone),
+                  if (now[meeting.meetingId] case final m? when m.count > m.waiting.length)
+                    _Note(l10n.knockMore('${m.count - m.waiting.length}')),
+                  if (!now.containsKey(meeting.meetingId)) _Note(l10n.knockNone),
                   const SizedBox(height: NeoSpace.s5),
                 ],
-                if (_meetings.isEmpty && _loaded && _error == null) _Nobody(l10n.knockNone),
+                if (_meetings.isEmpty && _loaded && _error == null) _Note(l10n.knockNone),
               ],
             ),
           ),
@@ -145,8 +147,8 @@ class _MeetingKnocksScreenState extends ConsumerState<MeetingKnocksScreen> {
   }
 }
 
-class _Nobody extends StatelessWidget {
-  const _Nobody(this.text);
+class _Note extends StatelessWidget {
+  const _Note(this.text);
 
   final String text;
 

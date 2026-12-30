@@ -3341,6 +3341,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get knockAdmit => 'Släpp in';
 
   @override
+  String knockCount(String count) {
+    return 'Väntar: $count';
+  }
+
+  @override
   String get knockDeny => 'Neka';
 
   @override
@@ -3348,6 +3353,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get knockJoin => 'Anslut';
+
+  @override
+  String knockMore(String count) {
+    return '$count till väntar';
+  }
 
   @override
   String get knockNone => 'Ingen väntar just nu';

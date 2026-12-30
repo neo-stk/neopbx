@@ -33,7 +33,7 @@ String knockMeetingTitle(AppLocalizations l10n, MeetingKnock meeting) =>
 
 class MeetingKnocks extends Notifier<Map<String, MeetingKnock>> {
   /// Who the notification of a meeting told of, and when it last came.
-  final _told = <(String, String), ({Set<String> waiting, DateTime at})>{};
+  final _told = <(String, String), ({Set<String> waiting, int count, DateTime at})>{};
   int _pages = 0;
 
   @override
@@ -117,7 +117,7 @@ class MeetingKnocks extends Notifier<Map<String, MeetingKnock>> {
   void pageClosed() => _pages--;
 
   void _put(String systemId, MeetingKnock meeting) {
-    if (meeting.waiting.isEmpty) {
+    if (meeting.count == 0) {
       state = {...state}..remove(meeting.meetingId);
       unawaited(_takeBack(systemId, meeting.meetingId));
     } else {
@@ -129,7 +129,7 @@ class MeetingKnocks extends Notifier<Map<String, MeetingKnock>> {
   Future<void> _takeBack(String systemId, String meetingId) async {
     final told = _told[(systemId, meetingId)];
     // Kept for its time: a guest who comes and goes does not ring each time
-    if (told != null) _told[(systemId, meetingId)] = (waiting: const {}, at: told.at);
+    if (told != null) _told[(systemId, meetingId)] = (waiting: const {}, count: 0, at: told.at);
     await ref
         .read(chatLocalNotifierProvider)
         .cancelConversation(systemId: systemId, conversationId: '$knockNotificationConversation$meetingId');
@@ -142,8 +142,10 @@ class MeetingKnocks extends Notifier<Map<String, MeetingKnock>> {
     final now = ref.read(meetingKnocksClockProvider)();
     final told = _told[key];
     final waiting = {for (final w in meeting.waiting) w.id};
-    if (told != null && (told.waiting.containsAll(waiting) || now.difference(told.at) < _noticeEvery)) return;
-    _told[key] = (waiting: waiting, at: now);
+    // The server names only the first who wait
+    final nobodyNew = told != null && meeting.count <= told.count && told.waiting.containsAll(waiting);
+    if (nobodyNew || (told != null && now.difference(told.at) < _noticeEvery)) return;
+    _told[key] = (waiting: waiting, count: meeting.count, at: now);
     final l10n = pushL10n(ref.read(localeProvider).value);
     final strings = ref.read(chatNotificationStringsProvider);
     final notifier = ref.read(chatLocalNotifierProvider);
@@ -158,7 +160,7 @@ class MeetingKnocks extends Notifier<Map<String, MeetingKnock>> {
         systemId: systemId,
         conversationId: '$knockNotificationConversation${meeting.meetingId}',
         title: knockMeetingTitle(l10n, meeting),
-        body: l10n.knockNotice,
+        body: meeting.count > 1 ? l10n.knockCount('${meeting.count}') : l10n.knockNotice,
         messageId: 'knock-${meeting.meetingId}',
         channelName: strings.channelName,
         publicBody: l10n.knockNotice,

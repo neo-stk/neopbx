@@ -24,8 +24,14 @@ import '../../support/harness.dart';
 const _lea = MeetingKnockWaitingItem(id: '7', name: 'Lea Sommer', via: 'browser');
 const _phone = MeetingKnockWaitingItem(id: '8', name: '030 23125 234', via: 'phone');
 
-MeetingKnock _weekly(List<MeetingKnockWaitingItem> waiting) =>
-    MeetingKnock(meetingId: '31', kind: 'scheduled', title: 'Weekly with Nordlicht', link: 'abc-def', waiting: waiting);
+MeetingKnock _weekly(List<MeetingKnockWaitingItem> waiting, {int? count}) => MeetingKnock(
+  meetingId: '31',
+  kind: 'scheduled',
+  title: 'Weekly with Nordlicht',
+  link: 'abc-def',
+  waiting: waiting,
+  count: count ?? waiting.length,
+);
 
 /// The meetings of the server; it does not answer anything else.
 class _Server implements ApiCaller {
@@ -201,6 +207,23 @@ void main() {
     expect(notifier.cancelledConversations, isEmpty);
     await hears(tester, const []);
     expect(notifier.cancelledConversations, [('fernhill', '${knockNotificationConversation}31')]);
+  });
+
+  testWidgets('says how many wait where the server names only the first', (tester) async {
+    final knocks = (await pump(tester)).read(meetingKnocksProvider.notifier);
+    for (final count in [7, 8]) {
+      server.knocks = [
+        _weekly(const [_lea, _phone], count: count),
+      ];
+      await knocks.wake('fernhill', '31');
+      now = now.add(const Duration(minutes: 1));
+    }
+    expect(notifier.shown.map((n) => n.body), ['Waiting: 7', 'Waiting: 8']);
+    notifier.simulateAction(
+      const ChatNotificationAction.open(systemId: 'fernhill', conversationId: '${knockNotificationConversation}31'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('6 more are waiting'), findsOneWidget);
   });
 
   testWidgets('a push takes back what an earlier run of the app showed, unless the server is away', (tester) async {

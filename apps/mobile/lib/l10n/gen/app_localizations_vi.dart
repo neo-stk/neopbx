@@ -3335,6 +3335,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get knockAdmit => 'Cho vào';
 
   @override
+  String knockCount(String count) {
+    return 'Đang chờ: $count';
+  }
+
+  @override
   String get knockDeny => 'Từ chối';
 
   @override
@@ -3342,6 +3347,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get knockJoin => 'Tham gia';
+
+  @override
+  String knockMore(String count) {
+    return '$count người khác đang chờ';
+  }
 
   @override
   String get knockNone => 'Hiện không có ai đang chờ';

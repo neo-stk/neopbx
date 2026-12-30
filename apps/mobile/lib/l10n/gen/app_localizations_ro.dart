@@ -3345,6 +3345,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get knockAdmit => 'Primește';
 
   @override
+  String knockCount(String count) {
+    return 'În așteptare: $count';
+  }
+
+  @override
   String get knockDeny => 'Respinge';
 
   @override
@@ -3352,6 +3357,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get knockJoin => 'Alătură-te';
+
+  @override
+  String knockMore(String count) {
+    return 'Mai așteaptă: $count';
+  }
 
   @override
   String get knockNone => 'Acum nu așteaptă nimeni';
