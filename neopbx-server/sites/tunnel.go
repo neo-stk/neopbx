@@ -60,6 +60,9 @@ type Options struct {
 	// them silent. With an error Asterisk could not tell about all of them; without a connection to it
 	// that is ErrNotYet.
 	Calls func(ctx context.Context, of func(device string) bool) ([]LiveCall, error)
+	// HangUp ends the call of a device with a SIP Call-ID, if Asterisk has it still; nil
+	// leaves such a call to Asterisk's own timers.
+	HangUp func(ctx context.Context, device, callID string) error
 	// Secrets opens the passwords of the sites' own emergency lines; without it
 	// no gateway gets such a line.
 	Secrets Secrets
@@ -180,6 +183,7 @@ type siteConn struct {
 	pause    time.Duration
 
 	mu        sync.Mutex
+	givenUp   map[string]bool // the Call-IDs endGivenUp is at
 	link      sbc.Link
 	since     time.Time
 	remote    string
@@ -891,9 +895,61 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 		sc.mu.Unlock()
 	}
 	_, _ = f.conn.WriteToUDPAddrPort(msg.Bytes(), sc.s.o.Asterisk)
+	if msg.Request && msg.Method == "CANCEL" && msg.Header(sbc.GivenUpHeader) != "" {
+		sc.endGivenUp(msg.FromUser(), msg.CallID())
+	}
 }
 
 const (
+	// givenUpAfter is how long Asterisk has to carry out the CANCEL of a call the gateway
+	// gave up, before the server ends what is left of it. givenUpTries is how often it asks
+	// Asterisk when that says nothing.
+	givenUpAfter = 700 * time.Millisecond
+	givenUpTries = 5
+)
+
+// endGivenUp ends a call whose phone has heard from the gateway that it failed. Asterisk
+// takes the CANCEL of a call that was answered already without ending it, and would wait
+// 32 seconds for a phone that never confirms (#3215).
+func (sc *siteConn) endGivenUp(device, callID string) {
+	if sc.s.o.HangUp == nil || callID == "" {
+		return
+	}
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if sc.givenUp[callID] || len(sc.givenUp) >= maxGivenUp {
+		return // the gateway may send it again
+	}
+	if sc.givenUp == nil {
+		sc.givenUp = map[string]bool{}
+	}
+	sc.givenUp[callID] = true
+	go func() {
+		defer func() {
+			sc.mu.Lock()
+			delete(sc.givenUp, callID)
+			sc.mu.Unlock()
+		}()
+		for range givenUpTries {
+			select {
+			case <-sc.ctx.Done():
+				return
+			case <-time.After(givenUpAfter):
+			}
+			ctx, cancel := context.WithTimeout(sc.ctx, 5*time.Second)
+			err := sc.s.o.HangUp(ctx, device, callID)
+			cancel()
+			if err == nil {
+				return
+			}
+			log.Printf("WARN: sites: end a call of %q its phone gave up: %v", sc.name, err)
+		}
+	}()
+}
+
+const (
+	// maxGivenUp is how many calls the gateway gave up a site ends at once.
+	maxGivenUp = 512
 	// maxFlows is how many phone addresses a site's relay keeps sockets
 	// for, userFlows how many of them one user keeps when there are more
 	// (dropFlows).

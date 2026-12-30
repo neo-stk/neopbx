@@ -1,6 +1,8 @@
 package sites
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net"
@@ -8,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,7 +75,14 @@ func (w *wire) pass(b []byte, send func([]byte)) {
 		return
 	}
 	b = append([]byte(nil), b...)
-	time.AfterFunc(delay, func() { send(b) })
+	time.AfterFunc(delay, func() {
+		w.mu.Lock()
+		lost := w.cut
+		w.mu.Unlock()
+		if !lost { // also what was on its way
+			send(b)
+		}
+	})
 }
 
 func (w *wire) run() {
@@ -446,5 +456,57 @@ func TestARefusedGatewayAsksInRounds(t *testing.T) {
 	}
 	if e := o.gw.Status().LastError; !strings.Contains(e, "site_auth_failed") {
 		t.Errorf("the gateway says %q", e)
+	}
+}
+
+// The gateway refused a call to its phone, and Asterisk may have answered it meanwhile: the
+// server ends it with the CANCEL. A phone's own CANCEL ends nothing that was answered, since
+// the phone confirms the answer and hangs up itself (#3215).
+func TestACallTheGatewayGaveUpEndsAtTheServer(t *testing.T) {
+	st, o, w := wired(t)
+	ended := make(chan string, 8)
+	var tries atomic.Int32
+	st.hangUp = func(_ context.Context, device, callID string) error {
+		if tries.Add(1) == 1 {
+			return errors.New("Asterisk says nothing")
+		}
+		ended <- device + " " + callID
+		return nil
+	}
+	ph := newPhone(t, o, o.mine)
+	ph.call("202", "given-up")
+	st.gets(t, "INVITE given-up")
+	st.svc.Stop()
+	ph.refused("given-up", atOnce)
+	st.down()
+	st.https.CloseClientConnections()
+	st.https.Close()
+	st.again(t, w)
+	st.back(t, o, 5*time.Second)
+	st.gets(t, "CANCEL given-up")
+	select {
+	case got := <-ended:
+		if want := ph.user + " given-up"; got != want {
+			t.Errorf("the server ends %q, want %q", got, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server does not end the call")
+	}
+	// Asterisk has this one, so the phone waits for its answers alone
+	ph.call("202", "own")
+	call, from := st.asteriskRead(t)
+	for call.CallID() != "own" {
+		call, from = st.asteriskRead(t)
+	}
+	st.asterisk.WriteToUDPAddrPort([]byte(reply(call, 100, "", "")), from)
+	if m := ph.read(); m.Status != 100 {
+		t.Fatalf("the phone got %d", m.Status)
+	}
+	ph.send(strings.NewReplacer("INVITE sip", "CANCEL sip", "1 INVITE", "1 CANCEL").Replace(invite(ph.sip.LocalAddr().String(), ph.user, "202", "own", 1, "")))
+	st.gets(t, "CANCEL own")
+	select {
+	case got := <-ended:
+		t.Errorf("the server ends %q, whose phone sent the CANCEL itself", got)
+	case <-time.After(3 * givenUpAfter):
 	}
 }

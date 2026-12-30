@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,17 +15,21 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
@@ -49,8 +54,8 @@ var (
 )
 
 // serveGateways is the server's end that gateways dial: the pairing
-// route and the WebSocket over HTTPS, and QUIC on a UDP port.
-func serveGateways(t *testing.T, svc *Service) (url, pin string) {
+// route and the WebSocket over HTTPS, unless noSockets is set, and QUIC on a UDP port.
+func serveGateways(t *testing.T, svc *Service, noSockets *atomic.Bool) (url, pin string) {
 	t.Helper()
 	cert, leaf, _ := testCert(t, "pbx.test", false, nil, nil)
 	pin = sbc.PinOf(leaf)
@@ -79,6 +84,10 @@ func serveGateways(t *testing.T, svc *Service) (url, pin string) {
 		json.NewEncoder(w).Encode(map[string]any{"success": true, "data": a})
 	})
 	mux.HandleFunc("GET "+sbc.SocketPath, func(w http.ResponseWriter, r *http.Request) {
+		if noSockets.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		c, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			return
@@ -129,6 +138,7 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	ext := func(number, name string, dev int64, offline bool) calls.Extension {
 		return calls.Extension{ID: "e" + number, Number: number, Name: name, Devices: []calls.Device{{ID: id(dev), Offline: offline}}}
 	}
+	var asteriskPort asterisk.Port
 	pbx := calls.Start(t, calls.Setup{
 		Extensions: []calls.Extension{
 			ext("201", "Anna", anna, true), ext("202", "Ben", ben, true),
@@ -136,6 +146,10 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 		},
 		// The sites part, as the server runs it: the office's devices are
 		// phones behind NAT on UDP.
+		RunInEngine: func(cfg *engine.Config) func(*engine.Engine) {
+			asteriskPort = cfg.Asterisk
+			return func(*engine.Engine) {}
+		},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			a, err := Assignments(context.Background(), f.db)
 			if err != nil {
@@ -151,10 +165,18 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	own := netip.MustParseAddr(pbx.Sandbox.IP)
 	astIP := netip.MustParseAddr(pbx.Asterisk.IP)
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
-		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{}})
-	url, pin := serveGateways(t, svc)
+		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{},
+		HangUp: func(ctx context.Context, device, callID string) error {
+			return link.HangUpDeviceCall(ctx, asteriskPort, device, callID)
+		}})
+	var noSockets atomic.Bool
+	url, pin := serveGateways(t, svc, &noSockets)
+	var lan *wire
 	if tunnel == "websocket" {
 		svc.SetTunnelPort(0) // QUIC is off
+	} else {
+		lan = newWire(t, svc.TunnelPort())
+		svc.SetTunnelPort(lan.port())
 	}
 	svc.o.Pins = func() []string { return []string{pin} }
 
@@ -252,6 +274,48 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 		return gw.Status().Reconnects > before && svc.State(office.ID).Connected && gw.Status().Connected
 	})
 	call("after the tunnel came back", claraPhone, annaPhone, "201", "c4")
+
+	if lan != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		// The line goes right after Asterisk got a call, so the phone hears nothing of
+		// it and then a 503, while Clara has answered. Once the line is back the call ends
+		// at once, not when Asterisk gives up waiting for the phone (#3215).
+		noSockets.Store(true) // the gateway would go that way
+		lan.set(func(w *wire) { w.delay = time.Second })
+		dialled := make(chan error, 1)
+		go func() {
+			out, err := annaPhone.Dial(ctx, "203")
+			if err == nil {
+				var code int
+				if code, err = out.WaitFailed(ctx); err == nil && code != 503 {
+					err = fmt.Errorf("the phone heard %d", code)
+				}
+			}
+			dialled <- err
+		}()
+		in, err := claraPhone.WaitCall(ctx)
+		must(t, err)
+		lan.set(func(w *wire) { w.cut = true })
+		must(t, in.Answer(ctx))
+		must(t, <-dialled)
+		lan.set(func(w *wire) { w.cut, w.delay = false, 0 })
+		// The old tunnel may come back to life, which takes a few seconds: the line is back
+		// once a phone gets through
+		waitFor(t, "a phone gets through again", func() bool {
+			c, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			return benPhone.Register(c) == nil
+		})
+		back := time.Now()
+		must(t, in.WaitEnded(ctx))
+		if took := time.Since(back); took > 5*time.Second {
+			t.Errorf("Clara had the refused call for %s after the line was back", took)
+		}
+		_, err = pbx.WaitEnded(ctx, "c5")
+		must(t, err)
+	}
+	ctx = pbx.Context() // the time of the one before is over
 
 	// A phone in the office that speaks for the other site's device is
 	// refused by the server's end; Asterisk never sees it.

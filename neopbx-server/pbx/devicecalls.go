@@ -13,7 +13,8 @@ import (
 
 // DeviceCall is a call Asterisk has with a device ("dev-5").
 type DeviceCall struct {
-	Device string
+	Device  string
+	Channel asterisk.ChannelID
 	// CallID is the SIP Call-ID.
 	CallID string
 	// Inbound is a call the device started, to Dialled; Up one that is answered.
@@ -39,17 +40,51 @@ var channelReads = make(chan struct{}, readsAtOnce)
 // DeviceCalls lists the calls of the devices of says yes to. It asks Asterisk once for all
 // channels and then once about each of those devices' own, some of them side by side. With an error the list has the calls that could be read.
 func (s *Service) DeviceCalls(ctx context.Context, of func(device string) bool) ([]DeviceCall, error) {
+	port, err := s.connectedPort()
+	if port == nil {
+		return nil, err
+	}
+	return deviceCalls(ctx, port, of)
+}
+
+// connectedPort is the connection to Asterisk, nil without a service, and ErrNotConnected
+// while there is none.
+func (s *Service) connectedPort() (asterisk.Port, error) {
 	if s == nil {
 		return nil, nil
 	}
 	s.mu.Lock()
 	connected := s.st.connected
 	s.mu.Unlock()
-	port := s.Port()
-	if port == nil || !connected {
-		return nil, ErrNotConnected
+	if port := s.Port(); port != nil && connected {
+		return port, nil
 	}
-	return deviceCalls(ctx, port, of)
+	return nil, ErrNotConnected
+}
+
+// HangUpDeviceCall ends the call of a device with a SIP Call-ID. One that is not there is
+// no error.
+func (s *Service) HangUpDeviceCall(ctx context.Context, device, callID string) error {
+	port, err := s.connectedPort()
+	if port == nil {
+		return err
+	}
+	return HangUpDeviceCall(ctx, port, device, callID)
+}
+
+// HangUpDeviceCall is Service.HangUpDeviceCall over a connection to Asterisk.
+func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID string) error {
+	calls, err := deviceCalls(ctx, port, func(d string) bool { return d == device })
+	for _, c := range calls {
+		if c.CallID != callID {
+			continue
+		}
+		if err := port.Hangup(ctx, c.Channel, asterisk.CauseNormal); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return err
+		}
+		return nil
+	}
+	return err
 }
 
 func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string) bool) ([]DeviceCall, error) {
@@ -96,7 +131,7 @@ const channelFacts = "EVAL(${CHANNEL(pjsip,call-id)} ${CHANNEL(rtp,src,audio)} $
 func deviceCall(ctx context.Context, port asterisk.Port, ch asterisk.Channel) (DeviceCall, error) {
 	ctx, cancel := context.WithTimeout(ctx, readFor)
 	defer cancel()
-	c := DeviceCall{Inbound: ch.State == asterisk.StateRing, Up: ch.State == asterisk.StateUp, Dialled: ch.Dialplan.Extension}
+	c := DeviceCall{Channel: ch.ID, Inbound: ch.State == asterisk.StateRing, Up: ch.State == asterisk.StateUp, Dialled: ch.Dialplan.Extension}
 	// Asterisk refuses what the call does not have, as when it just ended
 	facts, _ := port.Variable(ctx, ch.ID, channelFacts)
 	f := strings.Split(facts, " ")
