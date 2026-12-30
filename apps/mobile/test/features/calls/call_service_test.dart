@@ -1994,6 +1994,7 @@ void main() {
         final waiting = service.current!;
         expect((waiting.party.number, waiting.phase, waiting.waitsForConnection), ('112', CallPhase.outgoing, true));
         expect(waiting.emergencyWait!.left, const Duration(milliseconds: 300));
+        expect(service.emergencyUp, isTrue, reason: 'Quit must not end it');
         expect(service.emergencyUpOn('fernhill'), isTrue, reason: 'Quit stays for it');
         expect(ua.dialedTargets, isEmpty);
         ua.simulateSocketBack();
@@ -2675,26 +2676,39 @@ void main() {
         expect(sound(first), off);
       });
 
-      test('a dial that came back and is not taken gives way to the one before it', () async {
-        await active('fernhill');
-        await service.call('201');
-        await _pumpMicrotasks();
-        final first = media.peerConnections.single;
-        await active('branch');
-        for (final number in ['301', '302']) {
-          await service.call(number);
-          await _pumpMicrotasks();
-        }
-        final [second, third] = uas['branch']!.sessions;
-        third.simulateRemoteEnd(statusCode: 486);
-        await _pumpMicrotasks(12);
-        expect(first.remoteAudioEnabled, isFalse);
-        second.simulateRemoteEnd(statusCode: 486);
-        await _pumpMicrotasks(12);
-        await uas['fernhill']!.sessions.single.simulateRemoteAnswer();
-        await _pumpMicrotasks(12);
-        expect(sound(first), on);
-      });
+      for (final sameSystem in [true, false]) {
+        test(
+          'a dial that came back from one on ${sameSystem ? 'its own' : 'a third'} system and is not taken gives way '
+          'to the one before it',
+          () async {
+            callers['harbour'] = _FakeApiCaller()..deviceId = 'dev-3';
+            Future<void> dial(String id, String number) async {
+              await sync([
+                _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+                _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+                _system('harbour', host: 'pbx3.fernhill.example', ext: '400'),
+              ], activeId: id);
+              await service.call(number);
+              await _pumpMicrotasks();
+            }
+
+            final third = sameSystem ? 'branch' : 'harbour';
+            await dial('fernhill', '201');
+            final first = media.peerConnections.single;
+            await dial('branch', '301');
+            final second = uas['branch']!.sessions.single;
+            await dial(third, '302');
+            uas[third]!.sessions.last.simulateRemoteEnd(statusCode: 486);
+            await _pumpMicrotasks(12);
+            expect(first.remoteAudioEnabled, isFalse);
+            second.simulateRemoteEnd(statusCode: 486);
+            await _pumpMicrotasks(12);
+            await uas['fernhill']!.sessions.single.simulateRemoteAnswer();
+            await _pumpMicrotasks(12);
+            expect(sound(first), on);
+          },
+        );
+      }
 
       test('nothing comes off hold beside an emergency call the person put on hold', () async {
         dialer.canDialResult = false;

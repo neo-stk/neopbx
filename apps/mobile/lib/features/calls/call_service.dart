@@ -3412,7 +3412,6 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       if (!_ringsOut(c.snapshot) || identical(c.slot, slot) || !_inNoOtherCall(c.key)) continue;
       _turnTo(c.key);
       unawaited(c.slot.engine.resume(c.snapshot.id).catchError((Object _) {}));
-      return;
     }
   }
 

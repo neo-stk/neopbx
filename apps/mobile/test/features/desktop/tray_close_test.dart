@@ -185,6 +185,18 @@ void main() {
     expect(window.closeToTray, isFalse);
   }, variant: _desktop);
 
+  testWidgets('closing the window while an emergency call is still being placed keeps the app', (tester) async {
+    var up = false;
+    final (container, window, _) = await _pump(tester, emergency: () => up);
+    up = true;
+    container.read(systemsInEmergencyProvider.notifier).set({'fernhill'});
+    await _settle(tester);
+    expect(window.closeToTray, isTrue);
+    window.close();
+    await _settle(tester);
+    expect(window.events, ['show']);
+  }, variant: _desktop);
+
   testWidgets('an emergency call dialled while the log is written keeps the app', (tester) async {
     var up = false;
     final (_, window, tray) = await _pump(tester, emergency: () => up);

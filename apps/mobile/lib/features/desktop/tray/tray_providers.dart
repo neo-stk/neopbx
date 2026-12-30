@@ -491,7 +491,9 @@ final trayProvider = Provider<void>((ref) {
 
   ref
     ..listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, _) => tellClose())
-    ..listen(currentCallProvider, (_, _) => tellClose());
+    ..listen(currentCallProvider, (_, _) => tellClose())
+    // An emergency call is no call on the screen yet while it looks for an address
+    ..listen(systemsInEmergencyProvider, (_, _) => tellClose());
   final hangups = ref.read(waitingHangupsProvider).pendingChanges.listen((_) => tellClose());
 
   final clicks = tray.clicks.listen((id) {
