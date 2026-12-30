@@ -951,6 +951,10 @@ sandbox network (internal: no route out)
   Asterisk's endpoint state).
 - The engine writes its call journal into the console's store too, so the quality summaries the
   browser sends find their leg.
+- `connection.spec.ts` also runs in Firefox, whose fake microphone plays the same tone. It measures
+  the time from the answer to the first sound of a dialled and an answered call (600 ms at most),
+  and checks that a call held right at the answer has sound after Resume and keeps its encrypted
+  connection through every later offer (#3582, #3583).
 - Video between colleagues (`video.spec.ts`, #396) adds two people with a browser of their own:
   Dana (204), whose web device may carry video like Ada's, and Erik (205), whose endpoint offers
   audio only, as a department with video calls off does. Chromium's camera is its fake one. The
