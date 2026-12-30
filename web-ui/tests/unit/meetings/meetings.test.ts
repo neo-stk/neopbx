@@ -232,6 +232,7 @@ class FakeRoom implements RoomPort {
 	async disconnect() {
 		this.connected = '';
 	}
+	async setDevice() {}
 	async setSource(source: string, on: boolean) {
 		this.sources.push(`${source}:${on}`);
 		const me = this.list[0]!;

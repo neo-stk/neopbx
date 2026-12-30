@@ -52,7 +52,7 @@ import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.
 import { onSignOut } from '#lib/shell/sign-out.ts';
 import { poll } from '#lib/state/live.ts';
 import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
-import { readChoice, type ChosenDevices } from '#lib/softphone/devices.ts';
+import { DEVICES_PREF, readChoice, type ChosenDevices } from '#lib/softphone/devices.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
@@ -70,7 +70,7 @@ export const CALLER_PREF = {
 	/** 'off' once the person turned the browser's noise suppression off (#671) */
 	noise: 'neopbx_noise_suppression',
 	/** The microphone, the speaker and where it rings, as chosen (softphone/devices.ts) */
-	devices: 'neopbx_audio_devices',
+	devices: DEVICES_PREF,
 	/** How loud it rings, 0 to 1 */
 	ringVolume: 'neopbx_ring_volume'
 } as const;

@@ -19,6 +19,11 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Meter from '#lib/ui/Meter.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { DEVICES_PREF, forCalls, readChoice } from '#lib/softphone/devices.ts';
+	import { audioDevices } from '#lib/softphone/media.ts';
+	import type { AudioDevice } from '#lib/softphone/types.ts';
+	import { readPref } from '#lib/util/storage.ts';
+	import { keepDevice } from './audio.svelte.ts';
 	import type { MediaChoice } from './session.svelte.ts';
 
 	interface Props {
@@ -34,9 +39,10 @@
 	let passcode = $state('');
 	let mic = $state(true);
 	let camera = $state(true);
-	let micDevice = $state('');
+	// The microphone chosen for calls, or for the meeting before
+	let micDevice = $state(readChoice(readPref(DEVICES_PREF)).microphone?.id ?? '');
 	let cameraDevice = $state('');
-	let mics = $state.raw<MediaDeviceInfo[]>([]);
+	let mics = $state.raw<AudioDevice[]>([]);
 	let cameras = $state.raw<MediaDeviceInfo[]>([]);
 	let deviceError = $state<string | null>(null);
 	let level = $state(0);
@@ -73,7 +79,9 @@
 				video: camera ? (cameraDevice ? { deviceId: { exact: cameraDevice } } : true) : false
 			});
 		} catch {
-			if (mine === turn) deviceError = t('meet.devices_refused');
+			// The chosen microphone is gone or does not open: the default does
+			if (mine === turn && micDevice) micDevice = '';
+			else if (mine === turn) deviceError = t('meet.devices_refused');
 			return;
 		}
 		if (mine !== turn) {
@@ -83,7 +91,7 @@
 		stream = got;
 		const all = await navigator.mediaDevices.enumerateDevices();
 		if (mine !== turn) return;
-		mics = all.filter((d) => d.kind === 'audioinput');
+		mics = forCalls(audioDevices(all, 'audioinput'));
 		cameras = all.filter((d) => d.kind === 'videoinput');
 		if (preview) preview.srcObject = got;
 		const track = got.getAudioTracks()[0];
@@ -122,7 +130,7 @@
 	const micOptions = $derived([
 		{ value: '', label: t('meet.device_default') },
 		...mics.map((d, i) => ({
-			value: d.deviceId,
+			value: d.id,
 			label: d.label || t('meet.microphone_n', { n: formatNumber(i + 1) })
 		}))
 	]);
@@ -183,7 +191,15 @@
 		<Checkbox class="join-camera" label={t('meet.join_with_camera')} bind:checked={camera} />
 		{#if mics.length > 1 && mic}
 			<Field label={t('meet.microphone')} width="medium">
-				{#snippet children(f)}<Select {...f} options={micOptions} bind:value={micDevice} />{/snippet}
+				{#snippet children(f)}<Select
+						{...f}
+						options={micOptions}
+						value={micDevice}
+						onchange={(e: Event) => {
+							micDevice = (e.currentTarget as HTMLSelectElement).value;
+							keepDevice('microphone', mics.find((d) => d.id === micDevice) ?? null);
+						}}
+					/>{/snippet}
 			</Field>
 		{/if}
 		{#if cameras.length > 1 && camera}

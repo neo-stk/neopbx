@@ -134,6 +134,14 @@ export async function liveKitRoom(): Promise<RoomPort> {
 			else await lp.setScreenShareEnabled(on, { audio: true });
 			changed();
 		},
+		async setDevice(use, deviceId) {
+			// LiveKit calls the system's own "default", which not every browser lists
+			await room.switchActiveDevice(
+				use === 'microphone' ? 'audioinput' : 'audiooutput',
+				deviceId || (use === 'microphone' ? 'default' : ''),
+				!!deviceId
+			);
+		},
 		peers() {
 			return [
 				peerOf(room.localParticipant, true),

@@ -8,7 +8,7 @@ import type { AudioOutput, Media, ToneKind } from '#lib/softphone/media.ts';
 import type { OwnerState, TabOwner } from '#lib/softphone/owner.ts';
 import type { SessionEvents, SipConfig, SipSession, SipUA, UAEvents } from '#lib/softphone/sip.ts';
 import type { Credentials, SoftphoneDeps } from '#lib/softphone/softphone.ts';
-import type { MicrophoneState, Party } from '#lib/softphone/types.ts';
+import type { AudioDevice, MicrophoneState, Party } from '#lib/softphone/types.ts';
 
 type Listeners<E> = { [K in keyof E]?: E[K] };
 
