@@ -431,8 +431,10 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 	if err := s.provedForStandby(ctx, proof, id); err != nil {
 		return err
 	}
-	if _, err := s.env.Store.Exec(ctx, `DELETE FROM server_config WHERE key IN (?, ?)`, openLineKey(id), answeredKey(id)); err != nil {
-		return err
+	for _, key := range []string{openLineKey(id), answeredKey(id)} {
+		if err := s.env.Store.DeleteConfig(ctx, key); err != nil {
+			return err
+		}
 	}
 	_, err := s.env.Store.Exec(ctx, `DELETE FROM backup_targets WHERE id = ?`, id)
 	return err
