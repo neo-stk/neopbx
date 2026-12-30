@@ -21,15 +21,12 @@ func (t Template) check(document map[string]any) error {
 	}
 
 	for _, variant := range t.Variants {
-		if variant.Auth == nil {
-			continue
+		plan, err := numbering.Get(t.Country)
+		if err != nil && variant.Auth.uses("national") {
+			return fmt.Errorf("variant %s: a national number needs the number plan of %s", variant.ID, t.Country)
 		}
-		for _, b := range []*Binding{variant.Auth.Username, variant.Auth.AuthUsername, variant.Auth.FromUser, variant.Auth.ContactUser, variant.Auth.SavedContactUser, variant.Auth.ServerUser} {
-			if b != nil && b.Format == "national" {
-				if _, err := numbering.Get(t.Country); err != nil {
-					return fmt.Errorf("variant %s: a national number needs the number plan of %s", variant.ID, t.Country)
-				}
-			}
+		if variant.Auth.uses(formatSubscriber) && (err != nil || !plan.HasAreaCodes()) {
+			return fmt.Errorf("variant %s: a number without its area code needs the area codes of %s", variant.ID, t.Country)
 		}
 	}
 	labels := map[string]string{}

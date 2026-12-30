@@ -193,7 +193,7 @@ func TestUnpublishedCodecsTakeTheGenericPair(t *testing.T) {
 	checkError(t, strings.Replace(testTemplate, `"unknown": []`, `"unknown": ["/media/codecs"]`, 1), "or /media/codecs in unknown")
 }
 
-func TestANationalLoginIsWrittenWithTheNationalPrefix(t *testing.T) {
+func TestALoginIsWrittenAsTheProviderWantsIt(t *testing.T) {
 	reg := strings.Replace(testTemplate, `"mode": "address",
     "peer": {"host":"peer.example.net"},`, `"mode": "register",
     "registrar": {"host":"peer.example.net"},
@@ -213,6 +213,22 @@ func TestANationalLoginIsWrittenWithTheNationalPrefix(t *testing.T) {
 		t.Fatalf("username %q, want 03023125100", trunk.Username)
 	}
 	checkError(t, strings.Replace(reg, `"country": "DE"`, `"country": "SE"`, 1), "needs the number plan of SE")
+
+	// Without its area code (#1133): a country whose codes are known, and a
+	// main number that has one
+	local := strings.Replace(reg, `"format":"national"`, `"format":"subscriber"`, 1)
+	if tpl, err = Decode([]byte(local)); err != nil {
+		t.Fatal(err)
+	}
+	if trunk, _, err = tpl.ToTrunk(accountInput()); err != nil || trunk.Username != "23125100" {
+		t.Fatalf("username %q (%v), want 23125100", trunk.Username, err)
+	}
+	mobile := accountInput()
+	mobile.Numbers = []string{"+4917139200001"}
+	if _, _, err = tpl.ToTrunk(mobile); err == nil || !strings.Contains(err.Error(), "needs an area code") {
+		t.Errorf("a mobile number as the main number: %v", err)
+	}
+	checkError(t, strings.Replace(local, `"country": "DE"`, `"country": "AT"`, 1), "needs the area codes of AT")
 }
 
 // A provider that names an IPv6 address (#1134) gets a template; the trunk

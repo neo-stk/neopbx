@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "id": "netcom-kassel-telefonie",
+  "country": "DE",
+  "provider": "Netcom Kassel",
+  "product": "Telefonie",
+  "sources": [
+    {
+      "url": "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf",
+      "read_date": "2026-12-30"
+    }
+  ],
+  "variants": [
+    {
+      "id": "registration",
+      "mode": "register",
+      "login_per_number": true,
+      "registrar": {
+        "host": "netcomcity.de"
+      },
+      "transports": [
+        {
+          "protocol": "udp"
+        }
+      ],
+      "auth": {
+        "username": {
+          "input": "primary_number",
+          "format": "subscriber"
+        },
+        "auth_username": {
+          "input": "primary_number",
+          "format": "international_00"
+        }
+      },
+      "media": {},
+      "quirks": [
+        "Each number is set up on its own and registers without its area code; the SIP user name is 0049 followed by the area code without its 0 and the number.",
+        "The SIP password is in the letter. Further numbers with access data of their own are set up in the same way.",
+        "SIP goes over UDP. netcomcity.de publishes NAPTR and SRV records that lead to sp.netcomnetz.de (DNS, 2026-12-30).",
+        "The guide has the FRITZ!Box keep the router's port open every minute."
+      ],
+      "fields": [
+        {
+          "id": "password",
+          "label_key": "providers.fields.sip_password",
+          "required": true,
+          "per_number": true
+        },
+        {
+          "id": "numbers",
+          "label_key": "providers.fields.numbers",
+          "required": true
+        }
+      ],
+      "citations": {
+        "/auth": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ],
+        "/login_per_number": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ],
+        "/mode": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ],
+        "/quirks": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ],
+        "/registrar": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ],
+        "/transports": [
+          "https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf"
+        ]
+      },
+      "unknown": [
+        "/caller_id",
+        "/clir",
+        "/dial_formats",
+        "/emergency",
+        "/inbound",
+        "/keep_alive",
+        "/media/codecs",
+        "/media/dtmf",
+        "/media/g722",
+        "/media/opus",
+        "/media/t38",
+        "/registrar/dns",
+        "/registration",
+        "/session_timers",
+        "/transports/0/srtp"
+      ]
+    }
+  ]
+}
