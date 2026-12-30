@@ -1864,7 +1864,7 @@ turn the printer off in Settings.
   (`tool/windows_native.sh` stops the build else); only the installer for one person itself is a 32-bit
   program, as NSIS makes no other. An app for x64 that runs on an ARM computer takes the package for ARM64 as its
   next update (`windowsOnArm`). Both packages bring the Visual C++
-  runtime next to `neopbx.exe` (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so a
+  runtime next to `neopbx.exe` (`msvcp140.dll`, `vcruntime140.dll` and, for x64, `vcruntime140_1.dll`), so a
   Windows without it starts the app. An installer for one person
   (NSIS) that puts the build in `%LOCALAPPDATA%\Programs\NeoPBX` without administrator rights, adds a
   Start menu entry and an uninstaller that Apps & features lists (`/S` installs and removes it

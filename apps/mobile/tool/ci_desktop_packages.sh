@@ -230,8 +230,10 @@ windows() {
   local printer_data="$APPDATA\\NeoPBX\\fax-printer"
   # The Visual C++ runtime comes with the app (#1970): a Windows without it starts the app all the same
   runtime_beside() {
-    local f
-    for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+    local f names=(msvcp140.dll vcruntime140.dll)
+    # For x64 programs alone
+    [ "$arch" = arm64 ] || names+=(vcruntime140_1.dll)
+    for f in "${names[@]}"; do
       [ -f "$1/$f" ] || fail "$2: $f is not next to neopbx.exe"
     done
     echo "$2: the Visual C++ runtime is next to neopbx.exe"

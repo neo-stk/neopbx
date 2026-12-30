@@ -28,6 +28,8 @@ if [ ! -f "$build/neopbx.exe" ]; then
 fi
 # The fax printer program of this commit next to the app (docs/desktop-fax.md)
 NEOPBX_VERSION="$version" bash tool/fax_printer.sh "$build" windows
+# Microsoft's runtime for ARM64 brings one library that is for x64 programs in emulation only
+[ "$arch" != arm64 ] || rm -f "$build/vcruntime140_1.dll"
 bash tool/windows_native.sh "$build" "$arch"
 out="$PWD/build/packages"
 mkdir -p "$out"
