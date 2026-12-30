@@ -17,6 +17,7 @@ void main() {
       dir: r'C:\Program Files\NeoPBX',
       package: r'C:\Users\clara\AppData\Local\Temp\neopbx-update-1\neopbx-desktop-1.1.0-windows-x64.msi',
       version: '1.1.0',
+      running: '1.0.3',
       result: r'C:\Users\clara\AppData\Local\NeoPBX\update-result',
       status: r'C:\Users\clara\AppData\Local\Temp\neopbx-update-1\status',
       cancel: r'C:\Users\clara\AppData\Local\Temp\neopbx-update-1\cancel',
@@ -28,6 +29,7 @@ void main() {
     String after(String flag) => a[a.indexOf(flag) + 1];
     expect(a.take(2), ['update', 'helper']);
     expect(after('--kind'), 'msi');
+    expect(after('--running'), '1.0.3');
     expect(after('--dir'), r'C:\Program Files\NeoPBX');
     expect(after('--app-pid'), '4242');
     expect(after('--nonce'), '0123456789abcdef0123456789abcdef');

@@ -14,6 +14,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -157,4 +159,57 @@ func checkUpdate(dir, name, version string, keys []ed25519.PublicKey) error {
 		return errors.New("the package is not the one the list names")
 	}
 	return nil
+}
+
+// checkHelperUpdate is what a helper that runs as the account checks itself before it installs anything, whoever
+// started it: the package is the one its signed list, beside it, names for that version, and the version is newer
+// than the app that runs. The Linux step looks at the installed package instead (install_update.go).
+func checkHelperUpdate(pkg, version, running string) error {
+	if !newerVersion(version, runningVersion(running)) {
+		return fmt.Errorf("%q is not newer than %q, which runs", version, running)
+	}
+	return checkUpdate(filepath.Dir(pkg), filepath.Base(pkg), version, updateKeys())
+}
+
+// runningVersion is the version of the app that runs, as newerVersion reads it: a build between releases
+// (X.Y.Z-dev.N) comes before the candidates of the release it names, as in the app (AppVersion).
+func runningVersion(v string) string {
+	v, _, _ = strings.Cut(v, "+")
+	v, _, _ = strings.Cut(v, ".dev.") // X.Y.Z-rc.N.dev.M comes after the candidate N
+	if base, _, pre := strings.Cut(v, "-"); pre && !versionRE.MatchString(v) {
+		return base + "-rc.0"
+	}
+	return v
+}
+
+var versionRE = regexp.MustCompile(`^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc\.(\d{1,6}))?$`)
+
+// newerVersion reports whether a is newer than b, X.Y.Z or X.Y.Z-rc.N.
+func newerVersion(a, b string) bool {
+	x, y := versionRE.FindStringSubmatch(a), versionRE.FindStringSubmatch(b)
+	if x == nil || y == nil {
+		return false
+	}
+	for i := 1; i <= 4; i++ {
+		// A release is newer than its candidates
+		if i == 4 && (x[i] == "" || y[i] == "") {
+			return x[i] == "" && y[i] != ""
+		}
+		m, _ := strconv.Atoi(x[i])
+		n, _ := strconv.Atoi(y[i])
+		if m != n {
+			return m > n
+		}
+	}
+	return false
+}
+
+// releaseBuildCmd fails for a program that carries CI's test key: the release's build runs it on what it packed.
+func releaseBuildCmd() int {
+	if testReleaseKey != "" {
+		fmt.Fprintln(os.Stderr, "release-build: this program takes updates signed with a test key")
+		return 1
+	}
+	fmt.Println("release-build: this program takes the release key only")
+	return 0
 }

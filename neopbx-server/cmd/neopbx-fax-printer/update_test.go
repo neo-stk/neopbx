@@ -102,27 +102,35 @@ const testMSI = "neopbx-desktop-1.1.0-windows-x64.msi"
 // key the build takes as the test key, and gives their folder.
 func signedRelease(t *testing.T, body []byte) string {
 	t.Helper()
-	return signedReleaseSum(t, body, func(sum string) string { return sum })
+	return signedReleaseSum(t, body, asItIs)
 }
 
 // signedReleaseSum is signedRelease with the list's hash as sum makes it.
 func signedReleaseSum(t *testing.T, body []byte, sum func(string) string) string {
+	t.Helper()
+	dir := t.TempDir()
+	signedList(t, dir, testMSI, "1.1.0", body, sum)
+	return dir
+}
+
+// signedList writes the package name with body into dir, and beside it the signed list that names it for version.
+func signedList(t *testing.T, dir, name, version string, body []byte, sum func(string) string) {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	old := testReleaseKey
 	testReleaseKey = hex.EncodeToString(pub)
 	t.Cleanup(func() { testReleaseKey = old })
 	digest := sha256.Sum256(body)
-	manifest, _ := json.Marshal(map[string]any{"schema_version": 1, "product": "neopbx-desktop", "version": "1.1.0", "prerelease": false,
-		"files": []map[string]any{{"name": testMSI, "os": "windows", "arch": "x64", "size_bytes": len(body), "sha256": sum(hex.EncodeToString(digest[:]))}}})
-	dir := t.TempDir()
-	for name, b := range map[string][]byte{"manifest.json": manifest, "manifest.json.sig": ed25519.Sign(priv, manifest), testMSI: body} {
-		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+	manifest, _ := json.Marshal(map[string]any{"schema_version": 1, "product": "neopbx-desktop", "version": version, "prerelease": strings.Contains(version, "-"),
+		"files": []map[string]any{{"name": name, "os": "windows", "arch": "x64", "size_bytes": len(body), "sha256": sum(hex.EncodeToString(digest[:]))}}})
+	for file, b := range map[string][]byte{"manifest.json": manifest, "manifest.json.sig": ed25519.Sign(priv, manifest), name: body} {
+		if err := os.WriteFile(filepath.Join(dir, file), b, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return dir
 }
+
+func asItIs(sum string) string { return sum }
 
 // installFolder is an install folder for the whole computer with this
 // program in it, which the raised step takes as its own.
@@ -419,7 +427,7 @@ func TestTheRaisedStepFinishesOnlyWhatItCheckedOnceTheAppEnded(t *testing.T) {
 }
 
 func helperArgs(kind, dir, pkg, folder string, hidden bool) []string {
-	args := []string{"helper", "--kind", kind, "--dir", dir, "--package", pkg, "--version", "1.1.0", "--app-pid", "77",
+	args := []string{"helper", "--kind", kind, "--dir", dir, "--package", pkg, "--version", "1.1.0", "--running", "1.0.0", "--app-pid", "77",
 		"--result", filepath.Join(folder, "result"), "--status", filepath.Join(folder, "status"),
 		"--cancel", filepath.Join(folder, "cancel"), "--nonce", nonce}
 	if hidden {
@@ -435,7 +443,8 @@ func helperArgs(kind, dir, pkg, folder string, hidden bool) []string {
 func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing.T) {
 	fastUpdates(t)
 	dir, folder := t.TempDir(), t.TempDir()
-	pkg := filepath.Join(folder, "neopbx-desktop-1.1.0-windows-x64.exe")
+	pkg := filepath.Join(t.TempDir(), "neopbx-desktop-1.1.0-windows-x64.exe")
+	signedList(t, filepath.Dir(pkg), filepath.Base(pkg), "1.1.0", []byte("the installer"), asItIs)
 	polls := 0
 	f := &fakeUpdate{alivePid: func(int) bool { polls++; return polls < 200 }}
 	if code := runUpdate(helperArgs("exe", dir, pkg, folder, true), f); code != 0 {
@@ -489,7 +498,8 @@ func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing
 // from the proven folder.
 func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 	fastUpdates(t)
-	dir := t.TempDir()
+	dir, source := t.TempDir(), signedRelease(t, []byte("the msi of 1.1.0"))
+	pkg := filepath.Join(source, testMSI)
 	for _, c := range []struct {
 		code   int
 		err    error
@@ -503,7 +513,7 @@ func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 	} {
 		folder := t.TempDir()
 		f := &fakeUpdate{code: c.code, err: c.err}
-		_ = runUpdate(helperArgs("msi", dir, filepath.Join(folder, testMSI), folder, false), f)
+		_ = runUpdate(helperArgs("msi", dir, pkg, folder, false), f)
 		if got := resultOf(t, filepath.Join(folder, "status")); got != c.status || len(f.started) != 0 || len(f.startedGUI) != 0 {
 			t.Errorf("%d %v: %q, started %q startedGUI %q", c.code, c.err, got, f.started, f.startedGUI)
 		}
@@ -512,15 +522,15 @@ func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 	// again after the install, so the hand-over is cancelled and the raised step's finish stops at it
 	stuck := t.TempDir()
 	g := &fakeUpdate{startErr: errors.New("no program")}
-	_ = runUpdate(helperArgs("msi", dir, filepath.Join(stuck, testMSI), stuck, false), g)
+	_ = runUpdate(helperArgs("msi", dir, pkg, stuck, false), g)
 	if resultOf(t, filepath.Join(stuck, "status")) != "refused failed" || !exists(filepath.Join(stuck, "cancel")) {
 		t.Fatalf("a waiting step that did not start: %q, cancelled %v", resultOf(t, filepath.Join(stuck, "status")), exists(filepath.Join(stuck, "cancel")))
 	}
 	folder := t.TempDir()
 	f := &fakeUpdate{}
-	_ = runUpdate(helperArgs("msi", dir, filepath.Join(folder, testMSI), folder, true), f)
+	_ = runUpdate(helperArgs("msi", dir, pkg, folder, true), f)
 	if len(f.elevated) != 1 || f.elevated[0][0] != filepath.Join(dir, "neopbx-fax-printer.exe") || f.elevated[0][2] != "raised" ||
-		!slices.Contains(f.elevated[0], nonce) || !slices.Contains(f.elevated[0], folder) {
+		!slices.Contains(f.elevated[0], nonce) || !slices.Contains(f.elevated[0], source) {
 		t.Fatalf("elevated %q", f.elevated)
 	}
 	work := filepath.Join(dir, "updates", nonce)
@@ -613,5 +623,65 @@ func TestTheUninstallTakesTheUpdateFoldersAndNothingThroughALink(t *testing.T) {
 	}
 	if !exists(kept) {
 		t.Error("a file was removed through the link")
+	}
+}
+
+// What the account's helper is handed is checked by the helper itself, before it says ready and again before it
+// installs: another file than the signed list names, a list of another key and an older version are refused.
+func TestTheAccountsHelperRefusesAnotherPackageAndAnOlderVersion(t *testing.T) {
+	fastUpdates(t)
+	for _, kind := range []string{"exe", "msi"} {
+		name := "neopbx-desktop-1.1.0-windows-x64." + kind
+		try := func(why, running, status, result string, prepare func(pkg string, f *fakeUpdate)) {
+			t.Helper()
+			source, folder := t.TempDir(), t.TempDir()
+			pkg := filepath.Join(source, name)
+			signedList(t, source, name, "1.1.0", []byte("the package"), asItIs)
+			f := &fakeUpdate{}
+			prepare(pkg, f)
+			args := helperArgs(kind, t.TempDir(), pkg, folder, false)
+			args[slices.Index(args, "--running")+1] = running
+			_ = runUpdate(args, f)
+			if got := resultOf(t, filepath.Join(folder, "status")); got != status {
+				t.Errorf("%s, %s: status %q, want %q", kind, why, got, status)
+			}
+			if got := resultOf(t, filepath.Join(folder, "result")); got != result {
+				t.Errorf("%s, %s: result %q, want %q", kind, why, got, result)
+			}
+			if len(f.ran) != 0 || len(f.elevated) != 0 {
+				t.Errorf("%s, %s: ran %q, raised %q", kind, why, f.ran, f.elevated)
+			}
+		}
+		swap := func(pkg string) { _ = os.WriteFile(pkg, []byte("not the package"), 0o600) }
+		try("another file", "1.0.0", "refused refused", "", func(pkg string, _ *fakeUpdate) { swap(pkg) })
+		try("no list", "1.0.0", "refused refused", "", func(pkg string, _ *fakeUpdate) {
+			_ = os.Remove(filepath.Join(filepath.Dir(pkg), "manifest.json"))
+		})
+		try("a list of another key", "1.0.0", "refused refused", "", func(string, *fakeUpdate) { testReleaseKey = strings.Repeat("ab", 32) })
+		for _, running := range []string{"1.1.0", "1.2.0", "2.0.0-rc.1", ""} {
+			try("running "+running, running, "refused refused", "", func(string, *fakeUpdate) {})
+		}
+		if kind == "exe" {
+			try("another file while it waits", "1.0.0", "ready", "failed refused 1.1.0", func(pkg string, f *fakeUpdate) {
+				f.alivePid = func(int) bool { swap(pkg); return false }
+			})
+		}
+	}
+}
+
+// A build between releases counts as the app counts it (AppVersion).
+func TestTheRunningVersionComparesAsInTheApp(t *testing.T) {
+	for _, c := range []struct {
+		version, running string
+		newer            bool
+	}{
+		{"1.5.0", "1.4.9", true}, {"1.5.0", "1.5.0-rc.2", true}, {"1.5.0", "1.5.0-dev.4", true}, {"1.5.0-rc.1", "1.5.0-dev.4", true},
+		{"1.5.0-rc.2", "1.5.0-rc.1.dev.3", true}, {"1.5.1", "1.5.0+7", true},
+		{"1.5.0", "1.5.0", false}, {"1.5.0-rc.1", "1.5.0-rc.1.dev.3", false}, {"1.5.0-rc.1", "1.5.0", false}, {"1.4.9", "1.5.0-dev.4", false},
+		{"1.5.0", "", false}, {"1.5.0", "newest", false}, {"1.5.0-dev.4", "1.4.0", false},
+	} {
+		if got := newerVersion(c.version, runningVersion(c.running)); got != c.newer {
+			t.Errorf("%s over %s: %v", c.version, c.running, got)
+		}
 	}
 }

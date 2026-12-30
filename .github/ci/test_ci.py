@@ -307,6 +307,13 @@ class AppScripts(unittest.TestCase):
                 gen = text.find("\ndart run tool/gen_api.dart\n")
                 self.assertTrue(0 <= gen < build.start(), "write the API client before the first flutter build")
 
+    def test_the_desktop_release_asks_its_helper_for_a_test_key(self):
+        with open(os.path.join(ROOT, "apps/mobile/tool/desktop_release_build.sh"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertRegex(text, r'(?m)^"\$helper" release-build \|\| \{.*exit 1; \}$')
+        for system in ('"$files/neopbx-fax-printer.exe"', "bundle/neopbx-fax-printer", "Contents/MacOS/neopbx-fax-printer"):
+            self.assertIn(system, text)
+
     def test_only_the_ci_workflow_gives_the_fax_printer_a_test_release_key(self):
         # A release build of the fax printer program checks desktop updates against the release key
         # alone: the CI's package job adds its own key for its signed test update, nothing else does.
@@ -1021,6 +1028,10 @@ class ReleaseKey(unittest.TestCase):
     # The environment on a tag push; a desktop dry run by hand names none and does not read the key
     ON_A_TAG = "${{ github.event_name == 'push' && 'release' || '' }}"
 
+    # The keys the packages are signed with, each read by one job of the desktop release alone, whose own
+    # rules are in DesktopRelease
+    SIGNING = {"MACOS_": "macos-sign", "AZURE_": "windows-sign", "ANDROID_": "android-sign"}
+
     def workflows(self):
         folder = os.path.join(ROOT, ".github", "workflows")
         out = {}
@@ -1034,8 +1045,13 @@ class ReleaseKey(unittest.TestCase):
         broken = []
         for name, text in workflows.items():
             # Expressions take names and functions in any case: secrets.release_signing_key, toJson(secrets)
-            if re.search(r"secrets\s*:\s*inherit|tojson\(\s*secrets\s*\)|secrets\s*\[", text, re.I):
+            if re.search(r"secrets['\"]?\s*:\s*['\"]?inherit|tojson\(\s*secrets\s*\)|secrets\s*(\[|\.\s*\*)", text, re.I):
                 broken.append("%s hands on every secret" % name)
+            for prefix, signer in self.SIGNING.items():
+                reads = re.compile(r"secrets\s*\.\s*" + prefix, re.I)
+                own = _workflow_jobs(text).get(signer, "") if name == "desktop-release.yml" else ""
+                if len(reads.findall(text)) > len(reads.findall(own)):
+                    broken.append("%s reads %s outside %s of desktop-release.yml" % (name, prefix, signer))
             total = len(self.KEY.findall(text))
             if "\njobs:\n" not in text:
                 if total:
@@ -1101,6 +1117,17 @@ class ReleaseKey(unittest.TestCase):
                                                     "    name: jobs for these changes\n    env:\n      K: ${{ toJson(secrets) }}\n", 1)),
             ("ci.yml reads the key outside a job",
              "ci.yml", workflows["ci.yml"].replace("\njobs:\n", "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n\njobs:\n", 1)),
+            ("ci.yml hands on every secret",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ join(secrets.*) }}\n", 1)),
+            ("ci.yml reads MACOS_ outside macos-sign of desktop-release.yml",
+             "ci.yml", workflows["ci.yml"].replace("\njobs:\n", "\nenv:\n  K: ${{ secrets.macos_p12_password }}\n\njobs:\n", 1)),
+            ("vm-image.yml reads AZURE_ outside windows-sign of desktop-release.yml",
+             "vm-image.yml", workflows["vm-image.yml"] + "\n      K: ${{ secrets.AZURE_CLIENT_SECRET }}\n"),
+            ("release.yml reads ANDROID_ outside android-sign of desktop-release.yml",
+             "release.yml", rel + "\nenv:\n  K: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}\n"),
+            ("desktop-release.yml reads AZURE_ outside windows-sign of desktop-release.yml",
+             "desktop-release.yml", in_job(desk, "sign", "    steps:\n", "    env:\n      K: ${{ secrets.Azure_Client_Id }}\n    steps:\n")),
             ("release.yml reads the key outside a job",
              "release.yml", rel + "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n"),
             ("ci.yml: changes reads the key outside the environment release",
