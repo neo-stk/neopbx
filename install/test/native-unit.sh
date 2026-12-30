@@ -679,6 +679,13 @@ check "the new binary goes in" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopb
 check "the one before stays as .prev" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server.prev")"
 check "the state names the new version" 0.0.9 "$(state_get server_version)"
 check "the state names the new binary" "$(sha256 "$work/s2")" "$(state_get server_sha256)"
+# The power went before the update noted it (#3544)
+state_set server_version 0.0.8
+check "status names the version in place, not the one in the notes" "0.0.9 1" \
+	"$(server_there) $(declare -f cmd_status | grep -c 'server_there')"
+state_set server_version 0.0.9
+# shellcheck disable=SC2329 # server_there runs the stub
+check "a binary that does not say it: the noted one" 0.0.9 "$(binary_version() { echo broken; return 1; }; server_there)"
 check "the binary is not writable by others" 755 "$(stat -c %a "$ROOT/opt/neopbx/bin/neopbx-server")"
 
 fake_tarball "$work/t1.tar.gz" 24.0.0-111111111111
@@ -706,6 +713,10 @@ check "a build that does not fit leaves the tree there and nothing half unpacked
 # Going back puts back the Asterisk tree of the update it leaves, and
 # going forward again swaps the trees once more (#823)
 buildinfo() { cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt" "$ROOT/opt/neopbx/asterisk.prev/share/neopbx/buildinfo.txt" | paste -sd' '; }
+was=$(state_get asterisk_ref)
+state_set asterisk_ref 24.0.0-111111111111
+check "status names the Asterisk build in place" 24.0.0-222222222222 "$(asterisk_there)"
+state_set asterisk_ref "$was"
 state_set asterisk_changed_by 0.0.9
 # shellcheck disable=SC2329 # the stubs run inside the functions
 ( systemctl() { :; }; wait_asterisk() { return 0; }; rollback_asterisk 0.0.9 0.0.8 ) >/dev/null

@@ -4460,12 +4460,27 @@ cmd_rollback() {
 	ok "The server runs $before again."
 }
 
+# server_there and asterisk_there: the version of the binary and the build that
+# are in place. The notes can be behind them when the power went in an update,
+# until the next one puts them right (#3544).
+server_there() {
+	local out
+	out=$(binary_version "$(at "$OPT/bin/neopbx-server")" 2>/dev/null) || out=$(state_get server_version)
+	printf '%s\n' "$out"
+}
+
+asterisk_there() {
+	local ref
+	ref=$(tree_ref "$(at "$OPT/asterisk")")
+	printf '%s\n' "${ref:-$(state_get asterisk_ref)}"
+}
+
 cmd_status() {
 	need_root
 	need_installed
 	say "NeoPBX native manager $VERSION"
-	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(state_get server_version)  $OPT/bin/neopbx-server"
-	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(state_get asterisk_ref)  $OPT/asterisk"
+	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(server_there)  $OPT/bin/neopbx-server"
+	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(asterisk_there)  $OPT/asterisk"
 	local unit sock
 	for unit in "$KEEPER_UNIT" "$KEEPER_UNIT_B"; do
 		sock=$KEEPER_SOCK
