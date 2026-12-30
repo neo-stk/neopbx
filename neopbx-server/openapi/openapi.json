@@ -76284,7 +76284,7 @@
               "manage_sign_in": { "type": "boolean", "description": "With edit_account, how the person signs in: a password link, an app invitation, the mail address, the sign-in source and turning off the second factor. For somebody whose extension opens a door, or who holds door.edit there, it also takes door.edit in the door's department (403 account_opens_door)." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
               "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: manage_sign_in, and account.edit in every department." },
-              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
+              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department. For a person without an extension, whether the reader may give them one (POST /api/extensions)." },
               "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
               "edit_status": { "type": "boolean", "description": "The extension's status: one's own, or status.edit or extension.edit in its department." },
               "edit_forwarding": { "type": "boolean", "description": "The extension's forwarding, exceptions and status schedule: one's own, or forwarding.edit or extension.edit in its department." },
