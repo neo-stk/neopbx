@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
 func init() { signin.ResetAnswerTime = 0 }
@@ -460,5 +461,46 @@ func TestMailSettingsKeepThePasswordOnlyForTheSameServer(t *testing.T) {
 		b["password"] = "another password"
 		owner.do("PUT", "/api/settings/mail", b).want(t, 200, "another server with its password")
 		owner.do("PUT", "/api/settings/mail", body("", 0, "")).want(t, 200, "mail off")
+	})
+}
+
+// Changing the server's default language in Settings > General takes effect
+// at once for security mails and attack-protection notices to accounts that
+// have no language of their own.
+func TestMailsFollowChangedDefaultLanguage(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, fake)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.example.org"}).want(t, 200, "public url")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@example.org', language = '' WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/settings/general", map[string]any{"default_language": "de"}).want(t, 200, "default language")
+		owner.do("POST", "/api/users", map[string]any{"username": "jonas", "email": "jonas@example.org", "first_name": "Jonas"}).want(t, 201, "welcome")
+		owner.do("PATCH", "/api/security/settings", map[string]any{"notify_mail": true}).want(t, 200, "security notices")
+		for range 50 {
+			if s.srv.security.Failed(t.Context(), security.Attempt{Kind: security.SourceSIPPassword, Address: "198.51.100.55", Username: "201"}) {
+				break
+			}
+		}
+		if err := s.srv.security.SendNotices(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.deliver()
+		byTo := map[string]parsed{}
+		for _, raw := range fake.Mails() {
+			m := readMail(t, raw)
+			byTo[m.to] = m
+		}
+		for _, addr := range []string{"jonas@example.org", "olivia@example.org"} {
+			m, ok := byTo[addr]
+			if !ok {
+				t.Fatalf("no mail to %s (got %v)", addr, byTo)
+			}
+			if m.lang != "de" {
+				t.Errorf("mail to %s went out in %q, want de (subject %q)", addr, m.lang, m.subject)
+			}
+		}
 	})
 }

@@ -379,7 +379,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// Voicemail gives every extension a box, takes the messages and runs
 	// the dial-in menu; presence shows its message lamps.
 	vm, err := voicemail.New(voicemail.Options{DB: db, Secret: secret, Bus: bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db), Library: mediaFolder.Library,
-		DefaultLanguage: func() string { return cfg.DefaultLanguage }})
+		DefaultLanguage: bundle.Default})
 	if err != nil {
 		log.Printf("FATAL: voicemail: %v", err)
 		return exitFailed
@@ -465,7 +465,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// Call recording gives every answered call a recorder and turns
 	// Asterisk's recordings into files of the media folder.
 	rec, err := recording.New(recording.Options{Store: db, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, SpoolDir: cfg.AsteriskSpoolDir, Secret: secret,
-		Library: mediaFolder.Library(), Language: func() string { return cfg.DefaultLanguage }, Bus: bus})
+		Library: mediaFolder.Library(), Language: bundle.Default, Bus: bus})
 	if err != nil {
 		log.Printf("FATAL: recording: %v", err)
 		return exitFailed
@@ -526,7 +526,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		API: discordAPI, HTTP: discordHTTP,
 		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, LocalOnly: discordAPI != "", Version: version(), Log: slog.Default()}),
 		Sound:    discordSound(mediaFolder.Library(), cfg.DefaultLanguage),
-		Language: func() string { return cfg.DefaultLanguage }})
+		Language: bundle.Default})
 	if err != nil {
 		log.Printf("FATAL: discord: %v", err)
 		return exitFailed

@@ -268,7 +268,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	pres.OnEntries(shared.SetEntries)
 	// Callers reach video meetings through a destination kind of their
 	// own, and Asterisk bridges them to LiveKit SIP (docs/meetings.md).
-	dialIn := attachMeetings(mt, source, dests, voice, cfg)
+	dialIn := attachMeetings(mt, source, dests, voice, texts.Default)
 	svc, err = pbx.New(pbx.Options{
 		Announcements: refusals,
 		Destinations:  dests,
