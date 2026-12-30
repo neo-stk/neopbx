@@ -341,6 +341,31 @@ func TestAnSMBServerThatSpeaksNonsenseHarmsNothing(t *testing.T) {
 	}
 }
 
+// A server that knows only SMB 1 hangs up at the first message, as it offers
+// none that is as old.
+func TestAnOldSMBServerIsNamed(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = c.Read(make([]byte, 4096))
+			c.Close()
+		}
+	}()
+	s := target.Settings{Kind: target.KindSMB, Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, Share: "Backups", User: "backup", Password: "secret", AllowedNetworks: []string{"127.0.0.1"}}
+	if _, err := target.Open(t.Context(), s, target.Options{Timeout: 5 * time.Second}); err == nil || !strings.Contains(err.Error(), "SMB 1") {
+		t.Errorf("%v", err)
+	}
+}
+
 func TestTheSettingsOfAShareAndAnFTPServer(t *testing.T) {
 	t.Parallel()
 	smb := target.Settings{Kind: target.KindSMB, Host: "nas.fernhill.example", Share: "Backups", User: "backup", Password: "secret"}

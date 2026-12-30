@@ -21,6 +21,9 @@ type smbRemote struct {
 	share *smb2.Share
 }
 
+// errOldServer is a server that hangs up instead of an answer.
+var errOldServer = errors.New("the file server ended the connection before the sign-in. One that knows only SMB 1 does that: turn on SMB 2 or 3 there")
+
 // signIn opens a share over a connection that is there.
 func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) {
 	d := &smb2.Dialer{
@@ -28,6 +31,11 @@ func signIn(ctx context.Context, conn net.Conn, s smbOrder) (*smbRemote, error) 
 		Initiator:  &smb2.NTLMInitiator{User: s.User, Password: s.Password, Domain: s.Domain},
 	}
 	session, err := d.DialConn(ctx, conn, s.Address)
+	var line *smb2.TransportError
+	if errors.As(err, &line) && ctx.Err() == nil {
+		// So does a server that finds no version it knows in the first message
+		return nil, errOldServer
+	}
 	if err != nil {
 		return nil, fmt.Errorf("sign in: %w", err)
 	}
