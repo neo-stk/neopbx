@@ -14,7 +14,7 @@ pad on the start side and the five list tabs on the end side.
 
 | What | Version | Why |
 |---|---|---|
-| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there |
+| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there and compares the SDK with its sum. For another version, `python3 -I .github/actions/flutter/update_sums.py X.Y.Z` writes the sums of the SDK and of Android's engine |
 | iOS | 16.0 and later, iPhone and iPad | CallKit with PushKit (iOS 13 and later), passkeys through `ASAuthorizationPlatformPublicKeyCredentialProvider` (16 and later), `ASWebAuthenticationSession` with ephemeral sessions |
 | Android | 9 (API 28) and later, phones and tablets | A self-managed `ConnectionService` (8.0 and later) and passkeys through the Credential Manager (9 and later) |
 | Windows | 10 and later, x64 | Flutter's Windows embedder; CNG for the install key |
