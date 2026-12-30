@@ -452,7 +452,7 @@ mail has no link.
   `recording.dated` has how many got one. The hourly job deletes expired recordings, their files on
   the server and in the archive, in batches of 200, and tries the deletions again that failed. One
   that cannot go stays and holds none of the others back.
-- **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
+- **Archive.** With an archive target (a backup target: folder, SMB, SFTP, FTP or S3) and days, the hourly
   job copies older recordings to the target's folder `recordings/<server id>/`, or moves them (the file leaves
   the server, and playing fetches it back). Servers that share a target keep apart that way (#2907). Copies an
   earlier version made stay in `recordings/` itself; which of them are this server's is written once into
@@ -512,14 +512,14 @@ mail has no link.
   place before it copies or removes anything there. If it is not the one with the copies, that is a
   fault of the target: no copy counts as removed, none is written there, and Admin home names the target
   until the hourly job finds the copies again. Voicemail, faxes and the chat archive do the same.
-  - A folder, on the server or on an SFTP server, gets the file `.neopbx-files` with its first copy. When a
+  - A folder, on the server, in a share or on an SFTP or FTP server, gets the file `.neopbx-files` with its first copy. When a
     folder that had it lacks it and not every copy the server expects is there, its drive is away, also
     when the server expects no copy in it and when it goes away during a run. Where a first copy was tried
     and none ever arrived, nothing is missing: the target is not away, and the archive's own item on Admin
     home says why the copy failed (#2863).
   - In S3 storage a bucket that is missing, or a prefix with nothing below it while the server expects
     copies, is the same fault. No marker is written there.
-  - The copies belong to the place they were made in: the server, account and folder of an SFTP target, the
+  - The copies belong to the place they were made in: the server, account and folder of an SFTP, SMB or FTP target, the
     address, bucket and prefix of an S3 target, the path of a folder. After a target was pointed at another
     place, its copies have to be there, all of the oldest hundred the server looks for. Admin home says
     where they are and where the target points now. Copies that still had to be removed at the old place

@@ -43,6 +43,7 @@
       "allowed_networks": [],
       "bucket": "",
       "created_at": "<time>",
+      "domain": "",
       "enabled": false,
       "endpoint": "",
       "folder": "",
@@ -65,6 +66,8 @@
       "region": "",
       "same_place_as": [],
       "secret_access_key_set": false,
+      "share": "",
+      "tls": "",
       "updated_at": "<time>",
       "user": ""
      },

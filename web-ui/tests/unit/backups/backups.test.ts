@@ -122,6 +122,22 @@ describe('a target', () => {
 			allowed_networks: []
 		});
 		expect(targetBody({ ...sftp, password: 'pw' }).password).toBe('pw');
+		const smb = { ...sftp, kind: 'smb' as const, port: '', share: ' Backups ', domain: 'FERNHILL' };
+		expect(targetBody(smb)).toEqual({
+			name: 'Fernhill NAS',
+			kind: 'smb',
+			enabled: true,
+			host: 'backup.fernhill-it.example',
+			port: 445,
+			user: 'pbx',
+			share: 'Backups',
+			domain: 'FERNHILL',
+			folder: '',
+			allowed_networks: []
+		});
+		const ftp = { ...sftp, kind: 'ftp' as const, port: '' };
+		expect(targetBody(ftp)).toMatchObject({ kind: 'ftp', port: 21, tls: 'explicit', host_key: '' });
+		expect(targetBody({ ...ftp, tls: 'implicit' })).toMatchObject({ port: 990, tls: 'implicit' });
 		const s3 = targetBody({
 			...folder,
 			kind: 's3',
@@ -154,6 +170,22 @@ describe('a target', () => {
 			port: 'backups.port_invalid',
 			password: 'backups.password_or_key'
 		});
+		const smb = { ...sftp, kind: 'smb' as const };
+		expect(targetProblems(smb, null)).toEqual({
+			password: 'backups.password_needed',
+			share: 'backups.share_required'
+		});
+		const ftp = { ...sftp, kind: 'ftp' as const, tls: 'none' as const };
+		expect(targetProblems(ftp, null)).toEqual({
+			password: 'backups.password_needed',
+			tls: 'backups.tls_needs_network'
+		});
+		// Nor in the clear to where it went encrypted before
+		const encrypted = { ...stored, kind: 'ftp' as const, port: 21, tls: 'explicit' as const };
+		expect(targetProblems({ ...ftp, tls: 'explicit' }, encrypted)).toEqual({});
+		expect(targetProblems({ ...ftp, allowed_networks: ['192.168.10.0/24'] }, encrypted)).toEqual({
+			password: 'backups.password_needed'
+		});
 		const s3 = {
 			...targetValues(null),
 			name: 'S3',
@@ -176,6 +208,14 @@ describe('a target', () => {
 			'pbx@h:2222/neopbx'
 		);
 		expect(targetPlace({ ...nas, kind: 's3', bucket: 'b', prefix: 'pbx' })).toBe('b/pbx');
+		expect(targetPlace({ ...nas, kind: 'smb', host: 'nas', share: 'Backups', folder: 'pbx/old' })).toBe(
+			'\\\\nas\\Backups\\pbx\\old'
+		);
+		const ftp = { ...nas, kind: 'ftp' as const, user: 'pbx', host: 'h', tls: 'implicit' as const };
+		expect(targetPlace({ ...ftp, port: 990 })).toBe('pbx@h');
+		// The usual port follows the encryption
+		expect(targetValues({ ...ftp, port: 990 }).port).toBe('');
+		expect(targetValues({ ...ftp, port: 9990 }).port).toBe('9990');
 		expect(targetState(nas)).toEqual({ tone: 'waiting', key: 'backups.target_unused' });
 		expect(targetState({ ...nas, last_upload_at: '2026-12-05T02:30:00.000Z' })).toEqual({
 			tone: 'good',

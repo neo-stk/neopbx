@@ -78,10 +78,14 @@ func checkHostKeys(lines string) error {
 	return nil
 }
 
-// HostKeyFingerprints are the SHA256 fingerprints of the trusted host keys,
-// for the audit log.
+// HostKeyFingerprints are the SHA256 fingerprints of the trusted host keys or
+// certificates, for the audit log.
 func (s Settings) HostKeyFingerprints() []string {
 	out := []string{}
+	if s.Kind == KindFTP {
+		sums, _ := parseFingerprints(s.HostKey)
+		return append(out, sums...)
+	}
 	keys, _ := parseHostKeys(s.HostKey)
 	for _, k := range keys {
 		out = append(out, ssh.FingerprintSHA256(k))

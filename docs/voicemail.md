@@ -251,7 +251,7 @@ sends the quota warning.
 
 ### Archive
 
-`archive_target_id` names a backup target (a folder, an SFTP server or S3 storage, with the login
+`archive_target_id` names a backup target (a folder, a network share, an SFTP or FTP server or S3 storage, with the login
 the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
 server.config. The hourly housekeeping copies each message that is `archive_after_days` old (0 at
 the next run) into `voicemail/<server id>/` on the target, as

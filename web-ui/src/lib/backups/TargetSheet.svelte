@@ -33,6 +33,7 @@
 	import { askOwnDisk } from './own-disk.ts';
 	import {
 		TARGET_KIND_KEY,
+		usualPort,
 		fieldOfTargetCode,
 		secretsStay,
 		targetBody,
@@ -84,7 +85,25 @@
 	});
 
 	const kinds = $derived(
-		(['folder', 'sftp', 's3'] as const).map((k: TargetKind) => ({ value: k, label: t(TARGET_KIND_KEY[k]) }))
+		(['folder', 'smb', 'sftp', 'ftp', 's3'] as const).map((k: TargetKind) => ({
+			value: k,
+			label: t(TARGET_KIND_KEY[k])
+		}))
+	);
+	/** Another kind has another port */
+	function kindIs(kind: TargetKind) {
+		form.values.kind = kind;
+		form.values.port = editing?.kind === kind ? targetValues(editing).port : '';
+	}
+	const encryption = $derived(
+		(['explicit', 'implicit', 'none'] as const).map((value) => ({
+			value,
+			label: {
+				explicit: t('settings.fax.mail_security_tls'),
+				implicit: t('backups.tls_implicit'),
+				none: t('providers.variants.unencrypted')
+			}[value]
+		}))
 	);
 	const same = $derived(secretsStay(form.values, editing));
 </script>
@@ -110,7 +129,11 @@
 					/>{/snippet}
 			</Field>
 			<Field label={t('backups.target_kind')} width="medium">
-				{#snippet children(f)}<Select {...f} options={kinds} bind:value={form.values.kind} />{/snippet}
+				{#snippet children(f)}<Select
+						{...f}
+						options={kinds}
+						bind:value={() => form.values.kind, kindIs}
+					/>{/snippet}
 			</Field>
 			<Switch
 				label={t('backups.target_enabled')}
@@ -130,8 +153,9 @@
 						/>{/snippet}
 				</Field>
 			</FormSection>
-		{:else if form.values.kind === 'sftp'}
-			<FormSection title={t('backups.section_sftp')}>
+		{:else if form.values.kind !== 's3'}
+			{@const kind = form.values.kind}
+			<FormSection title={kind === 'sftp' ? t('backups.section_sftp') : t(TARGET_KIND_KEY[kind])}>
 				<Field label={t('backups.host')} error={form.errors.host} required>
 					{#snippet children(f)}<Input
 							{...f}
@@ -141,15 +165,42 @@
 							bind:value={form.values.host}
 						/>{/snippet}
 				</Field>
-				<Field label={t('backups.port')} error={form.errors.port} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="number"
-							min={1}
-							max={65535}
-							bind:value={form.values.port}
-						/>{/snippet}
-				</Field>
+				{#if kind === 'smb'}
+					<Field label={t('backups.share')} error={form.errors.share} required width="medium">
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								spellcheck={false}
+								autocomplete="off"
+								bind:value={form.values.share}
+							/>{/snippet}
+					</Field>
+				{:else}
+					<Field label={t('backups.port')} error={form.errors.port} width="short">
+						{#snippet children(f)}<Input
+								{...f}
+								type="number"
+								min={1}
+								max={65535}
+								placeholder={String(usualPort(form.values))}
+								bind:value={form.values.port}
+							/>{/snippet}
+					</Field>
+				{/if}
+				{#if kind === 'ftp'}
+					<Field
+						label={t('settings.fax.mail_security')}
+						hint={form.values.tls === 'none' ? t('backups.tls_none_hint') : undefined}
+						error={form.errors.tls}
+						width="medium"
+					>
+						{#snippet children(f)}<Select
+								{...f}
+								options={encryption}
+								bind:value={form.values.tls}
+							/>{/snippet}
+					</Field>
+				{/if}
 				<Field label={t('backups.user')} error={form.errors.user} required width="medium">
 					{#snippet children(f)}<Input
 							{...f}
@@ -161,8 +212,13 @@
 				</Field>
 				<Field
 					label={t('backups.password')}
-					hint={same && editing?.password_set ? t('backups.secret_kept') : t('backups.password_hint')}
+					hint={same && editing?.password_set
+						? t('backups.secret_kept')
+						: kind === 'sftp'
+							? t('backups.password_hint')
+							: undefined}
 					error={form.errors.password}
+					required={kind !== 'sftp' && !(same && editing?.password_set)}
 				>
 					{#snippet children(f)}<Input
 							{...f}
@@ -171,19 +227,34 @@
 							bind:value={form.values.password}
 						/>{/snippet}
 				</Field>
+				{#if kind === 'sftp'}
+					<Field
+						label={t('backups.private_key')}
+						hint={same && editing?.private_key_set ? t('backups.secret_kept') : t('backups.private_key_hint')}
+					>
+						{#snippet children(f)}<Textarea
+								{...f}
+								class="mono"
+								rows={4}
+								spellcheck={false}
+								bind:value={form.values.private_key}
+							/>{/snippet}
+					</Field>
+				{:else if kind === 'smb'}
+					<Field label={t('backups.domain')} hint={t('backups.domain_hint')} width="medium">
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								spellcheck={false}
+								autocomplete="off"
+								bind:value={form.values.domain}
+							/>{/snippet}
+					</Field>
+				{/if}
 				<Field
-					label={t('backups.private_key')}
-					hint={same && editing?.private_key_set ? t('backups.secret_kept') : t('backups.private_key_hint')}
+					label={kind === 'sftp' ? t('backups.folder_on_server') : t('backups.section_folder')}
+					hint={t('backups.folder_on_server_hint')}
 				>
-					{#snippet children(f)}<Textarea
-							{...f}
-							class="mono"
-							rows={4}
-							spellcheck={false}
-							bind:value={form.values.private_key}
-						/>{/snippet}
-				</Field>
-				<Field label={t('backups.folder_on_server')} hint={t('backups.folder_on_server_hint')}>
 					{#snippet children(f)}<Input
 							{...f}
 							class="mono"
@@ -191,15 +262,20 @@
 							bind:value={form.values.folder}
 						/>{/snippet}
 				</Field>
-				<Field label={t('backups.host_key')} hint={t('backups.host_key_hint')}>
-					{#snippet children(f)}<Textarea
-							{...f}
-							class="mono"
-							rows={2}
-							spellcheck={false}
-							bind:value={form.values.host_key}
-						/>{/snippet}
-				</Field>
+				{#if kind === 'sftp' || (kind === 'ftp' && form.values.tls !== 'none')}
+					<Field
+						label={kind === 'ftp' ? t('backups.certificate') : t('backups.host_key')}
+						hint={kind === 'ftp' ? t('backups.certificate_hint') : t('backups.host_key_hint')}
+					>
+						{#snippet children(f)}<Textarea
+								{...f}
+								class="mono"
+								rows={2}
+								spellcheck={false}
+								bind:value={form.values.host_key}
+							/>{/snippet}
+					</Field>
+				{/if}
 			</FormSection>
 		{:else}
 			<FormSection title={t('backups.section_s3')}>

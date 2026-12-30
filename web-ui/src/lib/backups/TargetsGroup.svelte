@@ -98,16 +98,17 @@
 				return;
 			}
 			if (r.host_key) {
+				const it = tg.kind === 'ftp' ? 'certificate' : 'host_key';
 				const trust = await confirm({
-					title: t('backups.host_key_title'),
-					message: t('backups.host_key_text', { name: tg.name, fingerprint: r.host_key.fingerprint }),
-					confirmLabel: t('backups.host_key_trust'),
+					title: t(`backups.${it}_title`),
+					message: t(`backups.${it}_text`, { name: tg.name, fingerprint: r.host_key.fingerprint }),
+					confirmLabel: t(`backups.${it}_trust`),
 					confirmIcon: ICONS.approve
 				});
 				if (!trust) return;
 				const key = r.host_key.presented;
 				await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: key }));
-				toast.success(t('backups.host_key_trusted'));
+				toast.success(t(`backups.${it}_trusted`));
 				void load();
 				return;
 			}

@@ -239,7 +239,7 @@ change is in the audit log.
 | Disk space | The server's disk watcher writes `storage.low` below 15 % free and `storage.full` below 5 % to the event log and mails them ([system.md](system.md#storage-and-retention)). The appliance grows its file system to the disk at every start: make the disk bigger in the hypervisor and restart the VM. |
 | The clock | systemd-timesyncd sets it from Debian's NTP pool (`debian.pool.ntp.org`); phones, certificates and sign-in codes need the right time. |
 | Certificates | The server's own: a self-signed one, or Let's Encrypt once a host name is set, renewed 30 days before the end ([certificates.md](certificates.md)). |
-| Backups | The server's schedule and targets ([backup.md](backup.md)). A backup only on the VM's own disk is lost with the VM: set a target outside it (SFTP, S3 or a folder on a network share). |
+| Backups | The server's schedule and targets ([backup.md](backup.md)). A backup only on the VM's own disk is lost with the VM: set a target outside it (SMB, SFTP, FTP, S3 or a folder on a mounted drive). |
 | Logs | The journal keeps at most 10 % of the file system; Asterisk writes no log files ([install.md](install.md#the-units)). |
 | Security updates | See above. |
 

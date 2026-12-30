@@ -47,7 +47,7 @@ migration, a setting or an environment variable.
 | `console/lifecycle`, `console/passwordlinks`, `console/allowfrom` | Disable and delete, password links, the network allow list |
 | `auth/oidc`, `auth/ldap`, `console/identity`, `console/ssrfguard` | Sign-in through OpenID Connect providers and an LDAP directory, and where the server may connect to ([identity.md](identity.md)) |
 | `console/mail`, `console/brandmail`, `console/securitymail` | The mail settings, queue and transports, the one mail layout, the mails about accounts ([mail.md](mail.md)) |
-| `backup`, `backup/target` | Backups and restores, the schedule, the targets (folder, SFTP, S3) ([backup.md](backup.md)) |
+| `backup`, `backup/target` | Backups and restores, the schedule, the targets (folder, SMB, SFTP, FTP, S3) ([backup.md](backup.md)) |
 | `openapi` | The hand-written OpenAPI 3.1 file and its reader |
 | `console/contract` | The contract suite: one request per route and role, cases per area, goldens, and the check of every answer against openapi.json ([contract-tests.md](contract-tests.md)) |
 | `pbxcli`, `cmd/clidocs` | The command line `neopbx`, its command table and its reference ([cli.md](cli.md)) |

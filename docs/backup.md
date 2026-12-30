@@ -255,7 +255,7 @@ alone a backup holds no keys and goes only to the targets someone with `backup.r
   A save replaces the whole schedule, so the page sends the `revision` it loaded in `If-Match`. When
   somebody else saved since, the server answers 412 `changed_meanwhile`, and the page puts the change
   on what they saved and asks to save again.
-- **Targets**: a folder on the server (a mounted network drive), an SFTP server or S3-compatible
+- **Targets**: a folder on the server (a mounted network drive), a network share (SMB), an SFTP or FTP server or S3-compatible
   storage.
 
 A restore from the console checks the backup, makes the safety backup, prepares the swap and
@@ -290,7 +290,7 @@ newer, or for their age. While another server with the
 same id uses the target, none is removed ([below](#two-servers-with-the-same-id)). A run that falls into a time the server was down is skipped, not
 made up.
 
-A target that is a folder or an SFTP server may be the empty mount point of a drive that is away. The
+A target that is a folder, a share or an SFTP or FTP server may be the empty mount point of a drive that is away. The
 server remembers which backups it copied to each (`backup/held.go`) and writes the file
 `.neopbx-files` next to them. When a folder that had the file lacks it, and not every one of those backups is
 there, the copy counts as failed, nothing is written there, and Admin home names the target. The server
@@ -317,20 +317,22 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 |---|---|---|
 | `folder` | `path` | An absolute path the server may write to ([on a native install](#a-folder-on-a-native-install)). Not the backup folder itself. |
 | `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
+| `smb` | `host`, `port`, `share`, `user`, `password`, `domain`, `folder` | A share on Windows, Samba or a NAS, with SMB 2 or 3. Every message is signed, and the password itself is not sent. A share that asks for encryption gets it; without that, whoever reads along on the network sees the files, so give the backups a passphrase. `domain` is only for an account of a Windows domain. |
+| `ftp` | `host`, `port`, `tls`, `user`, `password`, `folder`, `host_key` | `tls` is `explicit` (the default: TLS before the password, on port 21), `implicit` (port 990) or `none`. `none` sends the password and the files in the clear, so it needs `allowed_networks` and goes only to an address in one of them. The certificate has to come from a public authority for the host's name. Test shows any other one with its SHA-256 fingerprint, and Trust saves that in `host_key`. Files come over connections the server opens a port for (passive mode). |
 | `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
 
 Secrets are sealed with the server secret and never answered. A change that leaves a secret empty
-keeps the stored one only while it would go to the same place: for SFTP the same host, port and
-user, for S3 the same endpoint and access key; otherwise the secret has to be given again. The SFTP and S3 targets connect only
-to public addresses, and to private ones inside the target's `allowed_networks`; cloud metadata
+keeps the stored one only while it would go to the same place: for SFTP, SMB and FTP the same host, port and
+user, for SMB also the domain and for FTP the encryption, for S3 the same endpoint and access key; otherwise the secret has to be given again. All
+but the folder connect only to public addresses, and to private ones inside the target's `allowed_networks`; cloud metadata
 addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `http` is taken only
-with allowed networks. A copy goes to a temporary name first (folder, SFTP) and appears under its
-own name once it is complete.
+with allowed networks. A copy goes to a temporary name first (all but S3) and appears under its
+own name once it is complete. On SMB and FTP the server's size of it is compared first.
 
 **Test** opens the target as a copy does and counts the backups there. Then it writes the small file `.neopbx-test` next to them and
 deletes it again, with the folders it had to make for it. So it finds a missing right, a full disk, or a drive that is away and held
 backups before. Where the server may not delete, Test says what it could not check: on S3 it asks to delete the file first and writes
-nothing when that is refused. A folder or an SFTP server does not tell before, so one test file can stay there. Test says so, and
+nothing when that is refused. The others do not tell before, so one test file can stay there. Test says so, and
 writes no second one.
 
 A folder on the server's own disk may be the mount point of a drive that is not mounted. So the server compares the folder's disk with
@@ -348,9 +350,9 @@ folder. With Docker's folder on a disk of its own, or with Podman, and the data 
 notice it. Mount the drive before you start the container then, and make a backup to see that it arrives on the drive.
 
 Two targets at one place would share their files, so a second one is refused with 409
-`backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,
+`backup_target_same_place`: the same folder; the same host, port, user, share and folder; or the same endpoint,
 bucket and prefix, however each is spelled. One place under two names, such as a share that is mounted and
-reached over SFTP, does not show there. Two targets that were at one place before that stay as they are: the
+reached over SMB, does not show there. Two targets that were at one place before that stay as they are: the
 list of targets names the others at the place of each (`same_place_as`), and Admin home names them while both
 are on (`backup_targets_same_place`, #2874), to who has `backup.view`. So what a failed try of the voicemail or fax archive left on a target
 is removed only once the message or fax that has a copy of the same name is deleted.

@@ -14,7 +14,8 @@ import type {
 	FoundFile,
 	ScheduleBody,
 	TargetBody,
-	TargetKind
+	TargetKind,
+	TargetTls
 } from '#lib/api/backups.ts';
 
 /** The word of a backup's kind */
@@ -58,6 +59,8 @@ export const STEP_KEY: Readonly<Record<string, string>> = {
 export const TARGET_KIND_KEY: Readonly<Record<TargetKind, string>> = {
 	folder: 'backups.target_kind_folder',
 	sftp: 'backups.target_kind_sftp',
+	smb: 'backups.target_kind_smb',
+	ftp: 'backups.target_kind_ftp',
 	s3: 'backups.target_kind_s3'
 };
 
@@ -200,6 +203,9 @@ export interface TargetValues {
 	user: string;
 	folder: string;
 	host_key: string;
+	share: string;
+	domain: string;
+	tls: TargetTls;
 	password: string;
 	private_key: string;
 	endpoint: string;
@@ -219,10 +225,14 @@ export function targetValues(t: BackupTarget | null): TargetValues {
 		enabled: t?.enabled ?? true,
 		path: t?.path ?? '',
 		host: t?.host ?? '',
-		port: t && t.port ? String(t.port) : '22',
+		// The usual one stays empty, so it follows another kind or encryption
+		port: t?.port && t.port !== usualPort({ kind: t.kind, tls: t.tls || 'explicit' }) ? String(t.port) : '',
 		user: t?.user ?? '',
 		folder: t?.folder ?? '',
 		host_key: t?.host_key ?? '',
+		share: t?.share ?? '',
+		domain: t?.domain ?? '',
+		tls: t?.tls || 'explicit',
 		password: '',
 		private_key: '',
 		endpoint: t?.endpoint ?? '',
@@ -236,6 +246,13 @@ export function targetValues(t: BackupTarget | null): TargetValues {
 	};
 }
 
+/** The port a server of the kind usually has; an empty field stands for it */
+export function usualPort(v: Pick<TargetValues, 'kind' | 'tls'>): number {
+	if (v.kind === 'smb') return 445;
+	if (v.kind === 'ftp') return v.tls === 'implicit' ? 990 : 21;
+	return 22;
+}
+
 /** The fields of a kind, for the sheet and the body */
 export function targetBody(v: TargetValues): TargetBody {
 	const body: TargetBody = { name: v.name.trim(), kind: v.kind, enabled: v.enabled };
@@ -247,7 +264,7 @@ export function targetBody(v: TargetValues): TargetBody {
 		case 'sftp':
 			Object.assign(body, {
 				host: v.host.trim(),
-				port: Number(v.port) || 22,
+				port: Number(v.port) || usualPort(v),
 				user: v.user.trim(),
 				folder: v.folder.trim(),
 				host_key: v.host_key.trim(),
@@ -255,6 +272,20 @@ export function targetBody(v: TargetValues): TargetBody {
 			});
 			if (v.password) body.password = v.password;
 			if (v.private_key.trim()) body.private_key = v.private_key;
+			break;
+		case 'smb':
+		case 'ftp':
+			Object.assign(body, {
+				host: v.host.trim(),
+				port: Number(v.port) || usualPort(v),
+				user: v.user.trim(),
+				folder: v.folder.trim(),
+				...(v.kind === 'smb'
+					? { share: v.share.trim(), domain: v.domain.trim() }
+					: { tls: v.tls, host_key: v.host_key.trim() }),
+				allowed_networks: networks
+			});
+			if (v.password) body.password = v.password;
 			break;
 		case 's3':
 			Object.assign(body, {
@@ -275,17 +306,22 @@ export function targetBody(v: TargetValues): TargetBody {
 /** The target sheet's refused fields with the key of the reason; `stored` is the target being changed */
 /**
  * Whether the stored secrets stay with the target: the server keeps them
- * only while they would go to the same place (SFTP: host, port and user;
- * S3: endpoint and access key).
+ * only while they would go to the same place (SFTP, SMB and FTP: host, port
+ * and user, for SMB the domain and for FTP the encryption too; S3: endpoint and
+ * access key).
  */
 export function secretsStay(v: TargetValues, stored: BackupTarget | null): stored is BackupTarget {
 	if (!stored || stored.kind !== v.kind) return false;
 	switch (v.kind) {
 		case 'sftp':
+		case 'smb':
+		case 'ftp':
 			return (
 				v.host.trim().toLowerCase() === stored.host.toLowerCase() &&
-				Number(v.port) === stored.port &&
-				v.user.trim() === stored.user
+				(Number(v.port) || usualPort(v)) === stored.port &&
+				v.user.trim() === stored.user &&
+				(v.kind !== 'smb' || v.domain.trim().toLowerCase() === stored.domain.toLowerCase()) &&
+				(v.kind !== 'ftp' || v.tls === stored.tls)
 			);
 		case 's3':
 			return (
@@ -304,14 +340,23 @@ export function targetProblems(v: TargetValues, stored: BackupTarget | null): Re
 		case 'folder':
 			if (!v.path.trim().startsWith('/')) out.path = 'backups.path_absolute';
 			break;
-		case 'sftp': {
+		case 'sftp':
+		case 'smb':
+		case 'ftp': {
 			if (!v.host.trim()) out.host = 'backups.host_required';
-			const port = Number(v.port);
+			const port = Number(v.port) || (v.port ? NaN : usualPort(v));
 			if (!Number.isInteger(port) || port < 1 || port > 65535) out.port = 'backups.port_invalid';
 			if (!v.user.trim()) out.user = 'backups.user_required';
-			const hasSecret =
-				v.password || v.private_key.trim() || (same && (stored.password_set || stored.private_key_set));
-			if (!hasSecret) out.password = 'backups.password_or_key';
+			if (v.kind === 'sftp') {
+				const hasSecret =
+					v.password || v.private_key.trim() || (same && (stored.password_set || stored.private_key_set));
+				if (!hasSecret) out.password = 'backups.password_or_key';
+				break;
+			}
+			if (!v.password && !(same && stored.password_set)) out.password = 'backups.password_needed';
+			if (v.kind === 'smb' && !v.share.trim()) out.share = 'backups.share_required';
+			if (v.kind === 'ftp' && v.tls === 'none' && !v.allowed_networks.some((n) => n.trim()))
+				out.tls = 'backups.tls_needs_network';
 			break;
 		}
 		case 's3':
@@ -341,8 +386,11 @@ export function targetPlace(t: BackupTarget): string {
 	switch (t.kind) {
 		case 'folder':
 			return t.path;
+		case 'smb':
+			return `\\\\${[t.host, t.share, ...t.folder.split(/[\\/]+/).filter(Boolean)].join('\\')}`;
 		case 'sftp':
-			return `${t.user}@${t.host}${t.port && t.port !== 22 ? `:${t.port}` : ''}${t.folder ? `/${t.folder.replace(/^\/+/, '')}` : ''}`;
+		case 'ftp':
+			return `${t.user}@${t.host}${t.port && t.port !== usualPort({ kind: t.kind, tls: t.tls || 'explicit' }) ? `:${t.port}` : ''}${t.folder ? `/${t.folder.replace(/^\/+/, '')}` : ''}`;
 		case 's3':
 			return `${t.bucket}${t.prefix ? `/${t.prefix}` : ''}`;
 	}

@@ -460,7 +460,7 @@ A new conversation with a person outside and each message from one are also the 
 
 ## Archive
 
-Chat settings, Archive chats to, picks one of the backup targets (a folder, SFTP or S3,
+Chat settings, Archive chats to, picks one of the backup targets (a folder, SMB, SFTP, FTP or S3,
 [backup.md](backup.md)); Off is the default. Changing it, and the box for team chats, needs
 `chat.edit` and `backup.view`, both from a system role, and a step-up from a browser: the archive
 sends conversations off the server, and `backup.view` is what shows the targets. Only existing

@@ -29,7 +29,7 @@ backup target, and it never runs two servers against one database.
 | Recordings, voicemail, faxes | In backups that do not leave them out |
 | Asterisk's `custom/` folder | In every backup |
 
-The active server's backup schedule copies each backup to a target (folder, SFTP or S3,
+The active server's backup schedule copies each backup to a target (folder, SMB, SFTP, FTP or S3,
 [backup.md](backup.md)). The standby has the same target as one of its own backup targets and
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
 one it has and was not made by itself (the manifest names the server that made it, `server_id`), stages it to
