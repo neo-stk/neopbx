@@ -40,7 +40,6 @@
 		value: unknown;
 		variables: readonly Variable[];
 		providers: readonly string[];
-		extensions: readonly Option[];
 		schedules: readonly Option[];
 		findings: readonly Finding[];
 		departmentId: string;
@@ -50,8 +49,6 @@
 		builtins?: readonly string[];
 		/** The catalogue's prompts by what they say; without them a prompt is typed as its key */
 		promptOptions?: Option[];
-		/** The queues the flow may check, for queue settings */
-		queues?: Option[];
 		/** The Discord channels the flow may connect a call to */
 		discordChannels?: Option[];
 		/** The other flows a sub-flow step may run */
@@ -65,7 +62,6 @@
 		value,
 		variables,
 		providers,
-		extensions,
 		schedules,
 		findings,
 		departmentId,
@@ -73,7 +69,6 @@
 		recordings = [],
 		builtins = [],
 		promptOptions = [],
-		queues = [],
 		discordChannels = [],
 		flows = [],
 		onchange
@@ -315,21 +310,25 @@
 				onchange={(d) => onchange(d)}
 			/>{/snippet}
 	</Field>
-{:else if ['schedule', 'extension', 'queue', 'discord_channel', 'flow'].includes(field.kind)}
+{:else if field.kind === 'extension' || field.kind === 'queue'}
+	<Field {label} error={errorText} width="host" required={field.required}>
+		{#snippet children(f)}<DestinationPicker
+				{...f}
+				{disabled}
+				kinds={[field.kind]}
+				placeholder={t('callflows.pick')}
+				none={field.kind === 'queue' && !field.required ? t('callflows.all_queues') : undefined}
+				value={str(value) ? { kind: field.kind, id: str(value) } : null}
+				onchange={(d) => onchange(d?.id ?? '')}
+			/>{/snippet}
+	</Field>
+{:else if ['schedule', 'discord_channel', 'flow'].includes(field.kind)}
 	{@const options = [
 		{
 			value: '',
-			label: field.kind === 'queue' && !field.required ? t('callflows.all_queues') : t('callflows.pick')
+			label: t('callflows.pick')
 		},
-		...(field.kind === 'schedule'
-			? schedules
-			: field.kind === 'queue'
-				? queues
-				: field.kind === 'discord_channel'
-					? discordChannels
-					: field.kind === 'flow'
-						? flows
-						: extensions)
+		...(field.kind === 'schedule' ? schedules : field.kind === 'discord_channel' ? discordChannels : flows)
 	]}
 	<Field
 		{label}

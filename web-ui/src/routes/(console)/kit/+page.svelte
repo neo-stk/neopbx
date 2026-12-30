@@ -88,10 +88,6 @@
 		{ day: 'monday', start: '12:00', end: '12:30' }
 	]);
 	let kitDestination = $state('queue:4');
-	const kitTargets = [
-		{ value: 'extension:5', kind: 'extension', number: '202', name: 'Reception' },
-		{ value: 'ivr_menu:2', kind: 'ivr_menu', number: '801', name: 'Support menu' }
-	];
 
 	const kitStep = (x: Partial<IncomingStep>): IncomingStep => ({
 		kind: 'extension',
@@ -1606,7 +1602,6 @@
 		<div class="kit-narrow">
 			<DestinationPicker
 				aria-label={S.officeHours}
-				targets={kitTargets}
 				none="-"
 				bind:value={kitDestination}
 			/>

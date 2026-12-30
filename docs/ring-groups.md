@@ -219,7 +219,7 @@ neopbx intercom set --code '*9' --scope department
 
 - **Ring groups** (`/admin/incoming-calls/ring-groups`, under **Admin › Incoming calls**): the list with number, name, strategy, members and where
   unanswered calls go; a sheet to add or change one with the strategy, the ring time, the
-  members and the destination picker. Members are ordered by dragging a row by its handle, by Alt
+  members and the destination picker, both of which search on the server. Members are ordered by dragging a row by its handle, by Alt
   and an arrow key, by picking a row up with Space and moving it with the arrows, or through the
   row menu; each move is announced.
 - **Paging** (`/admin/devices/paging`, under **Admin › Devices**): the list with members and who may page; a sheet with the

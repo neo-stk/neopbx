@@ -10,7 +10,6 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import DestinationPicker from './DestinationPicker.svelte';
-	import type { Target } from './menu.ts';
 
 	interface Props {
 		schedule: string;
@@ -18,7 +17,10 @@
 		breakTo: string;
 		holiday: string;
 		schedules: readonly Schedule[];
-		targets: readonly Target[];
+		/** The kinds of places to pick from; the menu's by default */
+		kinds?: readonly string[] | undefined;
+		/** The record itself, as "kind:id", which cannot send a call to itself */
+		self?: string;
 		/** Hide the choice of office hours (the dialog of one schedule) */
 		fixedSchedule?: boolean;
 		/** Ask for a closed destination: a menu may leave it empty, a number not */
@@ -37,7 +39,8 @@
 		breakTo = $bindable(),
 		holiday = $bindable(),
 		schedules,
-		targets,
+		kinds,
+		self,
 		fixedSchedule = false,
 		closedRequired = false,
 		closedError,
@@ -74,7 +77,8 @@
 		{#snippet children(f)}<DestinationPicker
 				{...f}
 				class="hours-closed"
-				{targets}
+				{kinds}
+				{self}
 				none={closedRequired ? '' : (closedNone ?? t('ivr.hours_closed_none'))}
 				bind:value={closed}
 				{disabled}
@@ -84,7 +88,8 @@
 		{#snippet children(f)}<DestinationPicker
 				{...f}
 				class="hours-break"
-				{targets}
+				{kinds}
+				{self}
 				none={t('ivr.hours_same_as_closed')}
 				bind:value={breakTo}
 				{disabled}
@@ -94,7 +99,8 @@
 		{#snippet children(f)}<DestinationPicker
 				{...f}
 				class="hours-holiday"
-				{targets}
+				{kinds}
+				{self}
 				none={t('ivr.hours_same_as_closed')}
 				bind:value={holiday}
 				{disabled}

@@ -48,7 +48,8 @@ export interface RequestOptions {
 	method?: Method;
 	/** JSON body (objects), FormData for uploads, or a file (Blob) sent as it is with its own type */
 	body?: unknown;
-	query?: Record<string, string | number | boolean | null | undefined>;
+	/** A list repeats its parameter */
+	query?: Record<string, string | number | boolean | readonly string[] | null | undefined>;
 	signal?: AbortSignal;
 	/** Don't redirect to the login page on 401 (the login page itself) */
 	allowAnonymous?: boolean;
@@ -159,7 +160,8 @@ function safePath(path: string, query?: RequestOptions['query']): string {
 	if (url.origin !== location.origin) throw new ApiError('Invalid API path', 0);
 	if (query) {
 		for (const [k, val] of Object.entries(query)) {
-			if (val !== undefined && val !== null && val !== '') url.searchParams.set(k, String(val));
+			if (typeof val === 'object' && val) for (const one of val) url.searchParams.append(k, one);
+			else if (val !== undefined && val !== null && val !== '') url.searchParams.set(k, String(val));
 		}
 	}
 	return url.pathname + url.search;

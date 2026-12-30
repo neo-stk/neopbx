@@ -200,7 +200,7 @@ func TestBoxesKeepTheirNumberAndWhoReadsThem(t *testing.T) {
 			t.Fatalf("a fax box as a destination: %d %v", dept, err)
 		}
 		// Pickers and lists of destinations name the box.
-		opts, _, err := calling.ListDestinations(f.ctx, db, access.Scope{All: true}, calling.DestinationQuery{Kind: NumberKind}, 50, 0)
+		opts, _, err := calling.ListDestinations(f.ctx, db, access.Scope{All: true}, calling.DestinationQuery{Kinds: []string{NumberKind}}, 50, 0)
 		if err != nil || len(opts) != 1 || opts[0].Name != "Jana's fax" || opts[0].Number != "888" || opts[0].ID != idText(own.ID) {
 			t.Fatalf("the fax box among the destinations: %+v %v", opts, err)
 		}

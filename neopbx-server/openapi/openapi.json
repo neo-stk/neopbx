@@ -23347,7 +23347,7 @@
           "call_rules"
         ],
         "summary": "List the destinations calls can go to",
-        "description": "Every internal number with what owns it, from the number space: the kinds DIDs, inbound rules and a trunk's default destination can point at. A destination kind a later feature adds shows up here by itself. An account sees the destinations of the departments that number.view, route.view, trunk.view or extension.view reach; with none of them it is refused.",
+        "description": "Every internal number with what owns it, from the number space: the kinds DIDs, inbound rules and a trunk's default destination can point at. A destination kind a later feature adds shows up here by itself. An account sees the destinations of the departments that number.view, route.view, trunk.view or extension.view reach. A kind it asks for by name it also sees where the kind's own page shows it: ring_group with ringgroup.view, queue with queue.view, ivr_menu with ivr.view, call_flow with callflow.view and voicemail with voicemail.view. With none of them it is refused.",
         "security": [
           {
             "session": []
@@ -23362,9 +23362,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
-            "description": "Only this kind."
+            "style": "form",
+            "explode": true,
+            "description": "Only this kind. Repeat it for more."
           },
           {
             "name": "q",
@@ -29297,7 +29302,7 @@
         "operationId": "listForwardTargets",
         "tags": ["statuses"],
         "summary": "List the places a forward can go to",
-        "description": "The queues, ring groups, IVR menus, call flows, fax boxes and other numbers of the phone system a rule or an exception of the extension may name, for whoever may change them. A person sees those of the departments their directory shows, in multi-company mode the extension's company.",
+        "description": "The queues, ring groups, IVR menus, call flows, fax boxes and other numbers of the phone system a rule or an exception of the extension may name, for whoever may change them. A person sees those of the departments their directory shows, in multi-company mode the extension's company. The mailboxes the account reads are among them. Whoever may only read the rules gets the places they name, asked for with ref.",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -29314,8 +29319,19 @@
             "name": "kind",
             "in": "query",
             "required": false,
-            "schema": { "type": "string" },
-            "description": "Only this kind."
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "description": "Only this kind. Repeat it for more."
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "description": "Only these places, each as kind:id. Repeat it for more."
           },
           {
             "name": "q",

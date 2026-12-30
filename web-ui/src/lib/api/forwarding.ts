@@ -14,8 +14,7 @@
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { NamedLine } from './departments.ts';
-import { allItems } from './pages.ts';
-import { DestinationOption, DestinationOptionPage } from './trunks.ts';
+import { DestinationOptionPage, type DestinationSource } from './trunks.ts';
 import { pageOf } from './users.ts';
 
 export const STATUSES = ['available', 'away', 'dnd', 'custom_1', 'custom_2'] as const;
@@ -238,12 +237,11 @@ export function updateForwarding(id: string, body: ForwardingChange, version?: s
 	});
 }
 
-/** The places in the phone system a rule of the extension may send calls to */
-export function listForwardTargets(id: string, signal?: AbortSignal): Promise<DestinationOption[]> {
-	return allItems((limit, offset) =>
-		api(wrapped(DestinationOptionPage), `${ext(id)}/forwarding/targets`, { query: { limit, offset }, signal })
-	);
-}
+/** The people, mailboxes and other places a rule of the extension may send calls to, for the pickers */
+export const forwardTargets =
+	(id: string): DestinationSource =>
+	(query, signal) =>
+		api(wrapped(DestinationOptionPage), `${ext(id)}/forwarding/targets`, { query: { ...query }, signal });
 
 export function listExceptions(id: string, signal?: AbortSignal): Promise<ForwardException[]> {
 	return api(wrapped(ForwardExceptionPage), `${ext(id)}/forwarding/exceptions`, { signal }).then(

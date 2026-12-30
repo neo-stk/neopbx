@@ -21,18 +21,14 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { announcementPrompts, promptText } from '#lib/callflows/names.ts';
 	import {
-		allExtensions,
-		allMenus,
 		deleteMenu,
 		getMenu,
 		updateMenu,
-		type Extension,
 		type IVRLanguageRule,
 		type IVRMenu,
 		type IVROption
 	} from '#lib/api/ivr.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
-	import { listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import type { FromMenu } from '#lib/api/callflows.ts';
 	import FlowFromMenuSheet, { LEFT_KEY } from './FlowFromMenuSheet.svelte';
@@ -50,7 +46,6 @@
 		destValue,
 		newOption,
 		optionProblem,
-		targets,
 		validPattern
 	} from '#lib/ivr/menu.ts';
 	import { link } from '#lib/nav.ts';
@@ -82,9 +77,6 @@
 	let menu = $state.raw<IVRMenu | null>(null);
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
-	let extensions = $state.raw<Extension[]>([]);
-	let menus = $state.raw<IVRMenu[]>([]);
-	let boxes = $state.raw<DestinationOption[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
 	let announcements = $state.raw<Announcement[]>([]);
 
@@ -208,18 +200,6 @@
 	$effect(() => {
 		if (!allowed) return;
 		const ctrl = new AbortController();
-		allExtensions(ctrl.signal).then(
-			(x) => (extensions = x),
-			() => (extensions = [])
-		);
-		allMenus(ctrl.signal).then(
-			(m) => (menus = m),
-			() => (menus = [])
-		);
-		listVoicemailTargets(ctrl.signal).then(
-			(b) => (boxes = b),
-			() => (boxes = [])
-		);
 		if (can('prompt.view')) {
 			allAnnouncements(ctrl.signal).then(
 				(a) => (announcements = a),
@@ -236,7 +216,6 @@
 
 	$effect(() => setPageTitle(menu?.name ?? null));
 
-	const places = $derived(targets(extensions, menus, boxes, menu?.id ?? ''));
 	const languages = $derived(session.raw?.lang.available ?? []);
 	const languageOptions = $derived(languages.map((l) => ({ value: l.code, label: l.native })));
 	const languageName = (code: string) => languages.find((l) => l.code === code)?.native ?? code;
@@ -451,9 +430,9 @@
 														small
 														class="option-destination"
 														aria-label={t('ivr.destination_of', { key: o.key })}
-														targets={places}
+														self={`ivr_menu:${id}`}
 														value={destValue(o.destination)}
-														onchange={(e) => setOption(i, { destination: destOf(e.currentTarget.value) })}
+														onchange={(d) => setOption(i, { destination: destOf(d) })}
 													/>
 												{:else if o.action === 'language'}
 													<Select
@@ -611,7 +590,7 @@
 						{#snippet children(f)}<DestinationPicker
 								{...f}
 								class="timeout-destination"
-								targets={places}
+								self={`ivr_menu:${id}`}
 								none={t('ivr.goodbye')}
 								bind:value={form.values.timeout_destination}
 							/>{/snippet}
@@ -620,7 +599,7 @@
 						{#snippet children(f)}<DestinationPicker
 								{...f}
 								class="invalid-destination"
-								targets={places}
+								self={`ivr_menu:${id}`}
 								none={t('ivr.goodbye')}
 								bind:value={form.values.invalid_destination}
 							/>{/snippet}
@@ -683,7 +662,7 @@
 							bind:breakTo={form.values.breakTo}
 							bind:holiday={form.values.holiday}
 							{schedules}
-							targets={places}
+							self={`ivr_menu:${id}`}
 						/>
 					</section>
 				{/if}

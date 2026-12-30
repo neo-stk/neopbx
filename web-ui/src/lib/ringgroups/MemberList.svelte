@@ -6,14 +6,13 @@
   leaves out everything about the order. Every move is announced.
 -->
 <script lang="ts">
-	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
+	import type { Destination, DestinationOption } from '#lib/api/trunks.ts';
+	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		addItem,
-		available,
 		dropIndex,
-		fromExtension,
 		label as nameOf,
 		moveItem,
 		removeItem,
@@ -25,12 +24,10 @@
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
-	import Select from '#lib/ui/Select.svelte';
 	import { ICONS } from '#lib/util/display.ts';
 
 	interface Props {
 		items: MemberItem[];
-		extensions: readonly ExtensionChoice[];
 		/** The list's name for screen readers */
 		label: string;
 		emptyText: string;
@@ -42,7 +39,6 @@
 
 	let {
 		items = $bindable(),
-		extensions,
 		label,
 		emptyText,
 		pickLabel,
@@ -51,12 +47,9 @@
 		class: cls = ''
 	}: Props = $props();
 
-	const offer = $derived(available(extensions, items));
-	const options = $derived([
-		{ value: '', label: pickLabel },
-		...offer.map((x) => ({ value: x.id, label: nameOf(x) }))
-	]);
-	let pick = $state('');
+	/** The extension the field shows, and its number and name */
+	let pick = $state<Destination | null>(null);
+	let found = $state.raw<DestinationOption | null>(null);
 	/** The row picked up with Space or Enter: the arrow keys move it until it is put down */
 	let grabbed = $state('');
 	const hintId = $props.id();
@@ -94,15 +87,15 @@
 		announce(t('ring_groups.member_removed', { name: nameOf(item) }));
 		queueMicrotask(() => {
 			const next = items[Math.min(index, items.length - 1)];
-			(next ? rowEl(next.id) : list?.parentElement?.querySelector<HTMLElement>('select'))?.focus();
+			(next ? rowEl(next.id) : list?.parentElement?.querySelector<HTMLElement>('.add input'))?.focus();
 		});
 	}
 
 	function add() {
-		const x = extensions.find((e) => e.id === pick);
+		const x = found;
 		if (!x) return;
-		items = addItem(items, fromExtension(x));
-		pick = '';
+		items = addItem(items, { id: x.id, number: x.number, name: x.name });
+		pick = found = null;
 		announce(t('ring_groups.member_added', { name: nameOf(x), count: formatNumber(items.length) }));
 	}
 
@@ -223,8 +216,16 @@
 	{/if}
 	{#if !disabled}
 		<div class="add">
-			<Select class="pick" aria-label={pickLabel} {options} bind:value={pick} disabled={!offer.length} />
-			<Button class="add-member" icon={ICONS.add} disabled={!pick} onclick={add}
+			<DestinationPicker
+				class="pick"
+				aria-label={pickLabel}
+				placeholder={pickLabel}
+				kinds={['extension']}
+				skip={(o) => items.some((m) => m.id === o.id)}
+				bind:value={pick}
+				onchange={(_, o) => (found = o)}
+			/>
+			<Button class="add-member" icon={ICONS.add} disabled={!found} onclick={add}
 				>{t('ring_groups.member_add')}</Button
 			>
 		</div>

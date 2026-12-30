@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -35,10 +34,21 @@ func (h *handlers) registerTrunkPages() {
 // destinations: DIDs, inbound rules and a trunk's default destination.
 var destinationViews = []string{"number.view", "route.view", "trunk.view", "extension.view"}
 
+// kindViews are the permissions whose pages list the destinations of one kind.
+// Whoever has one may pick that kind too when the picker asks for it by name.
+var kindViews = map[string]string{
+	"ring_group": "ringgroup.view",
+	"queue":      "queue.view",
+	"ivr_menu":   "ivr.view",
+	"call_flow":  "callflow.view",
+	"voicemail":  "voicemail.view",
+}
+
 // listDestinations lists what a call can be sent to, for the pickers of
 // the console. It reads the number space, so the destination kinds a
 // later feature adds appear without a change here. A person sees the
-// destinations of the departments any of destinationViews reaches.
+// destinations of the departments any of destinationViews reaches, and of
+// a kind it asks for by name those of the kind's own page (kindViews).
 func (h *handlers) listDestinations(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 500)
 	if !ok {
@@ -58,30 +68,32 @@ func (h *handlers) listDestinations(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if scope.None() {
+	f, ok := routeutil.DestinationQuery(w, r)
+	if !ok {
+		return
+	}
+	reached := !scope.None()
+	for _, k := range f.Kinds {
+		if p := kindViews[k]; p != "" && !g.Scope(p).None() {
+			own, ok := routeutil.ForDepartment(w, r, h.d.Store, g.Scope(p))
+			if !ok {
+				return
+			}
+			f.Also = append(f.Also, calling.Reach{Kind: k, Scope: own})
+			reached = true
+		}
+	}
+	if !reached {
 		routeutil.Forbidden(w, r, "")
 		return
 	}
 	if scope, ok = routeutil.ForDepartment(w, r, h.d.Store, scope); !ok {
 		return
 	}
-	q := r.URL.Query()
-	f := calling.DestinationQuery{Kind: q.Get("kind"), Search: q.Get("q")}
-	if v := q.Get("department_id"); v != "" {
+	if v := r.URL.Query().Get("department_id"); v != "" {
 		if f.DepartmentID, ok = routeutil.ParseID(v); !ok {
 			routeutil.BadFilter(w, r, "department_id")
 			return
-		}
-	}
-	if refs := q["ref"]; len(refs) > 0 {
-		f.Refs = []calling.Destination{}
-		for _, ref := range refs {
-			kind, id, found := strings.Cut(ref, ":")
-			if !found {
-				routeutil.BadFilter(w, r, "ref")
-				return
-			}
-			f.Refs = append(f.Refs, calling.Destination{Kind: kind, ID: id})
 		}
 	}
 	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope, f, limit, offset)

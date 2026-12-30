@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
-import type { Extension, IVRMenu, IVROption } from '../../../src/lib/api/ivr.ts';
+import type { IVROption } from '../../../src/lib/api/ivr.ts';
 import {
 	cleanOptions,
 	destOf,
@@ -8,7 +8,6 @@ import {
 	newOption,
 	nextKey,
 	optionProblem,
-	targets,
 	validPattern
 } from '../../../src/lib/ivr/menu.ts';
 
@@ -27,14 +26,6 @@ describe('destinations', () => {
 		expect(destOf('ivr_menu:12')).toEqual({ kind: 'ivr_menu', id: '12' });
 		expect(destValue(null)).toBe('');
 		expect(destOf('')).toBeNull();
-	});
-
-	test('the pickers list extensions, voicemail boxes and menus by number and leave the menu itself out', () => {
-		const ext = (id: string, number: string) => ({ id, number, name: 'E' + number }) as Extension;
-		const menu = (id: string, number: string) => ({ id, number, name: 'M' + number }) as IVRMenu;
-		const box = { kind: 'voicemail', id: '5', number: '301', name: 'V301' };
-		const list = targets([ext('1', '300'), ext('2', '20')], [menu('7', '800'), menu('8', '801')], [box], '8');
-		expect(list.map((x) => x.value)).toEqual(['extension:2', 'extension:1', 'voicemail:5', 'ivr_menu:7']);
 	});
 });
 

@@ -5,6 +5,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { UI } from '../roles.ts';
+import { pickFrom } from '../combobox.ts';
 
 export async function openQueues(page: Page): Promise<void> {
 	await page.goto(`${UI}/admin/incoming-calls/queues`);
@@ -37,7 +38,7 @@ export async function addQueue(page: Page, q: NewQueue): Promise<void> {
 	if (q.strategy) await s.getByLabel('Strategy', { exact: true }).selectOption({ label: q.strategy });
 	if (q.wrapUp !== undefined) await s.getByLabel('Wrap-up time (seconds)').fill(String(q.wrapUp));
 	if (q.agent) {
-		await s.getByLabel('Add an agent').selectOption({ label: q.agent });
+		await pickFrom(s.getByLabel('Add an agent'), q.agent);
 		await s.getByRole('button', { name: 'Add', exact: true }).click();
 	}
 	await s.getByRole('button', { name: 'Add queue' }).click();

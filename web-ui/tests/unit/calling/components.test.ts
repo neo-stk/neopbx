@@ -95,11 +95,11 @@ describe('DestinationPicker', () => {
 		await fireEvent.click(field());
 		const label = `Extension ${first.number}, ${first.name}`;
 		await fireEvent.click(await screen.findByRole('option', { name: label }));
-		expect(onchange).toHaveBeenCalledWith({ kind: 'extension', id: first.id });
+		expect(onchange).toHaveBeenCalledWith({ kind: 'extension', id: first.id }, first);
 		expect(field()).toHaveValue(label);
 		await fireEvent.click(field());
 		await fireEvent.click(await screen.findByRole('option', { name: 'Nowhere' }));
-		expect(onchange).toHaveBeenLastCalledWith(null);
+		expect(onchange).toHaveBeenLastCalledWith(null, null);
 	});
 
 	test('finds one far behind the first page, also when hundreds are there (#378)', async () => {
@@ -119,6 +119,18 @@ describe('DestinationPicker', () => {
 		await fireEvent.input(field(), { target: { value: 'person 650' } });
 		await vi.waitFor(() => expect(names()).toEqual(['Extension 1650, Person 650']));
 		expect(calls).toHaveLength(3);
+	});
+
+	test('asks for the name of its value once, also when the page hands in the source anew', async () => {
+		const value = { kind: 'ivr_menu', id: '77' };
+		const source = () => vi.fn(() => Promise.resolve({ ...destinations.data, items: [], total: 0 }));
+		const [one, two] = [source(), source()];
+		const { rerender } = render(DestinationPicker, { value, source: one });
+		await vi.waitFor(() => expect(field()).toHaveValue('Menu 77'));
+		await rerender({ value: { ...value }, source: two });
+		await new Promise((r) => setTimeout(r, 20));
+		expect(one).toHaveBeenCalledTimes(1);
+		expect(two).not.toHaveBeenCalled();
 	});
 
 	test('a kind the console has no word for still shows, with its own word', async () => {
@@ -146,14 +158,15 @@ describe('DestinationPicker', () => {
 			)
 		);
 		const self = { kind: 'discord_channel', id: '5' };
-		const { rerender } = render(DestinationPicker, { value: null, usedBy: '1', self });
+		const skip = (o: { id: string }) => o.id === self.id;
+		const { rerender } = render(DestinationPicker, { value: null, usedBy: '1', skip });
 		await fireEvent.click(field());
 		await vi.waitFor(() => expect(names()).toHaveLength(1));
 		expect(names()[0]).toContain('Room 6');
 		expect(calls.at(-1)?.path).toContain('for_department=1');
 		await fireEvent.blur(field());
 		// One that is set stays shown, so it can be changed; another department is asked for again
-		await rerender({ value: self, usedBy: '2', self });
+		await rerender({ value: self, usedBy: '2', skip });
 		await vi.waitFor(() => expect(field().value).toContain('Room 5'));
 		await fireEvent.click(field());
 		await vi.waitFor(() => expect(names()).toHaveLength(2));

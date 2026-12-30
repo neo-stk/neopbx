@@ -1,6 +1,8 @@
 package console
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -179,6 +181,22 @@ func TestAForwardGoesOnlyToPlacesTheAccountSees(t *testing.T) {
 		if len(listed) != 1 || listed[0].(map[string]any)["id"] != seen["id"] {
 			t.Errorf("uma is offered %v", listed)
 		}
+		targets := "/api/extensions/" + mine + "/forwarding/targets"
+		if items := u.do("GET", targets+"?ref=ring_group:"+seen["id"].(string)+"&ref=ring_group:"+hidden["id"].(string), nil).
+			want(t, 200, "targets by reference").items(); len(items) != 1 || items[0].(map[string]any)["id"] != seen["id"] {
+			t.Errorf("by reference uma sees %v", items)
+		}
+		// A shared mailbox of a department she does not see, which she is a member of
+		member := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "690", "name": "Support mailbox", "department_id": support,
+			"members": []string{mine}}).want(t, 201, "shared mailbox").data()["id"].(string)
+		owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "691", "name": "Other mailbox", "department_id": support}).want(t, 201, "another one")
+		var boxes []string
+		for _, b := range u.do("GET", targets+"?kind=voicemail", nil).want(t, 200, "mailboxes").items() {
+			boxes = append(boxes, b.(map[string]any)["id"].(string))
+		}
+		if !slices.Contains(boxes, member) || len(boxes) != 2 {
+			t.Errorf("uma is offered the mailboxes %v, want her own and %s", boxes, member)
+		}
 		if a := u.do("POST", exceptions, map[string]any{"destination": hidden}); a.status != 400 || a.code() != "forward_target_invalid" {
 			t.Errorf("an exception to Support's ring group: %d %s", a.status, a.raw)
 		}
@@ -322,6 +340,45 @@ func TestCallForwardRoutes(t *testing.T) {
 		owner.do("PATCH", "/api/extensions/"+mine, map[string]any{"outbound_calls": "internal"}).want(t, 200, "bar outside calls")
 		if a := u.do("PUT", path+"all", map[string]any{"enabled": true, "number": "0171 39200002"}); a.status != 400 || a.code() != "forward_target_barred" {
 			t.Errorf("a barred number: %d %s", a.status, a.raw)
+		}
+	})
+}
+
+// With several companies a rule is offered the mailboxes of its extension's
+// company alone, also to somebody who reads those of the others, and what is
+// offered can be saved.
+func TestAForwardIsOfferedTheMailboxesOfItsCompany(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales, support := s.department(owner, "Sales"), s.department(owner, "Support")
+		uma := s.addUser(owner, "uma", sales, "user")
+		mine := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Uma", "department_id": sales, "account_id": uma}).
+			want(t, 201, "extension of uma").data()["id"].(string)
+		box := func(number, department string) string {
+			return owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": number, "name": "Mailbox " + number, "department_id": department}).
+				want(t, 201, "shared mailbox").data()["id"].(string)
+		}
+		own, other := box("690", sales), box("691", support)
+		offered := func() (ids []string) {
+			for _, b := range owner.do("GET", "/api/extensions/"+mine+"/forwarding/targets?kind=voicemail", nil).want(t, 200, "mailboxes").items() {
+				ids = append(ids, b.(map[string]any)["id"].(string))
+			}
+			return ids
+		}
+		if ids := offered(); !slices.Contains(ids, own) || !slices.Contains(ids, other) {
+			t.Fatalf("one company: the owner is offered %v, want %s and %s among them", ids, own, other)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "several companies")
+		owner.do("GET", "/api/voicemail/boxes/"+other, nil).want(t, 200, "the owner reads the other company's mailbox")
+		ids := offered()
+		if !slices.Contains(ids, own) || slices.Contains(ids, other) {
+			t.Errorf("the owner is offered %v, want %s and not %s", ids, own, other)
+		}
+		for i, id := range ids {
+			owner.do("POST", "/api/extensions/"+mine+"/forwarding/exceptions", map[string]any{"name": "Rule", "caller_pattern": "0302312503" + strconv.Itoa(i),
+				"destination": map[string]any{"kind": "voicemail", "id": id}}).want(t, 201, "a rule to an offered mailbox")
 		}
 	})
 }

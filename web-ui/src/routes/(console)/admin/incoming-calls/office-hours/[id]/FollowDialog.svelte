@@ -6,7 +6,6 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { allExtensions, allMenus, type Extension, type IVRMenu } from '#lib/api/ivr.ts';
 	import {
 		listInboundRules,
 		setDIDHours,
@@ -15,11 +14,11 @@
 		type InboundRule,
 		type Schedule
 	} from '#lib/api/schedules.ts';
-	import { allDIDs, listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
+	import { allDIDs } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
-	import { destOf, destValue, targets } from '#lib/ivr/menu.ts';
+	import { destOf, destValue } from '#lib/ivr/menu.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -34,9 +33,6 @@
 
 	let dids = $state.raw<DID[]>([]);
 	let rules = $state.raw<InboundRule[]>([]);
-	let extensions = $state.raw<Extension[]>([]);
-	let menus = $state.raw<IVRMenu[]>([]);
-	let boxes = $state.raw<DestinationOption[]>([]);
 	/** Numbers also name the inbound rules; only who may change them can pick one */
 	const pickNumbers = canWrite('number.edit');
 	let loading = $state(true);
@@ -53,14 +49,7 @@
 		const ctrl = new AbortController();
 		Promise.all([
 			can('number.view') ? allDIDs(ctrl.signal).then((list) => (dids = list)) : null,
-			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((list) => (rules = list)) : null,
-			allExtensions(ctrl.signal).then((x) => (extensions = x)),
-			allMenus(ctrl.signal)
-				.then((m) => (menus = m))
-				.catch(() => (menus = [])),
-			listVoicemailTargets(ctrl.signal)
-				.then((b) => (boxes = b))
-				.catch(() => (boxes = []))
+			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((list) => (rules = list)) : null
 		]).then(
 			() => (loading = false),
 			(err) => {
@@ -105,8 +94,6 @@
 		breakTo = x.schedule_id ? destValue(x.break_destination) : '';
 		holiday = x.schedule_id ? destValue(x.holiday_destination) : '';
 	});
-
-	const places = $derived(targets(extensions, menus, boxes));
 
 	async function save() {
 		tried = true;
@@ -156,7 +143,6 @@
 		bind:breakTo
 		bind:holiday
 		schedules={[schedule]}
-		targets={places}
 		fixedSchedule
 		closedRequired
 		closedError={tried && !closed ? t('officehours.follow_closed_required') : undefined}

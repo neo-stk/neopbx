@@ -73,6 +73,11 @@ the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
 once it reserves numbers. `for_department` keeps what a record of that department may point at: in
 multi-company mode the department's own, else all of them. `GET /api/announcements` takes it too.
+`kind` may be repeated, and a kind asked for by name also shows what its own page shows: ring groups with
+`ringgroup.view`, queues with `queue.view`, menus with `ivr.view`, call flows with `callflow.view`, mailboxes
+with `voicemail.view`. All pickers are one component (`web-ui/src/lib/callrules/DestinationPicker.svelte`), also
+those of menus, office hours, ring groups, queues, call flows and forwarding: it searches on the server and loads
+50 at a time.
 
 ## The number's name on ringing phones
 

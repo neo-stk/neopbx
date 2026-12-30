@@ -26,6 +26,7 @@ import {
 	stepUp
 } from './actions.ts';
 import { sitIdle } from '../idle.ts';
+import { pickFrom } from '../combobox.ts';
 
 const person = JSON.parse(fs.readFileSync('tests/fixtures/accounts/person.json', 'utf8')) as {
 	data: { user: Record<string, unknown> } & Record<string, unknown>;
@@ -139,6 +140,8 @@ test.describe('People', () => {
 			if (path.startsWith('/api/')) asked.set(path, (asked.get(path) ?? 0) + 1);
 		});
 		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		// Which kinds of places there are, and the names of the two its rules send calls to, come after the page
+		await expect.poll(() => asked.get('/api/extensions/102/forwarding/targets')).toBe(7);
 		const settled = new Map(asked);
 		await sitIdle(page, 15_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
@@ -823,9 +826,7 @@ test.describe('One person, a part the server refuses', () => {
 		await open(page, '/admin/people/users/2', 'Jonas Becker');
 		const rule = page.getByRole('group', { name: 'When nobody answers, callers from inside' });
 		await rule.getByRole('combobox', { name: /^Where calls go for/ }).selectOption({ label: 'Queue' });
-		await rule
-			.getByRole('combobox', { name: /^Destination for/ })
-			.selectOption({ label: '700 Support line' });
+		await pickFrom(rule.getByRole('combobox', { name: /^Destination for/ }), '700 Support line');
 		const sent = nextRequest(page, 'PATCH', /^\/api\/extensions\/102\/forwarding$/);
 		await page.locator('#person-form').getByRole('button', { name: 'Save' }).click();
 		const profiles = bodyOf(await sent).profiles as { forward: Record<string, unknown> }[];

@@ -12,16 +12,14 @@
 		STRATEGIES,
 		createRingGroup,
 		updateRingGroup,
-		type ExtensionChoice,
 		type RingGroup,
 		type RingGroupFields,
 		type Strategy
 	} from '#lib/api/ringgroups.ts';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { startDepartments } from '#lib/people/start-department.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
-	import { destOf, destValue, boxTargets, type Target } from '#lib/ivr/menu.ts';
+	import { destOf, destValue } from '#lib/ivr/menu.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import DestinationPicker from '#lib/ringgroups/DestinationPicker.svelte';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
@@ -50,17 +48,13 @@
 	interface Props {
 		/** null adds one */
 		group: RingGroup | null;
-		extensions: readonly ExtensionChoice[];
-		ringGroups: readonly RingGroup[];
-		/** The voicemail boxes calls can go to */
-		boxes: readonly DestinationOption[];
 		/** The departments the account may put a group in; one or none hides the choice */
 		departments: readonly Department[];
 		onclose: () => void;
 		onsaved: (g: RingGroup) => void;
 	}
 
-	let { group, extensions, ringGroups, boxes, departments, onclose, onsaved }: Props = $props();
+	let { group, departments, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => group === null);
 
@@ -85,21 +79,6 @@
 		);
 		return () => ctrl.abort();
 	});
-	const places = $derived<Target[]>(
-		[
-			...extensions.map((x) => ({
-				value: `extension:${x.id}`,
-				kind: 'extension',
-				number: x.number,
-				name: x.name
-			})),
-			...ringGroups
-				.filter((g) => g.id !== group?.id)
-				.map((g) => ({ value: `ring_group:${g.id}`, kind: 'ring_group', number: g.number, name: g.name })),
-			...boxTargets(boxes)
-		].sort((a, b) => a.number.length - b.number.length || a.number.localeCompare(b.number))
-	);
-
 	const form = createForm({
 		initial: untrack(() => ({
 			name: group?.name ?? '',
@@ -238,7 +217,6 @@
 			<MemberList
 				class="rg-members"
 				bind:items={form.values.members}
-				{extensions}
 				label={t('ring_groups.members_title')}
 				emptyText={t('ring_groups.members_empty')}
 				pickLabel={t('ring_groups.member_pick')}
@@ -246,9 +224,6 @@
 		</FormSection>
 		<DestinationPicker
 			bind:value={form.values.destination}
-			{extensions}
-			{ringGroups}
-			{boxes}
 			exclude={group?.id ?? ''}
 			label={t('ring_groups.field_no_answer')}
 			hint={t('ring_groups.no_answer_hint')}
@@ -263,7 +238,8 @@
 					bind:breakTo={form.values.breakTo}
 					bind:holiday={form.values.holiday}
 					{schedules}
-					targets={places}
+					kinds={['extension', 'ring_group', 'voicemail']}
+					self={group ? `ring_group:${group.id}` : ''}
 					closedNone={t('ring_groups.hours_closed_none')}
 					scheduleHint={t('ring_groups.hours_schedule_hint')}
 				/>

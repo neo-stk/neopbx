@@ -211,7 +211,7 @@ func TestMailboxesAreDestinationsToPick(t *testing.T) {
 		if _, err := db.Exec(ctx, `INSERT INTO numbers (number, kind, owner_id, department_id, created_at) VALUES ('790', 'voicemail', ?, 1, ?)`, numbered, now); err != nil {
 			t.Fatal(err)
 		}
-		got, total, err := calling.ListDestinations(ctx, db, access.Scope{All: true}, calling.DestinationQuery{Kind: KindVoicemail}, 10, 0)
+		got, total, err := calling.ListDestinations(ctx, db, access.Scope{All: true}, calling.DestinationQuery{Kinds: []string{KindVoicemail}}, 10, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

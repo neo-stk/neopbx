@@ -4,8 +4,7 @@
  * the texts of strategies and senders, and what a sheet sends.
  */
 
-import type { Destination, ExtensionChoice, GroupMember, Senders, Strategy } from '#lib/api/ringgroups.ts';
-import { compareText } from '#lib/i18n/format.ts';
+import type { Destination, GroupMember, Senders, Strategy } from '#lib/api/ringgroups.ts';
 
 /** A member as the editors keep it: the extension's id with what the list shows */
 export interface MemberItem {
@@ -16,10 +15,6 @@ export interface MemberItem {
 
 export function fromGroupMembers(list: readonly GroupMember[]): MemberItem[] {
 	return list.map((m) => ({ id: m.extension_id, number: m.number, name: m.name }));
-}
-
-export function fromExtension(x: ExtensionChoice): MemberItem {
-	return { id: x.id, number: x.number, name: x.name };
 }
 
 /** The list with the item at `from` moved to `to` (both clamped); the same list when nothing moves */
@@ -39,17 +34,6 @@ export function addItem(list: readonly MemberItem[], item: MemberItem): MemberIt
 
 export function removeItem(list: readonly MemberItem[], id: string): MemberItem[] {
 	return list.filter((m) => m.id !== id);
-}
-
-/** The extensions a picker still offers: those not in the list, by number */
-export function available(
-	extensions: readonly ExtensionChoice[],
-	list: readonly MemberItem[]
-): ExtensionChoice[] {
-	const taken = new Set(list.map((m) => m.id));
-	return extensions
-		.filter((x) => !taken.has(x.id))
-		.sort((a, b) => a.number.length - b.number.length || compareText(a.number, b.number, { numeric: true }));
 }
 
 /** "201 Anna Weber": how pickers and lists name an extension or a group */

@@ -175,6 +175,26 @@ func TestDestinationsListTheNumberSpaceInScope(t *testing.T) {
 		if items := owner.do("GET", "/api/destinations?q=sales", nil).want(t, 200, "search").items(); len(items) != 1 {
 			t.Errorf("search: %v", items)
 		}
+		group := owner.do("POST", "/api/ring-groups", map[string]any{"number": "600", "name": "Sales team", "department_id": sales,
+			"member_ids": []string{mine}}).want(t, 201, "ring group").data()["id"].(string)
+		if items := owner.do("GET", "/api/destinations?kind=ring_group&kind=queue", nil).want(t, 200, "two kinds").items(); len(items) != 1 ||
+			items[0].(map[string]any)["id"] != group {
+			t.Errorf("ring groups and queues: %v", items)
+		}
+		// Somebody who sees ring groups and nothing else picks among them, and only when asked for them
+		owner.do("POST", "/api/roles", map[string]any{"key": "groups", "name": "Groups", "base_role": "group_admin",
+			"permissions": []string{"ringgroup.view"}}).want(t, 201, "role")
+		s.addUser(owner, "gus", sales, "groups")
+		gus := s.login("gus", "gus-password", "192.0.2.172")
+		if items := gus.do("GET", "/api/destinations?kind=ring_group&kind=extension", nil).want(t, 200, "a kind of his own").items(); len(items) != 1 ||
+			items[0].(map[string]any)["id"] != group {
+			t.Errorf("who sees only ring groups is offered %v", items)
+		}
+		for _, q := range []string{"", "?kind=extension", "?kind=queue"} {
+			if a := gus.do("GET", "/api/destinations"+q, nil); a.status != 403 {
+				t.Errorf("who sees only ring groups asks for %q: %d %s", q, a.status, a.raw)
+			}
+		}
 		if items := owner.do("GET", "/api/destinations?ref=extension:"+mine, nil).want(t, 200, "refs").items(); len(items) != 1 ||
 			items[0].(map[string]any)["number"] != "301" {
 			t.Errorf("by reference: %v", items)
@@ -184,7 +204,7 @@ func TestDestinationsListTheNumberSpaceInScope(t *testing.T) {
 		}
 		// What a record of Sales may point at: with several companies its own
 		forSales := func() int {
-			return len(owner.do("GET", "/api/destinations?for_department="+sales, nil).want(t, 200, "for Sales").items())
+			return len(owner.do("GET", "/api/destinations?kind=extension&for_department="+sales, nil).want(t, 200, "for Sales").items())
 		}
 		if n := forSales(); n != 2 {
 			t.Errorf("one company: a record of Sales may use %d destinations", n)

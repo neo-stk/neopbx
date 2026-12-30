@@ -19,7 +19,7 @@
 		type StatusNames,
 		type StatusValue
 	} from '#lib/api/forwarding.ts';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import type { DestinationSource } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -39,23 +39,22 @@
 		type Condition,
 		type ProfileForm
 	} from './forwarding.ts';
-	import TargetPicker, { type BoxChoice, type ExtensionChoice } from './TargetPicker.svelte';
+	import TargetPicker from './TargetPicker.svelte';
 
 	interface Props {
 		forwarding: Forwarding;
 		/** The server's names of the custom statuses */
 		serverNames: StatusNames;
-		extensions: readonly ExtensionChoice[];
-		/** The mailboxes a rule may name */
-		boxes?: readonly BoxChoice[];
-		/** The queues, ring groups, menus and other places a rule may name */
-		places?: readonly DestinationOption[];
+		/** Where the people, mailboxes and other places come from (forwardTargets) */
+		source: DestinationSource;
+		/** The kinds of places there are any of */
+		places?: readonly string[];
 		writable: boolean;
 		/** With what is saved now: after this form's save, or when someone else changed it meanwhile */
 		onsaved: (f: Forwarding) => void;
 	}
 
-	let { forwarding, serverNames, extensions, boxes = [], places = [], writable, onsaved }: Props = $props();
+	let { forwarding, serverNames, source, places = [], writable, onsaved }: Props = $props();
 
 	interface Values {
 		mobile_number: string;
@@ -212,8 +211,7 @@
 											class="rule-{c}-internal"
 											label={t('forwarding.all_callers', { when: t(CONDITION_KEY[c]) })}
 											bind:value={p.rules[c].internal}
-											{extensions}
-											{boxes}
+											{source}
 											{places}
 											selfId={forwarding.extension_id}
 										/>
@@ -222,8 +220,7 @@
 											class="rule-{c}-internal"
 											label={t('forwarding.internal_callers', { when: t(CONDITION_KEY[c]) })}
 											bind:value={p.rules[c].internal}
-											{extensions}
-											{boxes}
+											{source}
 											{places}
 											selfId={forwarding.extension_id}
 										/>
@@ -231,8 +228,7 @@
 											class="rule-{c}-external"
 											label={t('forwarding.external_callers', { when: t(CONDITION_KEY[c]) })}
 											bind:value={p.rules[c].external}
-											{extensions}
-											{boxes}
+											{source}
 											{places}
 											selfId={forwarding.extension_id}
 										/>

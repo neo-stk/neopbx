@@ -174,7 +174,8 @@ extension's rules. A rule that newly names one the list does not offer is refuse
 (`forward_target_invalid`); one the rules had already stays. The same holds for a person and a mailbox:
 the account names people of the departments that list covers and its own extension, and besides the
 mailboxes there those it reads (`voicemail.view`, `voicemail.edit`, its own, a shared one it is a member
-of).
+of); the list has those too. `kind`, `q` and `ref` (`kind:id`, repeated for more) narrow it. Whoever may only read
+the rules gets the places the rules name, asked for with `ref`, and no others.
 
 ### The status by office hours
 
@@ -364,7 +365,7 @@ dial-codes set`.
 | `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, forwarding.edit, extension.view or extension.edit: whoever sets a status sees where the calls go with it |
 | `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else forwarding.edit or extension.edit in its department |
 | `PUT /api/extensions/{id}/forwarding/calls/{case}` | as the row above; body `enabled` and, when it changes, `number` |
-| `GET /api/extensions/{id}/forwarding/targets` | own extension; else forwarding.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
+| `GET /api/extensions/{id}/forwarding/targets` | own extension; else forwarding.edit or extension.edit, and with `ref` whoever reads the rules; the departments the account's directory shows, in multi-company mode the extension's |
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
 

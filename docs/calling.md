@@ -1126,7 +1126,7 @@ as "Why it went there".
 | Where phones are, who is told | `/api/emergency/places`, `/api/emergency/places/{id}`, `/api/emergency/phones/{id}` | trunk.edit (system) |
 | Emergency numbers | `/api/emergency/numbers` | any signed-in person |
 | Settings | `/api/calling/settings`, `/api/calling/countries` | server.config |
-| Destinations | `/api/destinations` | any of number.view, route.view, trunk.view, extension.view |
+| Destinations | `/api/destinations` | any of number.view, route.view, trunk.view, extension.view; one kind also with the right to see its page |
 | Calls | `/api/calls`, `/api/calls/live`, `/api/calls/{id}`, `/api/calls/{id}/hangup`, `/api/calls/export`, `/api/calls/filters` | own calls, call.view, call.control |
 | Overview | `/api/overview` | own devices and calls, device.view, trunk.view, call.view |
 | Call control | `/api/calls/{id}/hold`, `/resume`, `/transfer`, `/merge` ([transfers.md](transfers.md)) | own calls, call.control |

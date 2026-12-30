@@ -18,12 +18,12 @@
 		type EmergencyPlaces
 	} from '#lib/api/callrules.ts';
 	import { listDevices, type Device } from '#lib/api/extensions.ts';
-	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import { siteCountries } from '#lib/api/sites.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
 	import { compareText, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
+	import DestinationPicker from './DestinationPicker.svelte';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
 	import { label, type MemberItem } from '#lib/ringgroups/groups.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -56,7 +56,6 @@
 
 	let data = $state.raw<EmergencyPlaces | null>(null);
 	let loadError = $state('');
-	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let countries = $state.raw<string[]>([]);
 
 	async function load() {
@@ -72,10 +71,6 @@
 	$effect(() => {
 		untrack(() => void load());
 		const ctrl = new AbortController();
-		allExtensions(ctrl.signal).then(
-			(list) => (extensions = list),
-			() => {}
-		);
 		siteCountries(ctrl.signal).then(
 			(c) => (countries = [c.server_country, ...c.items.map((x) => x.country)]),
 			() => {}
@@ -280,7 +275,6 @@
 			<MemberList
 				ordered={false}
 				bind:items={place.values.people}
-				{extensions}
 				label={t('callrules.place_told')}
 				emptyText={t('hotdesk.nobody')}
 				pickLabel={t('ring_groups.member_pick')}
@@ -320,13 +314,13 @@
 					label={t('callrules.kind_extension')}
 					error={devices.length > 1 ? undefined : single.errors.device_id}
 				>
-					{#snippet children(f)}<Select
+					{#snippet children(f)}<DestinationPicker
 							{...f}
-							options={[
-								{ value: '', label: t('ring_groups.member_pick') },
-								...extensions.map((x) => ({ value: x.id, label: label(x) }))
-							]}
-							bind:value={() => extension, (id) => void pick(id)}
+							kinds={['extension']}
+							placeholder={t('ring_groups.member_pick')}
+							bind:value={
+								() => (extension ? { kind: 'extension', id: extension } : null), (d) => void pick(d?.id ?? '')
+							}
 						/>{/snippet}
 				</Field>
 				{#if devices.length > 1}

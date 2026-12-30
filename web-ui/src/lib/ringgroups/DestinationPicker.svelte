@@ -6,13 +6,11 @@
   shows as such, so saving does not change it without notice.
 -->
 <script lang="ts">
-	import type { ExtensionChoice, RingGroup } from '#lib/api/ringgroups.ts';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import Places from '#lib/callrules/DestinationPicker.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		DESTINATION_KINDS,
 		DESTINATION_KIND_KEY,
-		label as nameOf,
 		type DestinationKind,
 		type DestinationValue
 	} from '#lib/ringgroups/groups.ts';
@@ -21,9 +19,6 @@
 
 	interface Props {
 		value: DestinationValue;
-		extensions: readonly ExtensionChoice[];
-		ringGroups: readonly RingGroup[];
-		boxes: readonly DestinationOption[];
 		/** A ring group to leave out */
 		exclude?: string;
 		label: string;
@@ -31,38 +26,12 @@
 		error?: string | undefined;
 	}
 
-	let {
-		value = $bindable(),
-		extensions,
-		ringGroups,
-		boxes,
-		exclude = '',
-		label,
-		hint,
-		error
-	}: Props = $props();
+	let { value = $bindable(), exclude = '', label, hint, error }: Props = $props();
 
 	const kindOptions = DESTINATION_KINDS.map((k) => ({
 		value: k as string,
 		label: t(DESTINATION_KIND_KEY[k])
 	}));
-
-	const targets = $derived.by(() => {
-		const list =
-			value.kind === 'extension'
-				? extensions.map((x) => ({ value: x.id, label: nameOf(x) }))
-				: value.kind === 'ring_group'
-					? ringGroups.filter((g) => g.id !== exclude).map((g) => ({ value: g.id, label: nameOf(g) }))
-					: value.kind === 'voicemail'
-						? boxes.map((b) => ({ value: b.id, label: nameOf(b).trim() }))
-						: [];
-		const known = !value.id || list.some((o) => o.value === value.id);
-		return [
-			{ value: '', label: t('destinations.pick') },
-			...(known ? [] : [{ value: value.id, label: t('destinations.missing') }]),
-			...list
-		];
-	});
 
 	function setKind(kind: string) {
 		value = { kind, id: '' };
@@ -86,13 +55,18 @@
 			width="medium"
 			required
 		>
-			{#snippet children(f)}<Select
-					{...f}
-					class="destination-target"
-					options={targets}
-					value={value.id}
-					onchange={(e) => (value = { kind: value.kind, id: e.currentTarget.value })}
-				/>{/snippet}
+			{#snippet children(f)}{#key value.kind}<Places
+						{...f}
+						class="destination-target"
+						kinds={[value.kind]}
+						placeholder={t('destinations.pick')}
+						unseen={t('destinations.missing')}
+						skip={(o) => o.kind === 'ring_group' && o.id === exclude}
+						bind:value={
+							() => (value.id ? { kind: value.kind, id: value.id } : null),
+							(d) => (value = { kind: value.kind, id: d?.id ?? '' })
+						}
+					/>{/key}{/snippet}
 		</Field>
 	{/if}
 </div>

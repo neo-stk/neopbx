@@ -11,6 +11,7 @@ import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import { more } from '../callflows/actions.ts';
 import { UI } from '../roles.ts';
+import { pickFrom } from '../combobox.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -54,14 +55,14 @@ test.describe('IVR menus as the owner', () => {
 	test('the main menu shows its keys, greetings, behaviour and office hours', async ({ page }) => {
 		await openMain(page);
 		await expect(page.getByRole('combobox', { name: 'Where key 2 sends the call' })).toHaveValue(
-			/^ivr_menu:/
+			'Menu 801, Support menu'
 		);
 		await expect(page.getByRole('combobox', { name: 'What key 9 does' })).toHaveValue('language');
 		await expect(
 			page.getByRole('checkbox', { name: 'Callers may dial an extension during the menu' })
 		).toBeChecked();
 		await expect(page.getByRole('combobox', { name: 'Office hours', exact: true })).toHaveValue(/\d+/);
-		await expect(page.getByRole('combobox', { name: 'While closed' })).toHaveValue(/^ivr_menu:/);
+		await expect(page.getByRole('combobox', { name: 'While closed' })).toHaveValue(/^Menu 80\d, /);
 		await expectNoAxeViolations(page);
 	});
 
@@ -73,9 +74,10 @@ test.describe('IVR menus as the owner', () => {
 		const keySelects = page.getByRole('combobox', { name: /^Key of row/ });
 		const last = keySelects.last();
 		await expect(last).toHaveValue('3');
-		await page
-			.getByRole('combobox', { name: 'Where key 3 sends the call' })
-			.selectOption({ label: 'Menu 801, Support menu' });
+		await pickFrom(
+			page.getByRole('combobox', { name: 'Where key 3 sends the call' }),
+			'Menu 801, Support menu'
+		);
 		await page
 			.getByRole('combobox', { name: 'What the menu says for key 3' })
 			.selectOption({ label: 'For technical support, press the key' });
@@ -96,21 +98,21 @@ test.describe('IVR menus as the owner', () => {
 		expect((await answered).ok()).toBe(true);
 		await page.reload();
 		await expect(page.getByRole('combobox', { name: 'Where key 3 sends the call' })).toHaveValue(
-			/^ivr_menu:/
+			'Menu 801, Support menu'
 		);
 	});
 
 	test('a key may send callers to a mailbox', async ({ page }) => {
 		await openMain(page);
 		const target = page.getByRole('combobox', { name: 'Where key 3 sends the call' });
-		await target.selectOption({ label: 'Voicemail 200, Clara Fernhill' });
+		await pickFrom(target, 'Voicemail 200, Clara Fernhill');
 		const answered = page.waitForResponse(
 			(r) => r.request().method() === 'PATCH' && /\/api\/ivr-menus\/\d+$/.test(r.url())
 		);
 		await page.getByRole('button', { name: 'Save the menu' }).click();
 		expect((await answered).ok()).toBe(true);
 		await page.reload();
-		await expect(target).toHaveValue(/^voicemail:/);
+		await expect(target).toHaveValue('Voicemail 200, Clara Fernhill');
 	});
 
 	test('a greeting recording is uploaded, plays and is removed', async ({ page }) => {

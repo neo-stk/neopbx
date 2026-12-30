@@ -286,7 +286,7 @@
 				{#snippet children(f)}<DestinationPicker
 						{...f}
 						usedBy={form.department_id}
-						self={channel && { kind: 'discord_channel', id: channel.id }}
+						skip={(o) => o.kind === 'discord_channel' && o.id === channel?.id}
 						none={t('discord.fallback_none')}
 						bind:value={form.fallback}
 					/>{/snippet}

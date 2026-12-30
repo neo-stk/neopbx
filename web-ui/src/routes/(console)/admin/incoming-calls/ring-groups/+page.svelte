@@ -85,7 +85,7 @@
 		untrack(() => void load());
 	});
 
-	/* What the sheet and the columns name: extensions, other groups, departments */
+	/* What the columns name: extensions, other groups, departments */
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let groups = $state.raw<RingGroup[]>([]);
 	let departments = $state.raw<Department[]>([]);
@@ -289,15 +289,7 @@
 	</div>
 
 	{#if editing}
-		<RingGroupSheet
-			group={editing.group}
-			{extensions}
-			ringGroups={groups}
-			{boxes}
-			{departments}
-			onclose={() => (editing = null)}
-			onsaved={saved}
-		/>
+		<RingGroupSheet group={editing.group} {departments} onclose={() => (editing = null)} onsaved={saved} />
 	{/if}
 {/if}
 

@@ -10,7 +10,6 @@
 		SENDERS,
 		createPagingGroup,
 		updatePagingGroup,
-		type ExtensionChoice,
 		type PagingGroup,
 		type PagingGroupFields,
 		type Senders
@@ -39,13 +38,12 @@
 	interface Props {
 		/** null adds one */
 		group: PagingGroup | null;
-		extensions: readonly ExtensionChoice[];
 		departments: readonly Department[];
 		onclose: () => void;
 		onsaved: (g: PagingGroup) => void;
 	}
 
-	let { group, extensions, departments, onclose, onsaved }: Props = $props();
+	let { group, departments, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => group === null);
 
@@ -172,7 +170,6 @@
 				class="pg-members"
 				ordered={false}
 				bind:items={form.values.members}
-				{extensions}
 				label={t('ring_groups.members_title')}
 				emptyText={t('paging.members_empty')}
 				pickLabel={t('ring_groups.member_pick')}
@@ -191,7 +188,6 @@
 					class="pg-sender-list"
 					ordered={false}
 					bind:items={form.values.sender_list}
-					{extensions}
 					label={t('paging.col_senders')}
 					emptyText={t('paging.senders_empty')}
 					pickLabel={t('paging.senders_pick')}

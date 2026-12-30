@@ -4,10 +4,8 @@
  * pickers, drop positions, destinations and the number fields.
  */
 import { describe, expect, test } from 'vitest';
-import type { ExtensionChoice } from '../../../src/lib/api/ringgroups.ts';
 import {
 	addItem,
-	available,
 	destinationComplete,
 	dropIndex,
 	fromDestination,
@@ -20,30 +18,6 @@ import {
 	seconds,
 	toDestination
 } from '../../../src/lib/ringgroups/groups.ts';
-
-const ext = (id: string, number: string, name: string): ExtensionChoice => ({
-	id,
-	number,
-	name,
-	department_id: '1',
-	account_id: null,
-	account_name: '',
-	enabled: true,
-	outbound_caller_id: '',
-	emergency_caller_id: '',
-	outbound_calls: 'all',
-	hide_in_phonebook: false,
-	recording_mail: false,
-	recording_transcripts: 'server',
-	voicemail_transcripts: 'server',
-	prompt_set_id: '',
-	show_number: 'department',
-	forwarded_caller: 'server',
-	ring_seconds: 0,
-	devices: 1,
-	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z'
-});
 
 const a = { id: '1', number: '201', name: 'Anna' };
 const b = { id: '2', number: '202', name: 'Ben' };
@@ -61,16 +35,6 @@ describe('member order', () => {
 		expect(addItem([a], b).map((m) => m.id)).toEqual(['1', '2']);
 		expect(addItem([a, b], b).map((m) => m.id)).toEqual(['1', '2']);
 		expect(removeItem([a, b, c], '2').map((m) => m.id)).toEqual(['1', '3']);
-	});
-
-	test('the picker offers the extensions not in the list, by number', () => {
-		const all = [
-			ext('9', '1000', 'Long'),
-			ext('2', '202', 'Ben'),
-			ext('1', '201', 'Anna'),
-			ext('5', '30', 'Short')
-		];
-		expect(available(all, [a]).map((x) => x.number)).toEqual(['30', '202', '1000']);
 	});
 
 	test('reads the members of an answer', () => {

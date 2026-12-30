@@ -13,7 +13,7 @@
 		type ForwardException,
 		type ForwardHours
 	} from '#lib/api/forwarding.ts';
-	import type { DestinationOption } from '#lib/api/trunks.ts';
+	import type { DestinationSource } from '#lib/api/trunks.ts';
 	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -33,32 +33,22 @@
 		targetOf,
 		type TargetForm
 	} from './forwarding.ts';
-	import TargetPicker, { type BoxChoice, type ExtensionChoice } from './TargetPicker.svelte';
+	import TargetPicker from './TargetPicker.svelte';
 
 	interface Props {
 		extensionId: string;
 		exception: ForwardException | null;
-		extensions: readonly ExtensionChoice[];
-		/** The mailboxes the exception may name */
-		boxes?: readonly BoxChoice[];
-		/** The queues, ring groups, menus and other places it may name */
-		places?: readonly DestinationOption[];
+		/** Where the people, mailboxes and other places come from (forwardTargets) */
+		source: DestinationSource;
+		/** The kinds of places there are any of */
+		places?: readonly string[];
 		/** The department has office hours of its own to follow */
 		officeHours: boolean;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 
-	let {
-		extensionId,
-		exception,
-		extensions,
-		boxes = [],
-		places = [],
-		officeHours,
-		onclose,
-		onsaved
-	}: Props = $props();
+	let { extensionId, exception, source, places = [], officeHours, onclose, onsaved }: Props = $props();
 
 	interface Values {
 		name: string;
@@ -207,8 +197,7 @@
 				class="exception-target"
 				label={t('forwarding.send_to')}
 				bind:value={form.values.target}
-				{extensions}
-				{boxes}
+				{source}
 				{places}
 				selfId={extensionId}
 				ruleKinds={false}
