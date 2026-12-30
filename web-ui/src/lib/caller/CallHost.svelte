@@ -183,7 +183,8 @@
 	}
 
 	const features = $derived<CallFeatures>({
-		takeFax: !!current?.answered_at && fromOutside && callerFax.hasOwnBox && !faxView,
+		takeFax:
+			!!current?.answered_at && fromOutside && !isEmergency(current) && callerFax.hasOwnBox && !faxView,
 		record: caller.profile?.features.record ?? false,
 		join: caller.profile?.features.merge ?? false,
 		move: caller.profile?.features.move ?? false,
@@ -383,6 +384,7 @@
 				? t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })
 				: t(CALL_LABEL[other.state].key)}
 			number={other.remote.number}
+			apart={(!!current && isEmergency(current)) || isEmergency(other)}
 		>
 			{#if canCompleteTransfer(other)}<Pill
 					tone="plain"
