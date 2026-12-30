@@ -14,6 +14,7 @@ import {
 	CHANNEL,
 	clickGate,
 	deviceNameHint,
+	readBesideQuestion,
 	readCallAction,
 	readFaxPrintout,
 	readFaxPrintoutsEvent,
@@ -22,7 +23,9 @@ import {
 	readSystemEvent,
 	readSystemId,
 	readSystemsSnapshot,
+	readTurn,
 	readUserStatus,
+	type BesideQuestion,
 	type CallAction,
 	type DialRequest,
 	type FaxPrintout,
@@ -46,6 +49,7 @@ if (isTopFrame && server && location.origin === server) {
 	const systemsListeners = new Set<(s: SystemsSnapshot) => void>();
 	const statusListeners = new Set<(s: UserStatus) => void>();
 	const eventListeners = new Set<(e: SystemLifecycleEvent) => void>();
+	const besideListeners = new Set<(q: BesideQuestion | null) => void>();
 	const printoutListeners = new Set<(e: FaxPrintoutsEvent) => void>();
 	/** A click of the person just now, not yet used for a printout (one call per click) */
 	const clicked = clickGate(window, () => navigator.userActivation?.isActive === true);
@@ -69,6 +73,10 @@ if (isTopFrame && server && location.origin === server) {
 	ipcRenderer.on(CHANNEL.statusChange, (_e, v: unknown) => {
 		const st = readUserStatus(v);
 		if (st) for (const l of statusListeners) l(st);
+	});
+	ipcRenderer.on(CHANNEL.besideChange, (_e, v: unknown) => {
+		const q = readBesideQuestion(v);
+		for (const l of besideListeners) l(q);
 	});
 	ipcRenderer.on(CHANNEL.faxPrintout, (_e, v: unknown) => {
 		const ev = readFaxPrintoutsEvent(v);
@@ -98,6 +106,27 @@ if (isTopFrame && server && location.origin === server) {
 		reportState(state: unknown): void {
 			const s = readState(state);
 			if (s) ipcRenderer.send(CHANNEL.state, s);
+		},
+		// Before the page dials ('', with whether it is an emergency number) or
+		// takes one of its calls: false when the person stays in an emergency
+		// call on another phone system
+		async mayTakeCall(callId: unknown, emergency: unknown = false): Promise<boolean> {
+			const turn = readTurn({ callId, emergency });
+			return turn !== null && (await ipcRenderer.invoke(CHANNEL.mayTakeCall, turn)) === true;
+		},
+		// Whether to ask here, beside this page's emergency call, for a call on
+		// another phone system, and the answer
+		async getBesideQuestion(): Promise<BesideQuestion | null> {
+			return readBesideQuestion(await ipcRenderer.invoke(CHANNEL.besideGet));
+		},
+		onBesideQuestion(listener: unknown): () => void {
+			if (typeof listener !== 'function') return () => undefined;
+			const l = listener as (q: BesideQuestion | null) => void;
+			besideListeners.add(l);
+			return () => void besideListeners.delete(l);
+		},
+		answerBesideQuestion(id: unknown, take: unknown): void {
+			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideAnswer, id, take === true);
 		},
 		async getSystems(): Promise<SystemsSnapshot> {
 			const raw: unknown = await ipcRenderer.invoke(CHANNEL.systemsGet);

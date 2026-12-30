@@ -57,7 +57,10 @@ import {
 	readIncomingAction,
 	readState,
 	readSystemId,
+	readTurn,
 	USER_STATUSES,
+	waitsForAnother,
+	type BesideQuestion,
 	type CallAction,
 	type DesktopState,
 	type DialRequest,
@@ -67,6 +70,7 @@ import {
 	type UserStatus
 } from './bridge.ts';
 import { CallPageTracker } from './call-page.ts';
+import { EmergencyQuestion } from './emergency-question.ts';
 import { isMiniRequest, MINI_FRAME, miniBounds } from './mini.ts';
 import {
 	clampToArea,
@@ -257,6 +261,30 @@ const quitQuestion = new QuitQuestion(
 	() => tr,
 	async (o) => (await dialog.showMessageBox({ type: 'question', ...o })).response,
 	() => app.quit()
+);
+/** The page that shows the question beside its emergency call now */
+let besideAsked: { systemId: string; question: BesideQuestion; answer: (take: boolean) => void } | null =
+	null;
+let besideCount = 0;
+/** Asked before a page takes a call beside an emergency call on another phone system */
+const emergencyQuestion = new EmergencyQuestion(
+	() => [...hosts.values()].map((h) => [h.system.id, h.offline ? null : h.state] as const),
+	(systemId, emergency, over) =>
+		new Promise((answer, fail) => {
+			const window = hosts.get(systemId)?.window;
+			if (!window || window.isDestroyed()) return fail(new Error('no page to ask on'));
+			const tell = (question: BesideQuestion | null) => {
+				if (!window.isDestroyed()) window.webContents.send(CHANNEL.besideChange, question);
+			};
+			const asked = (besideAsked = { systemId, question: { id: ++besideCount, emergency }, answer });
+			over.addEventListener('abort', () => {
+				if (besideAsked === asked) besideAsked = null;
+				tell(null);
+				answer(false);
+			});
+			switchToSystem(systemId, { show: true, focus: true });
+			tell(asked.question);
+		})
 );
 let hotkeyConflicts: Partial<Record<HotkeyAction, HotkeyError>> = {};
 let dndActive = false;
@@ -1421,7 +1449,7 @@ function handleCallDecision(systemId: string, callId: string, action: 'answer' |
 		callPageTracker.markDesktopAnswered(systemId, callId);
 		// Only upon explicit Answer action, ask any other system with a live call to hold
 		for (const other of hosts.values()) {
-			if (other.system.id !== systemId && other.state?.in_call && !other.window.isDestroyed()) {
+			if (other.system.id !== systemId && waitsForAnother(other.state) && !other.window.isDestroyed()) {
 				// Empty: the page's current call, which after a swap is not the first or last here
 				other.window.webContents.send(CHANNEL.callAction, {
 					action: 'hold',
@@ -1907,6 +1935,7 @@ function updateIncomingWindow(): void {
 }
 
 function updateAllUi(): void {
+	emergencyQuestion.changed();
 	syncPowerSaveBlocker();
 	updateWindowTitles();
 	updateAppMenu();
@@ -2324,6 +2353,28 @@ function handleIpc(): void {
 		for (const url of urls) void shell.openExternal(url);
 		broadcastSystems();
 		updateAllUi();
+	});
+
+	ipcMain.handle(CHANNEL.mayTakeCall, async (e, v: unknown) => {
+		const host = validatedBridgeHost(e);
+		const turn = readTurn(v);
+		if (!host || !turn) return false;
+		const id = host.system.id;
+		const asks = emergencyQuestion.up(id);
+		const may = await emergencyQuestion.mayTake(id, turn.callId, turn.emergency);
+		// The emergency call ended first: back to the page whose call goes on now
+		if (may && asks && !emergencyQuestion.up(id)) switchToSystem(id, { show: true, focus: true });
+		return may;
+	});
+	// Also for a page that loaded anew meanwhile
+	ipcMain.handle(CHANNEL.besideGet, (e) => {
+		const host = validatedBridgeHost(e);
+		return host && besideAsked?.systemId === host.system.id ? besideAsked.question : null;
+	});
+	ipcMain.on(CHANNEL.besideAnswer, (e, id: unknown, take: unknown) => {
+		const host = validatedBridgeHost(e);
+		if (host && besideAsked?.systemId === host.system.id && besideAsked.question.id === id)
+			besideAsked.answer(take === true);
 	});
 
 	// The fax printer's printouts for the web caller's sender (fax/fax-handoff.ts)

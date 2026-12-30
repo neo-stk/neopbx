@@ -265,6 +265,20 @@ class CallerUi {
 		});
 	}
 
+	/**
+	 * The same question for a call on another phone system, which the desktop
+	 * app asks about. `close` ends it from there.
+	 */
+	askBesideElsewhere(
+		emergency: string,
+		emergencyNumber: boolean
+	): { answer: Promise<BesideAnswer>; close: () => void } {
+		const before = this.question;
+		const answer = this.askBeside(emergency, null, emergencyNumber);
+		const mine = this.question === before ? null : this.question;
+		return { answer, close: () => mine?.answer('stay') };
+	}
+
 	tone(key: string): void {
 		const c = caller.phone?.currentCall;
 		if (!c) return;

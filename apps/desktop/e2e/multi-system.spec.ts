@@ -455,6 +455,85 @@ test('rings on a background system during a live call without interrupting and b
 	}
 });
 
+test('asks beside an emergency call, on its own page, before another system turns to a call', async () => {
+	type Bridge = {
+		reportState(s: unknown): void;
+		mayTakeCall(id: string, emergency: boolean): Promise<boolean>;
+		getBesideQuestion(): Promise<{ id: number; emergency: boolean } | null>;
+		answerBesideQuestion(id: number, take: boolean): void;
+	};
+	const report = (page: Page, state: object) =>
+		page.evaluate(
+			(s) =>
+				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.reportState({
+					registration: 'registered',
+					in_call: false,
+					ringing: [],
+					active_calls: [],
+					...s
+				}),
+			state
+		);
+	const emergency = { in_call: true, emergency_call: 'talking' };
+	const turn = (page: Page, id: string, number = false) =>
+		page.evaluate(
+			([id, number]) =>
+				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.mayTakeCall(
+					id as string,
+					number as boolean
+				),
+			[id, number]
+		);
+	const question = (page: Page) =>
+		page.evaluate(() => (window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.getBesideQuestion());
+	const say = async (page: Page, take: boolean) => {
+		const id = (await question(page))!.id;
+		await page.evaluate(
+			([id, take]) =>
+				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.answerBesideQuestion(
+					id as number,
+					take as boolean
+				),
+			[id, take]
+		);
+	};
+	const inFront = (srv: FakeServer) =>
+		app.evaluate(
+			({ BrowserWindow }, url) =>
+				BrowserWindow.getAllWindows()
+					.find((w) => w.webContents.getURL().startsWith(url))
+					?.isVisible() ?? false,
+			srv.url
+		);
+
+	// Without an emergency call nothing is asked
+	expect(await turn(pageB, 'ring-b')).toBe(true);
+	await report(pageA, emergency);
+	await report(pageB, { ringing: [{ call_id: 'ring-b', number: '201', name: 'Jonas Weber' }] });
+
+	for (const take of [false, true]) {
+		const may = turn(pageB, 'ring-b');
+		await expect.poll(() => question(pageA)).toMatchObject({ emergency: false });
+		expect(await question(pageB)).toBeNull();
+		await expect.poll(() => inFront(srvA)).toBe(true);
+		await say(pageA, take);
+		expect(await may).toBe(take);
+		expect(await question(pageA)).toBeNull();
+	}
+
+	// An emergency number takes the place of the open question, and the other call is not taken
+	const call = turn(pageB, 'ring-b');
+	await expect.poll(() => question(pageA)).toMatchObject({ emergency: false });
+	const number = turn(pageB, '', true);
+	await expect.poll(() => question(pageA)).toMatchObject({ emergency: true });
+	expect(await call).toBe(false);
+	// The emergency call is over before the answer: the number goes out, in front of the person
+	await report(pageA, {});
+	expect(await number).toBe(true);
+	await expect.poll(() => inFront(srvB)).toBe(true);
+	await report(pageB, {});
+});
+
 test('confirms tel:, sip: and emergency links arriving at a running instance', async () => {
 	await pageA.evaluate(() => {
 		(window as unknown as { __dials: unknown[] }).__dials = [];

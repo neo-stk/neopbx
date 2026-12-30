@@ -3,6 +3,7 @@ import {
 	clickGate,
 	deviceNameHint,
 	readCallAction,
+	readTurn,
 	readDial,
 	readIncomingAction,
 	readState,
@@ -24,6 +25,7 @@ describe('the bridge’s checks', () => {
 		const extended = {
 			...minimal,
 			in_call: true,
+			emergency_call: 'talking',
 			active_calls: [{ call_id: 'c2', number: '202', name: 'Lea Brandt' }],
 			user_status: 'away' as const,
 			status_names: { custom_1: 'Lunch', custom_2: 'On the road' },
@@ -37,6 +39,7 @@ describe('the bridge’s checks', () => {
 		expect(parsed).toEqual({
 			registration: 'registered',
 			in_call: true,
+			emergency_call: 'talking',
 			ringing: minimal.ringing,
 			active_calls: extended.active_calls,
 			user_status: 'away',
@@ -47,6 +50,18 @@ describe('the bridge’s checks', () => {
 			recent_numbers: [{ number: '+493023125417', name: 'Nordlicht' }]
 		});
 		expect('extraMaliciousField' in (parsed as unknown as Record<string, unknown>)).toBe(false);
+	});
+
+	it('take the id of a call, or none for one the page dials', () => {
+		for (const ok of [
+			{ callId: '', emergency: true },
+			{ callId: 'a1-b2', emergency: false }
+		])
+			expect(readTurn(ok)).toEqual(ok);
+		for (const callId of [null, undefined, 7, 'a b', '../etc', 'x'.repeat(129)])
+			expect(readTurn({ callId, emergency: false })).toBeNull();
+		for (const bad of ['a1', { callId: 'a1' }, { callId: 'a1', emergency: 1 }])
+			expect(readTurn(bad)).toBeNull();
 	});
 
 	it('refuse a state of another shape', () => {
@@ -63,6 +78,7 @@ describe('the bridge’s checks', () => {
 			{ registration: 'registered', in_call: false, ringing: Array.from({ length: 11 }, () => ok) },
 			{ ...base, active_calls: [{ ...ok, call_id: '../etc' }] },
 			{ ...base, user_status: 'offline' },
+			{ ...base, emergency_call: 'yes' },
 			{ ...base, status_names: { custom_1: 'ok', custom_2: 'bad\u0007' } },
 			{ ...base, missed_calls: -1 },
 			{ ...base, unread_chats: 1.5 },

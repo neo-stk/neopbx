@@ -5,6 +5,7 @@ import {
 	desktopBridge,
 	desktopState,
 	safeCallId,
+	type BesideQuestion,
 	type CallAction,
 	type DesktopBridge,
 	type DesktopState,
@@ -15,6 +16,7 @@ import {
 	type UserStatus
 } from '#lib/desktop/bridge.ts';
 import { avatarDirectory, resetAvatarDirectory, setDirectoryVersion } from '#lib/state/avatars.svelte.ts';
+import type { BesideAnswer } from '#lib/softphone/softphone.ts';
 import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 
 function call(id: string, state: CallSnapshot['state'], number = '+493023125000', name = ''): CallSnapshot {
@@ -272,6 +274,58 @@ describe('the desktop bridge', () => {
 		b.dial({ number: '1'.repeat(33), call: false });
 		expect(h.host.dial).toHaveBeenCalledTimes(1);
 		expect(h.host.prefill).toHaveBeenCalledTimes(1);
+	});
+
+	it('shows the app’s question beside its emergency call, and closes it with the app', async () => {
+		const b = fakeMinimalBridge();
+		let show: (q: BesideQuestion | null) => void = () => undefined;
+		const answered = vi.fn();
+		b.bridge.getBesideQuestion = async () => null;
+		b.bridge.onBesideQuestion = (l) => ((show = l), () => undefined);
+		b.bridge.answerBesideQuestion = answered;
+		const asked: {
+			emergency: string;
+			number: boolean;
+			answer: (a: BesideAnswer) => void;
+			close: () => void;
+		}[] = [];
+		const h = fakeHost();
+		const askBeside = (emergency: string, number: boolean) => {
+			let answer!: (a: BesideAnswer) => void;
+			const done = new Promise<BesideAnswer>((r) => (answer = r));
+			const close = vi.fn(() => answer('stay'));
+			asked.push({ emergency, number, answer, close });
+			return { answer: done, close };
+		};
+		connectDesktop(b.bridge, { ...h.host, askBeside });
+		const emergency = { ...call('a@b', 'active', '112'), emergency: true, answered_at: 1000 };
+		h.emit(snap([call('b', 'held'), emergency]));
+
+		show({ id: 1, emergency: false });
+		show({ id: 1, emergency: false });
+		expect(asked).toMatchObject([{ emergency: 'a@b', number: false }]);
+		asked[0]!.answer('take');
+		await Promise.resolve();
+		expect(answered.mock.calls).toEqual([[1, true]]);
+
+		// Another one takes its place; an answer names its question
+		show({ id: 2, emergency: false });
+		show({ id: 3, emergency: true });
+		expect(asked[1]!.close).toHaveBeenCalled();
+		expect(asked[2]).toMatchObject({ number: true });
+		await Promise.resolve();
+		expect(answered.mock.calls.slice(1)).toEqual([[2, false]]);
+		show(null);
+		expect(asked[2]!.close).toHaveBeenCalled();
+
+		// Over before the answer: the report says so, and the app decides
+		show({ id: 4, emergency: false });
+		asked[3]!.answer('over');
+		await Promise.resolve();
+		expect(answered.mock.calls.filter(([id]) => id === 4)).toEqual([]);
+		h.emit(snap([call('b', 'held')]));
+		show({ id: 5, emergency: false });
+		expect(asked).toHaveLength(4);
 	});
 
 	it('refuses the app’s hold for an emergency call and answers that there is one', () => {

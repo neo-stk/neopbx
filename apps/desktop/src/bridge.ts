@@ -27,6 +27,10 @@ export const CHANNEL = {
 	state: 'neopbx:state',
 	dial: 'neopbx:dial',
 	callAction: 'neopbx:call-action',
+	mayTakeCall: 'neopbx:may-take-call',
+	besideGet: 'neopbx:beside-get',
+	besideChange: 'neopbx:beside-change',
+	besideAnswer: 'neopbx:beside-answer',
 	systemsGet: 'neopbx:systems-get',
 	systemsChange: 'neopbx:systems-change',
 	systemsSwitch: 'neopbx:systems-switch',
@@ -99,7 +103,8 @@ export function readFaxPrintout(v: unknown): FaxPrintout | null {
 	if (typeof o.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id)) return null;
 	if (typeof o.name !== 'string' || o.name.length > 200) return null;
 	if (!Number.isInteger(o.pages) || (o.pages as number) < 1 || (o.pages as number) > 1000) return null;
-	if (!(o.file instanceof Uint8Array) || o.file.length === 0 || o.file.length > 200 * 1024 * 1024) return null;
+	if (!(o.file instanceof Uint8Array) || o.file.length === 0 || o.file.length > 200 * 1024 * 1024)
+		return null;
 	return { id: o.id, name: o.name, pages: o.pages as number, file: o.file };
 }
 
@@ -157,6 +162,8 @@ export interface StatusNames {
 export interface DesktopState {
 	registration: string;
 	in_call: boolean;
+	/** An emergency call is up here: it still rings, or somebody has answered it */
+	emergency_call?: 'ringing' | 'talking';
 	ringing: RingingCall[];
 	active_calls?: RingingCall[];
 	user_status?: UserStatus;
@@ -212,9 +219,40 @@ function readCallList(v: unknown): RingingCall[] | null {
 			(r.picture !== undefined && !isPicturePath(r.picture))
 		)
 			return null;
-		out.push({ call_id: r.call_id, number: r.number, name: r.name, ...(r.picture ? { picture: r.picture } : {}) });
+		out.push({
+			call_id: r.call_id,
+			number: r.number,
+			name: r.name,
+			...(r.picture ? { picture: r.picture } : {})
+		});
 	}
 	return out;
+}
+
+/**
+ * Whether a call answered on another phone system puts this one's call on
+ * hold. An emergency call never: the person is asked before they take the
+ * other one (EmergencyQuestion).
+ */
+export const waitsForAnother = (s: DesktopState | null): boolean => !!s?.in_call && !s.emergency_call;
+
+/** The question beside the page's emergency call, about a call on another phone system. */
+export interface BesideQuestion {
+	id: number;
+	/** That one is an emergency number */
+	emergency: boolean;
+}
+
+/** What the page is told: the question to show, null for none. Anything malformed is none. */
+export const readBesideQuestion = (v: unknown): BesideQuestion | null =>
+	isObject(v) && typeof v.id === 'number' && typeof v.emergency === 'boolean'
+		? { id: v.id, emergency: v.emergency }
+		: null;
+
+/** The call a page asks about: its id, '' for one it dials, and whether that is an emergency number. Null when malformed. */
+export function readTurn(v: unknown): { callId: string; emergency: boolean } | null {
+	if (!isObject(v) || typeof v.callId !== 'string' || typeof v.emergency !== 'boolean') return null;
+	return v.callId === '' || ID.test(v.callId) ? { callId: v.callId, emergency: v.emergency } : null;
 }
 
 /** A state the page reports, or null when malformed. Copies only validated own fields. */
@@ -230,6 +268,10 @@ export function readState(v: unknown): DesktopState | null {
 		ringing
 	};
 
+	if (v.emergency_call !== undefined) {
+		if (v.emergency_call !== 'ringing' && v.emergency_call !== 'talking') return null;
+		out.emergency_call = v.emergency_call;
+	}
 	if (v.active_calls !== undefined) {
 		const active = readCallList(v.active_calls);
 		if (!active) return null;
