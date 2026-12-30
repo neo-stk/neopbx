@@ -14,7 +14,7 @@ export const areaRail = (page: Page): Locator => page.getByRole('navigation', { 
  * text too, so the whole link has more than its word
  */
 export const areaWords = (rail: Locator): Locator =>
-	rail.getByRole('link').locator('.rail-label, .bottom-rail-btn > span:last-child');
+	rail.locator('a .rail-label, a.bottom-rail-btn > span:last-child');
 
 export const entryList = (page: Page, area: string): Locator =>
 	page.getByRole('navigation', { name: area, exact: true });
