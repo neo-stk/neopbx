@@ -37,8 +37,9 @@ const LONGEST_GAP_MS = 400;
 interface Heard {
 	seconds: number;
 	tone: number;
-	gap_ms: number;
-	gap_at: number;
+	longest: number;
+	/** Each from 200 ms, in ms from the start */
+	gaps: { at: number; ms: number }[];
 	start: number;
 	lost: number;
 	silent: number;
@@ -156,14 +157,13 @@ async function watchPath(page: Page, callId: string): Promise<() => Promise<Coun
 }
 
 /**
- * How much the browser's own microphone fell behind in the longest gap: on a
+ * How much the browser's own microphone fell behind in a gap: on a
  * machine without CPU for it, it delivers nothing, whatever the app does. On
  * hold, muted or without its track, the call sends nothing though the
  * microphone goes on. Firefox does not count it, so nothing is let through there.
  */
-function microphoneBehind(all: Heard, counts: Count[]): number {
-	const from = all.start + all.gap_at * 1000;
-	const to = from + all.gap_ms + 300;
+function microphoneBehind(from: number, ms: number, counts: Count[]): number {
+	const to = from + ms + 300;
 	const deliveries = counts.flatMap((c) => c.microphone ?? []);
 	const before = deliveries.filter((m) => m.at <= from).at(-1);
 	if (!before) return 0;
@@ -263,19 +263,21 @@ test('beside an emergency call another one has sound too, and the emergency serv
 	const all = await heard(service);
 	const counts = await path();
 	await plays(page, emergency, operatorTone);
-	const behind = Math.round(microphoneBehind(all, counts));
-	console.warn(info.project.name, JSON.stringify({ service: all, other: beside, behind, at }));
-	if (all.gap_ms > LONGEST_GAP_MS / 2) {
-		const [from, to] = [all.gap_at * 1000 - 1000, all.gap_at * 1000 + all.gap_ms + 1000];
+	const gaps = all.gaps.map((g) => ({
+		...g,
+		behind: Math.round(microphoneBehind(all.start + g.at, g.ms, counts))
+	}));
+	console.warn(info.project.name, JSON.stringify({ service: { ...all, gaps }, other: beside, at }));
+	for (const g of gaps)
 		for (const c of counts)
-			if (c.t - all.start >= from && c.t - all.start <= to)
+			if (c.t - all.start >= g.at - 1000 && c.t - all.start <= g.at + g.ms + 1000)
 				console.warn(`gap ${((c.t - all.start) / 1000).toFixed(2)} s ${c.what}`);
-	}
 
 	expect(all.others, 'other tones at the emergency service').toEqual({});
-	expect(all.gap_ms - behind, `the longest gap at the emergency service: ${at.join(', ')}`).toBeLessThan(
-		LONGEST_GAP_MS
-	);
+	expect(
+		gaps.filter((g) => g.ms - g.behind >= LONGEST_GAP_MS),
+		`gaps at the emergency service that are not the machine's: ${at.join(', ')}`
+	).toEqual([]);
 	expect(beside.others, 'other tones at the other caller').toEqual({});
 	expect(beside.tone).toBeGreaterThan(0.9);
 

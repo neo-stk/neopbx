@@ -5,6 +5,7 @@ package browsercalls
 import (
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -66,10 +67,10 @@ type heard struct {
 	Seconds float64 `json:"seconds"`
 	// Tone is the share of the time with the tone asked about.
 	Tone float64 `json:"tone"`
-	// GapMS is the longest time without it, and GapAt when that began, in
-	// seconds from the start.
-	GapMS float64 `json:"gap_ms"`
-	GapAt float64 `json:"gap_at"`
+	// Longest is the longest time without it, in ms, and Gaps are all from
+	// 200 ms.
+	Longest int64 `json:"longest"`
+	Gaps    []gap `json:"gaps"`
 	// Start is when it began, in milliseconds since the epoch, to compare it
 	// with what the browser and Asterisk counted. Lost are the packets missing
 	// from the numbers Asterisk gave them.
@@ -81,6 +82,12 @@ type heard struct {
 	Mixed  int `json:"mixed"`
 	// Others are the 20 ms blocks with another tone of the table in them.
 	Others map[string]int `json:"others"`
+}
+
+// gap is a time without the tone, in ms from the start.
+type gap struct {
+	At int64 `json:"at"`
+	MS int64 `json:"ms"`
 }
 
 func (c *control) heard(id string, hz float64) (heard, error) {
@@ -106,16 +113,18 @@ const (
 )
 
 func heardIn(blocks []phonefarm.Block, rate int, start, end time.Time, hz float64) heard {
-	h := heard{Seconds: end.Sub(start).Seconds(), Others: map[string]int{}}
+	h := heard{Seconds: end.Sub(start).Seconds(), Others: map[string]int{}, Gaps: []gap{}}
 	last, n := start, 0
-	gap := func(until time.Time) {
-		if d := until.Sub(last); d.Seconds()*1000 > h.GapMS {
-			h.GapMS, h.GapAt = float64(d.Milliseconds()), last.Sub(start).Seconds()
+	until := func(at time.Time) {
+		d := at.Sub(last).Milliseconds()
+		h.Longest = max(h.Longest, d)
+		if d >= 200 {
+			h.Gaps = append(h.Gaps, gap{last.Sub(start).Milliseconds(), d})
 		}
 	}
 	for _, b := range blocks {
 		if share(b.Samples, rate, hz) >= allOfIt {
-			gap(b.At)
+			until(b.At)
 			last = b.At
 			n++
 		} else if level(b.Samples) < silent {
@@ -129,7 +138,7 @@ func heardIn(blocks []phonefarm.Block, rate int, start, end time.Time, hz float6
 			}
 		}
 	}
-	gap(end)
+	until(end)
 	if want := end.Sub(start).Seconds() * 50; want > 0 {
 		h.Tone = math.Min(1, float64(n)/want)
 	}
@@ -184,17 +193,20 @@ func TestWhatAPhoneHeard(t *testing.T) {
 		all = append(all, block(i, 2700))
 	}
 	end := start.Add(2 * time.Second)
-	if h := heardIn(all, rate, start, end, 2700); h.Tone < 0.99 || h.GapMS > 20 || len(h.Others) != 0 {
+	if h := heardIn(all, rate, start, end, 2700); h.Tone < 0.99 || h.Longest > 20 || len(h.Gaps) != 0 || len(h.Others) != 0 {
 		t.Errorf("one tone all the time: %+v", h)
 	}
 	for i := 40; i < 60; i++ {
 		all[i] = block(i)
 	}
+	for i := 85; i < 95; i++ {
+		all[i] = block(i)
+	}
 	all[80] = block(80, 2700, 1700)
-	if h := heardIn(all, rate, start, end, 2700); h.GapMS != 420 || h.GapAt != 0.8 || h.Silent != 20 || h.Mixed != 1 || h.Others[toneName(1700)] != 1 || len(h.Others) != 1 {
+	if h := heardIn(all, rate, start, end, 2700); h.Longest != 420 || !slices.Equal(h.Gaps, []gap{{800, 420}, {1700, 220}}) || h.Silent != 30 || h.Mixed != 1 || h.Others[toneName(1700)] != 1 || len(h.Others) != 1 {
 		t.Errorf("400 ms of silence and one block with another tone: %+v", h)
 	}
-	if h := heardIn(nil, rate, start, end, 2700); h.Tone != 0 || h.GapMS != 2000 {
+	if h := heardIn(nil, rate, start, end, 2700); h.Tone != 0 || h.Longest != 2000 {
 		t.Errorf("nothing at all: %+v", h)
 	}
 }
