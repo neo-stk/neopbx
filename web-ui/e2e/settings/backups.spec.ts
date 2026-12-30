@@ -2,8 +2,8 @@
  * Settings › Backups against a seeded server (.github/test-stack/up.sh),
  * as its owner: the two seeded backups, the schedule and the folder target
  * Fernhill NAS; a backup made now with a passphrase; a download after a
- * step-up; the schedule saved and put back; a target added, tested and
- * removed; a restore refused for a wrong passphrase; a system admin without
+ * step-up; the schedule saved and put back; a target added, confirmed on the
+ * server's own disk, tested and removed; a restore refused for a wrong passphrase; a system admin without
  * uploads, restores and downloads of backups with keys (backup.restore is
  * the owner's); the tab closed to a manager. Nothing restores for real: that restarts the server, which the
  * Go tests of the main package cover. The tests share the server's
@@ -38,6 +38,8 @@ async function openTab(page: Page) {
 	await open(page, '/settings?tab=backups', 'Settings');
 	await expect(page.getByRole('heading', { name: 'Backup and updates', level: 2 })).toBeVisible();
 }
+
+const OWN_DISK = "Is this folder meant to be on the server's own disk?";
 
 const list = (page: Page) => page.getByRole('list', { name: 'Backups' });
 
@@ -101,7 +103,8 @@ test('a restore with a wrong passphrase is refused and changes nothing', async (
 });
 
 test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({ page }) => {
-	const folder = '/tmp/neopbx-e2e-offsite';
+	// /tmp may be a disk of its own, in memory
+	const folder = '/var/tmp/neopbx-e2e-offsite';
 	try {
 		await openTab(page);
 		await page.getByRole('button', { name: 'Add target' }).click();
@@ -110,6 +113,8 @@ test('finds a backup on a target and refuses a wrong passphrase before it is fet
 		await target.getByLabel('Path on the server').fill(folder);
 		await target.getByRole('button', { name: 'Add target' }).click();
 		await expect(page.getByText('The target Offsite is saved.').first()).toBeVisible();
+		await confirm(page, OWN_DISK, 'Use this disk');
+		await expect(dialog(page, OWN_DISK)).toBeHidden();
 		// After a failed restore the page offers it twice
 		await page.locator('#backups-list').getByRole('button', { name: 'Back up now' }).click();
 		const sheet = dialog(page, 'Back up now');
@@ -168,11 +173,18 @@ test('adds a folder target, tests it and removes it', async ({ page }) => {
 	await sheet.getByLabel('Path on the server').fill('relative/path');
 	await sheet.getByRole('button', { name: 'Add target' }).click();
 	await expect(sheet.getByText('Enter a path that starts with /.')).toBeVisible();
-	await sheet.getByLabel('Path on the server').fill('/tmp/neopbx-e2e-second-copy');
+	await sheet.getByLabel('Path on the server').fill('/var/tmp/neopbx-e2e-second-copy');
 	await sheet.getByRole('button', { name: 'Add target' }).click();
 	await expect(page.getByText('The target Second copy is saved.').first()).toBeVisible();
 	const targets = page.getByRole('list', { name: 'Targets' });
-	await expect(targets).toContainText('/tmp/neopbx-e2e-second-copy');
+	await expect(targets).toContainText('/var/tmp/neopbx-e2e-second-copy');
+	// Its folder is on the server's own disk: the row asks until somebody confirms
+	await confirm(page, OWN_DISK, 'Cancel');
+	const asks = targets.getByText(/^On the server's own disk\./);
+	await expect(asks).toBeVisible();
+	await rowMenu(page, 'Actions for Second copy', "Use the server's own disk…");
+	await confirm(page, OWN_DISK, 'Use this disk');
+	await expect(asks).toBeHidden();
 	await rowMenu(page, 'Actions for Second copy', 'Test');
 	await expect(page.getByText(/Second copy answers and holds 0 backups/).first()).toBeVisible();
 	await rowMenu(page, 'Actions for Second copy', 'Remove…');
