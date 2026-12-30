@@ -528,25 +528,42 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 	now := store.TimeValue(s.now())
 	query := `SELECT p.device_id, p.session_id, p.app_session_id, t.platform, t.sealed_token, t.token_hash` + deviceJoins + `JOIN mobile_push_tokens t ON t.device_id = p.device_id WHERE ` + deviceActive +
 		` AND ` + cond + ` AND ` + column + ` IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `) ORDER BY p.device_id, t.platform`
-	rows, err := s.db.Query(ctx, query, append([]any{now, now}, ids...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []token
-	for rows.Next() {
-		var t token
-		if err := rows.Scan(&t.device, &t.session, &t.appSession, &t.platform, &t.sealed, &t.hash); err != nil {
+	read := func() ([]token, error) {
+		rows, err := s.db.Query(ctx, query, append([]any{now, now}, ids...)...)
+		if err != nil {
 			return nil, err
 		}
-		out = append(out, t)
+		defer rows.Close()
+		var out []token
+		for rows.Next() {
+			var t token
+			if err := rows.Scan(&t.device, &t.session, &t.appSession, &t.platform, &t.sealed, &t.hash); err != nil {
+				return nil, err
+			}
+			out = append(out, t)
+		}
+		return out, rows.Err()
 	}
-	if err := rows.Err(); err != nil || kind != protocol.IncomingCall && kind != protocol.EndedElsewhere || column != "p.device_id" {
+	out, err := read()
+	if err != nil || kind != protocol.IncomingCall && kind != protocol.EndedElsewhere || column != "p.device_id" {
 		return out, err
 	}
-	_ = rows.Close()
-	kept, err := s.keptTokens(ctx, ids, kind)
-	return append(out, kept...), err
+	for again := 0; ; again++ {
+		kept, on, err := s.keptTokens(ctx, ids, kind)
+		if err != nil {
+			return out, err
+		}
+		// One that was switched on between the two reads is in neither (Refresh)
+		missed := slices.ContainsFunc(on, func(id int64) bool {
+			return !slices.ContainsFunc(out, func(t token) bool { return t.device == id })
+		})
+		if !missed || again == 2 {
+			return append(out, kept...), nil
+		}
+		if out, err = read(); err != nil {
+			return out, err
+		}
+	}
 }
 
 func (s *Service) discardToken(ctx context.Context, t token) error {

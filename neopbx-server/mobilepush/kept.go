@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -139,15 +140,18 @@ func (s *Service) keptSignIn(ctx context.Context, reg *keptRegistration) (bool, 
 	return n > 0, err
 }
 
-// keptTokens are the tokens a call's wakes use for the kept ones of ids.
-func (s *Service) keptTokens(ctx context.Context, ids []any, kind protocol.Kind) ([]token, error) {
-	kept, _, err := s.keptRegistrations(ctx)
-	if err != nil || len(kept) == 0 {
-		return nil, err
+// keptTokens are the tokens a call's wakes use for the kept ones of ids, and on
+// those of ids that are there and on, which have none here.
+func (s *Service) keptTokens(ctx context.Context, ids []any, kind protocol.Kind) (out []token, on []int64, err error) {
+	kept, there, err := s.keptRegistrations(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
-	var out []token
 	for _, id := range ids {
 		device, ok := id.(int64)
+		if ok && slices.Contains(there, device) {
+			on = append(on, device)
+		}
 		reg := kept[device]
 		if !ok || reg == nil {
 			continue
@@ -158,7 +162,7 @@ func (s *Service) keptTokens(ctx context.Context, ids []any, kind protocol.Kind)
 			}
 		}
 	}
-	return out, nil
+	return out, on, nil
 }
 
 func (s *Service) addKeptItem(t token, handle string, kind protocol.Kind, item, state, name, number string, at time.Time) {
