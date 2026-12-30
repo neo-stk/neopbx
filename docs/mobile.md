@@ -1424,8 +1424,8 @@ Who else can use the install key and the session on the same computer:
     (`FlutterWebRtcPeerConnection.whileNoneSends`): changed while WebRTC records, it delivers no sound
     any more. The other side misses about a second.
   - During a call the list stands beside the keys, or over the upper part of the page where there is no
-    room. Hang up stays in sight, works with the first click and is the next stop with Tab. Docked to a screen edge, Audio opens
-    the call with the list.
+    room. Hang up stays in sight, works with the first click and is the next stop with Tab. Docked to a
+    screen edge, Audio opens the call with the list.
 - **Ringing device** (Settings, Sound; #1291, on macOS #1502): the output the ringer plays on, the
   system's default first, so a loudspeaker can ring while the headset talks. The ringing volume is
   in the sound that is played. Ring-back, the call-waiting tone and the test tone play on the speaker
