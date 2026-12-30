@@ -268,10 +268,13 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: install/release-native-pins.sh "$VERSION" "$(git rev-parse HEAD)"
 
-      - name: Add the install files
+      - name: Add the install files and the WordPress plugin
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           cp install/install.sh install/neopbx-docker.sh install/neopbx.sh install/compose.yml dist/
           chmod 0755 dist/neopbx-server-linux-*
+          apps/wordpress/pack.sh "$VERSION" dist
           ls -l dist
 
       # The images by digest in the release's compose.yml (#121). The tag

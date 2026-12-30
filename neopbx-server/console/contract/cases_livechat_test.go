@@ -83,6 +83,26 @@ func init() {
 			Body: map[string]any{"call_enabled": true, "call_destination": map[string]any{"kind": "ring_group", "id": "{front_desk}"},
 				"offer_call_after_seconds": 90},
 		},
+		// The look's newer members and the icon (#617); its bytes and its
+		// version are the server's own encoding.
+		contract.Case{
+			Name: "change-look", Method: "PATCH", Path: "/api/live-chat/widgets/{second}", Roles: owner, Volatile: key,
+			Body: map[string]any{"look": map[string]any{"color": "#2e7d32", "position": "end", "style": "bubble", "theme": "auto",
+				"show_on_mobile": true, "agent_display": "first", "agent_name": "", "agent_picture": "all", "font": "ibm_plex_sans",
+				"animation": "slide"}},
+		},
+		contract.Case{
+			Name: "change-look-bad-font", Method: "PATCH", Path: "/api/live-chat/widgets/{second}", Roles: owner,
+			Body: map[string]any{"look": map[string]any{"color": "#2e7d32", "position": "end", "style": "bubble", "theme": "auto",
+				"show_on_mobile": true, "agent_display": "first", "agent_name": "", "agent_picture": "all", "font": "Comic Sans",
+				"animation": "slide"}},
+			BadBody: "a font of a third party",
+		},
+		contract.Case{Name: "icon-none", Path: "/api/live-chat/widgets/{second}/icon", Roles: owner},
+		contract.Case{Name: "icon-set", Method: "PUT", Path: "/api/live-chat/widgets/{second}/icon", RawBody: string(tinyPNG),
+			ContentType: "image/png", Volatile: []string{"data.public_key", "data.icon_version"}},
+		contract.Case{Name: "icon", Path: "/api/live-chat/widgets/{second}/icon", Volatile: []string{"$"}},
+		contract.Case{Name: "icon-remove", Method: "DELETE", Path: "/api/live-chat/widgets/{second}/icon", Volatile: key},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/live-chat/widgets/{second}"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/live-chat/widgets/{second}", As: "owner"},
 
@@ -92,6 +112,10 @@ func init() {
 		visitor(contract.Case{Name: "texts", Path: "/widget/v1/lang/de.json", Headers: map[string]string{}}),
 		visitor(contract.Case{Name: "texts-unknown", Path: "/widget/v1/lang/xx.json", Headers: map[string]string{}}),
 		visitor(contract.Case{Name: "config", Path: "/widget/v1/w/{key}/config", Query: url.Values{"lang": {"de"}}}),
+		visitor(contract.Case{Name: "font-styles", Path: "/widget/v1/font.css", Headers: map[string]string{}}),
+		visitor(contract.Case{Name: "font-unknown", Path: "/widget/v1/font/runic", Headers: map[string]string{}}),
+		visitor(contract.Case{Name: "widget-icon-none", Path: "/widget/v1/w/{key}/icon"}),
+		visitor(contract.Case{Name: "widget-icon-other-origin", Path: "/widget/v1/w/{key}/icon", Headers: other}),
 		visitor(contract.Case{Name: "config-other-origin", Path: "/widget/v1/w/{key}/config", Headers: other}),
 		visitor(contract.Case{Name: "config-no-origin", Path: "/widget/v1/w/{key}/config", Headers: map[string]string{}}),
 		visitor(contract.Case{Name: "challenge", Method: "POST", Path: "/widget/v1/w/{key}/challenge", RawBody: `{}`,
@@ -107,6 +131,8 @@ func init() {
 			Body: map[string]any{"token": "{secret:visitor_token}", "after_id": "0"}}),
 		visitor(contract.Case{Name: "poll-guessed-token", Method: "POST", Path: "/widget/v1/w/{key}/poll",
 			Body: map[string]any{"token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "after_id": "0"}}),
+		visitor(contract.Case{Name: "picture-nobody-answered", Method: "POST", Path: "/widget/v1/w/{key}/picture",
+			Body: map[string]any{"token": "{secret:visitor_token}", "picture": "0123456789abcdef"}}),
 		visitor(contract.Case{Name: "send-without-chat", Method: "POST", Path: "/widget/v1/w/{key}/messages",
 			Body: map[string]any{"token": "{secret:visitor_token}", "text": "<script>alert(1)</script>"}}),
 		// A visitor's file (#616): kept for the next message; a guessed

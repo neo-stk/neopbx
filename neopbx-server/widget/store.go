@@ -38,7 +38,8 @@ func NewPublicKey() string {
 
 const widgetColumns = `id, department_id, name, public_key, enabled, destination_kind, destination_id, call_enabled,
 	call_destination_kind, call_destination_id, schedule_id, language, allowed_origins, look, texts, prechat, offline_form,
-	offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, visitor_files_mb_per_day, offer_call_after_seconds, created_at, updated_at`
+	offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, visitor_files_mb_per_day, offer_call_after_seconds,
+	(SELECT i.version FROM chat_widget_icons i WHERE i.widget_id = chat_widgets.id), created_at, updated_at`
 
 func optDestination(kind, id string) *calling.Destination {
 	if kind == "" && id == "" {
@@ -54,7 +55,7 @@ func scanWidget(sc interface{ Scan(...any) error }) (Widget, error) {
 	var dk, di, ck, ci, origins, look, texts, prechat, limits string
 	err := sc.Scan(&id, &dept, &w.Name, &w.PublicKey, &enabled, &dk, &di, &callEnabled, &ck, &ci, &w.ScheduleID, &w.Language,
 		&origins, &look, &texts, &prechat, &offline, &w.OfflineMailTo, &ratings, &transcript, &w.Challenge, &limits,
-		&w.VisitorFilesMBPerDay, &w.OfferCallAfterSeconds, &w.CreatedAt, &w.UpdatedAt)
+		&w.VisitorFilesMBPerDay, &w.OfferCallAfterSeconds, &w.IconVersion, &w.CreatedAt, &w.UpdatedAt)
 	if err != nil {
 		return w, err
 	}

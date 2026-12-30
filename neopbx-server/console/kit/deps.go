@@ -111,6 +111,10 @@ type Deps struct {
 	// console stay under it. nil in tests without a web app.
 	UIBase func() string
 
+	// WebFile reads a file of the web app's build by its path in it
+	// (webui.Host.File). nil in tests without a web app.
+	WebFile func(name string) ([]byte, error)
+
 	// TellPhones tells phones, by id, to fetch their files again (the
 	// check-sync NOTIFY) and logs what failed; set by the provisioning
 	// routes, nil without them.

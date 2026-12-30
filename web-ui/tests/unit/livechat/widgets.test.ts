@@ -39,8 +39,12 @@ const widget: Widget = {
 		theme: 'auto',
 		show_on_mobile: true,
 		agent_display: 'real',
-		agent_name: ''
+		agent_name: '',
+		agent_picture: 'agreed',
+		font: 'system',
+		animation: 'none'
 	},
+	icon_version: null,
 	texts: { de: { title: 'Hallo', greeting_online: '', greeting_offline: '', privacy_notice: '' } },
 	prechat: { name: 'optional', email: 'optional', phone: 'off' },
 	offline_form: true,

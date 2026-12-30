@@ -8771,7 +8771,11 @@
                   "time_zone": { "type": "string" },
                   "formats": { "type": "string" },
                   "clock": { "enum": ["", "12h", "24h"] },
-                  "theme": { "enum": ["", "light", "dark", "system"] }
+                  "theme": { "enum": ["", "light", "dark", "system"] },
+                  "picture_on_websites": {
+                    "type": "boolean",
+                    "description": "Whether visitors of the company's websites may see your profile picture when you answer their chat. Only you say so: 403 not_while_impersonating for an admin signed in as you."
+                  }
                 }
               }
             }
@@ -67718,6 +67722,221 @@
         }
       }
     },
+    "/api/live-chat/widgets/{id}/icon": {
+      "get": {
+        "operationId": "getLiveChatWidgetIcon",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "A widget's own icon",
+        "description": "The server's own copy, a square of at most 96 pixels. 404 widget_picture_not_found while the button shows the speech bubble.",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The icon's version (icon_version), so a new icon has a new address."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The icon: JPEG, or PNG when it has transparent parts.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setLiveChatWidgetIcon",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Give a widget an icon of its own",
+        "description": "The picture on the widget's button in place of the speech bubble. Send a JPEG, PNG, WebP or GIF (its first frame) of at most 8 MiB as the body; SVG is refused. The server cuts the middle square and stores its own small copy without the file's metadata. 429 `avatar_rate_limited` after ten uploads in a minute, profile pictures counted with them.",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LiveChatWidget"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeLiveChatWidgetIcon",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Give a widget the speech bubble back",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LiveChatWidget"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/live-chat/busy": {
       "get": {
         "operationId": "listLiveChatBusyWidgets",
@@ -68404,6 +68623,82 @@
         }
       }
     },
+    "/widget/v1/font.css": {
+      "get": {
+        "operationId": "getWidgetFontStyles",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "The widget's font",
+        "description": "The stylesheet that names IBM Plex Sans, loaded only by a widget whose look has it. The font comes from this server.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The stylesheet.",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/widget/v1/font/{part}": {
+      "get": {
+        "operationId": "getWidgetFont",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "A part of the widget's font",
+        "description": "The characters of one script; the browser loads the parts its text needs.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cyrillic",
+                "greek",
+                "latin",
+                "latin-ext",
+                "vietnamese"
+              ]
+            },
+            "description": "The script."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The font file.",
+            "content": {
+              "font/woff2": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/widget/v1/lang/{code}": {
       "get": {
         "operationId": "getWidgetTexts",
@@ -68508,6 +68803,168 @@
           },
           "404": {
             "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/widget/v1/w/{key}/icon": {
+      "get": {
+        "operationId": "getWidgetIcon",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "The widget's own icon",
+        "description": "The picture on the button, named by icon in the configuration; 404 widget_picture_not_found without one. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The widget's public key."
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The icon's version; with the current one the browser keeps the answer for a day."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The icon: JPEG, or PNG when it has transparent parts.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/widget/v1/w/{key}/picture": {
+      "post": {
+        "operationId": "getWidgetAgentPicture",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "The picture of an agent who answered",
+        "description": "The small picture that an answer in the visitor's own chat names (picture of a message). Only while the widget may show it: its look has agent_picture `all`, or `agreed` and the agent agreed (picture_on_websites of PATCH /api/me), and agents show under their own names. Anything else, a picture of an agent who did not write in this chat among it, is 404 widget_picture_not_found. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The widget's public key."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "picture"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The visitor's token."
+                  },
+                  "picture": {
+                    "type": "string",
+                    "description": "The picture the message names."
+                  }
+                }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "picture"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The visitor's token."
+                  },
+                  "picture": {
+                    "type": "string",
+                    "description": "The picture the message names."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The picture: JPEG, or PNG when it has transparent parts.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -76538,6 +76995,7 @@
           "email_pending_until",
           "avatar_version",
           "avatar_source",
+          "picture_on_websites",
           "email_confirm_for_reset"
         ],
         "properties": {
@@ -76576,6 +77034,10 @@
           "avatar_source": {
             "enum": ["", "upload", "admin", "provider", "directory"],
             "description": "Where the picture came from; empty without one."
+          },
+          "picture_on_websites": {
+            "type": "boolean",
+            "description": "You agreed that visitors of the company's websites see your profile picture when you answer their chat (docs/live-chat.md)."
           },
           "email_confirm_for_reset": {
             "type": "boolean",
@@ -103619,10 +104081,41 @@
           "theme",
           "show_on_mobile",
           "agent_display",
-          "agent_name"
+          "agent_name",
+          "agent_picture",
+          "font",
+          "animation"
         ],
         "description": "How the widget shows on the page.",
         "properties": {
+          "agent_picture": {
+            "type": "string",
+            "enum": [
+              "agreed",
+              "all",
+              "off"
+            ],
+            "description": "Whose profile picture visitors see beside an answer: of agents who agreed to it (picture_on_websites of PATCH /api/me; the default), of every agent, or none. With agent_display default the widget shows none. Left out in a change, it goes back to agreed."
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "system",
+              "website",
+              "serif",
+              "ibm_plex_sans"
+            ],
+            "description": "The visitor's system font (the default), the font the website has already, which the widget loads from nobody, a serif from the visitor's system, or IBM Plex Sans, which this server hands out. Left out in a change, it goes back to system."
+          },
+          "animation": {
+            "type": "string",
+            "enum": [
+              "none",
+              "fade",
+              "slide"
+            ],
+            "description": "How the chat opens: at once (the default), fading in or sliding up. A visitor whose system asks for less motion sees it at once. Left out in a change, it goes back to none."
+          },
           "color": {
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$",
@@ -103825,6 +104318,7 @@
           "language",
           "allowed_origins",
           "look",
+          "icon_version",
           "texts",
           "prechat",
           "offline_form",
@@ -103843,6 +104337,13 @@
           "id": {
             "type": "string",
             "description": "An id: digits as text."
+          },
+          "icon_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Names the widget's own icon; null while its button shows the speech bubble. GET /api/live-chat/widgets/{id}/icon serves it."
           },
           "department_id": {
             "type": "string",
@@ -103981,6 +104482,97 @@
         },
         "unevaluatedProperties": false
       },
+      "LiveChatLookInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "color",
+          "position",
+          "style",
+          "theme",
+          "show_on_mobile",
+          "agent_display",
+          "agent_name"
+        ],
+        "description": "How the widget shows on the page, as a change sends it: agent_picture, font and animation may be left out.",
+        "properties": {
+          "agent_picture": {
+            "type": "string",
+            "enum": [
+              "agreed",
+              "all",
+              "off"
+            ],
+            "description": "Whose profile picture visitors see beside an answer: of agents who agreed to it (picture_on_websites of PATCH /api/me; the default), of every agent, or none. With agent_display default the widget shows none. Left out in a change, it goes back to agreed."
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "system",
+              "website",
+              "serif",
+              "ibm_plex_sans"
+            ],
+            "description": "The visitor's system font (the default), the font the website has already, which the widget loads from nobody, a serif from the visitor's system, or IBM Plex Sans, which this server hands out. Left out in a change, it goes back to system."
+          },
+          "animation": {
+            "type": "string",
+            "enum": [
+              "none",
+              "fade",
+              "slide"
+            ],
+            "description": "How the chat opens: at once (the default), fading in or sliding up. A visitor whose system asks for less motion sees it at once. Left out in a change, it goes back to none."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "description": "The main colour, #rrggbb."
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "end",
+              "start"
+            ],
+            "description": "The side of the page: end is the right in a left-to-right page."
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "bubble",
+              "bar"
+            ],
+            "description": "A round button, or a tab with the title."
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "auto"
+            ],
+            "description": "auto follows the visitor's setting."
+          },
+          "show_on_mobile": {
+            "type": "boolean",
+            "description": "Show the widget on narrow screens."
+          },
+          "agent_display": {
+            "type": "string",
+            "enum": [
+              "first",
+              "real",
+              "default"
+            ],
+            "description": "first shows the first name of the agent who answers (new widgets), real the full name, default agent_name for everyone."
+          },
+          "agent_name": {
+            "type": "string",
+            "description": "The name visitors see with agent_display default."
+          }
+        }
+      },
       "LiveChatWidgetInput": {
         "type": "object",
         "additionalProperties": false,
@@ -104039,7 +104631,7 @@
             "description": "The sites the widget answers, as https://host[:port]; http only for localhost."
           },
           "look": {
-            "$ref": "#/components/schemas/LiveChatLook"
+            "$ref": "#/components/schemas/LiveChatLookInput"
           },
           "texts": {
             "type": "object",
@@ -104426,6 +105018,7 @@
           "call_online",
           "texts",
           "look",
+          "icon",
           "prechat",
           "offline_form",
           "ratings_enabled",
@@ -104437,6 +105030,10 @@
         ],
         "description": "What the widget's script reads before it shows anything.",
         "properties": {
+          "icon": {
+            "type": "string",
+            "description": "Names the widget's own icon (GET /widget/v1/w/{key}/icon?v=); empty for the speech bubble."
+          },
           "name": {
             "type": "string"
           },
@@ -104641,10 +105238,15 @@
           "text",
           "code",
           "files",
-          "created_at"
+          "created_at",
+          "picture"
         ],
         "description": "A line of the conversation as the visitor sees it.",
         "properties": {
+          "picture": {
+            "type": "string",
+            "description": "Names the picture of the agent who answered (POST /widget/v1/w/{key}/picture); empty when the widget shows none and for other lines."
+          },
           "id": {
             "type": "string",
             "description": "An id: digits as text."

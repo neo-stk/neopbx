@@ -62,11 +62,15 @@
         ".odp"
        ]
       },
+      "icon": "",
       "language": "de",
       "look": {
        "agent_display": "first",
        "agent_name": "",
+       "agent_picture": "agreed",
+       "animation": "none",
        "color": "#1f5fbf",
+       "font": "system",
        "position": "end",
        "show_on_mobile": true,
        "style": "bubble",

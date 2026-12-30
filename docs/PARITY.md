@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 332 |
-| done | 148 |
+| planned | 329 |
+| done | 151 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -28,7 +28,7 @@ it names exist and pass.
 | 5 | Desk phones | 34 | 4 |
 | 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 11 |
-| 8 | Chat and messaging | 26 | 1 |
+| 8 | Chat and messaging | 26 | 4 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 8 |
 | 11 | Video meetings | 26 | 5 |
@@ -400,11 +400,11 @@ it names exist and pass.
 | CHAT-09 | Files and images | planned | 8 | `go:TestTypeOfTakesOnlyFilesWhoseContentMatchesTheirName`<br>`go:TestUploadsAreCheckedKeptAndOnlyTheirReadersOpenThem`<br>`go:TestClamdSpeaksINSTREAM` | PDF, Office, OpenDocument, text, CSV and pictures checked by content, with an optional clamd. |
 | CHAT-10 | Block and end session | planned | 8 | `go:TestLiveChatBlocksAreScopedPerDepartment`<br>`go:TestLiveChatBlocksMultiCompanyIsolation` | Web chat: agents end a visitor's chat (Mark dealt with in the chat, or End chat on the Live chat page) and block or lift addresses per department for that department's widgets only (docs/live-chat.md); blocking from the chat page itself is not built. |
 | CHAT-11 | Website chat widget | planned | 8 | `go:TestLiveChatVisitorsChatWithTheAgentsInTheTeamChat`<br>`go:TestLiveChatWithNobodyToAnswerOffersTheOfflineForm`<br>`e2e:a visitor and an agent in the web caller chat both ways, and the agent’s close ends the visitor’s chat` | Widget, public routes, offline form, pre-chat fields, chats with the agents in the team chat (channel web) and the browser call to one destination are built (docs/live-chat.md); the call through a real Asterisk has no test yet (#615). |
-| CHAT-12 | Widget styling | planned | 8 |  | Colour, side, bubble or bar, theme and phones on or off per widget; no custom icon, font or animation. |
+| CHAT-12 | Widget styling | done | 8 | `go:TestLiveChatWidgetsHaveAnIconOfTheirOwn`<br>`go:TestALookKeepsTheDefaultsOfItsNewerMembers`<br>`web:shows the widget's own icon, and the speech bubble when it does not load` | Colour, side, bubble or bar, theme, phones on or off, own icon, font and opening per widget, with a preview. |
 | CHAT-13 | Widget texts | planned | 8 |  | Own texts per language, the visitor's browser language, greetings, privacy notice and the offline form; widget texts in all 26 languages. |
-| CHAT-14 | Widget agent display | planned | 8 |  | The agent's own name or one name per widget; no avatar. |
+| CHAT-14 | Widget agent display | done | 8 | `go:TestLiveChatShowsAnAgentsPictureOnlyWithTheirConsent`<br>`web:puts the agent's picture before their name and asks for each picture once` | The agent's own name or one name per widget, and their picture when they agreed or the widget shows every agent's. |
 | CHAT-15 | Call queue when no chat agent | planned | 8 | `go:TestLiveChatAWidgetOffersACallAfterItsSeconds`<br>`go:TestASupervisorNoticeGoesOutOnceAfterTheMinutes`<br>`go:TestTheSupervisorNoticeGoesToTheSupervisorsOfTheDestination` | A widget offers the visitor a call after its seconds (docs/live-chat.md); an SMS number mails the supervisors when a conversation waits its minutes with nobody taking it (docs/chat.md). |
-| CHAT-16 | WordPress plugin and embed code | planned | 8 |  | The embed tag with copy in the console; the WordPress plugin is described in docs/live-chat.md and not built. |
+| CHAT-16 | WordPress plugin and embed code | done | 8 | `go:TestTheWordPressPluginTakesTheEmbedCodeAndNothingElse` | The embed tag with copy in the console, and a WordPress plugin as a zip in each release; not in the WordPress plugin directory. |
 | CHAT-17 | WhatsApp messaging | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | CHAT-18 | Facebook Messenger | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | CHAT-19 | SMS/MMS | planned | 8 | `go:TestSevenSendsTheFormAndReadsTheMessageID`<br>`go:TestSevenWebhooksAreSignedFreshAndOnce`<br>`go:TestStopEndsTheMessagesToAContactUntilStart`<br>`go:TestChatRoutesThroughThePipeline` | Two-way SMS through seven.io (untested with an account) or the test provider; STOP and START; MMS is open. |

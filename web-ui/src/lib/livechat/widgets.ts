@@ -53,7 +53,10 @@ export const DEFAULT_LOOK: Look = {
 	theme: 'auto',
 	show_on_mobile: true,
 	agent_display: 'first',
-	agent_name: ''
+	agent_name: '',
+	agent_picture: 'agreed',
+	font: 'system',
+	animation: 'none'
 };
 
 export const DEFAULT_LIMITS: Limits = {

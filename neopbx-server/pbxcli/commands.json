@@ -24485,7 +24485,7 @@
           "name": "look",
           "in": "body",
           "type": "json",
-          "help": "colour, position, style, theme, show_on_mobile, agent_display, agent_name as JSON"
+          "help": "colour, position, style, theme, show_on_mobile, agent_display, agent_name, agent_picture, font, animation as JSON"
         },
         {
           "name": "texts",
@@ -24653,7 +24653,7 @@
           "name": "look",
           "in": "body",
           "type": "json",
-          "help": "colour, position, style, theme, show_on_mobile, agent_display, agent_name as JSON"
+          "help": "colour, position, style, theme, show_on_mobile, agent_display, agent_name, agent_picture, font, animation as JSON"
         },
         {
           "name": "texts",
@@ -24776,6 +24776,54 @@
       ],
       "examples": [
         "neopbx live-chat embed 1 --value snippet"
+      ]
+    },
+    {
+      "name": "live-chat icon",
+      "summary": "Download a widget's own icon, a small JPEG or PNG square (use --output).",
+      "route": "GET /api/live-chat/widgets/{id}/icon",
+      "permission": "chat.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the widget's id, from neopbx live-chat list"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat icon 1 --output icon.png"
+      ]
+    },
+    {
+      "name": "live-chat set-icon",
+      "summary": "Put a picture on a widget's button, from a JPEG, PNG, WebP or GIF file of up to 8 MiB.",
+      "description": "The server cuts the middle square and keeps its own small copy without the file's metadata.",
+      "route": "PUT /api/live-chat/widgets/{id}/icon",
+      "permission": "chat.edit",
+      "upload": "*",
+      "args": [
+        {
+          "name": "id",
+          "help": "the widget's id, from neopbx live-chat list"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat set-icon 1 --file icon.png"
+      ]
+    },
+    {
+      "name": "live-chat remove-icon",
+      "summary": "Give a widget's button the speech bubble back.",
+      "route": "DELETE /api/live-chat/widgets/{id}/icon",
+      "permission": "chat.edit",
+      "destructive": true,
+      "args": [
+        {
+          "name": "id",
+          "help": "the widget's id, from neopbx live-chat list"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat remove-icon 1 --yes"
       ]
     },
     {
@@ -26662,6 +26710,22 @@
     {
       "route": "GET /widget/v1/lang/{code}",
       "reason": "The widget's own texts, which the widget loads in the visitor's language."
+    },
+    {
+      "route": "GET /widget/v1/font.css",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
+    },
+    {
+      "route": "GET /widget/v1/font/{part}",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
+    },
+    {
+      "route": "GET /widget/v1/w/{key}/icon",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
+    },
+    {
+      "route": "POST /widget/v1/w/{key}/picture",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
     },
     {
       "route": "GET /widget/v1/w/{key}/config",

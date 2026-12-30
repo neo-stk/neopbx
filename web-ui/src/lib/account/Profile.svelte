@@ -23,7 +23,8 @@
 		sendEmailConfirmation,
 		setMyAvatar,
 		updateMe,
-		type Me
+		type Me,
+		type MeChange
 	} from '#lib/api/me.ts';
 	import type { AvatarState } from '#lib/api/users.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -40,6 +41,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import SaveBar from '#lib/ui/SaveBar.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { createForm, warnOnLeave } from '#lib/ui/form.svelte.ts';
 
@@ -48,11 +50,18 @@
 	let addressSetting = $state('');
 	const form = createForm({
 		id: 'profile-form',
-		initial: untrack(() => ({ first_name: me.first_name, last_name: me.last_name, email: me.email })),
+		initial: untrack(() => ({
+			first_name: me.first_name,
+			last_name: me.last_name,
+			email: me.email,
+			on_websites: me.picture_on_websites
+		})),
 		validate: (v) => ({ email: v.email && !v.email.includes('@') ? t('users.email_invalid') : undefined }),
 		submit: async (v) => {
 			const email = v.email.trim();
-			const change = { first_name: v.first_name.trim(), last_name: v.last_name.trim(), email };
+			const change: MeChange = { first_name: v.first_name.trim(), last_name: v.last_name.trim(), email };
+			// Only when it changed: it is one's own word, which an admin signed in as somebody cannot give
+			if (v.on_websites !== me.picture_on_websites) change.picture_on_websites = v.on_websites;
 			// A new address needs the password again; names do not
 			addressSetting = '';
 			const saved = await (email === me.email ? updateMe(change) : withStepUp(() => updateMe(change))).catch(
@@ -65,7 +74,12 @@
 			if (email !== saved.email && saved.email_pending === email) {
 				toast.info(t('account.email_confirm_sent', { email }));
 			}
-			return { first_name: saved.first_name, last_name: saved.last_name, email: saved.email };
+			return {
+				first_name: saved.first_name,
+				last_name: saved.last_name,
+				email: saved.email,
+				on_websites: saved.picture_on_websites
+			};
 		},
 		savedMessage: t('account.profile_saved')
 	});
@@ -175,6 +189,14 @@
 					: t('account.email_unconfirmed')}
 				action={t('account.email_confirm_send')}
 				onclick={() => void send()}
+			/>
+		{/if}
+		{#if me.avatar_version && !session.impersonation}
+			<Switch
+				class="picture-on-websites"
+				label={t('account.picture_on_websites')}
+				hint={t('account.picture_on_websites_hint')}
+				bind:checked={form.values.on_websites}
 			/>
 		{/if}
 		{#if addressSetting}

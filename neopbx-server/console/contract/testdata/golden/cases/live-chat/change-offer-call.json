@@ -56,6 +56,7 @@
       "department_id": "<id>",
       "destination": null,
       "enabled": true,
+      "icon_version": null,
       "id": "{second}",
       "language": "",
       "limits": {
@@ -72,7 +73,10 @@
       "look": {
        "agent_display": "default",
        "agent_name": "Fernhill",
+       "agent_picture": "agreed",
+       "animation": "none",
        "color": "#2e7d32",
+       "font": "system",
        "position": "start",
        "show_on_mobile": false,
        "style": "bar",

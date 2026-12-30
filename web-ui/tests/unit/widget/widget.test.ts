@@ -110,7 +110,10 @@ const look = {
 	theme: 'auto',
 	show_on_mobile: true,
 	agent_display: 'first',
-	agent_name: ''
+	agent_name: '',
+	agent_picture: 'agreed',
+	font: 'system',
+	animation: 'none'
 };
 function config(over: Record<string, unknown> = {}) {
 	return {
@@ -122,6 +125,7 @@ function config(over: Record<string, unknown> = {}) {
 			call_online: false,
 			texts: { title: '', greeting_online: '', greeting_offline: '', privacy_notice: '' },
 			look,
+			icon: '',
 			prechat: { name: 'optional', email: 'off', phone: 'off' },
 			offline_form: true,
 			ratings_enabled: true,
@@ -201,6 +205,117 @@ describe('the widget', () => {
 		const poll = calls.find((c) => c.path.endsWith('/poll'))!;
 		expect(poll.body.token).toBe('npv_t');
 		expect(document.cookie).toBe('');
+	});
+
+	test("shows the widget's own icon, and the speech bubble when it does not load", async () => {
+		server({
+			'/config': () => ({ body: config({ icon: 'abc123' }) }),
+			'/lang/en.json': () => ({ body: en })
+		});
+		const { w } = await mounted();
+		const img = w.launcher.querySelector('img')!;
+		expect(img.src).toBe('https://pbx.fernhill.example/widget/v1/w/k1/icon?v=abc123');
+		// The request then carries the page's origin, which the server checks
+		expect(img.crossOrigin).toBe('anonymous');
+		expect(w.launcher.querySelector('svg')).toBeNull();
+		img.dispatchEvent(new Event('error'));
+		expect(w.launcher.querySelector('img')).toBeNull();
+		expect(w.launcher.querySelector('svg')).not.toBeNull();
+	});
+
+	test("puts the agent's picture before their name and asks for each picture once", async () => {
+		const answer = (id: string, author: string, picture: string) => ({
+			id,
+			direction: 'out',
+			author,
+			text: `Line ${id}`,
+			code: '',
+			created_at: '',
+			picture
+		});
+		let polls = 0;
+		const calls = server({
+			'/config': () => ({ body: config() }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': () => {
+				const messages =
+					polls++ === 0
+						? [answer('2', 'Mira', 'p1'), answer('3', 'Mira', 'p1'), answer('4', 'Ben', 'p2')]
+						: [];
+				return { body: { success: true, data: { messages, ended: polls > 1, waiting: false } } };
+			},
+			'/picture': (body) => (body.picture === 'p1' ? { body: 'image' } : { status: 404, body: {} })
+		});
+		vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:mira' }));
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		const { root } = await mounted();
+		await vi.waitFor(() => expect(root().textContent).toContain('Line 4'));
+		await vi.waitFor(() => expect(root().querySelectorAll('.a img')).toHaveLength(2));
+		const names = [...root().querySelectorAll('.m .a')];
+		expect(names.map((n) => n.textContent)).toEqual(['Mira', 'Mira', 'Ben']);
+		expect(names.map((n) => n.querySelector('img')?.src)).toEqual(['blob:mira', 'blob:mira', undefined]);
+		const asked = calls.filter((c) => c.path.endsWith('/picture')).map((c) => c.body);
+		expect(asked).toEqual([
+			{ token: 'npv_t', picture: 'p1' },
+			{ token: 'npv_t', picture: 'p2' }
+		]);
+	});
+
+	test("takes an agent's picture off their earlier answers once they took their word back", async () => {
+		const answer = (id: string, author: string, picture: string) => ({
+			id,
+			direction: 'out',
+			author,
+			text: `Line ${id}`,
+			code: '',
+			created_at: '',
+			picture
+		});
+		const rounds = [[answer('2', 'Mira', 'p1'), answer('3', 'Ben', 'p2')], [answer('4', 'Mira', '')], []];
+		server({
+			'/config': () => ({ body: config() }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': async () => {
+				// The second answer comes once both pictures show
+				if (rounds.length === 2)
+					await vi.waitFor(() => expect(root().querySelectorAll('.a img')).toHaveLength(2));
+				const messages = rounds.shift() ?? [];
+				return { body: { success: true, data: { messages, ended: rounds.length === 0, waiting: false } } };
+			},
+			'/picture': () => ({ body: 'image' })
+		});
+		vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:face' }));
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		const { root } = await mounted();
+		await vi.waitFor(() => expect(root().textContent).toContain('Line 4'));
+		const faces = [...root().querySelectorAll('.m .a')].map((n) => [n.textContent, !!n.querySelector('img')]);
+		expect(faces).toEqual([
+			['Mira', false],
+			['Ben', true],
+			['Mira', false]
+		]);
+	});
+
+	test('loads a font only when its look has one, and only from the server', async () => {
+		document.head.querySelectorAll('link').forEach((x) => x.remove());
+		const with_ = (font: string) =>
+			server({
+				'/config': () => ({ body: config({ look: { ...look, font } }) }),
+				'/lang/en.json': () => ({ body: en })
+			});
+		document.body.style.fontFamily = 'Fernhill, serif';
+		with_('website');
+		const { root } = await mounted();
+		expect((root().querySelector('.w') as HTMLElement).style.getPropertyValue('--f')).toBe('Fernhill, serif');
+		document.body.style.fontFamily = '';
+		with_('serif');
+		await mounted();
+		expect(document.head.querySelector('link')).toBeNull();
+		with_('ibm_plex_sans');
+		await mounted();
+		expect([...document.head.querySelectorAll('link')].map((x) => x.href)).toEqual([
+			'https://pbx.fernhill.example/widget/v1/font.css'
+		]);
 	});
 
 	test('shows the offline form when nobody is there', async () => {

@@ -74,6 +74,7 @@ func TestSignedInAsSomebodyTheirMessagesAndChatsAreClosed(t *testing.T) {
 			"PATCH /api/chat/sms/numbers/{id}", "DELETE /api/chat/sms/numbers/{id}", "POST /api/chat/sms/webhook/{token}",
 			"GET /api/live-chat/widgets", "POST /api/live-chat/widgets", "GET /api/live-chat/widgets/{id}", "PATCH /api/live-chat/widgets/{id}",
 			"DELETE /api/live-chat/widgets/{id}", "POST /api/live-chat/widgets/{id}/key", "GET /api/live-chat/widgets/{id}/embed",
+			"GET /api/live-chat/widgets/{id}/icon", "PUT /api/live-chat/widgets/{id}/icon", "DELETE /api/live-chat/widgets/{id}/icon",
 			"GET /api/live-chat/busy", "POST /api/live-chat/visitors/{id}/block", "POST /api/live-chat/widgets/{id}/block-waiting",
 			"GET /api/live-chat/blocks", "DELETE /api/live-chat/blocks/{id}",
 		}

@@ -19,6 +19,7 @@
    "headers": {
     "access-control-allow-origin": "*",
     "cache-control": "public, max-age=300",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "text/javascript; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -30,15 +31,16 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
    "body": {
     "kind": "bytes",
     "type": "text/javascript",
-    "length": 14760,
-    "sha256": "f05e9f536e5bd852d7b6cdec81506b4623611bcb02c0974452595bcb71211808",
-    "head": "/*! NeoPBX live chat widget, the call. AGPL-3.0. docs/live-chat.md */\n(function () {\n\t'use strict';\n\n\t// One audio call from the browser to the widget's destination, over the\n\t// guest socket with a one-time grant. A small SIP client: it sends one\n\t// INVITE to \"call\", answers what Asterisk asks ins"
+    "length": 11197,
+    "sha256": "95899a6ab0caeff14a96fb36614827e4b4b1365322f7adcd491778cd57bd8193",
+    "head": "/*! NeoPBX live chat widget, the call. AGPL-3.0. docs/live-chat.md */\n(function () {\n'use strict';\nvar AWAY = 10000;\nfunction rand(n) {\nvar a = new Uint8Array(n), s = '', abc = 'abcdefghijklmnopqrstuvwxyz0123456789';\ncrypto.getRandomValues(a);\nfor (var i = 0; i < n; i++) s += abc[a[i] % abc.length];"
    }
   }
  ]

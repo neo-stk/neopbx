@@ -19,6 +19,9 @@ export const POSITIONS = ['end', 'start'] as const;
 export const STYLES = ['bubble', 'bar'] as const;
 export const THEMES = ['auto', 'light', 'dark'] as const;
 export const AGENT_DISPLAYS = ['first', 'real', 'default'] as const;
+export const AGENT_PICTURES = ['agreed', 'all', 'off'] as const;
+export const FONTS = ['system', 'website', 'serif', 'ibm_plex_sans'] as const;
+export const ANIMATIONS = ['none', 'fade', 'slide'] as const;
 export const FIELD_STATES = ['off', 'optional', 'required'] as const;
 export const CHALLENGES = ['proof_of_work', 'off'] as const;
 export type FieldState = (typeof FIELD_STATES)[number];
@@ -30,7 +33,10 @@ export const Look = v.object({
 	theme: v.picklist(THEMES),
 	show_on_mobile: v.boolean(),
 	agent_display: v.picklist(AGENT_DISPLAYS),
-	agent_name: v.string()
+	agent_name: v.string(),
+	agent_picture: v.picklist(AGENT_PICTURES),
+	font: v.picklist(FONTS),
+	animation: v.picklist(ANIMATIONS)
 });
 export type Look = v.InferOutput<typeof Look>;
 
@@ -75,6 +81,8 @@ export const Widget = v.object({
 	language: v.string(),
 	allowed_origins: v.array(v.string()),
 	look: Look,
+	/** Names the widget's own icon; null while its button shows the speech bubble */
+	icon_version: v.nullable(v.string()),
 	texts: v.record(v.string(), Texts),
 	prechat: Prechat,
 	offline_form: v.boolean(),
@@ -92,7 +100,9 @@ export const Widget = v.object({
 export type Widget = v.InferOutput<typeof Widget>;
 export const WidgetPage = pageOf(Widget);
 
-export type WidgetFields = Partial<Omit<Widget, 'id' | 'public_key' | 'created_at' | 'updated_at'>>;
+export type WidgetFields = Partial<
+	Omit<Widget, 'id' | 'public_key' | 'icon_version' | 'created_at' | 'updated_at'>
+>;
 
 export const Embed = v.object({ script_url: v.string(), snippet: v.string(), public_key: v.string() });
 export type Embed = v.InferOutput<typeof Embed>;
@@ -163,6 +173,19 @@ export function createWidget(body: WidgetFields & { name: string }): Promise<Wid
 
 export function updateWidget(id: string, body: WidgetFields): Promise<Widget> {
 	return api(wrapped(Widget), widgetPath(id), { method: 'PATCH', body });
+}
+
+/** The address of a widget's own icon, for the console */
+export const widgetIconUrl = (id: string, version: string): string =>
+	`${widgetPath(id)}/icon?v=${encodeURIComponent(version)}`;
+
+/** Sets the widget's own icon: the file is the body, the server checks and encodes it */
+export function setWidgetIcon(id: string, file: Blob): Promise<Widget> {
+	return api(wrapped(Widget), `${widgetPath(id)}/icon`, { method: 'PUT', body: file });
+}
+
+export function removeWidgetIcon(id: string): Promise<Widget> {
+	return api(wrapped(Widget), `${widgetPath(id)}/icon`, { method: 'DELETE' });
 }
 
 export function deleteWidget(id: string): Promise<unknown> {

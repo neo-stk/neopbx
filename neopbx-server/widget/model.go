@@ -20,6 +20,7 @@
 package widget
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -67,6 +68,7 @@ var (
 	ErrBlocked            = &Problem{Status: http.StatusForbidden, Code: "address_blocked"}
 	ErrSessionNotFound    = notFound("widget_session_not_found")
 	ErrVisitorNotFound    = notFound("widget_visitor_not_found")
+	ErrPictureNotFound    = notFound("widget_picture_not_found")
 	ErrFieldInvalid       = invalid("widget_field_invalid")
 	ErrMessageInvalid     = invalid("widget_message_invalid")
 	ErrRatingInvalid      = invalid("widget_rating_invalid")
@@ -104,7 +106,7 @@ var (
 
 // Refusals lists every refusal of the package, for the check that each
 // has a text in the language files.
-var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrCallOver, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrFilesOff, ErrFilesDayFull, ErrFilesDiskFull, ErrFilesTooSlow, ErrBodyInvalid, ErrBodyTooLarge}
+var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrPictureNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrCallOver, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrFilesOff, ErrFilesDayFull, ErrFilesDiskFull, ErrFilesTooSlow, ErrBodyInvalid, ErrBodyTooLarge}
 
 // The refusals of the public routes' bodies.
 var (
@@ -173,9 +175,12 @@ type Widget struct {
 	ScheduleID string `json:"schedule_id"`
 	// Language is the widget's fixed language; empty follows the
 	// visitor's browser.
-	Language          string           `json:"language"`
-	AllowedOrigins    []string         `json:"allowed_origins"`
-	Look              Look             `json:"look"`
+	Language       string   `json:"language"`
+	AllowedOrigins []string `json:"allowed_origins"`
+	Look           Look     `json:"look"`
+	// IconVersion names the widget's own icon, nil while its button shows
+	// the speech bubble (SetIcon).
+	IconVersion       *string          `json:"icon_version"`
 	Texts             map[string]Texts `json:"texts"`
 	Prechat           Prechat          `json:"prechat"`
 	OfflineForm       bool             `json:"offline_form"`
@@ -214,7 +219,35 @@ type Look struct {
 	AgentDisplay string `json:"agent_display"`
 	// AgentName is the name visitors see with AgentDisplay default.
 	AgentName string `json:"agent_name"`
+	// AgentPicture is whose profile picture visitors see beside an answer:
+	// agreed (agents who agreed to it on their account, what new widgets
+	// do), all (every agent's) or off. With one name for everyone the
+	// widget shows none.
+	AgentPicture string `json:"agent_picture"`
+	// Font is system (the visitor's, what new widgets use), website (the one
+	// the page has already), serif (the visitor's serif) or ibm_plex_sans,
+	// which this server hands out.
+	Font string `json:"font"`
+	// Animation is how the chat opens: none (what new widgets do), fade or
+	// slide. A visitor whose system asks for less motion sees none.
+	Animation string `json:"animation"`
 }
+
+// The values of a look.
+const (
+	AgentPictureOff    = "off"
+	AgentPictureAgreed = "agreed"
+	AgentPictureAll    = "all"
+
+	FontSystem      = "system"
+	FontWebsite     = "website"
+	FontSerif       = "serif"
+	FontIBMPlexSans = "ibm_plex_sans"
+
+	AnimationNone  = "none"
+	AnimationFade  = "fade"
+	AnimationSlide = "slide"
+)
 
 // Texts are a widget's own texts in one language (CHAT-13). Empty fields
 // take the widget's built-in texts.
@@ -304,7 +337,8 @@ const (
 
 // DefaultLook is the look of a new widget.
 func DefaultLook() Look {
-	return Look{Color: "#1f5fbf", Position: "end", Style: "bubble", Theme: "auto", ShowOnMobile: true, AgentDisplay: AgentFirstName}
+	return Look{Color: "#1f5fbf", Position: "end", Style: "bubble", Theme: "auto", ShowOnMobile: true, AgentDisplay: AgentFirstName,
+		AgentPicture: AgentPictureAgreed, Font: FontSystem, Animation: AnimationNone}
 }
 
 // The ways a widget shows the agent who answers.
@@ -396,9 +430,15 @@ func (w *Widget) Check() error {
 	}
 	w.AllowedOrigins = origins
 	l := &w.Look
+	// A change that leaves the newer members out keeps their defaults.
+	def := DefaultLook()
+	l.AgentPicture, l.Font, l.Animation = cmp.Or(l.AgentPicture, def.AgentPicture), cmp.Or(l.Font, def.Font), cmp.Or(l.Animation, def.Animation)
 	if !colorPattern.MatchString(l.Color) || !slices.Contains([]string{"end", "start"}, l.Position) ||
 		!slices.Contains([]string{"bubble", "bar"}, l.Style) || !slices.Contains([]string{"light", "dark", "auto"}, l.Theme) ||
-		!slices.Contains([]string{AgentFirstName, AgentFullName, AgentOneName}, l.AgentDisplay) {
+		!slices.Contains([]string{AgentFirstName, AgentFullName, AgentOneName}, l.AgentDisplay) ||
+		!slices.Contains([]string{AgentPictureOff, AgentPictureAgreed, AgentPictureAll}, l.AgentPicture) ||
+		!slices.Contains([]string{FontSystem, FontWebsite, FontSerif, FontIBMPlexSans}, l.Font) ||
+		!slices.Contains([]string{AnimationNone, AnimationFade, AnimationSlide}, l.Animation) {
 		return ErrLookInvalid
 	}
 	l.Color = strings.ToLower(l.Color)

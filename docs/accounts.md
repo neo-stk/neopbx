@@ -615,8 +615,11 @@ userinfo endpoint the picture stays, since the claim may only be missing from th
 members of the departments the team chat reaches (their own, those `presence.view` reaches, and
 outside multi-company mode the published ones); the extensions of the presence directory, which
 adds the departments shared with theirs; and everyone `account.view` reaches. A picture is served
-only with a session or a token, never to the meeting guest page or the website chat widget,
-which show no pictures. Anyone else gets 404 `avatar_not_found`, the same as for a person
+only with a session or a token, never to the meeting guest page, which shows no pictures. The one
+exception is the website chat widget: a visitor sees the picture of the agent who answers their
+chat when the agent agreed to it on Your account (**Show my picture to visitors of our websites**,
+`picture_on_websites`) or the widget shows every agent's ([live-chat.md](live-chat.md#the-look)).
+Anyone else gets 404 `avatar_not_found`, the same as for a person
 without a picture.
 
 **Routes**: `GET /api/users/avatars` lists the people the caller sees who have a picture, with

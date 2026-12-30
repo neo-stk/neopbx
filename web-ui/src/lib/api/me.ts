@@ -33,6 +33,8 @@ export const Me = v.object({
 	avatar_version: v.nullable(v.string()),
 	/** Where the picture came from; '' without one */
 	avatar_source: v.picklist(['', 'upload', 'admin', 'provider', 'directory']),
+	/** Visitors of the company's websites may see the picture when the person answers their chat */
+	picture_on_websites: v.boolean(),
 	/** A password reset does not reach the address until its holder confirms it (a system role, P151e) */
 	email_confirm_for_reset: v.boolean()
 });
@@ -63,6 +65,7 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
 /** A change of the own account: the profile, and the theme ('' follows the console) */
 export interface MeChange extends UserChange {
 	theme?: '' | 'light' | 'dark' | 'system';
+	picture_on_websites?: boolean;
 }
 
 export function updateMe(body: MeChange): Promise<Me> {
