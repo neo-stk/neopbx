@@ -282,6 +282,7 @@
 			microphones={snap.microphones}
 			speakers={snap.can_choose_speaker ? snap.speakers : null}
 			microphone={snap.microphone_id}
+			opening={snap.microphone_opening}
 			speaker={snap.speaker_id}
 			onmicrophone={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
 			onspeaker={(id) => void phone.phone.selectSpeaker(id)}

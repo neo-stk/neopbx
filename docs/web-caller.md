@@ -614,11 +614,16 @@ What it does:
     itself.
   - A microphone that fails to open is replaced by the system's default and then by any other one. It
     is tried again with the next call.
-  - Once the browser may use the microphone, each one has 0.3 seconds to open before the next one is
-    asked too, so an emergency call has one within its second. When the chosen one comes later, the
-    calls take it. A question of the browser to the person takes the time it takes.
+  - Once the browser may use the microphone, a call goes out, or is answered, after 0.3 seconds with
+    silence and gets its microphone when it opens. The chosen one has 1.5 seconds before the next one
+    is asked too, 0.3 on an emergency call, which has one within its second. The first to open is taken,
+    and the chosen one when it comes later.
+  - Firefox never says that it may use the microphone, so there this holds from the first microphone
+    the page has opened. Before that, and while any browser asks the person, an ordinary call waits
+    for the answer, 10 seconds at most, and then goes out with the note that no microphone is there.
+    An emergency call goes out within its second, and the next microphone is asked after 3 seconds.
   - A microphone picked during a call has 5 seconds. Until it is open every call, a new one too, has
-    the one before.
+    the one before, and the list says which one is opening (`microphone_opening`).
   - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
   - The ringing volume counts from the next ring on.
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early

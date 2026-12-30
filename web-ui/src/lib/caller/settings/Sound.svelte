@@ -45,7 +45,7 @@
 	<DeviceSelect
 		label={t('webcaller.settings.microphone')}
 		devices={snap.microphones}
-		value={snap.microphone_id}
+		value={snap.microphone_opening ?? snap.microphone_id}
 		unnamed="webcaller.settings.microphone_n"
 		onchange={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
 	>

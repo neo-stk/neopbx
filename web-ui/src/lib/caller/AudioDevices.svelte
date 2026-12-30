@@ -16,12 +16,22 @@
 		/** Null where the browser plays on the system's speaker only */
 		speakers: readonly AudioDevice[] | null;
 		microphone: string;
+		/** One picked that is still opening: the call has `microphone` until then */
+		opening?: string | null;
 		speaker: string;
 		onmicrophone: (id: string) => void;
 		onspeaker: (id: string) => void;
 	}
 
-	let { microphones, speakers, microphone, speaker, onmicrophone, onspeaker }: Props = $props();
+	let {
+		microphones,
+		speakers,
+		microphone,
+		opening = null,
+		speaker,
+		onmicrophone,
+		onspeaker
+	}: Props = $props();
 
 	/** The arrow keys go through the list, Space or Enter chooses */
 	function onkeydown(e: KeyboardEvent & { currentTarget: HTMLElement }) {
@@ -40,18 +50,21 @@
 	unnamed: string,
 	devices: readonly AudioDevice[],
 	chosen: string,
-	pick: (id: string) => void
+	pick: (id: string) => void,
+	opens: string | null = null
 )}
 	<Rows {label} role="radiogroup">
 		<Option
 			title={t('webcaller.settings.default_device')}
 			checked={!devices.some((d) => d.id === chosen)}
+			opening={opens === ''}
 			onpick={() => pick('')}
 		/>
 		{#each devices as d, i (d.id)}
 			<Option
 				title={d.label || t(unnamed, { n: formatNumber(i + 1) })}
 				checked={d.id === chosen}
+				opening={opens === d.id}
 				onpick={() => pick(d.id)}
 			/>
 		{/each}
@@ -64,7 +77,8 @@
 		'webcaller.settings.microphone_n',
 		microphones,
 		microphone,
-		onmicrophone
+		onmicrophone,
+		opening
 	)}
 	{#if speakers}
 		{@render list(

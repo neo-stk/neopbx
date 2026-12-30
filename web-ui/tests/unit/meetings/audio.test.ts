@@ -84,6 +84,8 @@ test('the next person to sign in has their own choice, and a guest leaves none b
 	const audio = await meeting(guest);
 	await audio.choose('microphone', 'mic-jabra');
 	expect(guest.chosen.microphone).toEqual(HEADSET);
+	const kept = Object.keys(localStorage).filter((key) => key !== devicesPref('7'));
+	expect(kept.filter((key) => localStorage.getItem(key)?.includes('mic-jabra'))).toEqual([]);
 	expect(new MeetingChoice().chosen.microphone).toBe(null);
 });
 

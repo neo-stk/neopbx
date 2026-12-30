@@ -292,6 +292,8 @@ export interface Snapshot {
 	speakers: AudioDevice[];
 	/** The devices in use, '' for the system's default: the chosen ones, while they are there. */
 	microphone_id: string;
+	/** One picked during a call while it opens; until then the calls have microphone_id. */
+	microphone_opening: string | null;
 	speaker_id: string;
 	ringer_id: string;
 	/** The name of a chosen device that went away during a call, which goes on with the default; '' once it is back. */

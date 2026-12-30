@@ -114,36 +114,58 @@ test('another microphone and speaker during a call, unplugged and plugged in aga
 	await expectCallState(page, call.id, 'ended');
 });
 
+/**
+ * A second microphone, the one chosen before. It opens after so many
+ * milliseconds, 0 for never; with `alone` no other one opens either.
+ */
+async function withHeadset(page: Page, ms: number, alone = false): Promise<void> {
+	await page.addInitScript(
+		([ms, alone]) => {
+			const media = navigator.mediaDevices;
+			const list = media.enumerateDevices.bind(media);
+			const open = media.getUserMedia.bind(media);
+			const headset = {
+				kind: 'audioinput',
+				deviceId: 'headset',
+				groupId: '',
+				label: 'Headset'
+			} as MediaDeviceInfo;
+			const w = window as unknown as { asked: string[] };
+			w.asked = [];
+			media.enumerateDevices = async () => [...(await list()), headset];
+			media.getUserMedia = async (wants) => {
+				const audio = wants?.audio as MediaTrackConstraints;
+				const id = (audio?.deviceId as ConstrainDOMStringParameters | undefined)?.exact;
+				w.asked.push(String(id ?? 'default'));
+				if (id !== 'headset' && !alone) return open(wants);
+				await new Promise((r) => ms && setTimeout(r, ms));
+				return open({ audio: { ...audio, deviceId: undefined } });
+			};
+		},
+		[ms, alone] as const
+	);
+}
+
+async function chooseHeadset(page: Page): Promise<void> {
+	await page.evaluate(() =>
+		(
+			window as unknown as { neopbxWebCaller: { phone: { setChosenDevices(c: unknown): void } } }
+		).neopbxWebCaller.phone.setChosenDevices({
+			microphone: { id: 'headset', label: 'Headset' },
+			speaker: null,
+			ringer: null
+		})
+	);
+}
+
 // Firefox asks for each microphone and says "prompt" for the permission, also
-// while it records. A second microphone stands for the one chosen before: it
-// opens once the person has answered, seconds after the call was placed.
+// while it records: this one opens once the person has answered.
 test('the chosen microphone is the one the call gets, however long the question of the browser takes', async ({
 	page,
 	browserName
 }) => {
 	test.skip(browserName !== 'firefox', 'Chromium says that the permission is granted');
-	await page.addInitScript(() => {
-		const media = navigator.mediaDevices;
-		const list = media.enumerateDevices.bind(media);
-		const open = media.getUserMedia.bind(media);
-		const headset = {
-			kind: 'audioinput',
-			deviceId: 'headset',
-			groupId: '',
-			label: 'Headset'
-		} as MediaDeviceInfo;
-		const w = window as unknown as { asked: string[] };
-		w.asked = [];
-		media.enumerateDevices = async () => [...(await list()), headset];
-		media.getUserMedia = async (wants) => {
-			const audio = wants?.audio as MediaTrackConstraints;
-			const id = (audio?.deviceId as ConstrainDOMStringParameters | undefined)?.exact;
-			w.asked.push(String(id ?? 'default'));
-			if (id !== 'headset') return open(wants);
-			await new Promise((r) => setTimeout(r, 3000));
-			return open({ audio: { ...audio, deviceId: undefined } });
-		};
-	});
+	await withHeadset(page, 3000);
 	await openWebCaller(page);
 	const state = () =>
 		page.evaluate(async () => {
@@ -166,15 +188,7 @@ test('the chosen microphone is the one the call gets, however long the question 
 				phone: !!phone
 			};
 		});
-	await page.evaluate(() =>
-		(
-			window as unknown as { neopbxWebCaller: { phone: { setChosenDevices(c: unknown): void } } }
-		).neopbxWebCaller.phone.setChosenDevices({
-			microphone: { id: 'headset', label: 'Headset' },
-			speaker: null,
-			ringer: null
-		})
-	);
+	await chooseHeadset(page);
 	const { id, far } = await browserCalls(page, '202', 'b1');
 	const now = await state();
 	console.warn('firefox', JSON.stringify(now));
@@ -183,5 +197,71 @@ test('the chosen microphone is the one the call gets, however long the question 
 	expect(now.speakers).toBe(now.listed > 0);
 	await far.do('hears-only', { hz: BROWSER_TONE });
 	await far.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
+
+// In this stack 112 is a simulated operator's phone, on a network without a way out.
+test('an emergency call is out within its second when the chosen microphone hangs, and the operator hears another one', async ({
+	page
+}) => {
+	await withHeadset(page, 0);
+	await openWebCaller(page);
+	await chooseHeadset(page);
+	const operator = phone('operator');
+	await page.evaluate(() => {
+		const w = window as unknown as {
+			neopbxWebCaller: { phone: { subscribe(fn: (s: { calls: unknown[] }) => void): void } };
+			outAfter?: number;
+		};
+		document.querySelector('[data-testid="place-call"]')?.addEventListener('click', () => {
+			const at = performance.now();
+			w.neopbxWebCaller.phone.subscribe((s) => {
+				if (s.calls.length) w.outAfter ??= performance.now() - at;
+			});
+		});
+	});
+	await page.getByTestId('number').fill('112');
+	await page.getByTestId('place-call').click();
+	const incoming = await operator.waitCall();
+	const id = await newestCallId(page);
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	const after = await page.evaluate(() => (window as unknown as { outAfter: number }).outAfter);
+	console.warn(`the emergency call was out after ${Math.round(after)} ms`);
+	expect(after).toBeLessThan(1500);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual([
+		'headset',
+		'default'
+	]);
+	await incoming.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
+
+test('a call goes out when no microphone opens, and says that there is none', async ({ page }) => {
+	await withHeadset(page, 0, true);
+	await openWebCaller(page);
+	await chooseHeadset(page);
+	const far = phone('b1');
+	await page.getByTestId('number').fill('202');
+	await page.getByTestId('place-call').click();
+	const incoming = await far.waitCall();
+	const id = await newestCallId(page);
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as unknown as {
+							neopbxWebCaller: { snapshot: { calls: { microphone_missing: boolean }[] } };
+						}
+					).neopbxWebCaller.snapshot.calls[0]?.microphone_missing
+			)
+		)
+		.toBe(true);
+	await incoming.do('hears-silence');
+	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');
 });
