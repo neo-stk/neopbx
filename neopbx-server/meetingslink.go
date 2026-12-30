@@ -16,9 +16,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
+	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
@@ -86,13 +89,13 @@ func startMeetings(ctx context.Context, cfg *config.Config, db *store.DB, secret
 		if err != nil {
 			return nil, fmt.Errorf("the port for the SFU's events (NEOPBX_MEETINGS_EVENTS_PORT): %w", err)
 		}
-		events := &http.Server{Handler: svc.EventsHandler(), ReadHeaderTimeout: 10 * time.Second}
+		sfuEvents := &http.Server{Handler: svc.EventsHandler(), ReadHeaderTimeout: 10 * time.Second}
 		registry.Add("meetings events", func(ctx context.Context) {
 			go func() {
 				<-ctx.Done()
-				_ = events.Close()
+				_ = sfuEvents.Close()
 			}()
-			if err := events.Serve(ln); err != nil && err != http.ErrServerClosed {
+			if err := sfuEvents.Serve(ln); err != nil && err != http.ErrServerClosed {
 				log.Printf("WARN: meetings: the listener for the SFU's events: %v", err)
 			}
 		})
@@ -101,6 +104,21 @@ func startMeetings(ctx context.Context, cfg *config.Config, db *store.DB, secret
 		registry.Add("meetings dial-in", func(ctx context.Context) { ensureSIP(ctx, svc) })
 	}
 	return svc, nil
+}
+
+// knockNotice tells a meeting's organiser who waits to be let in: their open
+// tabs through the live events, their other browsers through a push.
+func knockNotice(bus *events.Bus, notifier *notifications.Notifier) func(int64, meetings.Knock, bool) {
+	return func(accountID int64, k meetings.Knock, push bool) {
+		m := live.MeetingKnock{MeetingID: k.MeetingID, Kind: k.Kind, Title: k.Title, Link: k.Link, Waiting: []live.MeetingKnocker{}}
+		for _, w := range k.Waiting {
+			m.Waiting = append(m.Waiting, live.MeetingKnocker(w))
+		}
+		live.PublishKnock(bus, accountID, m)
+		if push {
+			notifier.Knock(accountID, k.Link, time.Now())
+		}
+	}
 }
 
 // ensureSIP sets LiveKit SIP up once it answers, trying again with a

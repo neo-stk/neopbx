@@ -370,7 +370,8 @@ type Message struct {
 	// Type is "call" (a call rings), "missed" (it stopped ringing and
 	// nobody took it), "chat" (a conversation has a new message; package
 	// chat), "fax" (a fax arrived; package fax), "voicemail" (a new
-	// message in a voicemail box) or "test".
+	// message in a voicemail box), "knock" (somebody waits to be let into
+	// a meeting; package meetings) or "test".
 	Type   string `json:"type"`
 	CallID string `json:"call_id,omitempty"`
 	// ConversationID is the chat conversation of a "chat" message. Such a
@@ -390,6 +391,9 @@ type Message struct {
 	// ringing phones and that brought no page: the notification says it
 	// sounded like a fax machine.
 	AsFax bool `json:"as_fax,omitempty"`
+	// MeetingLink is the link of the meeting of a "knock" message, which
+	// names neither the meeting nor who waits.
+	MeetingLink string `json:"meeting_link,omitempty"`
 }
 
 // Urgency and lifetime of a message: a call is worth something only while
@@ -397,6 +401,7 @@ type Message struct {
 const (
 	callTTLSeconds   = 45
 	missedTTLSeconds = 3600
+	knockTTLSeconds  = 300
 )
 
 // Result is what a push service said about one push.
@@ -507,6 +512,10 @@ func (s *Service) send(ctx context.Context, keys *Keys, sub Subscription, payloa
 	if m.Type != "call" {
 		ttl, urgency = missedTTLSeconds, "normal"
 	}
+	if m.Type == "knock" {
+		// Somebody waits in front of the door now
+		ttl, urgency = knockTTLSeconds, "high"
+	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("Content-Encoding", "aes128gcm")
 	req.Header.Set("TTL", strconv.Itoa(ttl))
@@ -518,6 +527,8 @@ func (s *Service) send(ctx context.Context, keys *Keys, sub Subscription, payloa
 	} else if m.ConversationID != "" {
 		// One waiting message per conversation is enough.
 		req.Header.Set("Topic", topic("chat"+m.ConversationID))
+	} else if m.MeetingLink != "" {
+		req.Header.Set("Topic", topic("knock"+m.MeetingLink))
 	}
 	req.Header.Set("Authorization", auth)
 	resp, err := s.o.Client.Do(req)

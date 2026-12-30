@@ -4,6 +4,7 @@
  */
 
 import type { Meeting, MeetingFields, Rights } from '#lib/api/meetings.ts';
+import type { Figures } from './stats.ts';
 import { wallClockInstant, wallClockText } from '#lib/i18n/format.ts';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -134,4 +135,32 @@ export function toFields(v: FormValues, personal: boolean, adding: boolean, zone
 		f.ends_at = new Date(wallClockInstant(v.ends, zone) ?? 0).toISOString();
 	}
 	return f;
+}
+
+/** The words and colours of a connection's rating */
+export const RATING_KEY = {
+	good: 'supervisor.quality_good',
+	fair: 'supervisor.quality_fair',
+	poor: 'supervisor.quality_poor'
+} as const;
+export const RATING_TONE = { good: 'good', fair: 'warning', poor: 'danger' } as const;
+
+/** "1.7 Mbit/s, 0.4% lost, 1280 × 720" */
+export function figureText(
+	f: Figures,
+	t: T,
+	number: (v: number, o?: Intl.NumberFormatOptions) => string,
+	percent: (v: number, o: { fraction: boolean; digits: number }) => string
+): string {
+	const rate =
+		f.rate >= 1e6
+			? t('meet.stats_mbit', { rate: number(f.rate / 1e6, { maximumFractionDigits: 1 }) })
+			: t('meet.stats_kbit', { rate: number(Math.round(f.rate / 1000)) });
+	const lost = t('meet.stats_lost', { share: percent(f.loss, { fraction: true, digits: 1 }) });
+	const size = f.picture
+		? [
+				`${number(f.picture.width, { useGrouping: false })} × ${number(f.picture.height, { useGrouping: false })}`
+			]
+		: [];
+	return [rate, lost, ...size].join(', ');
 }

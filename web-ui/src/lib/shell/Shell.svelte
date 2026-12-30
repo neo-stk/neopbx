@@ -37,6 +37,7 @@
 	} from './notifications.svelte.ts';
 	import { runAction } from './run-action.ts';
 	import { dismissEnding, guard, staySignedIn, startGuard, stopGuard } from './session-guard.svelte.ts';
+	import KnockNotices from '#lib/meetings/KnockNotices.svelte';
 	import SideMenu from './SideMenu.svelte';
 	import { sideEntry, type SideItem } from './side-menu.ts';
 	import ViewingAs from './ViewingAs.svelte';
@@ -127,3 +128,4 @@
 		{@render children()}
 	</SideMenu>
 </Frame>
+{#if !embedded}<KnockNotices />{/if}

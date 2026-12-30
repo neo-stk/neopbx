@@ -16,9 +16,11 @@
 		session: MeetingSession;
 		peer: Peer;
 		large?: boolean;
+		/** One's own view without the names; who speaks still shows by the outline */
+		hideNames?: boolean;
 	}
 
-	let { session, peer, large = false }: Props = $props();
+	let { session, peer, large = false, hideNames = false }: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
 	const source = $derived(peer.screenOn ? 'screen_share' : peer.cameraOn ? 'camera' : null);
@@ -60,9 +62,9 @@
 			>
 		</div>
 	{/if}
-	<figcaption>
+	<figcaption class:empty={hideNames && !peer.phone && !peer.hand && peer.micOn}>
 		{#if peer.phone}<Icon name="call" />{/if}
-		<span class="name">{label}</span>
+		<span class={hideNames ? 'sr-only' : 'name'}>{label}</span>
 		{#if peer.screenOn}<span class="sr-only">{t('meet.sharing_screen')}</span>{/if}
 		{#if peer.hand}<Icon name="pan_tool" /><span class="sr-only">{t('meet.hand_raised')}</span>{/if}
 		{#if !peer.micOn}<Icon name="mic_off" /><span class="sr-only">{t('meet.mic_off')}</span>{/if}
@@ -73,7 +75,7 @@
 	.tile {
 		position: relative;
 		margin: 0;
-		min-height: 9rem;
+		min-width: 0;
 		aspect-ratio: 16 / 9;
 		overflow: hidden;
 		border-radius: var(--radius);
@@ -131,6 +133,9 @@
 		background: var(--bg-float);
 		color: var(--text);
 		font-size: var(--text-sm);
+	}
+	figcaption.empty {
+		background: none;
 	}
 	.name {
 		overflow: hidden;

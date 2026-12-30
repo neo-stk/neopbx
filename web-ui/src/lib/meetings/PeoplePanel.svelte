@@ -1,8 +1,8 @@
 <!--
   The participants of the meeting. Organisers see the lobby first, with
   Admit and Deny for each and Admit everyone, then everybody in the meeting
-  with a menu: mute the microphone, stop the camera or the screen, lower
-  the hand, make a co-organiser or a participant again, and remove (last,
+  with a menu: mute the microphone, stop the camera or ask for it, stop the
+  screen, show them large to everybody, lower the hand, make a co-organiser or a participant again, and remove (last,
   asks first). Somebody removed whom the room still holds can only be removed
   again. Everybody else sees who is there.
 -->
@@ -32,7 +32,10 @@
 		stop_screen_share: 'meet.done_stop_screen_share',
 		make_co_organiser: 'meet.done_make_co_organiser',
 		make_participant: 'meet.done_make_participant',
-		lower_hand: 'meet.done_lower_hand'
+		lower_hand: 'meet.done_lower_hand',
+		ask_camera: 'meet.done_ask_camera',
+		spotlight: 'meet.done_spotlight',
+		end_spotlight: 'meet.done_end_spotlight'
 	};
 
 	async function act(p: Participant, action: ParticipantAction) {
@@ -55,8 +58,17 @@
 		else toast.error(session.error ?? t('meet.action_failed'));
 	}
 
+	const peers = $derived(new Map(session.peers.map((x) => [x.participantId, x])));
 	const others = $derived(session.present.filter((p) => p.id !== session.me?.id));
 </script>
+
+{#snippet large(p: Participant)}
+	{#if peers.get(p.id)?.spotlight}
+		<MenuItem icon="star" onselect={() => void act(p, 'end_spotlight')}>{t('meet.spotlight_end')}</MenuItem>
+	{:else}
+		<MenuItem icon="star" onselect={() => void act(p, 'spotlight')}>{t('meet.spotlight')}</MenuItem>
+	{/if}
+{/snippet}
 
 <section class="people" aria-labelledby="people-title">
 	<h2 id="people-title">{t('meet.people')}</h2>
@@ -98,6 +110,11 @@
 				<span class="who">{t('meet.you', { name: session.me.name })}</span><span class="role"
 					>{t(ROLE_KEY[session.me.role])}</span
 				>
+				{#if session.organises}
+					<MenuButton kebab label={t('meet.actions_for', { name: session.me.name })}>
+						{@render large(session.me)}
+					</MenuButton>
+				{/if}
 			</li>
 		{/if}
 		{#each others as p (p.id)}
@@ -113,13 +130,22 @@
 						{#if p.state === 'admitted'}
 							<MenuItem icon="mic_off" onselect={() => void act(p, 'mute_audio')}>{t('meet.mute')}</MenuItem>
 							{#if p.via === 'browser'}
-								<MenuItem icon="videocam_off" onselect={() => void act(p, 'mute_video')}
-									>{t('meet.stop_camera')}</MenuItem
-								>
-								<MenuItem icon="present_to_all" onselect={() => void act(p, 'stop_screen_share')}
-									>{t('meet.stop_screen')}</MenuItem
-								>
+								{#if peers.get(p.id)?.cameraOn}
+									<MenuItem icon="videocam_off" onselect={() => void act(p, 'mute_video')}
+										>{t('meet.stop_camera')}</MenuItem
+									>
+								{:else if p.role !== 'participant' || session.meeting?.rights.video}
+									<MenuItem icon="videocam" onselect={() => void act(p, 'ask_camera')}
+										>{t('meet.ask_camera')}</MenuItem
+									>
+								{/if}
+								{#if peers.get(p.id)?.screenOn}
+									<MenuItem icon="present_to_all" onselect={() => void act(p, 'stop_screen_share')}
+										>{t('meet.stop_screen')}</MenuItem
+									>
+								{/if}
 							{/if}
+							{@render large(p)}
 							{#if p.hand_raised}
 								<MenuItem icon="pan_tool" onselect={() => void act(p, 'lower_hand')}
 									>{t('meet.lower_hand')}</MenuItem

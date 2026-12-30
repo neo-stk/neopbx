@@ -72,6 +72,9 @@ const (
 	// TypeCallFax carries a fax call whose fax got further (a page, the
 	// speed, the stage): the call's whole snapshot, like every call event.
 	TypeCallFax = "call.fax"
+	// TypeMeetingKnock tells a meeting's organiser who waits to be let in
+	// while nobody who runs the meeting is there (package meetings).
+	TypeMeetingKnock = "meeting.knock"
 )
 
 // OfMessages reports whether the type tells of somebody's voicemail messages,
@@ -116,8 +119,10 @@ type Message struct {
 	// RingGroupCall and PagingCall are the messages of groups.go (#319).
 	RingGroupCall *RingGroupCall `json:"ring_group_call,omitempty"`
 	PagingCall    *PagingCall    `json:"paging_call,omitempty"`
-	Audience      Audience       `json:"-"`
-	CallLine      TrunkAccess    `json:"-"`
+	// Knock is the meetings package's Knock.
+	Knock    *MeetingKnock `json:"knock,omitempty"`
+	Audience Audience      `json:"-"`
+	CallLine TrunkAccess   `json:"-"`
 	// For, when set, shapes the message for one socket: full is true when
 	// the socket matched Audience, and extension is its own extension id.
 	// Returning nil skips the socket.
@@ -164,6 +169,8 @@ func (m *Message) Key() string {
 		return TypeRingGroupCall + ":" + m.RingGroupCall.CallID
 	case m.PagingCall != nil:
 		return TypePagingCall + ":" + m.PagingCall.CallID
+	case m.Knock != nil:
+		return TypeMeetingKnock + ":" + m.Knock.MeetingID
 	}
 	return m.Type
 }

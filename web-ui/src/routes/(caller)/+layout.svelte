@@ -92,6 +92,7 @@
 	import DialogHost from '#lib/ui/DialogHost.svelte';
 	import { openLayers } from '#lib/ui/layers.ts';
 	import SkipLink from '#lib/ui/SkipLink.svelte';
+	import KnockNotices from '#lib/meetings/KnockNotices.svelte';
 	import ToastHost from '#lib/ui/ToastHost.svelte';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { cleanNumber } from '#lib/webcaller/dial.ts';
@@ -331,7 +332,9 @@
 					test: t('webcaller.push.test_title'),
 					test_body: t('webcaller.push.test_body'),
 					chat: t('webcaller.push.chat_title'),
-					chat_body: t('webcaller.push.chat_body')
+					chat_body: t('webcaller.push.chat_body'),
+					knock: t('webcaller.push.knock_title'),
+					knock_body: t('webcaller.push.knock_body')
 				});
 			});
 		launch();
@@ -697,6 +700,7 @@
 	<IdleWarning {guard} onstay={staySignedIn} ondismiss={dismissEnding} />
 	<DialogHost />
 	<ToastHost />
+	<KnockNotices />
 {:else if session.error}
 	<div class="start-error" role="alert">
 		<p>{session.error}</p>

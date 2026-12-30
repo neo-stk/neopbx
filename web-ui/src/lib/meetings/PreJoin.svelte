@@ -1,16 +1,16 @@
 <!--
   Before joining: the meeting's name and organiser, a preview of the camera
-  with a level meter of the microphone, the devices to use, whether to come
-  in with the microphone and the camera on, the name to show and the
-  passcode when the meeting has one, and that the meeting is recorded, when
-  it is. The browser asks for the devices only
-  when the preview starts; a refusal is one sentence and joining still
-  works without them.
+  with a level meter of the microphone, the audio and video settings with
+  the devices to use, a test of the connection, whether to come in with the
+  microphone and the camera on, the name to show and the passcode when the
+  meeting has one, and that the meeting is recorded, when it is. The browser
+  asks for the devices only when the preview starts; a refusal is one
+  sentence and joining still works without them.
 -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { Public } from '#lib/api/meetings.ts';
-	import { formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatPercent } from '#lib/i18n/format.ts';
 	import { levelOf } from '#lib/webcaller/audio.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -19,31 +19,32 @@
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Meter from '#lib/ui/Meter.svelte';
-	import Select from '#lib/ui/Select.svelte';
+	import MediaSettings from './MediaSettings.svelte';
+	import SelfTest from './SelfTest.svelte';
+	import { constraints, readMedia, writeMedia, type MediaPrefs } from './media.ts';
 	import type { MediaChoice } from './session.svelte.ts';
 
 	interface Props {
+		link: string;
 		info: Public;
 		busy: boolean;
 		error: string | null;
 		onjoin: (name: string, passcode: string, media: MediaChoice) => void;
 	}
 
-	let { info, busy, error, onjoin }: Props = $props();
+	let { link, info, busy, error, onjoin }: Props = $props();
 
 	let name = $state('');
 	let passcode = $state('');
 	let mic = $state(true);
 	let camera = $state(true);
-	let micDevice = $state('');
-	let cameraDevice = $state('');
-	let mics = $state.raw<MediaDeviceInfo[]>([]);
-	let cameras = $state.raw<MediaDeviceInfo[]>([]);
+	let media = $state.raw<MediaPrefs>(readMedia());
+	let settings = $state(false);
 	let deviceError = $state<string | null>(null);
 	let level = $state(0);
 	let nameError = $state<string | undefined>(undefined);
 	let preview = $state<HTMLVideoElement | null>(null);
-	let stream: MediaStream | null = null;
+	let stream = $state.raw<MediaStream | null>(null);
 	let audioCtx: AudioContext | null = null;
 	let frame = 0;
 	/** Counts the starts and stops: a stream the browser gives after the next one is not wanted */
@@ -69,10 +70,7 @@
 		if (!mic && !camera) return;
 		let got: MediaStream;
 		try {
-			got = await navigator.mediaDevices.getUserMedia({
-				audio: mic ? (micDevice ? { deviceId: { exact: micDevice } } : true) : false,
-				video: camera ? (cameraDevice ? { deviceId: { exact: cameraDevice } } : true) : false
-			});
+			got = await navigator.mediaDevices.getUserMedia(constraints(media, mic, camera));
 		} catch {
 			if (mine === turn) deviceError = t('meet.devices_refused');
 			return;
@@ -82,10 +80,6 @@
 			return;
 		}
 		stream = got;
-		const all = await navigator.mediaDevices.enumerateDevices();
-		if (mine !== turn) return;
-		mics = all.filter((d) => d.kind === 'audioinput');
-		cameras = all.filter((d) => d.kind === 'videoinput');
 		if (preview) preview.srcObject = got;
 		const track = got.getAudioTracks()[0];
 		if (track) {
@@ -105,35 +99,24 @@
 	$effect(() => {
 		void mic;
 		void camera;
-		void micDevice;
-		void cameraDevice;
-		void start();
+		void media;
+		untrack(() => void start());
 	});
 
 	onDestroy(stop);
+
+	function change(prefs: MediaPrefs) {
+		media = prefs;
+		writeMedia(prefs);
+	}
 
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
 		nameError = name.trim() ? undefined : t('api_errors.meeting_name_missing');
 		if (nameError) return;
 		stop();
-		onjoin(name.trim(), passcode.trim(), { mic, camera, micDevice, cameraDevice });
+		onjoin(name.trim(), passcode.trim(), { mic, camera });
 	}
-
-	const micOptions = $derived([
-		{ value: '', label: t('meet.device_default') },
-		...mics.map((d, i) => ({
-			value: d.deviceId,
-			label: d.label || t('meet.microphone_n', { n: formatNumber(i + 1) })
-		}))
-	]);
-	const cameraOptions = $derived([
-		{ value: '', label: t('meet.device_default') },
-		...cameras.map((d, i) => ({
-			value: d.deviceId,
-			label: d.label || t('meet.camera_n', { n: formatNumber(i + 1) })
-		}))
-	]);
 </script>
 
 <div class="prejoin">
@@ -182,16 +165,12 @@
 		{/if}
 		<Checkbox class="join-mic" label={t('meet.join_with_mic')} bind:checked={mic} />
 		<Checkbox class="join-camera" label={t('meet.join_with_camera')} bind:checked={camera} />
-		{#if mics.length > 1 && mic}
-			<Field label={t('meet.microphone')} width="medium">
-				{#snippet children(f)}<Select {...f} options={micOptions} bind:value={micDevice} />{/snippet}
-			</Field>
-		{/if}
-		{#if cameras.length > 1 && camera}
-			<Field label={t('meet.camera')} width="medium">
-				{#snippet children(f)}<Select {...f} options={cameraOptions} bind:value={cameraDevice} />{/snippet}
-			</Field>
-		{/if}
+		<div class="tools">
+			<Button class="media-settings" size="sm" icon="tune" onclick={() => (settings = true)}
+				>{t('meet.media')}</Button
+			>
+			<SelfTest {link} {media} tracks={() => stream?.getTracks() ?? []} disabled={!stream} />
+		</div>
 		<div role="status">
 			{#if info.recording}<p class="recorded">{t('meet.recording_notice')}</p>{/if}
 		</div>
@@ -206,6 +185,7 @@
 		<FormStatus message={error ?? ''} tone={error ? 'error' : 'neutral'} />
 	</form>
 </div>
+{#if settings}<MediaSettings {media} onchange={change} onclose={() => (settings = false)} />{/if}
 
 <style>
 	.prejoin {
@@ -262,6 +242,12 @@
 	}
 	.join-form h1 {
 		margin: 0;
+	}
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--space-2);
 	}
 	.actions {
 		display: flex;

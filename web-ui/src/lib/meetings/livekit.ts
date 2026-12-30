@@ -6,7 +6,9 @@
  */
 
 import type { EndReason, Peer, RoomPort, Source } from './room.ts';
-import { ATTR_HAND, participantIdOf, roleOf } from './room.ts';
+import { ATTR_HAND, ATTR_SPOTLIGHT, participantIdOf, roleOf } from './room.ts';
+import { PICTURE, readMedia, type MediaPrefs } from './media.ts';
+import { reading } from './stats.ts';
 
 type LK = typeof import('livekit-client');
 
@@ -15,14 +17,33 @@ export async function liveKitRoom(): Promise<RoomPort> {
 	// Test builds (NEOPBX_KIT) let a browser test send its microphone
 	// untouched, so noise suppression does not wear its test tone down.
 	const raw = __NEOPBX_KIT__ && (window as { neopbxRawAudio?: boolean }).neopbxRawAudio === true;
-	const room = new lk.Room({
-		adaptiveStream: true,
-		dynacast: true,
-		disconnectOnPageLeave: true,
-		audioCaptureDefaults: raw
+	let prefs = readMedia();
+	const room = new lk.Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: true });
+
+	/** ideal: a device that is gone gives way to the browser's choice */
+	const from = (id: string) => (id ? { deviceId: { ideal: id } } : {});
+	const sound = () =>
+		raw
 			? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-			: undefined
-	});
+			: {
+					echoCancellation: prefs.echoCancellation,
+					noiseSuppression: prefs.noiseSuppression,
+					autoGainControl: prefs.autoGainControl,
+					...from(prefs.mic)
+				};
+	const picture = () => {
+		const { width, height, frameRate } = PICTURE[prefs.quality];
+		return { resolution: { width, height, frameRate }, ...from(prefs.camera) };
+	};
+	const encoding = () => {
+		const { maxBitrate, frameRate } = PICTURE[prefs.quality];
+		return { videoEncoding: { maxBitrate, maxFramerate: frameRate } };
+	};
+	/** With save data on, the others' pictures come small too */
+	const receive = (pub: import('livekit-client').TrackPublication) => {
+		if (pub instanceof lk.RemoteTrackPublication && pub.source === lk.Track.Source.Camera)
+			pub.setVideoQuality(prefs.quality === 'save' ? lk.VideoQuality.LOW : lk.VideoQuality.HIGH);
+	};
 	const changes = new Set<() => void>();
 	const datas = new Set<(topic: string, payload: Uint8Array) => void>();
 	const ends = new Set<(reason: EndReason) => void>();
@@ -56,6 +77,9 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		E.ParticipantDisconnected,
 		E.TrackSubscribed,
 		E.TrackUnsubscribed,
+		// The room still has the track as it reports it unsubscribed; these two come once it is gone
+		E.TrackSubscriptionStatusChanged,
+		E.TrackUnpublished,
 		E.TrackMuted,
 		E.TrackUnmuted,
 		E.LocalTrackPublished,
@@ -67,7 +91,8 @@ export async function liveKitRoom(): Promise<RoomPort> {
 	]) {
 		room.on(ev, changed);
 	}
-	room.on(E.TrackSubscribed, (track) => {
+	room.on(E.TrackSubscribed, (track, pub) => {
+		receive(pub);
 		if (track.kind === lk.Track.Kind.Audio) audio.append(track.attach());
 	});
 	room.on(E.TrackUnsubscribed, (track) => {
@@ -109,7 +134,8 @@ export async function liveKitRoom(): Promise<RoomPort> {
 			micOn: on('microphone'),
 			cameraOn: on('camera'),
 			screenOn: on('screen_share'),
-			phone: p.kind === lk.ParticipantKind.SIP
+			phone: p.kind === lk.ParticipantKind.SIP,
+			spotlight: attrs[ATTR_SPOTLIGHT] === '1'
 		};
 	}
 
@@ -122,17 +148,53 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		async connect(url, token) {
 			await room.connect(url, token, { autoSubscribe: true });
 			await room.startAudio().catch(() => undefined);
+			// Firefox and Safari on a phone choose the speaker themselves
+			if (prefs.speaker) await room.switchActiveDevice('audiooutput', prefs.speaker).catch(() => undefined);
 		},
 		async disconnect() {
 			left = true;
 			await room.disconnect(true);
 			audio.remove();
 		},
-		async setSource(source, on, deviceId) {
-			if (source === 'microphone') await lp.setMicrophoneEnabled(on, deviceId ? { deviceId } : undefined);
-			else if (source === 'camera') await lp.setCameraEnabled(on, deviceId ? { deviceId } : undefined);
+		async setSource(source, on) {
+			if (source === 'microphone') await lp.setMicrophoneEnabled(on, sound());
+			else if (source === 'camera') await lp.setCameraEnabled(on, picture(), encoding());
 			else await lp.setScreenShareEnabled(on, { audio: true });
 			changed();
+		},
+		async setMedia(next: MediaPrefs) {
+			const was = prefs;
+			prefs = next;
+			if (next.speaker !== was.speaker)
+				await room.switchActiveDevice('audiooutput', next.speaker || 'default').catch(() => undefined);
+			if (next.quality !== was.quality)
+				for (const p of room.remoteParticipants.values()) p.trackPublications.forEach(receive);
+			const mic = lp.getTrackPublication(lk.Track.Source.Microphone);
+			const heard =
+				next.mic !== was.mic ||
+				next.echoCancellation !== was.echoCancellation ||
+				next.noiseSuppression !== was.noiseSuppression ||
+				next.autoGainControl !== was.autoGainControl;
+			// A muted one takes them as it is turned on again
+			if (heard && mic?.track) {
+				if (mic.isMuted) await lp.unpublishTrack(mic.track as import('livekit-client').LocalTrack);
+				else await mic.audioTrack?.restartTrack(sound());
+			}
+			const cam = lp.getTrackPublication(lk.Track.Source.Camera);
+			if ((next.camera !== was.camera || next.quality !== was.quality) && cam?.track) {
+				// Published anew: the sizes sent are set once, as it is published
+				const on = !cam.isMuted;
+				await lp.unpublishTrack(cam.track as import('livekit-client').LocalTrack);
+				if (on) await lp.setCameraEnabled(true, picture(), encoding());
+			}
+			changed();
+		},
+		async stats() {
+			const tracks = [lp, ...room.remoteParticipants.values()].flatMap((p) =>
+				[...p.trackPublications.values()].flatMap((pub) => (pub.track ? [pub.track] : []))
+			);
+			const all = await Promise.all(tracks.map((x) => x.getRTCStatsReport().catch(() => undefined)));
+			return reading(all.filter((x) => x !== undefined));
 		},
 		peers() {
 			return [

@@ -287,8 +287,12 @@ var (
 	// disk is too full for one that waits for it.
 	// ErrCallersUntold: a recording did not start, as a caller by phone could
 	// neither be told nor be kept out of it.
-	ErrCallersUntold  = &Problem{Status: http.StatusConflict, Code: "meeting_recording_callers_untold"}
-	ErrNoRoom         = &Problem{Status: http.StatusConflict, Code: "meeting_recording_no_room"}
+	ErrCallersUntold = &Problem{Status: http.StatusConflict, Code: "meeting_recording_callers_untold"}
+	ErrNoRoom        = &Problem{Status: http.StatusConflict, Code: "meeting_recording_no_room"}
+	// ErrCheckLimit: too many self tests from an address, or at once
+	ErrCheckLimit = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_check_limit"}
+	// ErrCameraAsked: somebody asked them within the last minute
+	ErrCameraAsked    = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_camera_asked"}
 	ErrNotLive        = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
 	ErrDialOutOff     = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
 	ErrDialOutRefused = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}

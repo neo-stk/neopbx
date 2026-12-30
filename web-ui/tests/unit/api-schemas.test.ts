@@ -1097,7 +1097,10 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'ParticipantPage=MeetingParticipantPage',
 		'MessagePage=MeetingMessagePage',
 		'Invited=MeetingInvited',
-		'RecordingPage=MeetingRecordingPage'
+		'RecordingPage=MeetingRecordingPage',
+		'Knock=MeetingKnock',
+		'KnockPage=MeetingKnockPage',
+		'Check=MeetingCheck'
 	],
 	'owndevices.ts': ['CallReply'],
 	'parking.ts': ['Destination', 'MyParkedCall', 'MyParkedCallPage'],

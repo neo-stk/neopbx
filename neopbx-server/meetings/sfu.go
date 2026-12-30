@@ -259,6 +259,9 @@ const IdentityPrefix = "participant-"
 // id for callers through LiveKit SIP.
 const AttributeParticipant = "neopbx.participant"
 
+// AttributeSpotlight marks the one participant everybody sees large.
+const AttributeSpotlight = "neopbx.spotlight"
+
 // sources maps LiveKit's source names in the JSON API (an enum) to ours.
 var sources = map[string]string{"CAMERA": SourceCamera, "MICROPHONE": SourceMicrophone, "SCREEN_SHARE": SourceScreen, "SCREEN_SHARE_AUDIO": SourceScreenAudio}
 
@@ -336,12 +339,14 @@ func (s *SFU) UpdateParticipant(ctx context.Context, room, identity string, perm
 	return err
 }
 
-// SendData sends a message to everybody in a room on a topic, through
-// the SFU's data channel.
-func (s *SFU) SendData(ctx context.Context, room, topic string, data []byte) error {
-	err := s.twirp(ctx, "RoomService", "SendData", Grant{RoomAdmin: true, Room: room}, false, map[string]any{
-		"room": room, "data": base64.StdEncoding.EncodeToString(data), "kind": "RELIABLE", "topic": topic,
-	}, nil)
+// SendData sends a message on a topic to everybody in a room, or only to the
+// identities named, through the SFU's data channel.
+func (s *SFU) SendData(ctx context.Context, room, topic string, data []byte, to ...string) error {
+	body := map[string]any{"room": room, "data": base64.StdEncoding.EncodeToString(data), "kind": "RELIABLE", "topic": topic}
+	if len(to) > 0 {
+		body["destination_identities"] = to
+	}
+	err := s.twirp(ctx, "RoomService", "SendData", Grant{RoomAdmin: true, Room: room}, false, body, nil)
 	if errors.Is(err, errSFUNotFound) {
 		return nil
 	}

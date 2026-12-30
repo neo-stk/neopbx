@@ -115,6 +115,15 @@ type Service struct {
 	// phoneRings: joins by phone that ring now, by meeting and account,
 	// until when (#939).
 	phoneRings map[string]time.Time
+	// knocked tells an organiser who waits; seen is when a browser in the
+	// lobby last asked, knockPushed when a meeting last pushed (knock.go).
+	knocked     func(accountID int64, k Knock, push bool)
+	seen        map[int64]time.Time
+	knockPushed map[int64]time.Time
+	// asked is when a participant was last asked for their camera.
+	asked map[int64]time.Time
+	// checks are the self tests of the last minutes by address (selftest.go).
+	checks map[string][]time.Time
 	// dialIn: the last answer of DialInState and when it was asked
 	dialIn   string
 	dialInAt time.Time
@@ -140,7 +149,9 @@ func New(o Options) (*Service, error) {
 		log = slog.Default()
 	}
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
-		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{}}
+		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
+		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
+		checks: map[string][]time.Time{}}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}
@@ -797,8 +808,12 @@ func (s *Service) Join(ctx context.Context, link string, req JoinRequest) (*Join
 		if out.Connection, err = s.connect(ctx, m, p); err != nil {
 			return out, err
 		}
+		if p.Organises() {
+			s.tellOrganiser(ctx, m, false)
+		}
 	} else {
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.heard(p)
+		s.lobbyChanged(ctx, m, true)
 	}
 	return out, nil
 }
@@ -933,6 +948,9 @@ func (s *Service) Attend(ctx context.Context, link, key string) (*Meeting, *Part
 // Me brings a participant's own state up to date: one who waits only for
 // an organiser comes in once one is there.
 func (s *Service) Me(ctx context.Context, m *Meeting, p *Participant) error {
+	if p.State == StateWaiting {
+		s.heard(p)
+	}
 	if p.State != StateWaiting || m.Lobby || !m.WaitForOrganiser {
 		return nil
 	}
@@ -994,7 +1012,7 @@ func (s *Service) Leave(ctx context.Context, m *Meeting, p *Participant, ip stri
 		return err
 	}
 	if wasWaiting {
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, false)
 		return nil
 	}
 	if s.sfu != nil && m.Live() {
@@ -1002,6 +1020,9 @@ func (s *Service) Leave(ctx context.Context, m *Meeting, p *Participant, ip stri
 			s.log.Warn("the SFU did not drop a participant who left", "meeting", m.ID, "err", err)
 		}
 		s.notify(ctx, m, Update{Kind: UpdateParticipants})
+	}
+	if p.Organises() {
+		s.tellOrganiser(ctx, m, false)
 	}
 	return nil
 }
@@ -1017,6 +1038,9 @@ const (
 	ActionPromote     = "make_co_organiser"
 	ActionDemote      = "make_participant"
 	ActionLowerHand   = "lower_hand"
+	ActionAskCamera   = "ask_camera"
+	ActionSpotlight   = "spotlight"
+	ActionUnspotlight = "end_spotlight"
 	ActionAdmitAll    = "admit_all"
 	ActionLock        = "lock"
 	ActionUnlock      = "unlock"
@@ -1026,7 +1050,8 @@ const (
 )
 
 // ParticipantActions lists the actions on a participant.
-var ParticipantActions = []string{ActionAdmit, ActionDeny, ActionRemove, ActionMuteAudio, ActionMuteVideo, ActionStopScreen, ActionPromote, ActionDemote, ActionLowerHand}
+var ParticipantActions = []string{ActionAdmit, ActionDeny, ActionRemove, ActionMuteAudio, ActionMuteVideo, ActionStopScreen, ActionPromote, ActionDemote, ActionLowerHand,
+	ActionAskCamera, ActionSpotlight, ActionUnspotlight}
 
 // MeetingActions lists the actions on a meeting by its organisers.
 var MeetingActions = []string{ActionAdmitAll, ActionLock, ActionUnlock, ActionEnd, ActionRecordStart, ActionRecordStop}
@@ -1074,7 +1099,7 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 		}); err != nil {
 			return nil, err
 		}
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, false)
 	case ActionDeny:
 		if p.State != StateWaiting {
 			return p, nil
@@ -1087,7 +1112,7 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 		}); err != nil {
 			return nil, err
 		}
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, false)
 	case ActionRemove:
 		if p.id == actingID || p.Role == RoleOrganiser {
 			return nil, ErrOrganiserKept
@@ -1218,10 +1243,91 @@ func (s *Service) ActOnParticipant(ctx context.Context, m *Meeting, actor auditl
 			return nil, err
 		}
 		s.syncAttributes(ctx, m, p)
+	case ActionAskCamera:
+		if err := s.askCamera(ctx, m, p, actor.Name); err != nil {
+			return nil, err
+		}
+	case ActionSpotlight, ActionUnspotlight:
+		if err := s.spotlight(ctx, m, p, action == ActionSpotlight); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, ErrActionInvalid
 	}
 	return p, nil
+}
+
+// askEvery is how often one participant may be asked for their camera.
+const askEvery = time.Minute
+
+// askCamera asks a participant to turn their camera on: their page shows who
+// asks, and only they turn it on.
+func (s *Service) askCamera(ctx context.Context, m *Meeting, p *Participant, by string) error {
+	if p.State != StateAdmitted {
+		return ErrNotAdmitted
+	}
+	if p.Via != ViaBrowser || (!p.Organises() && !m.Rights.Video) {
+		return ErrActionInvalid
+	}
+	if s.sfu == nil || !m.Live() {
+		return ErrNotLive
+	}
+	s.mu.Lock()
+	now := s.now()
+	for id, at := range s.asked {
+		if now.Sub(at) >= askEvery {
+			delete(s.asked, id)
+		}
+	}
+	_, again := s.asked[p.id]
+	if !again {
+		s.asked[p.id] = now
+	}
+	s.mu.Unlock()
+	if again {
+		return ErrCameraAsked
+	}
+	data, _ := json.Marshal(Update{Kind: UpdateAskCamera, Name: by})
+	if err := s.sfu.SendData(ctx, RoomName(m.id, m.session), UpdateTopic, data, IdentityPrefix+p.ID); err != nil {
+		s.log.Warn("a question for the camera did not reach the room", "meeting", m.ID, "err", err)
+		s.mu.Lock()
+		delete(s.asked, p.id)
+		s.mu.Unlock()
+		return ErrSFUUnavailable
+	}
+	return nil
+}
+
+// spotlight shows a participant large to everybody, or no longer. One at a
+// time: the SFU holds who, so it outlives a restart of the server.
+func (s *Service) spotlight(ctx context.Context, m *Meeting, p *Participant, on bool) error {
+	if p.State != StateAdmitted {
+		return ErrNotAdmitted
+	}
+	if s.sfu == nil || !m.Live() {
+		return ErrNotLive
+	}
+	room := RoomName(m.id, m.session)
+	list, err := s.sfu.ListParticipants(ctx, room)
+	if err != nil {
+		return ErrSFUUnavailable
+	}
+	for _, rp := range list {
+		want := ""
+		if rp.ParticipantID() == p.ID && on {
+			want = "1"
+		} else if rp.ParticipantID() != p.ID && !on {
+			continue
+		}
+		if rp.Attributes[AttributeSpotlight] == want {
+			continue
+		}
+		if err := s.sfu.UpdateParticipant(ctx, room, rp.Identity, nil, map[string]string{AttributeSpotlight: want}); err != nil {
+			s.log.Warn("the SFU did not take a spotlight", "meeting", m.ID, "err", err)
+			return ErrSFUUnavailable
+		}
+	}
+	return nil
 }
 
 func contains(list []string, v string) bool {
@@ -1366,7 +1472,7 @@ func (s *Service) ActOnMeeting(ctx context.Context, m *Meeting, actor auditlog.A
 		if err != nil {
 			return nil, err
 		}
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, false)
 		if waiting > 0 {
 			return nil, ErrFull
 		}
@@ -1391,6 +1497,7 @@ func (s *Service) ActOnMeeting(ctx context.Context, m *Meeting, actor auditlog.A
 		if err != nil {
 			return nil, err
 		}
+		s.tellOrganiser(ctx, m, false)
 	case ActionRecordStart:
 		if _, err := s.StartRecording(ctx, m, actor, startedBy); err != nil {
 			return nil, err
@@ -1448,7 +1555,9 @@ func (s *Service) PostMessage(ctx context.Context, m *Meeting, p *Participant, b
 
 // The kinds of updates the server sends into a room.
 const (
-	UpdateLobby        = "lobby"
+	UpdateLobby = "lobby"
+	// UpdateAskCamera goes to one participant only.
+	UpdateAskCamera    = "ask_camera"
 	UpdateParticipants = "participants"
 	UpdateChat         = "chat"
 	UpdateMeeting      = "meeting"
@@ -1462,6 +1571,8 @@ const UpdateTopic = "neopbx.update"
 type Update struct {
 	Kind    string   `json:"kind"`
 	Message *Message `json:"message,omitempty"`
+	// Name is who asks, for ask_camera.
+	Name string `json:"name,omitempty"`
 }
 
 // notify sends an update into a live meeting's room; nothing happens when
@@ -1528,6 +1639,9 @@ func (s *Service) HandleEvent(ctx context.Context, ev *Event) error {
 		}
 		if session == m.session {
 			s.notify(ctx, m, Update{Kind: UpdateParticipants})
+			if p.Organises() {
+				s.tellOrganiser(ctx, m, false)
+			}
 		}
 	case "room_finished":
 		if session != m.session || !m.Live() {

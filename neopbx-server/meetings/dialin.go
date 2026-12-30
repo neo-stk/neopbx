@@ -598,7 +598,7 @@ func (s *Service) JoinByPhone(ctx context.Context, m *Meeting, caller string) (*
 		return nil, "", err
 	}
 	if p.State == StateWaiting {
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, true)
 	}
 	return p, RoomName(m.id, m.session), nil
 }
@@ -620,7 +620,7 @@ func (s *Service) PhoneLeft(ctx context.Context, m *Meeting, p *Participant) err
 		return err
 	}
 	if wasWaiting {
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, false)
 	} else {
 		s.notify(ctx, m, Update{Kind: UpdateParticipants})
 	}
@@ -939,7 +939,7 @@ func (s *Service) joinAccount(ctx context.Context, m *Meeting, join PhoneJoin, n
 		return nil, "", err
 	}
 	if p.State == StateWaiting {
-		s.notify(ctx, m, Update{Kind: UpdateLobby})
+		s.lobbyChanged(ctx, m, true)
 	} else {
 		s.notify(ctx, m, Update{Kind: UpdateParticipants})
 	}

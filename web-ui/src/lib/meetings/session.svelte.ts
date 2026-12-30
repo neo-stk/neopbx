@@ -21,6 +21,8 @@ import type {
 } from '#lib/api/meetings.ts';
 import { ApiError } from '#lib/api/client.ts';
 import { poll } from '#lib/state/live.ts';
+import { writeMedia, type MediaPrefs } from './media.ts';
+import type { Reading } from './stats.ts';
 import type { EndReason, Layout, Peer, RoomPort, Source } from './room.ts';
 import { UPDATE_TOPIC, readUpdate, tileOrder } from './room.ts';
 
@@ -58,8 +60,6 @@ export type Panel = 'none' | 'people' | 'chat';
 export interface MediaChoice {
 	mic: boolean;
 	camera: boolean;
-	micDevice?: string;
-	cameraDevice?: string;
 }
 
 /** A line of the captions; the speech part fills them (seam) */
@@ -92,6 +92,8 @@ export class MeetingSession {
 	screen = $state(false);
 	captions = $state.raw<Caption[]>([]);
 	busy = $state(false);
+	/** Who asks this person to turn their camera on; only they turn it on */
+	askedBy = $state<string | null>(null);
 
 	readonly link: string;
 	private deps: SessionDeps;
@@ -244,11 +246,11 @@ export class MeetingSession {
 		if (this.over) return void room.disconnect().catch(() => undefined);
 		this.phase = 'live';
 		await this.refresh();
-		for (const [source, on, device] of [
-			['microphone', media.mic, media.micDevice],
-			['camera', media.camera, media.cameraDevice]
+		for (const [source, on] of [
+			['microphone', media.mic],
+			['camera', media.camera]
 		] as const) {
-			if (on && !this.over && this.mayUse(source)) await this.setSource(source, true, device);
+			if (on && !this.over && this.mayUse(source)) await this.setSource(source, true);
 		}
 		if (this.over) return;
 		this.syncPeers();
@@ -278,6 +280,7 @@ export class MeetingSession {
 		if (local) {
 			this.mic = local.micOn;
 			this.camera = local.cameraOn;
+			if (this.camera) this.askedBy = null;
 			this.screen = local.screenOn;
 		}
 	}
@@ -288,6 +291,10 @@ export class MeetingSession {
 		if (!u) return;
 		if (u.kind === 'chat' && u.message) {
 			this.addMessages([u.message]);
+			return;
+		}
+		if (u.kind === 'ask_camera') {
+			if (!this.camera && this.mayUse('camera')) this.askedBy = u.name ?? '';
 			return;
 		}
 		if (u.kind === 'lobby' || u.kind === 'participants') void this.refreshRoster();
@@ -340,15 +347,38 @@ export class MeetingSession {
 	}
 
 	/** Turns a source on or off; a refusal of the browser is the error */
-	async setSource(source: Source, on: boolean, deviceId?: string): Promise<void> {
+	async setSource(source: Source, on: boolean): Promise<void> {
 		if (!this.room) return;
 		this.error = null;
 		try {
-			await this.room.setSource(source, on, deviceId);
+			await this.room.setSource(source, on);
 		} catch (err) {
 			if (!this.over) this.error = message(err);
 		}
 		this.syncPeers();
+	}
+
+	/** Devices, quality and sound from now on; kept for the next meeting */
+	async setMedia(prefs: MediaPrefs): Promise<void> {
+		writeMedia(prefs);
+		this.error = null;
+		try {
+			await this.room?.setMedia(prefs);
+		} catch (err) {
+			if (!this.over) this.error = message(err);
+		}
+		this.syncPeers();
+	}
+
+	/** The counters of what this browser sends and receives; null out of a meeting */
+	async stats(): Promise<Reading | null> {
+		return (await this.room?.stats()) ?? null;
+	}
+
+	/** The answer to an organiser who asks for the camera */
+	async answerCamera(on: boolean): Promise<void> {
+		this.askedBy = null;
+		if (on && !this.camera) await this.setSource('camera', true);
 	}
 
 	toggle(source: Source): Promise<void> {

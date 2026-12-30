@@ -85,6 +85,7 @@ var publicRoutes = map[string]bool{
 	// The meeting page knows a participant by its key, guests have no
 	// account (docs/meetings.md)
 	"GET /api/meet/{link}":                             true,
+	"POST /api/meet/{link}/check":                      true,
 	"POST /api/meet/{link}/join":                       true,
 	"GET /api/meet/{link}/me":                          true,
 	"POST /api/meet/{link}/token":                      true,

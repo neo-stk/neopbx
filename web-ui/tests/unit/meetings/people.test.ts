@@ -14,7 +14,7 @@ test('offers only Remove for somebody removed whom the room still holds', async 
 	const show = (state: string) => {
 		const present = [{ ...kai, state, in_room: true } as Participant];
 		return render(PeoplePanel, {
-			session: { organises: true, lobby: [], me: null, present } as unknown as MeetingSession
+			session: { organises: true, lobby: [], me: null, present, peers: [] } as unknown as MeetingSession
 		});
 	};
 	const actions = async () => {

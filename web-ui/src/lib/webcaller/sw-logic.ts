@@ -25,6 +25,9 @@ export interface SwTexts {
 	test_body: string;
 	chat: string;
 	chat_body: string;
+	/** Somebody waits to be let into a meeting: the title, and a body that names nobody */
+	knock: string;
+	knock_body: string;
 }
 
 export const ENGLISH_TEXTS: SwTexts = {
@@ -39,18 +42,22 @@ export const ENGLISH_TEXTS: SwTexts = {
 	test: 'NeoPBX notifications work',
 	test_body: 'Incoming calls will show here when no NeoPBX tab is open.',
 	chat: 'New chat message',
-	chat_body: 'Open NeoPBX to read it.'
+	chat_body: 'Open NeoPBX to read it.',
+	knock: 'Someone is waiting for your meeting',
+	knock_body: 'Open the meeting to let them in.'
 };
 
 /** What the server pushes (webpush.Message). */
 export interface PushMessage {
-	type: 'call' | 'missed' | 'test' | 'chat' | 'fax' | 'voicemail';
+	type: 'call' | 'missed' | 'test' | 'chat' | 'fax' | 'voicemail' | 'knock';
 	call_id?: string;
 	/** The fax of a "fax" push: one arrived in a box the person reads */
 	fax_id?: string;
 	/** The message of a "voicemail" push: a new one in a box the person reads */
 	message_id?: string;
 	conversation_id?: string;
+	/** The link of the meeting of a "knock" push */
+	meeting_link?: string;
 	at?: string;
 	from_name?: string;
 	from_number?: string;
@@ -67,7 +74,8 @@ export function readPush(data: unknown): PushMessage | null {
 		m.type !== 'test' &&
 		m.type !== 'chat' &&
 		m.type !== 'fax' &&
-		m.type !== 'voicemail'
+		m.type !== 'voicemail' &&
+		m.type !== 'knock'
 	)
 		return null;
 	const str = (k: string) => (typeof m[k] === 'string' ? (m[k] as string) : undefined);
@@ -77,6 +85,7 @@ export function readPush(data: unknown): PushMessage | null {
 		fax_id: str('fax_id'),
 		message_id: str('message_id'),
 		conversation_id: str('conversation_id'),
+		meeting_link: str('meeting_link'),
 		at: str('at'),
 		from_name: str('from_name'),
 		from_number: str('from_number'),
@@ -110,7 +119,9 @@ export function notificationFor(
 				? 'neopbx-fax-' + m.fax_id
 				: m.message_id
 					? 'neopbx-voicemail-' + m.message_id
-					: 'push-' + m.type;
+					: m.meeting_link
+						? 'push-knock-' + m.meeting_link
+						: 'push-' + m.type;
 	const base = { icon, badge: icon, tag, timestamp: m.at ? Date.parse(m.at) || Date.now() : Date.now() };
 	switch (m.type) {
 		case 'call':
@@ -164,6 +175,20 @@ export function notificationFor(
 					data: { url: scope + 'phone/voicemail', call_id: null }
 				}
 			};
+		case 'knock':
+			// Names neither the meeting nor who waits; the click opens the meeting
+			return {
+				title: texts.knock,
+				options: {
+					...base,
+					body: texts.knock_body,
+					renotify: true,
+					data: {
+						url: scope + (m.meeting_link ? 'meet/' + encodeURIComponent(m.meeting_link) : 'meetings'),
+						call_id: null
+					}
+				}
+			};
 		case 'missed':
 			return {
 				title: m.as_fax ? texts.missed_fax : texts.missed,
@@ -204,13 +229,18 @@ export function isAppPage(url: URL, origin: string, scopePath: string): boolean 
  * chat message or a fax that a visible web caller tab already tells in the
  * page. The worker still shows it first, since a push without a
  * notification counts against the subscription (Safari) or brings the
- * browser's own notice (Chrome); a hidden tab, or none, keeps it.
+ * browser's own notice (Chrome); a hidden tab, or none, keeps it. Who
+ * waits for a meeting shows in every page but a meeting's own.
  */
 export function shownInPage(
 	m: PushMessage,
 	windows: { url: string; visibilityState: string }[],
 	scope: string
 ): boolean {
+	if (m.type === 'knock')
+		return windows.some(
+			(w) => w.visibilityState === 'visible' && !new URL(w.url).pathname.startsWith(scope + 'meet/')
+		);
 	if (m.type !== 'chat' && m.type !== 'fax') return false;
 	return windows.some(
 		(w) => w.visibilityState === 'visible' && new URL(w.url).pathname.startsWith(scope + 'phone')

@@ -12,10 +12,10 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 332 |
-| done | 148 |
+| planned | 324 |
+| done | 154 |
 | deferred by owner | 27 |
-| not applicable | 11 |
+| not applicable | 13 |
 | total | 518 |
 
 | Phase | Name | Rows | Done |
@@ -31,12 +31,12 @@ it names exist and pass.
 | 8 | Chat and messaging | 26 | 1 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 8 |
-| 11 | Video meetings | 26 | 5 |
+| 11 | Video meetings | 24 | 11 |
 | 12 | Apps | 19 | 2 |
 | 13 | Integration and switching | 8 | 4 |
 | 14 | Remote sites and operations | 14 | 3 |
 | 15 | Release readiness | 1 | 0 |
-| none | deferred or not applicable | 38 | |
+| none | deferred or not applicable | 40 | |
 
 ## Users and extensions (EXT)
 
@@ -416,26 +416,26 @@ it names exist and pass.
 
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
-| MEET-01 | Quick meeting | planned | 11 | `go:TestMeetingLinksAndNumbersAreUnguessableAndUnique`<br>`e2e:makes a scheduled meeting with invitees and mails them the invitation` | Start now, link and mail built; WhatsApp share and QR code open (#508). |
+| MEET-01 | Quick meeting | done | 11 | `go:TestMeetingLinksAndNumbersAreUnguessableAndUnique`<br>`e2e:makes a scheduled meeting with invitees and mails them the invitation` | The link goes out through the device's own share menu, by mail or as a QR code. |
 | MEET-02 | Scheduled meetings | done | 11 | `go:TestScheduledMeetingsNeedTimesAndValidInvitees`<br>`go:TestInvitationsFoldLinesAndEscapeText`<br>`go:TestMeetingsThroughTheAPIFromCreationToTheLobby`<br>`e2e:makes a scheduled meeting with invitees and mails them the invitation`<br>`web:sends times in UTC, the kind only on creation and no title for a personal room` | Meeting and webinar profiles, invitations by mail with an .ics file; the named calendars are deferred with Microsoft 365 and Google. |
 | MEET-03 | Browser join | done | 11 | `go:TestGuestsNeedThePasscodeAndTooManyWrongOnesStopThem`<br>`go:TestMeetingsThroughTheAPIFromCreationToTheLobby`<br>`e2e:two browsers: the guest waits in the lobby, then both see and hear each other` |  |
-| MEET-04 | Personal meeting link | planned | 11 | `go:TestPersonalRoomIsMadeOnceAndCannotBeDeleted`<br>`e2e:sees no meetings of others and no settings, and sets up a personal room` | Personal room built; the notice to its owner when someone knocks is open (#508). |
+| MEET-04 | Personal meeting link | done | 11 | `go:TestPersonalRoomIsMadeOnceAndCannotBeDeleted`<br>`go:TestTheOrganiserHearsWhoWaitsWhileNobodyRunsTheMeeting`<br>`e2e:sees no meetings of others and no settings, and sets up a personal room`<br>`e2e:whoever knocks at a personal room shows in the console and the web caller until they are let in` |  |
 | MEET-05 | Approve participants and lock | done | 11 | `go:TestTheLobbyHoldsGuestsUntilAnOrganiserAdmitsOrDeniesThem`<br>`go:TestALockedMeetingTakesOnlyItsOrganisers`<br>`go:TestRemovedParticipantsAreDroppedAndKeptOutOfTheRoom`<br>`e2e:the organiser removes a guest, who is dropped and told why`<br>`web:waits in the lobby and enters the room once admitted, with the media chosen` |  |
-| MEET-06 | Roles | planned | 11 | `go:TestTokensCarryTheRightsOfRoleAndProfile`<br>`go:TestPromotionGivesFullRightsAndAttributes`<br>`go:TestMuteStopsOnlyTheNamedSource` | Organiser, co-organiser and participant with mute, stop camera and remove built; presenter, spotlight and camera request open (#508). |
-| MEET-07 | Meeting profiles | planned | 11 | `go:TestTokensCarryTheRightsOfRoleAndProfile`<br>`web:keeps a webinar participant from the sources the meeting does not allow` | Meeting and webinar profiles with rights and start when the organiser joins built; hiding names open (#508). |
-| MEET-08 | Screen sharing | planned | 11 |  | Screen sharing with tab audio is built on the meeting page; a browser test of it is open (#508). |
-| MEET-09 | Remote control | planned | 11 |  |  |
+| MEET-06 | Roles | done | 11 | `go:TestTokensCarryTheRightsOfRoleAndProfile`<br>`go:TestPromotionGivesFullRightsAndAttributes`<br>`go:TestMuteStopsOnlyTheNamedSource`<br>`go:TestTheSpotlightIsOnOneParticipant`<br>`go:TestACameraIsAskedForOnceAMinuteAndOnlyWhereItIsAllowed`<br>`e2e:whom an organiser shows large is large for everybody`<br>`e2e:an organiser asks for a camera, and only the guest turns it on` |  |
+| MEET-07 | Meeting profiles | planned | 11 | `go:TestTokensCarryTheRightsOfRoleAndProfile`<br>`web:keeps a webinar participant from the sources the meeting does not allow` | Meeting and webinar profiles with rights and start when the organiser joins built; hiding the participants' names from each other open (#508). |
+| MEET-08 | Screen sharing | done | 11 | `e2e:a shared screen reaches the others and comes first` | With the tab's sound where the browser gives it. |
+| MEET-09 | Remote control | not applicable | none |  | Not built: NeoDesk, the sibling product, controls other computers. |
 | MEET-10 | Whiteboard | planned | 11 |  |  |
 | MEET-11 | PDF and image sharing | planned | 11 |  |  |
 | MEET-12 | Chat and file sharing | planned | 11 | `go:TestChatNeedsAdmissionAndTheRight`<br>`e2e:the chat and a raised hand reach the others` | Chat built; files in the chat open (#508). |
 | MEET-13 | Q&A | planned | 11 |  |  |
 | MEET-14 | Polls | planned | 11 |  |  |
 | MEET-15 | Live streaming to YouTube | planned | 11 |  |  |
-| MEET-16 | Play a YouTube video in a meeting | planned | 11 |  |  |
+| MEET-16 | Play a YouTube video in a meeting | not applicable | none |  | Not built: sharing the browser tab with its sound shows a video to everybody (MEET-08). |
 | MEET-17 | Raise hand | done | 11 | `e2e:the chat and a raised hand reach the others` |  |
-| MEET-18 | Layouts | planned | 11 | `web:put a shared screen first, then oneself in the grid, then the others by name`<br>`web:show who spoke last large in the speaker layout` | Grid and speaker layouts built; full screen open (#508). |
-| MEET-19 | Media settings | planned | 11 |  |  |
-| MEET-20 | Self test and statistics | planned | 11 |  |  |
+| MEET-18 | Layouts | done | 11 | `web:put a shared screen first, then oneself in the grid, then the others by name`<br>`web:show who spoke last large in the speaker layout`<br>`web:put whom an organiser shows large before a shared screen` | Grid, speaker, one shown large to everybody and full screen. |
+| MEET-19 | Media settings | planned | 11 | `web:ask for a kept device without insisting on it, and for nothing that is off`<br>`e2e:the quality chosen changes the picture, and the figures show it` | Devices, picture quality up to Full HD, echo, noise and volume built; background blur open (#508). |
+| MEET-20 | Self test and statistics | done | 11 | `web:are rated by the worst of them`<br>`go:TestASelfTestHasARoomOfItsOwnAndALimit`<br>`e2e:the self test before joining measures the way to the server and back` |  |
 | MEET-21 | Meeting recording | planned | 11 | `go:TestRecordingStartsOnlyInALiveMeetingAndFollowsTheEgress` | Recording through LiveKit Egress built; the recording part's storage and a real Egress test open (#507). |
 | MEET-22 | Participant limits | planned | 11 |  | No edition gates; the most people in one meeting is a setting (meetings.max_participants). |
 | MEET-23 | Media server for meetings | done | 11 | `go:TestConfigsKeepTheSFUOnTheLoopbackAndWriteOnlyWhatIsOn`<br>`go:TestKeysAreMadeOnceAndSealed`<br>`go:TestTheSFUSocketPassesSignallingToLiveKit`<br>`e2e:three browsers: everybody hears each of the others on their own track` | LiveKit next to the server, configured and keyed by NeoPBX, its state on the meetings page. |

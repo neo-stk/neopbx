@@ -1,6 +1,6 @@
 <!--
   Meetings (/meetings): the signed-in person's personal room and meetings,
-  with New meeting and, from the row menu, open, copy the link, change,
+  with New meeting and, from the row menu, open, share the link, show it as a QR code, change,
   mail the invitations, download the calendar file and delete. meeting.view
   adds the meetings of the departments it reaches. server.config sees the
   state of the SFU and the meeting settings at the end. The view is in the
@@ -31,6 +31,8 @@
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
+	import LinkQR from '#lib/meetings/LinkQR.svelte';
+	import { canShare, shareLink } from '#lib/meetings/share.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -137,14 +139,12 @@
 		void load();
 	}
 
-	async function copy(m: Meeting) {
-		try {
-			await navigator.clipboard.writeText(m.url);
-			toast.success(t('meetings.link_copied'));
-		} catch {
-			toast.error(t('meetings.link_copy_failed'));
-		}
+	async function share(m: Meeting) {
+		const how = await shareLink(meetingTitle(m, t), m.url);
+		if (how === 'copied') toast.success(t('meetings.link_copied'));
+		if (how === 'failed') toast.error(t('meetings.link_copy_failed'));
 	}
+	let qr = $state.raw<Meeting | null>(null);
 
 	async function invite(m: Meeting) {
 		try {
@@ -263,7 +263,10 @@
 		<MenuItem icon={ICONS.open} onselect={() => window.open(link(`/meet/${m.link}`), '_blank', 'noopener')}
 			>{t('meetings.open')}</MenuItem
 		>
-		<MenuItem icon={ICONS.copy} onselect={() => void copy(m)}>{t('meetings.copy_link')}</MenuItem>
+		<MenuItem icon={canShare() ? 'share' : ICONS.copy} onselect={() => void share(m)}
+			>{canShare() ? t('meet.share') : t('meetings.copy_link')}</MenuItem
+		>
+		<MenuItem icon="qr_code_2" haspopup="dialog" onselect={() => (qr = m)}>{t('meet.show_qr')}</MenuItem>
 		<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (editing = { meeting: m })}
 			>{t('meetings.edit_menu')}</MenuItem
 		>
@@ -331,6 +334,9 @@
 				>
 				<Button icon={ICONS.edit} onclick={() => personal && (editing = { meeting: personal })}
 					>{t('meetings.personal_edit')}</Button
+				>
+				<Button class="personal-qr" icon="qr_code_2" onclick={() => (qr = personal)}
+					>{t('meet.show_qr')}</Button
 				>
 			</div>
 		{/if}
@@ -459,6 +465,8 @@
 	<MeetingSheet meeting={editing.meeting} onclose={() => (editing = null)} onsaved={saved} />
 {/if}
 <StepUpHost />
+
+{#if qr}<LinkQR url={qr.url} title={meetingTitle(qr, t)} onclose={() => (qr = null)} />{/if}
 
 <style>
 	.number {

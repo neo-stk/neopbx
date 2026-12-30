@@ -5,6 +5,9 @@
  * state the page draws.
  */
 
+import type { MediaPrefs } from './media.ts';
+import type { Reading } from './stats.ts';
+
 /** A source a participant sends */
 export type Source = 'camera' | 'microphone' | 'screen_share';
 
@@ -24,6 +27,8 @@ export interface Peer {
 	cameraOn: boolean;
 	screenOn: boolean;
 	phone: boolean;
+	/** An organiser shows them large to everybody */
+	spotlight: boolean;
 }
 
 /** How a room ended for this browser */
@@ -37,7 +42,11 @@ export interface DeviceChoice {
 export interface RoomPort {
 	connect(url: string, token: string): Promise<void>;
 	disconnect(): Promise<void>;
-	setSource(source: Source, on: boolean, deviceId?: string): Promise<void>;
+	setSource(source: Source, on: boolean): Promise<void>;
+	/** Takes devices, quality and sound from now on, also for what is on already */
+	setMedia(prefs: MediaPrefs): Promise<void>;
+	/** The counters of what this browser sends and receives */
+	stats(): Promise<Reading>;
 	peers(): Peer[];
 	/** Called after any change of who is there and what they send */
 	onChange(fn: () => void): () => void;
@@ -55,9 +64,9 @@ export const IDENTITY_PREFIX = 'participant-';
 export const ATTR_PARTICIPANT = 'neopbx.participant';
 export const ATTR_ROLE = 'neopbx.role';
 export const ATTR_HAND = 'neopbx.hand';
+export const ATTR_SPOTLIGHT = 'neopbx.spotlight';
 export const UPDATE_TOPIC = 'neopbx.update';
 
-/** The server's participant id of an SFU participant */
 /**
  * The account whose profile picture a tile shows for a participant (#1102):
  * theirs when they joined with an account and the viewer did too. A guest's
@@ -72,6 +81,7 @@ export function pictureAccountOf(
 	return roster.find((p) => p.id === participantId)?.account_id ?? null;
 }
 
+/** The server's participant id of an SFU participant */
 export function participantIdOf(identity: string, attributes: Record<string, string>): string {
 	const attr = attributes[ATTR_PARTICIPANT];
 	if (attr) return attr;
@@ -86,7 +96,8 @@ export function roleOf(attributes: Record<string, string>): Peer['role'] {
 export type Layout = 'grid' | 'speaker';
 
 /**
- * The order of the tiles: a shared screen first, then the local
+ * The order of the tiles: whom an organiser shows large, then a shared
+ * screen, then the local
  * participant in grid view (in speaker view the one speaking leads), then
  * the others by who spoke last and name.
  */
@@ -97,6 +108,7 @@ export function tileOrder(
 ): Peer[] {
 	const score = (p: Peer) => lastSpoke.get(p.identity) ?? 0;
 	return [...peers].sort((a, b) => {
+		if (a.spotlight !== b.spotlight) return a.spotlight ? -1 : 1;
 		if (a.screenOn !== b.screenOn) return a.screenOn ? -1 : 1;
 		if (layout === 'speaker') {
 			const d = score(b) - score(a);
@@ -108,7 +120,9 @@ export function tileOrder(
 
 /** What a server update in the room asks the page to read again */
 export interface Update {
-	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording';
+	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording' | 'ask_camera';
+	/** Who asks, for ask_camera */
+	name?: string;
 	message?: { id: string; participant_id: string | null; name: string; body: string; created_at: string };
 }
 
