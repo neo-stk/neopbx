@@ -175,6 +175,7 @@ type LineTest struct {
 // lineConn is what a site's gateway told about its line; siteConn.mu guards it.
 type lineConn struct {
 	knows  bool // the gateway knows such a line
+	marks  bool // its mark on a CANCEL is its own (sbc.CanGiveUp)
 	state  *sbc.LineState
 	pushed string // the line the gateway has
 	// forgets and forgot wait for the gateway to have dropped its line (takeLine).

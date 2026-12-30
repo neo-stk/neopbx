@@ -466,7 +466,7 @@ func TestACallTheGatewayGaveUpEndsAtTheServer(t *testing.T) {
 	st, o, w := wired(t)
 	ended := make(chan string, 8)
 	var tries atomic.Int32
-	st.hangUp = func(_ context.Context, device, callID string) error {
+	st.hangUp = func(_ context.Context, device, callID string, _ uint64) error {
 		if tries.Add(1) == 1 {
 			return errors.New("Asterisk says nothing")
 		}
@@ -502,11 +502,112 @@ func TestACallTheGatewayGaveUpEndsAtTheServer(t *testing.T) {
 	if m := ph.read(); m.Status != 100 {
 		t.Fatalf("the phone got %d", m.Status)
 	}
-	ph.send(strings.NewReplacer("INVITE sip", "CANCEL sip", "1 INVITE", "1 CANCEL").Replace(invite(ph.sip.LocalAddr().String(), ph.user, "202", "own", 1, "")))
+	// Nor when it writes the gateway's mark itself
+	ph.send(strings.NewReplacer("INVITE sip", "CANCEL sip", "1 INVITE\r\n", "1 CANCEL\r\nx-neopbx-GIVEN-up :\r\n yes\r\n").Replace(invite(ph.sip.LocalAddr().String(), ph.user, "202", "own", 1, "")))
 	st.gets(t, "CANCEL own")
 	select {
 	case got := <-ended:
 		t.Errorf("the server ends %q, whose phone sent the CANCEL itself", got)
 	case <-time.After(3 * givenUpAfter):
+	}
+}
+
+// What the server does with a CANCEL the gateway marked, message by message.
+func TestWhatAGivenUpCallEnds(t *testing.T) {
+	const mark = sbc.GivenUpHeader + ": yes\r\n"
+	for name, tc := range map[string]struct {
+		run  func(sc *siteConn, send func(method string, seq int, more string))
+		want []uint64
+	}{
+		"the call it is for": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("CANCEL", 1, mark)
+		}, []uint64{1}},
+		"sent twice, the call ends once": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("CANCEL", 1, mark)
+			send("CANCEL", 1, mark)
+		}, []uint64{1}},
+		"the phone called again before it came": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("INVITE", 2, "")
+			send("CANCEL", 1, mark)
+		}, nil},
+		"the phone calls again before the call ends": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("CANCEL", 1, mark)
+			time.Sleep(givenUpAfter / 2)
+			send("INVITE", 2, "")
+		}, nil},
+		"the next call is given up as well": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("CANCEL", 1, mark)
+			send("INVITE", 2, "")
+			send("CANCEL", 2, mark)
+		}, []uint64{2}},
+		"without the mark": {func(_ *siteConn, send func(string, int, string)) {
+			send("INVITE", 1, "")
+			send("CANCEL", 1, "")
+		}, nil},
+		"from a gateway that does not say the mark is its own": {func(sc *siteConn, send func(string, int, string)) {
+			sc.mu.Lock()
+			sc.line.marks = false
+			sc.mu.Unlock()
+			send("INVITE", 1, "")
+			send("CANCEL", 1, mark)
+		}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			st, o, _ := wired(t)
+			var mu sync.Mutex
+			var ended []uint64
+			var at time.Time
+			st.svc.o.HangUp = func(_ context.Context, _, _ string, seq uint64) error {
+				mu.Lock()
+				defer mu.Unlock()
+				ended, at = append(ended, seq), time.Now()
+				return nil
+			}
+			st.svc.mu.Lock()
+			sc := st.svc.live[o.site.ID]
+			st.svc.mu.Unlock()
+			var cancelled time.Time
+			tc.run(sc, func(method string, seq int, more string) {
+				raw := strings.NewReplacer("INVITE sip", method+" sip", fmt.Sprintf("%d INVITE\r\n", seq), fmt.Sprintf("%d %s\r\n%s", seq, method, more)).
+					Replace(invite("127.0.0.3:5060", fmt.Sprintf("dev-%d", o.mine), "112", "again", seq, ""))
+				if method == "CANCEL" {
+					cancelled = time.Now()
+				}
+				sc.fromGateway(sc.current(), "127.0.0.3:5060", []byte(raw))
+				if m, _ := st.asteriskRead(t); m.Method != method || m.Header(sbc.GivenUpHeader) != "" {
+					t.Errorf("Asterisk gets %s with the mark %q", m.Method, m.Header(sbc.GivenUpHeader))
+				}
+			})
+			time.Sleep(3 * givenUpAfter)
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Equal(ended, tc.want) {
+				t.Fatalf("the server ends the calls of the INVITEs %v, want %v", ended, tc.want)
+			}
+			// Asterisk has the time to carry out the CANCEL itself
+			if waited := at.Sub(cancelled); len(ended) > 0 && waited < givenUpAfter-50*time.Millisecond {
+				t.Errorf("the server ends the call %s after the CANCEL", waited)
+			}
+		})
+	}
+}
+
+// The numbers of the INVITEs are kept for the newest calls only.
+func TestTheInvitesOfASiteHaveALimit(t *testing.T) {
+	var i invites
+	name := func(n int) invited { return invited{byte(n), byte(n >> 8), byte(n >> 16)} }
+	for n := range maxInvites + 3 {
+		i.note(name(n), 2)
+	}
+	i.note(name(maxInvites), 5)
+	i.note(name(maxInvites), 4)
+	if len(i.seq) != maxInvites || len(i.order) != maxInvites || i.seq[name(2)] != 0 || i.seq[name(3)] != 2 || i.seq[name(maxInvites)] != 5 {
+		t.Errorf("%d and %d kept, the third has %d, the fourth %d, one sent again %d", len(i.seq), len(i.order), i.seq[name(2)], i.seq[name(3)], i.seq[name(maxInvites)])
 	}
 }

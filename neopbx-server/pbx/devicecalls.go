@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,21 +63,29 @@ func (s *Service) connectedPort() (asterisk.Port, error) {
 	return nil, ErrNotConnected
 }
 
-// HangUpDeviceCall ends the call of a device with a SIP Call-ID. One that is not there is
-// no error.
-func (s *Service) HangUpDeviceCall(ctx context.Context, device, callID string) error {
+// HangUpDeviceCall ends the call a device began with the INVITE of a SIP Call-ID and CSeq.
+// One that is not there is no error.
+func (s *Service) HangUpDeviceCall(ctx context.Context, device, callID string, seq uint64) error {
 	port, err := s.connectedPort()
 	if port == nil {
 		return err
 	}
-	return HangUpDeviceCall(ctx, port, device, callID)
+	return HangUpDeviceCall(ctx, port, device, callID, seq)
 }
 
 // HangUpDeviceCall is Service.HangUpDeviceCall over a connection to Asterisk.
-func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID string) error {
+func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID string, seq uint64) error {
 	calls, err := deviceCalls(ctx, port, func(d string) bool { return d == device })
 	for _, c := range calls {
 		if c.CallID != callID {
+			continue
+		}
+		// A phone may use the Call-ID for its next call as well
+		of, err := port.Variable(ctx, c.Channel, channelInvite)
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return err
+		}
+		if n, _, _ := strings.Cut(strings.TrimSpace(of), " "); n != strconv.FormatUint(seq, 10) {
 			continue
 		}
 		if err := port.Hangup(ctx, c.Channel, asterisk.CauseNormal); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
@@ -86,6 +95,10 @@ func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID st
 	}
 	return err
 }
+
+// channelInvite is the CSeq of the INVITE a phone began a call with, "2 INVITE". The later
+// ones of the same call come after it in Asterisk's list.
+const channelInvite = "PJSIP_HEADER(read,CSeq)"
 
 func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string) bool) ([]DeviceCall, error) {
 	channels, err := port.Channels(ctx)

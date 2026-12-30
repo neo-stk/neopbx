@@ -60,9 +60,9 @@ type Options struct {
 	// them silent. With an error Asterisk could not tell about all of them; without a connection to it
 	// that is ErrNotYet.
 	Calls func(ctx context.Context, of func(device string) bool) ([]LiveCall, error)
-	// HangUp ends the call of a device with a SIP Call-ID, if Asterisk has it still; nil
-	// leaves such a call to Asterisk's own timers.
-	HangUp func(ctx context.Context, device, callID string) error
+	// HangUp ends the call a device began with the INVITE of a SIP Call-ID and CSeq, if
+	// Asterisk has it still; nil leaves such a call to Asterisk's own timers.
+	HangUp func(ctx context.Context, device, callID string, seq uint64) error
 	// Secrets opens the passwords of the sites' own emergency lines; without it
 	// no gateway gets such a line.
 	Secrets Secrets
@@ -183,7 +183,8 @@ type siteConn struct {
 	pause    time.Duration
 
 	mu        sync.Mutex
-	givenUp   map[string]bool // the Call-IDs endGivenUp is at
+	givenUp   map[invited]uint64 // the calls endGivenUp is at, with the CSeq
+	invites   invites
 	link      sbc.Link
 	since     time.Time
 	remote    string
@@ -575,7 +576,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		link.Close("")
 		return
 	}
-	sc := s.attach(site, link, remote, lineConn{knows: knows, pushed: pushedText(w)})
+	sc := s.attach(site, link, remote, lineConn{knows: knows, marks: slices.Contains(hello.Can, sbc.CanGiveUp), pushed: pushedText(w)})
 	if sc == nil {
 		reason := "site_dropped"
 		if s.stopping() {
@@ -894,10 +895,46 @@ func (sc *siteConn) fromGateway(l sbc.Link, id string, raw []byte) {
 		f.userAgent = msg.Header("User-Agent")
 		sc.mu.Unlock()
 	}
-	_, _ = f.conn.WriteToUDPAddrPort(msg.Bytes(), sc.s.o.Asterisk)
-	if msg.Request && msg.Method == "CANCEL" && msg.Header(sbc.GivenUpHeader) != "" {
-		sc.endGivenUp(msg.FromUser(), msg.CallID())
+	if msg.Request && msg.Method == "INVITE" {
+		sc.mu.Lock()
+		sc.invites.note(callOf(msg), msg.CSeqNumber())
+		sc.mu.Unlock()
 	}
+	given := msg.Request && msg.Method == "CANCEL" && msg.Header(sbc.GivenUpHeader) != ""
+	msg.Drop(sbc.GivenUpHeader)
+	_, _ = f.conn.WriteToUDPAddrPort(msg.Bytes(), sc.s.o.Asterisk)
+	if given {
+		sc.endGivenUp(msg.FromUser(), msg.CallID(), msg.CSeqNumber())
+	}
+}
+
+// invited names a device's call: the hash of its user and the Call-ID, which a phone may
+// make as long as it likes.
+type invited [sha256.Size]byte
+
+func callOf(m *sbc.Message) invited { return sha256.Sum256([]byte(m.FromUser() + "\x00" + m.CallID())) }
+
+// invites are the highest CSeq of the INVITEs that came through, by call, for the newest
+// maxInvites calls of a site.
+type invites struct {
+	seq   map[invited]uint64
+	order []invited
+}
+
+func (i *invites) note(call invited, seq uint64) {
+	if old, ok := i.seq[call]; ok {
+		i.seq[call] = max(old, seq)
+		return
+	}
+	if i.seq == nil {
+		i.seq = map[invited]uint64{}
+	}
+	if len(i.order) >= maxInvites {
+		delete(i.seq, i.order[0])
+		i.order = i.order[1:]
+	}
+	i.seq[call] = seq
+	i.order = append(i.order, call)
 }
 
 const (
@@ -910,24 +947,31 @@ const (
 
 // endGivenUp ends a call whose phone has heard from the gateway that it failed. Asterisk
 // takes the CANCEL of a call that was answered already without ending it, and would wait
-// 32 seconds for a phone that never confirms (#3215).
-func (sc *siteConn) endGivenUp(device, callID string) {
+// 32 seconds for a phone that never confirms (#3215). A phone may call again with the same
+// Call-ID and a higher CSeq: that call is another one and stays.
+func (sc *siteConn) endGivenUp(device, callID string, seq uint64) {
 	if sc.s.o.HangUp == nil || callID == "" {
 		return
 	}
+	call := invited(sha256.Sum256([]byte(device + "\x00" + callID)))
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
-	if sc.givenUp[callID] || len(sc.givenUp) >= maxGivenUp {
+	if !sc.line.marks {
+		return
+	}
+	if at, ok := sc.givenUp[call]; ok && at >= seq || !ok && len(sc.givenUp) >= maxGivenUp {
 		return // the gateway may send it again
 	}
 	if sc.givenUp == nil {
-		sc.givenUp = map[string]bool{}
+		sc.givenUp = map[invited]uint64{}
 	}
-	sc.givenUp[callID] = true
+	sc.givenUp[call] = seq
 	go func() {
 		defer func() {
 			sc.mu.Lock()
-			delete(sc.givenUp, callID)
+			if sc.givenUp[call] == seq {
+				delete(sc.givenUp, call)
+			}
 			sc.mu.Unlock()
 		}()
 		for range givenUpTries {
@@ -936,8 +980,14 @@ func (sc *siteConn) endGivenUp(device, callID string) {
 				return
 			case <-time.After(givenUpAfter):
 			}
+			sc.mu.Lock()
+			another := sc.invites.seq[call] > seq
+			sc.mu.Unlock()
+			if another {
+				return
+			}
 			ctx, cancel := context.WithTimeout(sc.ctx, 5*time.Second)
-			err := sc.s.o.HangUp(ctx, device, callID)
+			err := sc.s.o.HangUp(ctx, device, callID, seq)
 			cancel()
 			if err == nil {
 				return
@@ -950,6 +1000,8 @@ func (sc *siteConn) endGivenUp(device, callID string) {
 const (
 	// maxGivenUp is how many calls the gateway gave up a site ends at once.
 	maxGivenUp = 512
+	// maxInvites is of how many calls a site's relay keeps the last INVITE's number.
+	maxInvites = 4096
 	// maxFlows is how many phone addresses a site's relay keeps sockets
 	// for, userFlows how many of them one user keeps when there are more
 	// (dropFlows).

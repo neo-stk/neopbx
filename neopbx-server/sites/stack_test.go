@@ -81,7 +81,7 @@ type stack struct {
 	grace     time.Duration
 	check     func(context.Context, []string)
 	calls     func(context.Context, func(string) bool) ([]LiveCall, error)
-	hangUp    func(ctx context.Context, device, callID string) error
+	hangUp    func(ctx context.Context, device, callID string, seq uint64) error
 	called    calledLine
 	broken    atomic.Bool // passwords cannot be opened
 }

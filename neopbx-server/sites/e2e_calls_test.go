@@ -166,8 +166,8 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	astIP := netip.MustParseAddr(pbx.Asterisk.IP)
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
 		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{},
-		HangUp: func(ctx context.Context, device, callID string) error {
-			return link.HangUpDeviceCall(ctx, asteriskPort, device, callID)
+		HangUp: func(ctx context.Context, device, callID string, seq uint64) error {
+			return link.HangUpDeviceCall(ctx, asteriskPort, device, callID, seq)
 		}})
 	var noSockets atomic.Bool
 	url, pin := serveGateways(t, svc, &noSockets)

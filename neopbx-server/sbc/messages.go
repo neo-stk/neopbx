@@ -25,7 +25,7 @@ type Hello struct {
 	Host       string `json:"host"`
 	Arch       string `json:"arch"`
 	LANAddress string `json:"lan_address"`
-	// Can is what the gateway knows beyond the first version (CanLine).
+	// Can is what the gateway knows beyond the first version (CanLine, CanGiveUp).
 	Can []string `json:"can,omitempty"`
 }
 

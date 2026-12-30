@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -100,6 +101,11 @@ func (m *Message) Header(name string) string {
 		}
 	}
 	return ""
+}
+
+// Drop takes a header out, however its name is written.
+func (m *Message) Drop(name string) {
+	m.headers = slices.DeleteFunc(m.headers, func(h header) bool { return strings.EqualFold(h.name, name) })
 }
 
 // Headers are all values of a header.
@@ -488,7 +494,8 @@ func Dialled(m *Message) string {
 
 // GivenUpHeader marks a CANCEL whose phone has its answer from the gateway already: it
 // would confirm no answer of the server's any more, so a call that was answered meanwhile
-// is to end too.
+// is to end too. Only the gateway writes it: it takes the header out of what phones send,
+// and says so with CanGiveUp.
 const GivenUpHeader = "X-NeoPBX-Given-Up"
 
 // Cancel is the CANCEL of a phone for its INVITE, from a gateway that gave the call up.

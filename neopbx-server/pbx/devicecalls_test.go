@@ -18,7 +18,7 @@ func callsOfTwo(t *testing.T) *fake.Fake {
 	f := fake.New(clock.NewManual(testStart), fake.Options{})
 	for _, dev := range []string{"dev-1", "dev-2"} {
 		f.AddPhone(dev, asterisk.Party{Number: "201"}, fake.Behaviour{}).CallInWith("112", asterisk.Party{Number: "201"}, nil, map[string]string{
-			channelFacts: "call-of-" + dev + " 127.0.0.1:10020 127.77.0.1:40000 (nothing)"})
+			channelFacts: "call-of-" + dev + " 127.0.0.1:10020 127.77.0.1:40000 (nothing)", channelInvite: "2 INVITE"})
 	}
 	return f
 }
@@ -46,16 +46,19 @@ func TestTheCallsOfDevices(t *testing.T) {
 	}
 }
 
-// A call the phone gave up ends, and no other one of the device or with its id (#3215).
+// A call the phone gave up ends, and no other one of the device or with its id, also not
+// the phone's next call with the same Call-ID (#3215).
 func TestHangingUpACallOfADevice(t *testing.T) {
 	f := callsOfTwo(t)
 	ctx := context.Background()
 	up := func() [2]int { return [2]int{f.Phone("dev-1").Calls(), f.Phone("dev-2").Calls()} }
 	for _, tc := range []struct {
 		device, call string
+		seq          uint64
 		want         [2]int
-	}{{"dev-1", "call-of-dev-2", [2]int{1, 1}}, {"dev-2", "another", [2]int{1, 1}}, {"dev-2", "call-of-dev-2", [2]int{1, 0}}, {"dev-2", "call-of-dev-2", [2]int{1, 0}}} {
-		if err := HangUpDeviceCall(ctx, f, tc.device, tc.call); err != nil || up() != tc.want {
+	}{{"dev-1", "call-of-dev-2", 2, [2]int{1, 1}}, {"dev-2", "another", 2, [2]int{1, 1}}, {"dev-2", "call-of-dev-2", 1, [2]int{1, 1}},
+		{"dev-2", "call-of-dev-2", 22, [2]int{1, 1}}, {"dev-2", "call-of-dev-2", 2, [2]int{1, 0}}, {"dev-2", "call-of-dev-2", 2, [2]int{1, 0}}} {
+		if err := HangUpDeviceCall(ctx, f, tc.device, tc.call, tc.seq); err != nil || up() != tc.want {
 			t.Errorf("%s of %s: %v, calls %v, want %v", tc.call, tc.device, err, up(), tc.want)
 		}
 	}

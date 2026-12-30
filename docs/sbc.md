@@ -245,10 +245,12 @@ there is a tunnel, and keeps late answers from the phone. The same goes for a ph
 its call waits. The gateway cannot accept and end a call that was answered in between, because Asterisk
 asks for the device's password on a `BYE`, and it takes a `CANCEL` after the answer without ending the
 call. So the gateway marks these `CANCEL`s (`X-NeoPBX-Given-Up`): the server passes one on and 0.7 seconds
-later ends what Asterisk still has of the call, found by the device and the Call-ID (`siteConn.endGivenUp`). It
-asks up to five times when Asterisk says nothing. A phone's own `CANCEL` of a call the server has answered with
+later ends what Asterisk still has of the call (`siteConn.endGivenUp`). It asks up to five times when Asterisk says
+nothing. The call is found by the device, the Call-ID and the `CSeq` of its `INVITE`, so a phone that calls again with the
+same Call-ID keeps its new call. The mark is the gateway's own: it takes the header out of what phones send and says so in its
+`hello` (`given_up`), and the server heeds it from such a gateway only. A phone's own `CANCEL` of a call the server has answered with
 anything goes through without the mark, since the phone confirms an answer that crosses it and hangs up itself. With a
-gateway from before the mark, Asterisk hangs up by itself 32 seconds after an answer nobody confirmed.
+gateway that does not say it, Asterisk hangs up by itself 32 seconds after an answer nobody confirmed.
 
 At most 256 calls or 2 MB of them wait, and as many emergency calls beside them.
 
