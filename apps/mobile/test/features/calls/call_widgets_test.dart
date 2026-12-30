@@ -43,8 +43,10 @@ class _SpyActions implements CallActions {
   void sendToVoicemail() {}
   @override
   void reply(String message) {}
+  int hungUp = 0;
+
   @override
-  void hangUp() {}
+  void hangUp() => hungUp++;
   @override
   void setMuted(bool muted) {}
   @override
@@ -71,6 +73,12 @@ class _SpyActions implements CallActions {
   void join() {}
   @override
   void holdAndAnswer() {}
+
+  /// The answers to the question beside an emergency call.
+  final besideEmergency = <bool>[];
+
+  @override
+  void answerBesideEmergency({required bool take}) => besideEmergency.add(take);
 
   int takenAsFax = 0;
 
@@ -491,51 +499,43 @@ void main() {
     expect(permissions.requestedMicrophoneCount, 1);
   });
 
-  testWidgets('beside an emergency call only the button takes another one; the question closes when it is over', (
-    tester,
-  ) async {
-    final telecom = tc.FakeTelecom();
-    final service = MobileCallService(
-      telecom: telecom,
-      permissions: FakeAppPermissions(),
-      phoneDialer: FakePhoneDialer(),
-      connectivity: ce.StaticConnectivityMonitor(),
-      tonePlayer: FakeCallTonePlayer(),
-      tickInterval: const Duration(hours: 1),
-    );
-    addTearDown(() async {
-      await service.dispose();
-      await telecom.dispose();
-    });
-    await pumpLook(
-      tester,
-      ProviderScope(
-        overrides: [
-          callStateSourceProvider.overrideWithValue(service),
-          callNoticesProvider.overrideWith((ref) => service.notices),
-        ],
-        child: const CallSessionHost(child: Center(child: Text('Body'))),
-      ),
-      look: Look.light,
-      height: 780,
-    );
-    const question = 'Take another call during the emergency call? The emergency service keeps hearing you.';
-    final over = Completer<void>();
-    for (final (what, answer) in <(Future<void> Function(), bool)>[
-      (() => tester.sendKeyEvent(LogicalKeyboardKey.enter), false),
-      (() => tester.sendKeyEvent(LogicalKeyboardKey.escape), false),
-      (() => tester.tap(find.text('Stay in the emergency call')), false),
-      (() => tester.tapAt(const Offset(10, 10)), false),
-      (() => tester.tap(find.text('Take the other call')), true),
-      (() async => over.complete(), false),
-    ]) {
-      final asked = service.onAskBesideEmergency!(over.future);
-      await tester.pumpAndSettle();
-      expect(find.text(question), findsOneWidget);
-      await what();
-      await tester.pumpAndSettle();
-      expect(find.text(question), findsNothing);
-      expect(await asked, answer);
+  testWidgets('the question beside an emergency call stands on the call screen, with Hang up in reach', (tester) async {
+    final actions = _SpyActions();
+    for (final (width, height) in const [(390.0, 780.0), (320.0, 568.0), (740.0, 360.0)]) {
+      await pumpLook(
+        tester,
+        CallView(
+          state: const CallViewState(
+            party: CallParty(name: '112', number: '112'),
+            phase: CallPhase.active,
+            emergency: true,
+            asksBesideEmergency: true,
+            waiting: CallParty(name: 'Clara Fernhill', number: '200'),
+          ),
+          actions: actions,
+        ),
+        look: Look.light,
+        width: width,
+        height: height,
+      );
+      const question = 'Take another call during the emergency call? The emergency service keeps hearing you.';
+      expect(find.text(question).hitTestable(), findsOneWidget);
+      expect(find.text('Clara Fernhill'), findsOneWidget);
+      actions
+        ..besideEmergency.clear()
+        ..hungUp = 0;
+      for (final act in [
+        () => tester.sendKeyEvent(LogicalKeyboardKey.enter),
+        () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+        () => tester.tap(find.text('Stay in the emergency call')),
+        () => tester.tap(find.text('Take the other call')),
+        () => tester.tap(find.byType(HangUpButton)),
+      ]) {
+        await act();
+        await tester.pump();
+      }
+      expect(actions.besideEmergency, [false, false, false, true], reason: '$width x $height');
+      expect(actions.hungUp, 1, reason: '$width x $height');
     }
   });
 

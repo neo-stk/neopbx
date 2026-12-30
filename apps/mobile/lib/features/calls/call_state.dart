@@ -311,6 +311,7 @@ class CallViewState {
     this.onHoldFor = Duration.zero,
     this.otherTalks = false,
     this.emergency = false,
+    this.asksBesideEmergency = false,
     this.waiting,
     this.waitingLine,
     this.consulting = false,
@@ -399,6 +400,10 @@ class CallViewState {
 
   /// An emergency call: it is put on hold for no other.
   final bool emergency;
+
+  /// The person turned to another call beside an emergency call: the call
+  /// screen asks whether they take it ([CallActions.answerBesideEmergency]).
+  final bool asksBesideEmergency;
 
   /// A second call ringing during this one.
   final CallParty? waiting;
@@ -500,6 +505,9 @@ abstract interface class CallActions {
   void join();
   void holdAndAnswer();
 
+  /// The answer to [CallViewState.asksBesideEmergency].
+  void answerBesideEmergency({required bool take});
+
   /// Takes the answered call as a fax into the person's own fax box
   /// (`POST /api/calls/{id}/fax`); the person's side of the call ends.
   void takeAsFax();
@@ -559,6 +567,8 @@ class _NoActions implements CallActions {
   void join() {}
   @override
   void holdAndAnswer() {}
+  @override
+  void answerBesideEmergency({required bool take}) {}
   @override
   void openDoor() {}
   @override

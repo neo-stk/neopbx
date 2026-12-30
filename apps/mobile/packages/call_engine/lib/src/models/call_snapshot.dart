@@ -62,6 +62,7 @@ class CallSnapshot {
     this.takeCallId,
     this.serverCallId,
     this.statistics,
+    this.muted = false,
     this.microphoneMissing = false,
     this.microphoneChangedTo,
   });
@@ -101,6 +102,10 @@ class CallSnapshot {
   /// number) runs without one: the other side hears nothing from here.
   final bool microphoneMissing;
 
+  /// The other side hears nothing: the person muted the microphone, or only
+  /// this call.
+  final bool muted;
+
   /// The name of the microphone the call took when its own went away (''
   /// without a name); null while it has its first.
   final String? microphoneChangedTo;
@@ -139,6 +144,7 @@ class CallSnapshot {
     String? serverCallId,
     CallStatistics? statistics,
     bool clearStatistics = false,
+    bool? muted,
     bool? microphoneMissing,
     String? Function()? microphoneChangedTo,
   }) {
@@ -160,6 +166,7 @@ class CallSnapshot {
       takeCallId: takeCallId ?? this.takeCallId,
       serverCallId: serverCallId ?? this.serverCallId,
       statistics: clearStatistics ? null : (statistics ?? this.statistics),
+      muted: muted ?? this.muted,
       microphoneMissing: microphoneMissing ?? this.microphoneMissing,
       microphoneChangedTo: microphoneChangedTo == null ? this.microphoneChangedTo : microphoneChangedTo(),
     );
@@ -188,6 +195,7 @@ class CallSnapshot {
         other.takeCallId == takeCallId &&
         other.serverCallId == serverCallId &&
         other.statistics == statistics &&
+        other.muted == muted &&
         other.microphoneMissing == microphoneMissing &&
         other.microphoneChangedTo == microphoneChangedTo;
   }
@@ -211,6 +219,7 @@ class CallSnapshot {
         takeCallId,
         serverCallId,
         statistics,
+        muted,
         microphoneMissing,
         microphoneChangedTo,
       );

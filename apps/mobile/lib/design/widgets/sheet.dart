@@ -21,7 +21,6 @@ class NeoSheet extends StatelessWidget {
     this.actions = const [],
     this.bottom = true,
     this.scrollable = true,
-    this.stacked = false,
   });
 
   final String title;
@@ -35,10 +34,6 @@ class NeoSheet extends StatelessWidget {
 
   /// The body scrolls inside the sheet (false for a body with its own list).
   final bool scrollable;
-
-  /// The actions stand below each other, the primary one first: for labels
-  /// too long to share a line.
-  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
@@ -110,13 +105,7 @@ class NeoSheet extends StatelessWidget {
               if (actions.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: NeoSpace.s4),
-                  child: stacked
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: NeoSpace.s2,
-                          children: actions.reversed.toList(),
-                        )
-                      : bottom
+                  child: bottom
                       ? Row(
                           children: [
                             for (var i = 0; i < actions.length; i++) ...[

@@ -2996,6 +2996,30 @@ void main() {
       }
     }
 
+    test(
+        'Resume of an emergency call goes on although the person turns back '
+        'to the other call before that one is on hold', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) =
+            talkingAndRinging(async, [], emergency: true);
+        answer(h, second, async);
+        final other = h.media.createdPeers.last;
+        unawaited(h.engine.hold(first));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(first)?.state, CallState.heldByMe);
+        final gate = other.reInviteGate = Completer<void>();
+        unawaited(h.engine.resume(first));
+        async.flushMicrotasks();
+        unawaited(h.engine.resume(second));
+        async.flushMicrotasks();
+        other.reInviteGate = null;
+        gate.complete();
+        async.elapse(const Duration(seconds: 2));
+        expectTalking(h, first, media);
+        done(h, async);
+      });
+    });
+
     test('comes back also when the server refuses every request', () {
       fakeAsync((async) {
         final (:h, :first, :second, :media) =

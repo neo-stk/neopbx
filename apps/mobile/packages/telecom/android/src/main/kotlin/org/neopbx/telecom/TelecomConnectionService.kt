@@ -2,6 +2,7 @@ package org.neopbx.telecom
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -477,7 +478,11 @@ class AndroidTelecomAdapter(context: Context) : TelecomPlatformPort {
     }
 
     override fun markConnectionMuted(callId: String, muted: Boolean) {
-        // Mute state is tracked in Connection and AudioManager; no direct mutator on Connection.
+        // The app mutes its calls itself. Android's own switch, set by a headset or a car, silences all
+        // of them and has to be opened again
+        if (muted) return
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (audio.isMicrophoneMute) audio.isMicrophoneMute = false
     }
 
     override fun disconnectConnection(callId: String, reason: WireEndReason) {

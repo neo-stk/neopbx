@@ -14,6 +14,8 @@ data class ManagedCall(
     var isConnected: Boolean = false,
     var isHeld: Boolean = false,
     var isMuted: Boolean = false,
+    /** What Android itself last said of its microphone during this call: one switch for all calls. */
+    var systemMuted: Boolean = false,
     var groupWithCallId: String? = null,
     /** The caller's picture for the call notification, from the app. */
     var picture: ByteArray? = null,
@@ -390,6 +392,8 @@ class TelecomCoordinator(
         synchronized(lock) {
             val call = requireCallLocked(callId)
             call.isMuted = muted
+            // Android's own switch is opened with it, and what it says of that is not another press
+            if (!muted) calls.values.forEach { it.systemMuted = false }
         }
         telecomPort.markConnectionMuted(callId, muted)
         syncForegroundNotification(preferredCallId = callId)
@@ -550,7 +554,8 @@ class TelecomCoordinator(
     fun onSystemMute(callId: String, muted: Boolean) {
         synchronized(lock) {
             val call = calls[callId] ?: return
-            if (call.isMuted == muted) return
+            if (call.systemMuted == muted) return
+            call.systemMuted = muted
             call.isMuted = muted
         }
         emit(TelecomEvent.CallMuted(callId, muted))

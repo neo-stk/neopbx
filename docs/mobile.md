@@ -1278,14 +1278,21 @@ Who else can use the install key and the session on the same computer:
 - **An emergency call keeps the microphone.** No other call puts it on hold, on no phone system: only
   the person's own Hold does. A call dialled, answered, resumed or taken from another device beside it
   asks first ("Take another call during the emergency call?"), and only the button Take the other call
-  says yes: Enter, Escape and closing the question stay in the emergency call. Until then nothing goes
+  says yes: Enter and Escape stay in the emergency call. The question stands on the call screen in the
+  place of the keys, with Hang up under it, and comes to the front by itself. Until then nothing goes
   out, and the other call rings on or stays on hold. After the yes both calls have microphone and
   sound, and the row of the other one has Hold instead of Swap. An emergency call that still rings
   counts too; another emergency number asks nothing until the first one is answered. A call back from
-  the service is a call like any other here. The question closes when either call is over. A call
-  answered on the phone's own call screen asks in the app; who stays sends it on as unavailable. When
+  the service is a call like any other here. When the emergency call ends before the answer, what the
+  person asked for goes on: the call is answered, the number dialled. There is one question at a time,
+  for the call they turned to last; one about an emergency number stays until it is answered. A call
+  answered on the phone's own call screen asks in the app; who stays sends it on as unavailable, but
+  never one that may be the service calling back: that one rings on, also with call waiting off. When
   the phone's call system holds the emergency call for another one, the call goes on all the same. On a
-  computer the call-waiting tone comes once beside it.
+  computer the call-waiting tone comes once beside it. Mute counts for the call it is pressed in: one
+  from the phone's call screen, a headset or a car mutes the other call and never the emergency call,
+  unless that is the only one. The person's own Mute in the app on the emergency call stays theirs.
+  With a loudspeaker and echo cancelling off, the emergency service may hear the other caller.
 - **An emergency call holds no sign-out back and outlives every one**
   ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
   this device's session. The system is signed out at once: its lists and chats go, its other calls

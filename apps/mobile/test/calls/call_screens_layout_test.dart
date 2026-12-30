@@ -89,6 +89,13 @@ void main() {
     'ask-first': CallSamples.transferAskFirst,
     'joined': CallSamples.joined,
     'second-rings': CallSamples.secondRings,
+    'emergency-asks': const CallViewState(
+      party: CallParty(name: '112', number: '112'),
+      phase: CallPhase.active,
+      emergency: true,
+      asksBesideEmergency: true,
+      waiting: CallParty(name: 'Kanzlei Voss & Partner', number: '+49 30 23125 682'),
+    ),
     'weak': CallSamples.weak,
     'reconnecting': CallSamples.reconnecting,
     'moved': CallSamples.moved,

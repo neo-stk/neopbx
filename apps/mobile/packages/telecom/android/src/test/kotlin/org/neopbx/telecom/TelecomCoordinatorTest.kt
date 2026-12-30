@@ -866,6 +866,38 @@ class TelecomCoordinatorTest {
     }
 
     @Test
+    fun androidsOwnMuteIsHeardOfAtEachPressAndTheAppsMuteStaysOverARouteChange() {
+        val h = createHarness()
+        val events = mutableListOf<TelecomEvent>()
+        h.coordinator.attachEventSink(events::add)
+        for (id in listOf("c1", "c2")) {
+            h.coordinator.startOutgoingCall(
+                WireOutgoingCallRequest(id, "+493023125103", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null, false),
+            )
+        }
+
+        // Muted in the app: what Android says of its own switch with a new route changes nothing
+        h.coordinator.setMuted("c1", true)
+        events.clear()
+        h.coordinator.onSystemMute("c1", false)
+        assertEquals(emptyList<TelecomEvent>(), events)
+
+        // A press on the headset, opened again by the app for the other call; Android says so of the first
+        h.coordinator.onSystemMute("c1", true)
+        h.coordinator.setMuted("c2", false)
+        h.coordinator.onSystemMute("c1", false)
+        h.coordinator.onSystemMute("c1", true)
+        assertEquals(
+            listOf<TelecomEvent>(
+                TelecomEvent.CallMuted("c1", true),
+                TelecomEvent.CallMuted("c2", false),
+                TelecomEvent.CallMuted("c1", true),
+            ),
+            events,
+        )
+    }
+
+    @Test
     fun pushDataMessageWakesCallAndEndedElsewhereCancelsIt() {
         val h = createHarness()
         val events = mutableListOf<TelecomEvent>()

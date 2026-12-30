@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show mapEquals;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +96,6 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
   void _unbind() {
     final service = _boundService;
     if (service?.onRequestPermission == _showPermissionReason) service?.onRequestPermission = null;
-    if (service?.onAskBesideEmergency == _askBesideEmergency) service?.onAskBesideEmergency = null;
   }
 
   Future<bool> _showPermissionReason(CallPermissionKind kind) async {
@@ -130,58 +128,6 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
       ),
     );
     return allowed ?? false;
-  }
-
-  /// Whether to take another call during an emergency call: only the button
-  /// says yes, and the question closes once there is nothing to ask.
-  Future<bool> _askBesideEmergency(Future<void> over) async {
-    if (!mounted) return false;
-    final l10n = context.l10n;
-    var open = true;
-    final answer = showNeoSheet<bool>(
-      context: context,
-      builder: (sheetContext, bottom) {
-        unawaited(
-          over.then((_) {
-            if (open && sheetContext.mounted) Navigator.of(sheetContext).pop(false);
-          }),
-        );
-        void stay() => Navigator.of(sheetContext).pop(false);
-        final sheet = NeoSheet(
-          title: l10n.callEmergencyTitle,
-          bottom: bottom,
-          stacked: true,
-          body: Text(l10n.callEmergencyOtherText, style: NeoText.body.copyWith(color: sheetContext.neo.ink)),
-          actions: [
-            NeoButton(
-              key: const ValueKey('emergency-other-take'),
-              label: l10n.callEmergencyOtherTake,
-              kind: NeoButtonKind.fill,
-              height: bottom ? 48 : 44,
-              onPressed: () => Navigator.of(sheetContext).pop(true),
-            ),
-            NeoButton(
-              key: const ValueKey('emergency-other-stay'),
-              label: l10n.callEmergencyOtherStay,
-              kind: NeoButtonKind.primary,
-              height: bottom ? 48 : 44,
-              onPressed: stay,
-            ),
-          ],
-        );
-        return CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.enter): stay,
-            const SingleActivator(LogicalKeyboardKey.numpadEnter): stay,
-            const SingleActivator(LogicalKeyboardKey.escape): stay,
-          },
-          child: Focus(autofocus: true, child: sheet),
-        );
-      },
-    );
-    final yes = await answer ?? false;
-    open = false;
-    return yes;
   }
 
   void _handleNotice(CallNotice notice) {
@@ -369,9 +315,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     if (source is MobileCallService && !identical(_boundService, source)) {
       _unbind();
       _boundService = source;
-      source
-        ..onRequestPermission = _showPermissionReason
-        ..onAskBesideEmergency = _askBesideEmergency;
+      source.onRequestPermission = _showPermissionReason;
     }
     if (source is MobileCallService) source.mobileName = context.l10n.callMoveMobile;
     ref.listen(callNoticesProvider, (_, next) {

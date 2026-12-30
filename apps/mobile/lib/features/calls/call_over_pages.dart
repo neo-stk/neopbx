@@ -91,17 +91,19 @@ class _CallOverPagesState extends ConsumerState<CallOverPages> {
   }
 
   /// What brings a call to the front: that it begins, that it is answered,
-  /// also from the notification, and that a second one rings.
-  static (bool, bool, bool) _step(CallViewState? call) =>
-      (call != null, call?.phase == CallPhase.incoming, call?.waiting != null);
+  /// also from the notification, that a second one rings, and the question
+  /// beside an emergency call.
+  static (bool, bool, bool, bool) _step(CallViewState? call) =>
+      (call != null, call?.phase == CallPhase.incoming, call?.waiting != null, call?.asksBesideEmergency ?? false);
 
   @override
   Widget build(BuildContext context) {
     ref.listen(currentCallProvider.select((c) => _step(c.value)), (prev, next) {
-      final (up, rings, waits) = next;
+      final (up, rings, waits, asks) = next;
       if (!up) return _drop();
-      final (wasUp, rang, waited) = prev ?? (false, false, false);
-      if (!wasUp || (rang && !rings) || (waits && !waited)) _bring();
+      final (wasUp, rang, waited, asked) = prev ?? (false, false, false, false);
+      if (asks && !asked) ref.read(callBrowsingProvider.notifier).set(false);
+      if (!wasUp || (rang && !rings) || (waits && !waited) || (asks && !asked)) _bring();
     });
     final call = ref.watch(currentCallProvider).value;
     // A computer's window has its title bar here, and the call in its strip

@@ -92,7 +92,7 @@ class StripController extends Notifier<StripState> {
   StripState build() {
     ref.onDispose(() => _fold?.cancel());
     ref.listen<CallViewState?>(currentCallProvider.select((c) => c.value), (prev, next) {
-      if (next != null && prev == null) {
+      if (next != null && (prev == null || next.asksBesideEmergency && !prev.asksBesideEmergency)) {
         _fold?.cancel();
         state = state.copyWith(expanded: true, section: StripSection.call, query: '');
       } else if (next == null && prev != null) {
