@@ -9,8 +9,12 @@ import type { Locator, Page } from '@playwright/test';
 
 export const areaRail = (page: Page): Locator => page.getByRole('navigation', { name: 'Areas', exact: true });
 
-/** The words of the rail's area links: an icon's name is text too, so the whole link has more than its word */
-export const areaWords = (rail: Locator): Locator => rail.getByRole('link').locator('.rail-label');
+/**
+ * The words of the area links, in the rail and in the bar at the bottom of a phone: an icon's name is
+ * text too, so the whole link has more than its word
+ */
+export const areaWords = (rail: Locator): Locator =>
+	rail.getByRole('link').locator('.rail-label, .bottom-rail-btn > span:last-child');
 
 export const entryList = (page: Page, area: string): Locator =>
 	page.getByRole('navigation', { name: area, exact: true });

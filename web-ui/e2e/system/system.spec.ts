@@ -46,6 +46,8 @@ test('the updates tab finds no newer version in the local release list', async (
 	await expect(page.getByText('This is the newest release.', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Install / })).toHaveCount(0);
 	await expect(page.getByLabel('Channel')).toHaveValue('stable');
+	// Nothing half under the top bar, which axe would call too small to hit
+	await page.evaluate(() => window.scrollTo(0, 0));
 	await expectNoAxeViolations(page);
 });
 

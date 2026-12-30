@@ -175,6 +175,8 @@ test.describe('Mailboxes', () => {
 		await stepUpIfAsked(page, saved);
 		expect(bodyOf((await saved).request())).toEqual({ retention_days: 90 });
 		await expect(field).toHaveValue('90');
+		// Nothing half under the top bar, which axe would call too small to hit
+		await page.evaluate(() => window.scrollTo(0, 0));
 		await expectNoAxeViolations(page);
 	});
 });
