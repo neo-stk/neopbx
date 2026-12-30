@@ -1,0 +1,27 @@
+name: Windows update with starts in between
+on:
+  push:
+    branches: [win-update-try]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {what: before, run: "52706430600"}
+          - {what: after, run: "52711554654"}
+    name: update (${{ matrix.what }})
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: The two versions
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n proof-windows -D p
+      - name: Five updates, each with other starts in between
+        shell: pwsh
+        run: ./win-update-try.ps1
