@@ -106498,6 +106498,30 @@
           "text_dark": {
             "type": "string"
           },
+          "muted_light": {
+            "type": "string"
+          },
+          "muted_dark": {
+            "type": "string"
+          },
+          "border_light": {
+            "type": "string"
+          },
+          "border_dark": {
+            "type": "string"
+          },
+          "bubble_light": {
+            "type": "string"
+          },
+          "bubble_dark": {
+            "type": "string"
+          },
+          "error_light": {
+            "type": "string"
+          },
+          "error_dark": {
+            "type": "string"
+          },
           "radius": {
             "type": "string"
           }

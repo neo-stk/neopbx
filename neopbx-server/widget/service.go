@@ -252,7 +252,7 @@ func (s *Service) resolveTheme(deptID int64) *WidgetTheme {
 	if fn == nil {
 		return nil
 	}
-	return fn(deptID)
+	return fn(deptID).populateDerived()
 }
 
 // DB is the store.
@@ -615,6 +615,14 @@ type WidgetTheme struct {
 	SurfaceDark  string `json:"surface_dark,omitempty"`
 	TextLight    string `json:"text_light,omitempty"`
 	TextDark     string `json:"text_dark,omitempty"`
+	MutedLight   string `json:"muted_light,omitempty"`
+	MutedDark    string `json:"muted_dark,omitempty"`
+	BorderLight  string `json:"border_light,omitempty"`
+	BorderDark   string `json:"border_dark,omitempty"`
+	BubbleLight  string `json:"bubble_light,omitempty"`
+	BubbleDark   string `json:"bubble_dark,omitempty"`
+	ErrorLight   string `json:"error_light,omitempty"`
+	ErrorDark    string `json:"error_dark,omitempty"`
 	Radius       string `json:"radius,omitempty"`
 }
 
