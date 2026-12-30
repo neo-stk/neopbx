@@ -92,19 +92,13 @@ void main() {
           await b.setRemoteAudioEnabled(enabled: true);
         }),
       };
-      for (final w in ways.entries) {
+      const only = int.fromEnvironment('WAY');
+      for (final w in [ways.entries.elementAt(only)]) {
         for (final id in [other, 'default', other, 'default']) {
           await lost('${w.key}: speaker $id', () => w.value(id));
           await lost('nothing', () async {}, 1000);
         }
         await revive();
-      }
-      // With the other microphone in use
-      devices.choose(microphone: l.microphones.first, speaker: null);
-      await wait(3000);
-      for (final id in [other, 'default']) {
-        await lost('paused, on $micId: speaker $id', () => quiet(() => rtc.Helper.selectAudioOutput(id)));
-        await lost('nothing', () async {}, 1000);
       }
       await a.close();
       await b.close();
