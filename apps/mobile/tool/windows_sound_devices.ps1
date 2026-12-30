@@ -100,6 +100,11 @@ function Endpoint($name) {
   Get-PnpDevice -Class AudioEndpoint, MEDIA -ErrorAction SilentlyContinue | Format-Table Status, FriendlyName, InstanceId | Out-String | Write-Host
   throw "No sound device $name"
 }
+# Windows turns other programs down during a call, the test's tone too: "Do nothing" instead
+$ducking = 'HKCU:\Software\Microsoft\Multimedia\Audio'
+if (-not (Test-Path $ducking)) { New-Item -Force $ducking | Out-Null }
+Set-ItemProperty $ducking UserDuckingPreference 3 -Type DWord
+
 # The audio service shows a new device to every program only once it has started again
 Restart-Service AudioEndpointBuilder -Force
 Start-Service Audiosrv

@@ -329,8 +329,8 @@ void main() {
     // Closing the window (a window again) with the tray there: Windows
     // sends WM_CLOSE, the runner hands it to the app (onClose), and the
     // first close asks once whether NeoPBX keeps running. Keep running
-    // hides the window.
-    if (defaultTargetPlatform == TargetPlatform.windows) {
+    // hides the window. Without a tray icon a close ends the app.
+    if (defaultTargetPlatform == TargetPlatform.windows && trayShown) {
       final close = await pumpWhileWaiting(
         tester,
         Process.run('powershell', [
