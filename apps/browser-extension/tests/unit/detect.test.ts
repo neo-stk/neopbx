@@ -100,6 +100,10 @@ describe('a selection', () => {
 		expect(numberInSelection('call me at 202', DE, plans)).toBeNull();
 		expect(numberInSelection('', DE, plans)).toBeNull();
 	});
+
+	it('keeps what follows a second zero in parentheses', () => {
+		expect(numberInSelection('+49 (0)30 23125 (0)12', DE, plans)).toBe('+493023125012');
+	});
 });
 
 // Countries without a national prefix, with the plans the build puts in.
