@@ -258,6 +258,19 @@ func (c *Client) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.C
 	return w.model(), nil
 }
 
+// Channels returns every channel Asterisk has.
+func (c *Client) Channels(ctx context.Context) ([]asterisk.Channel, error) {
+	var w []wireChannel
+	if err := c.do(ctx, "list channels", http.MethodGet, "channels", nil, nil, &w, nil); err != nil {
+		return nil, err
+	}
+	out := make([]asterisk.Channel, len(w))
+	for i := range w {
+		out[i] = w[i].model()
+	}
+	return out, nil
+}
+
 func (c *Client) channelCall(ctx context.Context, op, method string, id asterisk.ChannelID, sub string, q url.Values) error {
 	return c.do(ctx, op, method, ch(id)+"/"+sub, q, nil, nil, nil)
 }

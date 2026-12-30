@@ -554,7 +554,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	if failover.IsStandby(saved) {
 		siteSecret = ""
 	}
-	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link.CheckDevices, calls, feats.onsite.Tell)
+	siteSrv := newSites(cfg, db, certManager, siteSecret, saved[sites.KeyPorts], link, calls, feats.onsite.Tell)
 	defer siteSrv.close()
 	certManager.SetChanged(func() {
 		if link != nil {
