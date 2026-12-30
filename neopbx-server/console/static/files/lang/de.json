@@ -4357,6 +4357,13 @@
     "question": "Ist das dein Browser?",
     "started": "Gestartet"
   },
+  "combobox": {
+    "failed": "Die Liste konnte nicht geladen werden.",
+    "found": "{count} gefunden",
+    "none": "Nichts gefunden",
+    "options": "Auswahl",
+    "shown": "{shown} von {total}"
+  },
   "common": {
     "cancel": "Abbrechen",
     "close": "Schließen",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Nimmt Faxe auf der eigenen Nummer an",
     "switch_person_label_other": "Nimmt Faxe auf den eigenen Nummern an",
     "unknown_number": "Unbekannte Nummer"
+  },
+  "file_picker": {
+    "choose": "Datei auswählen",
+    "choose_several": "Dateien auswählen",
+    "none": "Keine Datei ausgewählt",
+    "several": "Dateien: {count}"
   },
   "forwarding": {
     "action_failed": "Das hat nicht geklappt. Versuch es noch einmal.",

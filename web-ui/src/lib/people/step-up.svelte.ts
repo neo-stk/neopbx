@@ -13,8 +13,10 @@
  */
 
 import { ApiError } from '#lib/api/client.ts';
+import { Cancelled } from '#lib/ui/form.svelte.ts';
 
-export class StepUpCancelled extends Error {
+/** A form whose submit throws it keeps its changes and says nothing */
+export class StepUpCancelled extends Cancelled {
 	constructor() {
 		super('step-up cancelled');
 		this.name = 'StepUpCancelled';

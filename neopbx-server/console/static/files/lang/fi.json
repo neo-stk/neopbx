@@ -4357,6 +4357,13 @@
     "question": "Onko tämä selaimesi?",
     "started": "Aloitettu"
   },
+  "combobox": {
+    "failed": "Luetteloa ei voitu ladata.",
+    "found": "Löytyi {count}",
+    "none": "Mitään ei löytynyt",
+    "options": "Vaihtoehdot",
+    "shown": "{shown}/{total}"
+  },
   "common": {
     "cancel": "Peruuta",
     "close": "Sulje",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Ottaa fakseja vastaan omassa numerossaan",
     "switch_person_label_other": "Ottaa fakseja vastaan omissa numeroissaan",
     "unknown_number": "Tuntematon numero"
+  },
+  "file_picker": {
+    "choose": "Valitse tiedosto",
+    "choose_several": "Valitse tiedostot",
+    "none": "Tiedostoa ei ole valittu",
+    "several": "Tiedostoja: {count}"
   },
   "forwarding": {
     "action_failed": "Se ei onnistunut. Yritä uudelleen.",

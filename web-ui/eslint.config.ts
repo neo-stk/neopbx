@@ -2,9 +2,9 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import namedIconControl from './eslint-rules/named-icon-control.ts';
-import noLiteralUiText from './eslint-rules/no-literal-ui-text.ts';
-import noRawFormat from './eslint-rules/no-raw-format.ts';
+import namedIconControl from './kit/eslint-rules/named-icon-control.ts';
+import noLiteralUiText from './kit/eslint-rules/no-literal-ui-text.ts';
+import noRawFormat from './kit/eslint-rules/no-raw-format.ts';
 
 export default ts.config(
 	{
@@ -60,7 +60,7 @@ export default ts.config(
 		rules: { 'local/no-literal-ui-text': 'error', 'local/named-icon-control': 'error' }
 	},
 	// Dates, times, numbers and sizes for people go through #lib/i18n/format.ts
-	// (eslint-rules/no-raw-format.ts says what it reports and which files may)
+	// (kit/eslint-rules/no-raw-format.ts says what it reports and which files may)
 	{
 		files: ['src/**/*.ts', 'src/**/*.svelte'],
 		plugins: { format: { rules: { 'no-raw-format': noRawFormat } } },
@@ -71,7 +71,7 @@ export default ts.config(
 		rules: { '@typescript-eslint/no-non-null-assertion': 'off' }
 	},
 	{
-		files: ['eslint-rules/**', 'scripts/**', '*.config.*'],
+		files: ['scripts/**', '*.config.*'],
 		rules: { '@typescript-eslint/no-explicit-any': 'off' }
 	}
 );

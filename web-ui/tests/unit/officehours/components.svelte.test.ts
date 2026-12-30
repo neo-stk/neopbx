@@ -30,7 +30,7 @@ describe('WeekEditor', () => {
 		expect((screen.getByLabelText('Monday, open until') as HTMLInputElement).value).toBe('17:00');
 		// A closed day opens with its switch
 		const tuesday = screen.getByRole('switch', { name: 'Tuesday open' });
-		expect(tuesday.getAttribute('aria-checked')).toBe('false');
+		expect(tuesday).not.toBeChecked();
 		await fireEvent.click(tuesday);
 		expect(props.hours).toEqual([
 			{ day: 'monday', start: '08:00', end: '17:00' },

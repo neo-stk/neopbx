@@ -2,7 +2,8 @@
 /**
  * The caller's tokens are written twice: tokens.css for the web caller and
  * tokens.json for the phone apps (docs/caller-design.md). Every value of
- * the JSON must be the CSS custom property of the same name, in light and
+ * the JSON must be the CSS custom property of the same name (--np-*, or --ui-*
+ * for those the kit's frame has too), in light and
  * in dark, so a change to one file without the other fails here.
  */
 import fs from 'node:fs';
@@ -38,8 +39,8 @@ function block(selector: string): Map<string, string> {
 		}
 	}
 	const out = new Map<string, string>();
-	for (const m of css.slice(open + 1, end).matchAll(/(--np-[\w-]+):\s*([^;]+);/g))
-		out.set(m[1]!, m[2]!.trim());
+	for (const m of css.slice(open + 1, end).matchAll(/--(?:np|ui)-([\w-]+):\s*([^;]+);/g))
+		if (!m[2]!.startsWith('var(--ui-')) out.set(m[1]!, m[2]!.trim());
 	return out;
 }
 
@@ -91,32 +92,32 @@ describe('the caller tokens', () => {
 
 	test('every colour of tokens.json is the same in tokens.css, light and both dark blocks', () => {
 		for (const [name, value] of Object.entries(json.color.light))
-			expect(light.get(`--np-${name}`), name).toBe(value);
+			expect(light.get(`${name}`), name).toBe(value);
 		for (const [name, value] of Object.entries(json.color.dark)) {
-			expect(darkMedia.get(`--np-${name}`), name).toBe(value);
-			expect(darkSet.get(`--np-${name}`), name).toBe(value);
+			expect(darkMedia.get(`${name}`), name).toBe(value);
+			expect(darkSet.get(`${name}`), name).toBe(value);
 		}
 		expect(Object.keys(json.color.light).sort()).toEqual(Object.keys(json.color.dark).sort());
 	});
 
 	test('the type scale, radii, spacing, sizes, shadows and motion match', () => {
 		for (const [step, t] of Object.entries(json.type)) {
-			expect(light.get(`--np-size-${step}`)).toBe(t.size);
-			expect(light.get(`--np-line-${step}`)).toBe(t.line);
+			expect(light.get(`size-${step}`)).toBe(t.size);
+			expect(light.get(`line-${step}`)).toBe(t.line);
 		}
-		for (const [k, v] of Object.entries(json.radius)) expect(light.get(`--np-radius-${k}`)).toBe(v);
-		for (const [k, v] of Object.entries(json.space)) expect(light.get(`--np-space-${k}`)).toBe(v);
-		for (const [k, v] of Object.entries(json.size)) expect(light.get(`--np-${k}`)).toBe(v);
-		expect(light.get('--np-shadow')).toBe(json.shadow.light);
-		expect(darkSet.get('--np-shadow')).toBe(json.shadow.dark);
-		expect(light.get('--np-motion-digit')).toBe(json.motion.digit);
-		expect(light.get('--np-motion-press')).toBe(json.motion.press);
-		expect(light.get('--np-motion-fill')).toBe(json.motion.fill);
-		expect(light.get('--np-motion-sheet')).toBe(json.motion.sheet);
-		expect(light.get('--np-ease-out')).toBe(json.motion['ease-out']);
-		expect(light.get('--np-press-scale')).toBe(json.motion['press-scale']);
-		expect(norm(light.get('--np-font-display') ?? '')).toBe(norm(json.font.display!));
-		expect(norm(light.get('--np-font-text') ?? '')).toBe(norm(json.font.text!));
+		for (const [k, v] of Object.entries(json.radius)) expect(light.get(`radius-${k}`)).toBe(v);
+		for (const [k, v] of Object.entries(json.space)) expect(light.get(`space-${k}`)).toBe(v);
+		for (const [k, v] of Object.entries(json.size)) expect(light.get(`${k}`)).toBe(v);
+		expect(light.get('shadow')).toBe(json.shadow.light);
+		expect(darkSet.get('shadow')).toBe(json.shadow.dark);
+		expect(light.get('motion-digit')).toBe(json.motion.digit);
+		expect(light.get('motion-press')).toBe(json.motion.press);
+		expect(light.get('motion-fill')).toBe(json.motion.fill);
+		expect(light.get('motion-sheet')).toBe(json.motion.sheet);
+		expect(light.get('ease-out')).toBe(json.motion['ease-out']);
+		expect(light.get('press-scale')).toBe(json.motion['press-scale']);
+		expect(norm(light.get('font-display') ?? '')).toBe(norm(json.font.display!));
+		expect(norm(light.get('font-text') ?? '')).toBe(norm(json.font.text!));
 	});
 
 	test('the type scale has six sizes and nothing else', () => {
@@ -134,8 +135,8 @@ describe('the caller tokens', () => {
 
 	test('reduced motion makes every motion instant', () => {
 		const reduced = block('@media (prefers-reduced-motion: reduce)');
-		for (const k of ['digit', 'press', 'fill', 'sheet']) expect(reduced.get(`--np-motion-${k}`)).toBe('0ms');
-		expect(reduced.get('--np-press-scale')).toBe('1');
+		for (const k of ['digit', 'press', 'fill', 'sheet']) expect(reduced.get(`motion-${k}`)).toBe('0ms');
+		expect(reduced.get('press-scale')).toBe('1');
 	});
 
 	test('every text and button colour pair reaches WCAG AA contrast in both themes', () => {

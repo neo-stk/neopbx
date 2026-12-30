@@ -2,8 +2,10 @@
  * The web caller's design tokens (design "Quiet", docs/caller-design.md).
  * The values are the ones in tokens.json next to this file, which the phone
  * apps read too; tests/unit/caller/tokens.test.ts keeps the two in step.
+ * The 25 the frame has too are called --ui-*, as the kit's components read
+ * them; the kit sets the old --np-* names of those from them.
  * Only the caller's layout (and the kit) import this file. The console has
- * tokens of the same names (--np-ink-3 and others in lib/styles/tokens.css),
+ * tokens of the same names (--ui-ink-3 and others in lib/styles/tokens.css),
  * so every block applies only while the caller is in the document: its
  * layout's .np-app, the kit's caller section (also .np-app) or the mini
  * window's .np-mini-root. A console page opened after the caller keeps its
@@ -21,20 +23,20 @@
 }
 
 :root:where(:has(.np-app, .np-mini-root)) {
-	--np-bg: #ffffff;
+	--ui-bg: #ffffff;
 	--np-canvas: #eff1ed;
-	--np-raised: #ffffff;
-	--np-fill: #f3f5f2;
-	--np-hover: #eef1ec;
-	--np-pressed: #e1e6de;
+	--ui-raised: #ffffff;
+	--ui-fill: #f3f5f2;
+	--ui-hover: #eef1ec;
+	--ui-pressed: #e1e6de;
 	--np-face: #ededed;
 	--np-face-hover: #dfe0e0;
-	--np-ink: #1b1e1f;
-	--np-ink-2: #59615d;
-	--np-ink-3: #636c67;
-	--np-inverse: #ffffff;
-	--np-line: #e4e8e2;
-	--np-line-strong: #cdd3cb;
+	--ui-ink: #1b1e1f;
+	--ui-ink-2: #59615d;
+	--ui-ink-3: #636c67;
+	--ui-inverse: #ffffff;
+	--ui-line: #e4e8e2;
+	--ui-line-strong: #cdd3cb;
 	--np-tint: #f6f9f1;
 	--np-lime: #407a04;
 	--np-lime-hover: #376b03;
@@ -45,10 +47,10 @@
 	--np-red-hover: #a82127;
 	--np-red-pressed: #931c21;
 	--np-on-red: #ffffff;
-	--np-red-ink: #b3232a;
-	--np-amber: #9a5b00;
+	--ui-red-ink: #b3232a;
+	--ui-amber: #9a5b00;
 	--np-focus: #1f6feb;
-	--np-scrim: rgb(20 26 23 / 0.28);
+	--ui-scrim: rgb(20 26 23 / 0.28);
 	--np-shadow: 0 12px 40px rgb(20 28 24 / 0.18);
 }
 
@@ -60,9 +62,9 @@
  */
 :root:where(:has(.np-app, .np-mini-root)),
 .np-shared {
-	--np-font-display: 'Funnel Display', 'IBM Plex Sans', system-ui, sans-serif;
-	--np-font-text: 'IBM Plex Sans', system-ui, sans-serif;
-	--np-numbers: tabular-nums lining-nums;
+	--ui-font-display: 'Funnel Display', 'IBM Plex Sans', system-ui, sans-serif;
+	--ui-font-text: 'IBM Plex Sans', system-ui, sans-serif;
+	--ui-numbers: tabular-nums lining-nums;
 	--np-size-1: 12px;
 	--np-line-1: 16px;
 	--np-size-2: 14px;
@@ -97,18 +99,27 @@
 	--np-call-button: 56px;
 
 	--np-motion-digit: 80ms;
-	--np-motion-press: 120ms;
-	--np-motion-fill: 120ms;
-	--np-motion-sheet: 160ms;
+	--ui-motion-press: 120ms;
+	--ui-motion-fill: 120ms;
+	--ui-motion-sheet: 160ms;
 	--np-ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-	--np-press-scale: 0.97;
+	--ui-press-scale: 0.97;
 }
 
 .np-shared {
 	--np-start: left;
+	/* The old names of what the block above sets: the kit has them on :root, with the console's values */
+	--np-font-display: var(--ui-font-display);
+	--np-font-text: var(--ui-font-text);
+	--np-numbers: var(--ui-numbers);
+	--np-motion-press: var(--ui-motion-press);
+	--np-motion-fill: var(--ui-motion-fill);
+	--np-motion-sheet: var(--ui-motion-sheet);
+	--np-press-scale: var(--ui-press-scale);
 	--np-face: color-mix(in srgb, var(--np-ink) 8%, var(--np-bg));
 	--np-face-hover: color-mix(in srgb, var(--np-ink) 14%, var(--np-bg));
 	--np-red: var(--danger);
+	--ui-red-ink: var(--danger);
 	--np-red-ink: var(--danger);
 	--np-focus: var(--focus);
 }
@@ -116,20 +127,20 @@
 /* Dark follows the system unless the page says light; the console's theme switch sets data-theme */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']):where(:has(.np-app, .np-mini-root)) {
-		--np-bg: #141616;
+		--ui-bg: #141616;
 		--np-canvas: #0c0e0e;
-		--np-raised: #1b1e1e;
-		--np-fill: #1e2222;
-		--np-hover: #232828;
-		--np-pressed: #2c3232;
+		--ui-raised: #1b1e1e;
+		--ui-fill: #1e2222;
+		--ui-hover: #232828;
+		--ui-pressed: #2c3232;
 		--np-face: #2f3131;
 		--np-face-hover: #3c3e3e;
-		--np-ink: #e4e7e7;
-		--np-ink-2: #a3abaa;
-		--np-ink-3: #8a9492;
-		--np-inverse: #141616;
-		--np-line: #2b3231;
-		--np-line-strong: #3d4645;
+		--ui-ink: #e4e7e7;
+		--ui-ink-2: #a3abaa;
+		--ui-ink-3: #8a9492;
+		--ui-inverse: #141616;
+		--ui-line: #2b3231;
+		--ui-line-strong: #3d4645;
 		--np-tint: #1e2618;
 		--np-lime: #a3e635;
 		--np-lime-hover: #b2ee55;
@@ -140,28 +151,28 @@
 		--np-red-hover: #c62a30;
 		--np-red-pressed: #b2252a;
 		--np-on-red: #ffffff;
-		--np-red-ink: #ff8a86;
-		--np-amber: #f0a43a;
+		--ui-red-ink: #ff8a86;
+		--ui-amber: #f0a43a;
 		--np-focus: #58a6ff;
-		--np-scrim: rgb(0 0 0 / 0.55);
+		--ui-scrim: rgb(0 0 0 / 0.55);
 		--np-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
 	}
 }
 :root[data-theme='dark']:where(:has(.np-app, .np-mini-root)) {
-	--np-bg: #141616;
+	--ui-bg: #141616;
 	--np-canvas: #0c0e0e;
-	--np-raised: #1b1e1e;
-	--np-fill: #1e2222;
-	--np-hover: #232828;
-	--np-pressed: #2c3232;
+	--ui-raised: #1b1e1e;
+	--ui-fill: #1e2222;
+	--ui-hover: #232828;
+	--ui-pressed: #2c3232;
 	--np-face: #2f3131;
 	--np-face-hover: #3c3e3e;
-	--np-ink: #e4e7e7;
-	--np-ink-2: #a3abaa;
-	--np-ink-3: #8a9492;
-	--np-inverse: #141616;
-	--np-line: #2b3231;
-	--np-line-strong: #3d4645;
+	--ui-ink: #e4e7e7;
+	--ui-ink-2: #a3abaa;
+	--ui-ink-3: #8a9492;
+	--ui-inverse: #141616;
+	--ui-line: #2b3231;
+	--ui-line-strong: #3d4645;
 	--np-tint: #1e2618;
 	--np-lime: #a3e635;
 	--np-lime-hover: #b2ee55;
@@ -172,10 +183,10 @@
 	--np-red-hover: #c62a30;
 	--np-red-pressed: #b2252a;
 	--np-on-red: #ffffff;
-	--np-red-ink: #ff8a86;
-	--np-amber: #f0a43a;
+	--ui-red-ink: #ff8a86;
+	--ui-amber: #f0a43a;
 	--np-focus: #58a6ff;
-	--np-scrim: rgb(0 0 0 / 0.55);
+	--ui-scrim: rgb(0 0 0 / 0.55);
 	--np-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
 }
 
@@ -189,10 +200,10 @@
 @media (prefers-reduced-motion: reduce) {
 	:root:where(:has(.np-app, .np-mini-root)) {
 		--np-motion-digit: 0ms;
-		--np-motion-press: 0ms;
-		--np-motion-fill: 0ms;
-		--np-motion-sheet: 0ms;
-		--np-press-scale: 1;
+		--ui-motion-press: 0ms;
+		--ui-motion-fill: 0ms;
+		--ui-motion-sheet: 0ms;
+		--ui-press-scale: 1;
 	}
 }
 

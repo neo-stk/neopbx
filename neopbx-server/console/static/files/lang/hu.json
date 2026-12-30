@@ -4357,6 +4357,13 @@
     "question": "Ez a te böngésződ?",
     "started": "Elindítva"
   },
+  "combobox": {
+    "failed": "A lista nem tölthető be.",
+    "found": "{count} találat",
+    "none": "Nincs találat",
+    "options": "Lehetőségek",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "Mégse",
     "close": "Bezárás",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Faxot fogad a saját számán",
     "switch_person_label_other": "Faxot fogad a saját számain",
     "unknown_number": "Ismeretlen szám"
+  },
+  "file_picker": {
+    "choose": "Fájl kiválasztása",
+    "choose_several": "Fájlok kiválasztása",
+    "none": "Nincs kiválasztva fájl",
+    "several": "Fájlok: {count}"
   },
   "forwarding": {
     "action_failed": "Ez nem sikerült. Próbáld újra.",

@@ -4357,6 +4357,13 @@
     "question": "Je to váš prohlížeč?",
     "started": "Spuštěno"
   },
+  "combobox": {
+    "failed": "Seznam se nepodařilo načíst.",
+    "found": "Nalezeno: {count}",
+    "none": "Nic nenalezeno",
+    "options": "Možnosti",
+    "shown": "{shown} z {total}"
+  },
   "common": {
     "cancel": "Zrušit",
     "close": "Zavřít",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Přijímá faxy na svém čísle",
     "switch_person_label_other": "Přijímá faxy na svých číslech",
     "unknown_number": "Neznámé číslo"
+  },
+  "file_picker": {
+    "choose": "Vybrat soubor",
+    "choose_several": "Vybrat soubory",
+    "none": "Není vybrán žádný soubor",
+    "several": "Soubory: {count}"
   },
   "forwarding": {
     "action_failed": "Nepovedlo se to. Zkuste to znovu.",

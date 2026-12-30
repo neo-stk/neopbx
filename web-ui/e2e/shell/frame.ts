@@ -9,8 +9,8 @@ import type { Locator, Page } from '@playwright/test';
 
 export const areaRail = (page: Page): Locator => page.getByRole('navigation', { name: 'Areas', exact: true });
 
-/** The rail's area links, without the logo's link home (named, but with no words on screen) */
-export const areaLinks = (rail: Locator): Locator => rail.getByRole('link').filter({ hasText: /\S/ });
+/** The words of the rail's area links: an icon's name is text too, so the whole link has more than its word */
+export const areaWords = (rail: Locator): Locator => rail.getByRole('link').locator('.rail-label');
 
 export const entryList = (page: Page, area: string): Locator =>
 	page.getByRole('navigation', { name: area, exact: true });

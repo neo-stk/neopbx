@@ -4357,6 +4357,13 @@
     "question": "Đây có phải trình duyệt của bạn?",
     "started": "Bắt đầu lúc"
   },
+  "combobox": {
+    "failed": "Không thể tải danh sách.",
+    "found": "Tìm thấy {count}",
+    "none": "Không tìm thấy gì",
+    "options": "Lựa chọn",
+    "shown": "{shown} trên {total}"
+  },
   "common": {
     "cancel": "Hủy bỏ",
     "close": "Đóng",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Nhận fax trên số của họ",
     "switch_person_label_other": "Nhận fax trên các số của họ",
     "unknown_number": "Số không xác định"
+  },
+  "file_picker": {
+    "choose": "Chọn tệp",
+    "choose_several": "Chọn các tệp",
+    "none": "Chưa chọn tệp nào",
+    "several": "Tệp: {count}"
   },
   "forwarding": {
     "action_failed": "Không thành công. Hãy thử lại.",

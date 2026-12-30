@@ -4357,6 +4357,13 @@
     "question": "นี่คือเบราว์เซอร์ของคุณใช่ไหม",
     "started": "เริ่มเมื่อ"
   },
+  "combobox": {
+    "failed": "โหลดรายการไม่ได้",
+    "found": "พบ {count} รายการ",
+    "none": "ไม่พบรายการ",
+    "options": "ตัวเลือก",
+    "shown": "{shown} จาก {total}"
+  },
   "common": {
     "cancel": "ยกเลิก",
     "close": "ปิด",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "รับแฟกซ์ที่หมายเลขของตน",
     "switch_person_label_other": "รับแฟกซ์ที่หมายเลขของตน",
     "unknown_number": "หมายเลขที่ไม่รู้จัก"
+  },
+  "file_picker": {
+    "choose": "เลือกไฟล์",
+    "choose_several": "เลือกไฟล์",
+    "none": "ยังไม่ได้เลือกไฟล์",
+    "several": "ไฟล์: {count}"
   },
   "forwarding": {
     "action_failed": "ไม่สำเร็จ ลองอีกครั้ง",

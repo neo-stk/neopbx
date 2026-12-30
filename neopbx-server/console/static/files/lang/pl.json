@@ -4357,6 +4357,13 @@
     "question": "Czy to twoja przeglądarka?",
     "started": "Rozpoczęto"
   },
+  "combobox": {
+    "failed": "Nie udało się wczytać listy.",
+    "found": "Znaleziono: {count}",
+    "none": "Nic nie znaleziono",
+    "options": "Opcje",
+    "shown": "{shown} z {total}"
+  },
   "common": {
     "cancel": "Anuluj",
     "close": "Zamknij",
@@ -5510,6 +5517,12 @@
     "switch_person_label_one": "Przyjmuje faksy na swoim numerze",
     "switch_person_label_other": "Przyjmuje faksy na swoich numerach",
     "unknown_number": "Nieznany numer"
+  },
+  "file_picker": {
+    "choose": "Wybierz plik",
+    "choose_several": "Wybierz pliki",
+    "none": "Nie wybrano pliku",
+    "several": "Pliki: {count}"
   },
   "forwarding": {
     "action_failed": "Nie udało się. Spróbuj ponownie.",

@@ -10,8 +10,7 @@
  * and by the shell from the icons the server sends in notifications and
  * search records. The server writes those names as `Icon: "pin"` in its Go
  * files under neopbx-server/console (read when they are there); a name
- * that comes from anywhere else goes in EXTRA_ICONS. The navigation's areas
- * name inline SVGs of the rail (RailIcon), not glyphs.
+ * that comes from anywhere else goes in EXTRA_ICONS.
  *
  * A name counts where it is written as a quoted literal in an icon place.
  * "Named like icon" means an identifier with icon, Icon or ICON in it
@@ -424,8 +423,6 @@ export function collectCandidateIcons(): Map<string, Set<string>> {
 		}
 		for (const file of fs.statSync(dir).isDirectory() ? walkFiles(dir) : [dir]) {
 			const rel = path.relative(UI, file).split(path.sep).join('/');
-			// RailIcon renders inline SVGs for the shell chrome, not Material Symbols font ligatures
-			if (rel === 'kit/src/lib/shell/RailIcon.svelte') continue;
 			// The Icon component turns meanings ("copy") into glyphs; files under static/ write glyphs
 			const writesGlyphs = rel.startsWith('static/');
 			const glyph = writesGlyphs ? (n: string) => n : (n: string) => meanings[n] ?? n;

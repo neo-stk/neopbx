@@ -9,7 +9,9 @@ on a phone over the whole screen.
 The console keeps its own look. The caller's tokens live in `web-ui/src/lib/caller/tokens.css`,
 which only the caller's layout (and the component kit) loads. The console has tokens of the same
 names, so the caller's apply only while the caller is in the document (`.np-app`, or the mini
-window's `.np-mini-root`): a console page opened after the caller keeps its own values. Ink 3 is
+window's `.np-mini-root`): a console page opened after the caller keeps its own values. The 25 names
+that the shared UI kit reads too start with `--ui-`, the caller's own with `--np-`; the `--np-` names of
+those 25 only point at them, so new code writes `--ui-`. Ink 3 is
 the console's, which reads at AA on the background and the fill. This page is the reference for builders; [web-caller.md](web-caller.md) describes what the
 caller does.
 
@@ -28,7 +30,7 @@ Colour:
   nothing else.
 - Red fill only on what ends a call: Hang up, and Decline of a call that rings large. The record dot
   is the one other red fill. A missed call's name and a sentence that says something failed are red
-  ink (`--np-red-ink`).
+  ink (`--ui-red-ink`).
 - Amber only for a call in trouble: the quality bars and the sentence that says why.
 - Flat, as the console ("Flat" in design/console/README.md): no cards, frames or shadows on the page.
   The bar of the running call has the tint, the rows of other calls under it the raised surface; the
@@ -41,7 +43,7 @@ Colour:
 
 Numbers:
 
-- IBM Plex Sans with tabular figures for every number (`--np-numbers`).
+- IBM Plex Sans with tabular figures for every number (`--ui-numbers`).
 - Funnel Display only for the typed number, names on call screens and page titles.
 - Phone numbers go through `formatPhone` in `lib/i18n/format.ts`: "+49 30 23125 417" or
   "030 23125 417", one space between groups. Extensions plain: "202". Times of day through
