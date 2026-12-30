@@ -35,8 +35,8 @@
    "body": {
     "kind": "bytes",
     "type": "text/javascript",
-    "length": 8125,
-    "sha256": "53d7ee890e81822da6302ec8d9e843e326b8464c20b7c72bdce41258ae9aaf2a",
+    "length": 14760,
+    "sha256": "f05e9f536e5bd852d7b6cdec81506b4623611bcb02c0974452595bcb71211808",
     "head": "/*! NeoPBX live chat widget, the call. AGPL-3.0. docs/live-chat.md */\n(function () {\n\t'use strict';\n\n\t// One audio call from the browser to the widget's destination, over the\n\t// guest socket with a one-time grant. A small SIP client: it sends one\n\t// INVITE to \"call\", answers what Asterisk asks ins"
    }
   }

@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "The request is not in the form the chat widget sends.",
     "widget_body_too_large": "The request is too large.",
     "widget_busy": "All lines are busy. Try again in a moment.",
+    "widget_call_over": "This call is over.",
     "widget_calls_off": "Calls are not available right now.",
     "widget_challenge_failed": "The security check failed. Reload the page and try again.",
     "widget_challenge_invalid": "The check before a chat is either the proof of work or off.",

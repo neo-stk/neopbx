@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "La solicitud no tiene la forma que envía el widget de chat.",
     "widget_body_too_large": "La solicitud es demasiado grande.",
     "widget_busy": "Todas las líneas están ocupadas. Inténtalo de nuevo en un momento.",
+    "widget_call_over": "Esta llamada ha terminado.",
     "widget_calls_off": "Las llamadas no están disponibles ahora.",
     "widget_challenge_failed": "La comprobación de seguridad falló. Recarga la página e inténtalo de nuevo.",
     "widget_challenge_invalid": "La comprobación previa al chat es la prueba de trabajo o está desactivada.",

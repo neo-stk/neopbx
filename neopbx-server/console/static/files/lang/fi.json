@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Pyyntö ei ole chat-widgetin lähettämässä muodossa.",
     "widget_body_too_large": "Pyyntö on liian suuri.",
     "widget_busy": "Kaikki linjat ovat varattuja. Yritä hetken päästä uudelleen.",
+    "widget_call_over": "Tämä puhelu on päättynyt.",
     "widget_calls_off": "Puhelut eivät ole nyt käytettävissä.",
     "widget_challenge_failed": "Turvatarkistus epäonnistui. Lataa sivu uudelleen ja yritä uudelleen.",
     "widget_challenge_invalid": "Tarkistus ennen chatia on joko työtodiste tai pois päältä.",

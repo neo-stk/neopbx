@@ -92,6 +92,105 @@ func TestGuestCallReachesOnlyItsDestination(t *testing.T) {
 	h.assertClean()
 }
 
+// A guest whose browser is gone rings nobody and keeps nobody in a call.
+func TestHangUpGuest(t *testing.T) {
+	src := newGuests()
+	h := newHarness(t, func(c *Config) { c.Guests = src })
+	desk := h.user("desk", "301", "Support desk")
+	d1 := h.device(desk, "d1", fake.Behaviour{})
+	visitor := h.ast.AddPhone("gst-w1-1", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+	hangUp := func(id string, want bool) {
+		t.Helper()
+		up, err := h.eng.HangUpGuest(context.Background(), id)
+		if err != nil || up != want {
+			t.Fatalf("hang up %q: %v %v", id, up, err)
+		}
+		h.settle()
+	}
+	for _, answered := range []bool{false, true} {
+		src.claimed = map[string]bool{}
+		src.grants["gst-w1-1"] = Guest{ID: "gst-w1-1/a", Name: "Pia Winter", Destination: Ref{Kind: DestinationExtension, ID: desk.ID}}
+		visitor.DialFrom("neopbx-guests", GuestTarget, "guest")
+		h.settle()
+		if answered {
+			d1.Answer()
+			h.settle()
+		}
+		hangUp("", false)
+		hangUp("gst-w1-1/b", false)
+		if d1.Calls() != 1 {
+			t.Fatal("another call's end ended this one")
+		}
+		hangUp("gst-w1-1/a", true)
+		if d1.Calls() != 0 || visitor.Calls() != 0 {
+			t.Errorf("answered %v: the call goes on without its guest", answered)
+		}
+		hangUp("gst-w1-1/a", false)
+	}
+	h.assertClean()
+}
+
+// A guest whose page was loaded again calls anew and is back in their call:
+// while they talk, and while they wait with music. Where only their old
+// channel hears what plays, the new one is refused and the call stays.
+func TestAGuestComesBackIntoTheirCall(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		dest  DestinationKind
+		stage func(h *harness, desk *fake.Phone)
+		back  bool
+	}{
+		{"talking", DestinationExtension, func(h *harness, desk *fake.Phone) { desk.Answer(); h.settle() }, true},
+		{"waiting with music", "wait", func(*harness, *fake.Phone) {}, true},
+		{"an announcement", "wait", func(h *harness, _ *fake.Phone) { h.advance(1100 * time.Millisecond) }, false},
+		{"ringing", DestinationExtension, func(*harness, *fake.Phone) {}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := newGuests()
+			dests := NewDestinations(30 * time.Second)
+			dests.Register("wait", ResolverFunc(func(*Call, Ref) (Application, error) { return waitThenAnnounce{}, nil }))
+			h := newHarness(t, func(c *Config) { c.Guests, c.Destinations = src, dests })
+			desk := h.user("desk", "301", "Support desk")
+			d1 := h.device(desk, "d1", fake.Behaviour{})
+			before := h.ast.AddPhone("gst-w1-1", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+			after := h.ast.AddPhone("gst-w1-2", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+			own := Guest{ID: "a", Name: "Pia Winter", Destination: Ref{Kind: tc.dest, ID: desk.ID}}
+			src.grants["gst-w1-1"] = own
+			own.Back = true
+			src.grants["gst-w1-2"] = own
+			before.DialFrom("neopbx-guests", GuestTarget, "guest")
+			h.settle()
+			tc.stage(h, d1)
+			after.DialFrom("neopbx-guests", GuestTarget, "guest")
+			h.settle()
+			if got := after.Calls() == 1; got != tc.back {
+				t.Fatalf("the new page is in the call: %v", got)
+			}
+			if got := before.Calls() == 1; got == tc.back {
+				t.Fatalf("the old page is in the call: %v", got)
+			}
+			if tc.dest == DestinationExtension && tc.back && !after.TalksTo(d1) {
+				t.Error("the guest does not talk to the desk")
+			}
+			if len(src.endedIDs()) != 0 {
+				t.Error("the call ended")
+			}
+			if up, err := h.eng.HangUpGuest(context.Background(), "a"); !up || err != nil {
+				t.Fatalf("hang up: %v %v", up, err)
+			}
+			h.settle()
+			if after.Calls()+before.Calls()+d1.Calls() != 0 {
+				t.Error("somebody is left in the call")
+			}
+			if rec := h.call("c1"); rec.Outcome == "" || rec.EndedBy != EndedByCaller {
+				t.Errorf("record %+v", rec)
+			}
+			h.advance(5 * time.Second)
+			h.assertClean()
+		})
+	}
+}
+
 // What else a guest endpoint might send is refused before any routing.
 func TestGuestCallsWithoutAGrantAreRefused(t *testing.T) {
 	src := newGuests()

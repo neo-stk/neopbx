@@ -483,6 +483,15 @@ func (s *Service) HangUpDevice(ctx context.Context, deviceID string, invites []s
 	return s.eng.HangUpDevice(ctx, deviceID, invites)
 }
 
+// HangUpGuest ends the call of a website visitor whose browser is gone
+// (engine.HangUpGuest, #615).
+func (s *Service) HangUpGuest(ctx context.Context, id string) (bool, error) {
+	if s == nil {
+		return false, ErrOff
+	}
+	return s.eng.HangUpGuest(ctx, id)
+}
+
 // EndOtherCalls ends the calls of a device but those it stays for
 // (engine.EndOtherCalls, #2598).
 func (s *Service) EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error) {

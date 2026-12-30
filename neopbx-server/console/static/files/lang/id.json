@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Permintaan tidak dalam bentuk yang dikirim widget chat.",
     "widget_body_too_large": "Permintaan terlalu besar.",
     "widget_busy": "Semua jalur sibuk. Coba lagi sebentar lagi.",
+    "widget_call_over": "Panggilan ini sudah berakhir.",
     "widget_calls_off": "Panggilan tidak tersedia saat ini.",
     "widget_challenge_failed": "Pemeriksaan keamanan gagal. Muat ulang halaman dan coba lagi.",
     "widget_challenge_invalid": "Pemeriksaan sebelum chat adalah bukti kerja atau dimatikan.",

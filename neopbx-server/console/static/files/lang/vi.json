@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Yêu cầu không đúng dạng mà tiện ích trò chuyện gửi.",
     "widget_body_too_large": "Yêu cầu quá lớn.",
     "widget_busy": "Tất cả các đường dây đều bận. Hãy thử lại sau giây lát.",
+    "widget_call_over": "Cuộc gọi này đã kết thúc.",
     "widget_calls_off": "Hiện không thể gọi.",
     "widget_challenge_failed": "Kiểm tra bảo mật không thành công. Hãy tải lại trang và thử lại.",
     "widget_challenge_invalid": "Bước kiểm tra trước khi trò chuyện là bằng chứng công việc hoặc tắt.",

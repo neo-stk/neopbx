@@ -485,6 +485,9 @@ type Call struct {
 	// the application that starts once they are (Enter).
 	leavingHold    asterisk.BridgeID
 	enterAfterHold Application
+	// guest is the ID of the website visitor's call (guest.go), "" for any
+	// other.
+	guest string
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
 	// emergencyFrom is when a call that was no emergency call became one

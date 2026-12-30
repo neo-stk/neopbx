@@ -481,7 +481,12 @@ func (p *public) call(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in tokenInput
+	var in struct {
+		tokenInput
+		// Back asks for the call the visitor is in: their page was
+		// loaded again or their network changed.
+		Back bool `json:"back"`
+	}
 	if !read(w, r, &in) {
 		return
 	}
@@ -489,7 +494,13 @@ func (p *public) call(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	g, err := p.s.StartCall(r.Context(), x, sess, p.visitor(r))
+	var g widget.Grant
+	var err error
+	if in.Back {
+		g, err = p.s.CallBack(sess)
+	} else {
+		g, err = p.s.StartCall(r.Context(), x, sess, p.visitor(r))
+	}
 	if err != nil {
 		fail(w, r, "call", err)
 		return

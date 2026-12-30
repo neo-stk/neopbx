@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Forespørselen har ikke den formen chatwidgeten sender.",
     "widget_body_too_large": "Forespørselen er for stor.",
     "widget_busy": "Alle linjer er opptatt. Prøv igjen om et øyeblikk.",
+    "widget_call_over": "Denne samtalen er over.",
     "widget_calls_off": "Anrop er ikke tilgjengelig akkurat nå.",
     "widget_challenge_failed": "Sikkerhetskontrollen mislyktes. Last inn siden på nytt og prøv igjen.",
     "widget_challenge_invalid": "Kontrollen før en chat er enten arbeidsbeviset eller av.",

@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "요청이 채팅 위젯이 보내는 형식이 아닙니다.",
     "widget_body_too_large": "요청이 너무 큽니다.",
     "widget_busy": "모든 회선이 통화 중입니다. 잠시 후 다시 시도하세요.",
+    "widget_call_over": "이 통화는 끝났습니다.",
     "widget_calls_off": "지금은 전화를 걸 수 없습니다.",
     "widget_challenge_failed": "보안 확인에 실패했습니다. 페이지를 새로 고친 후 다시 시도하세요.",
     "widget_challenge_invalid": "채팅 전 확인은 작업 증명이거나 꺼짐입니다.",

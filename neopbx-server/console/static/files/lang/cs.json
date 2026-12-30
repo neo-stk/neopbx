@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Požadavek nemá podobu, jakou posílá chatovací widget.",
     "widget_body_too_large": "Požadavek je příliš velký.",
     "widget_busy": "Všechny linky jsou obsazené. Zkuste to za chvíli znovu.",
+    "widget_call_over": "Tento hovor už skončil.",
     "widget_calls_off": "Hovory teď nejsou k dispozici.",
     "widget_challenge_failed": "Bezpečnostní kontrola selhala. Načtěte stránku znovu a zkuste to znovu.",
     "widget_challenge_invalid": "Kontrola před chatem je buď důkaz práce, nebo je vypnutá.",

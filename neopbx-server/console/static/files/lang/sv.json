@@ -1472,6 +1472,7 @@
     "widget_body_invalid": "Förfrågan har inte den form som chattwidgeten skickar.",
     "widget_body_too_large": "Förfrågan är för stor.",
     "widget_busy": "Alla linjer är upptagna. Försök igen om en stund.",
+    "widget_call_over": "Det här samtalet är slut.",
     "widget_calls_off": "Samtal är inte tillgängliga just nu.",
     "widget_challenge_failed": "Säkerhetskontrollen misslyckades. Ladda om sidan och försök igen.",
     "widget_challenge_invalid": "Kontrollen före en chatt är antingen arbetsbeviset eller avstängd.",

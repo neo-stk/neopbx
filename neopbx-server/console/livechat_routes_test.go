@@ -915,7 +915,7 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 			t.Errorf("a second call while the first runs: %d %s", a.status, a.raw)
 		}
 		guest, ok := lc.svc.ClaimGuest(context.Background(), user)
-		if !ok || guest.Destination != (engine.Ref{Kind: "extension", ID: ext}) || guest.MaxDuration != 10*time.Minute {
+		if !ok || guest.Back || guest.Destination != (engine.Ref{Kind: "extension", ID: ext}) || guest.MaxDuration != 10*time.Minute {
 			t.Errorf("claim %+v %v", guest, ok)
 		}
 		if strings.ContainsAny(guest.Name, `"<>`) {
@@ -924,7 +924,53 @@ func TestLiveChatCallGrantsReachOnlyTheDestination(t *testing.T) {
 		if _, ok := lc.svc.ClaimGuest(context.Background(), user); ok {
 			t.Error("one grant makes two calls")
 		}
-		lc.svc.GuestEnded(user)
+		// The page is loaded again: a new token for the same call, once, only
+		// for the visitor of the call and only from the widget's pages
+		back := func(cl *client, token string) answer {
+			return cl.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token, "back": true})
+		}
+		if a := back(other, second); a.status != 409 || a.code() != "widget_call_over" {
+			t.Errorf("a visitor without a call comes back into one: %d %s", a.status, a.raw)
+		}
+		call.Away(true)
+		again := back(v, token).want(t, 201, "back").data()
+		if again["user"] != user || again["token"] == g["token"] {
+			t.Errorf("back %v", again)
+		}
+		if _, err := lc.svc.OpenGrant(context.Background(), again["token"].(string), "https://evil.example", "198.51.100.90"); err == nil {
+			t.Error("the way back opens from another origin")
+		}
+		same, err := lc.svc.OpenGrant(context.Background(), again["token"].(string), sitePage, "198.51.100.90")
+		if err != nil || same.ID() != call.ID() {
+			t.Fatalf("back in the call: %v", err)
+		}
+		if _, err := lc.svc.OpenGrant(context.Background(), again["token"].(string), sitePage, "198.51.100.90"); err == nil {
+			t.Error("the way back opens twice")
+		}
+		// A page that was loaded again calls anew, once, and into its own call
+		if own, ok := lc.svc.ClaimGuest(context.Background(), user); !ok || !own.Back || own.ID != guest.ID {
+			t.Errorf("the way back leads to %+v %v", own, ok)
+		}
+		if _, ok := lc.svc.ClaimGuest(context.Background(), user); ok {
+			t.Error("coming back makes a second call")
+		}
+		// Gone and calling anew, the visitor gives the old call up, and its
+		// end does not touch the new one
+		call.Away(true)
+		g = v.plain("POST", "/widget/v1/w/"+key+"/call", map[string]any{"token": token}).want(t, 201, "a new call").data()
+		if !closed(call.Ended()) {
+			t.Error("the old call goes on beside the new one")
+		}
+		if call, err = lc.svc.OpenGrant(context.Background(), g["token"].(string), sitePage, "198.51.100.90"); err != nil {
+			t.Fatal(err)
+		}
+		lc.svc.GuestEnded(guest.ID)
+		time.Sleep(50 * time.Millisecond)
+		if closed(call.Ended()) {
+			t.Error("the end of the old call ended the new one")
+		}
+		guest, _ = lc.svc.ClaimGuest(context.Background(), user)
+		lc.svc.GuestEnded(guest.ID)
 		select {
 		case <-call.Ended():
 		case <-time.After(5 * time.Second):
@@ -943,5 +989,15 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("condition not met in time")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// closed reports whether a channel is closed.
+func closed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }
