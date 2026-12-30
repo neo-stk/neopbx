@@ -1418,6 +1418,9 @@ Who else can use the install key and the session on the same computer:
     the devices are looked at every 2 seconds while a call is up or a list is open.
   - WebRTC knows the system's default on Linux and macOS. On Windows the runner asks for the default
     for calls (`defaults` on the `desktop_sound` channel).
+  - On macOS every call stops sending for a moment while the microphone changes
+    (`FlutterWebRtcPeerConnection.whileNoneSends`): changed while WebRTC records, it delivers no sound
+    any more. The other side misses about a second.
   - During a call the list stands beside the keys, or over the upper part of the page where there is no
     room. Hang up stays in sight and works with the first click. Docked to a screen edge, Audio opens
     the call with the list.

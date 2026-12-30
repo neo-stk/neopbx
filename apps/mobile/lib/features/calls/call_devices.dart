@@ -10,8 +10,8 @@ import '../settings/settings_providers.dart';
 
 export 'package:call_engine/call_engine.dart' show CallDevice, CallDeviceList, findDevice, forCalls;
 
-/// The system's default microphone and speaker, which the runner reads where
-/// the call audio does not say.
+/// The system's default microphone and speaker for calls, which the runner
+/// reads on Windows: the call audio does not say there.
 Future<({String? microphone, String? speaker})> _systemDefaults() async {
   try {
     final ids = await const MethodChannel('org.neopbx.app/desktop_sound').invokeMapMethod<String, String?>('defaults');
