@@ -235,12 +235,13 @@ func (h *handlers) mayAddExtension(ctx context.Context, g *access.Grants, id int
 	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM extensions WHERE account_id = ?`, id).Scan(&has); err != nil || has > 0 {
 		return false, err
 	}
-	if scope.All {
-		return true, nil
-	}
 	target, err := access.Load(ctx, h.d.Store, id)
 	if err != nil {
 		return false, err
+	}
+	if scope.All {
+		// Without a department and a system role no department takes them
+		return target.SystemRole != "" || len(target.Memberships()) > 0, nil
 	}
 	for d := range target.Memberships() {
 		if scope.Contains(d) {

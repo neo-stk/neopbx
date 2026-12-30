@@ -1268,7 +1268,7 @@
 				</section>
 			{/if}
 
-			{#if canEditAccount || canEditExtension || canEditForwarding || canEditBox}
+			{#if canEditAccount || (p.extension && canEditExtension) || canEditForwarding || canEditBox}
 				<SaveBar label={t('users.save')} {dirty} {busy} {status} />
 			{/if}
 		</form>
