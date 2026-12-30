@@ -311,6 +311,11 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		// A revision says nothing of the labels its reader may not see, and the
+		// ones kept above are from before the lock
+		if !sameKeys(old, now) {
+			return routeutil.ErrChangedMeanwhile
+		}
 		if cover(now, hidden); !routeutil.MatchesVersion(r, keysRevision(now)) {
 			return routeutil.ErrChangedMeanwhile
 		}

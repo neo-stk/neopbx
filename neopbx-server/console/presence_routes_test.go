@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -148,6 +149,29 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 		g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{
 			map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt, "label": ""},
 		}}).want(t, 200, "gina keeps the owner's key")
+		// Somebody renames that key while her save is on its way
+		revision = g.do("GET", "/api/devices/"+ownDev+"/keys", nil).want(t, 200, "gina reads the keys again").data()["revision"].(string)
+		g.headers = map[string]string{"If-Match": `"` + revision + `"`}
+		answered := make(chan answer, 1)
+		if err := db.InTx(context.Background(), func(tx *store.Tx) error {
+			_, err := tx.Exec(context.Background(), `UPDATE device_keys SET label = 'Sales floor' WHERE label = 'Sales desk'`)
+			go func() {
+				answered <- g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{
+					map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt, "label": ""},
+				}})
+			}()
+			time.Sleep(300 * time.Millisecond)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		late := <-answered
+		if k := owner.do("GET", "/api/devices/"+ownDev+"/keys", nil).want(t, 200, "the keys after both").data()["keys"].([]any)[1].(map[string]any); k["label"] != "Sales floor" {
+			t.Errorf("Gina's save (%d) brought the label %q back", late.status, k["label"])
+		}
+		if _, err := db.Exec(context.Background(), `UPDATE device_keys SET label = 'Sales desk' WHERE label = 'Sales floor'`); err != nil {
+			t.Fatal(err)
+		}
 		g.headers = nil
 		// The phone's files hold the key's number and label for the owner
 		// only (#1052).
