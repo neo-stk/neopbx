@@ -162,7 +162,9 @@ export const BackupTarget = v.object({
 	on_own_disk: v.boolean(),
 	own_disk: v.boolean(),
 	/** The files can be read on the way there */
-	open_line: v.boolean()
+	open_line: v.boolean(),
+	/** It took the sign-in before: another host key or certificate needs the password again */
+	answered: v.boolean()
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];

@@ -332,7 +332,8 @@ own name once it is complete. On SMB and FTP the server's size of it is compared
 Give NeoPBX an account of its own on the file server, with rights on that folder only and a long random password. The sign-in to a
 share (NTLMv2) gives the server at that address an answer it can try passwords against.
 
-A target that trusts another host key or certificate than before asks for the password again, as for another host.
+Whoever has a target trust another host key or certificate than before gives its password again, as for another host. The same goes for a
+first one when the target already answered without, as with a certificate from a public authority.
 
 The SMB client runs in a process of its own (`backup/target/smb_process.go`): the server connects, where the
 target's networks are checked, and hands the connection over. Whatever a file server sends, only that target can

@@ -18191,7 +18191,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set needs the password again."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set, or adds one to a target that answered before, needs the password again."
                   },
                   "share": { "type": "string", "description": "smb: the name of the share." },
                   "domain": {
@@ -18353,7 +18353,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set needs the password again."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. ftp: the SHA-256 fingerprint of a certificate the admin trusts though no public authority signed it for the host. Empty until a test names it. A PATCH that changes one that is set, or adds one to a target that answered before, needs the password again."
                   },
                   "share": { "type": "string", "description": "smb: the name of the share." },
                   "domain": {
@@ -79875,7 +79875,8 @@
           "other_server_since",
           "on_own_disk",
           "own_disk",
-          "open_line"
+          "open_line",
+          "answered"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79936,6 +79937,10 @@
           "open_line": {
             "type": "boolean",
             "description": "The files can be read on the way there: FTP without TLS, S3 over http, or a file server that did not encrypt at the last test or copy. A backup with a passphrase is sealed all the same."
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "sftp and ftp: the target took the sign-in with this account before. A PATCH that trusts another host_key needs the password then."
           }
         }
       },

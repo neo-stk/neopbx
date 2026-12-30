@@ -51,7 +51,18 @@ func TestAnFTPTargetThroughTheConsole(t *testing.T) {
 			body["host_key"] = other
 			owner.do("PATCH", at, body).want(t, 400, "another certificate with the stored password")
 		}
+		// The same for one that answered and trusts none, as with a certificate a
+		// public authority signed
+		body["host_key"], body["password"] = "", "secret"
+		if got := owner.do("PATCH", at, body).want(t, 200, "no certificate of its own").data(); got["answered"] != true {
+			t.Errorf("a target that answered: %v", got["answered"])
+		}
+		delete(body, "password")
 		body["host_key"] = shown["presented"]
+		owner.do("PATCH", at, body).want(t, 400, "a first certificate of a target that answered")
+		body["password"] = "secret"
+		owner.do("PATCH", at, body).want(t, 200, "with the password")
+		delete(body, "password")
 
 		for what, change := range map[string][2]any{"another host": {"host", "192.0.2.7"}, "another user": {"user", "other"}, "no encryption": {"tls", "none"}} {
 			was, had := body[change[0].(string)]

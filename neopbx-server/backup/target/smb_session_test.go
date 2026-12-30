@@ -22,6 +22,8 @@ func TestAShareOpensOnlyInASessionOfThePerson(t *testing.T) {
 		smbtest.Early:    "did not accept the sign-in as Anna",
 		smbtest.Unsigned: "signature",
 		smbtest.Changed:  "changed what the two agreed on",
+		smbtest.Encrypts: "",
+		smbtest.Clear:    "unencrypted answer",
 	} {
 		t.Run(string(way), func(t *testing.T) {
 			t.Parallel()
@@ -32,8 +34,9 @@ func TestAShareOpensOnlyInASessionOfThePerson(t *testing.T) {
 			if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 				t.Fatalf("%v, want %q", err, want)
 			}
-			if want == "" && !tg.OpenLine() {
-				t.Error("SMB 2 counts as encrypted")
+			// From SMB 3 on it is encrypted, though the server does not ask for it
+			if want == "" && tg.OpenLine() != (way != smbtest.Encrypts) {
+				t.Errorf("readable on the way: %v", tg.OpenLine())
 			}
 		})
 	}

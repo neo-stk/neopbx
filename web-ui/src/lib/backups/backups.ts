@@ -338,7 +338,8 @@ export function secretsStay(v: TargetValues, stored: BackupTarget | null): store
  */
 export function passwordStays(v: TargetValues, stored: BackupTarget | null): boolean {
 	if (!secretsStay(v, stored) || !stored.password_set) return false;
-	return !['sftp', 'ftp'].includes(v.kind) || !stored.host_key || v.host_key.trim() === stored.host_key;
+	const first = !stored.host_key && !stored.answered;
+	return !['sftp', 'ftp'].includes(v.kind) || first || v.host_key.trim() === stored.host_key;
 }
 
 export function targetProblems(v: TargetValues, stored: BackupTarget | null): Record<string, string> {

@@ -109,7 +109,7 @@
 				});
 				if (!trust) return;
 				const key = r.host_key.presented;
-				if (tg.host_key && tg.password_set) {
+				if ((tg.host_key || tg.answered) && tg.password_set) {
 					// Another one than before gets the password only from somebody who knows it
 					trusting = key;
 					editing = tg;

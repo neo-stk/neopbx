@@ -261,8 +261,13 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 		old := target.SecretsOf(have.Settings)
 		if st.Password == "" && old.Password != "" {
 			// As for another server: whoever trusts something new shows that
-			// they know the password it will get
-			if have.Settings.HostKey != "" && !sameTrust(have.Settings, st) {
+			// they know the password it will get. Only a target that never
+			// answered and trusted nothing has its first trust without
+			answered, err := Answered(ctx, s.env.Store, []TargetRow{have})
+			if err != nil {
+				return TargetRow{}, err
+			}
+			if (have.Settings.HostKey != "" || answered[have.ID]) && !sameTrust(have.Settings, st) {
 				return TargetRow{}, &target.SettingsError{Field: "password", Reason: "another host key or certificate is trusted, so the password is needed again"}
 			}
 			st.Password = old.Password
@@ -424,6 +429,9 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 		return err
 	}
 	if err := s.provedForStandby(ctx, proof, id); err != nil {
+		return err
+	}
+	if _, err := s.env.Store.Exec(ctx, `DELETE FROM server_config WHERE key IN (?, ?)`, openLineKey(id), answeredKey(id)); err != nil {
 		return err
 	}
 	_, err := s.env.Store.Exec(ctx, `DELETE FROM backup_targets WHERE id = ?`, id)

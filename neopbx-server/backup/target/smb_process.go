@@ -50,7 +50,7 @@ func MaybeSMB() {
 type smbOrder struct {
 	Op                                     string
 	Address, Share, User, Password, Domain string
-	Timeout                                time.Duration
+	Timeout, Limit                         time.Duration
 	Name, To                               string
 	Data                                   []byte
 	Last                                   bool
@@ -165,7 +165,10 @@ func endWithParent(parent int) {
 
 // smbLimit is how long the process waits for a file server that says nothing.
 // The target gives up before (maxSilence).
-const smbLimit = maxSilence + time.Minute
+var smbLimit = maxSilence + time.Minute
+
+// noAnswer begins the process's last words when it gives up on a server.
+const noAnswer = "no answer for "
 
 // smbWork is what the process does, for its own limit.
 type smbWork struct {
@@ -188,9 +191,9 @@ func (w *smbWork) over(now time.Time) bool {
 
 func (w *smbWork) watch() {
 	for !w.over(time.Now()) {
-		time.Sleep(time.Second)
+		time.Sleep(min(time.Second, w.limit/10))
 	}
-	fmt.Fprintf(os.Stderr, "no answer for %s\n", w.limit)
+	fmt.Fprintf(os.Stderr, "%s%s\n", noAnswer, w.limit)
 	os.Exit(1)
 }
 
@@ -202,7 +205,7 @@ func serveSMB(conn net.Conn, stdin io.Reader, stdout io.Writer) {
 	if in.Decode(&first) != nil {
 		return
 	}
-	at := &smbWork{limit: smbLimit}
+	at := &smbWork{limit: first.Limit}
 	go at.watch()
 	at.begin()
 	ctx, cancel := context.WithTimeout(context.Background(), first.Timeout)
@@ -355,7 +358,7 @@ func openSMB(ctx context.Context, s Settings, o Options) (Target, error) {
 	}
 	stop := context.AfterFunc(dctx, func() { p.close() })
 	defer stop()
-	a, err := p.order(smbOrder{Op: "open", Address: addr, Share: s.Share, User: s.User, Password: s.Password, Domain: s.Domain, Timeout: o.Timeout})
+	a, err := p.order(smbOrder{Op: "open", Address: addr, Share: s.Share, User: s.User, Password: s.Password, Domain: s.Domain, Timeout: o.Timeout, Limit: smbLimit})
 	if err != nil {
 		p.close()
 		if dctx.Err() != nil {
@@ -460,7 +463,11 @@ func (p *smbProcess) gone() error {
 	case <-p.ended:
 	}
 	_ = p.close()
-	if said := p.said.String(); said != "" {
+	said := p.said.String()
+	if strings.HasPrefix(said, noAnswer) {
+		return fmt.Errorf("target: the file server gave %s", said)
+	}
+	if said != "" {
 		return fmt.Errorf("target: the file server sent an answer that does not read (%s)", said)
 	}
 	return errBroken

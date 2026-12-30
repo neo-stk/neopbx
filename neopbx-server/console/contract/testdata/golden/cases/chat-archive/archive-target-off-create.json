@@ -41,6 +41,7 @@
      "data": {
       "access_key_id": "",
       "allowed_networks": [],
+      "answered": false,
       "bucket": "",
       "created_at": "<time>",
       "domain": "",

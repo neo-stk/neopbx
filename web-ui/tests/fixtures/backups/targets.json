@@ -34,7 +34,8 @@
 				"other_server_since": null,
 				"on_own_disk": false,
 				"own_disk": false,
-				"open_line": false
+				"open_line": false,
+				"answered": false
 			}
 		],
 		"total": 1,

@@ -32,6 +32,7 @@
      "data": {
       "access_key_id": "<id>",
       "allowed_networks": [],
+      "answered": false,
       "bucket": "fernhill-pbx-backups",
       "created_at": "<time>",
       "domain": "",

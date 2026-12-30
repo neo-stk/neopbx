@@ -100,7 +100,7 @@ func (s *Service) openForCopy(ctx context.Context, t TargetRow) (target.Target, 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.noteLine(ctx, t, tg); err != nil {
+	if err := s.opened(ctx, t, tg); err != nil {
 		tg.Close()
 		return nil, err
 	}

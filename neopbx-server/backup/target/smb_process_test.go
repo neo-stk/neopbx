@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cloudsoda/go-smb2/smbtest"
 )
 
 // However the SMB client's process ends, the target says why, and the next one
@@ -94,6 +96,28 @@ func TestTheSMBClientsOwnLimit(t *testing.T) {
 	}
 	if smbLimit <= maxSilence {
 		t.Error("the process ends before the target gives up")
+	}
+}
+
+// The process itself ends when the server says nothing for as long as its limit,
+// whatever the target waits for.
+func TestTheSMBClientGivesUpOnASilentServer(t *testing.T) {
+	defer func(was time.Duration) { smbLimit = was }(smbLimit)
+	smbLimit = 300 * time.Millisecond
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		if c, err := ln.Accept(); err == nil {
+			smbtest.Serve(c, smbtest.Silent, "Anna", "a password")
+		}
+	}()
+	start := time.Now()
+	_, err = Open(t.Context(), Settings{Kind: KindSMB, Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, Share: "Backups", User: "Anna", Password: "a password"}, Options{Timeout: 20 * time.Second, AllowLoopback: true})
+	if err == nil || !strings.Contains(err.Error(), "no answer for 300ms") || time.Since(start) > 10*time.Second {
+		t.Errorf("%v after %s", err, time.Since(start))
 	}
 }
 

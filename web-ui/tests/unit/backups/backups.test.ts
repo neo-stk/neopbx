@@ -187,6 +187,10 @@ describe('a target', () => {
 			password: 'backups.password_needed'
 		});
 		expect(targetProblems({ ...sftp, host_key: 'ssh-ed25519 BBBB' }, stored)).toEqual({});
+		// The first trust of one that answered without, as with a public certificate, is no first one
+		expect(targetProblems({ ...sftp, host_key: 'AA:BB' }, { ...stored, answered: true })).toEqual({
+			password: 'backups.password_needed'
+		});
 		// Nor in the clear to where it went encrypted before
 		const encrypted = { ...stored, kind: 'ftp' as const, port: 21, tls: 'explicit' as const };
 		expect(targetProblems({ ...ftp, tls: 'explicit' }, encrypted)).toEqual({});
