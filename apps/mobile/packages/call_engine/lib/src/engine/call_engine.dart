@@ -443,7 +443,7 @@ class CallEngine {
     }
 
     final pc = await _config.mediaEngine.createPeerConnection(
-      iceServers: _iceServers,
+      iceServers: await _iceServersForCall(limit),
       iceGatheringTimeout: _config.iceGatheringTimeout,
     );
     await pc.addAudioTransceiver();
@@ -571,8 +571,15 @@ class CallEngine {
       return;
     }
 
+    final iceServers = await _iceServersForCall(null);
+    if (call.isEnded || !_started || _disposed) {
+      call.answering = false;
+      await _releaseAudioIfIdle();
+      return;
+    }
+
     final pc = await _config.mediaEngine.createPeerConnection(
-      iceServers: _iceServers,
+      iceServers: iceServers,
       iceGatheringTimeout: _config.iceGatheringTimeout,
     );
     if (call.isEnded || !_started || _disposed) {
@@ -1400,7 +1407,28 @@ class CallEngine {
   /// gets no answer would keep the phone away for its whole timeout (#2311).
   static const Duration iceServersWait = Duration(seconds: 2);
 
+  /// How long a call that is dialled or answered before their first answer
+  /// waits for them: without a relay some networks carry no sound.
+  static const Duration callWaitsForIceServers = Duration(seconds: 2);
+
   int _iceServersAsked = 0;
+  bool _iceServersKnown = false;
+
+  /// The question for the relay servers while none has been answered yet.
+  Future<void>? _firstIceServers;
+
+  /// The relay servers for a call's connection. For an emergency call the
+  /// wait is part of [limit], its one time for finding an address.
+  Future<List<IceServer>> _iceServersForCall(_Limit? limit) async {
+    final first = _firstIceServers;
+    if (first != null) {
+      await Future.any([
+        first,
+        if (limit != null) limit.over,
+      ]).timeout(callWaitsForIceServers, onTimeout: () {});
+    }
+    return _iceServers;
+  }
 
   /// Asks for the relay servers. Done when they are there, or after
   /// [iceServersWait]; an answer that comes later still counts.
@@ -1415,13 +1443,23 @@ class CallEngine {
         final servers = List<IceServer>.from(await provider.fetchIceServers());
         if (asked == _iceServersAsked) {
           _iceServers = servers;
+          _iceServersKnown = true;
         }
       } catch (_) {
         // Relay credentials are helpful, not mandatory for LAN or direct ICE.
       }
     }
 
-    await ask().timeout(iceServersWait, onTimeout: () {});
+    final answer = ask();
+    if (!_iceServersKnown) {
+      _firstIceServers = answer;
+      unawaited(answer.whenComplete(() {
+        if (identical(_firstIceServers, answer)) {
+          _firstIceServers = null;
+        }
+      }));
+    }
+    await answer.timeout(iceServersWait, onTimeout: () {});
   }
 
   void _scheduleCredentialRefresh(SipCredentials creds) {

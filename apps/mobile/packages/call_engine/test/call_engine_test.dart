@@ -184,6 +184,98 @@ void main() {
       });
     });
 
+    group('a call before the relay servers are known (#2311)', () {
+      void run(
+        void Function(FakeAsync async, _TestHarness h, Completer<List<IceServer>> answer) body,
+      ) {
+        fakeAsync((async) {
+          final answer = Completer<List<IceServer>>();
+          var asked = 0;
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+            iceServerProvider: CallbackIceServerProvider(
+              // Only the first question is ever answered
+              () => asked++ == 0 ? answer.future : Completer<List<IceServer>>().future,
+            ),
+          );
+          unawaited(h.engine.start());
+          async.elapse(const Duration(milliseconds: 2100));
+          expect(h.engine.state.registration, RegistrationState.registered);
+          body(async, h, answer);
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+
+      final servers = [
+        IceServer(urls: const <String>['turn:turn.example.com:3478']),
+      ];
+
+      test('dialled, it waits for them', () {
+        run((async, h, answer) {
+          unawaited(h.engine.dial('201'));
+          async.elapse(const Duration(milliseconds: 500));
+          expect(h.media.createdPeers, isEmpty);
+          answer.complete(servers);
+          async.flushMicrotasks();
+          expect(h.media.createdPeers.single.iceServers, hasLength(1));
+        });
+      });
+
+      test('incoming, it rings at once, and the answer waits', () {
+        run((async, h, answer) {
+          final callId = h.server.sendIncomingInvite(fromNumber: '201');
+          async.flushMicrotasks();
+          expect(h.engine.state.callById(callId)?.state, CallState.ringingIn);
+          unawaited(h.engine.answer(callId));
+          async.elapse(const Duration(milliseconds: 500));
+          expect(h.media.createdPeers, isEmpty);
+          answer.complete(servers);
+          async.flushMicrotasks();
+          expect(h.media.createdPeers.single.iceServers, hasLength(1));
+          expect(h.engine.state.callById(callId)?.state, CallState.connecting);
+        });
+      });
+
+      test('incoming, the caller may give up while the answer waits', () {
+        run((async, h, answer) {
+          final callId = h.server.sendIncomingInvite(fromNumber: '201');
+          async.flushMicrotasks();
+          unawaited(h.engine.answer(callId));
+          async.elapse(const Duration(milliseconds: 500));
+          h.server.sendCancelForIncoming(callId);
+          async.elapse(const Duration(seconds: 3));
+          expect(h.media.createdPeers, isEmpty);
+          expect(h.media.openedTracks.every((t) => t.disposed), isTrue);
+        });
+      });
+
+      for (final (number, emergency) in [('201', false), ('112', true)]) {
+        test('$number goes out without them after two seconds', () {
+          run((async, h, answer) {
+            unawaited(h.engine.dial(number, microphoneOptional: emergency));
+            async.elapse(const Duration(milliseconds: 1900));
+            expect(h.media.createdPeers, isEmpty);
+            async.elapse(const Duration(milliseconds: 200));
+            expect(h.media.createdPeers.single.iceServers, isEmpty);
+          });
+        });
+      }
+
+      test('once they are known, a new question holds up no call', () {
+        run((async, h, answer) {
+          answer.complete(servers);
+          async.flushMicrotasks();
+          h.credentials.password = 'secret-2';
+          h.server.password = 'secret-2';
+          async.elapse(const Duration(hours: 7, minutes: 15));
+          unawaited(h.engine.dial('201'));
+          async.flushMicrotasks();
+          expect(h.media.createdPeers.single.iceServers, hasLength(1));
+        });
+      });
+    });
+
     test('refetches credentials on 401 refusal and fails if password unchanged', () {
       fakeAsync((async) {
         final h = _TestHarness(
