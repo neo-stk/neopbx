@@ -4266,12 +4266,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final own = _ownServerCall(slot, snap);
     final fax = _faxOf(slot, own);
     // Take as fax only where it can work: an answered call of two with
-    // someone from outside (another extension's device is no fax machine).
+    // someone from outside (another extension's device is no fax machine),
+    // and never the emergency service.
     final fromOutside = own != null && own.remote.extension.isEmpty && own.remote.trunkId.isNotEmpty;
     final takeFaxAllowed =
         !slot.parted &&
         fax == null &&
         fromOutside &&
+        !(meta?.emergency ?? false) &&
         snap.state == ce.CallState.answered &&
         onHold == null &&
         waiting == null &&
