@@ -404,6 +404,7 @@ class CallerUi {
 
 	/** Joins the two calls into one with all three (the engine) */
 	async join(first: CallSnapshot, second: CallSnapshot): Promise<void> {
+		if (this.refusedEmergency(first, second)) return;
 		try {
 			await caller.merge(first, second);
 			this.consult = null;
@@ -556,7 +557,8 @@ class CallerUi {
 			this.replyTarget = null;
 		}
 		const c = this.consult;
-		if (c && !up.some((x) => x.id === c.consult)) this.consult = null;
+		if (c && (!up.some((x) => x.id === c.consult) || !up.some((x) => x.id === c.original)))
+			this.consult = null;
 		const ended = Object.keys(this.recordingSince).filter((id) => !up.some((x) => x.id === id));
 		if (ended.length) this.recordingSince = without(this.recordingSince, ...ended);
 	}

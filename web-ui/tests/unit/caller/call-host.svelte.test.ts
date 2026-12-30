@@ -193,3 +193,39 @@ test('an unanswered second call behind the active call shows its real state inst
 	expect(row).toHaveTextContent(en.softphone.call.ringing_out);
 	expect(row).not.toHaveTextContent('On hold');
 });
+
+test('Join is hidden for emergency and unanswered calls, Transfer survives swapping back, and a 3rd call stays visible', () => {
+	caller.profile = { extension: { id: '1', number: '200' }, features: { merge: true } } as never;
+	const a = call({ id: 'c1', state: 'active', remote: { number: '202', name: 'Lea Brandt' } });
+	const b = call({ id: 'c2', state: 'held', remote: { number: '203', name: 'Mira Novak' } });
+	const c = call({ id: 'c3', state: 'held', remote: { number: '204', name: 'Jonas Weber' } });
+	ui.consult = { original: 'c1', consult: 'c2' };
+	phone([a, b, c]);
+	const { unmount } = render(CallHost);
+	// Swapped back to original (c1 active, c2 held): Transfer still shows on c2, and c3 is not hidden
+	const rowB = screen.getByRole('group', { name: 'Call with Mira Novak' });
+	expect(within(rowB).getByRole('button', { name: 'Transfer' })).toBeVisible();
+	expect(within(rowB).getByRole('button', { name: 'Join' })).toBeVisible();
+	expect(screen.getByRole('group', { name: 'Call with Jonas Weber' })).toBeVisible();
+	unmount();
+	ui.consult = null;
+
+	// Emergency call or unanswered call must not offer Join
+	const emg = call({ id: 'ce', state: 'active', direction: 'outgoing', remote: { number: '112', name: '' } });
+	const ringingOut = call({
+		id: 'cr',
+		state: 'ringing_out',
+		direction: 'outgoing',
+		answered_at: null,
+		remote: { number: '205', name: 'Ben Kohl' }
+	});
+	const { actions } = phone([emg, b]);
+	Object.assign(actions, { emergencyNumberOf: (n: string) => (n === '112' ? '112' : null) });
+	const u2 = render(CallHost);
+	expect(within(screen.getByRole('group', { name: 'Call with Mira Novak' })).queryByRole('button', { name: 'Join' })).toBeNull();
+	u2.unmount();
+
+	phone([a, ringingOut]);
+	render(CallHost);
+	expect(within(screen.getByRole('group', { name: 'Call with Ben Kohl' })).queryByRole('button', { name: 'Join' })).toBeNull();
+});

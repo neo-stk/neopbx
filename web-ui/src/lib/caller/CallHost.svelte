@@ -64,7 +64,7 @@
 	const current = $derived(
 		phone?.currentCall && up.some((c) => c.id === phone.currentCall?.id) ? phone.currentCall : (up[0] ?? null)
 	);
-	const other = $derived(up.find((c) => c.id !== current?.id) ?? null);
+	const others = $derived(up.filter((c) => c.id !== current?.id));
 	/** The others of a call of three or more this browser joined (#975) */
 	const conference = $derived.by(() => {
 		const c = current ? caller.conferences[current.id] : undefined;
@@ -192,15 +192,24 @@
 		keypad: true
 	});
 
-	const transferring = $derived(
+	const canCompleteTransfer = (o: CallSnapshot) =>
 		!!ui.consult &&
-			!!current &&
-			!!other &&
-			!isEmergency(current) &&
-			!isEmergency(other) &&
-			ui.consult.consult === current.id &&
-			ui.consult.original === other.id
-	);
+		!!current &&
+		!isEmergency(current) &&
+		!isEmergency(o) &&
+		((ui.consult.consult === current.id && ui.consult.original === o.id) ||
+			(ui.consult.original === current.id && ui.consult.consult === o.id));
+	const JOINABLE = new Set(['active', 'held', 'remote_held']);
+	const canJoin = (o: CallSnapshot) =>
+		features.join &&
+		!!current &&
+		!movedTo &&
+		!faxView &&
+		!isEmergency(current) &&
+		!isEmergency(o) &&
+		JOINABLE.has(current.state) &&
+		JOINABLE.has(o.state) &&
+		caller.ownCallOf(o)?.kind !== 'fax';
 
 	const canVoicemail = $derived(caller.demoIncoming || Boolean(caller.profile?.features.voicemail));
 
@@ -320,7 +329,7 @@
 		<CallBar
 			call={view}
 			{features}
-			two={!!other}
+			two={others.length > 0}
 			phone={onPhone}
 			note={moveNote}
 			{microphone}
@@ -365,7 +374,7 @@
 				/>{/if}
 		</CallRow>
 	{/if}
-	{#if other}
+	{#each others as other (other.id)}
 		{@const held = parkedView(named(other), ctx)}
 		<CallRow
 			label={t('caller.call.label', { name: held.name })}
@@ -377,21 +386,21 @@
 			}
 			number={other.remote.number}
 		>
-			{#if transferring}<Pill
+			{#if canCompleteTransfer(other)}<Pill
 					tone="plain"
 					glyph="transfer"
 					label={t('caller.call.transfer')}
 					onclick={() => void ui.completeTransfer()}
 				/>{/if}
 			<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
-			{#if features.join && current}<Pill
+			{#if canJoin(other) && current}<Pill
 					tone="plain"
 					glyph="merge"
 					label={t('caller.call.join')}
 					onclick={() => void ui.join(other, current)}
 				/>{/if}
 		</CallRow>
-	{/if}
+	{/each}
 	{#each elsewhere as oc (oc.id)}
 		{@const device = oc.device_name || oc.device_id}
 		{@const mv = caller.own.moves[oc.id] ?? null}
@@ -450,7 +459,7 @@
 			call={view}
 			{features}
 			here={onPhone ? 'phone' : 'computer'}
-			two={!!other}
+			two={others.length > 0}
 			onshrink={() => (ui.large = false)}
 			contact={contactOf(caller.names[current.remote.number])}
 			{moveBusy}
