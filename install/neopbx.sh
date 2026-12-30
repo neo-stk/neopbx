@@ -2801,6 +2801,10 @@ wait_link() {
 			ok "The server is connected to Asterisk"
 			return
 		}
+		grep -q '"asterisk":"off"' <<<"$health" && {
+			ok "Asterisk is off on this server"
+			return
+		}
 		sleep 1
 	done
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
