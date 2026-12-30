@@ -406,6 +406,7 @@ received fax.
 - The call must be answered and of two (`call_not_answered`, `call_has_three_parties`), and the
   other party must come from outside: another extension's device is no fax machine
   (`call_not_faxable`).
+- An emergency call stays with the person who made it (409 `call_is_emergency`).
 - Every person with an extension has a box of their own. `fax_own_box_missing` (409) is left for an
   extension without a person, which cannot take part in this route.
 - The call log keeps the person as the one who answered; their talk segment ends with
