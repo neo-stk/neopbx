@@ -31,6 +31,7 @@
     "Forwarding.office_hours": null,
     "LookupContact.numbers": [],
     "Meeting.hide_names": false,
+    "MeetingParticipant.recording_unheard": false,
     "PresenceEntry.department_name": "",
     "PresenceEntry.numbers": [],
     "Recording.conference_room_id": "",
