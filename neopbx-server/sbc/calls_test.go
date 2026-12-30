@@ -592,3 +592,85 @@ func TestACallComesBackAfterARestartOfTheServer(t *testing.T) {
 	hears(t, "back", ast, portOf(again), phone)
 	hears(t, "back too", phone, portOf(ok), ast)
 }
+
+// before starts the server's end anew and gives it the calls Asterisk still has.
+func (o *office) before(calls ...Before) {
+	o.t.Helper()
+	old := o.srv
+	old.Close()
+	o.srv = &Media{Bind: old.Bind, Target: old.Target, Max: old.Max, Send: old.Send, Emergency: old.Emergency}
+	for _, b := range calls {
+		o.srv.Restore(b)
+	}
+}
+
+func partyOf(c *net.UDPConn) netip.AddrPort { return c.LocalAddr().(*net.UDPAddr).AddrPort() }
+
+// The server's end starts anew while calls are up, and nobody sends an SDP.
+func TestCallsFromBeforeARestartKeepTheirSound(t *testing.T) {
+	o := newOffice(t, "23800-23819")
+	at := "127.0.0.1:5060"
+	type side struct {
+		phone, ast   *net.UDPConn
+		toPhone, toA int
+	}
+	var up []side
+	var calls []Before
+	for _, id := range []string{"a", "b"} {
+		s := side{phone: udp(t), ast: udp(t)}
+		s.toPhone = portOf(o.phone(at, request("INVITE", "dev-1", "112", id, 1, offer(port(s.phone)))))
+		s.toA = portOf(o.asterisk(at, answer(200, id, 1, "INVITE", offer(port(s.ast)))))
+		up = append(up, s)
+		calls = append(calls, Before{CallID: id, Answered: true, Dialled: "112", Streams: []Stream{{Port: s.toPhone, Party: partyOf(s.ast)}}})
+	}
+	o.before(calls...)
+	for _, s := range up {
+		hears(t, "to the phone", s.ast, s.toPhone, s.phone)
+		hears(t, "to Asterisk", s.phone, s.toA, s.ast)
+	}
+	// The same once more changes nothing, and the end of a call closes its port
+	if o.srv.Restore(calls[0]) {
+		t.Error("a call that has its ports got them again")
+	}
+	o.phone(at, request("BYE", "dev-1", "112", "a", 2, ""))
+	if n := o.srv.Sessions(); n != 1 {
+		t.Errorf("%d sessions after one of two calls ended", n)
+	}
+	hears(t, "the other call", up[1].ast, up[1].toPhone, up[1].phone)
+}
+
+// A call rings while the server's end starts anew: it has no port yet, and somebody
+// answers long after.
+func TestACallThatRangOverARestartHasSoundWhenAnswered(t *testing.T) {
+	o := newOffice(t, "23820-23839")
+	at := "127.0.0.1:5060"
+	phone, ast := udp(t), udp(t)
+	toA := portOf(o.asterisk(at, request("INVITE", "201", "dev-1", "r", 7, offer(port(ast)))))
+	o.phone(at, answer(180, "r", 7, "INVITE", ""))
+	o.before(Before{CallID: "r", Streams: []Stream{{Party: partyOf(ast)}}})
+	o.srv.Sweep(time.Now().Add(2 * unanswered))
+	toPhone := portOf(o.phone(at, answer(200, "r", 7, "INVITE", offer(port(phone)))))
+	hears(t, "to the phone", ast, toPhone, phone)
+	hears(t, "to Asterisk", phone, toA, ast)
+}
+
+// The phone's next offer was faster than the look at Asterisk's calls.
+func TestARestoredCallKeepsWhatItsNewOfferSaid(t *testing.T) {
+	o := newOffice(t, "23840-23859")
+	at := "127.0.0.1:5060"
+	phone, ast, old := udp(t), udp(t), udp(t)
+	o.phone(at, request("INVITE", "dev-1", "203", "c", 1, offer(port(phone))))
+	o.asterisk(at, answer(200, "c", 1, "INVITE", offer(port(old))))
+	o.before()
+	toPhone := portOf(o.phone(at, request("INVITE", "dev-1", "203", "c", 2, offer(port(phone)))))
+	b := Before{CallID: "c", Answered: true, Streams: []Stream{{Port: 9000, Party: partyOf(old)}}}
+	if o.srv.Restore(b) {
+		t.Error("a call whose INVITE waits got other ports")
+	}
+	toA := portOf(o.asterisk(at, answer(200, "c", 2, "INVITE", offer(port(ast)))))
+	if o.srv.Restore(b) {
+		t.Error("a call with ports got other ones")
+	}
+	hears(t, "to the phone", ast, toPhone, phone)
+	hears(t, "to Asterisk", phone, toA, ast)
+}

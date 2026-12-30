@@ -43,6 +43,9 @@ type Media struct {
 	Target netip.Addr
 	// Send puts a datagram into the tunnel.
 	Send func(datagram []byte)
+	// Missed hears of audio from the tunnel that has nowhere to go: its call may be
+	// one from before this end started (Restore). It must not wait or call back.
+	Missed func()
 	// Idle ends a session that saw no packet for this long; 0 is 5 minutes.
 	Idle time.Duration
 
@@ -286,6 +289,9 @@ func (m *Media) Deliver(datagram []byte) {
 	s := m.sessions[id]
 	m.mu.Unlock()
 	if s == nil {
+		if m.Missed != nil {
+			m.Missed()
+		}
 		return
 	}
 	s.mu.Lock()
@@ -293,6 +299,9 @@ func (m *Media) Deliver(datagram []byte) {
 	t, c := s.rtpPeer.at, s.rtp
 	if rtcp {
 		t, c = s.rtcpPeer.at, s.rtcp
+	}
+	if !t.IsValid() && m.Missed != nil {
+		m.Missed()
 	}
 	if !t.IsValid() || c == nil {
 		return
@@ -348,6 +357,66 @@ func (m *Media) Learn(flow string, msg *Message) {
 	if over {
 		m.end(c)
 	}
+}
+
+// Stream is the audio or video of a call that was there before this end started: the
+// index of its m= line, the port this end had for it, 0 before the call is answered, and
+// where the party takes it.
+type Stream struct {
+	Index int
+	Port  int
+	Party netip.AddrPort
+}
+
+// Before is a call from before this end started, as its party still has it.
+type Before struct {
+	CallID string
+	// FromPhone is a call a phone started, Answered one that is up.
+	FromPhone, Answered bool
+	// Owner is who its ports count for, Dialled the number that was called.
+	Owner, Dialled string
+	Streams        []Stream
+}
+
+// Restore takes a call back: the party sends its audio to the port it knows, so the call
+// gets that one again. What this end knows of the call already stays. It reports whether
+// the call has ports now that it did not have.
+func (m *Media) Restore(b Before) (back bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || b.CallID == "" {
+		return false
+	}
+	m.init()
+	key := sha256.Sum256([]byte(b.CallID))
+	c := m.calls[key]
+	if c == nil {
+		// heard: the party has the call, so it is no INVITE that nobody answers
+		now := time.Now()
+		c = &call{key: key, fromPhone: b.FromPhone, owner: b.Owner, heard: true, answered: b.Answered, restored: true,
+			emergency: m.Emergency != nil && m.Emergency(b.Dialled), began: now, last: now}
+		m.calls[key] = c
+	}
+	if !c.known() {
+		return false // the phone asks anew, with ports of its own
+	}
+	for _, st := range b.Streams {
+		s := m.line(c, b.CallID, st.Index)
+		if s == nil || !st.Party.IsValid() {
+			continue
+		}
+		s.mu.Lock()
+		if !s.rtpPeer.at.IsValid() {
+			s.rtpPeer.name(st.Party)
+			s.rtcpPeer.name(netip.AddrPortFrom(st.Party.Addr(), st.Party.Port()+1))
+		}
+		s.mu.Unlock()
+		if s.port == 0 && st.Port != 0 {
+			s.port = st.Port
+			back = m.open(s) || back
+		}
+	}
+	return back
 }
 
 // SetAdvertise changes the address the SDP names, for the calls to come.

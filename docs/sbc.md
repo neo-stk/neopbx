@@ -195,6 +195,25 @@ taking them for offline until Asterisk's next round.
 - When another program has the port after the restart, the phone gets a new one and rings once it has
   registered again, by its own timer.
 
+### Calls over a restart
+
+Asterisk and the gateway go on with a call while the server is away, and both keep sending its audio
+where they did before. Only the relay between them is new. Nothing about calls is saved: once a site's
+gateway is back, the server asks Asterisk for the calls of that site's devices, with their Call-ID,
+Asterisk's own port and the port it sends to. The relay opens that port again for the call, and both
+directions have their sound within a few seconds after the server is up.
+
+- The session's id follows from the Call-ID, so the gateway notices nothing and needs no update.
+- A call gets its port back only when its device belongs to the site and the port is on the site's own
+  loopback address. What the relay knows of a call already, from an offer that came meanwhile, stays.
+- A call that rings has no port yet. The relay notes Asterisk's, and opens one with the answer.
+- The server asks as soon as the gateway is back, every 250 ms until Asterisk answers. For 10 minutes
+  after that, audio without a call has it ask again, after 2 seconds first and up to 30 seconds apart.
+- When something else has the port, the call may stay silent toward the phone until the next offer in it,
+  such as hold and resume.
+
+A restart of the gateway still takes the sound of the calls at its site until their next offer.
+
 ### A call while the tunnel is away
 
 A call that the server has not answered at all, not even with a `100`, waits at the gateway. When the
@@ -674,6 +693,8 @@ fixed limit, and the status counts phones and calls.
   test call, and a phone whose confirmation never comes.
 - `sites/ports_test.go`: a phone rings after a stop, a kill and a long break without a new sign-in; a
   port that is taken; who gets a kept port, and how often the row is written.
+- `sites/before_test.go`: a call that is up while the server stops or is killed has its sound again both
+  ways, over QUIC and the WebSocket, and one of another site or address gets no port.
 - `sites/media_ports_test.go`: a call to 112 beside calls that wait, with sound before the answer,
   through a tunnel that breaks while it rings and while it is up; and which phone addresses the relay
   keeps.

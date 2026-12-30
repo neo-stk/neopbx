@@ -63,8 +63,11 @@ type call struct {
 	// got a first answer, answered a call that was taken.
 	cseq            uint64
 	heard, answered bool
-	began, last     time.Time
-	lines           [MaxMediaLines]*session
+	// restored is a call from before this end started (Media.Restore), whose INVITE it
+	// did not see.
+	restored    bool
+	began, last time.Time
+	lines       [MaxMediaLines]*session
 	// queue is where the call waits for its first answer, at waiting.
 	queue   *queue
 	waiting *list.Element
@@ -116,7 +119,7 @@ func (m *Media) follow(flow string, msg *Message, fromPhone bool) (c *call, over
 		// the first one says nothing about the second
 		switch {
 		case msg.Status >= 300:
-			over = seq == c.cseq
+			over = seq == c.cseq || c.restored
 		case c.queue == nil || seq == c.cseq:
 			m.hear(c)
 			c.answered = msg.Status >= 200
@@ -132,10 +135,14 @@ func (m *Media) caller(msg *Message) (owner string, emergency bool) {
 	return "user " + user[:min(len(user), 64)], m.Emergency != nil && m.Emergency(Dialled(msg))
 }
 
-func (m *Media) begin(c *call, flow string, msg *Message) *call {
+func (m *Media) init() {
 	if m.calls == nil {
 		m.calls, m.sessions, m.claimed = map[[sha256.Size]byte]*call{}, map[uint32]*session{}, map[int]bool{}
 	}
+}
+
+func (m *Media) begin(c *call, flow string, msg *Message) *call {
+	m.init()
 	if at, _, ok := ParseFlow(flow); ok {
 		c.owner = at.Addr().Unmap().String()
 	}
