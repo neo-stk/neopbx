@@ -7965,6 +7965,8 @@
       "link_title": "Ligar a partir de link telefónico",
       "log_not_private": "O NeoPBX não escreve nenhum registo porque não consegue tornar esta pasta privada. Elimine a pasta e reinicie o NeoPBX.",
       "log_not_written": "O NeoPBX não escreve nenhum registo porque não consegue escrever nesta pasta. Verifique o espaço livre em disco e reinicie o NeoPBX.",
+      "mac_microphone": "O NeoPBX usa o microfone para chamadas, saudações do correio de voz e testes de áudio.",
+      "mac_network": "O NeoPBX liga-se à sua central telefónica na sua própria rede e transmite aí o som das chamadas.",
       "mic_text": "O NeoPBX precisa do microfone para fazer e receber chamadas. Permita o microfone para o NeoPBX nas definições do computador e volte.",
       "move_back": "Voltar para este computador",
       "name_on_computer": "Nome neste computador",

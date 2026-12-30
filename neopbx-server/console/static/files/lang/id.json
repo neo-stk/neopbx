@@ -7965,6 +7965,8 @@
       "link_title": "Telepon dari tautan telepon",
       "log_not_private": "NeoPBX tidak menulis log karena tidak dapat menjadikan folder ini pribadi. Hapus folder tersebut, lalu mulai ulang NeoPBX.",
       "log_not_written": "NeoPBX tidak menulis log karena tidak dapat menulis ke folder ini. Periksa ruang disk yang kosong, lalu mulai ulang NeoPBX.",
+      "mac_microphone": "NeoPBX memakai mikrofon untuk panggilan, salam pesan suara, dan tes audio.",
+      "mac_network": "NeoPBX terhubung ke sistem telepon Anda di jaringan Anda sendiri dan mengirim suara panggilan di sana.",
       "mic_text": "NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu kembali.",
       "move_back": "Pindahkan kembali ke komputer ini",
       "name_on_computer": "Nama di komputer ini",

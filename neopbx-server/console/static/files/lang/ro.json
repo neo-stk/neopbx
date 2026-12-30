@@ -7965,6 +7965,8 @@
       "link_title": "Apelează dintr-un link de telefon",
       "log_not_private": "NeoPBX nu scrie niciun jurnal, deoarece nu poate face privat acest folder. Ștergeți folderul, apoi reporniți NeoPBX.",
       "log_not_written": "NeoPBX nu scrie niciun jurnal, deoarece nu poate scrie în acest folder. Verificați spațiul liber pe disc, apoi reporniți NeoPBX.",
+      "mac_microphone": "NeoPBX folosește microfonul pentru apeluri, mesaje de întâmpinare și teste audio.",
+      "mac_network": "NeoPBX se conectează la centrala ta telefonică în propria rețea și transmite acolo sunetul apelurilor.",
       "mic_text": "NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.",
       "move_back": "Mută înapoi pe acest computer",
       "name_on_computer": "Nume pe acest computer",

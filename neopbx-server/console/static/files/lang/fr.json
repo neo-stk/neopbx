@@ -7965,6 +7965,8 @@
       "link_title": "Appeler depuis un lien téléphonique",
       "log_not_private": "NeoPBX n'écrit pas de journal, car il ne peut pas rendre ce dossier privé. Supprimez le dossier, puis redémarrez NeoPBX.",
       "log_not_written": "NeoPBX n'écrit pas de journal, car il ne peut pas écrire dans ce dossier. Vérifiez l'espace disque libre, puis redémarrez NeoPBX.",
+      "mac_microphone": "NeoPBX utilise le micro pour les appels, les annonces de la messagerie et les tests audio.",
+      "mac_network": "NeoPBX se connecte à votre système téléphonique dans votre propre réseau et y transmet le son des appels.",
       "mic_text": "NeoPBX a besoin du micro pour passer et recevoir des appels. Autorisez le micro pour NeoPBX dans les réglages de l'ordinateur, puis revenez.",
       "move_back": "Revenir sur cet ordinateur",
       "name_on_computer": "Nom sur cet ordinateur",

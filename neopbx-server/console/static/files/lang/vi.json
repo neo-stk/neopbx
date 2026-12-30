@@ -7965,6 +7965,8 @@
       "link_title": "Gọi từ liên kết điện thoại",
       "log_not_private": "NeoPBX không ghi nhật ký vì không thể đặt thư mục này thành riêng tư. Hãy xóa thư mục rồi khởi động lại NeoPBX.",
       "log_not_written": "NeoPBX không ghi nhật ký vì không thể ghi vào thư mục này. Hãy kiểm tra dung lượng đĩa còn trống rồi khởi động lại NeoPBX.",
+      "mac_microphone": "NeoPBX dùng micrô cho cuộc gọi, lời chào hộp thư thoại và kiểm tra âm thanh.",
+      "mac_network": "NeoPBX kết nối với hệ thống điện thoại trong mạng của bạn và truyền âm thanh cuộc gọi qua đó.",
       "mic_text": "NeoPBX cần micrô để gọi và nhận cuộc gọi. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi quay lại.",
       "move_back": "Chuyển lại về máy tính này",
       "name_on_computer": "Tên trên máy tính này",

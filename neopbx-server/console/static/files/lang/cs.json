@@ -7965,6 +7965,8 @@
       "link_title": "Volat z telefonního odkazu",
       "log_not_private": "NeoPBX nezapisuje protokol, protože tuto složku nemůže nastavit jako soukromou. Smažte složku a restartujte NeoPBX.",
       "log_not_written": "NeoPBX nezapisuje protokol, protože do této složky nemůže zapisovat. Zkontrolujte volné místo na disku a restartujte NeoPBX.",
+      "mac_microphone": "NeoPBX používá mikrofon k hovorům, pozdravům hlasové schránky a zvukovým testům.",
+      "mac_network": "NeoPBX se ve vaší síti připojuje k vaší telefonní ústředně a přenáší v ní zvuk hovorů.",
       "mic_text": "NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Povolte mikrofon pro NeoPBX v nastavení počítače a pak se vraťte.",
       "move_back": "Přesunout zpět na tento počítač",
       "name_on_computer": "Název na tomto počítači",

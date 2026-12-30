@@ -7965,6 +7965,8 @@
       "link_title": "Soita puhelinlinkistä",
       "log_not_private": "NeoPBX ei kirjoita lokia, koska se ei voi tehdä tästä kansiosta yksityistä. Poista kansio ja käynnistä NeoPBX uudelleen.",
       "log_not_written": "NeoPBX ei kirjoita lokia, koska se ei voi kirjoittaa tähän kansioon. Tarkista vapaa levytila ja käynnistä NeoPBX uudelleen.",
+      "mac_microphone": "NeoPBX käyttää mikrofonia puheluihin, vastaajan tervehdyksiin ja äänitesteihin.",
+      "mac_network": "NeoPBX yhdistää puhelinjärjestelmääsi omassa verkossasi ja siirtää siellä puhelujen äänen.",
       "mic_text": "NeoPBX tarvitsee mikrofonia puheluiden soittamiseen ja vastaanottamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja palaa sitten takaisin.",
       "move_back": "Siirrä takaisin tähän tietokoneeseen",
       "name_on_computer": "Nimi tällä tietokoneella",

@@ -7965,6 +7965,8 @@
       "link_title": "Call from phone link",
       "log_not_private": "NeoPBX writes no log because it can't make this folder private. Delete the folder, then restart NeoPBX.",
       "log_not_written": "NeoPBX writes no log because it can't write to this folder. Check the free disk space, then restart NeoPBX.",
+      "mac_microphone": "NeoPBX uses the microphone for calls, voicemail greetings and audio tests.",
+      "mac_network": "NeoPBX connects to your phone system in your own network and carries the sound of calls there.",
       "mic_text": "NeoPBX needs the microphone to make and take calls. Allow the microphone for NeoPBX in the computer's settings, then come back.",
       "move_back": "Move back to this computer",
       "name_on_computer": "Name on this computer",

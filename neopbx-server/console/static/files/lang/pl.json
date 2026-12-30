@@ -7965,6 +7965,8 @@
       "link_title": "Zadzwoń z linku telefonicznego",
       "log_not_private": "NeoPBX nie zapisuje dziennika, ponieważ nie może ustawić tego folderu jako prywatnego. Usuń folder i uruchom NeoPBX ponownie.",
       "log_not_written": "NeoPBX nie zapisuje dziennika, ponieważ nie może zapisywać w tym folderze. Sprawdź wolne miejsce na dysku i uruchom NeoPBX ponownie.",
+      "mac_microphone": "NeoPBX używa mikrofonu do rozmów, powitań poczty głosowej i testów dźwięku.",
+      "mac_network": "NeoPBX łączy się z Twoją centralą telefoniczną w Twojej sieci i przesyła przez nią dźwięk rozmów.",
       "mic_text": "NeoPBX potrzebuje mikrofonu, aby dzwonić i odbierać połączenia. Zezwól NeoPBX na mikrofon w ustawieniach komputera, a potem wróć.",
       "move_back": "Przenieś z powrotem na ten komputer",
       "name_on_computer": "Nazwa na tym komputerze",
