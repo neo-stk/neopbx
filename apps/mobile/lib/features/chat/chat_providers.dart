@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -14,7 +15,8 @@ import '../../core/phone_systems/connection.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../l10n/l10n.dart';
-import '../settings/settings_providers.dart' show localeProvider, notificationSettingsProvider;
+import '../meetings/meeting_knocks.dart' show meetingKnocksPath;
+import '../settings/settings_providers.dart' show firstRunProvider, localeProvider, notificationSettingsProvider;
 import 'chat_cache.dart';
 import 'chat_logic.dart';
 import 'chat_models.dart';
@@ -188,47 +190,29 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
       return ref.read(chatSystemRepositoryProvider(systemId).future);
     },
     openConversation: (systemId, conversationId) async {
-      if (conversationId == voicemailNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/voicemail');
-        return;
-      }
-      if (conversationId == faxNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/fax');
-        return;
-      }
-      if (conversationId.startsWith(knockNotificationConversation)) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        unawaited(ref.read(routerProvider).push('/meetings/waiting'));
-        return;
-      }
-      if (conversationId == missedCallNotificationConversation) {
-        if ((ref.read(phoneSystemsProvider).value?.activeId ?? systemId) != systemId) {
-          await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
-        }
-        ref.read(routerProvider).go('/recent');
-        return;
-      }
-      PhoneSystems? systems = ref.read(phoneSystemsProvider).value;
-      if (systems == null) {
-        try {
-          systems = await ref.read(phoneSystemsProvider.future);
-        } on Object {
-          systems = null;
-        }
+      // A tap may start the app: until both are read, the router sends every page back to the start
+      PhoneSystems? systems;
+      try {
+        await ref.read(firstRunProvider.future);
+        systems = await ref.read(phoneSystemsProvider.future);
+      } on Object {
+        systems = null;
       }
       if (systems != null && systems.activeId != systemId && systems.byId(systemId) != null) {
         await ref.read(phoneSystemsProvider.notifier).setActive(systemId);
       }
+      final router = ref.read(routerProvider);
+      if (conversationId == voicemailNotificationConversation) return router.go('/voicemail');
+      if (conversationId == faxNotificationConversation) return router.go('/fax');
+      if (conversationId == missedCallNotificationConversation) return router.go('/recent');
+      if (conversationId.startsWith(knockNotificationConversation)) {
+        // Over the app's own pages, so that Back leads there
+        await _pastStart(router);
+        if (_pathOf(router) != meetingKnocksPath) unawaited(router.push(meetingKnocksPath));
+        return;
+      }
       ref.read(chatControllerProvider.notifier).selectConversation(conversationId);
-      ref.read(routerProvider).go('/chat/${Uri.encodeComponent(conversationId)}');
+      router.go('/chat/${Uri.encodeComponent(conversationId)}');
     },
     isVisibleInForeground: (systemId, conversationId) =>
         ref.read(chatForegroundProvider) && ref.read(chatOpenConversationProvider) == (systemId, conversationId),
@@ -273,6 +257,25 @@ final chatNotificationHandlerProvider = Provider<ChatNotificationHandler>((ref) 
     },
   );
 });
+
+String _pathOf(GoRouter router) {
+  final shown = router.routerDelegate.currentConfiguration;
+  return shown.isEmpty ? '/' : shown.last.matchedLocation;
+}
+
+/// Done once the app shows one of its pages instead of the empty one it starts with.
+Future<void> _pastStart(GoRouter router) {
+  final done = Completer<void>();
+  void look() {
+    if (_pathOf(router) == '/' || done.isCompleted) return;
+    router.routerDelegate.removeListener(look);
+    done.complete();
+  }
+
+  router.routerDelegate.addListener(look);
+  look();
+  return done.future;
+}
 
 /// Internal event fanned out from [ChatController] to open [ChatThreadController]s.
 sealed class _ThreadEvent {

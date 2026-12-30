@@ -12,6 +12,9 @@ import '../chat/chat_providers.dart';
 import '../push/push_providers.dart';
 import '../settings/settings_providers.dart';
 
+/// The page that shows who waits (meeting_knocks_screen.dart).
+const meetingKnocksPath = '/meetings/waiting';
+
 /// How often one meeting may ring the phone, as the server's push does it.
 const _noticeEvery = Duration(minutes: 1);
 

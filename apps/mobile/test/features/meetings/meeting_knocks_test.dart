@@ -3,18 +3,21 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_api_caller.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
+import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_platform.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/meetings/meeting_knocks.dart';
 import 'package:neopbx/features/push/push_api.dart';
 import 'package:neopbx/features/settings/settings_providers.dart';
+import 'package:neopbx/features/shell/app_icon_badge.dart';
 
 import '../../support/harness.dart';
 
@@ -107,6 +110,25 @@ class _OlderConnection implements ServerConnection {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The tap that starts the app: the phone hands it over as soon as somebody listens.
+class _TappedToStart extends FakeChatLocalNotifier {
+  _TappedToStart(this.conversation);
+
+  final String conversation;
+
+  @override
+  Stream<ChatNotificationAction> get actions =>
+      Stream.value(ChatNotificationAction.open(systemId: 'fernhill', conversationId: conversation));
+}
+
+/// The phone's storage, which takes its time at the start of the app.
+class _SlowPreferences extends MemoryPreferencesStore {
+  _SlowPreferences(super.values);
+
+  @override
+  Future<String?> getString(String key) => Future.delayed(const Duration(milliseconds: 50), () => super.getString(key));
+}
+
 void main() {
   late _Server server;
   late StreamController<LiveMessage> live;
@@ -123,9 +145,10 @@ void main() {
   });
   tearDown(() => live.close());
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
+  Future<ProviderContainer> pump(WidgetTester tester, {PreferencesStore? preferences}) async {
     final container = await pumpApp(
       tester,
+      beforeScreen: (container) => container.listen(phoneIconBadgeKeeperProvider, (_, _) {}),
       overrides: [
         connectionProvider.overrideWith(
           (ref, id) async => ServerConnection(
@@ -139,6 +162,7 @@ void main() {
         chatLocalNotifierProvider.overrideWithValue(notifier),
         chatPlatformProvider.overrideWithValue(platform),
         meetingKnocksClockProvider.overrideWithValue(() => now),
+        if (preferences != null) preferencesProvider.overrideWithValue(preferences),
       ],
     );
     container.listen(meetingKnocksProvider, (_, _) {});
@@ -234,6 +258,28 @@ void main() {
     await tester.pumpAndSettle();
     expect('${platform.openedUrls.single}', endsWith('/meet/abc-def'));
   });
+
+  for (final (conversation, path) in [
+    ('${knockNotificationConversation}31', meetingKnocksPath),
+    (voicemailNotificationConversation, '/voicemail'),
+    (missedCallNotificationConversation, '/recent'),
+    ('1', '/chat/1'),
+  ]) {
+    testWidgets('the tap on $conversation that starts the app opens its page', (tester) async {
+      notifier = _TappedToStart(conversation);
+      server.knocks = [
+        _weekly(const [_lea]),
+      ];
+      final container = await pump(tester, preferences: _SlowPreferences(storesWith([fernhill()]).$1.values));
+      await tester.pumpAndSettle();
+      expect(container.read(routerProvider).state.uri.path, path);
+      if (path != meetingKnocksPath) return;
+      expect(find.text('Lea Sommer'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(container.read(routerProvider).state.uri.path, '/dial');
+    });
+  }
 
   test('a server that does not know the switch still gets the registration, so calls wake the phone', () async {
     final connection = _OlderConnection();
