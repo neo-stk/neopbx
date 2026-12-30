@@ -279,6 +279,13 @@ A call the server had answered in any way, if only with `100`, stays with it: As
 the server restarts, and the next server takes it over. If Asterisk is gone too, the person has to hang up and
 dial again, and that call goes over the line.
 
+When the server took a call from the line's try and then refuses it, because none of its own lines took it, the
+site's line dials it once more, and the phone hears nothing of the refusal. The line does not go on beside the
+server from the `100` on, because the server may dial then and the emergency services would get two calls. The new
+try waits until the device has confirmed the end of the first one, 3 seconds at most, and a device that is still
+busy after that is tried again for up to 3 seconds. If the line does not take the call either, the phone hears
+`503`. A call that somebody refused (`486`, `600`, `603`) or that the phone hung up is not dialled again.
+
 A silent server may have got the call as well, so the emergency services can get a second call that
 nobody speaks on; the gateway cancels it as soon as it reaches the server.
 
@@ -288,7 +295,7 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
 - **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
   look for its network first. The call does not wait for it alone: a server that is back gets it at once,
   and a tunnel that is silent gets it 5 seconds after it was dialled, because the line may only stand
-  still. The server's first word ends the try at the line; a refusal of the server does not, and neither does its
+  still. The server's first word ends the try at the line; a refusal without a word before it does not, and neither does its
   question for the phone's password (`401`), which Asterisk asks at every call. The line goes on with the phone's
   second `INVITE`, until the server has taken that one or the line rings. That `INVITE` has the same `Call-ID` and
   number and a higher `CSeq`. When none comes within 5 seconds, as from a phone that takes a new `Call-ID` for it,
@@ -693,7 +700,7 @@ fixed limit, and the status counts phones and calls.
   to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
   line that loses 30 % each way; a gateway the server refuses.
 - `sites/line_test.go`: calls over a line of the site's own after a goodbye, a tunnel that ended and a silent
-  server; a line that refuses or says nothing; what other phones and numbers hear meanwhile; a gateway that starts
+  server; a line that refuses or says nothing; a server that is back, takes the call and refuses it; what other phones and numbers hear meanwhile; a gateway that starts
   without the server; one that knows no line; the test call. `sbc/gateway/ownline_test.go`: an emergency call during a
   test call, and a phone whose confirmation never comes.
 - `sites/ports_test.go`: a phone rings after a stop, a kill and a long break without a new sign-in; a

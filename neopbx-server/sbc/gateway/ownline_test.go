@@ -98,7 +98,7 @@ func (d *lineDevice) line(t *testing.T) *ownLine {
 
 func (o *ownLine) calls112(t *testing.T, rtp int) *ownCall {
 	t.Helper()
-	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112")
+	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,11 +225,11 @@ func TestACallWhosePhoneIsGoneGivesTheLineUp(t *testing.T) {
 	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		_, _ = rtp.WriteToUDP([]byte("sound"), first.b.phone.rtp.LocalAddr().(*net.UDPAddr))
 	}
-	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112"); err != errLineBusy {
+	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false); err != errLineBusy {
 		t.Fatalf("a call whose phone talks loses the line: %v", err)
 	}
 	time.Sleep(400 * time.Millisecond) // the phone's battery is empty
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112")
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestTwoCallsWithOneCallID(t *testing.T) {
 	o := d.line(t)
 	o.line.Calls = 2
 	first := o.calls112(t, 9)
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112")
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -701,7 +701,7 @@ func TestAPhoneWithInstanceParamRegistersAndEndsCalls(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := o.begin("127.0.0.1:9", inv, "112")
+			c, err := o.begin("127.0.0.1:9", inv, "112", false)
 			if err != nil {
 				t.Fatal(err)
 			}
