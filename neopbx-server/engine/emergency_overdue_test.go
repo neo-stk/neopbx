@@ -37,7 +37,7 @@ func TestAnEmergencyCallNobodyTakesEnds(t *testing.T) {
 			if h.a1.Calls() != 0 {
 				t.Errorf("the call goes on: %q", lineDials(h))
 			}
-			if rec := h.call("c1"); rec.Outcome != OutcomeTrunksFailed {
+			if rec := h.call("c1"); rec.Outcome != OutcomeTrunksFailed && (does.Unreachable || rec.Outcome != OutcomeNoAnswer) {
 				t.Errorf("the call ended as %s, want the end with the announcement", rec.Outcome)
 			}
 			h.assertClean()

@@ -78,6 +78,10 @@ func TestTheLastLineStaysUntilTenMinutesAfterTheStart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h, _, _ := checkedHarness(t)
 			onlyLines(h, "1")
+			h.stopEngine()
+			h.cfg.Announcements = announced
+			h.startEngine()
+			h.settle()
 			h.carrierA.SetNumber("112", tc.does)
 			h.a1.Dial("112")
 			for minute := range 9 {
@@ -97,8 +101,11 @@ func TestTheLastLineStaysUntilTenMinutesAfterTheStart(t *testing.T) {
 				t.Fatalf("the line lost the call: %q, %v", lineDials(h), h.ast.Leftovers())
 			}
 			h.advance(20 * time.Second)
+			h.advance(time.Minute)
 			if rec := h.call("c1"); h.a1.Calls() != 0 || rec.Outcome != OutcomeNoAnswer {
 				t.Errorf("after ten minutes the caller has %d calls, the record says %q", h.a1.Calls(), rec.Outcome)
+			} else if last := rec.Segments[len(rec.Segments)-1]; last.Kind != SegmentRefusal || last.Result != PromptEmergencyNoRoute {
+				t.Errorf("the caller did not hear the announcement: %+v", rec.Segments)
 			}
 			wantDials(t, h, "1")
 			h.assertClean()
