@@ -1,8 +1,8 @@
 /**
  * Who waits to be let into the person's meetings while nobody who runs them
  * is there (docs/meetings.md, "Who knocks"): read once, then from the
- * meeting.knock events of the console's socket, which carry everybody who
- * waits for a meeting each time. While somebody shows, the list is read
+ * meeting.knock events of the console's socket, which carry the first who
+ * wait for a meeting and how many do, each time. While somebody shows, the list is read
  * again every half minute: a browser that broke off says nothing.
  */
 
@@ -36,6 +36,11 @@ export class Knocks {
 		return this.meetings.flatMap((meeting) =>
 			meeting.waiting.filter((p) => !this.closed.includes(p.id)).map((p) => ({ ...p, meeting }))
 		);
+	}
+
+	/** How many wait, with those the server only counts */
+	get count(): number {
+		return this.waiting.length + this.meetings.reduce((n, m) => n + m.count - m.waiting.length, 0);
 	}
 
 	async load(): Promise<void> {

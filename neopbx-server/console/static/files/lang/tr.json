@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Her davetlinin geçerli bir e-posta adresi, yalnızca bir kez, ve en fazla 80 karakterlik bir adı olmalı.",
     "meeting_key_invalid": "Artık bu toplantıda değilsin. Yeniden katıl.",
     "meeting_kind_invalid": "Bu, bu tür bir toplantıda çalışmaz.",
+    "meeting_lobby_full": "Bu toplantı için çok fazla kişi bekliyor. Daha sonra yeniden deneyin.",
     "meeting_locked": "Toplantı kilitli. Şu anda başka kimse katılamaz.",
     "meeting_mail_off": "Bu sunucuda e-posta ayarlı değil.",
     "meeting_message_invalid": "Bir mesaj 1 ile 2000 karakter arasındadır.",

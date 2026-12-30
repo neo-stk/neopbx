@@ -15,11 +15,13 @@ import (
 // Knock is a meeting where people wait to be let in and nobody who runs it
 // is there. With nobody waiting it takes the notice back.
 type Knock struct {
-	MeetingID string    `json:"meeting_id"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Link      string    `json:"link"`
-	Waiting   []Knocker `json:"waiting"`
+	MeetingID string `json:"meeting_id"`
+	Kind      string `json:"kind"`
+	Title     string `json:"title"`
+	Link      string `json:"link"`
+	// Waiting are the first of those who wait, Count is how many do.
+	Waiting []Knocker `json:"waiting"`
+	Count   int       `json:"count"`
 }
 
 // Knocker is one who waits.
@@ -41,7 +43,22 @@ const (
 	// organiserComing is how long an organiser who was let in may take to
 	// reach the room.
 	organiserComing = time.Minute
+	// knockTellEvery is how often a meeting tells its room and its organiser
+	// at most that the lobby changed.
+	knockTellEvery = time.Second
+	// knockersNamed is how many of those who wait a Knock names.
+	knockersNamed = 5
+	// maxWaiting is how many can wait at one meeting.
+	maxWaiting = 100
 )
+
+// lobbyNews is what a meeting last told of its lobby.
+type lobbyNews struct {
+	at time.Time
+	// due: more happened since, and is told once knockTellEvery is over. came:
+	// somebody came among it.
+	due, came bool
+}
 
 // SetKnocked gives the service who tells an organiser of a knock: push says
 // that their browsers without an open tab hear of it too. It must not block.
@@ -66,8 +83,49 @@ func (s *Service) there(id int64, via string) bool {
 }
 
 // lobbyChanged tells the room and the organiser that somebody waits (came)
-// or no longer does.
+// or no longer does: at once, and what follows within knockTellEvery together.
 func (s *Service) lobbyChanged(ctx context.Context, m *Meeting, came bool) {
+	s.mu.Lock()
+	now := s.now()
+	for id, n := range s.lobbies {
+		if !n.due && now.Sub(n.at) >= knockTellEvery {
+			delete(s.lobbies, id)
+		}
+	}
+	n := s.lobbies[m.id]
+	if n != nil {
+		n.came = n.came || came
+		wait := !n.due
+		n.due = true
+		s.mu.Unlock()
+		if wait {
+			s.later(knockTellEvery-now.Sub(n.at), func() { s.tellLobby(m.id) })
+		}
+		return
+	}
+	s.lobbies[m.id] = &lobbyNews{at: now}
+	s.mu.Unlock()
+	s.notify(ctx, m, Update{Kind: UpdateLobby})
+	s.tellOrganiser(ctx, m, came)
+}
+
+// tellLobby tells what came together since the last time.
+func (s *Service) tellLobby(meeting int64) {
+	s.mu.Lock()
+	n := s.lobbies[meeting]
+	if n == nil {
+		s.mu.Unlock()
+		return
+	}
+	came := n.came
+	*n = lobbyNews{at: s.now()}
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	m, err := Get(ctx, s.db, meeting)
+	if err != nil {
+		return // deleted meanwhile
+	}
 	s.notify(ctx, m, Update{Kind: UpdateLobby})
 	s.tellOrganiser(ctx, m, came)
 }
@@ -115,16 +173,44 @@ func (s *Service) knock(ctx context.Context, m *Meeting) (Knock, error) {
 		m.id, m.session, store.TimeValue(s.now().Add(-organiserComing))).Scan(&running); err != nil || running > 0 {
 		return k, err
 	}
-	list, err := Participants(ctx, s.db, m)
+	list, err := s.atTheDoor(ctx, s.db, m)
 	if err != nil {
 		return k, err
 	}
-	for _, p := range list {
-		if p.State == StateWaiting && s.there(p.id, p.Via) {
-			k.Waiting = append(k.Waiting, Knocker{ID: p.ID, Name: p.Name, Via: p.Via})
+	k.Count = len(list)
+	k.Waiting = append(k.Waiting, list[:min(len(list), knockersNamed)]...)
+	return k, nil
+}
+
+// atTheDoor are those who wait to be let in and are still there, who came first
+// ahead.
+func (s *Service) atTheDoor(ctx context.Context, q store.Querier, m *Meeting) ([]Knocker, error) {
+	rows, err := q.Query(ctx, `SELECT id, name, via FROM meeting_participants WHERE meeting_id = ? AND session = ? AND state = 'waiting' ORDER BY id`, m.id, m.session)
+	if err != nil {
+		return nil, fmt.Errorf("read who waits: %w", err)
+	}
+	defer rows.Close()
+	var out []Knocker
+	for rows.Next() {
+		var id int64
+		var k Knocker
+		if err := rows.Scan(&id, &k.Name, &k.Via); err != nil {
+			return nil, err
+		}
+		if k.ID = idText(id); s.there(id, k.Via) {
+			out = append(out, k)
 		}
 	}
-	return k, nil
+	return out, rows.Err()
+}
+
+// mayWait reports whether one more can wait at the meeting.
+func (s *Service) mayWait(ctx context.Context, q store.Querier, m *Meeting) error {
+	list, err := s.atTheDoor(ctx, q, m)
+	if err == nil && len(list) >= maxWaiting {
+		err = ErrLobbyFull
+	}
+	return err
 }
 
 // Knocks lists the viewer's own meetings where people wait and nobody who

@@ -7,7 +7,8 @@ const knock = (id: string, ...names: string[]): Knock => ({
 	kind: 'personal',
 	title: '',
 	link: 'l' + id,
-	waiting: names.map((name) => ({ id: `${id}-${name}`, name, via: 'browser' as const }))
+	waiting: names.map((name) => ({ id: `${id}-${name}`, name, via: 'browser' as const })),
+	count: names.length
 });
 const event = (k: Knock) => ({ type: 'meeting.knock', knock: k });
 const names = (k: Knocks) => k.waiting.map((w) => w.name);
@@ -21,6 +22,13 @@ describe('who waits for the meetings of a person', () => {
 		expect(names(k)).toEqual(['Ben', 'Mira', 'Lea']);
 		k.event(event(knock('1')));
 		expect(names(k)).toEqual(['Ben']);
+	});
+
+	test('counts those the server does not name', () => {
+		const k = new Knocks({ list: async () => [], answer: vi.fn() });
+		k.event(event({ ...knock('1', 'Mira', 'Lea'), count: 40 }));
+		k.event(event(knock('2', 'Ben')));
+		expect(k.count).toBe(41);
 	});
 
 	test('stays closed for who waits already, and shows whoever comes after', () => {

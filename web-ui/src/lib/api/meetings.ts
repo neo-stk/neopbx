@@ -268,7 +268,9 @@ export const Knock = v.object({
 	kind: v.picklist(KINDS),
 	title: v.string(),
 	link: v.string(),
-	waiting: v.array(v.object({ id: v.string(), name: v.string(), via: v.picklist(['browser', 'phone']) }))
+	/** The first of those who wait; count is how many do */
+	waiting: v.array(v.object({ id: v.string(), name: v.string(), via: v.picklist(['browser', 'phone']) })),
+	count: v.number()
 });
 /** One of the person's meetings where people wait and nobody who runs it is there */
 export type Knock = v.InferOutput<typeof Knock>;

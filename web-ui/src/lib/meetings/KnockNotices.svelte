@@ -33,7 +33,7 @@
 
 	const waiting = $derived(knocks.waiting);
 	const shown = $derived(waiting.slice(0, SHOWN));
-	const more = $derived(waiting.length - shown.length);
+	const more = $derived(knocks.count - shown.length);
 	const some = $derived(waiting.length > 0);
 
 	const title = (w: Waiting) =>

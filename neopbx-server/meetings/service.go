@@ -120,6 +120,10 @@ type Service struct {
 	knocked     func(accountID int64, k Knock, push bool)
 	seen        map[int64]time.Time
 	knockPushed map[int64]time.Time
+	// lobbies is what each meeting told of its lobby in the last second
+	// (lobbyChanged); later runs something after a while (tests replace it).
+	lobbies map[int64]*lobbyNews
+	later   func(d time.Duration, fn func())
 	// asked is when a participant was last asked for their camera.
 	asked map[int64]time.Time
 	// checks are the self tests of the last minutes by address (selftest.go).
@@ -161,7 +165,8 @@ func New(o Options) (*Service, error) {
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
 		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
 		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
-		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce), drawn: map[int64][]time.Time{}}
+		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce), drawn: map[int64][]time.Time{}, lobbies: map[int64]*lobbyNews{},
+		later: func(d time.Duration, fn func()) { time.AfterFunc(d, fn) }}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}
@@ -849,7 +854,7 @@ func (s *Service) entryState(ctx context.Context, q store.Querier, m *Meeting, r
 		return "", ErrFull
 	}
 	if m.Lobby {
-		return StateWaiting, nil
+		return StateWaiting, s.mayWait(ctx, q, m)
 	}
 	if m.WaitForOrganiser {
 		present, err := organiserPresent(ctx, q, m)
@@ -857,7 +862,7 @@ func (s *Service) entryState(ctx context.Context, q store.Querier, m *Meeting, r
 			return "", err
 		}
 		if !present {
-			return StateWaiting, nil
+			return StateWaiting, s.mayWait(ctx, q, m)
 		}
 	}
 	return StateAdmitted, nil

@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Elke genodigde heeft een geldig e-mailadres nodig, één keer, en een naam van maximaal 80 tekens.",
     "meeting_key_invalid": "Je bent niet meer in deze vergadering. Neem opnieuw deel.",
     "meeting_kind_invalid": "Dit werkt niet voor dit soort vergadering.",
+    "meeting_lobby_full": "Er wachten te veel mensen op deze vergadering. Probeer het later opnieuw.",
     "meeting_locked": "De vergadering is vergrendeld. Niemand anders kan nu deelnemen.",
     "meeting_mail_off": "E-mail is niet ingesteld op deze server.",
     "meeting_message_invalid": "Een bericht bevat 1 tot 2000 tekens.",

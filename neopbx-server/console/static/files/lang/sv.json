@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Varje inbjuden behöver en giltig e-postadress, en gång, och ett namn på högst 80 tecken.",
     "meeting_key_invalid": "Du är inte längre med i det här mötet. Anslut igen.",
     "meeting_kind_invalid": "Det fungerar inte för den här sortens möte.",
+    "meeting_lobby_full": "För många väntar på det här mötet. Försök igen senare.",
     "meeting_locked": "Mötet är låst. Ingen annan kan ansluta nu.",
     "meeting_mail_off": "E-post är inte konfigurerad på den här servern.",
     "meeting_message_invalid": "Ett meddelande har 1 till 2000 tecken.",

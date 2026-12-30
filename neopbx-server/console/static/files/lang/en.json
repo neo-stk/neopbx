@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Each invitee needs a valid mail address, once, and a name of up to 80 characters.",
     "meeting_key_invalid": "You are no longer in this meeting. Join again.",
     "meeting_kind_invalid": "This does not work for this kind of meeting.",
+    "meeting_lobby_full": "Too many people are waiting for this meeting. Try again later.",
     "meeting_locked": "The meeting is locked. Nobody else can join now.",
     "meeting_mail_off": "Mail is not set up on this server.",
     "meeting_message_invalid": "A message holds 1 to 2000 characters.",

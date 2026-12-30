@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Hver inviteret skal have en gyldig mailadresse, kun én gang, og et navn på op til 80 tegn.",
     "meeting_key_invalid": "Du er ikke længere i dette møde. Deltag igen.",
     "meeting_kind_invalid": "Det virker ikke for denne slags møde.",
+    "meeting_lobby_full": "For mange venter på dette møde. Prøv igen senere.",
     "meeting_locked": "Mødet er låst. Ingen andre kan deltage nu.",
     "meeting_mail_off": "Mail er ikke sat op på denne server.",
     "meeting_message_invalid": "En besked har 1 til 2000 tegn.",

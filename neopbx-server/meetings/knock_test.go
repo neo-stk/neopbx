@@ -1,6 +1,9 @@
 package meetings
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 )
@@ -18,7 +21,8 @@ func TestTheOrganiserHearsWhoWaitsWhileNobodyRunsTheMeeting(t *testing.T) {
 		push    bool
 	}
 	var last told
-	w.svc.SetKnocked(func(account int64, k Knock, push bool) { last = told{account, len(k.Waiting), push} })
+	w.svc.SetKnocked(func(account int64, k Knock, push bool) { last = told{account, k.Count, push} })
+	w.svc.later = func(_ time.Duration, fn func()) { fn() }
 	want := func(what string, wait int, push bool) {
 		t.Helper()
 		if last != (told{anna.AccountID, wait, push}) {
@@ -106,4 +110,97 @@ func roomOf(w *world, v Viewer) *Meeting {
 		w.t.Fatal(err)
 	}
 	return room
+}
+
+// What happens in a lobby within a second is told together, with the first who
+// wait and how many they are.
+func TestABusyLobbyIsToldOnceASecond(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	var told []Knock
+	pushes := 0
+	w.svc.SetKnocked(func(_ int64, k Knock, push bool) {
+		told = append(told, k)
+		if push {
+			pushes++
+		}
+	})
+	var later []func()
+	w.svc.later = func(d time.Duration, fn func()) {
+		if d <= 0 || d > knockTellEvery {
+			t.Errorf("told after %v", d)
+		}
+		later = append(later, fn)
+	}
+	m := roomOf(w, anna)
+	names := []string{}
+	for i := range 8 {
+		w.now = w.now.Add(50 * time.Millisecond)
+		names = append(names, fmt.Sprintf("Guest %d", 9-i))
+		if _, err := w.join(m, names[i], nil, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(told) != 1 || told[0].Count != 1 || len(later) != 1 {
+		t.Fatalf("eight came at once: told %+v, %d waits", told, len(later))
+	}
+	w.now = w.now.Add(knockTellEvery)
+	later[0]()
+	first := []string{}
+	for _, k := range told[1].Waiting {
+		first = append(first, k.Name)
+	}
+	if len(told) != 2 || told[1].Count != 8 || !slices.Equal(first, names[:knockersNamed]) || pushes != 1 {
+		t.Errorf("then: %+v, %d pushes", told[1:], pushes)
+	}
+	w.now = w.now.Add(knockTellEvery)
+	if _, err := w.join(m, "Late", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 3 || told[2].Count != 9 || len(later) != 1 {
+		t.Errorf("one more later: %+v, %d waits", told[2:], len(later))
+	}
+}
+
+// A meeting has room for so many who wait; whoever broke off takes none.
+func TestALobbyHasRoomForSoMany(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	m := roomOf(w, anna)
+	for i := range maxWaiting {
+		if _, err := w.join(m, fmt.Sprint("Guest ", i), nil, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.join(m, "Mira", nil, ""); !errors.Is(err, ErrLobbyFull) {
+		t.Errorf("one more: %v", err)
+	}
+	if _, _, err := w.svc.JoinByPhone(w.ctx, m, "+493023125017"); !errors.Is(err, ErrLobbyFull) {
+		t.Errorf("one more by phone: %v", err)
+	}
+	if _, err := w.join(m, "Anna", &anna, ""); err != nil {
+		t.Errorf("the organiser: %v", err)
+	}
+	w.now = w.now.Add(knockerSilent)
+	if _, err := w.join(m, "Mira", nil, ""); err != nil {
+		t.Errorf("once the others broke off: %v", err)
+	}
+}
+
+// Who waits is for whoever may let them in: an organiser who may not change
+// the meeting any more reads nobody.
+func TestWhoWaitsIsReadWithTheRightToLetThemIn(t *testing.T) {
+	w := newWorld(t)
+	anna := w.person("anna", w.department("Sales"), "user")
+	if _, err := w.join(roomOf(w, anna), "Mira", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := w.svc.Knocks(w.ctx, anna); err != nil || len(list) != 1 {
+		t.Fatalf("%+v, %v", list, err)
+	}
+	narrow := anna
+	narrow.Grants = nil
+	if list, err := w.svc.Knocks(w.ctx, narrow); err != nil || len(list) != 0 {
+		t.Errorf("without the right: %+v, %v", list, err)
+	}
 }

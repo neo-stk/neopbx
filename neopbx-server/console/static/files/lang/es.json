@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Cada invitado necesita una dirección de correo válida, una sola vez, y un nombre de hasta 80 caracteres.",
     "meeting_key_invalid": "Ya no estás en esta reunión. Vuelve a unirte.",
     "meeting_kind_invalid": "Esto no funciona con este tipo de reunión.",
+    "meeting_lobby_full": "Hay demasiadas personas esperando esta reunión. Inténtelo más tarde.",
     "meeting_locked": "La reunión está bloqueada. Nadie más puede unirse ahora.",
     "meeting_mail_off": "El correo no está configurado en este servidor.",
     "meeting_message_invalid": "Un mensaje tiene de 1 a 2000 caracteres.",

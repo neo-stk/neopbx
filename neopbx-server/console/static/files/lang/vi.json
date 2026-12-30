@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Mỗi người được mời cần một địa chỉ email hợp lệ, chỉ một lần, và tên tối đa 80 ký tự.",
     "meeting_key_invalid": "Bạn không còn ở trong cuộc họp này. Hãy tham gia lại.",
     "meeting_kind_invalid": "Điều này không áp dụng cho loại cuộc họp này.",
+    "meeting_lobby_full": "Có quá nhiều người đang chờ cuộc họp này. Hãy thử lại sau.",
     "meeting_locked": "Cuộc họp đã bị khóa. Không ai khác có thể tham gia lúc này.",
     "meeting_mail_off": "Email chưa được thiết lập trên máy chủ này.",
     "meeting_message_invalid": "Tin nhắn có từ 1 đến 2000 ký tự.",

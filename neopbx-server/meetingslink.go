@@ -110,7 +110,7 @@ func startMeetings(ctx context.Context, cfg *config.Config, db *store.DB, secret
 // tabs through the live events, their other browsers through a push.
 func knockNotice(bus *events.Bus, notifier *notifications.Notifier) func(int64, meetings.Knock, bool) {
 	return func(accountID int64, k meetings.Knock, push bool) {
-		m := live.MeetingKnock{MeetingID: k.MeetingID, Kind: k.Kind, Title: k.Title, Link: k.Link, Waiting: []live.MeetingKnocker{}}
+		m := live.MeetingKnock{MeetingID: k.MeetingID, Kind: k.Kind, Title: k.Title, Link: k.Link, Count: k.Count, Waiting: []live.MeetingKnocker{}}
 		for _, w := range k.Waiting {
 			m.Waiting = append(m.Waiting, live.MeetingKnocker(w))
 		}

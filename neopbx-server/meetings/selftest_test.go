@@ -23,6 +23,16 @@ func TestASelfTestHasARoomOfItsOwnAndALimit(t *testing.T) {
 	if got := sourcesOf(t, c.Receive.Token); len(got) != 0 {
 		t.Errorf("the receiving side sends %v", got)
 	}
+	// LiveKit takes no word on it as a yes, so the token has to say no
+	for side, want := range map[string]map[string]bool{c.Send.Token: {"canPublish": true, "canSubscribe": false, "canPublishData": false},
+		c.Receive.Token: {"canPublish": false, "canSubscribe": true, "canPublishData": false}} {
+		video, _ := claimsOf(t, side)["video"].(map[string]any)
+		for right, may := range want {
+			if got, said := video[right].(bool); !said || got != may {
+				t.Errorf("%s of %v is %v, want %v", right, claimsOf(t, side)["sub"], video[right], may)
+			}
+		}
+	}
 	for range checksPerAddress - 1 {
 		if _, err := w.svc.StartCheck(w.ctx, m.Link, "203.0.113.5"); err != nil {
 			t.Fatal(err)
