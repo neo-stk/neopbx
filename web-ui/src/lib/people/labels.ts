@@ -408,6 +408,7 @@ export const TARGET_KEY: Readonly<Record<string, string>> = {
 	extension: 'audit.target_extension',
 	extension_directory: 'audit.target_extension_directory',
 	extension_key: 'audit.target_extension_key',
+	extension_package_signer: 'audit.target_extension_package_signer',
 	fax: 'audit.target_fax',
 	fax_box: 'audit.target_fax_box',
 	fax_printer: 'audit.target_fax_printer',

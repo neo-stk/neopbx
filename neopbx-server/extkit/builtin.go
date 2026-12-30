@@ -3,7 +3,6 @@ package extkit
 import (
 	"crypto/ed25519"
 	"embed"
-	"encoding/base64"
 	"io/fs"
 	"slices"
 	"strings"
@@ -19,9 +18,14 @@ const OfficialPackagePrefix = "org.neopbx."
 // OfficialKeyID is the key identifier for NeoPBX's official package signing key.
 const OfficialKeyID = "neopbx-official-1"
 
-// officialReleasePublicKeyB64 is the 32-byte Ed25519 public key corresponding
-// to neopbx-server/updater/release-key.pub.
-const officialReleasePublicKeyB64 = "QFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY="
+// officialReleasePublicKey holds the 32-byte Ed25519 public key from
+// neopbx-server/updater/release-key.pub.
+var officialReleasePublicKey = ed25519.PublicKey{
+	0x40, 0x5b, 0x7a, 0x53, 0xc8, 0xc4, 0x0d, 0x14,
+	0xcb, 0xdf, 0xff, 0x1a, 0x3c, 0x4d, 0xb4, 0x6f,
+	0x37, 0xed, 0x5b, 0xc1, 0xf9, 0x8b, 0x83, 0xb4,
+	0xad, 0x27, 0x5e, 0x49, 0x4d, 0xad, 0xb1, 0xa6,
+}
 
 // BuiltinThemeIDs lists the demo theme package IDs embedded in the binary.
 var BuiltinThemeIDs = []string{"org.neopbx.theme.slate-cyan"}
@@ -45,14 +49,12 @@ func IsOfficialKeyID(keyID string) bool {
 // OfficialTrustedKeys returns the immutable NeoPBX publisher signing keys
 // allowed to sign packages under OfficialPackagePrefix.
 func OfficialTrustedKeys() []TrustedKey {
-	raw, err := base64.StdEncoding.DecodeString(officialReleasePublicKeyB64)
-	if err != nil || len(raw) != ed25519.PublicKeySize {
-		return nil
-	}
+	pub := make(ed25519.PublicKey, len(officialReleasePublicKey))
+	copy(pub, officialReleasePublicKey)
 	return []TrustedKey{{
 		KeyID:     OfficialKeyID,
 		Name:      "NeoPBX",
-		PublicKey: ed25519.PublicKey(raw),
+		PublicKey: pub,
 		Official:  true,
 	}}
 }

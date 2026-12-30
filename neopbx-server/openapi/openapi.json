@@ -84468,10 +84468,107 @@
                       "additionalProperties": false,
                       "properties": {
                         "index": {
-                          "type": "object"
+                          "type": "object",
+                          "required": [
+                            "schema_version",
+                            "name",
+                            "updated_at",
+                            "packages"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "schema_version": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            },
+                            "packages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "name",
+                                  "version",
+                                  "products",
+                                  "download_url",
+                                  "sha256"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "author": {
+                                    "type": "string"
+                                  },
+                                  "license": {
+                                    "type": "string"
+                                  },
+                                  "products": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "download_url": {
+                                    "type": "string"
+                                  },
+                                  "sha256": {
+                                    "type": "string"
+                                  },
+                                  "size_bytes": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
                         },
                         "signature": {
-                          "type": "object"
+                          "type": "object",
+                          "required": [
+                            "signed",
+                            "verified"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "signed": {
+                              "type": "boolean"
+                            },
+                            "verified": {
+                              "type": "boolean"
+                            },
+                            "official": {
+                              "type": "boolean"
+                            },
+                            "key_id": {
+                              "type": "string"
+                            },
+                            "signer_name": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -126330,7 +126427,8 @@
           "id",
           "key_id",
           "name",
-          "public_key"
+          "public_key",
+          "created_at"
         ],
         "properties": {
           "id": {
@@ -126406,6 +126504,7 @@
           "package_name",
           "current_version",
           "next_version",
+          "next_sha256",
           "current_signer",
           "next_signer",
           "signer_changed",

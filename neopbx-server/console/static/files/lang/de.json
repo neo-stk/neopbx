@@ -1750,6 +1750,7 @@
     "target_extension": "Nebenstelle",
     "target_extension_directory": "Paketverzeichnis",
     "target_extension_key": "Signierschlüssel",
+    "target_extension_package_signer": "Paket-Signierer",
     "target_fax": "Fax",
     "target_fax_box": "Faxpostfach",
     "target_fax_printer": "Drucker",

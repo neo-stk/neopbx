@@ -1750,6 +1750,7 @@
     "target_extension": "एक्सटेंशन",
     "target_extension_directory": "Package directory",
     "target_extension_key": "Signing key",
+    "target_extension_package_signer": "Package signer",
     "target_fax": "फ़ैक्स",
     "target_fax_box": "फ़ैक्स बॉक्स",
     "target_fax_printer": "प्रिंटर",

@@ -67,7 +67,7 @@ export const ExtensionDirectory = v.object({
 	public_key: v.string(),
 	enabled: v.boolean(),
 	last_synced_at: v.nullable(v.string()),
-	last_index_updated_at: v.optional(v.string()),
+	last_index_updated_at: v.string(),
 	last_error: v.string(),
 	created_at: v.string(),
 	updated_at: v.string()
@@ -117,8 +117,10 @@ export const DirectoryCatalog = v.object({
 	signature: v.object({
 		signed: v.boolean(),
 		verified: v.boolean(),
+		official: v.optional(v.boolean()),
 		key_id: v.optional(v.string()),
-		signer_name: v.optional(v.string())
+		signer_name: v.optional(v.string()),
+		reason: v.optional(v.string())
 	})
 });
 export type DirectoryCatalog = v.InferOutput<typeof DirectoryCatalog>;

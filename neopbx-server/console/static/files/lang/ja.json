@@ -1750,6 +1750,7 @@
     "target_extension": "内線",
     "target_extension_directory": "Package directory",
     "target_extension_key": "Signing key",
+    "target_extension_package_signer": "Package signer",
     "target_fax": "ファクス",
     "target_fax_box": "ファクスボックス",
     "target_fax_printer": "プリンター",

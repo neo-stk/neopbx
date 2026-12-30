@@ -1750,6 +1750,7 @@
     "target_extension": "Dahili hat",
     "target_extension_directory": "Package directory",
     "target_extension_key": "Signing key",
+    "target_extension_package_signer": "Package signer",
     "target_fax": "Faks",
     "target_fax_box": "Faks kutusu",
     "target_fax_printer": "Yazıcı",

@@ -28,6 +28,7 @@ const SIGNER_CONFLICT = {
 		package_name: 'Acme Theme',
 		current_version: '2.0.0',
 		next_version: '1.5.0',
+		next_sha256: 'a'.repeat(64),
 		current_signer: {
 			signed: true,
 			key_id: 'acme-key-1',
@@ -111,6 +112,7 @@ describe('InstallThemeSheet conflict confirmation', () => {
 		const retryBody = fetchMock.mock.calls[1]![1]!.body as FormData;
 		expect(retryBody.get('allow_signer_change')).toBe('true');
 		expect(retryBody.get('allow_downgrade')).toBe('true');
+		expect(retryBody.get('expected_sha256')).toBe('a'.repeat(64));
 	});
 
 	test('shows owner-only notice and hides Replace button for non-owners on signer change', async () => {

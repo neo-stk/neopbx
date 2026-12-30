@@ -1750,6 +1750,7 @@
     "target_extension": "Mellék",
     "target_extension_directory": "Package directory",
     "target_extension_key": "Signing key",
+    "target_extension_package_signer": "Package signer",
     "target_fax": "Fax",
     "target_fax_box": "Faxdoboz",
     "target_fax_printer": "Nyomtató",

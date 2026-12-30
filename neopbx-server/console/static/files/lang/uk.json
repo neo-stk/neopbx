@@ -1750,6 +1750,7 @@
     "target_extension": "Внутрішній номер",
     "target_extension_directory": "Package directory",
     "target_extension_key": "Signing key",
+    "target_extension_package_signer": "Package signer",
     "target_fax": "Факс",
     "target_fax_box": "Факсова скринька",
     "target_fax_printer": "Принтер",
