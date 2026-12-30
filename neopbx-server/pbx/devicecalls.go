@@ -45,7 +45,8 @@ func (s *Service) DeviceCalls(ctx context.Context, of func(device string) bool) 
 	if port == nil {
 		return nil, err
 	}
-	return deviceCalls(ctx, port, of)
+	calls, _, err := deviceCalls(ctx, port, of)
+	return calls, err
 }
 
 // connectedPort is the connection to Asterisk, nil without a service, and ErrNotConnected
@@ -63,8 +64,12 @@ func (s *Service) connectedPort() (asterisk.Port, error) {
 	return nil, ErrNotConnected
 }
 
+// errUnread says that Asterisk did not tell what a call is. It may be the one that is to
+// end, so it is asked again, and nothing ends on a guess.
+var errUnread = errors.New("pbx: Asterisk does not say which call a channel has")
+
 // HangUpDeviceCall ends the call a device began with the INVITE of a SIP Call-ID and CSeq.
-// One that is not there is no error.
+// One that is not there is no error, one that could not be read is.
 func (s *Service) HangUpDeviceCall(ctx context.Context, device, callID string, seq uint64) error {
 	port, err := s.connectedPort()
 	if port == nil {
@@ -75,23 +80,28 @@ func (s *Service) HangUpDeviceCall(ctx context.Context, device, callID string, s
 
 // HangUpDeviceCall is Service.HangUpDeviceCall over a connection to Asterisk.
 func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID string, seq uint64) error {
-	calls, err := deviceCalls(ctx, port, func(d string) bool { return d == device })
+	calls, unread, err := deviceCalls(ctx, port, func(d string) bool { return d == device })
 	for _, c := range calls {
 		if c.CallID != callID {
 			continue
 		}
 		// A phone may use the Call-ID for its next call as well
 		of, err := port.Variable(ctx, c.Channel, channelInvite)
-		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			return err
+		n, _, _ := strings.Cut(strings.TrimSpace(of), " ")
+		if err != nil || n == "" {
+			unread = true
+			continue
 		}
-		if n, _, _ := strings.Cut(strings.TrimSpace(of), " "); n != strconv.FormatUint(seq, 10) {
+		if n != strconv.FormatUint(seq, 10) {
 			continue
 		}
 		if err := port.Hangup(ctx, c.Channel, asterisk.CauseNormal); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 			return err
 		}
 		return nil
+	}
+	if unread {
+		return errors.Join(errUnread, err)
 	}
 	return err
 }
@@ -100,16 +110,16 @@ func HangUpDeviceCall(ctx context.Context, port asterisk.Port, device, callID st
 // ones of the same call come after it in Asterisk's list.
 const channelInvite = "PJSIP_HEADER(read,CSeq)"
 
-func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string) bool) ([]DeviceCall, error) {
+// deviceCalls says besides whether a channel did not tell its call. It may just have ended:
+// Asterisk's answer is the same.
+func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string) bool) (out []DeviceCall, unread bool, errs error) {
 	channels, err := port.Channels(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var (
-		wg   sync.WaitGroup
-		mu   sync.Mutex
-		out  []DeviceCall
-		errs error
+		wg sync.WaitGroup
+		mu sync.Mutex
 	)
 	for _, ch := range channels {
 		device, ok := strings.CutPrefix(ch.Endpoint(), "PJSIP/")
@@ -130,11 +140,13 @@ func deviceCalls(ctx context.Context, port asterisk.Port, of func(device string)
 				errs = errors.Join(errs, err)
 			} else if c.CallID != "" {
 				out = append(out, c)
+			} else {
+				unread = true
 			}
 		})
 	}
 	wg.Wait()
-	return out, errs
+	return out, unread, errs
 }
 
 // channelFacts is one question for what a channel's own state does not say: the Call-ID,

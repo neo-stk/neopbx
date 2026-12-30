@@ -164,9 +164,11 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 	// The server's end, next to Asterisk on the sandbox network.
 	own := netip.MustParseAddr(pbx.Sandbox.IP)
 	astIP := netip.MustParseAddr(pbx.Asterisk.IP)
+	var endedInvite atomic.Uint64
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
 		Bind: func(int64) netip.Addr { return own }, Secrets: plainSecrets{},
 		HangUp: func(ctx context.Context, device, callID string, seq uint64) error {
+			endedInvite.Store(seq)
 			return link.HangUpDeviceCall(ctx, asteriskPort, device, callID, seq)
 		}})
 	var noSockets atomic.Bool
@@ -311,6 +313,10 @@ func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel 
 		must(t, in.WaitEnded(ctx))
 		if took := time.Since(back); took > 5*time.Second {
 			t.Errorf("Clara had the refused call for %s after the line was back", took)
+		}
+		// Asterisk asked for the password, so the call is the one of the phone's second INVITE
+		if seq := endedInvite.Load(); seq != 2 {
+			t.Errorf("the server ended the call of the INVITE %d, want 2", seq)
 		}
 		_, err = pbx.WaitEnded(ctx, "c5")
 		must(t, err)

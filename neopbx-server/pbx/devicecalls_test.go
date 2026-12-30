@@ -35,7 +35,7 @@ func TestTheCallsOfDevices(t *testing.T) {
 	if _, err := h.svc.DeviceCalls(t.Context(), func(string) bool { return true }); err != nil {
 		t.Errorf("with one: %v", err)
 	}
-	got, err := deviceCalls(t.Context(), callsOfTwo(t), func(d string) bool { return d == "dev-2" })
+	got, _, err := deviceCalls(t.Context(), callsOfTwo(t), func(d string) bool { return d == "dev-2" })
 	if err != nil || len(got) != 1 {
 		t.Fatalf("%+v, %v", got, err)
 	}
@@ -61,5 +61,38 @@ func TestHangingUpACallOfADevice(t *testing.T) {
 		if err := HangUpDeviceCall(ctx, f, tc.device, tc.call, tc.seq); err != nil || up() != tc.want {
 			t.Errorf("%s of %s: %v, calls %v, want %v", tc.call, tc.device, err, up(), tc.want)
 		}
+	}
+}
+
+// unreadable is an Asterisk that does not tell one variable, with the answer it has for a
+// channel that is gone too.
+type unreadable struct {
+	asterisk.Port
+	name string
+}
+
+func (u unreadable) Variable(ctx context.Context, id asterisk.ChannelID, name string) (string, error) {
+	if name == u.name {
+		return "", &asterisk.Error{Op: "get channel variable", Kind: asterisk.ErrNotFound, Status: 404, Message: "Provided variable was not found"}
+	}
+	return u.Port.Variable(ctx, id, name)
+}
+
+// A call Asterisk does not tell apart is not ended, and whoever asks hears it and asks
+// again: it is not the same as a call that is gone.
+func TestACallThatCannotBeReadIsNotEnded(t *testing.T) {
+	for _, name := range []string{channelFacts, channelInvite} {
+		f := callsOfTwo(t)
+		if err := HangUpDeviceCall(t.Context(), unreadable{f, name}, "dev-2", "call-of-dev-2", 2); !errors.Is(err, errUnread) || f.Phone("dev-2").Calls() != 1 {
+			t.Errorf("without %s: %v, %d calls", name, err, f.Phone("dev-2").Calls())
+		}
+		if err := HangUpDeviceCall(t.Context(), f, "dev-2", "call-of-dev-2", 2); err != nil || f.Phone("dev-2").Calls() != 0 {
+			t.Errorf("asked again: %v, %d calls", err, f.Phone("dev-2").Calls())
+		}
+	}
+	// The list for the relay leaves such a call out, as before
+	calls, _, err := deviceCalls(t.Context(), unreadable{callsOfTwo(t), channelFacts}, func(string) bool { return true })
+	if err != nil || len(calls) != 0 {
+		t.Errorf("%+v, %v", calls, err)
 	}
 }
