@@ -3245,6 +3245,35 @@ void main() {
             expect((heard(), service.current?.muted), ((true, true), false));
           });
 
+          test("alone, the headset's key mutes the emergency call and opens it again", () async {
+            debugDefaultTargetPlatformOverride = TargetPlatform.android;
+            addTearDown(() => debugDefaultTargetPlatformOverride = null);
+            await emergencyBeside('branch');
+            for (final muted in [true, false, true, false]) {
+              telecom.simulateSystemMute(onPhone('112'), muted: muted);
+              await _pumpMicrotasks(12);
+              expect((speaks(emergency), service.current?.muted), (!muted, muted));
+            }
+          });
+
+          for (final byPerson in [true, false]) {
+            test('with another call up the key never touches the emergency call, '
+                '${byPerson ? 'muted' : 'not muted'}', () async {
+              debugDefaultTargetPlatformOverride = TargetPlatform.android;
+              addTearDown(() => debugDefaultTargetPlatformOverride = null);
+              await both('fernhill');
+              if (byPerson) service.setMuted(true);
+              await _pumpMicrotasks(12);
+              for (final muted in [true, true, false, true]) {
+                for (final number in ['112', '301']) {
+                  telecom.simulateSystemMute(onPhone(number), muted: muted);
+                }
+                await _pumpMicrotasks(12);
+                expect((speaks(emergency), service.current?.muted), (!byPerson, byPerson));
+              }
+            });
+          }
+
           test('an emergency call begins heard, whatever was muted before', () async {
             await active('fernhill');
             await talk('fernhill', '301');

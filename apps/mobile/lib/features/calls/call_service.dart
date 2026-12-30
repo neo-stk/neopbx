@@ -3472,8 +3472,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _mutesAlone(_LiveCallRef ref) => _allLiveCalls().any((c) => identical(c.slot, ref.slot) && _staysUp(c.key));
 
   /// Mute from outside the app: the phone's own call screen, a headset or a
-  /// car. It never takes the microphone from an emergency call while another
-  /// call is up, as it may be meant for that one.
+  /// car. While another call is up it counts for that one and never for the
+  /// emergency call. Alone, that one is muted and unmuted as any call.
   void _applyPhoneMute(String key, {required bool muted}) {
     final ref = _allLiveCalls().where((c) => c.key == key).firstOrNull;
     if (ref == null) return;
@@ -3484,22 +3484,21 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       }
       return;
     }
+    // With another call up it never touches the emergency call, muted or not
+    if (_staysUp(ref.key)) return muted ? _openPhoneMicrophone() : null;
     // Android has one mute for all calls, and it is lifted again below: each
-    // press of the headset's key comes as a mute. It never takes back the
-    // person's own mute of the emergency call
-    final now = muted && snap.muted && !_staysUp(ref.key) && defaultTargetPlatform == TargetPlatform.android
-        ? false
-        : muted;
+    // press of the headset's key comes as a mute
+    final now = muted && snap.muted && defaultTargetPlatform == TargetPlatform.android ? false : muted;
     // Android says it of every call: one that rings or waits on hold must not
     // begin muted later
     final talks = snap.isEstablished && snap.state != ce.CallState.heldByMe;
-    if (snap.muted != now && !(now && (!talks || _staysUp(ref.key)))) {
+    if (snap.muted != now && (talks || !now)) {
       unawaited(ref.slot.engine.setMuted(muted: now, callId: _mutesAlone(ref) ? ref.snapshot.id : null));
     }
     if (!muted) return;
     // What the phone shows of the call, in its notification
     final telecomId = _keyToTelecom[ref.key];
-    if (telecomId != null && !now && !_staysUp(ref.key)) unawaited(_safeSetTelecomMuted(telecomId, false));
+    if (telecomId != null && !now) unawaited(_safeSetTelecomMuted(telecomId, false));
     _openPhoneMicrophone();
   }
 
