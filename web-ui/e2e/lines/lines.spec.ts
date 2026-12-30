@@ -13,6 +13,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lines/lines
  */
 import type { Page, WebSocketRoute } from '@playwright/test';
+import { pickFrom } from '../combobox.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { write } from '../stack.ts';
 import {
@@ -59,15 +60,15 @@ test.describe('Providers', () => {
 		try {
 			await open(page, `/admin/lines/providers/${id}`, 'Fernhill backup line');
 			const picker = page.getByRole('combobox', { name: 'Calls to numbers nobody has' });
-			await expect(picker).toHaveValue('');
-			await picker.selectOption({ label: 'Extension 301, Ben Schulz' });
+			await expect(picker).toHaveValue('Refuse the call');
+			await pickFrom(picker, 'Extension 301, Ben Schulz');
 			const set = nextRequest(page, 'PATCH', /^\/api\/trunks\/\d+$/);
 			await page.getByRole('button', { name: 'Save changes' }).click();
 			expect(bodyOf(await set)).toMatchObject({ default_destination: { kind: 'extension' } });
 			await expect(toast(page, 'Fernhill backup line saved.')).toBeVisible();
 			await page.reload();
-			await expect(picker.locator('option:checked')).toHaveText('Extension 301, Ben Schulz');
-			await picker.selectOption({ label: 'Refuse the call' });
+			await expect(picker).toHaveValue('Extension 301, Ben Schulz');
+			await pickFrom(picker, 'Refuse the call');
 			const back = nextRequest(page, 'PATCH', /^\/api\/trunks\/\d+$/);
 			await page.getByRole('button', { name: 'Save changes' }).click();
 			expect(bodyOf(await back)).toEqual({ default_destination: null });

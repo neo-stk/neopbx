@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
-import type { Trunk } from '../../../src/lib/api/trunks.ts';
+import type { DestinationOption, Trunk } from '../../../src/lib/api/trunks.ts';
 import DestinationPicker from '../../../src/lib/callrules/DestinationPicker.svelte';
 import EmergencyTab from '../../../src/lib/callrules/EmergencyTab.svelte';
 import OutboundTab from '../../../src/lib/callrules/OutboundTab.svelte';
@@ -52,9 +52,9 @@ function serve(...routes: Route[]) {
 }
 
 const at =
-	(method: string, path: string, body: () => unknown, status = 200): Route =>
+	(method: string, path: string, body: (url: URL) => unknown, status = 200): Route =>
 	(url, init) =>
-		(init?.method ?? 'GET') === method && url.pathname === path ? json(body(), status) : undefined;
+		(init?.method ?? 'GET') === method && url.pathname === path ? json(body(url), status) : undefined;
 
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
@@ -67,65 +67,97 @@ afterEach(() => vi.unstubAllGlobals());
 const trunks = trunksFixture.data.items as unknown as Trunk[];
 
 describe('DestinationPicker', () => {
-	test('lists what the number space holds and picks a destination as {kind, id}', async () => {
-		serve(at('GET', '/api/destinations', () => destinations));
+	const field = () => screen.getByRole<HTMLInputElement>('combobox');
+	const names = () => screen.queryAllByRole('option').map((o) => o.textContent.trim());
+	const first = destinations.data.items[0]!;
+	/** Answers as the server does: one page of what fits q, or the one that ref names */
+	const list = (items: readonly DestinationOption[]) =>
+		at('GET', '/api/destinations', (url: URL) => {
+			const [q, ref, offset, limit] = ['q', 'ref', 'offset', 'limit'].map(
+				(k) => url.searchParams.get(k) ?? ''
+			);
+			const fit = items.filter(
+				(x) => (!ref || ref === `${x.kind}:${x.id}`) && `${x.number} ${x.name}`.toLowerCase().includes(q!)
+			);
+			const from = Number(offset);
+			return {
+				success: true,
+				data: { items: fit.slice(from, from + Number(limit)), total: fit.length, limit: 50, offset: from }
+			};
+		});
+
+	test('asks for a list only once it opens, and picks a destination as {kind, id}', async () => {
+		const calls = serve(list(destinations.data.items));
 		const onchange = vi.fn();
 		render(DestinationPicker, { value: null, none: 'Nowhere', id: 'd', onchange });
-		const first = destinations.data.items[0]!;
-		const option = await screen.findByRole('option', { name: `Extension ${first.number}, ${first.name}` });
-		await fireEvent.change(screen.getByRole('combobox'), { target: { value: `extension:${first.id}` } });
+		expect(field()).toHaveValue('Nowhere');
+		expect(calls).toHaveLength(0);
+		await fireEvent.click(field());
+		const label = `Extension ${first.number}, ${first.name}`;
+		await fireEvent.click(await screen.findByRole('option', { name: label }));
 		expect(onchange).toHaveBeenCalledWith({ kind: 'extension', id: first.id });
-		expect(option).toBeInTheDocument();
-		expect(screen.getByRole('option', { name: 'Nowhere' })).toBeInTheDocument();
+		expect(field()).toHaveValue(label);
+		await fireEvent.click(field());
+		await fireEvent.click(await screen.findByRole('option', { name: 'Nowhere' }));
+		expect(onchange).toHaveBeenLastCalledWith(null);
+	});
+
+	test('finds one far behind the first page, also when hundreds are there (#378)', async () => {
+		const many = Array.from({ length: 700 }, (_, i) => ({
+			kind: 'extension',
+			id: String(i + 1),
+			number: String(1000 + i),
+			name: `Person ${i}`,
+			department_id: '1'
+		}));
+		const calls = serve(list(many));
+		render(DestinationPicker, { value: null });
+		await fireEvent.click(field());
+		await vi.waitFor(() => expect(names()).toHaveLength(50));
+		await fireEvent.scroll(screen.getByRole('listbox'));
+		await vi.waitFor(() => expect(names()).toHaveLength(100));
+		await fireEvent.input(field(), { target: { value: 'person 650' } });
+		await vi.waitFor(() => expect(names()).toEqual(['Extension 1650, Person 650']));
+		expect(calls).toHaveLength(3);
 	});
 
 	test('a kind the console has no word for still shows, with its own word', async () => {
-		const queue = { kind: 'voicemail_box', id: '9', number: '600', name: 'Hotline', department_id: '1' };
-		serve(
-			at('GET', '/api/destinations', () => ({
-				...destinations,
-				data: { ...destinations.data, items: [queue] }
-			}))
-		);
+		serve(list([{ kind: 'voicemail_box', id: '9', number: '600', name: 'Hotline', department_id: '1' }]));
 		render(DestinationPicker, { value: { kind: 'voicemail_box', id: '9' } });
-		expect(await screen.findByRole('option', { name: 'voicemail_box 600, Hotline' })).toBeInTheDocument();
-		expect(screen.getByRole('combobox')).toHaveValue('voicemail_box:9');
+		await vi.waitFor(() => expect(field()).toHaveValue('voicemail_box 600, Hotline'));
 	});
 
 	test('a destination the person cannot see is named by its kind in words', async () => {
-		serve(at('GET', '/api/destinations', () => destinations));
+		serve(list(destinations.data.items));
 		render(DestinationPicker, { value: { kind: 'ivr_menu', id: '77' } });
-		expect(await screen.findByRole('option', { name: 'Menu 77' })).toBeInTheDocument();
-		expect(screen.getByRole('combobox')).toHaveValue('ivr_menu:77');
+		await vi.waitFor(() => expect(field()).toHaveValue('Menu 77'));
 	});
-});
-
-describe('DestinationPicker for a record', () => {
-	const channels = ['5', '6'].map((id) => ({
-		kind: 'discord_channel',
-		id,
-		number: `85${id}`,
-		name: `Room ${id}`,
-		department_id: '1'
-	}));
-	const names = () => screen.getAllByRole('option').map((o) => o.textContent.trim());
 
 	test('asks for what its department may use and leaves the record itself out', async () => {
 		const calls = serve(
-			at('GET', '/api/destinations', () => ({
-				success: true,
-				data: { items: channels, total: 2, limit: 500, offset: 0 }
-			}))
+			list(
+				['5', '6'].map((id) => ({
+					kind: 'discord_channel',
+					id,
+					number: `85${id}`,
+					name: `Room ${id}`,
+					department_id: '1'
+				}))
+			)
 		);
 		const self = { kind: 'discord_channel', id: '5' };
 		const { rerender } = render(DestinationPicker, { value: null, usedBy: '1', self });
-		await screen.findByRole('option', { name: /Room 6/ });
-		expect(names().some((n) => n.includes('Room 5'))).toBe(false);
+		await fireEvent.click(field());
+		await vi.waitFor(() => expect(names()).toHaveLength(1));
+		expect(names()[0]).toContain('Room 6');
 		expect(calls.at(-1)?.path).toContain('for_department=1');
+		await fireEvent.blur(field());
 		// One that is set stays shown, so it can be changed; another department is asked for again
 		await rerender({ value: self, usedBy: '2', self });
-		await vi.waitFor(() => expect(calls.at(-1)?.path).toContain('for_department=2'));
-		expect(names().some((n) => n.includes('Room 5'))).toBe(true);
+		await vi.waitFor(() => expect(field().value).toContain('Room 5'));
+		await fireEvent.click(field());
+		await vi.waitFor(() => expect(names()).toHaveLength(2));
+		expect(calls.at(-1)?.path).toContain('for_department=2');
 	});
 });
 
@@ -178,7 +210,11 @@ describe('TryNumber', () => {
 			at('POST', '/api/outbound-rules/dry-run', () => ({ ...dryRun, data: { ...dryRun.data, trunks } }))
 		);
 		render(TryNumber, { number: '03023125999' });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		const rows = await screen.findAllByRole('listitem');
 		expect(rows).toHaveLength(3);
@@ -202,7 +238,11 @@ describe('TryNumber', () => {
 			at('POST', '/api/outbound-rules/dry-run', () => ({ ...dryRun, data: { ...dryRun.data, trunks } }))
 		);
 		render(TryNumber, { number: '03023125999' });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		const rows = await screen.findAllByRole('listitem');
 		expect(rows[0]).toHaveTextContent(en.callrules.try_second_first);
@@ -227,7 +267,11 @@ describe('TryNumber', () => {
 			}))
 		);
 		render(TryNumber, { emergency: true, number: '112' });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		expect(await screen.findByText(en.callrules.try_caller_id_warning)).toBeInTheDocument();
 		warning = false;
@@ -248,7 +292,11 @@ describe('TryNumber', () => {
 			}))
 		);
 		render(TryNumber, { number: '112' });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		const rows = await screen.findAllByRole('listitem');
 		expect(rows[0]).toHaveTextContent(en.callrules.try_caller_id_own_line);
@@ -261,7 +309,11 @@ describe('TryNumber', () => {
 			at('POST', '/api/outbound-rules/dry-run', () => dryRun)
 		);
 		render(TryNumber, { rules: outboundRules.data.items as never });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.input(screen.getByLabelText('Number'), { target: { value: '030 23125999' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		expect(await screen.findByText('No rule or trunk takes it')).toBeInTheDocument();
@@ -286,7 +338,11 @@ describe('TryNumber', () => {
 			}))
 		);
 		render(TryNumber, { rules: outboundRules.data.items as never });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.input(screen.getByLabelText('Number'), { target: { value: '#31#030 23125999' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		expect(
@@ -310,7 +366,11 @@ describe('TryNumber', () => {
 			)
 		);
 		render(TryNumber, { emergency: true, number: '202' });
-		await screen.findByRole('option', { name: /200/ });
+		await vi.waitFor(() =>
+			expect(
+				screen.getByRole<HTMLInputElement>('combobox', { name: en.callrules.try_extension }).value
+			).toMatch(/200/)
+		);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
 		expect(
 			await screen.findByText("This is no emergency number of the server's country.")

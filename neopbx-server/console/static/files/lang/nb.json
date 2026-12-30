@@ -4348,6 +4348,13 @@
     "question": "Er dette nettleseren din?",
     "started": "Startet"
   },
+  "combobox": {
+    "failed": "Listen kunne ikke lastes.",
+    "found": "{count} funnet",
+    "none": "Ingenting funnet",
+    "options": "Valg",
+    "shown": "{shown} av {total}"
+  },
   "common": {
     "cancel": "Avbryt",
     "close": "Lukk",

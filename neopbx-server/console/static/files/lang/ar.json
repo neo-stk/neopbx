@@ -4348,6 +4348,13 @@
     "question": "هل هذا متصفحك؟",
     "started": "بدأ"
   },
+  "combobox": {
+    "failed": "تعذر تحميل القائمة.",
+    "found": "النتائج: {count}",
+    "none": "لم يتم العثور على شيء",
+    "options": "الخيارات",
+    "shown": "{shown} من {total}"
+  },
   "common": {
     "cancel": "يلغي",
     "close": "يغلق",

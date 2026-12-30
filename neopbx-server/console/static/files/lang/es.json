@@ -4348,6 +4348,13 @@
     "question": "¿Es este tu navegador?",
     "started": "Iniciado"
   },
+  "combobox": {
+    "failed": "No se pudo cargar la lista.",
+    "found": "Resultados: {count}",
+    "none": "No se encontró nada",
+    "options": "Opciones",
+    "shown": "{shown} de {total}"
+  },
   "common": {
     "cancel": "Cancelar",
     "close": "Cerrar",

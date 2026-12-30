@@ -4348,6 +4348,13 @@
     "question": "Apakah ini browser Anda?",
     "started": "Dimulai"
   },
+  "combobox": {
+    "failed": "Daftar tidak dapat dimuat.",
+    "found": "{count} ditemukan",
+    "none": "Tidak ada yang ditemukan",
+    "options": "Pilihan",
+    "shown": "{shown} dari {total}"
+  },
   "common": {
     "cancel": "Batalkan",
     "close": "Tutup",

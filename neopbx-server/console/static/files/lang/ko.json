@@ -4348,6 +4348,13 @@
     "question": "내 브라우저가 맞나요?",
     "started": "시작됨"
   },
+  "combobox": {
+    "failed": "목록을 불러올 수 없습니다.",
+    "found": "{count}개 찾음",
+    "none": "찾은 항목 없음",
+    "options": "선택 항목",
+    "shown": "{total}개 중 {shown}개"
+  },
   "common": {
     "cancel": "취소",
     "close": "닫기",

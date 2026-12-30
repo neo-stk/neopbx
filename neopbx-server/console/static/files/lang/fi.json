@@ -4348,6 +4348,13 @@
     "question": "Onko tämä selaimesi?",
     "started": "Aloitettu"
   },
+  "combobox": {
+    "failed": "Luetteloa ei voitu ladata.",
+    "found": "Löytyi {count}",
+    "none": "Mitään ei löytynyt",
+    "options": "Vaihtoehdot",
+    "shown": "{shown}/{total}"
+  },
   "common": {
     "cancel": "Peruuta",
     "close": "Sulje",

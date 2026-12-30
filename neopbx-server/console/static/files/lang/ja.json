@@ -4348,6 +4348,13 @@
     "question": "これはあなたのブラウザーですか?",
     "started": "開始"
   },
+  "combobox": {
+    "failed": "一覧を読み込めませんでした。",
+    "found": "{count} 件見つかりました",
+    "none": "見つかりませんでした",
+    "options": "選択肢",
+    "shown": "{total} 件中 {shown} 件"
+  },
   "common": {
     "cancel": "キャンセル",
     "close": "閉じる",

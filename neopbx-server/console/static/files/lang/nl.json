@@ -4348,6 +4348,13 @@
     "question": "Is dit je browser?",
     "started": "Gestart"
   },
+  "combobox": {
+    "failed": "De lijst kon niet worden geladen.",
+    "found": "{count} gevonden",
+    "none": "Niets gevonden",
+    "options": "Keuzes",
+    "shown": "{shown} van {total}"
+  },
   "common": {
     "cancel": "Annuleren",
     "close": "Sluiten",

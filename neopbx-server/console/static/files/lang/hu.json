@@ -4348,6 +4348,13 @@
     "question": "Ez a te böngésződ?",
     "started": "Elindítva"
   },
+  "combobox": {
+    "failed": "A lista nem tölthető be.",
+    "found": "{count} találat",
+    "none": "Nincs találat",
+    "options": "Lehetőségek",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "Mégse",
     "close": "Bezárás",

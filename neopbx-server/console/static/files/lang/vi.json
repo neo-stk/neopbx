@@ -4348,6 +4348,13 @@
     "question": "Đây có phải trình duyệt của bạn?",
     "started": "Bắt đầu lúc"
   },
+  "combobox": {
+    "failed": "Không thể tải danh sách.",
+    "found": "Tìm thấy {count}",
+    "none": "Không tìm thấy gì",
+    "options": "Lựa chọn",
+    "shown": "{shown} trên {total}"
+  },
   "common": {
     "cancel": "Hủy bỏ",
     "close": "Đóng",

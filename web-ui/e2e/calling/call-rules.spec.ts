@@ -8,6 +8,7 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test calling/call-rules
  */
+import { pickFrom } from '../combobox.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { e2ePassword } from '../roles.ts';
 import { write } from '../stack.ts';
@@ -113,7 +114,7 @@ test.describe('Outbound rules', () => {
 			await expect(page.getByText(`${name} moved to place 1.`)).toBeVisible();
 
 			const tryBox = page.getByRole('form', { name: 'Try a number' });
-			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await pickFrom(tryBox.getByLabel('From extension'), '200 Clara Fernhill');
 			await tryBox.getByLabel('Number', { exact: true }).fill('030 23125999');
 			await tryBox.getByRole('button', { name: 'Try' }).click();
 			await expect(tryBox.getByText('Goes out')).toBeVisible();
@@ -215,7 +216,7 @@ test.describe('Outbound rules', () => {
 			expect(bodyOf(await sent)).toMatchObject({ shows: 'number', caller_id: number });
 			await expect(page.getByRole('listitem', { name: new RegExp(name) })).toContainText(`shows ${number}`);
 			const tryBox = page.getByRole('form', { name: 'Try a number' });
-			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await pickFrom(tryBox.getByLabel('From extension'), '200 Clara Fernhill');
 			await tryBox.getByLabel('Number', { exact: true }).fill('030 23125999');
 			await tryBox.getByRole('button', { name: 'Try' }).click();
 			await expect(tryBox.getByText(`caller ID ${number}`)).toBeVisible();
@@ -237,7 +238,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		const sheet = dialog(page, 'Add inbound rule');
 		await sheet.getByLabel(/^Number/).selectOption({ label: '+49 30 23125 005 Support hotline' });
 		await sheet.getByLabel(/^Caller/).fill('+4940*');
-		await sheet.getByLabel(/^Goes to/).selectOption({ label: 'Extension 301, Ben Schulz' });
+		await pickFrom(sheet.getByLabel(/^Goes to/), 'Extension 301, Ben Schulz');
 		const sent = nextRequest(page, 'POST', /^\/api\/inbound-rules$/);
 		await sheet.getByRole('button', { name: 'Add inbound rule' }).click();
 		const created = await (await sent).response();
@@ -314,7 +315,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 			const allowed = page.getByRole('table', { name: 'Always allowed numbers' });
 			await expect(allowed.getByRole('row', { name: /\+492214710901/ })).toBeVisible();
 			const tryBox = page.getByRole('form', { name: 'Try a number' });
-			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await pickFrom(tryBox.getByLabel('From extension'), '200 Clara Fernhill');
 			for (const [dialled, said] of [
 				['0221 4710901', 'Goes out'],
 				['0221 4710902', 'Refused range']
@@ -355,7 +356,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 			await expect(ranges.getByRole('row', { name: /\+4930231258/ })).toContainText('Test range');
 			// A call into it goes nowhere
 			const tryBox = page.getByRole('form', { name: 'Try a number' });
-			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await pickFrom(tryBox.getByLabel('From extension'), '200 Clara Fernhill');
 			await tryBox.getByLabel('Number', { exact: true }).fill('030 23125801');
 			await tryBox.getByRole('button', { name: 'Try' }).click();
 			await expect(tryBox.getByText('Refused range')).toBeVisible();
@@ -396,7 +397,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await expect(page.getByRole('row', { name: /Sales/ })).toContainText('Sales line');
 		await expectNoAxeViolations(page);
 		const tryBox = page.getByRole('form', { name: 'Try an emergency call' });
-		await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+		await pickFrom(tryBox.getByLabel('From extension'), '200 Clara Fernhill');
 		await tryBox.getByRole('button', { name: 'Try' }).click();
 		await expect(tryBox.getByText('Emergency call', { exact: true })).toBeVisible();
 		await expect(tryBox.getByText('Fernhill backup line')).toBeVisible();

@@ -4348,6 +4348,13 @@
     "question": "क्या यह आपका ब्राउज़र है?",
     "started": "शुरू हुआ"
   },
+  "combobox": {
+    "failed": "सूची लोड नहीं हो सकी।",
+    "found": "{count} मिले",
+    "none": "कुछ नहीं मिला",
+    "options": "विकल्प",
+    "shown": "{total} में से {shown}"
+  },
   "common": {
     "cancel": "रद्द करना",
     "close": "बंद करना",

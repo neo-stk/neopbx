@@ -1,7 +1,8 @@
 <!--
-  Where a call goes: a select of every destination the person may see
-  (GET /api/destinations), the number space's internal numbers with their
-  owner's name. It knows no kind by itself, so a destination kind a later
+  Where a call goes: a field that searches the destinations the person may
+  see (GET /api/destinations) by number and name and loads them page by
+  page, the number space's internal numbers with their owner's name. It
+  knows no kind by itself, so a destination kind a later
   feature adds (ring group, queue, voicemail) appears here once it takes
   numbers; KIND_KEY gives the kinds the console has words for. Inside a
   Field: <DestinationPicker {...f} bind:value />. With none, the first
@@ -11,9 +12,14 @@
   mode limits.
 -->
 <script lang="ts">
-	import { listDestinations, type Destination, type DestinationOption } from '#lib/api/trunks.ts';
+	import {
+		destinationPage,
+		listDestinations,
+		type Destination,
+		type DestinationOption
+	} from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import Select from '#lib/ui/Select.svelte';
+	import Combobox, { type ComboboxOption, type ComboboxPage } from '#lib/ui/Combobox.svelte';
 	import { KIND_KEY, destinationParts } from './callrules.ts';
 
 	interface Props {
@@ -31,8 +37,6 @@
 		without?: string | undefined;
 		/** The record itself, which cannot send a call to itself */
 		self?: Destination | null;
-		/** The destinations to pick from, when the page loaded them once for several pickers */
-		choices?: DestinationOption[];
 		onchange?: (value: Destination | null) => void;
 	}
 
@@ -48,30 +52,14 @@
 		disabled = false,
 		without,
 		self = null,
-		choices: given,
 		onchange
 	}: Props = $props();
 
-	let options = $state.raw<DestinationOption[]>([]);
-	let failed = $state(false);
+	const PAGE = 50;
 
-	$effect(() => {
-		if (given) return;
-		const ctrl = new AbortController();
-		const query = {
-			...(department && { department_id: department }),
-			...(usedBy && { for_department: usedBy })
-		};
-		listDestinations(query, ctrl.signal).then(
-			(list) => {
-				options = list;
-				failed = false;
-			},
-			(err: unknown) => {
-				if (!(err instanceof DOMException)) failed = true;
-			}
-		);
-		return () => ctrl.abort();
+	const scope = $derived({
+		...(department && { department_id: department }),
+		...(usedBy && { for_department: usedBy })
 	});
 
 	const key = (d: Destination | null) => (d ? `${d.kind}:${d.id}` : '');
@@ -88,33 +76,62 @@
 		});
 	}
 
-	const from = $derived(
-		(given ?? options).filter(
-			(o) =>
-				(value?.kind === o.kind && value.id === o.id) ||
-				(o.kind !== without && !(self?.kind === o.kind && self.id === o.id))
-		)
-	);
+	const is = (o: DestinationOption, d: Destination | null) => d?.kind === o.kind && d.id === o.id;
+	/** Not to be picked here; one that is set stays shown */
+	const leftOut = (o: DestinationOption) => !is(o, value) && (o.kind === without || is(o, self));
+	const option = (o: DestinationOption): ComboboxOption => ({ value: `${o.kind}:${o.id}`, label: label(o) });
 
-	const items = $derived.by(() => {
-		const list: { value: string; label: string }[] = [];
-		if (none !== undefined || !value) list.push({ value: '', label: none ?? t('callrules.dest_pick') });
-		for (const o of from) list.push({ value: `${o.kind}:${o.id}`, label: label(o) });
-		// A destination the person cannot see stays shown as it is
-		const v = value;
-		if (v && !from.some((o) => o.kind === v.kind && o.id === v.id)) {
-			const kindKey = KIND_KEY[v.kind];
-			list.push({
-				value: key(v),
-				label: t('callrules.dest_hidden', { kind: kindKey ? t(kindKey) : v.kind, id: v.id })
-			});
-		}
-		return list;
+	// The name of the destination that is set, which no page of the list may have yet
+	const ref = $derived(key(value));
+	let named = $state.raw<DestinationOption | null>(null);
+	/** The one that is set, when the server shows the person no such destination */
+	let hidden = $state('');
+	let failed = $state(false);
+	/** What the open list went through, for the name of the one that is picked */
+	let seen: DestinationOption[] = [];
+	$effect(() => {
+		const wanted = ref;
+		if (!wanted || (named && key(named) === wanted)) return;
+		const ctrl = new AbortController();
+		listDestinations({ ...scope, ref: wanted, limit: 1 }, ctrl.signal).then(
+			(list) => {
+				named = list[0] ?? null;
+				hidden = named ? '' : wanted;
+				failed = false;
+			},
+			() => (failed = !ctrl.signal.aborted)
+		);
+		return () => ctrl.abort();
 	});
+
+	const selected = $derived.by((): ComboboxOption | null => {
+		if (!value) return none === undefined ? null : { value: '', label: none };
+		const v = value;
+		if (named && is(named, v)) return option(named);
+		if (hidden !== ref) return null;
+		// One the person cannot see stays shown as it is
+		const kindKey = KIND_KEY[v.kind];
+		return {
+			value: key(v),
+			label: t('callrules.dest_hidden', { kind: kindKey ? t(kindKey) : v.kind, id: v.id })
+		};
+	});
+
+	async function load(q: string, offset: number, signal: AbortSignal): Promise<ComboboxPage> {
+		const first = !q && !offset && none !== undefined ? [{ value: '', label: none }] : [];
+		const page = await destinationPage({ ...scope, q, limit: PAGE, offset }, signal);
+		seen = offset ? [...seen, ...page.items] : page.items;
+		return {
+			items: [...first, ...page.items.filter((o) => !leftOut(o)).map(option)],
+			total: page.total,
+			read: page.items.length
+		};
+	}
 
 	function pick(raw: string) {
 		if (!raw) value = null;
 		else {
+			named = seen.find((o) => `${o.kind}:${o.id}` === raw) ?? null;
 			const at = raw.indexOf(':');
 			value = { kind: raw.slice(0, at), id: raw.slice(at + 1) };
 		}
@@ -122,15 +139,17 @@
 	}
 </script>
 
-<Select
+<Combobox
 	{id}
 	aria-label={ariaLabel}
 	{describedby}
 	invalid={invalid || failed}
 	{disabled}
-	options={items}
-	value={key(value)}
-	onchange={(e) => pick(e.currentTarget.value)}
+	placeholder={t('callrules.dest_pick')}
+	value={ref}
+	{selected}
+	{load}
+	onchange={(o) => pick(o.value)}
 />
 {#if failed}<p class="picker-failed">{t('callrules.dest_load_failed')}</p>{/if}
 

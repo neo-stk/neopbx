@@ -14,11 +14,12 @@
 	import { dryRun, emergencyDryRun, type DryRun, type OutboundRule } from '#lib/api/callrules.ts';
 	import type { Device } from '#lib/api/extensions.ts';
 	import { listDevices } from '#lib/api/phones.ts';
-	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
+	import { destinationPage, listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { ltr } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Combobox, { type ComboboxOption } from '#lib/ui/Combobox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -38,8 +39,15 @@
 
 	let { emergency = false, rules = [], number: start = '' }: Props = $props();
 
-	let extensions = $state.raw<DestinationOption[]>([]);
+	/** The extension it starts with, the first one */
+	let first = $state.raw<ComboboxOption | null>(null);
 	let extension = $state('');
+	const option = (x: DestinationOption): ComboboxOption => ({ value: x.id, label: `${x.number} ${x.name}` });
+	const PAGE = 50;
+	async function extensions(q: string, offset: number, signal: AbortSignal) {
+		const page = await destinationPage({ kind: 'extension', q, limit: PAGE, offset }, signal);
+		return { items: page.items.map(option), total: page.total };
+	}
 	// The extension's phones: a phone at a site, or with a number of its
 	// own, decides an emergency call's caller ID (#1859)
 	let devices = $state.raw<Device[]>([]);
@@ -52,12 +60,13 @@
 
 	$effect(() => {
 		const ctrl = new AbortController();
-		listDestinations({ kind: 'extension' }, ctrl.signal).then(
+		listDestinations({ kind: 'extension', limit: 1 }, ctrl.signal).then(
 			(list) => {
-				extensions = list;
-				if (!extension && list[0]) extension = list[0].id;
+				if (extension || !list[0]) return;
+				first = option(list[0]);
+				extension = first.value;
 			},
-			() => (extensions = [])
+			() => undefined
 		);
 		return () => ctrl.abort();
 	});
@@ -121,10 +130,11 @@
 >
 	<div class="try-row">
 		<Field label={t('callrules.try_extension')} width="host">
-			{#snippet children(f)}<Select
+			{#snippet children(f)}<Combobox
 					{...f}
-					options={extensions.map((x) => ({ value: x.id, label: `${x.number} ${x.name}` }))}
 					bind:value={extension}
+					selected={first}
+					load={extensions}
 				/>{/snippet}
 		</Field>
 		{#if devices.length}
