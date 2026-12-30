@@ -6,8 +6,8 @@
   trusted yet shows its fingerprint, and Trust this key saves it. Restore
   from here… lists the target's backups and restores one. A target that
   another server with the same id uses says so, and This server goes on
-  here… ends that. One whose folder is on the server's own disk asks whether
-  it is meant to be there, after it is saved and in its menu. Remove… asks first; the files on the target stay.
+  here… ends that. One whose folder is on the server's own disk, though
+  nobody confirmed that, says so, and its menu does. Remove… asks first; the files on the target stay.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -36,6 +36,7 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { askOwnDisk } from './own-disk.ts';
 	import RemoteBackupsDialog from './RemoteBackupsDialog.svelte';
 	import RestoreDialog from './RestoreDialog.svelte';
 	import TargetSheet from './TargetSheet.svelte';
@@ -122,13 +123,7 @@
 	const asksDisk = (tg: BackupTarget) => tg.on_own_disk && !tg.own_disk;
 
 	async function useOwnDisk(tg: BackupTarget) {
-		const ok = await confirm({
-			title: t('backups.own_disk_title'),
-			message: t('backups.own_disk_text', { path: tg.path }),
-			confirmLabel: t('backups.own_disk_confirm'),
-			confirmIcon: ICONS.approve
-		});
-		if (!ok) return;
+		if (!(await askOwnDisk(tg.path))) return;
 		try {
 			await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), own_disk: true }));
 			toast.success(t('backups.target_saved', { name: tg.name }));
@@ -280,7 +275,6 @@
 		onsaved={(tg) => {
 			toast.success(t('backups.target_saved', { name: tg.name }));
 			void load();
-			if (tg.enabled && asksDisk(tg)) void useOwnDisk(tg);
 		}}
 	/>
 {/if}

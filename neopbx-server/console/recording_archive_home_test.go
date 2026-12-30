@@ -17,7 +17,7 @@ func TestAdminHomeSaysThatRecordingsAreNotArchived(t *testing.T) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": t.TempDir()}).want(t, 201, "target").data()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": t.TempDir(), "own_disk": true}).want(t, 201, "target").data()
 		archive := func(id any) {
 			t.Helper()
 			owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": id, "archive_after_days": 30}).want(t, 200, "the archive")
@@ -51,7 +51,7 @@ func TestAdminHomeNamesRecordingsThatCannotBeArchived(t *testing.T) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": t.TempDir()}).want(t, 201, "target").data()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": t.TempDir(), "own_disk": true}).want(t, 201, "target").data()
 		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": tgt["id"], "archive_after_days": 30}).want(t, 200, "the archive")
 		put := func(key, value string) {
 			t.Helper()

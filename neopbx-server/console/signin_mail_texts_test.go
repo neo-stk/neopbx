@@ -163,7 +163,7 @@ func TestAStandbyIsNeverSetUpByAToken(t *testing.T) {
 		owner := s.setup()
 		script := s.client("192.0.2.143")
 		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "full", "full": true}).want(t, 201, "token").data()["token"].(string)
-		target := script.do("POST", "/api/backup-targets", map[string]any{"name": "Elsewhere", "kind": "folder", "path": t.TempDir()}).
+		target := script.do("POST", "/api/backup-targets", map[string]any{"name": "Elsewhere", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "backup target by a token").data()["id"].(string)
 		standby := map[string]any{"role": "standby", "active_url": "https://pbx.elsewhere.example", "target_id": target,
 			"sync_minutes": 5, "probe_seconds": 10, "failures_to_take_over": 2, "auto_take_over": true}

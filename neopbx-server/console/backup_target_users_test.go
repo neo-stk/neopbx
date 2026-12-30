@@ -19,7 +19,7 @@ func TestABackupTargetInUseIsNotDeleted(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		newTarget := func(name string) string {
 			t.Helper()
-			return owner.do("POST", "/api/backup-targets", map[string]any{"name": name, "kind": "folder", "path": t.TempDir()}).
+			return owner.do("POST", "/api/backup-targets", map[string]any{"name": name, "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 				want(t, 201, name).data()["id"].(string)
 		}
 		refused := func(id, code, text, what string) {
@@ -98,7 +98,7 @@ func TestATargetThatIsOffGetsNoRecordings(t *testing.T) {
 		folders := map[string]map[string]any{}
 		newTarget := func(name string) string {
 			t.Helper()
-			form := map[string]any{"name": name, "kind": "folder", "path": t.TempDir()}
+			form := map[string]any{"name": name, "kind": "folder", "path": t.TempDir(), "own_disk": true}
 			id := owner.do("POST", "/api/backup-targets", form).want(t, 201, name).data()["id"].(string)
 			folders[id] = form
 			return id

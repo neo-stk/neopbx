@@ -4,7 +4,7 @@
  * are tested on their page, tests/unit/settings/backup-page.test.ts). Requests go to a fake server that keeps what they sent;
  * the answers are fixtures recorded from a seeded server.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
@@ -296,6 +296,32 @@ describe('TargetsGroup', () => {
 		await user.click(screen.getByRole('button', { name: 'Restore' }));
 		await waitFor(() => expect(onstarted).toHaveBeenCalled());
 		expect(server.posted(`POST ${list}/${id}/restore`)).toEqual([{ confirm: id }]);
+	});
+
+	test("adds a folder on the server's own disk only once somebody confirms", async () => {
+		const added = { ...(targets.data.items[0] as BackupTarget), id: '9', name: 'Cellar', own_disk: true };
+		server.reply('GET /api/backup-targets', ok(targets.data), ok(targets.data));
+		const refused = fail(409, 'backup_target_own_disk', 'The folder /mnt/backup is on this disk.');
+		server.reply('POST /api/backup-targets', refused, refused, ok(added));
+		render(TargetsGroup);
+		render(DialogHost);
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole('button', { name: 'Add target' }));
+		const sheet = within(await screen.findByRole('dialog', { name: /Add target/ }));
+		await user.type(sheet.getByLabelText(/^Name/), 'Cellar');
+		await user.type(sheet.getByLabelText(/^Path on the server/), '/mnt/backup');
+		await user.click(sheet.getByRole('button', { name: 'Add target' }));
+		expect(await screen.findByText(/^\/mnt\/backup is on the server's own disk\./)).toBeInTheDocument();
+		await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+		expect(
+			(await sheet.findAllByText('Not saved. Mount the drive, then save again.')).length
+		).toBeGreaterThan(0);
+		await user.click(sheet.getByRole('button', { name: 'Add target' }));
+		await user.click(await screen.findByRole('button', { name: 'Use this disk' }));
+		await waitFor(() => expect(server.posted('POST /api/backup-targets')).toHaveLength(3));
+		const sent = server.posted('POST /api/backup-targets');
+		expect(sent[1]).not.toHaveProperty('own_disk');
+		expect(sent[2]).toMatchObject({ name: 'Cellar', path: '/mnt/backup', own_disk: true });
 	});
 
 	test("asks about a folder on the server's own disk, and says so once somebody confirms", async () => {

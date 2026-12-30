@@ -39,7 +39,7 @@ func TestAStandbySaysThatItsSyncFails(t *testing.T) {
 			}
 		}
 		says("an active server", "", "NaN")
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": filepath.Join(t.TempDir(), "shared")}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": filepath.Join(t.TempDir(), "shared"), "own_disk": true}).
 			want(t, 201, "target").data()
 		body := map[string]any{"role": "standby", "active_url": "https://pbx.fernhill-it.example", "target_id": tgt["id"]}
 		owner.do("PUT", "/api/system/standby", body).want(t, 200, "save")
@@ -167,7 +167,7 @@ func TestSyncNowAnswersTheStateWithABackup(t *testing.T) {
 		return info.Manifest.ID
 	}
 	good, bad := made(time.Hour, "standby passphrase"), made(0, "another passphrase")
-	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": shared}).want(t, 201, "target").data()
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": shared, "own_disk": true}).want(t, 201, "target").data()
 	owner.do("PUT", "/api/system/standby", map[string]any{"role": "standby", "active_url": "https://pbx.fernhill-it.example", "target_id": tgt["id"],
 		"passphrase": "standby passphrase"}).want(t, 200, "save")
 	st := owner.do("POST", "/api/system/standby/sync", nil).want(t, 200, "sync").data()["state"].(map[string]any)
@@ -218,7 +218,7 @@ func TestAdminHomeSaysThatATakeoverIsNotFinished(t *testing.T) {
 		if got := item(); got != nil {
 			t.Errorf("an active server: %v", got)
 		}
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": t.TempDir()}).want(t, 201, "target").data()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": t.TempDir(), "own_disk": true}).want(t, 201, "target").data()
 		id, _ := strconv.ParseInt(tgt["id"].(string), 10, 64)
 		set := failover.Defaults()
 		set.Role, set.ActiveURL, set.TargetID, set.AutoTakeOver, set.Hook = failover.RoleStandby, "https://pbx.fernhill-it.example", id, true, "/opt/move.sh"

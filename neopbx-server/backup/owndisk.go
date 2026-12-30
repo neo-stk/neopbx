@@ -3,10 +3,12 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,6 +32,27 @@ var ErrOwnDisk = errors.New("is on this server's own disk. Is its drive mounted?
 // server is gone does not answer.
 const ownDiskTime = 5 * time.Second
 
+// OwnDiskError refuses a new folder that is on the server's own disk while
+// nobody said that it should be.
+type OwnDiskError struct{ Path string }
+
+func (e *OwnDiskError) Error() string { return "the folder " + e.Path + " " + ErrOwnDisk.Error() }
+
+func (e *OwnDiskError) Is(t error) bool { return t == ErrOwnDisk }
+
+// ownDiskFree is an *OwnDiskError for a folder that is new to a target, on the
+// server's own disk and not confirmed.
+func (s *Service) ownDiskFree(ctx context.Context, name string, st target.Settings) error {
+	if st.Kind != target.KindFolder || st.OwnDisk {
+		return nil
+	}
+	is, err := s.isOwnDisk(ctx, name, st.Path)
+	if err == nil && is {
+		err = &OwnDiskError{Path: st.Path}
+	}
+	return err
+}
+
 func ownDiskKey(id int64) string {
 	return "backup_target." + strconv.FormatInt(id, 10) + "." + copies.Backups + ".own_disk"
 }
@@ -40,21 +63,55 @@ func ownDiskKey(id int64) string {
 func onOwnDisk(dir string, own ...string) bool {
 	device := func(path string) (uint64, error) { _, _, d, err := diskspace.Measure(path); return d, err }
 	at, err := device(dir)
-	for p := filepath.Dir(dir); missing(err); p = filepath.Dir(p) {
-		at, err = device(p)
-		if p == filepath.Dir(p) {
-			break
-		}
+	for missing(err) && dir != filepath.Dir(dir) {
+		dir = filepath.Dir(dir)
+		at, err = device(dir)
 	}
 	if err != nil {
 		return false
 	}
+	raw, _ := os.ReadFile("/proc/self/mountinfo")
+	disk := mountedDisk(string(raw), dir)
 	for _, p := range own {
-		if d, err := device(p); err == nil && d == at {
+		if d, err := device(p); err == nil && (d == at || disk != "" && disk == mountedDisk(string(raw), p)) {
 			return true
 		}
 	}
 	return false
+}
+
+// mountedDisk names the disk a folder is on by the table of mounts, "" when that does
+// not tell: the partition, or the pool of ZFS. Subvolumes of btrfs and file
+// systems of ZFS have a device number each and share their room.
+func mountedDisk(mounts, dir string) string {
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	at, disk := "", ""
+	for line := range strings.Lines(mounts) {
+		mount, fs, ok := strings.Cut(line, " - ")
+		m, f := strings.Fields(mount), strings.Fields(fs)
+		if !ok || len(m) < 5 || len(f) < 2 {
+			continue
+		}
+		point := unescape(m[4])
+		if point != "/" && point != dir && !strings.HasPrefix(dir, point+"/") || len(point) < len(at) {
+			continue
+		}
+		// The last one at a point covers those before
+		at, disk = point, ""
+		if f[0] == "zfs" {
+			disk, _, _ = strings.Cut(f[1], "/")
+		} else if strings.HasPrefix(f[1], "/dev/") {
+			disk = f[1]
+		}
+	}
+	return disk
+}
+
+// unescape reads a path of the table of mounts, which writes blanks in octal.
+func unescape(s string) string {
+	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
 func missing(err error) bool {
@@ -68,22 +125,9 @@ func (s *Service) lookAtDisk(ctx context.Context, t TargetRow) (bool, error) {
 	if t.Settings.Kind != target.KindFolder {
 		return false, nil
 	}
-	own := s.ownDisk
-	if own == nil {
-		// In a container the root is a disk of its own. Docker puts /etc/hosts
-		// there from the machine's, where an empty mount point is too
-		own = func(dir string) bool { return onOwnDisk(dir, "/", s.env.Config.DataDir, "/etc/hosts") }
-	}
-	found := make(chan bool, 1)
-	go func() { found <- own(filepath.Clean(t.Settings.Path)) }()
-	is := false
-	select {
-	case is = <-found:
-	case <-time.After(ownDiskTime):
-		logging.Logf("backup", "WARN: the folder of the target %s does not answer", t.Name)
-		return false, nil
-	case <-ctx.Done():
-		return false, ctx.Err()
+	is, err := s.isOwnDisk(ctx, t.Name, t.Settings.Path)
+	if err != nil {
+		return false, err
 	}
 	was, _, err := s.env.Store.GetConfig(ctx, ownDiskKey(t.ID))
 	if err != nil {
@@ -99,6 +143,49 @@ func (s *Service) lookAtDisk(ctx context.Context, t TargetRow) (bool, error) {
 		}
 	}
 	return is && !t.Settings.OwnDisk, nil
+}
+
+// looking are the folders somebody looks at now. One on a network drive whose
+// server is gone keeps its look for as long as the system waits.
+var looking = struct {
+	sync.Mutex
+	at map[string]bool
+}{at: map[string]bool{}}
+
+// isOwnDisk reports whether a folder is on the server's own disk. One that does
+// not answer in time, or has not since an earlier look, is not known to be.
+func (s *Service) isOwnDisk(ctx context.Context, name, dir string) (bool, error) {
+	own := s.ownDisk
+	if own == nil {
+		// In a container the root is a disk of its own. Docker puts /etc/hosts
+		// there from the machine's, where an empty mount point mostly is too
+		own = func(dir string) bool { return onOwnDisk(dir, "/", s.env.Config.DataDir, "/etc/hosts") }
+	}
+	dir = filepath.Clean(dir)
+	looking.Lock()
+	hangs := looking.at[dir]
+	looking.at[dir] = true
+	looking.Unlock()
+	if hangs {
+		return false, nil
+	}
+	found := make(chan bool, 1)
+	go func() {
+		is := own(dir)
+		looking.Lock()
+		delete(looking.at, dir)
+		looking.Unlock()
+		found <- is
+	}()
+	select {
+	case is := <-found:
+		return is, nil
+	case <-time.After(ownDiskTime):
+		logging.Logf("backup", "WARN: the folder of the target %s does not answer", name)
+		return false, nil
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
 }
 
 // OnOwnDisk are the targets of list whose folder was on the server's own disk
@@ -144,6 +231,4 @@ func (s *Service) tookBackups(ctx context.Context, t TargetRow) (bool, error) {
 	return !t.LastUploadAt.IsZero(), nil
 }
 
-func ownDiskError(t TargetRow) error {
-	return fmt.Errorf("the folder %s of the backup target %w", t.Settings.Path, ErrOwnDisk)
-}
+func ownDiskError(t TargetRow) error { return &OwnDiskError{Path: t.Settings.Path} }

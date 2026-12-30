@@ -14,7 +14,7 @@ import (
 func faxArchiveTarget(t *testing.T, owner *client) (id, dir string) {
 	t.Helper()
 	dir = t.TempDir()
-	return owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+	return owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir, "own_disk": true}).
 		want(t, 201, "target").data()["id"].(string), dir
 }
 

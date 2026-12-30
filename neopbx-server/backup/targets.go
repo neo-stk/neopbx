@@ -206,6 +206,9 @@ func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, s
 	if err := s.placeTaken(ctx, st, 0); err != nil {
 		return TargetRow{}, err
 	}
+	if err := s.ownDiskFree(ctx, name, st); err != nil {
+		return TargetRow{}, err
+	}
 	settings, secrets, err := s.encode(st)
 	if err != nil {
 		return TargetRow{}, err
@@ -276,6 +279,9 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 	// Two that were at one place before can still be changed
 	if !target.SamePlace(have.Settings, st) {
 		if err := s.placeTaken(ctx, st, id); err != nil {
+			return TargetRow{}, err
+		}
+		if err := s.ownDiskFree(ctx, name, st); err != nil {
 			return TargetRow{}, err
 		}
 	}

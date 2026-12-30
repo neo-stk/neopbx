@@ -52,12 +52,12 @@ func TestAdminHomeNamesWaitingRecordingsAndTargetsAtOnePlace(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(dir, "x"), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		first := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Cellar", "kind": "folder", "path": dir}).want(t, 201, "target").data()
+		first := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Cellar", "kind": "folder", "path": dir, "own_disk": true}).want(t, 201, "target").data()
 		if same := first["same_place_as"].([]any); len(same) != 0 {
 			t.Errorf("one target is at the place of %v", same)
 		}
 		// As one saved before a second one at a place was refused
-		second := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Office", "kind": "folder", "path": filepath.Join(dir, "x")}).want(t, 201, "target").data()
+		second := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Office", "kind": "folder", "path": filepath.Join(dir, "x"), "own_disk": true}).want(t, 201, "target").data()
 		if _, err := db.Exec(t.Context(), `UPDATE backup_targets SET settings = (SELECT o.settings FROM backup_targets o WHERE o.name = 'Cellar') WHERE name = 'Office'`); err != nil {
 			t.Fatal(err)
 		}

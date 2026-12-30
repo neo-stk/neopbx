@@ -334,12 +334,18 @@ nothing when that is refused. A folder or an SFTP server does not tell before, s
 writes no second one.
 
 A folder on the server's own disk may be the mount point of a drive that is not mounted. So the server compares the folder's disk with
-the one of the system and the one of the data folder when a target is saved, tested and at each copy. When they are the same, the
-console asks whether the backups belong there, and Admin home names the target until somebody confirms it
-(`backup_target_own_disk`). A new target gets no backup until then, and its copy counts as failed. One that took backups before goes on.
-The API and the command line confirm with `own_disk` (`neopbx backups target-add --own-disk`). A target that gets another path is asked
-about again. A subvolume of its own (btrfs, ZFS) counts as another disk, and in a container so does a folder that is mounted from
-another disk of the machine than Docker's and the data's.
+the one of the system and the one of the data folder when a target is saved, tested and at each copy. A new target, or a new path of
+one, on the same disk is refused with 409 `backup_target_own_disk`. The console asks then whether the backups belong there. The API and
+the command line confirm with `own_disk` (`neopbx backups target-add --own-disk`).
+
+A target that is stored already is not refused for another change. When its folder is found on the server's own disk later and nobody
+confirmed that, the list of targets and Admin home name it (`backup_target_own_disk`) until somebody does. If it never took a backup, it
+gets none until then, and its copy counts as failed. One that took backups before goes on.
+
+Subvolumes of btrfs and file systems of one ZFS pool count as one disk, since they share their room. A container sees only what is
+mounted into it. There an empty mount point of the machine is noticed when it is on the same disk as Docker's folder or as the data
+folder. With Docker's folder on a disk of its own, or with Podman, and the data on another disk than the mount point, the server cannot
+notice it. Mount the drive before you start the container then, and make a backup to see that it arrives on the drive.
 
 Two targets at one place would share their files, so a second one is refused with 409
 `backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,

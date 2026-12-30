@@ -18156,7 +18156,7 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. A folder on the server's own disk is refused with 409 `backup_target_own_disk` unless `own_disk` is true: its drive may not be mounted. Secrets are stored sealed with the server secret. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`: backups leave the server there.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -18180,7 +18180,7 @@
                   "path": { "type": "string", "description": "folder: an absolute path on the server." },
                   "own_disk": {
                     "type": "boolean",
-                    "description": "folder: true says that it may be on the server's own disk. Without it a new target there gets no backup, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
+                    "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
                   },
                   "host": { "type": "string", "description": "sftp: host name or address." },
                   "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
@@ -18332,7 +18332,7 @@
                   "path": { "type": "string", "description": "folder: an absolute path on the server." },
                   "own_disk": {
                     "type": "boolean",
-                    "description": "folder: true says that it may be on the server's own disk. Without it a new target there gets no backup, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
+                    "description": "folder: true says that it may be on the server's own disk. Without it a new target or a new path there is refused, as its drive may not be mounted. Left out, a PATCH that keeps the path keeps this too."
                   },
                   "host": { "type": "string", "description": "sftp: host name or address." },
                   "port": { "type": "integer", "description": "sftp: the port, 22 when 0." },
@@ -79901,7 +79901,7 @@
           },
           "own_disk": {
             "type": "boolean",
-            "description": "An administrator said that the folder may be there. While `on_own_disk` is true and this is false, a new target gets no backup and Admin home asks."
+            "description": "An administrator said that the folder may be there. While `on_own_disk` is true and this is false, a target that never took a backup gets none and Admin home asks."
           }
         }
       },

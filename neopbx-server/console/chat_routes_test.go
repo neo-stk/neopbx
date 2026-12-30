@@ -263,7 +263,7 @@ func chatSettingsAreTheServersAndNeedASystemRoleAndAStepUp(t *testing.T, s *live
 // with the old and the new value.
 func theChatArchiveNeedsBackupViewAndABackupTarget(t *testing.T, s *liveServer, db *store.DB, owner *client, main string) {
 	owner.stepUp(ownerPassword)
-	id := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+	id := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 		want(t, 201, "target").data()["id"].(string)
 	owner.do("POST", "/api/roles", map[string]any{"key": "chat_admin", "name": "Chat admin", "base_role": "system_admin",
 		"permissions": []string{"chat.view", "chat.edit"}}).want(t, 201, "system role")
@@ -284,7 +284,7 @@ func theChatArchiveNeedsBackupViewAndABackupTarget(t *testing.T, s *liveServer, 
 	}
 	// The archive as it is goes along with the other settings.
 	lena.do("PATCH", "/api/chat/settings", map[string]any{"edit_minutes": 45, "archive_target_id": "", "archive_team_chats": false}).want(t, 200, "lena saves")
-	off := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive off", "kind": "folder", "path": t.TempDir(), "enabled": false}).
+	off := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive off", "kind": "folder", "path": t.TempDir(), "enabled": false, "own_disk": true}).
 		want(t, 201, "target off").data()["id"].(string)
 	if a := owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": off}); a.status != 400 || a.code() != "chat_archive_target_off" {
 		t.Errorf("a backup target that is off: %d %s", a.status, a.raw)
@@ -337,7 +337,7 @@ func theWiredArchiveStopsWhenThePassphraseDoesNotOpen(t *testing.T, s *liveServe
 	ctx := t.Context()
 	owner.stepUp(ownerPassword)
 	dir := t.TempDir()
-	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": dir}).
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": dir, "own_disk": true}).
 		want(t, 201, "target").data()["id"].(string)
 	owner.do("PUT", "/api/backups/schedule", map[string]any{"enabled": false, "frequency": "daily", "time": "02:00", "keep_count": 7,
 		"passphrase": "the schedule's passphrase"}).want(t, 200, "passphrase")

@@ -47,7 +47,7 @@ func newRemoteInstall(t *testing.T) *remoteInstall {
 		t.Fatal(err)
 	}
 	r := &remoteInstall{install: in, restarts: make(chan struct{}, 4)}
-	r.s = NewService(Options{Env: in.env, Sealer: sealer, Clock: clock.Real(), Notify: (&notes{}).add,
+	r.s = NewService(Options{OwnDisk: elsewhere, Env: in.env, Sealer: sealer, Clock: clock.Real(), Notify: (&notes{}).add,
 		Restart: func() { r.restarts <- struct{}{} }, Targets: target.Options{AllowLoopback: true, Timeout: 2 * time.Second}})
 	t.Cleanup(r.s.Stop)
 	return r

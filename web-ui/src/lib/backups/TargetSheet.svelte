@@ -3,7 +3,8 @@
   fields of the kind (a folder's path; an SFTP server's host, port, user,
   password or key, folder and trusted host key; S3 storage's endpoint,
   region, bucket, prefix and keys), and the private networks it may reach.
-  Secrets are write-only: the sheet says whether one is stored, and an
+  A folder on the server's own disk is refused until somebody confirms that it
+  is meant to be there. Secrets are write-only: the sheet says whether one is stored, and an
   empty field keeps it.
 -->
 <script lang="ts">
@@ -29,6 +30,7 @@
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
+	import { askOwnDisk } from './own-disk.ts';
 	import {
 		TARGET_KIND_KEY,
 		fieldOfTargetCode,
@@ -58,12 +60,22 @@
 		submit: async (v) => {
 			try {
 				const body = targetBody(v);
-				const saved = await withStepUp(() =>
-					editing ? updateBackupTarget(editing.id, body) : createBackupTarget(body)
-				);
+				const save = (more = {}) =>
+					withStepUp(() =>
+						editing
+							? updateBackupTarget(editing.id, { ...body, ...more })
+							: createBackupTarget({ ...body, ...more })
+					);
+				const saved = await save().catch(async (err: unknown) => {
+					if (!(err instanceof ApiError) || err.code !== 'backup_target_own_disk') throw err;
+					if (!(await askOwnDisk(body.path ?? '')))
+						throw new FormError(t('backups.own_disk_not_saved'), 'path');
+					return save({ own_disk: true });
+				});
 				onsaved(saved);
 				onclose();
 			} catch (err) {
+				if (err instanceof FormError) throw err;
 				const message = failureText(err, t('backups.target_save_failed')) ?? '';
 				const field = err instanceof ApiError ? fieldOfTargetCode(err.code ?? undefined) : null;
 				throw new FormError(message, field ?? undefined);

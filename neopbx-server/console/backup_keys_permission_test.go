@@ -40,8 +40,8 @@ func TestABackupWithKeysAndTheTargetsNeedBackupRestore(t *testing.T) {
 		}
 
 		folder := t.TempDir()
-		refused(admin, "POST", "/api/backup-targets", map[string]any{"name": "Mine", "kind": "folder", "path": folder}, "a target of the admin's own")
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": folder}).
+		refused(admin, "POST", "/api/backup-targets", map[string]any{"name": "Mine", "kind": "folder", "path": folder, "own_disk": true}, "a target of the admin's own")
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": folder, "own_disk": true}).
 			want(t, 201, "the owner's target").data()["id"].(string)
 		refused(admin, "PATCH", "/api/backup-targets/"+tgt, map[string]any{"name": "Elsewhere"}, "the admin changes a target")
 		refused(admin, "POST", "/api/backup-targets/"+tgt+"/test", nil, "the admin tests a target")
@@ -62,7 +62,7 @@ func TestABackupWithKeysAndTheTargetsNeedBackupRestore(t *testing.T) {
 
 		// With the passphrase saved, the scheduled backups hold the keys:
 		// the admin may change the schedule but not where it sends them
-		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": t.TempDir()}).
+		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "a second target").data()["id"].(string)
 		schedule := func(targets ...string) map[string]any {
 			return map[string]any{"enabled": true, "frequency": "daily", "time": "03:00", "keep_count": 7, "target_ids": targets}
@@ -107,7 +107,7 @@ func TestTheSchedulesTargetsStayWhenAReadFails(t *testing.T) {
 	owner.do("PUT", "/api/users/"+sam+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "sam system admin")
 	admin := s.login("sam", "sam-password-1", "192.0.2.61")
 	admin.stepUp("sam-password-1")
-	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 		want(t, 201, "a target").data()["id"].(string)
 	body := map[string]any{"enabled": false, "frequency": "daily", "time": "02:00", "keep_count": 7, "target_ids": []string{},
 		"passphrase": "a long passphrase for keys"}
@@ -163,7 +163,7 @@ func TestABackupWithKeysAndItsTargetsAskForAStepUp(t *testing.T) {
 		script := s.client("192.0.2.62")
 		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "Backup script", "full": true}).
 			want(t, 201, "token").data()["token"].(string)
-		tgt := script.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+		tgt := script.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "a target by the script").data()["id"].(string)
 
 		schedule := func(more map[string]any, targets ...string) map[string]any {
@@ -181,8 +181,8 @@ func TestABackupWithKeysAndItsTargetsAskForAStepUp(t *testing.T) {
 			body               any
 			status             int
 		}{
-			{"a new target", "POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": folder}, 201},
-			{"another place for a target", "PATCH", "/api/backup-targets/" + tgt, map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}, 200},
+			{"a new target", "POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": folder, "own_disk": true}, 201},
+			{"another place for a target", "PATCH", "/api/backup-targets/" + tgt, map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}, 200},
 			{"a target for the schedule", "PUT", "/api/backups/schedule", schedule(nil, tgt), 200},
 			{"a passphrase for the schedule", "PUT", "/api/backups/schedule", schedule(passphrase), 200},
 			{"a backup with keys", "POST", "/api/backups", map[string]any{"passphrase": "a long passphrase for keys", "target_ids": []string{tgt}}, 202},

@@ -399,7 +399,7 @@ func TestASchedulePassphraseThatDoesNotOpenIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored := NewService(Options{Env: in.env, Sealer: other, Clock: clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))})
+	restored := NewService(Options{OwnDisk: elsewhere, Env: in.env, Sealer: other, Clock: clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))})
 	t.Cleanup(restored.Stop)
 	if got, err := restored.SchedulePassphrase(ctx); err == nil || got != "" {
 		t.Errorf("a passphrase sealed with another secret: %q %v, want an error", got, err)

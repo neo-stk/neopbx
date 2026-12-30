@@ -161,6 +161,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_target_same_place", kit.Vars{"target": same.Target}), "backup_target_same_place")
 		return
 	}
+	var own *backup.OwnDiskError
+	if errors.As(err, &own) {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_target_own_disk", kit.Vars{"path": own.Path}), "backup_target_own_disk")
+		return
+	}
 	var se *target.SettingsError
 	if errors.As(err, &se) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.backup_target_invalid", kit.Vars{"field": se.Field}), "backup_target_invalid")
@@ -1202,6 +1207,15 @@ type testAnswer struct {
 	Warning      *string  `json:"warning"`
 }
 
+// pathOf is the folder of an error about the server's own disk, else "".
+func pathOf(err error) string {
+	var own *backup.OwnDiskError
+	if errors.As(err, &own) {
+		return own.Path
+	}
+	return ""
+}
+
 // testTarget answers POST /api/backup-targets/{id}/test: connect, list, and
 // write a small file that is deleted again. A refused host key comes back with the key the server showed, so
 // the admin can compare and trust it.
@@ -1226,7 +1240,7 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(limits, backup.ErrOwnDisk):
 			code = "backup_target_own_disk"
 		}
-		msg := kit.T(r, "api_errors."+code, kit.Vars{"file": target.TestFile})
+		msg := kit.T(r, "api_errors."+code, kit.Vars{"file": target.TestFile, "path": pathOf(limits)})
 		out.WarningCode, out.Warning = &code, &msg
 	}
 	if err != nil {
@@ -1244,7 +1258,7 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 			code = "backup_target_own_disk"
 		}
 		out.ErrorCode = &code
-		msg := kit.T(r, "api_errors."+code, nil)
+		msg := kit.T(r, "api_errors."+code, kit.Vars{"path": pathOf(err)})
 		if code != "backup_target_host_key" && code != "backup_target_own_disk" {
 			msg = fmt.Sprintf("%s %s", msg, err.Error())
 		}

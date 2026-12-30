@@ -378,7 +378,7 @@ func TestLiveChatVisitorsWaitForTheChatArchive(t *testing.T) {
 		ben := lc.login("ben", "ben-password", "192.0.2.181")
 		ben.do("GET", "/api/chat/conversations?show=waiting", nil).want(t, 200, "ben is there")
 		lc.owner.stepUp(ownerPassword)
-		tgt := lc.owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": t.TempDir()}).
+		tgt := lc.owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": t.TempDir(), "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		lc.owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "archive on")
 		_, key := lc.widget(t, map[string]any{"destination": map[string]any{"kind": "extension", "id": ext}})

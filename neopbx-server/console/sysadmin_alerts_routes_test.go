@@ -223,7 +223,7 @@ func TestTheStandbySettingsNeedTheRestoreRight(t *testing.T) {
 			t.Errorf("a target the database cannot look up: %d %s", a.status, a.raw)
 		}
 		rename("backup_targets_away", "backup_targets")
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": folder}).want(t, 201, "target").data()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Shared", "kind": "folder", "path": folder, "own_disk": true}).want(t, 201, "target").data()
 		body["target_id"] = tgt["id"]
 		body["active_url"] = "pbx.fernhill-it.example"
 		if a := owner.do("PUT", "/api/system/standby", body); a.status != 400 || a.code() != "standby_active_url_invalid" {

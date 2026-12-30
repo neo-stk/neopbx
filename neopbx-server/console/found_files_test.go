@@ -77,7 +77,7 @@ func lostWorldOn(t *testing.T, db *store.DB, s *server, media string) *lostWorld
 	main := defaultDepartment(t, w.owner)
 	w.owner.stepUp(ownerPassword)
 	_, w.box = vmExtension(t, s, w.owner, "201", "Ben", main, "")
-	w.target = w.owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": w.nas}).want(t, 201, "target").data()["id"].(string)
+	w.target = w.owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": w.nas, "own_disk": true}).want(t, 201, "target").data()["id"].(string)
 	if err := db.QueryRow(t.Context(), `SELECT id FROM fax_boxes ORDER BY id LIMIT 1`).Scan(&w.faxBox); err != nil {
 		id := w.owner.do("POST", "/api/fax-boxes", map[string]any{"name": "Office", "kind": "shared", "department_id": main, "number": "880"}).want(t, 201, "fax box").data()["id"].(string)
 		w.faxBox = vmID(t, id)

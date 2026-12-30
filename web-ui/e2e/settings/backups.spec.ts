@@ -31,7 +31,7 @@ test.describe.configure({ mode: 'serial' });
 /** The step-up's first refusal is no failure */
 test.use({
 	allowProblems:
-		/http (403|422): (GET|POST) .*\/api\/backup(s|-targets)|status of (403|422)|http 403: POST .*\/auth\/step-up/
+		/http (403|409|422): (GET|POST) .*\/api\/backup(s|-targets)|status of (403|409|422)|http 403: POST .*\/auth\/step-up/
 });
 
 async function openTab(page: Page) {
@@ -112,9 +112,8 @@ test('finds a backup on a target and refuses a wrong passphrase before it is fet
 		await target.getByLabel('Name', { exact: true }).fill('Offsite');
 		await target.getByLabel('Path on the server').fill(folder);
 		await target.getByRole('button', { name: 'Add target' }).click();
-		await expect(page.getByText('The target Offsite is saved.').first()).toBeVisible();
 		await confirm(page, OWN_DISK, 'Use this disk');
-		await expect(dialog(page, OWN_DISK)).toBeHidden();
+		await expect(page.getByText('The target Offsite is saved.').first()).toBeVisible();
 		// After a failed restore the page offers it twice
 		await page.locator('#backups-list').getByRole('button', { name: 'Back up now' }).click();
 		const sheet = dialog(page, 'Back up now');
@@ -175,16 +174,14 @@ test('adds a folder target, tests it and removes it', async ({ page }) => {
 	await expect(sheet.getByText('Enter a path that starts with /.')).toBeVisible();
 	await sheet.getByLabel('Path on the server').fill('/var/tmp/neopbx-e2e-second-copy');
 	await sheet.getByRole('button', { name: 'Add target' }).click();
+	// Its folder is on the server's own disk: nothing is saved until somebody confirms
+	await confirm(page, OWN_DISK, 'Cancel');
+	await expect(sheet.getByText('Not saved. Mount the drive, then save again.').first()).toBeVisible();
+	await sheet.getByRole('button', { name: 'Add target' }).click();
+	await confirm(page, OWN_DISK, 'Use this disk');
 	await expect(page.getByText('The target Second copy is saved.').first()).toBeVisible();
 	const targets = page.getByRole('list', { name: 'Targets' });
 	await expect(targets).toContainText('/var/tmp/neopbx-e2e-second-copy');
-	// Its folder is on the server's own disk: the row asks until somebody confirms
-	await confirm(page, OWN_DISK, 'Cancel');
-	const asks = targets.getByText(/^On the server's own disk\./);
-	await expect(asks).toBeVisible();
-	await rowMenu(page, 'Actions for Second copy', "Use the server's own disk…");
-	await confirm(page, OWN_DISK, 'Use this disk');
-	await expect(asks).toBeHidden();
 	await rowMenu(page, 'Actions for Second copy', 'Test');
 	await expect(page.getByText(/Second copy answers and holds 0 backups/).first()).toBeVisible();
 	await rowMenu(page, 'Actions for Second copy', 'Remove…');

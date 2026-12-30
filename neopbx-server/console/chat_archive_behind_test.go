@@ -24,7 +24,7 @@ func TestChatArchiveBehindIsOnAdminHome(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		owner.stepUp(ownerPassword)
 		dir := t.TempDir()
-		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": dir}).
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": dir, "own_disk": true}).
 			want(t, 201, "target").data()["id"].(string)
 		owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true}).want(t, 200, "archive on")
 		s.addUser(owner, "mara-behind", main, "manager")
