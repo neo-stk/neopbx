@@ -171,6 +171,12 @@ final emergencyUpProvider = Provider<bool Function(String systemId)>(
   (ref) => ref.watch(mobileCallServiceProvider).emergencyUpOn,
 );
 
+/// Whether one is up on any phone system, also on one signed out or removed during the call.
+final anyEmergencyUpProvider = Provider<bool Function()>((ref) {
+  final calls = ref.watch(mobileCallServiceProvider);
+  return () => calls.emergencyUp;
+});
+
 final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   final service = MobileCallService(
     telecom: ref.watch(telecomProvider),

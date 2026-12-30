@@ -1517,6 +1517,9 @@ class FakeMediaEngine implements MediaEngine {
   bool canSendRtpDtmf = true;
   Completer<void>? nextPeerAnswerGate;
 
+  /// When set, every answer made from now on waits for it.
+  Completer<void>? answerGate;
+
   /// The next peer connections find no network.
   bool offline = false;
 
@@ -1570,7 +1573,7 @@ class FakeMediaEngine implements MediaEngine {
       iceGatheringTimeout: iceGatheringTimeout,
       canSendRtpDtmf: canSendRtpDtmf,
     )
-      ..answerGate = nextPeerAnswerGate
+      ..answerGate = nextPeerAnswerGate ?? answerGate
       ..slowGathering = slowGathering
       ..offline = offline;
     nextPeerAnswerGate = null;

@@ -214,8 +214,7 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
 /// Whether an emergency call is up: Quit then shows it instead, and the
 /// person hangs up first.
 Future<bool> _staysForEmergency(Ref ref, DesktopWindow window) async {
-  final up = ref.read(emergencyUpProvider);
-  if (!(ref.read(phoneSystemsProvider).value?.systems.any((s) => up(s.id)) ?? false)) return false;
+  if (!ref.read(anyEmergencyUpProvider)()) return false;
   await window.show();
   return true;
 }
@@ -365,15 +364,20 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
   await window.quit();
 }
 
+/// Whether Quit shows or asks something: an emergency call, waiting printouts,
+/// a hang-up that has not reached its server (#2324).
+bool _quitMayWait(Ref ref) =>
+    ref.read(anyEmergencyUpProvider)() ||
+    ref.read(faxPrinterProvider).mayHavePrintouts ||
+    ref.read(waitingHangupsProvider).hasPendingHangups;
+
 /// The window was closed while the tray is there. The first time the app
 /// says in one sentence that it keeps running so calls still ring, and the
 /// person's answer becomes the setting; after that the setting decides
 /// (P87: keep running, on by default).
 Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
-  // Without the tray a close quits: Quit's questions first, for waiting
-  // printouts and for a hang-up that has not reached its server (#2324)
-  if (!ref.read(trayShownProvider) &&
-      (ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups)) {
+  // Without the tray a close quits: what holds Quit back comes first
+  if (!ref.read(trayShownProvider) && _quitMayWait(ref)) {
     return _quit(ref, window);
   }
   final prefs = ref.read(preferencesProvider);
@@ -427,10 +431,16 @@ final trayProvider = Provider<void>((ref) {
   Future<void> pending = Future.value();
   Timer? blink;
 
-  // Without the tray a close must go through Dart while printouts or a
-  // hang-up wait: Quit asks about them (#2324)
-  bool closeNeedsAsking() =>
-      ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups;
+  // Without the tray a close must go through Dart while Quit has something to
+  // show or ask
+  bool? closeAsks;
+  void tellClose() {
+    if (shown || disposed) return;
+    final asks = _quitMayWait(ref);
+    if (asks == closeAsks) return;
+    closeAsks = asks;
+    unawaited(window.setCloseToTray(asks));
+  }
 
   Future<void> push() async {
     final view = ref.read(trayViewProvider);
@@ -448,7 +458,8 @@ final trayProvider = Provider<void>((ref) {
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
-    await window.setCloseToTray(ok || closeNeedsAsking());
+    closeAsks = ok || _quitMayWait(ref);
+    await window.setCloseToTray(closeAsks!);
     if (ok && !startChecked) {
       startChecked = true;
       if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
@@ -478,12 +489,10 @@ final trayProvider = Provider<void>((ref) {
     schedule();
   }, fireImmediately: true);
 
-  ref.listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, pending) {
-    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
-  });
-  final hangups = ref.read(waitingHangupsProvider).pendingChanges.listen((_) {
-    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
-  });
+  ref
+    ..listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, _) => tellClose())
+    ..listen(currentCallProvider, (_, _) => tellClose());
+  final hangups = ref.read(waitingHangupsProvider).pendingChanges.listen((_) => tellClose());
 
   final clicks = tray.clicks.listen((id) {
     final strip = ref.read(stripProvider.notifier);

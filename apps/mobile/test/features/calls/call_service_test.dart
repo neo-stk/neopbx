@@ -1489,6 +1489,7 @@ void main() {
         await sync([_system('fernhill', signedIn: false)]);
         expect(emergency.hungUp, isFalse);
         expect(service.emergencyUpOn('fernhill'), isTrue);
+        expect(service.emergencyUp, isTrue, reason: 'Quit must not end it');
         expect(ua.stopped, isFalse);
         expect(other.hungUp, isTrue);
         expect(ringing.lastRejectStatus, 480, reason: 'it goes on ringing on the other devices');
@@ -2493,32 +2494,40 @@ void main() {
         expect([talks, pcRings].where((pc) => pc.microphone != null), hasLength(1));
       });
 
-      test(
-        'of two calls that ring out on two phone systems, both left for a third, none comes back by itself',
-        () async {
-          callers['harbour'] = _FakeApiCaller()..deviceId = 'dev-3';
-          Future<void> dial(String id, String number) async {
-            await sync([
-              _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
-              _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
-              _system('harbour', host: 'pbx3.fernhill.example', ext: '400'),
-            ], activeId: id);
-            await service.call(number);
-            await _pumpMicrotasks();
-          }
+      test('of two calls that ring out on two phone systems, both left for a third, the last one goes on', () async {
+        callers['harbour'] = _FakeApiCaller()..deviceId = 'dev-3';
+        Future<void> dial(String id, String number) async {
+          await sync([
+            _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+            _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+            _system('harbour', host: 'pbx3.fernhill.example', ext: '400'),
+          ], activeId: id);
+          await service.call(number);
+          await _pumpMicrotasks();
+        }
 
-          await dial('fernhill', '201');
-          await dial('branch', '301');
-          await dial('harbour', '401');
+        for (final order in [
+          ['fernhill', 'branch'],
+          ['branch', 'fernhill'],
+        ]) {
+          final before = media.peerConnections.length;
+          for (final id in [...order, 'harbour']) {
+            await dial(id, '201');
+          }
           uas['harbour']!.sessions.last.simulateRemoteEnd(statusCode: 486);
           await _pumpMicrotasks(12);
-          for (final id in ['fernhill', 'branch']) {
+          for (final id in order) {
             await uas[id]!.sessions.last.simulateRemoteAnswer();
             await _pumpMicrotasks(12);
           }
-          expect(media.peerConnections.take(2).map(sound), everyElement(off));
-        },
-      );
+          final [first, last, _] = media.peerConnections.skip(before).toList();
+          expect((sound(first), sound(last)), (off, on), reason: '$order');
+          for (final id in order) {
+            uas[id]!.sessions.last.simulateRemoteEnd();
+            await _pumpMicrotasks(12);
+          }
+        }
+      });
 
       for (final sameSystem in [true, false]) {
         test('the conversation stays on hold when the dial on ${sameSystem ? 'its' : 'another'} system is busy '
@@ -2546,6 +2555,155 @@ void main() {
           expect((sound(first), sound(media.peerConnections.last)), (off, on));
         });
       }
+
+      for (final slowFirst in [true, false]) {
+        test('of two calls answered at almost the same moment only the one answered last has the microphone '
+            '(${slowFirst ? 'the first waits for the microphone' : 'at any step of the first answer'})', () async {
+          await active('fernhill');
+          for (var steps = 0; steps < (slowFirst ? 1 : 40); steps++) {
+            uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+            await _pumpMicrotasks(12);
+            uas['branch']!.simulateIncoming(number: '301', displayName: 'Clara');
+            await _pumpMicrotasks(12);
+            final second = telecom.activeCalls.last.callId;
+            final before = media.peerConnections.length;
+            final allowed = Completer<bool>();
+            if (slowFirst) {
+              permissions.microphone = PermissionState.notDetermined;
+              service.onRequestPermission = (_) => allowed.future;
+            }
+            expect(service.current?.party.number, '201');
+            service.answer();
+            await _pumpMicrotasks(steps);
+            permissions.microphone = PermissionState.granted;
+            telecom.simulateSystemAnswer(second);
+            await _pumpMicrotasks(20);
+            allowed.complete(true);
+            await _pumpMicrotasks(20);
+            final pcs = media.peerConnections.skip(before).toList();
+            expect(service.current?.party.number, '301', reason: 'after $steps steps');
+            expect(pcs.where((pc) => sound(pc) == on), hasLength(1), reason: 'after $steps steps');
+            expect(pcs.where((pc) => sound(pc) == off), hasLength(1), reason: 'after $steps steps');
+            for (final id in ['fernhill', 'branch']) {
+              uas[id]!.sessions.last.simulateRemoteEnd();
+            }
+            await _pumpMicrotasks(12);
+          }
+        });
+      }
+
+      test('Resume on the phone\'s call screen puts the calls of the other phone system on hold', () async {
+        await active('fernhill');
+        final first = await talk('fernhill', '201');
+        final firstId = telecom.activeCalls.single.callId;
+        final second = await talk('branch', '301');
+        expect((sound(first), sound(second)), (off, on));
+        telecom.simulateSystemHold(firstId, held: false);
+        await _pumpMicrotasks(12);
+        expect((sound(first), sound(second)), (on, off));
+      });
+
+      test(
+        'Resume in the app while a call of the other phone system is answered: only one has the microphone',
+        () async {
+          await active('fernhill');
+          final first = await talk('fernhill', '201');
+          service.setHeld(true);
+          await _pumpMicrotasks(12);
+          for (var steps = 0; steps < 40; steps++) {
+            uas['branch']!.simulateIncoming(number: '301', displayName: 'Clara');
+            await _pumpMicrotasks(12);
+            final before = media.peerConnections.length;
+            telecom.simulateSystemAnswer(telecom.activeCalls.last.callId);
+            await _pumpMicrotasks(steps);
+            service.setHeld(false);
+            await _pumpMicrotasks(30);
+            final all = [first, ...media.peerConnections.skip(before)];
+            expect(all.where((pc) => pc.microphone != null), hasLength(1), reason: 'after $steps steps');
+            uas['branch']!.sessions.last.simulateRemoteEnd();
+            await _pumpMicrotasks(12);
+            if (sound(first) == on) {
+              service.setHeld(true);
+              await _pumpMicrotasks(12);
+            }
+          }
+        },
+      );
+
+      test('the conversation stays on hold while a call answered on the lock screen has not come yet', () async {
+        await active('fernhill');
+        final first = await talk('fernhill', '201');
+        const push = 'push-1';
+        await telecom.reportIncomingCall(
+          const tc.IncomingCallRequest(callId: push, handle: 'NeoPBX', displayName: 'NeoPBX', serverId: 'srv-fernhill'),
+        );
+        service.trackPushCall(systemId: 'fernhill', provisionalTelecomId: push);
+        await active('branch');
+        await service.call('305');
+        await _pumpMicrotasks();
+        expect(sound(first), off);
+        telecom.simulateSystemAnswer(push);
+        await _pumpMicrotasks();
+        uas['branch']!.sessions.last.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        expect(sound(first), off);
+      });
+
+      test('the conversation stays on hold while a call is taken over from another device', () async {
+        await active('fernhill');
+        final first = await talk('fernhill', '201');
+        await active('branch');
+        await service.call('305');
+        await _pumpMicrotasks();
+        await service.takeElsewhereCall(
+          const ElsewhereCall(id: 'call-9', systemId: 'fernhill', deviceName: 'Desk phone', remoteName: 'Mira Novak'),
+        );
+        uas['branch']!.sessions.last.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        expect(sound(first), off);
+      });
+
+      test('a dial that came back and is not taken gives way to the one before it', () async {
+        await active('fernhill');
+        await service.call('201');
+        await _pumpMicrotasks();
+        final first = media.peerConnections.single;
+        await active('branch');
+        for (final number in ['301', '302']) {
+          await service.call(number);
+          await _pumpMicrotasks();
+        }
+        final [second, third] = uas['branch']!.sessions;
+        third.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        expect(first.remoteAudioEnabled, isFalse);
+        second.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        await uas['fernhill']!.sessions.single.simulateRemoteAnswer();
+        await _pumpMicrotasks(12);
+        expect(sound(first), on);
+      });
+
+      test('nothing comes off hold beside an emergency call the person put on hold', () async {
+        dialer.canDialResult = false;
+        await active('fernhill');
+        await service.call('201');
+        await _pumpMicrotasks();
+        final rings = media.peerConnections.single;
+        await active('branch');
+        await service.call('112');
+        await _pumpMicrotasks(12);
+        await uas['branch']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks(12);
+        service.setHeld(true);
+        await _pumpMicrotasks(12);
+        await active('fernhill');
+        await service.call('202');
+        await _pumpMicrotasks();
+        uas['fernhill']!.sessions.last.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        expect(sound(rings), off);
+      });
 
       for (final answering in [true, false]) {
         test('the conversation stays on hold when the dial is busy while another call '
@@ -6041,6 +6199,25 @@ void main() {
         );
         await _pumpMicrotasks(12);
         expect(telecom.config.pushServerIds, ['srv-fernhill-2', 'srv-harbour']);
+      });
+
+      test('at the first start after an update the list stays while one phone system can\'t be read', () async {
+        stored('fernhill', 'srv-fernhill');
+        stored('harbour', 'srv-harbour');
+        await service.setPushServerIds(const ['srv-fernhill', 'srv-harbour']);
+        secrets.locked = {'fernhill'};
+        await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        secrets.locked = {};
+        push.syncSystems(const {'fernhill', 'harbour'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        // Written down now: another one that can't be read holds nothing back
+        secrets.locked = {'branch'};
+        stored('dock', 'srv-dock');
+        push.syncSystems(const {'fernhill', 'harbour', 'branch', 'dock'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-dock', 'srv-fernhill', 'srv-harbour']);
       });
 
       test('a state that stays unreadable is replaced by a new registration', () async {

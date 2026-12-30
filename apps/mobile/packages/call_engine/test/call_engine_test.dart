@@ -3266,6 +3266,76 @@ void main() {
       }
     });
 
+    test('the conversation stays on hold when a dial is busy beside one that still rings', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.autoAnswerOutgoing = false;
+        late String rings, busy;
+        unawaited(h.engine.dial('202').then((id) => rings = id));
+        async.elapse(const Duration(milliseconds: 50));
+        final talk = h.server.sendIncomingInvite(callId: 'in-first');
+        async.flushMicrotasks();
+        answer(h, talk, async);
+        final [dial, media] = h.media.createdPeers;
+        expectTalking(h, talk, media);
+        unawaited(h.engine.dial('203').then((id) => busy = id));
+        async.elapse(const Duration(milliseconds: 50));
+        unawaited(h.engine.hangup(busy));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(rings)?.isLive, isTrue);
+        expect(dial.remoteAudioEnabled, isTrue);
+        expectAside(h, talk, media);
+        done(h, async);
+      });
+    });
+
+    test('the conversation stays on hold when a dial is busy while another call is being answered', () {
+      fakeAsync((async) {
+        final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+        h.server
+          ..autoAnswerOutgoing = false
+          ..reInviteDelay = const Duration(milliseconds: 20);
+        late String busy;
+        final gate = h.media.answerGate = Completer<void>();
+        unawaited(h.engine.answer(second));
+        unawaited(h.engine.dial('203').then((id) => busy = id));
+        async.elapse(const Duration(milliseconds: 50));
+        expect(h.engine.state.callById(second)?.state, CallState.ringingIn);
+        unawaited(h.engine.hangup(busy));
+        async.elapse(const Duration(seconds: 1));
+        expectAside(h, first, media);
+        gate.complete();
+        async.elapse(const Duration(seconds: 1));
+        done(h, async);
+      });
+    });
+
+    test('Resume of a dial that was left gives sound to that one only', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.autoAnswerOutgoing = false;
+        final ids = <String>[];
+        for (final number in ['201', '202', '203']) {
+          unawaited(h.engine.dial(number).then(ids.add));
+          async.elapse(const Duration(milliseconds: 50));
+        }
+        bool heard(int i) => h.media.createdPeers[i].remoteAudioEnabled;
+        expect([heard(0), heard(1)], [false, false]);
+        unawaited(h.engine.resume(ids[1]));
+        async.elapse(const Duration(milliseconds: 50));
+        expect([heard(0), heard(1)], [false, true]);
+        done(h, async);
+      });
+    });
+
     test('a call the person held themselves stays on hold when another fails',
         () {
       fakeAsync((async) {

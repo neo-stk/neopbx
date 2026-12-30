@@ -232,14 +232,18 @@ class PushService {
   // Tells the native side which phone systems may ring this phone (#869).
   // The native side keeps the list it has while there is none to give: before
   // the app has seen a signed-in phone system, whose list may be unreadable
-  // too, and while none of them can be read.
+  // too, while none of them can be read, and while one of them can't whose id
+  // was never written down here, as at the first start after an update.
   Future<void> _publishServerIds() async {
     if (!_hadSystems) return;
     final before = await _publishedIds();
     final ids = <String, String>{};
     for (final id in _signedIn.toList(growable: false)) {
       var serverId = (await _state(id))?.serverId ?? '';
-      if (_unreadable.contains(id)) serverId = before[id] ?? '';
+      if (_unreadable.contains(id)) {
+        if (before == null) return;
+        serverId = before[id] ?? '';
+      }
       if (serverId.isNotEmpty) ids[id] = serverId;
     }
     if (_disposed || (ids.isEmpty && _unreadable.isNotEmpty)) return;
@@ -253,12 +257,13 @@ class PushService {
     await _calls.setPushServerIds(ids.values);
   }
 
-  Future<Map<String, String>> _publishedIds() async {
+  /// The ids given last, by phone system; null when none were written down.
+  Future<Map<String, String>?> _publishedIds() async {
     try {
-      final raw = jsonDecode(await _prefs.getString(serverIdsKey) ?? '{}');
+      final raw = jsonDecode(await _prefs.getString(serverIdsKey) ?? 'null');
       return (raw as Map<String, Object?>).cast<String, String>();
     } on Object {
-      return const {};
+      return null;
     }
   }
 

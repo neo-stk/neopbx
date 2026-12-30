@@ -10,6 +10,8 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/calls/call_samples.dart';
+import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
@@ -86,6 +88,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
   Map<String, String> prefs = const {},
   bool printout = false,
   bool Function()? emergency,
+  Stream<CallViewState?>? calls,
 }) async {
   final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), const [
     _screen,
@@ -101,7 +104,8 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
       systemTrayProvider.overrideWithValue(tray),
-      if (emergency != null) emergencyUpProvider.overrideWithValue((_) => emergency()),
+      if (emergency != null) anyEmergencyUpProvider.overrideWithValue(emergency),
+      if (calls != null) currentCallProvider.overrideWith((ref) => calls),
       if (printout) faxPrinterProvider.overrideWith(_HeldPage.new),
       desktopLinksProvider.overrideWithValue(const _Links()),
       // The icon is drawn from an image, which needs real time: not here.
@@ -159,6 +163,26 @@ void main() {
     final over = quit();
     await _settle(tester);
     expect(await over, isTrue);
+  }, variant: _desktop);
+
+  testWidgets('closing the window without a tray during an emergency call shows the call', (tester) async {
+    var up = false;
+    final calls = StreamController<CallViewState?>();
+    addTearDown(calls.close);
+    final (_, window, _) = await _pump(tester, emergency: () => up, calls: calls.stream);
+    expect(window.closeToTray, isFalse);
+    up = true;
+    calls.add(CallSamples.active);
+    await _settle(tester);
+    expect(window.closeToTray, isTrue, reason: 'or the system closes it, and the app with it');
+    window.close();
+    await _settle(tester);
+    expect(window.events, ['show']);
+    expect(find.byKey(const ValueKey('tray-close')), findsNothing);
+    up = false;
+    calls.add(null);
+    await _settle(tester);
+    expect(window.closeToTray, isFalse);
   }, variant: _desktop);
 
   testWidgets('an emergency call dialled while the log is written keeps the app', (tester) async {
