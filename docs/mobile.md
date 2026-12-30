@@ -620,9 +620,9 @@ action and setting is left out.
   with the fax icon and a missed call the server marks `missed_as_fax` with "Missed call, sounded
   like a fax machine".
 - **Notifications**: a fax wake (below) shows "New fax", or that a fax the person sent went out or
-  why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. Where no push
-  reaches the app (a computer) the end of a fax sent from it is a notification while the app is in
-  the background.
+  why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. An Android
+  phone without push shows the same ([Without push](#without-push)). So does a
+  computer (Messages as notifications, below).
 
 ## Contacts, recent calls, team, queues and dial pad
 
@@ -1445,6 +1445,29 @@ Who else can use the install key and the session on the same computer:
   names; a click on a notification the call outran does nothing. A call that began ringing with the window in
   front gets its notification (or the flash) once the window leaves the front, and it goes when the
   window is back (`appFrontChangesProvider`, #1290).
+- **Messages as notifications** (`DesktopChatNotifier`,
+  `lib/features/desktop/message_notifications.dart`, #3442): a chat message, a new voicemail, a
+  received fax and the end of a fax the person sent, by the same rules as on a phone without push,
+  while another program is in front or the app is in the tray. In front, the app shows them itself. One
+  stands for each conversation, and it goes once the message was read, here or on another device. A
+  click brings the window forward and opens the chat, Voicemail or Fax. On a locked computer, and with
+  **Hide sender and message text** on, it says only "New message". The computer's own do not disturb holds
+  them back or not, as for every program.
+  - Linux: the freedesktop service, with its activation token, so the window may come forward on
+    Wayland. They end with the app. Whether the screen is locked it asks the login manager (GNOME, KDE)
+    and the desktop's screen saver service. Lockers such as i3lock, swaylock and slock tell nobody, so
+    with one of them only **Hide sender and message text** keeps the text off the screen.
+  - macOS: the Notification Center (`CallNotificationsPlugin`, one delegate for calls and messages). It
+    asks the person at the first message if the setup did not. Where macOS hides previews on the
+    locked screen, "New message" stands there for those that came before.
+  - Windows: toasts (`windows/runner/desktop_messages.cpp`). The app names itself under
+    `HKCU\Software\Classes\AppUserModelId\org.neopbx.app`, which the uninstaller takes out again
+    (`winfiles.DropEntries` for the MSI, `neopbx.nsi` for one person). A click opens a link of the app's
+    own with this install's key (`messageLinkKeyProvider`), so it also works from the notification centre
+    and after the app was closed.
+  A conversation counts as read only while the person has it in front of them: not behind another
+  program, not while it stays open behind another tab or section, and not on a locked computer. There it
+  is read once the screen is unlocked and it still is in front.
 - **The tray** (`trayProvider`, `lib/features/desktop/tray/`): the mono mark with a lamp (lime in a
   call, red and blinking while one rings) and the count of missed calls, unheard voicemail and
   unread chat. Its menu is concept C's: the state, "Call from" per phone system, Available, Away
@@ -2067,6 +2090,23 @@ connections of a person together; people have moments of their own (`firstPing` 
 
 The notification says **Ready for calls**. A phone system that is away for more than 20 seconds is named there, and
 when all of them are, it says that calls do not ring now.
+
+While the app is on no screen, a new voicemail, a received fax and the end of a fax the person sent show the same
+notifications as with push, from the connection for live events (`liveAlertsProvider`,
+`lib/features/push/live_alerts.dart`, #3433). They follow the same switches and the language chosen in the app, and
+name no caller or sender. A voicemail or fax counts only for a box the person reads, not for one their rights let them
+look into. What came while the phone had no connection, or was off, shows once it is connected again: the app keeps the
+newest one it knows of. The notification goes when everything was heard or opened elsewhere, also one that stands since
+before a restart of the app. A phone system whose push reaches the app shows none of these from the connection, so
+nobody gets one twice. A phone with push that registered there before counts as reached, one that never could for
+three minutes does not (`PushService.isOutOfReach`).
+
+This holds for every phone system the person is signed in to (#3444): the app keeps the connection for live events to
+each that no push reaches, and says the chat messages of one that is not the active one too, also while the app is in
+front, since no screen shows them. Of the chat and `liveAlertsProvider`, which both listen, the first to take a message says
+it (`SaidChats`), so none is lost or said twice in the moment of a switch. Events that come within half a second are
+one question to the server. A tap opens the message on its phone system. After a sign-out the notifications of
+that phone system go, at the latest at the app's next start.
 
 What a person can rely on:
 

@@ -25,12 +25,17 @@ func TestUninstallingTakesOutTheAppsOwnEntriesOnly(t *testing.T) {
 	write(`Classes\sip\shell\open\command`, "", `"C:\Other\phone.exe" "%1"`)
 	write(run, "NeoPBX", `"`+app+`" --hidden`)
 	write(run, "Other", `"C:\Other\phone.exe"`)
+	const named = `Classes\AppUserModelId\org.neopbx.app`
+	write(named, "IconUri", `C:\Program Files\NeoPBX\data\neopbx.ico`)
 	if err := dropEntries(root, app); err != nil {
 		t.Fatal(err)
 	}
 	if k, err := registry.OpenKey(registry.CURRENT_USER, root+`\Classes\tel`, registry.QUERY_VALUE); err == nil {
 		_ = k.Close()
 		t.Error("the app's phone links stayed")
+	}
+	if starts(root+`\`+named, "IconUri", "neopbx.ico") {
+		t.Error("the app's name for notifications stayed")
 	}
 	if !starts(root+`\Classes\sip\shell\open\command`, "", "phone.exe") {
 		t.Error("another program's links went")

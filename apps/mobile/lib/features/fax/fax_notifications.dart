@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../l10n/l10n.dart';
 import '../chat/chat_notifications.dart';
 import '../chat/chat_providers.dart';
+import '../push/live_alerts.dart';
 import '../push/push_providers.dart';
 import '../settings/settings_providers.dart';
 import 'fax_models.dart';
@@ -51,7 +52,7 @@ Future<void> showFaxNotification(
   await notifier.showMessage(
     ChatLocalNotification(
       systemId: systemId,
-      conversationId: faxNotificationConversation,
+      conversationId: fax != null && !fax.incoming ? faxEndNotificationConversation : faxNotificationConversation,
       title: 'NeoPBX',
       body: body,
       messageId: 'fax-$faxId',
@@ -75,6 +76,7 @@ final faxEndNotifierProvider = Provider<void>((ref) {
     unawaited(() async {
       final settings = ref.read(notificationSettingsProvider).value ?? const NotificationSettings();
       if (!settings.fax) return;
+      if (!ref.read(liveAlertsProvider).takeFaxEnd(system.id, fax.id)) return;
       await showFaxNotification(
         ref,
         systemId: system.id,

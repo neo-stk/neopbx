@@ -51,6 +51,17 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     _openNotifier = ref.read(chatOpenConversationProvider.notifier);
     _scrollCtrl.addListener(_onScroll);
     _restoreDraft(widget.conversationId);
+  }
+
+  /// Another tab or section in front keeps this one, unseen: its tickers rest then.
+  bool _shown = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown == _shown) return;
+    _shown = shown;
     WidgetsBinding.instance.addPostFrameCallback((_) => _setOpenConversation(widget.conversationId));
   }
 
@@ -79,6 +90,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
 
   void _setOpenConversation(String conversationId) {
     if (!mounted) return;
+    if (!_shown) return _openNotifier.clearIf(conversationId);
     final systemId = ref.read(activeSystemProvider)?.id;
     if (systemId != null) {
       ref.read(chatOpenConversationProvider.notifier).setOpen((systemId, conversationId));

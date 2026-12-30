@@ -5725,6 +5725,67 @@ void main() {
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
       });
 
+      test('only a phone that knows push tells it nothing says messages itself (#3433)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(await push.isOutOfReach('fernhill'), isTrue, reason: 'a build without push');
+        await push.dispose();
+
+        telecom.simulatePushTokens(
+          const tc.PushTokens(voipToken: 'fake-voip-token', alertToken: 'fake-alert-token', pushCompiledIn: true),
+        );
+        await startPush(connected: false);
+        expect(push.isRegistered('fernhill'), isFalse);
+        expect(await push.isOutOfReach('fernhill'), isFalse, reason: 'its last registration may still reach it');
+        await push.dispose();
+
+        // Without an answer to this day: only one that registered before is left alone
+        var now = DateTime(2026, 12, 29, 12);
+        await startPush(connected: false, clock: () => now);
+        now = now.add(const Duration(minutes: 4));
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        await push.dispose();
+        final registeredBefore = secrets;
+        secrets = _PushSecretStore();
+        await startPush(connected: false, clock: () => now);
+        expect(await push.isOutOfReach('fernhill'), isFalse, reason: 'it may register any moment');
+        now = now.add(const Duration(minutes: 4));
+        expect(await push.isOutOfReach('fernhill'), isTrue);
+        await push.dispose();
+        secrets = registeredBefore;
+
+        await startPush();
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        pushApi.serverId = '';
+        await push.confirmReach('fernhill');
+        expect(await push.isOutOfReach('fernhill'), isTrue, reason: 'push is off on the phone system');
+      });
+
+      test('after a sign-out and a new sign-in the time for a first registration starts again (#3444)', () async {
+        const time = Duration(milliseconds: 300);
+        telecom.simulatePushTokens(const tc.PushTokens(fcmToken: 'fcm', pushCompiledIn: true));
+        push = PushService(
+          telecom: telecom,
+          calls: service,
+          secrets: secrets,
+          apiFor: (_) async => null,
+          recordSecretKey: (_, _) async {},
+          deleteOwed: repo.deleteOwed,
+          alerts: alerts,
+          registersWithin: time,
+        )..syncSystems({'fernhill'});
+        await push.start();
+        await Future<void>.delayed(time ~/ 2);
+        push.syncSystems(const {});
+        final again = Stopwatch()..start();
+        final change = push.reachChanges.first;
+        push.syncSystems({'fernhill'});
+        expect(await push.isOutOfReach('fernhill'), isFalse);
+        await change;
+        expect(again.elapsed, greaterThanOrEqualTo(time));
+        expect(await push.isOutOfReach('fernhill'), isTrue);
+      });
+
       test('a phone system that turned push off keeps the app registered, after an earlier relay id (#868)', () async {
         await sync([_system('fernhill')]);
         await startPush();

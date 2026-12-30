@@ -134,7 +134,10 @@ abstract interface class DesktopWindow {
 
   /// Brings the window up and gives it the keyboard (from the tray or the
   /// shortcut).
-  Future<void> show();
+  ///
+  /// [activation] is the system's word that the person asked for it, by a click on a
+  /// notification: Wayland raises no window without it.
+  Future<void> show({String? activation});
 
   /// Hides the window; the tray brings it back.
   Future<void> hide();
@@ -233,7 +236,7 @@ class PlatformDesktopWindow implements DesktopWindow {
   Future<void> undock() => _call('undock');
 
   @override
-  Future<void> show() => _call('show');
+  Future<void> show({String? activation}) => _call('show', activation);
 
   @override
   Future<void> hide() => _call('hide');
@@ -402,7 +405,7 @@ class FixedDesktopWindow implements DesktopWindow {
   bool closeToTray = false;
 
   @override
-  Future<void> show() async {
+  Future<void> show({String? activation}) async {
     shown = true;
     events.add('show');
   }

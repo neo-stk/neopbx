@@ -201,6 +201,23 @@ void main() {
     expect(repo.sentBodies, hasLength(1));
   });
 
+  test('a start takes away what stands of a phone system signed out as the app ended', () async {
+    final (prefs, secrets) = storesWith([fernhill(signedIn: false)]);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        secretStoreProvider.overrideWithValue(secrets),
+        chatCacheStoreProvider.overrideWithValue(cache),
+        chatLocalNotifierProvider.overrideWithValue(notifier),
+      ],
+    );
+    addTearDown(container.dispose);
+    keepChatWithoutScreen(container);
+    await pumpEventQueue();
+    expect(notifier.cancelledSystems, ['fernhill']);
+  });
+
   test('populates redacted publicBody for lock screen fallback and strips control characters', () async {
     final handler = DefaultChatNotificationHandler(
       notifier: notifier,

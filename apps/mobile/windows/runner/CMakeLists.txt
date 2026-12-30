@@ -15,6 +15,7 @@ add_executable(${BINARY_NAME} WIN32
   "desktop_sound.cpp"
   "desktop_sound_outputs.cpp"
   "desktop_tray.cpp"
+  "desktop_messages.cpp"
   "desktop_headset.cpp"
   "desktop_shortcuts.cpp"
   "main.cpp"
@@ -42,7 +43,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "ncrypt.lib" "bcrypt.lib" "shell32.lib" "winmm.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "ncrypt.lib" "bcrypt.lib" "shell32.lib" "winmm.lib" "runtimeobject.lib" "wtsapi32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # The ring output's choice, tested on its own (tool/ci_desktop_smoke.sh).

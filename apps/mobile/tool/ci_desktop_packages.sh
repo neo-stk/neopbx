@@ -191,6 +191,7 @@ windows() {
   exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.exe)"
   msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.msi)"
   local uninstall_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.neopbx.app'
+  local notify_key='HKCU\Software\Classes\AppUserModelId\org.neopbx.app'
   local local_app_data
   local_app_data="$(cygpath -u "$LOCALAPPDATA")"
 
@@ -377,6 +378,10 @@ windows() {
   done
   [ "$shown" -le 1000 ] || fail "the fax window took ${shown} ms after a print's start, also at the third start (1000 at most)"
   echo "installer: a print's start kept the main window hidden for 12 s, with the fax window up"
+  # What the app writes with its first notification (message_notifications.dart): the icon is there, and the
+  # uninstall takes the entry out
+  [ -f "$dir/data/neopbx.ico" ] || fail "no icon for the notifications in $dir/data"
+  reg add "$notify_key" //v IconUri //t REG_SZ //d "$(cygpath -w "$dir")\\data\\neopbx.ico" //f >/dev/null
   # The uninstall as Apps & features runs it quietly, with the app running: the app quits first, as Quit
   # does, and the uninstaller's exit code is its own (#2351)
   local apphome app quiet code=0
@@ -400,6 +405,7 @@ windows() {
     fail "a NeoPBX process runs on after the uninstall"
   printer_removed installer
   if reg query "$uninstall_key" >/dev/null 2>&1; then fail "Apps & features still lists NeoPBX"; fi
+  if reg query "$notify_key" >/dev/null 2>&1; then fail "the app's name for notifications is still there"; fi
   echo "installer: installed, started and removed; the uninstall quit the running app first and ended with 0"
 
   # The MSI for every person, with a preset server, as an administrator

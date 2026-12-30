@@ -19,6 +19,7 @@ import 'features/desktop/fax_printer/fax_popup_session.dart';
 import 'features/desktop/fax_printer/fax_process.dart';
 import 'features/desktop/strip/strip_state.dart';
 import 'features/desktop/window/window_place.dart';
+import 'features/push/live_alerts.dart';
 import 'features/push/push_providers.dart';
 import 'features/shell/app_icon_badge.dart';
 import 'features/updates/app_updates.dart';
@@ -98,6 +99,7 @@ ProviderContainer createAppContainer() {
   // must follow the app all the time.
   container.listen(carServiceProvider, (_, _) {});
   container.listen(phoneIconBadgeKeeperProvider, (_, _) {});
+  container.listen(liveAlertsProvider, (_, _) {});
   // The Android package from GitHub: its updates, and the service that keeps
   // it connected, also when a restart or an update started the app
   container

@@ -127,6 +127,12 @@ class StripController extends Notifier<StripState> {
     }
   }
 
+  /// The section an address opened, as a click on a notification does: it never folds.
+  void open(StripSection section) {
+    _fold?.cancel();
+    state = StripState(expanded: true, section: section, popup: state.popup);
+  }
+
   /// A section of the strip: open it, or fold when it is open already.
   void show(StripSection section) {
     _fold?.cancel();

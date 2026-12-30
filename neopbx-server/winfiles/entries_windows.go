@@ -2,6 +2,7 @@ package winfiles
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
@@ -10,8 +11,9 @@ import (
 // linkSchemes are the links the desktop app takes for the account (desktop_integration.dart).
 var linkSchemes = []string{"neopbx", "org.neopbx.app", "neopbx-fax", "tel", "callto", "sip"}
 
-// DropEntries takes out what the desktop app wrote for this account outside its own folders: its links and
-// its start at sign-in. Only entries that start app go; another phone program's stay.
+// DropEntries takes out what the desktop app wrote for this account outside its own folders: its links, its
+// start at sign-in and its name for notifications. Only entries that point to app or into its folder go;
+// another phone program's stay.
 func DropEntries(app string) error { return dropEntries(`Software`, app) }
 
 func dropEntries(root, app string) error {
@@ -30,6 +32,9 @@ func dropEntries(root, app string) error {
 			_ = k.Close()
 		}
 		failed = errors.Join(failed, err)
+	}
+	if named := root + `\Classes\AppUserModelId\org.neopbx.app`; starts(named, "IconUri", filepath.Dir(app)+`\`) {
+		failed = errors.Join(failed, dropKey(named))
 	}
 	return failed
 }

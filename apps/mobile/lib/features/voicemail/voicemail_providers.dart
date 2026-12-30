@@ -80,6 +80,16 @@ final voicemailRepositoryProvider = Provider<VoicemailRepository>((ref) {
   return repo;
 });
 
+/// The voicemail routes of one phone system, also while another one is active; null until
+/// its connection is made.
+final systemVoicemailRepositoryProvider = Provider.autoDispose.family<VoicemailRepository?, String>((ref, systemId) {
+  final connection = ref.watch(connectionProvider(systemId)).value;
+  if (connection == null) return null;
+  final repo = ServerVoicemailRepository(connection);
+  ref.onDispose(() => unawaited(repo.dispose()));
+  return repo;
+});
+
 /// A message hidden from the list while the user can still tap Undo.
 @immutable
 class PendingVoicemailDelete {
