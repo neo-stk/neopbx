@@ -1842,7 +1842,7 @@ The CI job `desktop app` proves it on each system:
 
 ### Packages
 
-The desktop app's packages are built in CI, unsigned, with the release's version
+The desktop app's packages are built in CI without our signature, with the release's version
 (`VERSION`), which the build carries as `--dart-define=NEOPBX_VERSION` and `--build-name` and
 shows in Settings and the log's start line. `tool/fax_printer.sh` builds `neopbx-fax-printer`
 from the same revision with Go. The package checks start it next to the app and check its icons.

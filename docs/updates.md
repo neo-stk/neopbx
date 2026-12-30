@@ -589,6 +589,26 @@ for Applications. The helper beside the app (`neopbx-fax-printer update helper -
 Without the right to change the folder, Settings says that the version is out and that an administrator
 installs it. An app that runs from its disk image or from Downloads asks to be moved to Applications first.
 
+### Windows
+
+Two kinds of jobs of `.github/workflows/desktop-release.yml` make the installer and the MSI, for x64 and ARM64:
+
+1. **windows / packages** and **windows-arm64 / packages** build the programs, each on a computer with that
+   processor, without any secret, and print the SHA-256 of the archive that holds them.
+2. **Windows (signed)** compares those sums, then signs every program and library that has no signature yet,
+   and the uninstaller, packs them (`apps/mobile/tool/package_windows.sh`) and signs the installer and the MSI.
+   Microsoft's own libraries keep their signature. `apps/mobile/tool/windows_signed.ps1` then checks every file.
+
+It signs with Azure Artifact Signing (`.github/actions/sign-windows`), as `Rath & Blume GbR`, with Microsoft's
+timestamp, so a signature stays valid after its certificate ended. Its three secrets belong in the environment
+`release`, which takes only tags: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`. Without them
+the job fails and nothing is published. A dry run signs with a certificate made for the run: all but Azure's
+part.
+
+The app's updater looks at the signed list and the file's SHA-256, not at who signed the file. So a version from
+before the packages were signed takes a signed one. CI's Windows package test updates the installer and the MSI
+from unsigned to signed.
+
 ### The Android app
 
 The Android app comes with the desktop release, under the same tag: `neopbx-android-X.Y.Z-arm64.apk` for
@@ -645,14 +665,12 @@ registered with Google.
 
 When Android refuses an update for this reason, the app says so and names the developer options.
 
-### Installing an unsigned package
+### Installing a package
 
-The packages for Windows and Linux carry no code signature yet; the updater's manifest is signed, the files
-themselves are not. The disk image for macOS is signed and notarised and opens without a warning. What the
-others look like:
-
-- Windows: the installer and the MSI start with "Windows protected your PC" (SmartScreen). **More
-  info**, then **Run anyway** installs it. The MSI's administrator prompt names an unknown publisher.
+- Windows: the installer and the MSI are signed by Rath & Blume GbR, and the MSI's administrator prompt names
+  that publisher. SmartScreen can still warn ("Windows protected your PC") while a release is new and few people
+  have downloaded it. **More info** then shows the publisher, and **Run anyway** installs it.
+- macOS: the disk image is signed and notarised and opens without a warning.
 - Linux: the deb and rpm are not signed by a repository key. `apt install ./neopbx-desktop-*.deb` and
   `dnf install ./neopbx-desktop-*.rpm` install a downloaded file without asking for one. The AppImage
   needs `chmod +x` before its first start.
