@@ -422,7 +422,8 @@ func TestTheCallerHearsThatAKeyTypedAheadDidNotCount(t *testing.T) {
 		if repeats != 3 {
 			t.Fatalf("the question came %d times, want 3", repeats)
 		}
-		// A key that counts after the pause is answered as always
+		// A key that counts after the pause is answered as always, whatever was typed before it
+		o.types(o.b1, keyNext)
 		o.advance(keysPause)
 		o.types(o.b1, keyBack)
 		if p := lastPlay(o.harness); !strings.Contains(p, "voicemail/main_menu") || strings.Contains(p, invalid) {
