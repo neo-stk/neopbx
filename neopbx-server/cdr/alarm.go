@@ -43,8 +43,7 @@ func (s *Service) alarm(ctx context.Context) error {
 	s.mu.Lock()
 	fails := s.lastError != ""
 	s.mu.Unlock()
-	if !fails && !s.told.Failing && !s.told.Dropping {
-		s.dropping = false
+	if !fails && !s.dropping && !s.told.Failing && !s.told.Dropping {
 		return nil
 	}
 	st, err := s.Status(ctx)
@@ -65,14 +64,18 @@ func (s *Service) alarm(ctx context.Context) error {
 		if next.Failing && st.LastWrittenAt != nil && st.LastWrittenAt.After(next.FailingAt) {
 			events = append(events, event{eventlog.CodeCallRecordsOK, nil})
 		}
-		next.Failing, next.Dropping = false, false
+		next.Failing = false
 	case !next.Failing && st.FailingSince != nil && failsForGood(st.LastError, now.Sub(st.FailingSince.Time)) && due(next.FailingAt):
 		next.Failing, next.FailingAt = true, now
 		events = append(events, event{eventlog.CodeCallRecordsFailing, map[string]string{"error": st.LastError, "waiting": waiting["waiting"]}})
 	}
-	if s.dropping && !next.Dropping && st.LastError != "" && due(next.DroppingAt) {
+	switch {
+	case s.dropping && !next.Dropping && due(next.DroppingAt):
+		// Also of a target that works and takes records more slowly than calls end
 		next.Dropping, next.DroppingAt = true, now
 		events = append(events, event{eventlog.CodeCallRecordsDropped, waiting})
+	case !s.dropping && st.Waiting < s.maxWaiting/2:
+		next.Dropping = false
 	}
 	s.dropping = false
 	if next == *s.told {

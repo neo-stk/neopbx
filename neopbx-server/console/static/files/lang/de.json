@@ -373,7 +373,7 @@
     "call_quality_invalid": "Die Zusammenfassung der Gesprächsqualität enthält eine Zahl außerhalb des erlaubten Bereichs oder ein unbekanntes Wort.",
     "call_quality_no_call": "Kein angenommenes Gespräch dieses Geräts passt zu der Zusammenfassung.",
     "call_recording_not_found": "Diese Aufzeichnung gibt es nicht.",
-    "call_records_address_refused": "An diese Adresse gehen keine Anrufdatensätze: Das ist der Metadatendienst einer Cloud oder eine Link-Local- oder Multicast-Adresse. Gib die Adresse des Programms an, das die Datensätze annimmt.",
+    "call_records_address_refused": "An diese Adresse gehen keine Anrufdatensätze: Das ist der Metadatendienst einer Cloud oder eine Link-Local- oder Multicast-Adresse. Gib die Adresse des Programms an, das die Datensätze annimmt. Wenn du sie änderst, bleiben die wartenden Datensätze erhalten. Wenn du die Ausgabe ausschaltest, gehen sie verloren.",
     "call_records_keep_token": "Ein API-Token kann nicht dafür sorgen, dass Dateien mit Anrufdatensätzen früher gelöscht werden. Melde dich im Browser an.",
     "call_records_plain_refused": "Ohne TLS gehen Anrufdatensätze nur an diesen Server. Schalte TLS ein oder erlaube, sie unverschlüsselt zu senden.",
     "call_records_setting_invalid": "Diese Einstellung der Ausgabe der Anrufdatensätze ist ungültig: {field}.",

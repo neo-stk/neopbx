@@ -373,7 +373,7 @@
     "call_quality_invalid": "Ringkasan kualitas berisi angka di luar rentang atau kata yang tidak dikenal server.",
     "call_quality_no_call": "Tidak ada panggilan yang dijawab dari perangkat ini yang cocok dengan ringkasan.",
     "call_recording_not_found": "Rekaman ini tidak ada.",
-    "call_records_address_refused": "Data panggilan tidak dikirim ke alamat ini: ini layanan metadata cloud, atau alamat link-local atau multicast. Masukkan alamat program yang menerima data.",
+    "call_records_address_refused": "Data panggilan tidak dikirim ke alamat ini: ini layanan metadata cloud, atau alamat link-local atau multicast. Masukkan alamat program yang menerima data. Jika Anda mengubahnya, data yang menunggu tetap disimpan. Jika Anda mematikan keluaran, data itu dibuang.",
     "call_records_keep_token": "Token API tidak dapat membuat file data panggilan dihapus lebih cepat. Masuk melalui browser.",
     "call_records_plain_refused": "Tanpa TLS, data panggilan hanya dikirim ke server ini. Nyalakan TLS atau izinkan pengiriman tanpa enkripsi.",
     "call_records_setting_invalid": "Pengaturan keluaran data panggilan ini tidak valid: {field}.",

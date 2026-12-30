@@ -373,7 +373,7 @@
     "call_quality_invalid": "Kvalitetssammanfattningen har ett tal utanför intervallet eller ett ord som servern inte känner till.",
     "call_quality_no_call": "Inget besvarat samtal från den här enheten passar sammanfattningen.",
     "call_recording_not_found": "Den här inspelningen finns inte.",
-    "call_records_address_refused": "Inga samtalsdata skickas till den här adressen: den är ett molns metadatatjänst eller en link-local- eller multicast-adress. Ange adressen till programmet som tar emot data.",
+    "call_records_address_refused": "Inga samtalsdata skickas till den här adressen: den är ett molns metadatatjänst eller en link-local- eller multicast-adress. Ange adressen till programmet som tar emot data. Om du ändrar den behålls data som väntar. Om du stänger av utmatningen kastas de.",
     "call_records_keep_token": "En API-token kan inte få filer med samtalsdata raderade tidigare. Logga in i webbläsaren.",
     "call_records_plain_refused": "Utan TLS går samtalsdata bara till den här servern. Slå på TLS eller tillåt att de skickas okrypterade.",
     "call_records_setting_invalid": "Den här inställningen för utmatning av samtalsdata är inte giltig: {field}.",

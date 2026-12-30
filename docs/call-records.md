@@ -73,7 +73,8 @@ unencrypted to another machine** is on.
 
 The address may be public, in the office network or this server itself. No records go to a cloud's metadata service, to a link-local or
 to a multicast address (package `ssrfguard`): with 400 `call_records_address_refused` when it is saved, and with each connection, so
-also when a name leads there. A saved address of that kind stops the output, and Admin home says why. `POST /api/settings/call-records/test` opens the connection and
+also when a name leads there. A saved address of that kind stops the output, and Admin home says why. Changing it keeps the calls
+that wait, switching the output off forgets them. `POST /api/settings/call-records/test` opens the connection and
 closes it without sending a record.
 
 The server does not listen for programs that want to connect to it: such a port would hand every call
@@ -86,7 +87,8 @@ job takes them from there. Calls and the journal never wait for the target. Whil
 wait in the table, also over a restart, and the server tries again after 2 seconds, then less often,
 up to once a minute.
 
-At most 100,000 calls wait. Beyond that the oldest are dropped and counted. **Admin home** shows an
+At most 100,000 calls wait. Beyond that the oldest are dropped and counted, also when the target works and takes records more slowly
+than calls end. **Admin home** shows an
 item as soon as one was dropped, or when the target has failed for five minutes, and at once for an address that is refused.
 The event log says the same (`call_records.failing`, `call_records.dropped`, and `call_records.ok` when records go out again), and the
 system notifications mail the first two, unless their topic **Call records are not written out** is off

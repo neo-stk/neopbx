@@ -61,7 +61,8 @@ func dns(t *testing.T, at *atomic.Pointer[netip.Addr]) {
 func TestWhereRecordsNeverGo(t *testing.T) {
 	for host, ok := range map[string]bool{"169.254.169.254": false, "100.100.100.200": false, "fd00:ec2::254": false, "::ffff:169.254.169.254": false,
 		"169.254.7.7": false, "fe80::1": false, "224.0.0.9": false, "ff02::1": false, "0.0.0.0": false, "255.255.255.255": false, "::": false,
-		"64:ff9b::a9fe:a9fe": false, "127.0.0.1": true, "::1": true, "10.1.2.3": true, "172.16.0.9": true, "192.168.7.7": true, "100.64.0.9": true,
+		"64:ff9b::a9fe:a9fe": false, "64:ff9b:1::a9fe:101": false, "64:ff9b:1:a9fe:1:100::": false, "64:ff9b:1::e000:9": false, "64:ff9b:1::": false,
+		"2002:a9fe:101::1": false, "64:ff9b:1::a01:203": true, "64:ff9b:1:a01:2:300::": true, "127.0.0.1": true, "::1": true, "10.1.2.3": true, "172.16.0.9": true, "192.168.7.7": true, "100.64.0.9": true,
 		"fd12::9": true, "192.0.2.10": true, "2001:db8::9": true} {
 		set := on(ModeSocket, FormatCSV)
 		set.Host, set.Port = host, 5000
@@ -210,6 +211,51 @@ func TestTheEventLogSaysThatCallsAreGivenUp(t *testing.T) {
 		}
 		o.up(func() { o.pass(3 * time.Minute) })
 		o.told("once it is back", failing, dropped, works)
+	})
+}
+
+// slowSink takes every record, and does something meanwhile.
+type slowSink func()
+
+func (f slowSink) write(context.Context, calling.Call, []byte) error { f(); return nil }
+func (slowSink) close()                                              {}
+
+// A target that works and takes records more slowly than calls end fills the
+// queue too. The queue keeps its limit, and the event log says so once.
+func TestTheEventLogSaysThatASlowTargetLosesCalls(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOutage(t, db)
+		o.s.maxWaiting = 300
+		set, err := Load(t.Context(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		end := func(n int) {
+			for range n {
+				o.n++
+				o.calls(outgoing(fmt.Sprintf("c%d", o.n), "+493023125123"))
+			}
+		}
+		end(250) // more than one batch
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		written := 0
+		o.s.outFor = set
+		o.s.out = slowSink(func() {
+			o.now = o.now.Add(4 * time.Second)
+			end(3)
+			if written++; written == 60 {
+				cancel()
+			}
+		})
+		if err := o.s.step(ctx); err != nil && ctx.Err() == nil {
+			t.Fatal(err)
+		}
+		st, err := o.s.Status(t.Context())
+		if err != nil || st.LastError != "" || st.Dropped < 50 || st.Waiting > 320 {
+			t.Errorf("after %d records: %+v, %v", written, st, err)
+		}
+		o.told("while it is too slow", dropped)
 	})
 }
 

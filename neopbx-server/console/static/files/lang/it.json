@@ -373,7 +373,7 @@
     "call_quality_invalid": "Il riepilogo della qualità contiene un numero fuori intervallo o una parola che il server non conosce.",
     "call_quality_no_call": "Nessuna chiamata risposta di questo dispositivo corrisponde al riepilogo.",
     "call_recording_not_found": "Questa registrazione non esiste.",
-    "call_records_address_refused": "A questo indirizzo non vengono inviati dati delle chiamate: è il servizio di metadati di un cloud, oppure un indirizzo link-local o multicast. Indica l'indirizzo del programma che riceve i dati.",
+    "call_records_address_refused": "A questo indirizzo non vengono inviati dati delle chiamate: è il servizio di metadati di un cloud, oppure un indirizzo link-local o multicast. Indica l'indirizzo del programma che riceve i dati. Se lo cambi, i dati in attesa restano. Se disattivi l'uscita, vengono scartati.",
     "call_records_keep_token": "Un token API non può far eliminare prima i file dei dati delle chiamate. Accedi dal browser.",
     "call_records_plain_refused": "Senza TLS i dati delle chiamate vanno solo a questo server. Attiva TLS o consenti di inviarli non cifrati.",
     "call_records_setting_invalid": "Questa impostazione dell'uscita dei dati delle chiamate non è valida: {field}.",

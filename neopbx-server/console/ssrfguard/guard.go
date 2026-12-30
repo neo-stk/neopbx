@@ -86,11 +86,13 @@ var never = []netip.Prefix{
 	netip.MustParsePrefix("ff00::/8"),
 }
 
-// OwnNetworks are this host and the private and shared networks: what a Policy
-// allows for a target that is an administrator's own server and may be in the
-// office. Cloud metadata, link-local and multicast addresses stay refused.
-func OwnNetworks() []netip.Prefix {
-	return append(slices.DeleteFunc(slices.Clone(blocked), func(p netip.Prefix) bool { return slices.Contains(never, p) }), nat64LocalUse)
+// OwnServer is the policy for a target that is an administrator's own server and
+// may be in the office: this host and the private and shared networks are
+// allowed. Cloud metadata, link-local and multicast addresses stay refused, in
+// each way to write them.
+func OwnServer() Policy {
+	allowed := slices.DeleteFunc(slices.Clone(blocked), func(p netip.Prefix) bool { return slices.Contains(never, p) })
+	return Policy{Allowed: append(allowed, nat64LocalUse), never: never}
 }
 
 // The IPv6 ranges that carry an IPv4 address a gateway reaches for them.
@@ -108,6 +110,8 @@ type Policy struct {
 	// Allowed are the networks the admin allowed for this target. An
 	// address inside one passes even when it is private or this host.
 	Allowed []netip.Prefix
+	// never are refused inside an allowed network too (OwnServer).
+	never []netip.Prefix
 	// RedirectToHTTP lets HTTPClient follow a redirect from https to http:
 	// for a target the admin allowed http for.
 	RedirectToHTTP bool
@@ -188,6 +192,16 @@ func (p Policy) Check(a netip.Addr) error {
 	for _, m := range metadata {
 		if in(m, all) {
 			return &BlockedError{Address: a.String(), Reason: "cloud metadata address"}
+		}
+	}
+	stands := slices.Clone(all)
+	if hosts := slices.DeleteFunc(slices.Clone(all[1:]), blocked[0].Contains); len(hosts) > 0 {
+		// 0.0.0.0/8 is the padding of another way to read the address
+		stands = append(hosts, a)
+	}
+	for _, n := range p.never {
+		if in(n, stands) {
+			return &BlockedError{Address: a.String(), Reason: "address no server has"}
 		}
 	}
 	// Which IPv4 address a local gateway makes of it is not known, so only

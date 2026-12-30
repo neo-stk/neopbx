@@ -373,7 +373,7 @@
     "call_quality_invalid": "품질 요약에 범위를 벗어난 숫자나 서버가 모르는 단어가 있습니다.",
     "call_quality_no_call": "이 기기의 응답된 통화 중 요약과 맞는 통화가 없습니다.",
     "call_recording_not_found": "이 녹음은 없습니다.",
-    "call_records_address_refused": "이 주소로는 통화 데이터를 보내지 않습니다. 클라우드의 메타데이터 서비스이거나 링크 로컬 또는 멀티캐스트 주소입니다. 데이터를 받는 프로그램의 주소를 입력하세요.",
+    "call_records_address_refused": "이 주소로는 통화 데이터를 보내지 않습니다. 클라우드의 메타데이터 서비스이거나 링크 로컬 또는 멀티캐스트 주소입니다. 데이터를 받는 프로그램의 주소를 입력하세요. 주소를 바꾸면 대기 중인 데이터가 유지됩니다. 출력을 끄면 버려집니다.",
     "call_records_keep_token": "API 토큰으로는 통화 데이터 파일이 더 일찍 삭제되게 할 수 없습니다. 브라우저에서 로그인하세요.",
     "call_records_plain_refused": "TLS가 없으면 통화 데이터는 이 서버로만 전송됩니다. TLS를 켜거나 암호화하지 않은 전송을 허용하세요.",
     "call_records_setting_invalid": "통화 데이터 출력의 이 설정이 올바르지 않습니다: {field}.",

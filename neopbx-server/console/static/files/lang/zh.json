@@ -373,7 +373,7 @@
     "call_quality_invalid": "质量摘要中有超出范围的数字或服务器不认识的词。",
     "call_quality_no_call": "此设备没有与该摘要相符的已接通话。",
     "call_recording_not_found": "此录音不存在。",
-    "call_records_address_refused": "通话数据不会发送到此地址：它是云的元数据服务，或链路本地或组播地址。请填写接收数据的程序的地址。",
+    "call_records_address_refused": "通话数据不会发送到此地址：它是云的元数据服务，或链路本地或组播地址。请填写接收数据的程序的地址。更改地址会保留等待中的数据。关闭输出则会丢弃它们。",
     "call_records_keep_token": "API 令牌不能让通话数据文件更早被删除。请在浏览器中登录。",
     "call_records_plain_refused": "没有 TLS 时，通话数据只会发送到本服务器。请开启 TLS，或允许不加密发送。",
     "call_records_setting_invalid": "通话数据输出的这项设置无效：{field}。",

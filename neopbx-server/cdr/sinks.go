@@ -414,7 +414,7 @@ type socket struct {
 
 // reach is where records may go: a billing program often is in the office or on
 // this server.
-var reach = ssrfguard.Policy{Allowed: ssrfguard.OwnNetworks()}
+var reach = ssrfguard.OwnServer()
 
 // resolver replaces the system's in tests.
 var resolver *net.Resolver

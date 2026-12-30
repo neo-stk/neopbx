@@ -373,7 +373,7 @@
     "call_quality_invalid": "O resumo de qualidade tem um número fora do intervalo ou uma palavra que o servidor não conhece.",
     "call_quality_no_call": "Nenhuma chamada atendida deste dispositivo corresponde ao resumo.",
     "call_recording_not_found": "Esta gravação não existe.",
-    "call_records_address_refused": "Nenhum dado de chamada vai para este endereço: é o serviço de metadados de uma nuvem, ou um endereço link-local ou multicast. Indique o endereço do programa que recebe os dados.",
+    "call_records_address_refused": "Nenhum dado de chamada vai para este endereço: é o serviço de metadados de uma nuvem, ou um endereço link-local ou multicast. Indique o endereço do programa que recebe os dados. Se você o mudar, os dados em espera são mantidos. Se desativar a saída, eles são descartados.",
     "call_records_keep_token": "Um token de API não pode fazer com que os ficheiros de dados de chamadas sejam eliminados mais cedo. Inicie sessão no navegador.",
     "call_records_plain_refused": "Sem TLS, os dados de chamadas vão só para este servidor. Ative o TLS ou permita enviá-los sem criptografia.",
     "call_records_setting_invalid": "Esta configuração da saída de dados de chamadas não é válida: {field}.",

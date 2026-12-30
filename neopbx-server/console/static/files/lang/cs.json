@@ -373,7 +373,7 @@
     "call_quality_invalid": "Souhrn kvality hovoru obsahuje číslo mimo rozsah nebo slovo, které server nezná.",
     "call_quality_no_call": "K souhrnu neodpovídá žádný přijatý hovor tohoto zařízení.",
     "call_recording_not_found": "Tato nahrávka neexistuje.",
-    "call_records_address_refused": "Na tuto adresu se údaje o hovorech neposílají: je to služba metadat cloudu nebo adresa link-local či multicast. Zadej adresu programu, který údaje přijímá.",
+    "call_records_address_refused": "Na tuto adresu se údaje o hovorech neposílají: je to služba metadat cloudu nebo adresa link-local či multicast. Zadej adresu programu, který údaje přijímá. Když ji změníš, čekající údaje zůstanou. Když výstup vypneš, zahodí se.",
     "call_records_keep_token": "Token API nemůže zařídit, aby se soubory s údaji o hovorech mazaly dříve. Přihlas se v prohlížeči.",
     "call_records_plain_refused": "Bez TLS jdou údaje o hovorech jen na tento server. Zapni TLS, nebo povol jejich nešifrované odesílání.",
     "call_records_setting_invalid": "Toto nastavení výstupu údajů o hovorech není platné: {field}.",

@@ -373,7 +373,7 @@
     "call_quality_invalid": "Le résumé de qualité contient un nombre hors limites ou un mot que le serveur ne connaît pas.",
     "call_quality_no_call": "Aucun appel décroché de cet appareil ne correspond au résumé.",
     "call_recording_not_found": "Cet enregistrement n'existe pas.",
-    "call_records_address_refused": "Aucune donnée d'appel n'est envoyée à cette adresse : c'est le service de métadonnées d'un cloud, ou une adresse link-local ou multicast. Indique l'adresse du programme qui reçoit les données.",
+    "call_records_address_refused": "Aucune donnée d'appel n'est envoyée à cette adresse : c'est le service de métadonnées d'un cloud, ou une adresse link-local ou multicast. Indique l'adresse du programme qui reçoit les données. Si tu la changes, les données en attente sont conservées. Si tu désactives la sortie, elles sont supprimées.",
     "call_records_keep_token": "Un jeton d'API ne peut pas faire supprimer plus tôt les fichiers de données d'appel. Connecte-toi dans le navigateur.",
     "call_records_plain_refused": "Sans TLS, les données d'appel ne vont que vers ce serveur. Active TLS ou autorise l'envoi non chiffré.",
     "call_records_setting_invalid": "Ce réglage de la sortie des données d'appel n'est pas valide : {field}.",
