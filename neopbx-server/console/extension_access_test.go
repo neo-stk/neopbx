@@ -57,7 +57,7 @@ func clientsForExtension(t *testing.T, db *store.DB, srv *server, multi bool) ex
 type meetingDialer struct{ calls, rings []string }
 
 func (*meetingDialer) CheckDialOut(context.Context, string, string) error { return nil }
-func (dialer *meetingDialer) DialOut(_ context.Context, extension, number, room string, participant *meetings.Participant) (string, error) {
+func (dialer *meetingDialer) DialOut(_ context.Context, extension, _ string, _ *meetings.Meeting, _ *meetings.Participant) (string, error) {
 	dialer.calls = append(dialer.calls, extension)
 	return "test-channel", nil
 }
