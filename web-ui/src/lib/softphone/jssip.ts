@@ -171,8 +171,17 @@ class JsSIPSession implements SipSession {
 		rtc.on('sdp', (e: { originator: string; sdp: string }) => {
 			if (e.originator === 'local') e.sdp = withConnectionAddress(e.sdp);
 		});
-		rtc.on('accepted', () => this.on_.get('accepted')?.());
-		rtc.on('confirmed', () => this.on_.get('confirmed')?.());
+		// JsSIP puts the microphone on the connection a moment after a dial or an
+		// answer. What the person said about mute until then found nothing to mute
+		rtc.on('connecting', () => this.applyMute());
+		rtc.on('accepted', () => {
+			this.applyMute();
+			this.on_.get('accepted')?.();
+		});
+		rtc.on('confirmed', () => {
+			this.applyMute();
+			this.on_.get('confirmed')?.();
+		});
 		const end = (e: { originator: string; cause: string; message?: unknown }) => {
 			const message = e.message as Message | undefined;
 			const out: SessionEnd = {

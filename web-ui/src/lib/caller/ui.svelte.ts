@@ -306,7 +306,8 @@ class CallerUi {
 
 	/** Mute and Hang up were meant for the call that was there a moment ago */
 	private justTook(id: string | null): boolean {
-		return id === this.took.id && Date.now() - this.took.at < TOOK_PLACE_MS;
+		// Not by the time of day, which may be set back
+		return id === this.took.id && performance.now() - this.took.at < TOOK_PLACE_MS;
 	}
 
 	private noteTakenPlace(s: Snapshot): void {
@@ -314,7 +315,7 @@ class CallerUi {
 		const before = this.barHad;
 		const stands = s.calls.some((x) => x.id === before && x.state !== 'ended');
 		if (c && c.id !== before && stands && c.emergency && this.knew.get(c.id) === false)
-			this.took = { id: c.id, at: Date.now() };
+			this.took = { id: c.id, at: performance.now() };
 		this.barHad = s.current;
 		this.knew = new Map(s.calls.map((x) => [x.id, x.emergency]));
 	}

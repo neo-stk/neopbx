@@ -134,7 +134,8 @@ test.each([false, true])('in the mini window too, also as the pop-out phone (%s)
 });
 
 test('Mute and Hang up rest for a moment when the server puts an emergency call in the place of another one', async () => {
-	vi.useFakeTimers({ toFake: ['Date'] });
+	let now = performance.now() - 60_000;
+	const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
 	const { toggled, row } = beside('active', 'active');
 	const both = caller.phone!.snapshot.calls;
 	const at = (current: string, emergency: boolean) =>
@@ -157,7 +158,15 @@ test('Mute and Hang up rest for a moment when the server puts an emergency call 
 	// The other call's own buttons were meant
 	await press(row, 'Mute');
 	expect(toggled.setMuted).toHaveBeenCalledWith(true, 'b');
-	vi.advanceTimersByTime(500);
+	now += 500;
+	await press(bar, 'Hang up');
+	expect(hangup).toHaveBeenCalledWith('a');
+	// Another one that took it once the call before was over does so at once
+	hangup.mockClear();
+	ui.follow(at('b', false));
+	const after = at('a', true);
+	after.calls[1]!.state = 'ended';
+	ui.follow(after);
 	await press(bar, 'Hang up');
 	expect(hangup).toHaveBeenCalledWith('a');
 	// One the person dials themselves takes the place at once
@@ -166,7 +175,7 @@ test('Mute and Hang up rest for a moment when the server puts an emergency call 
 	ui.follow(at('a', true));
 	await press(bar, 'Hang up');
 	expect(hangup).toHaveBeenCalledWith('a');
-	vi.useRealTimers();
+	clock.mockRestore();
 });
 
 test('an open sheet closes for it, and Answer beside an emergency call holds nothing', async () => {

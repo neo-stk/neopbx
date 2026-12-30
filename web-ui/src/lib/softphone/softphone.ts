@@ -1169,8 +1169,7 @@ export class Softphone {
 		c.muted = muted;
 		// The SIP library too, or a resume turns the microphone on again
 		c.session.setMuted(muted);
-		if (!muted) this.syncMic(c);
-		else if (c.micTrack) c.micTrack.enabled = false;
+		this.syncMic(c);
 	}
 
 	// ---- Calls ----------------------------------------------------------
@@ -1217,7 +1216,7 @@ export class Softphone {
 			early: false,
 			aside: false,
 			quiet: false,
-			muted: this.muted && !this.liveCalls().some((o) => o.emergency),
+			muted: this.muted,
 			putAside: false,
 			beside: false,
 			agreed: '',
@@ -1438,6 +1437,8 @@ export class Softphone {
 	private turnTo(c: Call) {
 		const emergency = c.emergency ? null : this.emergencyBeside(c.id);
 		if (!emergency) {
+			// A new call starts as the person's other calls are
+			if (!c.emergency && c.answeredAt === null && c.muted !== this.muted) this.muteCall(c, this.muted);
 			c.beside = false;
 			this.current = c.id;
 			return;
@@ -1707,10 +1708,7 @@ export class Softphone {
 		c.emergency = isEmergency;
 		c.micTrack = own;
 		// A mute from the call before does not count for the emergency service
-		if (isEmergency && c.muted) {
-			this.muteCall(c, false);
-			if (own) own.enabled = true;
-		}
+		if (isEmergency && c.muted) this.muteCall(c, false);
 		c.silence = silence;
 		c.startedSilent = silence !== null;
 		if (late) {
@@ -1720,6 +1718,8 @@ export class Softphone {
 		}
 		if (!c.remote.number) c.remote.number = target;
 		this.turnTo(c);
+		// The track was made before the call was there to say whether it is muted
+		this.syncMic(c);
 		this.emit();
 		return c.id;
 	}
@@ -1791,7 +1791,7 @@ export class Softphone {
 		this.holdOthers(c.id);
 		c.state = 'connecting';
 		this.turnTo(c);
-		const own = this.ownTrack(stream);
+		const own = this.ownTrack(stream, c);
 		c.micTrack = own;
 		const media = own ? this.deps.media.streamOf(own) : stream;
 		// During a restart the answer waits for the new socket and the call
@@ -1989,7 +1989,7 @@ export class Softphone {
 		if (!c.micTrack) return;
 		const waits = this.pending.get(c.id)?.kind;
 		if (waits === 'hold' || waits === 'resume' || c.localHold) c.micTrack.enabled = false;
-		else if (!c.remoteHold && !c.muted) c.micTrack.enabled = true;
+		else c.micTrack.enabled = !c.remoteHold && !c.muted && !c.aside;
 	}
 
 	/** What waited goes out now where it can. */
