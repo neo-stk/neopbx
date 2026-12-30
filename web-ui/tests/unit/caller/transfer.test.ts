@@ -24,8 +24,7 @@ const caller = vi.hoisted(() => ({
 	nameOf: (_n: string, f: string) => f,
 	ownCallOf: (): { emergency: boolean } | null => null,
 	dial: vi.fn(async () => 'sip-c'),
-	park: vi.fn(),
-	merge: vi.fn(async () => undefined)
+	park: vi.fn()
 }));
 
 vi.mock('#lib/api/calls.ts', () => calls);
@@ -99,14 +98,12 @@ describe('a call with the emergency service', () => {
 	test.each<[string, () => unknown]>([
 		['sent on at once', () => ui.sendNow(help(), '204', 'Mira Novak')],
 		['sent on after asking', () => ui.askFirst(help(), '204')],
-		['parked', () => ui.park(help())],
-		['joined with another call', () => ui.join(sip('sip-a', '+493023125234', 'Lea Brandt'), help())]
+		['parked', () => ui.park(help())]
 	])('is not %s', async (_what, act) => {
 		await act();
 		expect(phone.blindTransfer).not.toHaveBeenCalled();
 		expect(caller.dial).not.toHaveBeenCalled();
 		expect(caller.park).not.toHaveBeenCalled();
-		expect(caller.merge).not.toHaveBeenCalled();
 		expect(ui.notice).toBe(en.api_errors.call_is_emergency);
 	});
 

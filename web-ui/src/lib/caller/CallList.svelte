@@ -142,7 +142,11 @@
 			/>{/snippet}
 	</ListTabs>
 	{#if caller.profileFailed && !caller.profile}
-		<ListState state="error" message={t('forwarding.load_failed')} onretry={() => void caller.loadProfile()} />
+		<ListState
+			state="error"
+			message={t('forwarding.load_failed')}
+			onretry={() => void caller.loadProfile()}
+		/>
 	{:else if !caller.profile || recent.state === 'loading'}
 		<ListState state="loading" />
 	{:else if recent.state === 'error'}

@@ -404,7 +404,6 @@ class CallerUi {
 
 	/** Joins the two calls into one with all three (the engine) */
 	async join(first: CallSnapshot, second: CallSnapshot): Promise<void> {
-		if (this.refusedEmergency(first, second)) return;
 		try {
 			await caller.merge(first, second);
 			this.consult = null;

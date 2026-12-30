@@ -923,6 +923,22 @@ describe('calls', () => {
 		expect(phone.snapshot().current).toBe(b);
 	});
 
+	test('an emergency service that answers while the person is back at another call is not put on hold', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const help = await phone.call('112');
+		const sh = r.ua().sessions[1]!;
+		sh.emit('progress', false);
+		phone.switchTo(a);
+		sh.emit('confirmed');
+		expect(sh.did).not.toContain('hold');
+		expect(sa.did.at(-1)).toBe('hold');
+		expect(phone.snapshot().current).toBe(help);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['held', 'active']);
+	});
+
 	test('ending the current call while a second outgoing call still rings moves current to it', async () => {
 		await registered();
 		const a = await phone.call('202');

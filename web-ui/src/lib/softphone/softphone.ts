@@ -264,6 +264,10 @@ export const MIC_WAIT_MS = 1_000;
 /** Whether a call goes on when the person's session ends (#2598). */
 const outlives = (c: Call) => c.emergency || c.callBack;
 
+/** Whether the person hears a call: also one that finds its way again after a network change */
+const talks = (c: Call) =>
+	c.state === 'active' || c.state === 'remote_held' || (c.state === 'recovering' && c.answeredAt !== null);
+
 export class Softphone {
 	private deps: SoftphoneDeps;
 	private ua: SipUA | null = null;
@@ -980,16 +984,6 @@ export class Softphone {
 			const d = await this.deps.media.devices();
 			this.microphones = d.microphones;
 			this.speakers = d.speakers;
-			const liveMic = this.micStream?.getAudioTracks().some((t) => t.readyState === 'live') ?? false;
-			if (
-				this.micId &&
-				!liveMic &&
-				d.microphones.some((m) => m.id) &&
-				!d.microphones.some((m) => m.id === this.micId)
-			) {
-				this.micId = '';
-				if (this.liveCalls().length > 0) void this.reopenMicrophone(true).catch(() => undefined);
-			}
 			this.emit();
 		} catch {
 			// No device list: the defaults stay usable
@@ -1194,15 +1188,14 @@ export class Softphone {
 			c.pairId = null;
 			c.pairResponses = null;
 			c.pairBytes = null;
-			const otherTalking = this.liveCalls().some(
-				(o) =>
-					o.id !== c.id &&
-					!o.localHold &&
-					(o.state === 'active' ||
-						o.state === 'remote_held' ||
-						(o.state === 'recovering' && o.answeredAt !== null))
-			);
-			if (otherTalking && !c.localHold) this.holdNow(c);
+			// Meanwhile the person went back to another call: only one is heard.
+			// An emergency service is never the one that waits
+			if (outlives(c)) {
+				this.holdOthers(c.id);
+				this.current = c.id;
+			}
+			if (!c.localHold && this.liveCalls().some((o) => o.id !== c.id && !o.localHold && talks(o)))
+				this.holdNow(c);
 			else if (!c.recovery) c.state = this.talkingState(c);
 			this.startStats();
 			this.emit();
@@ -1348,15 +1341,9 @@ export class Softphone {
 	private holdOthers(except: string | null) {
 		for (const o of this.liveCalls()) {
 			if (o.id === except || o.localHold) continue;
-			if (
-				o.state === 'active' ||
-				o.state === 'remote_held' ||
-				(o.state === 'recovering' && o.answeredAt !== null)
-			) {
-				this.holdNow(o);
-			} else if (o.state === 'dialing' || o.state === 'ringing_out' || o.state === 'connecting') {
-				this.stopTone(o);
-			}
+			if (talks(o)) this.holdNow(o);
+			// It rings on, but not over the other call
+			else if (o.state !== 'ringing_in') this.stopTone(o);
 		}
 	}
 

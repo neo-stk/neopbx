@@ -205,8 +205,6 @@
 		!!current &&
 		!movedTo &&
 		!faxView &&
-		!isEmergency(current) &&
-		!isEmergency(o) &&
 		JOINABLE.has(current.state) &&
 		JOINABLE.has(o.state) &&
 		caller.ownCallOf(o)?.kind !== 'fax';
@@ -381,11 +379,9 @@
 		<CallRow
 			label={t('caller.call.label', { name: held.name })}
 			title={held.name}
-			detail={
-				other.state === 'held'
-					? t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })
-					: t(CALL_LABEL[other.state].key)
-			}
+			detail={other.state === 'held'
+				? t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })
+				: t(CALL_LABEL[other.state].key)}
 			number={other.remote.number}
 		>
 			{#if canCompleteTransfer(other)}<Pill
@@ -486,7 +482,10 @@
 				takeFax: () => void takeFax(),
 				openDoor: () => door && void open(door.call),
 				addContact:
-					!conference && !faxView && currentFar && isUnknown(caller.names[currentFar.number], currentFar.number)
+					!conference &&
+					!faxView &&
+					currentFar &&
+					isUnknown(caller.names[currentFar.number], currentFar.number)
 						? () => addContact(current)
 						: undefined
 			}}

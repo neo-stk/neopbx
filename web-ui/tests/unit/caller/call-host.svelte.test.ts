@@ -195,7 +195,7 @@ test('an unanswered second call behind the active call shows its real state inst
 	expect(row).not.toHaveTextContent('On hold');
 });
 
-test('Join is hidden for emergency and unanswered calls, Transfer survives swapping back, and a 3rd call stays visible', () => {
+test('Transfer survives swapping back, a 3rd call stays visible, and only calls that are up can be joined', () => {
 	caller.profile = { extension: { id: '1', number: '200' }, features: { merge: true } } as never;
 	const a = call({ id: 'c1', state: 'active', remote: { number: '202', name: 'Lea Brandt' } });
 	const b = call({ id: 'c2', state: 'held', remote: { number: '203', name: 'Mira Novak' } });
@@ -211,7 +211,7 @@ test('Join is hidden for emergency and unanswered calls, Transfer survives swapp
 	unmount();
 	ui.consult = null;
 
-	// Emergency call or unanswered call must not offer Join
+	// The person joins their own emergency call with another one (docs/transfers.md), as the server does
 	const emg = call({ id: 'ce', state: 'active', direction: 'outgoing', remote: { number: '112', name: '' } });
 	const ringingOut = call({
 		id: 'cr',
@@ -223,12 +223,16 @@ test('Join is hidden for emergency and unanswered calls, Transfer survives swapp
 	const { actions } = phone([emg, b]);
 	Object.assign(actions, { emergencyNumberOf: (n: string) => (n === '112' ? '112' : null) });
 	const u2 = render(CallHost);
-	expect(within(screen.getByRole('group', { name: 'Call with Mira Novak' })).queryByRole('button', { name: 'Join' })).toBeNull();
+	expect(
+		within(screen.getByRole('group', { name: 'Call with Mira Novak' })).getByRole('button', { name: 'Join' })
+	).toBeVisible();
 	u2.unmount();
 
 	phone([a, ringingOut]);
 	render(CallHost);
-	expect(within(screen.getByRole('group', { name: 'Call with Ben Kohl' })).queryByRole('button', { name: 'Join' })).toBeNull();
+	expect(
+		within(screen.getByRole('group', { name: 'Call with Ben Kohl' })).queryByRole('button', { name: 'Join' })
+	).toBeNull();
 });
 
 test('Add to contacts on a moved call uses the far party number instead of own extension', async () => {
