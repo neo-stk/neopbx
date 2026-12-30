@@ -2956,6 +2956,27 @@ void main() {
           expect((asks(), sound(held)), (true, off));
         });
 
+        test('a held call asks while an emergency call is being placed', () async {
+          dialer.canDialResult = false;
+          await active('fernhill');
+          final held = await talk('fernhill', '301');
+          service.setHeld(true);
+          await _pumpMicrotasks(12);
+          expect(sound(held), off);
+          final placing = media.holdNextPeerConnection = Completer<void>();
+          final placed = service.call('112');
+          await _pumpMicrotasks(12);
+          service.setHeld(false);
+          await _pumpMicrotasks(12);
+          expect((asks(), sound(held)), (true, off));
+          placing.complete();
+          await placed;
+          await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+          await _pumpMicrotasks(12);
+          await reply(take: false);
+          expect((sound(held), sound(media.peerConnections.last)), (off, on));
+        });
+
         for (final answered in [true, false]) {
           test(
             'another emergency number ${answered ? 'asks once the first one is answered' : 'goes out at once '
