@@ -1053,6 +1053,8 @@ states in the test's output.
 Chromium and Firefox. The harness records what the emergency service's phone hears from the first ring of
 the other call to its end (`listen` and `heard` in its control API), and the spec fails when the person is
 missing for 400 ms or another tone is in it. With the emergency call on hold for 0.7 seconds it failed each time.
+A browser without CPU sends nothing for a while either: its microphone source falls behind. The spec takes
+that time off the gap, and prints what the browser sent and Asterisk got around any gap over 200 ms.
 
 ## Not built yet
 
