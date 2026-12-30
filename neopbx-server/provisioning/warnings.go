@@ -56,6 +56,13 @@ const (
 	WarnCertificateName = "certificate_name"
 )
 
+// sameTones is the country whose dial, busy, congestion and ringing tones a
+// country has, for a maker that lacks the country's own: only where the ITU's
+// list gives all four the same frequency and cadence (Various tones used in
+// national networks, E.180, 1 May 2010). Poland's are not the Netherlands' or
+// Norway's: its congestion tone is slower.
+var sameTones = map[string]string{"LU": "DE"}
+
 // warningText is a warning's English sentence, for the drivers' warn, and
 // the names of its values in the sentence's order.
 type warningText struct {
@@ -64,8 +71,7 @@ type warningText struct {
 }
 
 var warningTexts = map[string]warningText{
-	// Luxembourg's tones are Germany's (ITU E.180)
-	WarnNoTones: {"%s has no tones for the country %s, so the phone keeps its own. To change that, set the tone country to a neighbour with the same tones, for example Germany for Luxembourg",
+	WarnNoTones: {"%s has no tones for the country %s, so the phone keeps its own. To change that, set the tone country to one with similar tones",
 		[]string{"vendor", "country"}},
 	WarnCodecMissing: {"the %s has no codec %s", []string{"model", "codec"}},
 	WarnNoCodec: {"the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings",

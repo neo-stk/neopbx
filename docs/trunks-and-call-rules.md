@@ -224,8 +224,8 @@ What is special in the other countries:
 - **Poland**: 984 to 987 and 991 to 999 are emergency numbers, gas, power, heating and water included.
 - **Netherlands**: the hiding code `*31*` of some landlines is not read, because `*31` is a dial code of
   NeoPBX; use `#31#`. The refused range 0900 also holds the police's number for no
-  emergency, 0900-8844, which a new Dutch server always allows: 2 cents a minute on top of the
-  usual price of a call.
+  emergency, 0900-8844 (2 cents a minute on top of the usual price of a call), and the help line for
+  victims of crime, 0900-0101. A new Dutch server always allows these two.
 - **Liechtenstein**: 0 and a Swiss number without its own 0 reaches Switzerland (`044 251 66 66`), as on
   a line there. Swiss 0900, 0901 and 0906 numbers are refused on a new server like the country's own.
 - **United States**: `011` is the international prefix, and a number of ten digits goes out with or

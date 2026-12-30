@@ -24,7 +24,9 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
     {"number": "116111", "note": "Helpline for children (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
-    {"number": "116123", "note": "Emotional support helpline (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"}
+    {"number": "116123", "note": "Emotional support helpline (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "1888", "note": "Lev Uden Vold, violence in close relationships (its own page)"},
+    {"number": "82121212", "note": "Giftlinjen, the poison centre (Region Nordjylland)"}
   ],
   "short_numbers": [
     {"prefix": "114", "digits": 3, "note": "Police, non-emergency number (114)"}
@@ -43,6 +45,8 @@
     {"url": "https://www.retsinformation.dk/eli/retsinfo/2025/9093", "read_date": "2026-12-22"},
     {"url": "https://politi.dk/kontakt-politiet", "read_date": "2026-12-22"},
     {"url": "https://www.livslinien.dk/", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://levudenvold.dk/hjaelp-og-radgivning/den-nationale-hotline/", "read_date": "2026-12-30"},
+    {"url": "https://rn.dk/da/Sundhed/Akut-sygdom/Giftlinjen", "read_date": "2026-12-30"}
   ]
 }

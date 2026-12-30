@@ -471,3 +471,23 @@ func TestADroppedRequestIsNoAnswerForAName(t *testing.T) {
 		t.Errorf("%d lookups after the dropped one, want one for each name", n)
 	}
 }
+
+// A maker without Luxembourg's tones gives its phones Germany's, which are the
+// same by the ITU's list; for any other country it lacks, the phone keeps its
+// own and says so (#1285).
+func TestAPhoneTakesTheSameTonesOfAnotherCountry(t *testing.T) {
+	c, _ := testDrivers(t)
+	for _, vendor := range []string{"yealink", "snom", "auerswald"} {
+		v := c.Vendor(vendor)
+		warned := 0
+		warn := func(string, ...any) { warned++ }
+		if got, want := lookup(v, "tones", "LU", "country", warn), lookup(v, "tones", "DE", "country", warn); got == "" || got != want || warned != 0 {
+			t.Errorf("%s: Luxembourg gets %q, Germany %q, %d warnings", vendor, got, want, warned)
+		}
+		for i, country := range []string{"IE", "LI"} {
+			if got := lookup(v, "tones", country, "country", warn); got != "" || warned != i+1 {
+				t.Errorf("%s: %s gets %q, %d warnings", vendor, country, got, warned)
+			}
+		}
+	}
+}

@@ -11388,7 +11388,7 @@
         "history_stays": "{model} giữ danh sách cuộc gọi khi người tiếp theo đăng nhập, nên họ thấy cuộc gọi của người trước. Hãy xóa trên điện thoại.",
         "ipui_missing": "Tay cầm {slot} chưa có IPUI nên trạm gốc không nhận. Hãy nhập ở trang của trạm gốc.",
         "no_codec": "{model} không có codec nào của thiết bị nên cuộc gọi thất bại. Hãy thêm cho thiết bị một trong {codecs} trong cài đặt phương tiện.",
-        "no_tones": "{vendor} không có âm báo cho {country} nên điện thoại này dùng âm báo riêng. Hãy sửa điện thoại và chọn quốc gia có cùng âm báo, ví dụ Đức cho Luxembourg.",
+        "no_tones": "{vendor} không có âm báo cho {country} nên điện thoại này dùng âm báo riêng. Hãy sửa điện thoại và chọn quốc gia có âm báo tương tự.",
         "server_unchecked": "{model} không kiểm tra xem có đúng là đang nói chuyện với máy chủ của bạn không: chứng chỉ của máy chủ không do tổ chức công cộng cấp và không thể đưa tổ chức cấp của máy chủ cho mẫu này. Hãy dùng chứng chỉ của một tổ chức công cộng, ví dụ Let's Encrypt.",
         "syslog_outside": "Máy chủ nhật ký {host} nằm ngoài các mạng của máy chủ hoặc tên của nó không xác định, nên tệp của điện thoại bỏ qua nó."
       }

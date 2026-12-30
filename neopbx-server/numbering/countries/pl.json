@@ -35,7 +35,10 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
     {"number": "116111", "note": "Helpline for children (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
-    {"number": "116123", "note": "Emotional support helpline (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"}
+    {"number": "116123", "note": "Emotional support helpline (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "800120002", "note": "Niebieska Linia, victims of domestic violence (its own page)"},
+    {"number": "800702222", "note": "Centrum Wsparcia, adults in a mental crisis (its own page)"},
+    {"number": "800121212", "note": "Helpline of the Ombudsman for Children (Rzecznik Praw Dziecka)"}
   ],
   "short_numbers": [
     {"prefix": "989", "digits": 3, "note": "National Health Fund information (989)"},
@@ -60,6 +63,9 @@
     {"prefix": "+4839", "class": "national", "note": "Internet telephony (39)"}
   ],
   "sources": [
-    {"url": "https://eli.gov.pl/api/acts/DU/2024/1862/text.pdf", "read_date": "2026-12-22"}
+    {"url": "https://eli.gov.pl/api/acts/DU/2024/1862/text.pdf", "read_date": "2026-12-22"},
+    {"url": "https://niebieskalinia.info/", "read_date": "2026-12-30"},
+    {"url": "https://centrumwsparcia.pl/", "read_date": "2026-12-30"},
+    {"url": "https://brpd.gov.pl/", "read_date": "2026-12-30"}
   ]
 }

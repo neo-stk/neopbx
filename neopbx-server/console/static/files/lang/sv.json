@@ -11388,7 +11388,7 @@
         "history_stays": "{model} behåller sin samtalslista när nästa person loggar in, som då ser den förras samtal. Rensa den på telefonen.",
         "ipui_missing": "Handenhet {slot} har ingen IPUI än, så basen tar inte in den. Ange den på basens sida.",
         "no_codec": "{model} har ingen av enhetens kodekar, så samtalen misslyckas. Ge enheten en av {codecs} i medieinställningarna.",
-        "no_tones": "{vendor} har inga toner för {country}, så telefonen spelar sina egna. Redigera den och välj ett land med samma toner, till exempel Tyskland för Luxemburg.",
+        "no_tones": "{vendor} har inga toner för telefonens land ({country}), så telefonen spelar sina egna. Redigera den och välj ett land med liknande toner.",
         "server_unchecked": "{model} kontrollerar inte att den pratar med din server: serverns certifikat kommer inte från en offentlig utfärdare, och den här modellen kan inte få serverns egen. Använd ett certifikat från en offentlig utfärdare, till exempel Let's Encrypt.",
         "syslog_outside": "Loggservern {host} ligger utanför serverns nätverk eller så är namnet okänt, så telefonens fil utelämnar den."
       }

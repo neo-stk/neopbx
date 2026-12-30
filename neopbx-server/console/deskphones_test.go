@@ -113,10 +113,10 @@ func TestAPhoneWithoutItsCountrysTonesSaysSoInTheList(t *testing.T) {
 		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example", "transport": "udp"}).want(t, 200, "settings")
 		owner.stepUp(ownerPassword)
 		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:aa:bb:02", "model": "yealink-t54w", "device_id": device,
-			"settings": map[string]any{"country": "LU"}}).want(t, 201, "phone").data()["id"].(string)
+			"settings": map[string]any{"country": "IE"}}).want(t, 201, "phone").data()["id"].(string)
 		de := s.client("192.0.2.90")
 		de.cookies, de.headers = owner.cookies, map[string]string{"Accept-Language": "de"}
-		for c, want := range map[*client]string{owner: "Yealink has no tones for LU", de: "Yealink hat keine Töne für LU"} {
+		for c, want := range map[*client]string{owner: "Yealink has no tones for this phone's country (Ireland)", de: "Yealink hat keine Töne für das Land dieses Telefons (Irland)"} {
 			items, _ := deskItems(t, c, "")
 			warnings, _ := items[0]["warnings"].([]any)
 			if len(warnings) != 1 {
@@ -130,9 +130,12 @@ func TestAPhoneWithoutItsCountrysTonesSaysSoInTheList(t *testing.T) {
 				t.Errorf("the preview does not say %q", want)
 			}
 		}
-		owner.do("PATCH", "/api/phones/"+id, map[string]any{"settings": map[string]any{"country": "DE"}}).want(t, 200, "Germany's tones")
-		if items, _ := deskItems(t, owner, ""); items[0]["warnings"] != nil {
-			t.Errorf("still warns: %v", items[0]["warnings"])
+		// Luxembourg's tones are Germany's, which Yealink has
+		for _, country := range []string{"DE", "LU"} {
+			owner.do("PATCH", "/api/phones/"+id, map[string]any{"settings": map[string]any{"country": country}}).want(t, 200, country)
+			if items, _ := deskItems(t, owner, ""); items[0]["warnings"] != nil {
+				t.Errorf("%s still warns: %v", country, items[0]["warnings"])
+			}
 		}
 	})
 }

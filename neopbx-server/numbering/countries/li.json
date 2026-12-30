@@ -35,7 +35,8 @@
     {"number": "116016", "note": "Helpline for victims of violence against women (LGBl. 2025 Nr. 54, art. 30 (4))"},
     {"number": "116111", "note": "Helpline for children (LGBl. 2025 Nr. 54, art. 30 (4))"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (LGBl. 2025 Nr. 54, art. 30 (4))"},
-    {"number": "116123", "note": "Emotional support helpline (LGBl. 2025 Nr. 54, art. 30 (4))"}
+    {"number": "116123", "note": "Emotional support helpline (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "3800203", "note": "Frauenhaus Liechtenstein, violence against women (its own page)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -57,6 +58,7 @@
     {"url": "https://www.gesetze.li/konso/pdf/2007069000", "read_date": "2026-12-22"},
     {"url": "https://www.landespolizei.li/ueber-uns/kontakt", "read_date": "2026-12-22"},
     {"url": "https://www.landespolizei.li/adressen/rettungsorganisationen", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.frauenhaus.li/", "read_date": "2026-12-30"}
   ]
 }

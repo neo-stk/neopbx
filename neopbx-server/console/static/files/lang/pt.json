@@ -11388,7 +11388,7 @@
         "history_stays": "O {model} mantém a lista de chamadas quando a pessoa seguinte inicia sessão, que vê assim as chamadas da anterior. Apague-a no telefone.",
         "ipui_missing": "O terminal {slot} ainda não tem IPUI, por isso a base não o aceita. Introduza-o na página da base.",
         "no_codec": "O {model} não tem nenhum dos codecs do seu dispositivo, por isso as chamadas falham. Dê ao dispositivo um de {codecs} nas definições de multimédia.",
-        "no_tones": "A {vendor} não tem tons para {country}, por isso este telefone usa os seus. Edite-o e escolha um país com os mesmos tons, por exemplo a Alemanha para o Luxemburgo.",
+        "no_tones": "A {vendor} não tem tons para o país deste telefone ({country}), por isso este telefone usa os seus. Edite-o e escolha um país com tons parecidos.",
         "server_unchecked": "O {model} não verifica se fala mesmo com o teu servidor: o certificado do servidor não é de uma autoridade pública e este modelo não pode receber a do servidor. Usa um certificado de uma autoridade pública, por exemplo Let's Encrypt.",
         "syslog_outside": "O servidor de registos {host} está fora das redes do servidor ou o seu nome é desconhecido, por isso o ficheiro do telefone omite-o."
       }

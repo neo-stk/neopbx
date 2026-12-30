@@ -11389,7 +11389,7 @@
         "history_stays": "{model} si ponechá seznam hovorů, když se přihlásí další osoba, a ta pak vidí hovory té předchozí. Smažte ho v telefonu.",
         "ipui_missing": "Sluchátko {slot} zatím nemá IPUI, základna ho proto nepřijme. Zadejte ho na stránce základny.",
         "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
-        "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko.",
+        "no_tones": "{vendor} nemá tóny pro zemi tohoto telefonu ({country}), takže telefon hraje vlastní. Uprav ho a vyber zemi s podobnými tóny.",
         "server_unchecked": "{model} neověřuje, že mluví s tvým serverem: certifikát serveru není od veřejné autority a tomuto modelu nelze předat autoritu serveru. Použij certifikát od veřejné autority, například Let's Encrypt.",
         "syslog_outside": "Server protokolu {host} je mimo sítě serveru nebo je jeho název neznámý, proto ho soubor telefonu vynechává."
       }

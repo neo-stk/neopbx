@@ -11388,7 +11388,7 @@
         "history_stays": "Das {model} behält seine Anrufliste, wenn sich die nächste Person anmeldet, und zeigt ihr die Anrufe der vorigen. Lösche die Liste am Telefon.",
         "ipui_missing": "Mobilteil {slot} hat noch keine IPUI, deshalb nimmt die Basis es nicht auf. Trage sie auf der Seite der Basis ein.",
         "no_codec": "Das {model} kann keinen der Codecs seines Geräts, also scheitern seine Anrufe. Gib dem Gerät in den Medieneinstellungen einen von {codecs}.",
-        "no_tones": "{vendor} hat keine Töne für {country}, also spielt dieses Telefon seine eigenen. Bearbeite es und wähl ein Land mit denselben Tönen, etwa Deutschland für Luxemburg.",
+        "no_tones": "{vendor} hat keine Töne für das Land dieses Telefons ({country}), also spielt dieses Telefon seine eigenen. Bearbeite es und wähl ein Land mit ähnlichen Tönen.",
         "server_unchecked": "Das {model} prüft nicht, ob es wirklich mit deinem Server spricht: Das Zertifikat des Servers kommt von keiner öffentlichen Stelle, und dieses Modell kann die eigene Stelle des Servers nicht bekommen. Nimm ein Zertifikat einer öffentlichen Stelle, zum Beispiel von Let's Encrypt.",
         "syslog_outside": "Der Protokollserver {host} liegt außerhalb der Netze des Servers oder sein Name ist unbekannt, deshalb fehlt er in der Datei des Telefons."
       }
