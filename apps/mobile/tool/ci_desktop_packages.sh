@@ -224,6 +224,36 @@ windows() {
     wait "$pid" 2>/dev/null || true
   }
 
+  # The packages of version $1 as a release makes them: the programs and the uninstaller signed before they
+  # are packed, the packages after it (.github/workflows/desktop-release.yml), here with a test certificate.
+  # The build itself is not signed, so an update to them is one from an unsigned version.
+  local signer='NeoPBX test signature' signed_files=""
+  signed_packages() {
+    local made
+    made="$(mktemp -d)"
+    if [ -z "$signed_files" ]; then
+      signed_files="$(mktemp -d)"
+      bash tool/package_windows.sh files "$version" "$signed_files"
+      pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$signed_files")"
+    fi
+    bash tool/package_windows.sh uninstaller "$1" "$signed_files" "$made/uninstall.exe" >/dev/null
+    pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$made/uninstall.exe")"
+    bash tool/package_windows.sh pack "$1" "$signed_files" "$arch" "$made/packages" "$made/uninstall.exe" >/dev/null
+    pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$made/packages")"
+    pwsh -NoProfile -File tool/windows_signed.ps1 "$signer" "$(cygpath -w "$made")"
+    cp "$made/packages"/* "$packages/"
+  }
+  unsigned() {
+    ask_windows "if ((Get-AuthenticodeSignature -LiteralPath '$(cygpath -w "$1")').Status -ne 'NotSigned') { exit 1 }" ||
+      fail "$1 is signed: the update would not be one from an unsigned version"
+  }
+  # Not the updates folder: the old version's helper ran from there, and goes with the next clean-up
+  all_signed() {
+    local mine=()
+    mapfile -t mine < <(find "$1" -mindepth 1 -maxdepth 1 ! -name updates -exec cygpath -w {} \;)
+    pwsh -NoProfile -File tool/windows_signed.ps1 "$signer" "${mine[@]}" || fail "$2"
+  }
+
   # PowerShell for what Git Bash can't ask Windows.
   ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
 
@@ -259,7 +289,8 @@ windows() {
   update_running() {
     local dir="$1" next home pid winpid work fax result
     next="${version%.*}.$((${version##*.} + 1))"
-    bash tool/package_windows.sh "$next" >/dev/null
+    signed_packages "$next"
+    unsigned "$dir/neopbx.exe"
     work="$(mktemp -d)"
     cp "$packages/neopbx-desktop-$next-windows-$arch.exe" "$work/"
     cp "$dir/neopbx-fax-printer.exe" "$work/neopbx-update.exe"
@@ -307,6 +338,8 @@ windows() {
     grep -q "^ok $next" "$(cygpath -u "$result")" || fail "the update ended with: $(cat "$(cygpath -u "$result")")"
     reg query "$uninstall_key" //v DisplayVersion | grep "$next" >/dev/null || fail "Apps & features does not list $next after the update"
     back_in_tray "$dir" || fail "the app did not come back in the tray after the update"
+    all_signed "$dir" "the update left programs that are not the signed ones"
+    echo "installer: updated from an unsigned version to a signed one"
     taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
     taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
     echo "installer: a running app updated to $next and came back in the tray"
@@ -471,7 +504,8 @@ windows() {
   local msi_version next next_msi source other_key
   msi_version="${version%%-*}"
   next="${msi_version%.*}.$((${msi_version##*.} + 1))"
-  bash tool/package_windows.sh "$next" >/dev/null
+  signed_packages "$next"
+  unsigned "$program_files/neopbx.exe"
   next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-"$arch".msi)"
   source="$(mktemp -d)"
   cp "$next_msi" "$source/"
@@ -554,6 +588,8 @@ windows() {
   grep -q "^ok $next" "$work/result" || fail "the MSI's update ended with: $(cat "$work/result")"
   [[ "$(installed)" == "$next"* ]] || fail "the MSI's update did not install $next: $(installed)"
   back_in_tray "$program_files" || fail "the app did not come back in the tray after the MSI's update"
+  all_signed "$program_files" "the MSI's update left programs that are not the signed ones"
+  echo "MSI: updated from an unsigned version to a signed one"
   # An upgrade without SERVER keeps the preset server (#1838)
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
   grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI's update lost the preset server: $preset"
