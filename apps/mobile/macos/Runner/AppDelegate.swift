@@ -45,9 +45,44 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let powerOff = sessionEndingAt.map { Date().timeIntervalSince($0) < 30 } ?? false
     if powerOff || AppDelegate.endsSession(NSAppleEventManager.shared().currentAppleEvent) {
+      sessionEnds = true
       return .terminateNow
     }
+    // From here on the app closes, until the Dart side says that it stays ("closing")
+    DesktopWindowPlugin.closing = true
     return super.applicationShouldTerminate(sender)
+  }
+
+  private var sessionEnds = false
+
+  /// A start that came while the app closes, with its links: macOS gives it
+  /// to the app that runs. That one starts the app again once it has ended,
+  /// or takes the start itself when it stays (#3343).
+  private var startAgain: [URL]?
+
+  override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !DesktopWindowPlugin.closing { return true }
+    startAgain = startAgain ?? []
+    return false
+  }
+
+  func closingEnded() {
+    guard let urls = startAgain else { return }
+    startAgain = nil
+    open(urls)
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    guard let urls = startAgain, !sessionEnds, !FaxWindowPlugin.wanted else { return }
+    let shell = Process()
+    shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+    shell.arguments = [
+      "-c",
+      "app=$1 old=$2; shift 2; for _ in $(seq 300); do kill -0 \"$old\" 2>/dev/null || break; sleep 0.1; done; "
+        + "exec /usr/bin/open -a \"$app\" \"$@\"",
+      "sh", Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier),
+    ] + urls.map { $0.absoluteString }
+    try? shell.run()
   }
 
   /// loginwindow's quit event names why: logout, restart or shutdown.
@@ -62,10 +97,18 @@ class AppDelegate: FlutterAppDelegate {
   // Links from other programs (tel:, callto:, sip:, neopbx://, the identity
   // provider's way back). macOS runs one NeoPBX and sends them to it.
   override func application(_ application: NSApplication, open urls: [URL]) {
+    if DesktopWindowPlugin.closing {
+      startAgain = (startAgain ?? []) + urls
+      return
+    }
+    open(urls)
+  }
+
+  private func open(_ urls: [URL]) {
     DesktopLinksPlugin.deliver(urls.map { $0.absoluteString })
     // A print's link: the fax window shows the printout, and the app decides whether the main window comes
     // up (locked, signed out) (#2023)
-    let printouts = urls.allSatisfy { $0.scheme?.lowercased() == "neopbx-fax" }
+    let printouts = !urls.isEmpty && urls.allSatisfy { $0.scheme?.lowercased() == "neopbx-fax" }
     if printouts { return }
     NSApp.activate(ignoringOtherApps: true)
     mainFlutterWindow?.makeKeyAndOrderFront(nil)
@@ -455,6 +498,8 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   static weak var window: NSWindow?
   /// The tray is there: closing the window asks the app (onClose).
   static var closeToTray = false
+  /// The app is on its way out.
+  static var closing = false
   /// The main window was closed, not hidden (MainFlutterWindow.close).
   static var closed = false
   /// Most recent left mouse-down on the main window, for performDrag(with:).
@@ -613,6 +658,10 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       result(nil)
     case "closeToTray":
       Self.closeToTray = (call.arguments as? Bool) ?? false
+      result(nil)
+    case "closing":
+      Self.closing = (call.arguments as? Bool) ?? false
+      if !Self.closing { (NSApp.delegate as? AppDelegate)?.closingEnded() }
       result(nil)
     case "keepAwake":
       let on = (call.arguments as? Bool) ?? false

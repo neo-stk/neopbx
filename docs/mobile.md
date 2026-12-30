@@ -1160,7 +1160,8 @@ Who else can use the install key and the session on the same computer:
   uniqueness on the session bus (`linux/runner/my_application.cc`, `main.cc`). On both a start that
   finds the running app closing waits for its end, up to 30 seconds, and then opens the app with its
   own link; not while an update installs, which starts the app itself. On macOS LaunchServices runs
-  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
+  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events; an app that gets a start or
+  a link while it closes starts itself again with it once it has ended (`AppDelegate.swift`). The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:
   - `neopbx://enrol` and `neopbx://invite` go to the sign-in, as on a phone;

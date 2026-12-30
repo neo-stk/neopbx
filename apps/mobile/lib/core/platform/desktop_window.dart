@@ -143,8 +143,8 @@ abstract interface class DesktopWindow {
   /// back and to quit.
   Future<void> setCloseToTray(bool on);
 
-  /// The app is on its way out, or stays after all: on Linux and Windows a
-  /// start that comes meanwhile waits for its end and then opens the app.
+  /// The app is on its way out, or stays after all: a start that comes
+  /// meanwhile opens the app once this one has ended.
   Future<void> setClosing(bool on);
 
   /// Ends the app, giving back the screen edge first. With [updating] an
