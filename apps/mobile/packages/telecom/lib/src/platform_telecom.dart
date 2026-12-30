@@ -82,6 +82,7 @@ class PlatformTelecom implements Telecom {
           provisionalCallerName: config.provisionalCallerName,
           carSupportEnabled: config.carSupportEnabled,
           pushServerIds: config.pushServerIds,
+          keepsPushServerIds: config.keepsPushServerIds,
         ),
       ),
     );

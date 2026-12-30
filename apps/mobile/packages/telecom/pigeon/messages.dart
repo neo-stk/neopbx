@@ -57,6 +57,7 @@ class WireTelecomConfig {
     required this.provisionalCallerName,
     required this.carSupportEnabled,
     this.pushServerIds,
+    this.keepsPushServerIds,
   });
 
   final String appName;
@@ -72,6 +73,9 @@ class WireTelecomConfig {
   /// The relay's ids of the phone systems signed in on this phone; null
   /// keeps the last list. Android rings no call push for another id.
   final List<String>? pushServerIds;
+
+  /// [pushServerIds] come to the last list instead of replacing it.
+  final bool? keepsPushServerIds;
 }
 
 class WireIncomingCallRequest {

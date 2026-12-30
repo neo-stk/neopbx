@@ -1032,6 +1032,11 @@ class TelecomCoordinatorTest {
         )
         assertTrue(push("srv-left", "h-4"))
         assertEquals(2, telecomPort.incomingCalls.size)
+        // One that Dart can't read yet stays beside a new one.
+        coordinator.configure(
+            WireTelecomConfig("NeoPBX", 2L, 2L, false, true, null, null, "NeoPBX call", true, listOf("srv-new"), true),
+        )
+        assertEquals(listOf("srv-office", "srv-left", "srv-new"), store.stored?.pushServerIds)
     }
 
     @Test

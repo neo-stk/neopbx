@@ -178,7 +178,12 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     // A config without the list of phone systems keeps the last one, as on Android: Dart
     // configures before it has read which systems are signed in. So does a list from before the
     // phone's first unlock, when Dart can't read its own.
-    if let ids = config.pushServerIds, pushServerIdStore.isReadable {
+    // One that keeps the last list adds its own.
+    if var ids = config.pushServerIds, pushServerIdStore.isReadable {
+      if config.keepsPushServerIds == true, let before = self.config.pushServerIds {
+        ids = before + ids.filter { !before.contains($0) }
+      }
+      config.pushServerIds = ids
       pushServerIdStore.save(ids)
     } else {
       config.pushServerIds = self.config.pushServerIds

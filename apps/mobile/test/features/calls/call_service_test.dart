@@ -6234,10 +6234,18 @@ void main() {
         secrets.locked = {'fernhill'};
         await startPush(signedIn: const {'fernhill', 'harbour'}, connected: false);
         expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        // One signed in meanwhile rings too
+        stored('annex', 'srv-annex');
+        push.syncSystems(const {'fernhill', 'harbour', 'annex'});
+        await _pumpMicrotasks(12);
+        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour', 'srv-annex']);
         secrets.locked = {};
         push.syncSystems(const {'fernhill', 'harbour'});
         await _pumpMicrotasks(12);
-        expect(telecom.config.pushServerIds, ['srv-fernhill', 'srv-harbour']);
+        expect(telecom.config.pushServerIds, [
+          'srv-fernhill',
+          'srv-harbour',
+        ], reason: 'all can be read: the list is whole');
         // Written down now: another one that can't be read holds nothing back
         secrets.locked = {'branch'};
         stored('dock', 'srv-dock');

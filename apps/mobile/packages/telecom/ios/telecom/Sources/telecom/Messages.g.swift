@@ -233,6 +233,8 @@ struct WireTelecomConfig: Hashable, CustomStringConvertible {
   /// The relay's ids of the phone systems signed in on this phone; null
   /// keeps the last list. Android rings no call push for another id.
   var pushServerIds: [String]? = nil
+  /// [pushServerIds] come to the last list instead of replacing it.
+  var keepsPushServerIds: Bool? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -247,6 +249,7 @@ struct WireTelecomConfig: Hashable, CustomStringConvertible {
     let provisionalCallerName = pigeonVar_list[7] as! String
     let carSupportEnabled = pigeonVar_list[8] as! Bool
     let pushServerIds: [String]? = nilOrValue(pigeonVar_list[9])
+    let keepsPushServerIds: Bool? = nilOrValue(pigeonVar_list[10])
 
     return WireTelecomConfig(
       appName: appName,
@@ -258,7 +261,8 @@ struct WireTelecomConfig: Hashable, CustomStringConvertible {
       iconAssetName: iconAssetName,
       provisionalCallerName: provisionalCallerName,
       carSupportEnabled: carSupportEnabled,
-      pushServerIds: pushServerIds
+      pushServerIds: pushServerIds,
+      keepsPushServerIds: keepsPushServerIds
     )
   }
   func toList() -> [Any?] {
@@ -273,13 +277,14 @@ struct WireTelecomConfig: Hashable, CustomStringConvertible {
       provisionalCallerName,
       carSupportEnabled,
       pushServerIds,
+      keepsPushServerIds,
     ]
   }
   static func == (lhs: WireTelecomConfig, rhs: WireTelecomConfig) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.appName, rhs.appName) && MessagesPigeonInternal.deepEquals(lhs.maxCallGroups, rhs.maxCallGroups) && MessagesPigeonInternal.deepEquals(lhs.maxCallsPerCallGroup, rhs.maxCallsPerCallGroup) && MessagesPigeonInternal.deepEquals(lhs.supportsVideo, rhs.supportsVideo) && MessagesPigeonInternal.deepEquals(lhs.includesCallsInRecents, rhs.includesCallsInRecents) && MessagesPigeonInternal.deepEquals(lhs.ringtoneSound, rhs.ringtoneSound) && MessagesPigeonInternal.deepEquals(lhs.iconAssetName, rhs.iconAssetName) && MessagesPigeonInternal.deepEquals(lhs.provisionalCallerName, rhs.provisionalCallerName) && MessagesPigeonInternal.deepEquals(lhs.carSupportEnabled, rhs.carSupportEnabled) && MessagesPigeonInternal.deepEquals(lhs.pushServerIds, rhs.pushServerIds)
+    return MessagesPigeonInternal.deepEquals(lhs.appName, rhs.appName) && MessagesPigeonInternal.deepEquals(lhs.maxCallGroups, rhs.maxCallGroups) && MessagesPigeonInternal.deepEquals(lhs.maxCallsPerCallGroup, rhs.maxCallsPerCallGroup) && MessagesPigeonInternal.deepEquals(lhs.supportsVideo, rhs.supportsVideo) && MessagesPigeonInternal.deepEquals(lhs.includesCallsInRecents, rhs.includesCallsInRecents) && MessagesPigeonInternal.deepEquals(lhs.ringtoneSound, rhs.ringtoneSound) && MessagesPigeonInternal.deepEquals(lhs.iconAssetName, rhs.iconAssetName) && MessagesPigeonInternal.deepEquals(lhs.provisionalCallerName, rhs.provisionalCallerName) && MessagesPigeonInternal.deepEquals(lhs.carSupportEnabled, rhs.carSupportEnabled) && MessagesPigeonInternal.deepEquals(lhs.pushServerIds, rhs.pushServerIds) && MessagesPigeonInternal.deepEquals(lhs.keepsPushServerIds, rhs.keepsPushServerIds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -294,10 +299,11 @@ struct WireTelecomConfig: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: provisionalCallerName, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: carSupportEnabled, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: pushServerIds, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: keepsPushServerIds, hasher: &hasher)
   }
 
   public var description: String {
-    return "WireTelecomConfig(appName: \(String(describing: appName)), maxCallGroups: \(String(describing: maxCallGroups)), maxCallsPerCallGroup: \(String(describing: maxCallsPerCallGroup)), supportsVideo: \(String(describing: supportsVideo)), includesCallsInRecents: \(String(describing: includesCallsInRecents)), ringtoneSound: \(String(describing: ringtoneSound)), iconAssetName: \(String(describing: iconAssetName)), provisionalCallerName: \(String(describing: provisionalCallerName)), carSupportEnabled: \(String(describing: carSupportEnabled)), pushServerIds: \(String(describing: pushServerIds)))"
+    return "WireTelecomConfig(appName: \(String(describing: appName)), maxCallGroups: \(String(describing: maxCallGroups)), maxCallsPerCallGroup: \(String(describing: maxCallsPerCallGroup)), supportsVideo: \(String(describing: supportsVideo)), includesCallsInRecents: \(String(describing: includesCallsInRecents)), ringtoneSound: \(String(describing: ringtoneSound)), iconAssetName: \(String(describing: iconAssetName)), provisionalCallerName: \(String(describing: provisionalCallerName)), carSupportEnabled: \(String(describing: carSupportEnabled)), pushServerIds: \(String(describing: pushServerIds)), keepsPushServerIds: \(String(describing: keepsPushServerIds)))"
   }
 }
 
