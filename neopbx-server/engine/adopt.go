@@ -354,19 +354,21 @@ type adoptLeg struct {
 	Emergency bool `json:"emergency,omitempty"`
 	CallBack  bool `json:"call_back,omitempty"`
 	// Placed: a phone the server rang that was in no bridge yet (Leg.placed)
-	Placed    bool           `json:"placed,omitempty"`
-	OnTrunk   bool           `json:"on_trunk,omitempty"`
-	CameOn    string         `json:"came_on,omitempty"`
-	TrunkDept string         `json:"trunk_dept,omitempty"`
-	Seat      string         `json:"seat,omitempty"`
-	Held      bool           `json:"held,omitempty"`
-	State     LegState       `json:"state"`
-	Result    LegResult      `json:"result,omitempty"`
-	Cause     asterisk.Cause `json:"cause,omitempty"`
-	Started   time.Time      `json:"started"`
-	Ringing   time.Time      `json:"ringing,omitzero"`
-	Answered  time.Time      `json:"answered,omitzero"`
-	Outside   *legOutside    `json:"outside,omitempty"`
+	Placed    bool   `json:"placed,omitempty"`
+	OnTrunk   bool   `json:"on_trunk,omitempty"`
+	CameOn    string `json:"came_on,omitempty"`
+	TrunkDept string `json:"trunk_dept,omitempty"`
+	Seat      string `json:"seat,omitempty"`
+	Held      bool   `json:"held,omitempty"`
+	// Absorbed: Asterisk keeps its keys out of the bridge.
+	Absorbed bool           `json:"absorbed,omitempty"`
+	State    LegState       `json:"state"`
+	Result   LegResult      `json:"result,omitempty"`
+	Cause    asterisk.Cause `json:"cause,omitempty"`
+	Started  time.Time      `json:"started"`
+	Ringing  time.Time      `json:"ringing,omitzero"`
+	Answered time.Time      `json:"answered,omitzero"`
+	Outside  *legOutside    `json:"outside,omitempty"`
 	// Waits: the leg has no channel yet, its dial waits for an app (kept.go)
 	Waits bool `json:"waits,omitempty"`
 	// HangupAt: a hang-up of an emergency call's line is out, and Asterisk has not
@@ -582,7 +584,7 @@ func (c *Call) keepForAdoption() {
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
-			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
+			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, Absorbed: l.absorbed, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
 		})
@@ -2373,7 +2375,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
+		seat: sl.Seat, held: sl.Held, absorbed: sl.Absorbed, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }
 

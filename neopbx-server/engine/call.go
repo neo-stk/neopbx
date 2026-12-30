@@ -1965,7 +1965,7 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 // bridgeRequest asks for the call's bridge.
 func (c *Call) bridgeRequest(id asterisk.BridgeID, proxy bool) asterisk.BridgeRequest {
 	return asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
-		DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil, ProxyMedia: proxy}
+		DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil || c.e.features().TransferCode != "", ProxyMedia: proxy}
 }
 
 func (c *Call) bridgeMade(id asterisk.BridgeID) {

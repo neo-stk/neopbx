@@ -267,8 +267,13 @@ func TestARestartDuringATransferWithTheCode(t *testing.T) {
 			if !s.a1.TalksTo(s.b1) || s.c1.Calls() != 0 {
 				t.Fatalf("alice and bob do not talk, carol has %d calls: %v", s.c1.Calls(), s.ast.Leftovers())
 			}
+			// The keys are the server's still
+			s.press(s.b1, "7#")
+			if s.apart("the second time"); s.a1.ReceivedDTMF() != "7" {
+				t.Errorf("alice got the keys %q", s.a1.ReceivedDTMF())
+			}
 			s.a1.HangUp()
-			s.advance(time.Second)
+			s.advance(consultTone + time.Second)
 			s.assertClean()
 		})
 	}
