@@ -216,7 +216,9 @@ test('muted before the emergency call: each far end hears the person exactly whe
 		await page.getByRole('combobox', { name: 'Name or number' }).fill(number);
 		await page.locator('.np-call-button').click();
 	};
-	const row = (name: string) => page.getByRole('group', { name: `Call with ${name}` });
+	// By name when the call says it, else by number
+	const row = (who: RegExp) => page.getByRole('group', { name: who });
+	const [withBen, withCleo] = [/^Call with (Ben Kohl|202)$/, /^Call with (Cleo Brandt|203)$/];
 	const take = page
 		.getByRole('alertdialog', { name: 'Emergency call' })
 		.getByRole('button', { name: 'Take the other call' });
@@ -243,7 +245,7 @@ test('muted before the emergency call: each far end hears the person exactly whe
 	await expectCallState(page, cleoCall, 'active');
 	expect(await showsMuted(page, cleoCall)).toBe(false);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
-	await row('Cleo Brandt').getByRole('button', { name: 'Hang up' }).click();
+	await row(withCleo).getByRole('button', { name: 'Hang up' }).click();
 	await incoming.do('wait-ended');
 	await dial('203');
 	await take.click();
@@ -255,10 +257,10 @@ test('muted before the emergency call: each far end hears the person exactly whe
 	await dialled.do('hears-only', { hz: BROWSER_TONE });
 
 	// The first call comes back as it was, and says so
-	await row('Ben Kohl').getByRole('button', { name: 'Resume' }).click();
+	await row(withBen).getByRole('button', { name: 'Resume' }).click();
 	await take.click();
 	await expectCallState(page, benCall, 'active');
-	const mute = row('Ben Kohl').getByRole('button', { name: 'Mute' });
+	const mute = row(withBen).getByRole('button', { name: 'Mute' });
 	await expect(mute).toHaveAttribute('aria-pressed', 'true');
 	await first.do('hears-silence');
 	await mute.click();
