@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Începe",
-      "test_sound": "Redă un sunet de test",
       "text": "Spune ceva. Bara se mișcă atunci când microfonul te aude.",
       "title": "Testează-ți sunetul"
     },

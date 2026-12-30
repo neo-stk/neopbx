@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Inizia",
-      "test_sound": "Riproduci un suono di prova",
       "text": "Di’ qualcosa. La barra si muove quando il microfono ti sente.",
       "title": "Prova il tuo audio"
     },

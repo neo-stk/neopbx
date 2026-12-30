@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Start",
-      "test_sound": "Afspil en testlyd",
       "text": "Sig noget. Bjælken bevæger sig, når mikrofonen hører dig.",
       "title": "Test din lyd"
     },

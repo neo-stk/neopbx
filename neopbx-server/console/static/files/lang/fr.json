@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Commencer",
-      "test_sound": "Jouer un son de test",
       "text": "Dites quelque chose. La barre bouge quand le microphone vous entend.",
       "title": "Tester votre audio"
     },

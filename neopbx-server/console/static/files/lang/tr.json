@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Başla",
-      "test_sound": "Test sesi çal",
       "text": "Bir şey söyle. Mikrofon seni duyduğunda çubuk hareket eder.",
       "title": "Sesini test et"
     },

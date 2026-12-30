@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Börja",
-      "test_sound": "Spela ett testljud",
       "text": "Säg något. Stapeln rör sig när mikrofonen hör dig.",
       "title": "Testa ditt ljud"
     },

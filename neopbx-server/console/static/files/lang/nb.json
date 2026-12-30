@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Start",
-      "test_sound": "Spill av en testlyd",
       "text": "Si noe. Stolpen beveger seg når mikrofonen hører deg.",
       "title": "Test lyden din"
     },

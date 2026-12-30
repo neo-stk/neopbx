@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Začít",
-      "test_sound": "Přehrát zkušební zvuk",
       "text": "Něco řekněte. Pruh se pohne, když vás mikrofon slyší.",
       "title": "Vyzkoušejte zvuk"
     },

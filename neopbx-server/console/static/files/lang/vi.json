@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Bắt đầu",
-      "test_sound": "Phát âm thử",
       "text": "Hãy nói gì đó. Thanh sẽ chuyển động khi micrô nghe thấy bạn.",
       "title": "Kiểm tra âm thanh"
     },

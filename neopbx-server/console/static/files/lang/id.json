@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Mulai",
-      "test_sound": "Putar suara uji",
       "text": "Ucapkan sesuatu. Bilah bergerak saat mikrofon mendengar Anda.",
       "title": "Uji audio Anda"
     },

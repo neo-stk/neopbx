@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Beginnen",
-      "test_sound": "Testgeluid afspelen",
       "text": "Zeg iets. De balk beweegt als de microfoon je hoort.",
       "title": "Test je geluid"
     },

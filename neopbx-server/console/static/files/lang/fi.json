@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Aloita",
-      "test_sound": "Toista testiääni",
       "text": "Sano jotain. Palkki liikkuu, kun mikrofoni kuulee sinut.",
       "title": "Testaa äänesi"
     },

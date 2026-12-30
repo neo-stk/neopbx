@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Kezdés",
-      "test_sound": "Teszthang lejátszása",
       "text": "Mondj valamit. A sáv megmozdul, ha a mikrofon hall téged.",
       "title": "Hang tesztelése"
     },

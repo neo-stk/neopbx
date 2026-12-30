@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Zacznij",
-      "test_sound": "Odtwórz dźwięk testowy",
       "text": "Powiedz coś. Pasek się porusza, gdy mikrofon cię słyszy.",
       "title": "Sprawdź dźwięk"
     },

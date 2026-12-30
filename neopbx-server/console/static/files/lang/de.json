@@ -2567,7 +2567,6 @@
     },
     "setup": {
       "start": "Starten",
-      "test_sound": "Testton abspielen",
       "text": "Sag etwas. Der Balken bewegt sich, wenn das Mikrofon dich hört.",
       "title": "Audio testen"
     },
