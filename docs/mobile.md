@@ -185,10 +185,11 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
 Several parts of the app ask for the same things as it starts or comes back. `ServerConnection` sends
 equal reads once (`SharedReadsCaller`, #3486): a `GET` joins an equal one that was sent in the last 5
 seconds and is still on its way, and the answers about the person, the colleagues and the phone book
-count for 2 seconds more. A write, a live event or another network ends that at once, so nobody gets an
+count for 2 seconds more. A write, a live event, a push or another network ends that at once, so nobody gets an
 answer from before a change, and the list of one's own running calls is always read anew. Of the pages'
 reads at most 6 run at the same time (`RequestTurns`); one more waits for its turn, 3 seconds at most.
-What calls need (the phone's sign-in data, relay servers, emergency numbers, calls, push) never waits.
+What calls need (the phone's sign-in data, relay servers, emergency numbers, the own devices and calls,
+the name of who rings, push) never waits.
 
 - **The API client** is generated and not in git: `lib/core/api/generated/neopbx_api.g.dart`,
   made from `neopbx-server/openapi/openapi.json`, one class per schema and one method per

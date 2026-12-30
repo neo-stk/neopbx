@@ -1876,17 +1876,21 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final slot = _slots[systemId];
     if (slot == null || slot.parted || _disposed) return Future.value();
     final running = slot.ownRead;
-    if (running != null && _uptime.elapsed - running.since < ownReadShares) {
-      running.again = true;
-      return running.done;
+    if (running != null) {
+      // By the clock, which goes on while the device sleeps: the answer may be lost then
+      final age = _clock().difference(running.since);
+      if (!age.isNegative && age < ownReadShares) {
+        running.again = true;
+        return running.done;
+      }
     }
-    final read = slot.ownRead = _OwnRead();
+    final read = slot.ownRead = _OwnRead(since: _clock());
     return read.done = () async {
       try {
         do {
           read
             ..again = false
-            ..since = _uptime.elapsed;
+            ..since = _clock();
           await _readSlotOwnState(systemId);
         } while (read.again);
       } finally {
@@ -4846,7 +4850,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
 /// A read of one's own devices and calls that runs.
 class _OwnRead {
-  Duration since = Duration.zero;
+  _OwnRead({required this.since});
+
+  DateTime since;
   bool again = false;
   Future<void> done = Future.value();
 }

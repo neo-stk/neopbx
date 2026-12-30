@@ -71,12 +71,15 @@ class AppApiCaller implements ApiCaller {
   /// filled a slow line for seconds, with the phone's own among them (#3486).
   final _pages = RequestTurns();
 
-  /// What calls need waits for no page.
+  /// What calls need waits for no page: the running calls are read after the
+  /// devices, and the phone book says who rings.
   static bool _forCalls(String path) =>
       path.startsWith('/api/app/') ||
       path.startsWith('/api/media/') ||
       path.startsWith('/api/emergency/') ||
       path.startsWith('/api/me/calls') ||
+      path == '/api/me/devices' ||
+      path == '/api/phonebook/lookup' ||
       path.startsWith('/api/calls/') ||
       path.contains('/push');
 

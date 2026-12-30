@@ -587,6 +587,9 @@ class _FakeApiCaller implements ApiCaller {
   /// Holds the answers with [ownCalls], when set.
   Completer<void>? ownCallsGate;
 
+  /// Holds the person's profile, when set.
+  Completer<void>? profileGate;
+
   /// How many times [ownCalls] was asked for.
   int get ownCallReads => requests.where((r) => r.method == 'GET' && r.path == '/api/me/calls').length;
 
@@ -672,6 +675,7 @@ class _FakeApiCaller implements ApiCaller {
       };
     }
     if (method == 'GET' && path == '/api/webcaller/me') {
+      if (profileGate case final gate?) await gate.future;
       return <String, Object?>{
         'extension': <String, Object?>{
           'id': 'ext-200',
@@ -871,6 +875,12 @@ class _FakePushApi implements PushServerApi {
   final Map<String, List<PushItem>> items = <String, List<PushItem>>{};
   String serverId = 'srv-fernhill';
   bool wakesFailing = false;
+
+  /// How many items were read when each wake was told.
+  final List<int> wokenBefore = [];
+
+  @override
+  void woken() => wokenBefore.add(pendingReads.length);
   Future<void> Function()? beforeReply;
 
   @override
@@ -4471,6 +4481,56 @@ void main() {
       expect(api.ownCallReads, reads + 2, reason: 'what the events said came after the first read was sent');
     });
 
+    test(
+      'a read of the own calls takes others along for three seconds, however long the device slept (#3486)',
+      () async {
+        await service.dispose();
+        service = build();
+        final api = _FakeApiCaller()..deviceId = 'dev-app-1';
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final reads = api.ownCallReads;
+        api.ownCallsGate = Completer<void>();
+        Future<void> event(Duration after) async {
+          now = now.add(after);
+          service.handleLiveMessage('fernhill', LiveMessage('call.updated', now, const {'type': 'call.updated'}));
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+
+        await event(Duration.zero);
+        await event(const Duration(milliseconds: 2900));
+        expect(api.ownCallReads, reads + 1);
+        await event(const Duration(milliseconds: 200));
+        expect(api.ownCallReads, reads + 2, reason: 'the first one may never be answered');
+        // The device's clock went back
+        await event(const Duration(hours: -1));
+        expect(api.ownCallReads, reads + 3);
+      },
+    );
+
+    test('a profile that comes late reads the own calls only where nobody has yet (#3486)', () async {
+      await service.dispose();
+      service = build();
+      final gate = Completer<void>();
+      for (final (id, device) in [('fernhill', 'dev-1'), ('branch', 'dev-2')]) {
+        callers[id] = _FakeApiCaller()
+          ..deviceId = device
+          ..profileGate = gate;
+      }
+      await sync([
+        _system('fernhill', host: 'pbx1.fernhill.example'),
+        _system('branch', host: 'pbx2.fernhill.example'),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final reads = callers['fernhill']!.ownCallReads;
+      expect(reads, greaterThan(0));
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(callers['fernhill']!.ownCallReads, reads);
+      expect(callers['branch']!.ownCallReads, greaterThan(0));
+    });
+
     test('calls the server could not list are asked for again, so none stays that ended meanwhile (#3346)', () async {
       await service.dispose();
       service = build(ownCallsAgain: const Duration(milliseconds: 5));
@@ -5308,6 +5368,19 @@ void main() {
       });
 
       tearDown(() async => push.dispose());
+
+      test('a push ends the sharing of reads before anything is read because of it (#3486)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        await wake('h-call');
+        expect(pushApi.wokenBefore, [0]);
+        final read = pushApi.pendingReads.length;
+        await telecom.simulatePush(
+          const tc.PushWakePayload(handle: 'h-fax', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+        );
+        await _pumpMicrotasks(12);
+        expect(pushApi.wokenBefore, [0, greaterThanOrEqualTo(read)]);
+      });
 
       test('registers both iOS tokens with one credential and the SIP password, and again for a new token', () async {
         await sync([_system('fernhill')]);
