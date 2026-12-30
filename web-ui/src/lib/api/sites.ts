@@ -130,6 +130,15 @@ export const SiteRefusal = v.object({
 	reason: v.picklist(REFUSAL_REASONS)
 });
 
+/** Why the UDP port of the sites' tunnel is not open (#3587) */
+export const SitesPortProblem = v.object({
+	port: v.number(),
+	code: v.picklist(['taken', 'refused']),
+	/** The program that has it, or its user; '' when the system does not say */
+	by: v.string()
+});
+export type SitesPortProblem = v.InferOutput<typeof SitesPortProblem>;
+
 export const SiteStatus = v.object({
 	site_id: v.string(),
 	state: v.picklist(SITE_STATES),
@@ -146,7 +155,8 @@ export const SiteStatus = v.object({
 	bytes_out: v.number(),
 	refusals: v.number(),
 	last_refusal: v.nullable(SiteRefusal),
-	emergency_line: v.nullable(SiteLineStatus)
+	emergency_line: v.nullable(SiteLineStatus),
+	port_problem: v.nullable(SitesPortProblem)
 });
 export type SiteStatus = v.InferOutput<typeof SiteStatus>;
 

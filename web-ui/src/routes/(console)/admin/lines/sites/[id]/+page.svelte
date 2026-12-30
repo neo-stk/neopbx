@@ -42,6 +42,7 @@
 	import {
 		gatewayParts,
 		phonesConnectTo,
+		portProblemText,
 		provisioningURL,
 		KIND_KEY,
 		REASON_KEY,
@@ -56,6 +57,7 @@
 	import DangerZone from '#lib/ui/DangerZone.svelte';
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -357,6 +359,13 @@
 			{/if}
 		</div>
 		<FormStatus message={line.message} tone={line.tone} />
+		{#if status?.port_problem}
+			<Notice
+				tone="warning"
+				title={t('home.att_sites_port_title')}
+				message={portProblemText(status.port_problem)}
+			/>
+		{/if}
 
 		<section class="section" aria-labelledby="site-facts-title">
 			<h2 id="site-facts-title">{t('sites.facts_title')}</h2>

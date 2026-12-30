@@ -268,6 +268,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.svc.SiteMade(r.Context())
 	if saved, ok := h.reread(w, r, id); ok {
 		if saved.Country != "" {
 			// The failsafe reads the site's emergency numbers too
@@ -565,6 +566,9 @@ type Status struct {
 	LastRefusal    *RefusalStatus `json:"last_refusal"`
 	// EmergencyLine is how the site's own emergency line is, nil without one.
 	EmergencyLine *sites.LineStatus `json:"emergency_line"`
+	// PortProblem is why the UDP port of the tunnel is not open, nil while it is. Which
+	// program has it is only for those who manage every site.
+	PortProblem *sites.PortProblem `json:"port_problem"`
 }
 
 // RefusalStatus is the last request the trust rule refused.
@@ -594,6 +598,13 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 	if s.EmergencyLine != nil {
 		line := h.svc.LineStatus(s.ID)
 		out.EmergencyLine = &line
+	}
+	if p := h.svc.PortProblem(); p != nil {
+		x := *p
+		if !authn.Grants(r).Scope("trunk.edit").All {
+			x.By = ""
+		}
+		out.PortProblem = &x
 	}
 	kit.OK(w, r, out)
 }

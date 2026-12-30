@@ -189,6 +189,10 @@ const (
 	// AttentionBridgeWithoutLimit: bridges whose other side calls out over
 	// this server's lines without daily minutes (#2641); details names.
 	AttentionBridgeWithoutLimit = "bridge_without_limit"
+	// AttentionSitesPort: there is a remote site, but the UDP port of its tunnel is not
+	// open (#3587), so gateways use the WebSocket; details port, code (sites.PortProblem)
+	// and by, the program that has it, "" when the system does not say.
+	AttentionSitesPort = "sites_port_closed"
 	// AttentionPlainHTTPOpen: with HTTPS on, the plain HTTP port still
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
@@ -701,6 +705,10 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if len(names) > 0 {
 			attention = append(attention, AttentionItem{Kind: AttentionBridgeWithoutLimit, Severity: SeverityWarning, Count: len(names),
 				Href: "/admin/lines/sites", Details: map[string]string{"names": joinTop(names, 3)}})
+		}
+		if p := h.sitesPortProblem(); p != nil {
+			attention = append(attention, AttentionItem{Kind: AttentionSitesPort, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/lines/sites", Details: map[string]string{"port": strconv.Itoa(p.Port), "code": p.Code, "by": p.By}})
 		}
 		if item, ok, err := h.rtpSizeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio port range", err)
@@ -1587,7 +1595,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionSitesPort, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
@@ -2074,6 +2082,13 @@ func (h *homeHandlers) handsetsAttention(ctx context.Context) (AttentionItem, bo
 	}
 	return AttentionItem{Kind: AttentionHandsetsDiffer, Severity: SeverityWarning, Count: len(odd),
 		Href: "/admin/devices/phones/" + routeutil.IDText(odd[0].Phone), Details: map[string]string{"names": joinTop(names, 3)}}, true, nil
+}
+
+func (h *homeHandlers) sitesPortProblem() *sites.PortProblem {
+	if h.d.Sites == nil {
+		return nil
+	}
+	return h.d.Sites.PortProblem()
 }
 
 // plainHTTPAttention says when the server serves HTTPS and its plain HTTP

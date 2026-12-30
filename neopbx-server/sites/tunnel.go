@@ -78,6 +78,7 @@ type Service struct {
 	live     map[int64]*siteConn
 	fails    map[string][]time.Time
 	quicPort int
+	port     *quicPort
 	stopped  bool
 	tests    map[int64]*LineTest // the last test call of each site
 	reports  map[int64]*reportShare
@@ -384,16 +385,22 @@ func jsonFrame(t byte, v any) sbc.Frame {
 // ListenQUIC serves the QUIC tunnel on addr until ctx ends. tlsConf is the
 // server's TLS configuration (its certificate).
 func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Config) (net.Addr, error) {
+	at, _, err := s.listenQUIC(ctx, addr, tlsConf)
+	return at, err
+}
+
+// listenQUIC is ListenQUIC with a stop, after which the port is free.
+func (s *Service) listenQUIC(ctx context.Context, addr string, tlsConf *tls.Config) (net.Addr, func(), error) {
 	tc := tlsConf.Clone()
 	tc.NextProtos = []string{sbc.ALPN}
 	tc.MinVersion = tls.VersionTLS13
 	at, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	conn, err := net.ListenUDP("udp", at)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tr := &quic.Transport{Conn: conn}
 	if len(s.o.ResetKey) > 0 {
@@ -406,13 +413,16 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 	ln, err := tr.Listen(tc, sbc.QUICConfig())
 	if err != nil {
 		conn.Close()
-		return nil, err
+		return nil, nil, err
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	closed := make(chan struct{})
 	go func() {
 		<-ctx.Done()
 		ln.Close()
 		tr.Close()
 		conn.Close()
+		close(closed)
 	}()
 	go func() {
 		for {
@@ -432,7 +442,10 @@ func (s *Service) ListenQUIC(ctx context.Context, addr string, tlsConf *tls.Conf
 			}()
 		}
 	}()
-	return ln.Addr(), nil
+	return ln.Addr(), func() {
+		cancel()
+		<-closed
+	}, nil
 }
 
 const (

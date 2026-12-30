@@ -3,7 +3,9 @@ package console
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"net"
 	"net/http/httptest"
 	"os"
 	"runtime"
@@ -214,6 +216,52 @@ func TestSitesBelongToTheWholeServer(t *testing.T) {
 		if r := owner.do("PUT", "/api/sites/"+head+"/devices", map[string]any{"device_ids": []string{dev}}); r.status != 400 ||
 			r.code() != "site_device_department" {
 			t.Fatalf("a device of another department: %d %s", r.status, r.raw)
+		}
+	})
+}
+
+// The first site opens the UDP port of the tunnel at once. While another program has it,
+// the site's page and Admin home say so, and only who manages every site learns which.
+func TestTheFirstSiteOpensTheTunnelsPort(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "gina", sales, "group_admin")
+		gina := s.login("gina", "gina-password", "192.0.2.171")
+		other, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer other.Close()
+		port := other.LocalAddr().(*net.UDPAddr).Port
+		s.srv.deps.Sites.KeepQUIC(t.Context(), other.LocalAddr().String(), port, &tls.Config{})
+		home := func() bool {
+			return strings.Contains(string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw), "sites_port_closed")
+		}
+		problem := func(c *client, id string) any {
+			return c.do("GET", "/api/sites/"+id+"/status", nil).want(t, 200, "status").data()["port_problem"]
+		}
+		if home() {
+			t.Error("Admin home warns without a site")
+		}
+		id := owner.do("POST", "/api/sites", map[string]any{"name": "Hamburg office"}).want(t, 201, "create").data()["id"].(string)
+		p, _ := problem(owner, id).(map[string]any)
+		if !home() || p["port"] != float64(port) || p["code"] != "taken" || p["by"] == "" {
+			t.Errorf("a port another program has: %v, on Admin home: %v", p, home())
+		}
+		newSchemaCheck(t).want(owner.do("GET", "/api/sites/"+id+"/status", nil).data(), "SiteStatus")
+		if p, _ := problem(gina, id).(map[string]any); p["code"] != "taken" || p["by"] != "" {
+			t.Errorf("a department's administrator: %v", p)
+		}
+		other.Close()
+		owner.do("POST", "/api/sites", map[string]any{"name": "Munich branch"}).want(t, 201, "create")
+		if home() || problem(owner, id) != nil {
+			t.Errorf("the port is free: %v", problem(owner, id))
+		}
+		if c, err := net.ListenPacket("udp", other.LocalAddr().String()); err == nil {
+			c.Close()
+			t.Error("the port is not open")
 		}
 	})
 }

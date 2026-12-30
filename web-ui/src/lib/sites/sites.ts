@@ -7,6 +7,7 @@
 
 import type { Device } from '#lib/api/extensions.ts';
 import type { Extension } from '#lib/api/extensions.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
 import type { LineState, RefusalReason, Site, SiteCountries, SiteState } from '#lib/api/sites.ts';
 import type { SiteLineTest } from '#lib/api/sites.ts';
 
@@ -247,4 +248,16 @@ export function phonesConnectTo(s: OnTheLAN): string {
 /** Where they fetch their files, through the gateway (docs/sbc.md, "Provisioning") */
 export function provisioningURL(s: OnTheLAN): string {
 	return `https://${host(s.gateway_lan_address)}:${s.settings.provisioning_port}/provisioning/mac/`;
+}
+
+/** What keeps the sites' port closed, what that means and what to do */
+export function portProblemText(p: { port: number | string; code: string; by: string }): string {
+	const port = String(p.port);
+	const why =
+		p.code !== 'taken'
+			? t('sites.port_refused', { port })
+			: p.by
+				? t('sites.port_taken_by', { by: p.by, port })
+				: t('sites.port_taken', { port });
+	return `${why} ${t('sites.port_until')}`;
 }

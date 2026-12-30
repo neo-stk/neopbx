@@ -669,7 +669,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	up = true
 	go first.keepSettled(ctx, dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir))
 	registry.Start(ctx)
-	siteSrv.listenQUIC(ctx, cfg, certManager)
+	siteSrv.keepQUIC(ctx, cfg, certManager)
 
 	log.Printf("NeoPBX %s on http://%s, database %s at migration %04d, data in %s", version(), ln.Addr(), db.Dialect(), res.To, cfg.DataDir)
 	if m := startup.Ready(time.Now()); m != nil {
