@@ -386,16 +386,16 @@ func createHelperSocketDir(dataDir string) (string, error) {
 	return dir, nil
 }
 
-// Start starts the default helper eagerly when LazyStart is false. When
-// LazyStart is true or plugins are disabled, Start returns nil without launching
-// any helper; helpers start lazily on each plugin's first use.
+// Start starts the default helper when called explicitly. When plugins are
+// disabled by configuration or persistent state, Start returns nil without
+// launching any helper.
 func (s *Supervisor) Start(ctx context.Context) error {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return ErrHelperUnavailable
 	}
-	if !s.configEnabled || s.disabled || s.lazyStart {
+	if !s.configEnabled || s.disabled {
 		s.mu.Unlock()
 		return nil
 	}
