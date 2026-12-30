@@ -259,3 +259,111 @@ func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 		t.Error("a colleague's call may be a call-back")
 	}
 }
+
+// The emergency service calling back is not refused when the line's call limit
+// or the department's limit on it is full, nor when the line takes no ordinary
+// incoming calls. Once the hour is over those limits hold again.
+func TestACallBackIsNotRefusedByCallLimitsOrInboundOff(t *testing.T) {
+	t.Run("trunk call limit", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.CallLimit = 1
+		h.r.Trunks["1"] = tr
+		// Bob's call already takes the line's only place
+		h.r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+		h.carrierA.SetNumber("04066969999", answers)
+		h.b1.Dial("04066969999")
+		h.advance(2 * time.Second)
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused when the line's call limit was full")
+		}
+		h.a1.Answer()
+		h.advance(3 * time.Minute)
+		if h.a1.Calls() != 1 {
+			t.Fatal("the call-back did not stay up")
+		}
+		h.a1.HangUp()
+		h.settle()
+		// Once the hour is over the limit holds again
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window ignored the line's call limit")
+		}
+		h.b1.HangUp()
+		h.settle()
+	})
+
+	t.Run("department call limit", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.Departments = map[string]int{"d1": 1}
+		h.r.Trunks["1"] = tr
+		h.r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+		h.carrierA.SetNumber("04066969999", answers)
+		h.b1.Dial("04066969999")
+		h.advance(2 * time.Second)
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused when the department's call limit on the line was full")
+		}
+		h.a1.Answer()
+		h.advance(3 * time.Minute)
+		if h.a1.Calls() != 1 {
+			t.Fatal("the call-back did not stay up")
+		}
+		h.a1.HangUp()
+		h.settle()
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window ignored the department's call limit")
+		}
+		h.b1.HangUp()
+		h.settle()
+	})
+
+	t.Run("inbound off", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.Inbound = false
+		h.r.Trunks["1"] = tr
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused on a line with incoming calls off")
+		}
+		h.a1.Answer()
+		h.settle()
+		h.a1.HangUp()
+		h.settle()
+		// Once the hour is over the line refuses ordinary incoming calls again
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window was not refused while inbound is off")
+		}
+	})
+
+	t.Run("switched off", func(t *testing.T) {
+		h := callBackHarness(t)
+		emergencyCall(t, h)
+		tr := h.r.Trunks["1"]
+		tr.Enabled = false
+		h.r.Trunks["1"] = tr
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("a line that is switched off took a call")
+		}
+	})
+}
