@@ -158,13 +158,13 @@ function parsePalette(
 		lineStrong: hex(c.line_strong) || hex(p.borderPrimary) || fallback.lineStrong,
 		tint: hex(c.tint) || fallback.tint,
 		lime: hex(c.lime) || fallback.lime,
-		limeHover: hex(c.lime_hover) || fallback.limeHover,
-		limePressed: hex(c.pressed) || fallback.limePressed,
+		limeHover: hex(c.lime_hover) || hex(c.lime) || fallback.limeHover,
+		limePressed: hex(c.lime_pressed) || hex(c.lime_hover) || hex(c.lime) || fallback.limePressed,
 		onLime: hex(c.on_lime) || fallback.onLime,
 		limeInk: hex(c.lime_ink) || fallback.limeInk,
 		red: hex(c.red) || hex(p.accentRed) || fallback.red,
-		redHover: hex(c.red_hover) || fallback.redHover,
-		redPressed: fallback.redPressed,
+		redHover: hex(c.red_hover) || hex(c.red) || fallback.redHover,
+		redPressed: hex(c.red_pressed) || hex(c.red_hover) || hex(c.red) || fallback.redPressed,
 		onRed: hex(c.on_red) || fallback.onRed,
 		amber: hex(c.amber) || hex(p.accentYellow) || fallback.amber,
 		focus: hex(c.focus) || hex(p.accentBlue) || fallback.focus
@@ -179,12 +179,18 @@ function parsePalette(
 		out.limeHover = fallback.limeHover;
 		out.limePressed = fallback.limePressed;
 		out.onLime = fallback.onLime;
+	} else {
+		if (contrastRatio(out.onLime, out.limeHover) < 4.5) out.limeHover = out.lime;
+		if (contrastRatio(out.onLime, out.limePressed) < 4.5) out.limePressed = out.limeHover;
 	}
 	if (contrastRatio(out.onRed, out.red) < 4.5) {
 		out.red = fallback.red;
 		out.redHover = fallback.redHover;
 		out.redPressed = fallback.redPressed;
 		out.onRed = fallback.onRed;
+	} else {
+		if (contrastRatio(out.onRed, out.redHover) < 4.5) out.redHover = out.red;
+		if (contrastRatio(out.onRed, out.redPressed) < 4.5) out.redPressed = out.redHover;
 	}
 	return out;
 }

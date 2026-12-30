@@ -112,6 +112,7 @@ import {
 } from './policy.ts';
 import { checkServer, serverOrigin } from './server.ts';
 import { pickLanguage, RTL, translator, type T } from './strings.ts';
+import { collectRingingAlertsFrom } from './incoming-alerts.ts';
 import { parseDesktopTheme, type DesktopTheme } from './theme.ts';
 import {
 	activeSystem,
@@ -1782,29 +1783,15 @@ function ringingPicture(h: SystemHost, path: string | undefined): Uint8Array | n
 }
 
 function collectRingingAlerts(): IncomingAlertItem[] {
-	const multi = settings.systems.length > 1;
-	const anyInCall = [...hosts.values()].some((h) => !h.offline && h.state?.in_call);
-	const items: IncomingAlertItem[] = [];
-	for (const sys of settings.systems) {
-		const h = hosts.get(sys.id);
-		if (!h || h.offline || !h.state) continue;
-		for (const r of h.state.ringing) {
-			const picture = ringingPicture(h, r.picture);
-			items.push({
-				system_id: sys.id,
-				system_name: sys.name,
-				call_id: r.call_id,
-				number: r.number,
-				name: r.name,
-				multi_system: multi,
-				other_call_active: anyInCall,
-				theme: h.theme,
+	return ringingOrder.update(
+		collectRingingAlertsFrom(settings.systems, hosts, (h, sysId, raw) => {
+			const picture = ringingPicture(h, raw);
+			return {
 				...(picture ? { picture: pictureDataUrl(picture) } : {}),
-				...(picture === undefined && r.picture ? { picture_pending: pictureKey(sys.id, r.picture) } : {})
-			});
-		}
-	}
-	return ringingOrder.update(items);
+				...(picture === undefined && raw ? { picture_pending: pictureKey(sysId, raw) } : {})
+			};
+		})
+	);
 }
 
 /** Shows native OS notifications with Answer and Decline for every ringing call across systems. */

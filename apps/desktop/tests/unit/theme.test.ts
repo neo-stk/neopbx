@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { collectRingingAlertsFrom, type RingingHostLike } from '../../src/incoming-alerts.ts';
 import {
 	applyDesktopTheme,
 	contrastRatio,
@@ -115,7 +116,26 @@ describe('desktop app native page theme sync', () => {
 		expect(document.getElementById('neopbx-theme')).toBeNull();
 	});
 
-	it('switches the incoming alert theme per originating phone system', () => {
+	it('keeps Answer readable while pressed in dark themes that set caller.pressed', () => {
+		const darkWithPressed = parseDesktopTheme({
+			...SLATE_CYAN_PAYLOAD,
+			caller: {
+				...SLATE_CYAN_PAYLOAD.caller,
+				dark: {
+					...SLATE_CYAN_PAYLOAD.caller.dark,
+					pressed: '#222830',
+					lime: '#a3e635',
+					on_lime: '#141616'
+				}
+			}
+		})!;
+		expect(darkWithPressed.dark.pressed).toBe('#222830');
+		expect(darkWithPressed.dark.limePressed).not.toBe('#222830');
+		expect(contrastRatio(darkWithPressed.dark.onLime, darkWithPressed.dark.limePressed)).toBeGreaterThanOrEqual(4.5);
+		expect(contrastRatio(darkWithPressed.dark.onLime, darkWithPressed.dark.limeHover)).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('attaches the originating phone system theme to each incoming call alert', () => {
 		const themeA = parseDesktopTheme(SLATE_CYAN_PAYLOAD)!;
 		const themeB = parseDesktopTheme({
 			...SLATE_CYAN_PAYLOAD,
@@ -125,15 +145,43 @@ describe('desktop app native page theme sync', () => {
 				light: { ...SLATE_CYAN_PAYLOAD.caller.light, focus: '#7c2d12' }
 			}
 		})!;
-		// Call from system A applies system A's colours.
-		applyDesktopTheme(document, themeA);
-		expect(document.getElementById('neopbx-theme')?.textContent).toContain('--focus:#006a9c');
-		// Call from system B replaces with system B's colours.
-		applyDesktopTheme(document, themeB);
+		const systems = [
+			{ id: 'sys-a', name: 'Office A' },
+			{ id: 'sys-b', name: 'Office B' },
+			{ id: 'sys-c', name: 'Office C' }
+		];
+		const hosts = new Map<string, RingingHostLike>([
+			['sys-a', { offline: false, theme: themeA, state: { in_call: false, ringing: [] } }],
+			[
+				'sys-b',
+				{
+					offline: false,
+					theme: themeB,
+					state: { in_call: false, ringing: [{ call_id: 'c1', number: '+49301234', name: 'Caller B' }] }
+				}
+			],
+			[
+				'sys-c',
+				{
+					offline: false,
+					theme: null,
+					state: { in_call: false, ringing: [{ call_id: 'c2', number: '+49305678', name: 'Caller C' }] }
+				}
+			]
+		]);
+
+		const alerts = collectRingingAlertsFrom(systems, hosts, () => ({}));
+		expect(alerts).toHaveLength(2);
+		expect(alerts[0]!.system_id).toBe('sys-b');
+		expect(alerts[0]!.theme).toBe(themeB);
+		expect(alerts[1]!.system_id).toBe('sys-c');
+		expect(alerts[1]!.theme).toBeNull();
+
+		applyDesktopTheme(document, alerts[0]!.theme ?? null);
 		expect(document.getElementById('neopbx-theme')?.textContent).toContain('--focus:#7c2d12');
 		expect(document.getElementById('neopbx-theme')?.textContent).not.toContain('--focus:#006a9c');
-		// Call from an unthemed system clears any previous system's package theme.
-		applyDesktopTheme(document, null);
+
+		applyDesktopTheme(document, alerts[1]!.theme ?? null);
 		expect(document.getElementById('neopbx-theme')).toBeNull();
 	});
 });
