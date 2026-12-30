@@ -43,6 +43,9 @@
       "hints": [
         {
           "text": "login_letter"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [

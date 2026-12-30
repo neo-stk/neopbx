@@ -136,6 +136,9 @@
       "hints": [
         {
           "text": "registration_number_form"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [
@@ -343,6 +346,9 @@
       "hints": [
         {
           "text": "registration_number_form"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [
@@ -528,6 +534,9 @@
       "hints": [
         {
           "text": "fixed_ip"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [

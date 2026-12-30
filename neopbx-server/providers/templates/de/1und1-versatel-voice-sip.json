@@ -105,6 +105,9 @@
         },
         {
           "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
         }
       ],
       "fields": [

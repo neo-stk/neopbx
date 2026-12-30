@@ -101,6 +101,11 @@
         "codec_order": "listed",
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "emergency_account_number"
+        }
+      ],
       "fields": [
         {
           "id": "login",

@@ -81,6 +81,9 @@
       "hints": [
         {
           "text": "server_in_your_network"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [

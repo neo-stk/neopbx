@@ -148,6 +148,9 @@
         },
         {
           "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
         }
       ],
       "fields": [
@@ -349,6 +352,9 @@
         },
         {
           "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
         }
       ],
       "fields": [

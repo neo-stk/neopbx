@@ -97,6 +97,9 @@
             "addresses": "217.147.55.26/32, 217.147.55.64/27, 2a05:5800:180:55::/64",
             "ports": "UDP/TCP 5060, UDP 30000–44999"
           }
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [

@@ -52,6 +52,9 @@
         },
         {
           "text": "shown_number_portal"
+        },
+        {
+          "text": "emergency_as_dialled"
         }
       ],
       "fields": [

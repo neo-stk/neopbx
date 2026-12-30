@@ -42,7 +42,7 @@ live events; [lines.md](lines.md) says what each state means.
    login per number takes its numbers one per row and adds a line per number
    ([provider-templates.md](provider-templates.md#accounts-with-one-login-per-number)); one with one
    login per block takes each block's first and last number and adds a line per block. The
-   template's notes show as hints in the language of the provider's documentation. For a generic
+   template's hints show below the fields, in the reader's language. For a generic
    trunk: every field, by registration (also for a whole block of numbers at once) or by address, with caller ID mode, number format, DTMF
    mode and codecs.
 

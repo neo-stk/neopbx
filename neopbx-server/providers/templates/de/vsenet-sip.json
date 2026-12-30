@@ -103,6 +103,12 @@
         },
         {
           "text": "keep_port"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
         }
       ],
       "fields": [

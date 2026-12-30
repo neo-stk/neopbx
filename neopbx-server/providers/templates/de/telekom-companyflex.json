@@ -135,6 +135,12 @@
       "hints": [
         {
           "text": "user_with_domain"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_connection_first"
         }
       ],
       "fields": [

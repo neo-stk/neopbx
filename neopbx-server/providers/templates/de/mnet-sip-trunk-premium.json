@@ -136,6 +136,12 @@
         },
         {
           "text": "emergency_address"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_site_number"
         }
       ],
       "fields": [

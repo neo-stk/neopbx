@@ -97,6 +97,11 @@
         "Encryption is an option that has to be ordered: SIP over TLS on port 5061 with SRTP (RTP/SAVP). wilhelm.tel does not publish the key exchange, so this template leaves TLS out.",
         "Fax goes as G.711 A-law; wilhelm.tel has no T.38."
       ],
+      "hints": [
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "login",

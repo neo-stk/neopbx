@@ -88,7 +88,8 @@ menu or an option.
 
 Give a hint only for something the person has to do (order, switch on, open in the firewall) or
 look up (where the login is, what it looks like). A protocol detail the template already sets
-belongs in `quirks`. A new sentence needs its row in `hintValues` and its text in all 26 language
+belongs in `quirks`. What the provider says about emergency calls always gets a hint, also when the
+server already does it. A new sentence needs its row in `hintValues` and its text in all 26 language
 files.
 
 ## Add a product
