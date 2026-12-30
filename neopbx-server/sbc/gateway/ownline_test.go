@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -759,6 +760,165 @@ func TestDeviceCallStopsRetransmittingInviteAfterHangUp(t *testing.T) {
 	})
 }
 
+// scripted is a device that says only what a test has it say, and notes what it got.
+type scripted struct {
+	*deviceCall
+	conn net.PacketConn
+	from net.Addr
+	mu   sync.Mutex
+	got  []*sbc.Message
+	// offered runs in the call's own goroutine when the device makes it an offer
+	offered func()
+}
+
+func dialScripted(t *testing.T) *scripted {
+	t.Helper()
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	line := sbc.EmergencyLine{Address: "127.0.0.1", Port: conn.LocalAddr().(*net.UDPAddr).Port, User: "gateway", Password: "test-only"}
+	dev, err := openDevice(line, netip.MustParseAddr("127.0.0.1"), (&Gateway{}).log())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(dev.close)
+	s := &scripted{conn: conn}
+	go func() {
+		buf := make([]byte, 65536)
+		for {
+			n, from, err := conn.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if m, err := sbc.ParseMessage(buf[:n]); err == nil {
+				s.mu.Lock()
+				s.got, s.from = append(s.got, m), from
+				s.mu.Unlock()
+			}
+		}
+	}()
+	s.deviceCall = dev.dial("112", []byte("v=0\r\n"), func([]byte) []byte { s.offered(); return nil })
+	eventually(t, "no INVITE", func() bool { return s.count("INVITE", 1) > 0 })
+	return s
+}
+
+func (s *scripted) count(method string, seq uint64) (n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.got {
+		if m.Method == method && m.CSeqNumber() == seq {
+			n++
+		}
+	}
+	return n
+}
+
+// says answers the first INVITE.
+func (s *scripted) says(status int, lines ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, _ = s.conn.WriteTo(sbc.ResponseWith(s.got[0], status, "Answer", append(lines, fmt.Sprintf("Contact: <sip:l@%s>", s.conn.LocalAddr())), nil), s.from)
+}
+
+// A device whose first word comes after the gateway gave its call up has the INVITE all
+// the same, and would call the emergency services for nobody.
+func TestADeviceThatAnswersLateLosesTheCall(t *testing.T) {
+	const challenge = `WWW-Authenticate: Digest realm="line", nonce="n1", algorithm=MD5`
+	// takenBack has the device say 100 now, and the CANCEL come until it confirms the end
+	takenBack := func(t *testing.T, s *scripted) {
+		if n := s.count("CANCEL", 1); n != 0 {
+			t.Fatalf("%d CANCELs before the first word", n)
+		}
+		s.says(100)
+		time.Sleep(sipT1 / 2)
+		if n := s.count("CANCEL", 1); n != 1 {
+			t.Errorf("%d CANCELs right after the first word", n)
+		}
+		eventually(t, "no CANCEL is repeated", func() bool { return s.count("CANCEL", 1) >= 2 })
+		s.says(487)
+		eventually(t, "the end is not confirmed", func() bool { return s.count("ACK", 1) > 0 })
+		n := s.count("CANCEL", 1)
+		time.Sleep(1200 * time.Millisecond)
+		if more := s.count("CANCEL", 1); more != n {
+			t.Errorf("%d CANCELs after the end", more-n)
+		}
+	}
+	silent := func(t *testing.T, s *scripted) { // until the gateway gives the call up
+		began := time.Now()
+		var kinds []deviceKind
+		for ev := range s.out {
+			kinds = append(kinds, ev.kind)
+		}
+		if took := time.Since(began); took > deviceSilent+time.Second || !slices.Equal(kinds, []deviceKind{deviceFailed}) {
+			t.Fatalf("whoever dialled hears %v after %s", kinds, took)
+		}
+	}
+	for name, run := range map[string]func(t *testing.T, s *scripted){
+		"it tries": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			time.Sleep(time.Second)
+			takenBack(t, s)
+		},
+		"it takes the call": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			s.says(200)
+			eventually(t, "the call is not ended", func() bool { return s.count("ACK", 1) > 0 && s.count("BYE", 2) > 0 })
+			if s.count("CANCEL", 1) != 0 {
+				t.Error("a CANCEL for an answered call")
+			}
+		},
+		"it asks for the password": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			s.says(401, challenge)
+			eventually(t, "no ACK", func() bool { return s.count("ACK", 1) > 0 })
+			time.Sleep(300 * time.Millisecond)
+			if s.count("INVITE", 2) != 0 {
+				t.Error("the call is dialled again with the password")
+			}
+		},
+		"after a hang-up": func(t *testing.T, s *scripted) {
+			s.hangUp()
+			time.Sleep(300 * time.Millisecond)
+			takenBack(t, s)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t, dialScripted(t))
+		})
+	}
+	// Both are there when the call looks, and it takes either first, so more than once
+	t.Run("a hang-up together with the question for the password", func(t *testing.T) {
+		t.Parallel()
+		for range 20 {
+			s := dialScripted(t)
+			s.mu.Lock()
+			asks, err := sbc.ParseMessage(sbc.ResponseWith(s.got[0], 401, "Unauthorized", []string{challenge}, nil))
+			s.mu.Unlock()
+			if err != nil {
+				t.Fatal(err)
+			}
+			offer, err := sbc.ParseMessage([]byte("UPDATE sip:gateway@127.0.0.1 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1;branch=z9hG4bKu\r\nFrom: <sip:l@127.0.0.1>;tag=l\r\n" +
+				"To: <sip:gateway@127.0.0.1>;tag=g\r\nCall-ID: " + s.callID + "\r\nCSeq: 1 UPDATE\r\nContent-Type: application/sdp\r\nContent-Length: 5\r\n\r\nv=0\r\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.offered = func() {
+				s.in <- asks
+				s.hangUp()
+			}
+			s.in <- offer
+			eventually(t, "no ACK", func() bool { return s.count("ACK", 1) > 0 })
+			time.Sleep(50 * time.Millisecond)
+			if s.count("INVITE", 2) != 0 {
+				t.Fatal("the call is dialled again after the hang-up")
+			}
+		}
+	})
+}
+
 // A re-INVITE or UPDATE from a video phone with active audio and an inactive video line
 // must keep audio sendrecv, and an early UPDATE before the device sent SDP must not
 // produce a malformed 2-byte SDP body. Ordinary audio-only hold and resume offers keep
@@ -796,7 +956,10 @@ func TestBridgeAgreedKeepsAudioActiveWithVideoAndEmptyBefore(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := string(b.agreed([]byte(tc.offer), before, &b.phone))
-			audio, _, _ := strings.Cut(got, "m=video")
+			audio, video, _ := strings.Cut(got, "m=video")
+			if video != " 0 RTP/AVP 96\r\na=inactive\r\n" {
+				t.Errorf("the video line says %q", video)
+			}
 			if !strings.Contains(audio, tc.want+"\r\n") || (tc.want != "a=inactive" && strings.Contains(audio, "a=inactive")) {
 				t.Errorf("agreed audio section = %q, want %s without a=inactive", audio, tc.want)
 			}
