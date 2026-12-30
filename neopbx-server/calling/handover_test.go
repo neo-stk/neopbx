@@ -293,23 +293,21 @@ func TestReplacingADeviceWaitsForASaveOfItsKeys(t *testing.T) {
 		})
 		x.AccountID = &ben
 		var effect MoveEffect
-		replaced := make(chan error, 1)
-		err := db.InTx(f.ctx, func(tx *store.Tx) error {
-			if _, err := tx.Exec(f.ctx, `SELECT id FROM devices WHERE id = ?`+tx.Pick("", " FOR UPDATE"), soft); err != nil {
-				return err
-			}
-			go func() {
-				replaced <- db.InTx(f.ctx, func(tx *store.Tx) (err error) {
-					effect, err = f.s.UpdateExtension(f.ctx, tx, x)
-					return err
-				})
-			}()
-			time.Sleep(400 * time.Millisecond)
+		var replaced error
+		err := storetest.Behind(t, db, func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `SELECT id FROM devices WHERE id = ?`+tx.Pick("", " FOR UPDATE"), soft)
+			return err
+		}, func(tx *store.Tx) error {
 			_, err := tx.Exec(f.ctx, `UPDATE device_keys SET label = 'saved' WHERE device_id = ?`, soft)
 			return err
+		}, func() {
+			replaced = db.InTx(f.ctx, func(tx *store.Tx) (err error) {
+				effect, err = f.s.UpdateExtension(f.ctx, tx, x)
+				return err
+			})
 		})
-		if other := <-replaced; err != nil || other != nil {
-			t.Fatalf("the save: %v; the replacement: %v", err, other)
+		if err != nil || replaced != nil {
+			t.Fatalf("the save: %v; the replacement: %v", err, replaced)
 		}
 		var label string
 		if len(effect.Added) != 1 {

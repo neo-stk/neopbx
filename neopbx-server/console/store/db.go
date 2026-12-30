@@ -195,13 +195,15 @@ func (d *DB) Ping(ctx context.Context) error {
 // PoolStats are the write handle's connections, for the metrics.
 type PoolStats struct {
 	InUse, Idle, MaxOpen int
+	// Waited counts who has had to wait for a connection so far.
+	Waited int64
 }
 
 // Stats reports the write handle's connections: on SQLite the one write
 // connection, on PostgreSQL the pool.
 func (d *DB) Stats() PoolStats {
 	s := d.write.Stats()
-	return PoolStats{InUse: s.InUse, Idle: s.Idle, MaxOpen: s.MaxOpenConnections}
+	return PoolStats{InUse: s.InUse, Idle: s.Idle, MaxOpen: s.MaxOpenConnections, Waited: s.WaitCount}
 }
 
 // Dialect reports which database this is.

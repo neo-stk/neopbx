@@ -147,7 +147,7 @@ func SyncFavouritesFromKeys(ctx context.Context, tx *store.Tx, accountID int64, 
 // before SetFavourites in a transaction (HoldTargets). It returns
 // true when at least one web device was updated.
 func SyncFavouritesToWebDevices(ctx context.Context, tx *store.Tx, extensionID int64, items []Favourite) (bool, error) {
-	rows, err := tx.Query(ctx, `SELECT id FROM devices WHERE extension_id = ? AND kind = 'web' ORDER BY id`+tx.Pick("", " FOR UPDATE"), extensionID)
+	rows, err := tx.Query(ctx, `SELECT id FROM devices WHERE extension_id = ? AND kind = 'web' ORDER BY id`+tx.Pick("", " FOR NO KEY UPDATE"), extensionID)
 	if err != nil {
 		return false, fmt.Errorf("list web devices: %w", err)
 	}

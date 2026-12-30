@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 )
 
@@ -67,19 +67,11 @@ func (x keysOfAna) save(keys []any) answer {
 	return x.ana.do("PUT", "/api/devices/"+x.device+"/keys", map[string]any{"keys": keys})
 }
 
-// inTheMiddle runs other while the transaction is open after first and before then.
-func inTheMiddle(t *testing.T, db *store.DB, first, then func(tx *store.Tx) error, other func() answer) (answer, error) {
+// inTheMiddle has other wait for the transaction between first and then.
+func inTheMiddle(t *testing.T, db *store.DB, first, then func(tx *store.Tx) error, other func() answer) (a answer, err error) {
 	t.Helper()
-	done := make(chan answer, 1)
-	err := db.InTx(t.Context(), func(tx *store.Tx) error {
-		if err := first(tx); err != nil {
-			return err
-		}
-		go func() { done <- other() }()
-		time.Sleep(400 * time.Millisecond)
-		return then(tx)
-	})
-	return <-done, err
+	err = storetest.Behind(t, db, first, then, func() { a = other() })
+	return a, err
 }
 
 func nothing(*store.Tx) error { return nil }
@@ -171,6 +163,39 @@ func TestNoKeyForSomebodyWhoMovesToAnotherCompanyMeanwhile(t *testing.T) {
 			t.Errorf("the keys afterwards: %+v %v", after, err)
 		}
 	})
+}
+
+// Nor does a device whose own extension moves to another company meanwhile,
+// also when it had no keys whose change would show it.
+func TestNoKeyOnADeviceThatMovesToAnotherCompanyMeanwhile(t *testing.T) {
+	for name, save := range map[string]func(x keysOfAna) answer{
+		"a key": func(x keysOfAna) answer {
+			return x.owner.do("PUT", "/api/devices/"+x.device+"/keys", map[string]any{"keys": []any{blf(x.ben, "Ben")}})
+		},
+		"a favourite": func(x keysOfAna) answer {
+			return x.ana.do("PUT", "/api/me/favourites", map[string]any{"items": []any{map[string]any{"extension_id": strconv.FormatInt(x.ben, 10), "label": "Ben"}}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				x := newKeysOfAna(t, db, []any{})
+				a, err := inTheMiddle(t, db, func(tx *store.Tx) error {
+					// As UpdateExtension does it, but Ana keeps her extension
+					if _, err := tx.Exec(t.Context(), `SELECT id FROM extensions WHERE id = ?`+tx.Pick("", " FOR NO KEY UPDATE"), x.ext); err != nil {
+						return err
+					}
+					_, err := tx.Exec(t.Context(), `UPDATE extensions SET department_id = ? WHERE id = ?`, keyID(t, x.sales), x.ext)
+					return err
+				}, nothing, func() answer { return save(x) })
+				if err != nil || a.status == 200 {
+					t.Errorf("the save: %v, %d %s", err, a.status, a.raw)
+				}
+				if after, err := presence.Keys(t.Context(), db, keyID(t, x.device)); err != nil || len(after) != 0 {
+					t.Errorf("the keys afterwards: %+v %v", after, err)
+				}
+			})
+		})
+	}
 }
 
 func writeFavourites(t *testing.T, _ *store.DB, x keysOfAna, tx *store.Tx) error {

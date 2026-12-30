@@ -304,7 +304,9 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		// The save replaces all the keys, so one made on an older list would
 		// undo what somebody else changed since
-		targets := map[int64]int64{}
+		// The device's own extension too: when that one moves to another company,
+		// the keys here would cross companies
+		targets := map[int64]int64{dev.ExtensionID: dev.DepartmentID}
 		for _, k := range checked {
 			if k.ExtensionID != nil {
 				targets[*k.ExtensionID] = world.Extensions[*k.ExtensionID].DepartmentID

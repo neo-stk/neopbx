@@ -136,6 +136,9 @@ func (h *handlers) setFavourites(w http.ResponseWriter, r *http.Request) {
 	var webChanged bool
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		targets := map[int64]int64{}
+		if hasExt {
+			targets[ext.ID] = ext.DepartmentID
+		}
 		for _, f := range checked {
 			targets[f.ExtensionID] = world.Extensions[f.ExtensionID].DepartmentID
 		}

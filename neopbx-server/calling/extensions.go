@@ -393,7 +393,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			// keys holds the device first, then the favourites
 			// (presence.HoldTargets)
 			if _, err := tx.Exec(ctx, `SELECT id FROM devices WHERE extension_id = ? OR id IN (SELECT device_id FROM device_keys WHERE extension_id = ?)
-				ORDER BY id`+tx.Pick("", " FOR UPDATE"), x.ID, x.ID); err != nil {
+				ORDER BY id`+tx.Pick("", " FOR NO KEY UPDATE"), x.ID, x.ID); err != nil {
 				return MoveEffect{}, err
 			}
 			if err := TranscriptsLeaveCompany(ctx, tx, "extensions", x.ID); err != nil {

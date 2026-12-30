@@ -98,14 +98,15 @@ func CheckKeys(keys []Key, visible func(extensionID int64) bool) ([]Key, error) 
 	return out, nil
 }
 
-// Whoever writes a device's keys holds, in this order, the extensions the new
-// keys point at (HoldTargets), the devices by id, their key rows (HoldKeys) and
+// Whoever writes a device's keys holds, in this order, the device's extension
+// and those the new keys point at (HoldTargets), the devices by id, their key rows (HoldKeys) and
 // then an account's favourites. An extension's own row comes before all of it
 // (calling.UpdateExtension). On PostgreSQL two that keep to it wait for each
 // other and never lock each other out; SQLite has one writer.
 
-// HoldTargets keeps the extensions the keys point at from moving to another
-// department and from being deleted until the transaction ends. departments
+// HoldTargets keeps the extensions the keys point at, and the one whose device
+// has them, from moving to another department and from being deleted until the
+// transaction ends. departments
 // has the department of each as it was checked; false when one is gone or in
 // another by now.
 func HoldTargets(ctx context.Context, tx *store.Tx, departments map[int64]int64) (bool, error) {
