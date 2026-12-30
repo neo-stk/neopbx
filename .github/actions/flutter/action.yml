@@ -29,6 +29,12 @@ inputs:
   pub-cache:
     description: Restores the pub cache too when true (with cache true and this empty, too)
     default: ''
+  windows-arm64-dart-engine:
+    description: Engine revision of the Windows arm64 Dart SDK archive (must match bin/cache/engine.stamp)
+    default: ''
+  windows-arm64-dart-sha256:
+    description: SHA-256 of dart-sdk-windows-arm64.zip for windows-arm64-dart-engine
+    default: ''
 runs:
   using: composite
   steps:
@@ -39,13 +45,16 @@ runs:
         RETRY: ${{ github.action_path }}/../../retry.sh
       run: command -v unzip >/dev/null || "$RETRY" 3 300 choco install unzip -y --no-progress
 
-    # Only the version, the paths and the keys; installs nothing
+    # Only the version, the paths and the keys; installs nothing.
+    # Flutter's Windows release manifest lists x64 zips only, so on Windows
+    # ARM64 we ask for x64 here and replace the bundled Dart SDK below.
     - id: flutter
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
+        architecture: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' && 'x64' || runner.arch }}
         dry-run: 'true'
 
     # The paths go into the job's environment: the cache's save at the end
@@ -64,16 +73,18 @@ runs:
 
     # actions/cache itself, not ./.github/actions/cache: nested one composite
     # action deeper, the save at the end of the job loses its inputs (#1903).
-    # Runs on main save, the rest only restore (#1687).
+    # Runs on main save, the rest only restore (#1687). Windows ARM64 skips
+    # these caches because it shares the x64 download folder and replaces the
+    # bundled Dart SDK with an arm64 one.
     - name: Flutter from the cache
-      if: (inputs.cache == 'true') && github.ref == 'refs/heads/main'
+      if: (inputs.cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.CACHE-KEY }}
 
     - name: Flutter from the cache (restore only)
-      if: (inputs.cache == 'true') && github.ref != 'refs/heads/main'
+      if: (inputs.cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
@@ -84,14 +95,14 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Dart's packages from the cache
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref == 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
     - name: Dart's packages from the cache (restore only)
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref != 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
@@ -103,3 +114,63 @@ runs:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
+        architecture: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' && 'x64' || runner.arch }}
+
+    # The x64 zip bundles an x64 Dart SDK. On Windows ARM64, fetch the pinned
+    # dart-sdk-windows-arm64.zip for this Flutter release's engine, check its
+    # SHA-256, unpack it into bin\cache\dart-sdk, and rebuild flutter_tools for
+    # arm64 before precaching the windows-arm64 engine artifacts.
+    - name: Switch Flutter's Dart SDK to Windows arm64
+      if: runner.os == 'Windows' && runner.arch == 'ARM64'
+      shell: pwsh
+      env:
+        WANT_ENGINE: ${{ inputs.windows-arm64-dart-engine }}
+        WANT_SHA256: ${{ inputs.windows-arm64-dart-sha256 }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $flutterRoot = $env:FLUTTER_ROOT
+        $cache = "$flutterRoot\bin\cache"
+        $engine = (Get-Content "$cache\engine.stamp" -Raw).Trim()
+        if (-not $env:WANT_ENGINE -or -not $env:WANT_SHA256) {
+          Write-Error "Windows arm64 requires windows-arm64-dart-engine and windows-arm64-dart-sha256 beside flutter-version (Flutter's engine is $engine)."
+          exit 1
+        }
+        if ($engine -ne $env:WANT_ENGINE) {
+          Write-Error "Flutter's engine is $engine, but windows-arm64-dart-engine is $($env:WANT_ENGINE). Update windows-arm64-dart-engine and windows-arm64-dart-sha256 beside flutter-version for this Flutter release."
+          exit 1
+        }
+        $url = "https://storage.googleapis.com/flutter_infra_release/flutter/$engine/dart-sdk-windows-arm64.zip"
+        $zip = Join-Path $env:RUNNER_TEMP "dart-sdk-windows-arm64.zip"
+        curl.exe -sSfL --retry 3 --retry-delay 5 -o $zip $url
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $got = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
+        $want = $env:WANT_SHA256.ToLower()
+        if ($got -ne $want) {
+          Remove-Item -Force $zip -ErrorAction SilentlyContinue
+          Write-Error "dart-sdk-windows-arm64.zip for engine $engine has SHA-256 $got, want $want. Check windows-arm64-dart-sha256 beside flutter-version."
+          exit 1
+        }
+        Remove-Item -Recurse -Force "$cache\dart-sdk" -ErrorAction SilentlyContinue
+        if (Get-Command 7z -ErrorAction SilentlyContinue) {
+          & 7z x -y "-o$cache" $zip -bd | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } else {
+          $ProgressPreference = 'SilentlyContinue'
+          Expand-Archive -Path $zip -DestinationPath $cache -Force
+        }
+        Remove-Item -Force $zip -ErrorAction SilentlyContinue
+        Set-Content -Path "$cache\engine-dart-sdk.stamp" -Value $engine -Encoding Ascii
+        Remove-Item -Force "$cache\flutter_tools.stamp", "$cache\flutter_tools.snapshot" -ErrorAction SilentlyContinue
+        $dartVer = & "$flutterRoot\bin\dart.bat" --version 2>&1 | Out-String
+        Write-Host "Dart: $dartVer"
+        if ($dartVer -notmatch 'windows_arm64') {
+          Write-Error "Expected a windows_arm64 Dart SDK, got: $dartVer"
+          exit 1
+        }
+        & "$flutterRoot\bin\flutter.bat" precache --windows
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $engineDir = "$cache\artifacts\engine"
+        if (-not (Test-Path "$engineDir\windows-arm64-release") -and -not (Test-Path "$engineDir\windows-arm64")) {
+          Write-Error "Expected windows-arm64 engine artifacts in $engineDir"
+          exit 1
+        }
