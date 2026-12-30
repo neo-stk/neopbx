@@ -98,7 +98,8 @@ The rules:
   that database: the newest audit entry of the backup is in its audit log. When it is false, as on a new or another
   server, with a backup older than the audit log or with the safety backup of a restore, only tokens and accounts
   disabled after the backup are carried over: look through the accounts. When the database could not be read, the
-  server's log says so too.
+  server's log says so too. A table that cannot be read costs only what it says itself.
+- After a way back from an update with the Docker manager, `update.go_back_requested` has these details and `backup.restored` has none.
 - A disabled account's phones call emergency numbers only. When the desk of somebody who was deleted has a new
   person since the backup, link their account to the extension again after the restore.
 - The ARI password is restored only into an install that has none: it binds the server to the

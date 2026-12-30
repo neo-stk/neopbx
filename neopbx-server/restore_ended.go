@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
@@ -42,13 +43,18 @@ func (k keptEnded) audit(details map[string]any) {
 	}
 }
 
-func takeEnded(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) (keptEnded, error) {
+// takeEnded ends again what the note of the restore says has ended. told is
+// false where the audit log of the restore has nothing to say about it.
+func takeEnded(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) (k keptEnded, told bool, err error) {
 	e, err := backup.TakeEnded(cfg.DataDir)
-	if err != nil || e == nil || res.TakeOver != nil {
+	if res.TakeOver != nil {
 		// What a standby knew says nothing of the active server's database
-		return keptEnded{}, err
+		return keptEnded{}, false, err
 	}
-	k, err := carryEnded(ctx, db, e, res.RequestedByID, res.RequestedBy, time.Now())
+	if err != nil || e == nil {
+		return keptEnded{}, !putBackByWayBack(ctx, db), err
+	}
+	k, err = carryEnded(ctx, db, e, res.RequestedByID, res.RequestedBy, time.Now())
 	if err == nil && len(k.disabled)+len(k.deleted)+len(k.open)+k.tokens+k.passkeys > 0 {
 		log.Printf("Stays as it was on this server: %d revoked API tokens, %d removed passkeys, disabled accounts %q. Deleted accounts that the backup brings back are disabled: %q. Left on, so an owner can sign in: %q",
 			k.tokens, k.passkeys, k.disabled, k.deleted, k.open)
@@ -56,7 +62,16 @@ func takeEnded(ctx context.Context, cfg *config.Config, db *store.DB, res *backu
 	if err == nil && !k.earlier {
 		log.Printf("The backup is not an earlier state of the database it replaced: accounts that were deleted here and passkeys that were removed are back as in the backup. Look through the accounts.")
 	}
-	return k, err
+	return k, true, err
+}
+
+// putBackByWayBack reports whether the latest entry of db's audit log is that
+// of a manager's way back from an update (putBack), which ended again what has
+// ended and said so there.
+func putBackByWayBack(ctx context.Context, db *store.DB) bool {
+	var action, details string
+	err := db.QueryRow(ctx, `SELECT action, details FROM audit_log ORDER BY at DESC, id DESC LIMIT 1`).Scan(&action, &details)
+	return err == nil && action == "update.go_back_requested" && strings.Contains(details, `"earlier_state"`)
 }
 
 // carryEnded ends in db, a database that was put back, what e, the one it
@@ -144,7 +159,7 @@ func carryEnded(ctx context.Context, db *store.DB, e *backup.Ended, by int64, by
 				k.deleted = append(k.deleted, a.name)
 			}
 		}
-		if !k.earlier {
+		if !k.earlier || e.PasskeysUnread {
 			return nil
 		}
 		return carryPasskeys(ctx, tx, proof, e, &k, now)

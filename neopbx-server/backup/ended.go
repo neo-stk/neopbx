@@ -44,6 +44,9 @@ type Ended struct {
 	// Accounts are all accounts by id, Passkeys all credential ids.
 	Accounts map[int64]EndedAccount `json:"accounts"`
 	Passkeys []string               `json:"passkeys"`
+	// PasskeysUnread says that Passkeys is not all of them, so nothing tells
+	// which ones were removed.
+	PasskeysUnread bool `json:"passkeys_unread,omitempty"`
 	// Marks are entries of the audit log around the backup and since. When the
 	// newest entry of the restored database is among them, that database is an
 	// earlier state of this one, and what it has and this one lacks was deleted.
@@ -85,11 +88,12 @@ func (e *Ended) Earlier(last AuditMark) bool {
 }
 
 // ReadEnded reads what db knows, with the audit log up to the time until. A
-// table that cannot be read is an error with the rest read.
+// table that cannot be read is an error with the rest read, and nothing is
+// taken for deleted because its table could not be read to the end.
 func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, error) {
 	out := &Ended{RevokedTokens: map[string]time.Time{}, Accounts: map[int64]EndedAccount{}}
 	var failed error
-	each := func(what, query string, args []any, row func(scan func(...any) error) error) {
+	each := func(what, query string, args []any, row func(scan func(...any) error) error) (all bool) {
 		rows, err := db.Query(ctx, query, args...)
 		if err == nil {
 			for err == nil && rows.Next() {
@@ -101,51 +105,54 @@ func ReadEnded(ctx context.Context, db *store.DB, until time.Time) (*Ended, erro
 		if err != nil {
 			failed = errors.Join(failed, fmt.Errorf("%s: %w", what, err))
 		}
+		return err == nil
 	}
 	each("API tokens", `SELECT token_hash, revoked_at FROM api_tokens WHERE revoked_at IS NOT NULL`, nil, func(scan func(...any) error) error {
 		var hash string
 		var at httpx.Time
-		err := scan(&hash, &at)
+		if err := scan(&hash, &at); err != nil {
+			return err
+		}
 		out.RevokedTokens[hash] = at.Time
-		return err
+		return nil
 	})
-	accounts := out.Accounts
-	each("accounts", `SELECT id, created_at, status, disabled_at, directory_disabled_at, directory_disabled_reason FROM accounts`, nil, func(scan func(...any) error) error {
+	if !each("accounts", `SELECT id, created_at, status, disabled_at, directory_disabled_at, directory_disabled_reason FROM accounts`, nil, func(scan func(...any) error) error {
 		var id int64
 		var a EndedAccount
 		var status string
 		var made, off, directory httpx.Time
-		err := scan(&id, &made, &status, &off, &directory, &a.DirectoryReason)
+		if err := scan(&id, &made, &status, &off, &directory, &a.DirectoryReason); err != nil {
+			return err
+		}
 		a.CreatedAt, a.Disabled = made.Time, status == "disabled"
 		if a.Disabled {
 			a.DisabledAt, a.DirectoryDisabledAt = off.Time, directory.Time
 		}
-		accounts[id] = a
-		return err
-	})
-	if failed != nil {
-		// Nothing says which accounts were deleted
+		out.Accounts[id] = a
+		return nil
+	}) {
 		out.Accounts = map[int64]EndedAccount{}
 	}
-	each("passkeys", `SELECT credential_id FROM passkeys`, nil, func(scan func(...any) error) error {
+	out.PasskeysUnread = !each("passkeys", `SELECT credential_id FROM passkeys`, nil, func(scan func(...any) error) error {
 		var id string
-		err := scan(&id)
+		if err := scan(&id); err != nil {
+			return err
+		}
 		out.Passkeys = append(out.Passkeys, id)
-		return err
+		return nil
 	})
 	mark := func(scan func(...any) error) error {
 		var m AuditMark
 		var at httpx.Time
-		err := scan(&m.ID, &at, &m.Action)
+		if err := scan(&m.ID, &at, &m.Action); err != nil {
+			return err
+		}
 		m.At = at.Time
 		out.Marks = append(out.Marks, m)
-		return err
+		return nil
 	}
 	each("audit log", `SELECT id, at, action FROM audit_log WHERE at <= ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), auditMarks}, mark)
 	each("audit log", `SELECT id, at, action FROM audit_log WHERE at > ? ORDER BY at DESC, id DESC LIMIT ?`, []any{store.TimeValue(until), laterMarks}, mark)
-	if failed != nil {
-		out.Marks = nil
-	}
 	return out, failed
 }
 

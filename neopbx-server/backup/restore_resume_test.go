@@ -473,3 +473,38 @@ func TestARestoreThatCannotBeginLeavesNoNote(t *testing.T) {
 		}
 	})
 }
+
+// A table that cannot be read costs what it says itself, not what the others say.
+func TestOneUnreadableTableLeavesTheRestOfTheNote(t *testing.T) {
+	ctx := t.Context()
+	db := newInstall(t, "sqlite").env.Store
+	now := store.TimeValue(time.Now().UTC())
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO accounts (username, status, disabled_at, created_at, updated_at) VALUES ('mia', 'disabled', ?, ?, ?)`, now, now, now)
+	exec(`INSERT INTO passkeys (account_id, credential_id, rp_id, name, record, created_at) SELECT id, 'cred-1', 'x', 'key', '{}', ? FROM accounts WHERE username = 'mia'`, now)
+	exec(`INSERT INTO audit_log (at, actor_name, via, action) VALUES (?, 'olivia', 'session', 'account.created')`, now)
+	for _, c := range []struct {
+		table                     string
+		accounts, passkeys, marks bool
+	}{
+		{table: "api_tokens", accounts: true, passkeys: true, marks: true},
+		{table: "passkeys", accounts: true, marks: true},
+		{table: "accounts", passkeys: true, marks: true},
+		{table: "audit_log", accounts: true, passkeys: true},
+	} {
+		exec(`ALTER TABLE ` + c.table + ` RENAME TO away`)
+		got, err := ReadEnded(ctx, db, time.Now().Add(time.Hour))
+		if err == nil {
+			t.Errorf("%s: no error", c.table)
+		}
+		if len(got.Accounts) > 0 != c.accounts || slices.Contains(got.Passkeys, "cred-1") != c.passkeys || got.PasskeysUnread == c.passkeys || len(got.Marks) > 0 != c.marks {
+			t.Errorf("%s: %d accounts, passkeys %v (unread %v), %d marks", c.table, len(got.Accounts), got.Passkeys, got.PasskeysUnread, len(got.Marks))
+		}
+		exec(`ALTER TABLE away RENAME TO ` + c.table)
+	}
+}
