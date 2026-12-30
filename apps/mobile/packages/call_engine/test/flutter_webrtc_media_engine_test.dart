@@ -569,6 +569,31 @@ void main() {
       expect(senderActive, isTrue);
     });
 
+    test('is changed on a Mac while the call sends nothing, and the call sends again after', () async {
+      await pc.attachLocalTrack(mic);
+      expect(senderActive, isTrue);
+      calls.clear();
+      late bool sending;
+      await FlutterWebRtcPeerConnection.whileNoneSends(() async => sending = senderActive);
+      expect(sending, isFalse);
+      expect(senderActive, isTrue);
+      expect(sent(), <Object?>['', 'mic-native']);
+
+      // One that does not change leaves no call silent
+      await expectLater(
+        FlutterWebRtcPeerConnection.whileNoneSends(() async => throw StateError('gone')),
+        throwsStateError,
+      );
+      expect(senderActive, isTrue);
+
+      // Muted meanwhile, it stays silent until it is unmuted
+      await FlutterWebRtcPeerConnection.whileNoneSends(() async => mic.enabled = false);
+      expect(senderActive, isFalse);
+      mic.enabled = true;
+      await settle();
+      expect(senderActive, isTrue);
+    });
+
     test('tries on when WebRTC refuses to switch it on', () async {
       mic.enabled = false;
       await pc.attachLocalTrack(mic);
