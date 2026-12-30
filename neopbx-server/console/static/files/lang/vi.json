@@ -2301,6 +2301,7 @@
       "opened": "Đã mở cửa"
     },
     "emergency_other": {
+      "elsewhere": "Đang có cuộc gọi khẩn cấp trên một tổng đài khác, nên cuộc gọi này phải chờ.",
       "stay": "Ở lại cuộc gọi khẩn cấp",
       "take": "Nhận cuộc gọi khác",
       "text": "Nhận cuộc gọi khác trong khi đang gọi khẩn cấp? Dịch vụ khẩn cấp vẫn nghe thấy bạn."

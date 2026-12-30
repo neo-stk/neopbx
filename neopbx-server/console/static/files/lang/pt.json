@@ -2301,6 +2301,7 @@
       "opened": "Porta aberta"
     },
     "emergency_other": {
+      "elsewhere": "Há uma chamada de emergência em outro sistema telefônico, então esta chamada precisa esperar.",
       "stay": "Ficar na chamada de emergência",
       "take": "Atender a outra chamada",
       "text": "Atender outra chamada durante a chamada de emergência? O serviço de emergência continua a ouvir você."

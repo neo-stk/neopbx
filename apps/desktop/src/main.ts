@@ -54,10 +54,10 @@ import {
 	CHANNEL,
 	deviceNameHint,
 	readCallAction,
+	readCallId,
 	readIncomingAction,
 	readState,
 	readSystemId,
-	readTurn,
 	USER_STATUSES,
 	waitsForAnother,
 	type BesideQuestion,
@@ -70,7 +70,7 @@ import {
 	type UserStatus
 } from './bridge.ts';
 import { CallPageTracker } from './call-page.ts';
-import { EmergencyQuestion } from './emergency-question.ts';
+import { EmergencyQuestion, type Turn } from './emergency-question.ts';
 import { isMiniRequest, MINI_FRAME, miniBounds } from './mini.ts';
 import {
 	clampToArea,
@@ -186,6 +186,8 @@ interface SystemHost {
 	retryTimer: NodeJS.Timeout | null;
 	ssoUntil: number;
 	state: DesktopState | null;
+	/** When the page's process last ended by itself (0: never): it is loaded again once a minute at most */
+	pageGoneAt: number;
 	pendingDial: DialRequest[];
 	grantedHidKeys: Set<string>;
 	localRecents: RecentNumber[];
@@ -262,27 +264,39 @@ const quitQuestion = new QuitQuestion(
 	async (o) => (await dialog.showMessageBox({ type: 'question', ...o })).response,
 	() => app.quit()
 );
-/** The page that shows the question beside its emergency call now */
-let besideAsked: { systemId: string; question: BesideQuestion; answer: (take: boolean) => void } | null =
-	null;
+/** The question a page shows beside its emergency call now */
+let besideAsked: {
+	systemId: string;
+	question: BesideQuestion;
+	shown: () => void;
+	answer: (take: boolean) => void;
+} | null = null;
 let besideCount = 0;
 /** Asked before a page takes a call beside an emergency call on another phone system */
 const emergencyQuestion = new EmergencyQuestion(
 	() => [...hosts.values()].map((h) => [h.system.id, h.offline ? null : h.state] as const),
-	(systemId, emergency, over) =>
+	(systemId, shown, over) =>
 		new Promise((answer, fail) => {
 			const window = hosts.get(systemId)?.window;
 			if (!window || window.isDestroyed()) return fail(new Error('no page to ask on'));
 			const tell = (question: BesideQuestion | null) => {
 				if (!window.isDestroyed()) window.webContents.send(CHANNEL.besideChange, question);
 			};
-			const asked = (besideAsked = { systemId, question: { id: ++besideCount, emergency }, answer });
+			const asked = (besideAsked = {
+				systemId,
+				question: { id: ++besideCount },
+				shown: () => {
+					shown();
+					// Only now: a page that shows nothing must not cover the person's own
+					switchToSystem(systemId, { show: true, focus: true });
+				},
+				answer
+			});
 			over.addEventListener('abort', () => {
 				if (besideAsked === asked) besideAsked = null;
 				tell(null);
 				answer(false);
 			});
-			switchToSystem(systemId, { show: true, focus: true });
 			tell(asked.question);
 		})
 );
@@ -750,6 +764,7 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		retryTimer: null,
 		ssoUntil: 0,
 		state: null,
+		pageGoneAt: 0,
 		pendingDial: [],
 		grantedHidKeys: new Set(),
 		localRecents: [],
@@ -868,8 +883,23 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		enterOffline(host, isCertErr);
 	});
 
+	// What a page reported ends with it: its calls are gone, an emergency call too
+	const pageGone = () => {
+		host.state = null;
+		updateAllUi();
+	};
+	win.webContents.on('render-process-gone', (_e, details) => {
+		diagnostics.warn('system.page_gone', `id=${system.id} reason=${details.reason}`);
+		pageGone();
+		if (quitting || host.offline || Date.now() - host.pageGoneAt < PAGE_GONE_AGAIN_MS) return;
+		host.pageGoneAt = Date.now();
+		host.loads.load(`${system.origin}/phone`);
+	});
 	// A page arrived in the window: what the app loaded, where the person went, or a move inside the page
-	win.webContents.on('did-navigate', () => host.loads.settled());
+	win.webContents.on('did-navigate', () => {
+		pageGone();
+		host.loads.settled();
+	});
 	win.webContents.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
 		if (isMainFrame) host.loads.settled();
 	});
@@ -901,6 +931,7 @@ async function refreshEmergencyList(host: SystemHost, timeoutMs?: number): Promi
  * loaded (#1362).
  */
 const LINK_LIST_WAIT_MS = 1_500;
+const PAGE_GONE_AGAIN_MS = 60_000;
 
 /** Reads the signed-in user's status from the server so the tray menu reflects it even before caller-ui reports it. */
 async function refreshSystemStatusFromServer(host: SystemHost): Promise<void> {
@@ -2355,26 +2386,34 @@ function handleIpc(): void {
 		updateAllUi();
 	});
 
-	ipcMain.handle(CHANNEL.mayTakeCall, async (e, v: unknown) => {
+	ipcMain.handle(CHANNEL.mayTakeCall, async (e, v: unknown): Promise<Turn> => {
 		const host = validatedBridgeHost(e);
-		const turn = readTurn(v);
-		if (!host || !turn) return false;
+		const callId = readCallId(v);
+		if (!host || callId === null) return 'unasked';
 		const id = host.system.id;
 		const asks = emergencyQuestion.up(id);
-		const may = await emergencyQuestion.mayTake(id, turn.callId, turn.emergency);
+		const said = await emergencyQuestion.mayTake(id, callId);
 		// The emergency call ended first: back to the page whose call goes on now
-		if (may && asks && !emergencyQuestion.up(id)) switchToSystem(id, { show: true, focus: true });
-		return may;
+		if (said === 'go' && asks && !emergencyQuestion.up(id)) switchToSystem(id, { show: true, focus: true });
+		return said;
 	});
-	// Also for a page that loaded anew meanwhile
-	ipcMain.handle(CHANNEL.besideGet, (e) => {
+	ipcMain.on(CHANNEL.emergencyDialled, (e) => {
 		const host = validatedBridgeHost(e);
-		return host && besideAsked?.systemId === host.system.id ? besideAsked.question : null;
+		if (host) emergencyQuestion.numberDialled(host.system.id);
+	});
+	const besideOf = (e: IpcMainEvent | IpcMainInvokeEvent) => {
+		const host = validatedBridgeHost(e);
+		return host && besideAsked?.systemId === host.system.id ? besideAsked : null;
+	};
+	// Also for a page that loaded anew meanwhile
+	ipcMain.handle(CHANNEL.besideGet, (e) => besideOf(e)?.question ?? null);
+	ipcMain.on(CHANNEL.besideShown, (e, id: unknown) => {
+		const asked = besideOf(e);
+		if (asked?.question.id === id) asked?.shown();
 	});
 	ipcMain.on(CHANNEL.besideAnswer, (e, id: unknown, take: unknown) => {
-		const host = validatedBridgeHost(e);
-		if (host && besideAsked?.systemId === host.system.id && besideAsked.question.id === id)
-			besideAsked.answer(take === true);
+		const asked = besideOf(e);
+		if (asked?.question.id === id) asked?.answer(take === true);
 	});
 
 	// The fax printer's printouts for the web caller's sender (fax/fax-handoff.ts)

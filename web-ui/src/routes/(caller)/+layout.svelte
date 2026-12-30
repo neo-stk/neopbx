@@ -258,12 +258,19 @@
 				}
 			},
 			failed: (err) => ui.say(err instanceof StayedInCall ? '' : t('webcaller.call_failed')),
-			askBeside: (emergency, number) => ui.askBesideElsewhere(emergency, number)
+			askBeside: (emergency, shown) => ui.askBesideElsewhere(emergency, shown)
 		});
 		// An emergency call on another phone system, which only the app knows of
-		phone.phone.askElsewhere = bridge.mayTakeCall
-			? async (other, number) =>
-					(await bridge.mayTakeCall?.(other ? safeCallId(other) : '', number)) !== false
+		phone.phone.elsewhere = bridge.mayTakeCall
+			? {
+					ask: async (other) => {
+						const id = other === null ? '' : safeCallId(other);
+						const said = await bridge.mayTakeCall!(id).catch(() => 'unasked');
+						if (said === 'unasked') ui.say(t('caller.emergency_other.elsewhere'));
+						return said === 'go';
+					},
+					emergencyDialled: () => bridge.emergencyDialled?.()
+				}
 			: null;
 		// Printouts of the app's fax printer open the fax sender (lib/fax/printouts.svelte.ts)
 		const stopPrintouts = callerPrintouts.start(bridge);
@@ -275,7 +282,7 @@
 		return () => {
 			stopDesktopLists();
 			stopBridge();
-			phone.phone.askElsewhere = null;
+			phone.phone.elsewhere = null;
 			desktopSystems.clear();
 		};
 	}

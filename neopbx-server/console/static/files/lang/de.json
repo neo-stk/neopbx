@@ -2301,6 +2301,7 @@
       "opened": "Tür geöffnet"
     },
     "emergency_other": {
+      "elsewhere": "Auf einer anderen Telefonanlage läuft ein Notruf, deshalb muss dieser Anruf warten.",
       "stay": "Im Notruf bleiben",
       "take": "Anderen Anruf führen",
       "text": "Während des Notrufs noch einen Anruf führen? Die Notrufstelle hört dich weiter."

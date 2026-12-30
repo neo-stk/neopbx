@@ -2301,6 +2301,7 @@
       "opened": "Kapı açıldı"
     },
     "emergency_other": {
+      "elsewhere": "Başka bir telefon sisteminde acil arama var, bu yüzden bu aramanın beklemesi gerekiyor.",
       "stay": "Acil aramada kal",
       "take": "Diğer görüşmeyi yap",
       "text": "Acil arama sırasında başka bir görüşme yapılsın mı? Acil servis sizi duymaya devam eder."

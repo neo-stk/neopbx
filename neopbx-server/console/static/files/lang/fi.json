@@ -2301,6 +2301,7 @@
       "opened": "Ovi avattu"
     },
     "emergency_other": {
+      "elsewhere": "Toisessa puhelinjärjestelmässä on hätäpuhelu käynnissä, joten tämän puhelun on odotettava.",
       "stay": "Pysy hätäpuhelussa",
       "take": "Ota toinen puhelu",
       "text": "Otetaanko toinen puhelu hätäpuhelun aikana? Hätäkeskus kuulee sinut edelleen."

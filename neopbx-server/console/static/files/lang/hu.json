@@ -2301,6 +2301,7 @@
       "opened": "Ajtó kinyitva"
     },
     "emergency_other": {
+      "elsewhere": "Egy másik telefonrendszeren segélyhívás van folyamatban, ezért ennek a hívásnak várnia kell.",
       "stay": "Maradok a segélyhívásban",
       "take": "Másik hívás felvétele",
       "text": "Felveszel egy másik hívást a segélyhívás közben? A segélyszolgálat továbbra is hall téged."

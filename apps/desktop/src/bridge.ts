@@ -30,7 +30,9 @@ export const CHANNEL = {
 	mayTakeCall: 'neopbx:may-take-call',
 	besideGet: 'neopbx:beside-get',
 	besideChange: 'neopbx:beside-change',
+	besideShown: 'neopbx:beside-shown',
 	besideAnswer: 'neopbx:beside-answer',
+	emergencyDialled: 'neopbx:emergency-dialled',
 	systemsGet: 'neopbx:systems-get',
 	systemsChange: 'neopbx:systems-change',
 	systemsSwitch: 'neopbx:systems-switch',
@@ -239,21 +241,15 @@ export const waitsForAnother = (s: DesktopState | null): boolean => !!s?.in_call
 /** The question beside the page's emergency call, about a call on another phone system. */
 export interface BesideQuestion {
 	id: number;
-	/** That one is an emergency number */
-	emergency: boolean;
 }
 
 /** What the page is told: the question to show, null for none. Anything malformed is none. */
 export const readBesideQuestion = (v: unknown): BesideQuestion | null =>
-	isObject(v) && typeof v.id === 'number' && typeof v.emergency === 'boolean'
-		? { id: v.id, emergency: v.emergency }
-		: null;
+	isObject(v) && typeof v.id === 'number' ? { id: v.id } : null;
 
-/** The call a page asks about: its id, '' for one it dials, and whether that is an emergency number. Null when malformed. */
-export function readTurn(v: unknown): { callId: string; emergency: boolean } | null {
-	if (!isObject(v) || typeof v.callId !== 'string' || typeof v.emergency !== 'boolean') return null;
-	return v.callId === '' || ID.test(v.callId) ? { callId: v.callId, emergency: v.emergency } : null;
-}
+/** The call a page asks about: its id, '' for one it dials, null when malformed. */
+export const readCallId = (v: unknown): string | null =>
+	v === '' || (typeof v === 'string' && ID.test(v)) ? v : null;
 
 /** A state the page reports, or null when malformed. Copies only validated own fields. */
 export function readState(v: unknown): DesktopState | null {

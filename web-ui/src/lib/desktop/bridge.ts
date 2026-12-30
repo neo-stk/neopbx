@@ -138,8 +138,6 @@ export interface FaxPrintoutsBridge {
 /** The question to show beside this page's emergency call, about a call on another phone system */
 export interface BesideQuestion {
 	id: number;
-	/** That one is an emergency number */
-	emergency: boolean;
 }
 
 export interface DesktopBridge extends FaxPrintoutsBridge {
@@ -156,10 +154,17 @@ export interface DesktopBridge extends FaxPrintoutsBridge {
 	onStatusChange?(listener: (status: UserStatus) => void): () => void;
 	onSystemEvent?(listener: (event: SystemLifecycleEvent) => void): () => void;
 	getSystemQuiet?(): Promise<boolean>;
-	/** Whether the page may turn to a call ('' for one it dials): false when the person stays in an emergency call on another phone system */
-	mayTakeCall?(callId: string, emergency: boolean): Promise<boolean>;
+	/**
+	 * Whether the page may turn to a call ('' for one it dials): 'stay' when the person stays in an emergency
+	 * call on another phone system, 'unasked' when they could not be asked. Not for an emergency number
+	 */
+	mayTakeCall?(callId: string): Promise<'go' | 'stay' | 'unasked'>;
+	/** The person dials an emergency number, which waits for nobody */
+	emergencyDialled?(): void;
 	getBesideQuestion?(): Promise<BesideQuestion | null>;
 	onBesideQuestion?(listener: (question: BesideQuestion | null) => void): () => void;
+	/** The person sees the question. Without this within a second it counts as not asked */
+	besideQuestionShown?(id: number): void;
 	answerBesideQuestion?(id: number, take: boolean): void;
 }
 
@@ -332,11 +337,11 @@ export interface DesktopHost {
 	onQuiet?(quiet: boolean): void;
 	/** A call the app asked for could not start */
 	failed?(err: unknown): void;
-	/** Asks beside this page's emergency call whether the person takes a call on another phone system */
+	/** Asks beside this page's emergency call whether the person takes a call on another phone system; null when it can't */
 	askBeside?(
 		emergency: string,
-		emergencyNumber: boolean
-	): { answer: Promise<BesideAnswer>; close: () => void };
+		shown: () => void
+	): { answer: Promise<BesideAnswer>; close: () => void } | null;
 }
 
 /**
@@ -469,13 +474,11 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 		shown = null;
 		const emergency = lastSnap?.calls.find(emergencyUp);
 		if (!q) return;
-		if (!emergency || !host.askBeside) {
-			// Over by now, which the report says; without a screen to ask on only an emergency number goes out
-			if (emergency) bridge.answerBesideQuestion?.(q.id, q.emergency);
-			else report(true);
-			return;
-		}
-		const asked = host.askBeside(emergency.id, q.emergency);
+		// Over by now, which the report says
+		if (!emergency) return report(true);
+		// Nowhere to show it: the app hears nothing, and takes it as not asked
+		const asked = host.askBeside?.(emergency.id, () => bridge.besideQuestionShown?.(q.id));
+		if (!asked) return;
 		shown = { id: q.id, close: asked.close };
 		// When the emergency call is over first, the report says so
 		void asked.answer.then((a) => {

@@ -2301,6 +2301,7 @@
       "opened": "Dveře otevřeny"
     },
     "emergency_other": {
+      "elsewhere": "Na jiné ústředně probíhá tísňové volání, proto musí tento hovor počkat.",
       "stay": "Zůstat v tísňovém volání",
       "take": "Přijmout další hovor",
       "text": "Přijmout další hovor během tísňového volání? Tísňová linka vás bude dál slyšet."

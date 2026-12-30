@@ -2301,6 +2301,7 @@
       "opened": "Door opened"
     },
     "emergency_other": {
+      "elsewhere": "There is an emergency call on another phone system, so this call has to wait.",
       "stay": "Stay in the emergency call",
       "take": "Take the other call",
       "text": "Take another call during the emergency call? The emergency service keeps hearing you."

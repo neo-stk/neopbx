@@ -1844,19 +1844,20 @@ describe('another call beside an emergency call', () => {
 	test('in the desktop app it asks for an emergency call on another phone system before each turn', async () => {
 		await registered();
 		let may = false;
-		const turns: [string | null, boolean][] = [];
-		phone.askElsewhere = async (other, number) => {
-			turns.push([other, number]);
-			return may;
+		const turns: (string | null)[] = [];
+		const emergencyDialled = vi.fn();
+		phone.elsewhere = {
+			ask: async (other) => {
+				turns.push(other);
+				return may;
+			},
+			emergencyDialled
 		};
 		await expect(phone.call('202')).rejects.toThrow(StayedInCall);
 		const b = r.ua().ring('203');
 		await phone.answer(b.id);
 		expect(b.did).toEqual([]);
-		expect(turns).toEqual([
-			[null, false],
-			[b.id, false]
-		]);
+		expect(turns).toEqual([null, b.id]);
 
 		may = true;
 		await phone.answer(b.id);
@@ -1872,10 +1873,17 @@ describe('another call beside an emergency call', () => {
 		await settle();
 		expect(b.did.at(-1)).toBe('unhold');
 
-		// Its own emergency call is asked about here, and only then the app
+		// An emergency number waits for nobody, also when the app never answers
 		turns.length = 0;
+		phone.elsewhere.ask = (other) => {
+			turns.push(other);
+			return new Promise(() => undefined);
+		};
+		expect(emergencyDialled).not.toHaveBeenCalled();
 		await phone.call('112');
-		expect(turns).toEqual([[null, true]]);
+		expect(turns).toEqual([]);
+		expect(emergencyDialled).toHaveBeenCalledOnce();
+		phone.elsewhere.ask = async () => may;
 
 		// Said yes beside this page's own once: only the app is asked again
 		asked = [];

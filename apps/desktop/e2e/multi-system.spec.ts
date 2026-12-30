@@ -458,14 +458,17 @@ test('rings on a background system during a live call without interrupting and b
 test('asks beside an emergency call, on its own page, before another system turns to a call', async () => {
 	type Bridge = {
 		reportState(s: unknown): void;
-		mayTakeCall(id: string, emergency: boolean): Promise<boolean>;
-		getBesideQuestion(): Promise<{ id: number; emergency: boolean } | null>;
+		mayTakeCall(id: string): Promise<string>;
+		emergencyDialled(): void;
+		getBesideQuestion(): Promise<{ id: number } | null>;
+		besideQuestionShown(id: number): void;
 		answerBesideQuestion(id: number, take: boolean): void;
 	};
+	type Win = { neopbxDesktop: Bridge };
 	const report = (page: Page, state: object) =>
 		page.evaluate(
 			(s) =>
-				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.reportState({
+				(window as unknown as Win).neopbxDesktop.reportState({
 					registration: 'registered',
 					in_call: false,
 					ringing: [],
@@ -475,28 +478,32 @@ test('asks beside an emergency call, on its own page, before another system turn
 			state
 		);
 	const emergency = { in_call: true, emergency_call: 'talking' };
-	const turn = (page: Page, id: string, number = false) =>
-		page.evaluate(
-			([id, number]) =>
-				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.mayTakeCall(
-					id as string,
-					number as boolean
-				),
-			[id, number]
-		);
+	const turn = (page: Page, id: string) =>
+		page.evaluate((id) => (window as unknown as Win).neopbxDesktop.mayTakeCall(id), id);
 	const question = (page: Page) =>
-		page.evaluate(() => (window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.getBesideQuestion());
-	const say = async (page: Page, take: boolean) => {
+		page.evaluate(() => (window as unknown as Win).neopbxDesktop.getBesideQuestion());
+	/** The page has the question on its screen, as the web caller says */
+	const shows = async (page: Page) => {
+		await expect.poll(() => question(page), { intervals: [50] }).not.toBeNull();
 		const id = (await question(page))!.id;
-		await page.evaluate(
+		await page.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id), id);
+		return id;
+	};
+	const answer = (page: Page, id: number, take: boolean) =>
+		page.evaluate(
 			([id, take]) =>
-				(window as unknown as { neopbxDesktop: Bridge }).neopbxDesktop.answerBesideQuestion(
-					id as number,
-					take as boolean
-				),
+				(window as unknown as Win).neopbxDesktop.answerBesideQuestion(id as number, take as boolean),
 			[id, take]
 		);
-	};
+	const front = (srv: FakeServer) =>
+		app.evaluate(
+			({ BrowserWindow }, url) => {
+				const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith(url));
+				w?.show();
+				return w?.isVisible() ?? false;
+			},
+			srv.url
+		);
 	const inFront = (srv: FakeServer) =>
 		app.evaluate(
 			({ BrowserWindow }, url) =>
@@ -505,32 +512,32 @@ test('asks beside an emergency call, on its own page, before another system turn
 					?.isVisible() ?? false,
 			srv.url
 		);
+	expect(await front(srvB)).toBe(true);
 
 	// Without an emergency call nothing is asked
-	expect(await turn(pageB, 'ring-b')).toBe(true);
+	expect(await turn(pageB, 'ring-b')).toBe('go');
 	await report(pageA, emergency);
 	await report(pageB, { ringing: [{ call_id: 'ring-b', number: '201', name: 'Jonas Weber' }] });
 
-	for (const take of [false, true]) {
-		const may = turn(pageB, 'ring-b');
-		await expect.poll(() => question(pageA)).toMatchObject({ emergency: false });
-		expect(await question(pageB)).toBeNull();
-		await expect.poll(() => inFront(srvA)).toBe(true);
-		await say(pageA, take);
-		expect(await may).toBe(take);
-		expect(await question(pageA)).toBeNull();
-	}
+	// A page that shows nothing holds nobody up
+	expect(await turn(pageB, 'ring-b')).toBe('unasked');
+	expect(await question(pageA)).toBeNull();
 
-	// An emergency number takes the place of the open question, and the other call is not taken
-	const call = turn(pageB, 'ring-b');
-	await expect.poll(() => question(pageA)).toMatchObject({ emergency: false });
-	const number = turn(pageB, '', true);
-	await expect.poll(() => question(pageA)).toMatchObject({ emergency: true });
-	expect(await call).toBe(false);
-	// The emergency call is over before the answer: the number goes out, in front of the person
+	const yes = turn(pageB, 'ring-b');
+	const first = await shows(pageA);
+	await expect.poll(() => inFront(srvA)).toBe(true);
+	expect(await question(pageB)).toBeNull();
+	await answer(pageA, first, true);
+	expect(await yes).toBe('go');
+
+	// An emergency number waits for nobody and ends the question
+	const left = turn(pageB, 'ring-b');
+	await shows(pageA);
+	await pageB.evaluate(() => (window as unknown as Win).neopbxDesktop.emergencyDialled());
+	expect(await left).toBe('stay');
+	expect(await question(pageA)).toBeNull();
+
 	await report(pageA, {});
-	expect(await number).toBe(true);
-	await expect.poll(() => inFront(srvB)).toBe(true);
 	await report(pageB, {});
 });
 
@@ -902,4 +909,44 @@ test('renames, reorders and removes a phone system while clearing its partition'
 		)
 	).toBe(deviceNameHint(os.hostname()));
 	await settingsWin.close();
+	pageB = pageB2;
+});
+
+// Last: Playwright has no page after a crash
+test('a page that crashes in an emergency call holds nobody up, and is loaded again', async () => {
+	type Bridge = {
+		reportState(s: unknown): void;
+		mayTakeCall(id: string): Promise<string>;
+		getBesideQuestion(): Promise<{ id: number } | null>;
+		besideQuestionShown(id: number): void;
+	};
+	type Win = { neopbxDesktop: Bridge };
+	await pageA.evaluate(() =>
+		(window as unknown as Win).neopbxDesktop.reportState({
+			registration: 'registered',
+			in_call: true,
+			emergency_call: 'talking',
+			ringing: []
+		})
+	);
+	const may = pageB.evaluate(() => (window as unknown as Win).neopbxDesktop.mayTakeCall(''));
+	const question = () => pageA.evaluate(() => (window as unknown as Win).neopbxDesktop.getBesideQuestion());
+	await expect.poll(question, { intervals: [50] }).not.toBeNull();
+	const id = (await question())!.id;
+	await pageA.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id), id);
+	await app.evaluate(({ BrowserWindow }, url) => {
+		BrowserWindow.getAllWindows()
+			.find((w) => w.webContents.getURL().startsWith(url))
+			?.webContents.forcefullyCrashRenderer();
+	}, srvA.url);
+	expect(await may).toBe('go');
+	expect(await pageB.evaluate(() => (window as unknown as Win).neopbxDesktop.mayTakeCall(''))).toBe('go');
+	await expect
+		.poll(() =>
+			app.evaluate(({ BrowserWindow }, url) => {
+				const c = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith(url))?.webContents;
+				return c && !c.isCrashed() ? c.executeJavaScript("document.querySelector('h1')?.textContent") : null;
+			}, srvA.url)
+		)
+		.toBe('Fernhill IT');
 });

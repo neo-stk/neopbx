@@ -2301,6 +2301,7 @@
       "opened": "Døren er åpnet"
     },
     "emergency_other": {
+      "elsewhere": "Det pågår et nødanrop på et annet telefonsystem, så dette anropet må vente.",
       "stay": "Bli i nødanropet",
       "take": "Ta den andre samtalen",
       "text": "Vil du ta en annen samtale under nødanropet? Nødsentralen hører deg fortsatt."

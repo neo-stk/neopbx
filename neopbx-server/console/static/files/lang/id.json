@@ -2301,6 +2301,7 @@
       "opened": "Pintu dibuka"
     },
     "emergency_other": {
+      "elsewhere": "Ada panggilan darurat di sistem telepon lain, jadi panggilan ini harus menunggu.",
       "stay": "Tetap di panggilan darurat",
       "take": "Ambil panggilan lain",
       "text": "Ambil panggilan lain selama panggilan darurat? Layanan darurat tetap mendengar Anda."

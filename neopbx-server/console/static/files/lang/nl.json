@@ -2301,6 +2301,7 @@
       "opened": "Deur geopend"
     },
     "emergency_other": {
+      "elsewhere": "Er loopt een noodoproep op een andere telefooncentrale, dus dit gesprek moet wachten.",
       "stay": "In de noodoproep blijven",
       "take": "Ander gesprek voeren",
       "text": "Een ander gesprek voeren tijdens de noodoproep? De hulpdienst blijft je horen."

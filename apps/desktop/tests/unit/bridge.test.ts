@@ -3,7 +3,7 @@ import {
 	clickGate,
 	deviceNameHint,
 	readCallAction,
-	readTurn,
+	readCallId,
 	readDial,
 	readIncomingAction,
 	readState,
@@ -53,15 +53,9 @@ describe('the bridge’s checks', () => {
 	});
 
 	it('take the id of a call, or none for one the page dials', () => {
-		for (const ok of [
-			{ callId: '', emergency: true },
-			{ callId: 'a1-b2', emergency: false }
-		])
-			expect(readTurn(ok)).toEqual(ok);
-		for (const callId of [null, undefined, 7, 'a b', '../etc', 'x'.repeat(129)])
-			expect(readTurn({ callId, emergency: false })).toBeNull();
-		for (const bad of ['a1', { callId: 'a1' }, { callId: 'a1', emergency: 1 }])
-			expect(readTurn(bad)).toBeNull();
+		for (const ok of ['', 'a1-b2']) expect(readCallId(ok)).toBe(ok);
+		for (const bad of [null, undefined, 7, 'a b', '../etc', 'x'.repeat(129)])
+			expect(readCallId(bad)).toBeNull();
 	});
 
 	it('refuse a state of another shape', () => {

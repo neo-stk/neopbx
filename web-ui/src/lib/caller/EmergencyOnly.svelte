@@ -8,6 +8,7 @@
 	import { EMERGENCY_NOTICE_KEY } from '#lib/softphone/labels.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
+	import EmergencyQuestion from './EmergencyQuestion.svelte';
 	import { microphoneView } from './microphone.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import { ui, upCalls } from './ui.svelte.ts';
@@ -38,6 +39,8 @@
 		<p class="alert" role="alert">{t(EMERGENCY_NOTICE_KEY[snap.emergency_notice.code])}</p>
 	{/if}
 	{#if micFailed}<p class="alert" role="alert">{micFailed}</p>{/if}
+	<!-- The desktop app asks here about a call on another phone system -->
+	{#if ui.question}{#key ui.question}<EmergencyQuestion />{/key}{/if}
 	{#if current}
 		<div class="call">
 			<CallPanel

@@ -2301,6 +2301,7 @@
       "opened": "Porta aperta"
     },
     "emergency_other": {
+      "elsewhere": "È in corso una chiamata di emergenza su un altro centralino, quindi questa chiamata deve aspettare.",
       "stay": "Resta nella chiamata di emergenza",
       "take": "Passa anche all'altra chiamata",
       "text": "Vuoi parlare in un'altra chiamata durante la chiamata di emergenza? Il servizio di emergenza continua a sentirti."

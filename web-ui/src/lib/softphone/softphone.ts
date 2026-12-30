@@ -1506,11 +1506,12 @@ export class Softphone {
 		null;
 
 	/**
-	 * Asks the desktop app before the person turns to a call (null: one they
-	 * dial): their emergency call may be on another phone system, whose calls
-	 * this page doesn't know. Null in a browser.
+	 * The desktop app, as the person's emergency call may be on another phone
+	 * system, whose calls this page doesn't know. `ask`: whether they may turn
+	 * to a call (null: one they dial). `emergencyDialled`: an emergency number
+	 * goes out, which waits for nobody. Null in a browser.
 	 */
-	askElsewhere: ((other: string | null, emergencyNumber: boolean) => Promise<boolean>) | null = null;
+	elsewhere: { ask: (other: string | null) => Promise<boolean>; emergencyDialled: () => void } | null = null;
 
 	/**
 	 * The emergency call that is up beside `other`. One that still rings
@@ -1530,8 +1531,12 @@ export class Softphone {
 		const c = this.emergencyBeside(other, dialsEmergency);
 		const agreed = other !== null && c !== null && this.calls.get(other)?.agreed === c.id;
 		const answer = c && !agreed ? ((await this.askBeside?.(c.id, other, dialsEmergency)) ?? 'stay') : 'take';
-		if (answer === 'stay' || !this.askElsewhere) return answer;
-		return (await this.askElsewhere(other, dialsEmergency)) ? answer : 'stay';
+		if (answer === 'stay' || !this.elsewhere) return answer;
+		if (dialsEmergency) {
+			this.elsewhere.emergencyDialled();
+			return answer;
+		}
+		return (await this.elsewhere.ask(other)) ? answer : 'stay';
 	}
 
 	/**
@@ -1761,7 +1766,7 @@ export class Softphone {
 		// It rings on meanwhile, and may be over by then. When the emergency
 		// call is over first, nothing stands against the person's Answer
 		if (
-			(this.emergencyBeside(id) || this.askElsewhere) &&
+			(this.emergencyBeside(id) || this.elsewhere) &&
 			((await this.beside(id)) === 'stay' || (c.state as CallState) !== 'ringing_in')
 		)
 			return;
@@ -2082,7 +2087,7 @@ export class Softphone {
 	private asksFirst(c: Call): boolean {
 		if (c.emergency) return false;
 		const emergency = this.emergencyBeside(c.id);
-		return (emergency !== null && c.agreed !== emergency.id) || this.askElsewhere !== null;
+		return (emergency !== null && c.agreed !== emergency.id) || this.elsewhere !== null;
 	}
 
 	private turnToOnceAsked(id: string): void {

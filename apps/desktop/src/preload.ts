@@ -16,6 +16,7 @@ import {
 	deviceNameHint,
 	readBesideQuestion,
 	readCallAction,
+	readCallId,
 	readFaxPrintout,
 	readFaxPrintoutsEvent,
 	readDial,
@@ -23,7 +24,6 @@ import {
 	readSystemEvent,
 	readSystemId,
 	readSystemsSnapshot,
-	readTurn,
 	readUserStatus,
 	type BesideQuestion,
 	type CallAction,
@@ -33,6 +33,7 @@ import {
 	type SystemLifecycleEvent,
 	type UserStatus
 } from './bridge.ts';
+import type { Turn } from './emergency-question.ts';
 import type { SystemsSnapshot } from './systems.ts';
 
 const server =
@@ -107,12 +108,17 @@ if (isTopFrame && server && location.origin === server) {
 			const s = readState(state);
 			if (s) ipcRenderer.send(CHANNEL.state, s);
 		},
-		// Before the page dials ('', with whether it is an emergency number) or
-		// takes one of its calls: false when the person stays in an emergency
-		// call on another phone system
-		async mayTakeCall(callId: unknown, emergency: unknown = false): Promise<boolean> {
-			const turn = readTurn({ callId, emergency });
-			return turn !== null && (await ipcRenderer.invoke(CHANNEL.mayTakeCall, turn)) === true;
+		// Before the page dials ('') or takes one of its calls: 'stay' when the
+		// person stays in an emergency call on another phone system, 'unasked'
+		// when they could not be asked. Never for an emergency number
+		async mayTakeCall(callId: unknown): Promise<Turn> {
+			const id = readCallId(callId);
+			const said: unknown = id === null ? null : await ipcRenderer.invoke(CHANNEL.mayTakeCall, id);
+			return said === 'go' || said === 'stay' ? said : 'unasked';
+		},
+		// The person dials an emergency number, which waits for nobody
+		emergencyDialled(): void {
+			ipcRenderer.send(CHANNEL.emergencyDialled);
 		},
 		// Whether to ask here, beside this page's emergency call, for a call on
 		// another phone system, and the answer
@@ -124,6 +130,10 @@ if (isTopFrame && server && location.origin === server) {
 			const l = listener as (q: BesideQuestion | null) => void;
 			besideListeners.add(l);
 			return () => void besideListeners.delete(l);
+		},
+		// The person sees it: without this within a second it counts as not asked
+		besideQuestionShown(id: unknown): void {
+			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideShown, id);
 		},
 		answerBesideQuestion(id: unknown, take: unknown): void {
 			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideAnswer, id, take === true);
