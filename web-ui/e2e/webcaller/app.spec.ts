@@ -179,6 +179,19 @@ async function openDemo(page: Page, scenario: string): Promise<void> {
 		.toBe('registered');
 }
 
+/** Both sides are connected: only then does a call take tones */
+async function expectCallUp(page: Page): Promise<void> {
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { neopbxWebCaller?: { snapshot: { calls: { state: string }[] } } })
+						.neopbxWebCaller?.snapshot.calls[0]?.state
+			)
+		)
+		.toBe('active');
+}
+
 test.describe('the recorded calls (#417)', () => {
 	// Mira Novak (300) has the seeded recordings of the support line
 	test.use({ role: 'manager' });
@@ -953,6 +966,8 @@ test.describe('on a desktop', () => {
 		await page.getByRole('button', { name: 'Answer' }).click();
 		const bar = page.getByRole('region', { name: 'Call with Nordlicht Bäckerei' });
 		await expect(bar).toBeVisible();
+		// The bar comes with the answer, a moment before the call is up and takes tones
+		await expectCallUp(page);
 		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
 		await page.keyboard.type('42');
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.dtmf).toBe('42');
