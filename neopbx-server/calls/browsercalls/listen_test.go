@@ -69,6 +69,10 @@ type heard struct {
 	// seconds from the start.
 	GapMS float64 `json:"gap_ms"`
 	GapAt float64 `json:"gap_at"`
+	// Silent and Mixed are the 20 ms blocks with nothing in them, and with
+	// something else than the tone. What is missing beyond them never came.
+	Silent int `json:"silent"`
+	Mixed  int `json:"mixed"`
 	// Others are the 20 ms blocks with another tone of the table in them.
 	Others map[string]int `json:"others"`
 }
@@ -90,6 +94,7 @@ func (c *control) heard(id string, hz float64) (heard, error) {
 const (
 	allOfIt  = 0.8
 	partOfIt = 0.25
+	silent   = 150
 )
 
 func heardIn(blocks []phonefarm.Block, rate int, start, end time.Time, hz float64) heard {
@@ -105,6 +110,10 @@ func heardIn(blocks []phonefarm.Block, rate int, start, end time.Time, hz float6
 			gap(b.At)
 			last = b.At
 			n++
+		} else if level(b.Samples) < silent {
+			h.Silent++
+		} else {
+			h.Mixed++
 		}
 		for _, other := range phonefarm.Tones {
 			if other != hz && share(b.Samples, rate, other) >= partOfIt {
@@ -131,11 +140,22 @@ func share(samples []int16, rate int, hz float64) float64 {
 		sum += x * x
 		s1, s2 = x+k*s1-s2, s1
 	}
-	n := float64(len(samples))
-	if n == 0 || math.Sqrt(sum/n) < 150 {
+	if level(samples) < silent {
 		return 0
 	}
-	return 2 * (s1*s1 + s2*s2 - k*s1*s2) / (n * sum)
+	return 2 * (s1*s1 + s2*s2 - k*s1*s2) / (float64(len(samples)) * sum)
+}
+
+// level is the root mean square of a block.
+func level(samples []int16) float64 {
+	if len(samples) == 0 {
+		return 0
+	}
+	var sum float64
+	for _, v := range samples {
+		sum += float64(v) * float64(v)
+	}
+	return math.Sqrt(sum / float64(len(samples)))
 }
 
 // The report names a gap, a foreign tone and nothing where there is none.
@@ -163,7 +183,7 @@ func TestWhatAPhoneHeard(t *testing.T) {
 		all[i] = block(i)
 	}
 	all[80] = block(80, 2700, 1700)
-	if h := heardIn(all, rate, start, end, 2700); h.GapMS != 420 || h.GapAt != 0.8 || h.Others[toneName(1700)] != 1 || len(h.Others) != 1 {
+	if h := heardIn(all, rate, start, end, 2700); h.GapMS != 420 || h.GapAt != 0.8 || h.Silent != 20 || h.Mixed != 1 || h.Others[toneName(1700)] != 1 || len(h.Others) != 1 {
 		t.Errorf("400 ms of silence and one block with another tone: %+v", h)
 	}
 	if h := heardIn(nil, rate, start, end, 2700); h.Tone != 0 || h.GapMS != 2000 {

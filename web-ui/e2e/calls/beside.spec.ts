@@ -38,6 +38,8 @@ interface Heard {
 	tone: number;
 	gap_ms: number;
 	gap_at: number;
+	silent: number;
+	mixed: number;
 	others: Record<string, number>;
 }
 
