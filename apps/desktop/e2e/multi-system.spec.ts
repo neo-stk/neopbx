@@ -461,7 +461,7 @@ test('asks beside an emergency call, on its own page, before another system turn
 		mayTakeCall(id: string): Promise<string>;
 		emergencyDialled(): void;
 		getBesideQuestion(): Promise<{ id: number } | null>;
-		besideQuestionShown(id: number): void;
+		besideQuestionShown(id: number, inSight: boolean): void;
 		answerBesideQuestion(id: number, take: boolean): void;
 	};
 	type Win = { neopbxDesktop: Bridge };
@@ -486,7 +486,7 @@ test('asks beside an emergency call, on its own page, before another system turn
 	const shows = async (page: Page) => {
 		await expect.poll(() => question(page), { intervals: [50] }).not.toBeNull();
 		const id = (await question(page))!.id;
-		await page.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id), id);
+		await page.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id, true), id);
 		return id;
 	};
 	const answer = (page: Page, id: number, take: boolean) =>
@@ -517,7 +517,10 @@ test('asks beside an emergency call, on its own page, before another system turn
 	// Without an emergency call nothing is asked
 	expect(await turn(pageB, 'ring-b')).toBe('go');
 	await report(pageA, emergency);
-	await report(pageB, { ringing: [{ call_id: 'ring-b', number: '201', name: 'Jonas Weber' }] });
+	await report(pageB, {
+		ringing: [{ call_id: 'ring-b', number: '201', name: 'Jonas Weber' }],
+		active_calls: [{ call_id: 'held-b', number: '202', name: 'Lea Brandt' }]
+	});
 
 	// A page that shows nothing holds nobody up
 	expect(await turn(pageB, 'ring-b')).toBe('unasked');
@@ -529,9 +532,11 @@ test('asks beside an emergency call, on its own page, before another system turn
 	expect(await question(pageB)).toBeNull();
 	await answer(pageA, first, true);
 	expect(await yes).toBe('go');
+	// The same call again: nobody asks
+	expect(await turn(pageB, 'ring-b')).toBe('go');
 
 	// An emergency number waits for nobody and ends the question
-	const left = turn(pageB, 'ring-b');
+	const left = turn(pageB, 'held-b');
 	await shows(pageA);
 	await pageB.evaluate(() => (window as unknown as Win).neopbxDesktop.emergencyDialled());
 	expect(await left).toBe('stay');
@@ -918,7 +923,7 @@ test('a page that crashes in an emergency call holds nobody up, and is loaded ag
 		reportState(s: unknown): void;
 		mayTakeCall(id: string): Promise<string>;
 		getBesideQuestion(): Promise<{ id: number } | null>;
-		besideQuestionShown(id: number): void;
+		besideQuestionShown(id: number, inSight: boolean): void;
 	};
 	type Win = { neopbxDesktop: Bridge };
 	await pageA.evaluate(() =>
@@ -933,7 +938,7 @@ test('a page that crashes in an emergency call holds nobody up, and is loaded ag
 	const question = () => pageA.evaluate(() => (window as unknown as Win).neopbxDesktop.getBesideQuestion());
 	await expect.poll(question, { intervals: [50] }).not.toBeNull();
 	const id = (await question())!.id;
-	await pageA.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id), id);
+	await pageA.evaluate((id) => (window as unknown as Win).neopbxDesktop.besideQuestionShown(id, true), id);
 	// Killed: a crash would first write a dump on some systems, and take minutes to end
 	await app.evaluate(({ BrowserWindow }, url) => {
 		const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith(url));

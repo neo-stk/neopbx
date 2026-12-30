@@ -288,13 +288,13 @@ describe('the desktop bridge', () => {
 		b.bridge.getBesideQuestion = async () => ({ id: 1 });
 		const asked: {
 			emergency: string;
-			shown: () => void;
+			shown: (inSight: boolean) => void;
 			answer: (a: BesideAnswer) => void;
 			close: () => void;
 		}[] = [];
 		let place = true;
 		const h = fakeHost();
-		const askBeside = (emergency: string, shown: () => void) => {
+		const askBeside = (emergency: string, shown: (inSight: boolean) => void) => {
 			if (!place) return null;
 			let answer!: (a: BesideAnswer) => void;
 			const done = new Promise<BesideAnswer>((r) => (answer = r));
@@ -312,8 +312,12 @@ describe('the desktop bridge', () => {
 
 		// Said only once a screen shows it
 		expect(confirmed).not.toHaveBeenCalled();
-		asked[0]!.shown();
-		expect(confirmed.mock.calls).toEqual([[1]]);
+		asked[0]!.shown(false);
+		asked[0]!.shown(true);
+		expect(confirmed.mock.calls).toEqual([
+			[1, false],
+			[1, true]
+		]);
 		asked[0]!.answer('take');
 		await Promise.resolve();
 		expect(answered.mock.calls).toEqual([[1, true]]);

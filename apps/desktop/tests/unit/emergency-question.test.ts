@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitsForAnother, type DesktopState } from '../../src/bridge.ts';
-import { EmergencyQuestion, QUIET_AFTER_NO_MS, SHOWN_WITHIN_MS } from '../../src/emergency-question.ts';
+import {
+	EmergencyQuestion,
+	IN_SIGHT_WITHIN_MS,
+	QUIET_AFTER_NO_MS,
+	SHOWN_WITHIN_MS
+} from '../../src/emergency-question.ts';
 
 const call = (call_id: string) => ({ call_id, number: '201', name: 'Jonas Weber' });
 const state = (s: Partial<DesktopState> = {}): DesktopState => ({
@@ -12,7 +17,12 @@ const state = (s: Partial<DesktopState> = {}): DesktopState => ({
 
 describe('a call beside an emergency call on another phone system', () => {
 	let states: Map<string, DesktopState | null>;
-	let asked: { on: string; over: AbortSignal; shown: () => void; answer: (yes: boolean) => void }[];
+	let asked: {
+		on: string;
+		over: AbortSignal;
+		shown: (inSight: boolean) => void;
+		answer: (yes: boolean) => void;
+	}[];
 	/** Whether a page shows the question at once, as a working one does */
 	let shows: boolean;
 	let question: EmergencyQuestion;
@@ -20,6 +30,14 @@ describe('a call beside an emergency call on another phone system', () => {
 		state({ in_call: true, emergency_call });
 	const last = () => asked.at(-1)!;
 	const settle = () => vi.advanceTimersByTimeAsync(0);
+	/** Takes the call with a yes to every question; how many there were */
+	const questions = async (callId: string, systemId = 'branch') => {
+		const before = asked.length;
+		const may = question.mayTake(systemId, callId);
+		if (asked.length > before) last().answer(true);
+		expect(await may).toBe('go');
+		return asked.length - before;
+	};
 
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -35,14 +53,15 @@ describe('a call beside an emergency call on another phone system', () => {
 			(on, shown, over) =>
 				new Promise((answer) => {
 					asked.push({ on, over, shown, answer });
-					if (shows) shown();
+					if (shows) shown(true);
 				})
 		);
 	});
 	afterEach(() => vi.useRealTimers());
 
 	it('is taken only after the yes, asked on the page with the emergency call', async () => {
-		for (const said of ['go', 'stay']) {
+		for (const said of ['stay', 'go']) {
+			await vi.advanceTimersByTimeAsync(QUIET_AFTER_NO_MS);
 			const may = question.mayTake('branch', 'r1');
 			expect(last().on).toBe('office');
 			await vi.advanceTimersByTimeAsync(30_000);
@@ -70,7 +89,7 @@ describe('a call beside an emergency call on another phone system', () => {
 		expect(await may).toBe('unasked');
 		expect(last().over.aborted).toBe(true);
 		// One that shows it late says so to nobody, and its answer counts no more
-		last().shown();
+		last().shown(true);
 		last().answer(true);
 		await settle();
 		shows = true;
@@ -84,6 +103,35 @@ describe('a call beside an emergency call on another phone system', () => {
 			() => Promise.reject(new Error('no window'))
 		);
 		expect(await nowhere.mayTake('branch', 'r1')).toBe('unasked');
+	});
+
+	it('waits 20 seconds on a page out of sight, and for ever on one the person sees', async () => {
+		shows = false;
+		const may = question.mayTake('branch', 'r1');
+		last().shown(false);
+		await vi.advanceTimersByTimeAsync(IN_SIGHT_WITHIN_MS - 1);
+		last().shown(true);
+		await vi.advanceTimersByTimeAsync(300_000);
+		expect(last().over.aborted).toBe(false);
+		// Minimised while it is open
+		last().shown(false);
+		await vi.advanceTimersByTimeAsync(IN_SIGHT_WITHIN_MS / 2);
+		last().shown(false);
+		await vi.advanceTimersByTimeAsync(IN_SIGHT_WITHIN_MS / 2);
+		expect(await may).toBe('unasked');
+		expect(last().over.aborted).toBe(true);
+	});
+
+	it('closes on a page that lost its own emergency call while another system still has one', async () => {
+		states.set('harbour', office());
+		const may = question.mayTake('branch', 'r1');
+		expect(last().on).toBe('office');
+		states.set('office', state());
+		question.changed();
+		expect(last().over.aborted).toBe(true);
+		expect(await may).toBe('unasked');
+		void question.mayTake('branch', 'r1');
+		expect(last().on).toBe('harbour');
 	});
 
 	it('goes on when the page with the emergency call crashes: that call is over with it', async () => {
@@ -155,6 +203,59 @@ describe('a call beside an emergency call on another phone system', () => {
 		await vi.advanceTimersByTimeAsync(1);
 		void question.mayTake('branch', 'h1');
 		expect(asked).toHaveLength(3);
+	});
+
+	it('asks once about a call while the same emergency call lasts', async () => {
+		expect(await questions('h1')).toBe(1);
+		question.changed();
+		expect(await questions('h1')).toBe(0);
+		// Another call is another question
+		expect(await questions('r1')).toBe(1);
+
+		// A dialled one, known by its id once somebody answers; a call that rings meanwhile is not it
+		expect(await questions('')).toBe(1);
+		states.set('branch', state({ ringing: [call('r9')], active_calls: [call('h1')] }));
+		question.changed();
+		states.set('branch', state({ active_calls: [call('h1'), call('r9'), call('d1')] }));
+		question.changed();
+		expect(await questions('d1')).toBe(0);
+		expect(await questions('r9')).toBe(1);
+		expect(await questions('')).toBe(1);
+
+		// A new emergency call asks again
+		states.set('office', state());
+		question.changed();
+		states.set('office', office());
+		question.changed();
+		expect(await questions('h1')).toBe(1);
+	});
+
+	it('counts a yes on the phone system of its call only, where another one has the same id', async () => {
+		states.set('harbour', state({ active_calls: [call('h1')] }));
+		expect(await questions('h1')).toBe(1);
+		expect(await questions('h1', 'harbour')).toBe(1);
+		expect(await questions('h1')).toBe(0);
+	});
+
+	it('counts a yes beside the emergency call it was given for only', async () => {
+		states.set('office', office('ringing'));
+		expect(await questions('h1')).toBe(1);
+		// One on another phone system is answered first
+		states.set('harbour', office());
+		question.changed();
+		expect(await questions('h1')).toBe(1);
+		expect(last().on).toBe('harbour');
+	});
+
+	it('forgets the yes to a dialled number with the emergency call', async () => {
+		expect(await questions('')).toBe(1);
+		states.set('office', state());
+		question.changed();
+		states.set('office', office());
+		question.changed();
+		states.set('branch', state({ active_calls: [call('h1'), call('d1')] }));
+		question.changed();
+		expect(await questions('d1')).toBe(1);
 	});
 
 	it('goes when the person dials an emergency number, and the other call is not taken', async () => {

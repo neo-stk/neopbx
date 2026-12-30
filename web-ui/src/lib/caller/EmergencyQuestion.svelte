@@ -21,7 +21,9 @@
 		const doc = element?.ownerDocument ?? document;
 		const mine = ui.question;
 		stay?.focus({ preventScroll: true });
-		mine?.shown?.();
+		const sight = () => mine?.shown?.(doc.visibilityState === 'visible');
+		sight();
+		doc.addEventListener('visibilitychange', sight);
 		// Before the page's own Escape, which would decline the call or hang up
 		const key = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -31,6 +33,7 @@
 		doc.addEventListener('keydown', key, true);
 		return () => {
 			doc.removeEventListener('keydown', key, true);
+			doc.removeEventListener('visibilitychange', sight);
 			// Whatever takes the screen away: nobody waits for an answer that can't come
 			mine?.answer('stay');
 		};

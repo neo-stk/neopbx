@@ -217,7 +217,12 @@ test.each(['in the call bar', 'on the screen of a signed-out page'])(
 		expect(shown).not.toHaveBeenCalled();
 		flushSync();
 		expect(question()).toHaveAccessibleDescription(text.text);
-		expect(shown).toHaveBeenCalledOnce();
+		// And whether the person can see the page, which may be minimised
+		const sight = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		document.dispatchEvent(new Event('visibilitychange'));
+		sight.mockRestore();
+		document.dispatchEvent(new Event('visibilitychange'));
+		expect(shown.mock.calls).toEqual([[true], [false], [true]]);
 		expect(screen.getByRole('button', { name: 'Hang up' }).closest('[inert]')).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: text.take }));
 		expect(await asked.answer).toBe('take');
