@@ -25,14 +25,21 @@
 	import { viewport } from './viewport.svelte.ts';
 
 	// A link names a box (the desktop app's printout notification: ?box=) or a fax (?fax=)
-	const asked = { box: page.url.searchParams.get('box') ?? '', fax: page.url.searchParams.get('fax') ?? '' };
+	let appliedSearch = '';
 	$effect(() => {
-		if (callerFax.state !== 'ready') return;
+		const search = page.url.search;
+		if (callerFax.state !== 'ready' || search === appliedSearch) return;
+		appliedSearch = search;
+		const params = page.url.searchParams;
+		const box = params.get('box') ?? '';
+		const fax = params.get('fax') ?? '';
 		untrack(() => {
-			if (asked.box && callerFax.boxes.some((b) => b.id === asked.box)) callerFax.box = asked.box;
-			const f = asked.fax ? callerFax.items.find((x) => x.id === asked.fax) : undefined;
-			if (f) callerFax.open(f);
-			asked.box = asked.fax = '';
+			if (box && callerFax.boxes.some((b) => b.id === box)) callerFax.box = box;
+			const f = fax ? callerFax.items.find((x) => x.id === fax) : undefined;
+			if (f) {
+				ui.selected = null;
+				callerFax.open(f);
+			}
 		});
 	});
 
@@ -143,7 +150,13 @@
 						showBox={callerFax.boxes.length > 1 && !callerFax.box}
 						selected={!picking && roomy && callerFax.openId === f.id}
 						checked={picking && pickable(f) ? picked.includes(f.id) : undefined}
-						onclick={() => (picking ? toggle(f) : callerFax.open(f))}
+						onclick={() => {
+							if (picking) toggle(f);
+							else {
+								ui.selected = null;
+								callerFax.open(f);
+							}
+						}}
 					/>
 				{:else}
 					<p class="quiet">{t(callerFax.query ? 'caller.fax.none_found' : 'caller.fax.none')}</p>
@@ -151,7 +164,7 @@
 			</div>
 		{/snippet}
 		{#snippet side()}
-			{#if person}<PersonSide />{:else if opened}
+			{#if person}<PersonSide back />{:else if opened}
 				{#key opened.id}
 					<FaxDetail fax={opened} side={roomy}
 						><FaxReader fax={opened} store={callerFax} side={roomy} /></FaxDetail

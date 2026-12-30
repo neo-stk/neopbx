@@ -8,7 +8,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import PersonHistory from '../../../src/lib/caller/PersonHistory.svelte';
+import { numberParty } from '../../../src/lib/caller/party.ts';
 import { recent } from '../../../src/lib/caller/recent.svelte.ts';
+import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import type { HistoryRow } from '../../../src/lib/webcaller/history.ts';
 
 let recording = 'ready';
@@ -52,7 +54,10 @@ beforeEach(() => {
 		total: 6
 	});
 });
-afterEach(() => cleanup());
+afterEach(() => {
+	cleanup();
+	ui.selected = null;
+});
 
 const props = { numbers: ['+493023125418'], extensionId: '', calls: [] };
 
@@ -70,6 +75,15 @@ test('calls, voicemail, faxes and messages in words; a fax and a message lead to
 		'href',
 		expect.stringContaining('/phone/chat?c=7')
 	);
+});
+
+test('opening a fax or chat from PersonHistory clears the open person overlay', async () => {
+	ui.open(numberParty('+493023125418', 'Anna Becker'));
+	render(PersonHistory, props);
+	const link = await screen.findByRole('link', { name: /Fax sent, 2 pages/ });
+	link.addEventListener('click', (e) => e.preventDefault());
+	await fireEvent.click(link);
+	expect(ui.selected).toBeNull();
 });
 
 test.each([
