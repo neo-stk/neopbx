@@ -1149,7 +1149,8 @@ test.describe('on a desktop', () => {
 					.map((c) => (c.remote.number === '112' ? '112 ' : 'other ') + c.state)
 			);
 		await page.evaluate(() => (window as unknown as Line).neopbxWebCaller.phone.call('112'));
-		await expect.poll(states).toEqual(['112 active']);
+		// The demo line dials, rings and answers first
+		await expect.poll(states, { timeout: 20_000 }).toEqual(['112 active']);
 		await page.evaluate(() => {
 			const w = window as unknown as Line;
 			return w.neopbxDemo.play('incoming', w.neopbxWebCaller.phone);
@@ -1194,7 +1195,7 @@ test.describe('on a desktop', () => {
 		await bar.getByRole('button', { name: 'Hold', exact: true }).click();
 		await expect.poll(states).toEqual(['112 held', 'other held']);
 		await expect(question).toHaveCount(0);
-		await bar.getByRole('button', { name: 'Hold', exact: true }).click();
+		await bar.getByRole('button', { name: 'Resume' }).click();
 		await expect.poll(states).toEqual(['112 active', 'other held']);
 		await row.getByRole('button', { name: 'Hang up' }).click();
 		await expect.poll(states).toEqual(['112 active']);
