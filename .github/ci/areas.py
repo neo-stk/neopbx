@@ -78,7 +78,7 @@ AREAS = {
     "transfers": {
         "server": ["routepoints", "clicktocall", "console/routes/callcontrol", "console/routes/clicktocall"],
         "web": ["lib/clicktocall", "routes/(console)/click-to-call", "lib/api/clicktocall.ts", "lib/api/routepoints.ts"],
-        "words": ["transfer", "add", "move", "pickup", "pickup_request", "callcontrol", "control", "keepermove", "placed",
+        "words": ["transfer", "consult", "add", "move", "pickup", "pickup_request", "callcontrol", "control", "keepermove", "placed",
                   "talk", "hold", "park", "divert", "companion", "companions", "app", "apps"],
         "calls": ["transfer*", "add", "move", "moved_line_call", "pickup_request", "replaces", "redirect", "routepoints",
                   "take", "parkconf"],
