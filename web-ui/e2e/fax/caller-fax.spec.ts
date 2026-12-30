@@ -142,16 +142,28 @@ async function makeBoxes(api: APIRequestContext): Promise<{ a: string; b: string
 	return { a: await make('Caller test A', '881'), b: await make('Caller test B', '882') };
 }
 
-/** The unread count the tab shows */
-async function tabCount(page: Page): Promise<number> {
-	// The list is there: the count with it
-	await expect(page.locator('.np-fax-row').first()).toBeVisible();
-	const text = (await tabLink(page).textContent()) ?? '';
-	return Number(/(\d+)\s*unread/.exec(text)?.[1] ?? 0);
-}
-
 /** The tab's name with a count */
 const tabName = (n: number) => (n ? new RegExp(`^Fax\\s*${n} unread$`) : /^Fax$/);
+
+/**
+ * The tab shows the unread faxes of every box the person reads, without a
+ * reload: `inB` of them in the box B, the others as the server counts them
+ * now, as other files send and delete faxes in the seeded boxes meanwhile.
+ */
+async function expectUnread(page: Page, inB: number): Promise<void> {
+	await expect(async () => {
+		const mine = await boxes(page.request);
+		expect(mine.find((b) => b.name === 'Caller test B')?.unread).toBe(inB);
+		const all = mine.reduce((n, b) => n + b.unread, 0);
+		await expect(tabLink(page)).toHaveAccessibleName(tabName(all), { timeout: 1_000 });
+	}).toPass({ timeout: 10_000 });
+}
+
+/** The unread faxes in the box B, once the page shows its list */
+async function unreadInB(page: Page): Promise<number> {
+	await expect(page.locator('.np-fax-row').first()).toBeVisible();
+	return (await boxes(page.request)).find((b) => b.name === 'Caller test B')?.unread ?? 0;
+}
 
 test.describe('the fax tab of someone who reads two boxes', () => {
 	test.use({ role: 'owner', viewport: { width: 1440, height: 900 } });
@@ -177,10 +189,9 @@ test.describe('the fax tab of someone who reads two boxes', () => {
 		);
 		const subject = `Caller list ${Date.now()}`;
 		await sendByAPI(page.request, own.a, '882', subject);
-		const unread = (await boxes(page.request)).reduce((n, b) => n + b.unread, 0);
 
 		await open(page, '/phone/fax', 'Fax');
-		await expect(tabLink(page)).toHaveAccessibleName(tabName(unread));
+		await expectUnread(page, await unreadInB(page));
 		await expect(row(page, subject)).toHaveCount(2);
 		// The box filter, only for someone who reads more than one box
 		const filter = page.getByRole('group', { name: 'Fax boxes' });
@@ -207,12 +218,13 @@ test.describe('the fax tab of someone who reads two boxes', () => {
 		const limits = (await (await page.request.get('/api/fax/limits')).json()) as { data: { pdf: boolean } };
 
 		await open(page, '/phone/fax', 'Fax');
-		const before = await tabCount(page);
+		const before = await unreadInB(page);
+		await expectUnread(page, before);
 		await receivedRow(page, subject).click();
 		const detail = page.locator('.np-fax-detail');
 		await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Caller test A');
 		// Opening reads it: the count goes down
-		await expect(tabLink(page)).toHaveAccessibleName(tabName(before - 1));
+		await expectUnread(page, before - 1);
 		if (limits.data.pdf) {
 			const picture = detail.getByRole('img', { name: 'Page 1 of 1' });
 			await expect(picture).toBeVisible();
@@ -230,7 +242,7 @@ test.describe('the fax tab of someone who reads two boxes', () => {
 		// Mark unread: the count is back
 		await detail.getByRole('button', { name: /^More for the fax/ }).click();
 		await page.getByRole('menuitem', { name: 'Mark unread' }).click();
-		await expect(tabLink(page)).toHaveAccessibleName(tabName(before));
+		await expectUnread(page, before);
 
 		// Forward by mail
 		await receivedRow(page, subject).click();
@@ -453,13 +465,14 @@ test.describe('the fax tab of someone who reads two boxes', () => {
 
 	test('shows a fax that arrives while the tab is open, without a reload', async ({ page }) => {
 		await open(page, '/phone/fax', 'Fax');
-		const before = await tabCount(page);
+		const before = await unreadInB(page);
+		await expectUnread(page, before);
 		const subject = `Caller live ${Date.now()}`;
 		await sendByAPI(page.request, own.a, '882', subject);
 		// The line in the page goes after a few seconds: it is checked first
 		await expect(page.getByText(/^Fax from Caller test A, 1 page$/)).toBeVisible({ timeout: 15_000 });
 		await expect(row(page, subject)).toHaveCount(2);
-		await expect(tabLink(page)).toHaveAccessibleName(tabName(before + 1));
+		await expectUnread(page, before + 1);
 	});
 
 	test('says that a fax to another box arrived at once, without a call', async ({ page }) => {
