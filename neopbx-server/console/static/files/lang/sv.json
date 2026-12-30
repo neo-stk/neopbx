@@ -4348,6 +4348,13 @@
     "question": "Är det här din webbläsare?",
     "started": "Startad"
   },
+  "combobox": {
+    "failed": "Listan kunde inte läsas in.",
+    "found": "{count} hittades",
+    "none": "Inget hittades",
+    "options": "Val",
+    "shown": "{shown} av {total}"
+  },
   "common": {
     "cancel": "Avbryt",
     "close": "Stäng",

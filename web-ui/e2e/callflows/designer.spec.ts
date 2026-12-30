@@ -9,6 +9,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test callflows
  */
 import type { Locator, Page } from '@playwright/test';
+import { optionsOf, pickFrom } from '../combobox.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import {
@@ -106,9 +107,7 @@ test.describe('call flows as the owner', () => {
 		await expect(openEnds(page)).toHaveCount(2);
 		await add(openEnds(page).first(), 'Put the call through');
 		clicks++;
-		await panel(page, 'Put the call through')
-			.getByRole('combobox', { name: /^Destination/ })
-			.selectOption({ index: 1 });
+		await pickFrom(panel(page, 'Put the call through').getByRole('combobox', { name: /^Destination/ }), 0);
 		await add(openEnds(page).first(), 'Say something');
 		await page.getByRole('combobox', { name: 'What the caller hears, line 1' }).fill('closed right now');
 		await click(page.getByRole('option', { name: 'Our office is closed at the moment.' }));
@@ -153,9 +152,10 @@ test.describe('call flows as the owner', () => {
 		// The setting that is still empty has the keyboard
 		const destination = page.getByRole('combobox', { name: /^Destination/ });
 		await expect(destination).toBeFocused();
-		// It fetches its list when it opens; before that the arrow has nothing to go to
-		await expect(destination.locator('option')).not.toHaveCount(1);
 		await key('ArrowDown');
+		await expect(optionsOf(destination)).not.toHaveCount(0);
+		await key('ArrowDown');
+		await key('Enter');
 		await key('Escape');
 		await expect(step(page, 'Put the call through to')).toBeFocused();
 		await key('ArrowRight');
@@ -599,7 +599,7 @@ test.describe('call flows as the owner', () => {
 				await picker(page).getByRole('option', { name: what, exact: true }).tap();
 			};
 			await add('Put the call through');
-			await page.getByRole('combobox', { name: /^Destination/ }).selectOption({ index: 1 });
+			await pickFrom(page.getByRole('combobox', { name: /^Destination/ }), 0);
 			await add('Say something');
 			await page.getByRole('combobox', { name: 'What the caller hears, line 1' }).tap();
 			await page.getByRole('option', { name: 'Our office is closed at the moment.' }).tap();

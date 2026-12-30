@@ -4348,6 +4348,13 @@
     "question": "Bu senin tarayıcın mı?",
     "started": "Başlatıldı"
   },
+  "combobox": {
+    "failed": "Liste yüklenemedi.",
+    "found": "{count} bulundu",
+    "none": "Hiçbir şey bulunamadı",
+    "options": "Seçenekler",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "İptal",
     "close": "Kapat",

@@ -4348,6 +4348,13 @@
     "question": "È il tuo browser?",
     "started": "Avviato"
   },
+  "combobox": {
+    "failed": "Impossibile caricare l'elenco.",
+    "found": "Risultati: {count}",
+    "none": "Nessun risultato",
+    "options": "Scelte",
+    "shown": "{shown} di {total}"
+  },
   "common": {
     "cancel": "Annulla",
     "close": "Chiudi",

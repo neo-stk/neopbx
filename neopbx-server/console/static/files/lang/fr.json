@@ -4348,6 +4348,13 @@
     "question": "Est-ce votre navigateur ?",
     "started": "Lancé"
   },
+  "combobox": {
+    "failed": "La liste n’a pas pu être chargée.",
+    "found": "Résultats : {count}",
+    "none": "Aucun résultat",
+    "options": "Choix",
+    "shown": "{shown} sur {total}"
+  },
   "common": {
     "cancel": "Annuler",
     "close": "Fermer",

@@ -4348,6 +4348,13 @@
     "question": "Je to váš prohlížeč?",
     "started": "Spuštěno"
   },
+  "combobox": {
+    "failed": "Seznam se nepodařilo načíst.",
+    "found": "Nalezeno: {count}",
+    "none": "Nic nenalezeno",
+    "options": "Možnosti",
+    "shown": "{shown} z {total}"
+  },
   "common": {
     "cancel": "Zrušit",
     "close": "Zavřít",

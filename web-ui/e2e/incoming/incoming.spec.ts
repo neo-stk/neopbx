@@ -15,6 +15,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test incoming
  */
 import type { Page } from '@playwright/test';
+import { pickFrom } from '../combobox.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { write, type ApiSession } from '../stack.ts';
 import {
@@ -208,9 +209,7 @@ test.describe('Incoming calls as the owner', () => {
 		await expect(preview).toContainText('Clara Fernhill 200');
 		await expectNoAxeViolations(page);
 
-		await page
-			.getByRole('combobox', { name: 'Destination' })
-			.selectOption({ label: 'Extension 300, Mira Novak' });
+		await pickFrom(page.getByRole('combobox', { name: 'Destination' }), 'Extension 300, Mira Novak');
 		await expect(page.getByRole('heading', { name: 'What will happen after saving' })).toBeVisible();
 		await expect(preview).toContainText('Mira Novak 300');
 		// The preview saved nothing
@@ -230,7 +229,7 @@ test.describe('Incoming calls as the owner', () => {
 		page
 	}) => {
 		await openNumber(page, made.dids['0'], '+49 30 23125 720');
-		await page.getByRole('combobox', { name: 'Key 1' }).selectOption({ label: 'Extension 300, Mira Novak' });
+		await pickFrom(page.getByRole('combobox', { name: 'Key 1' }), 'Extension 300, Mira Novak');
 		await page.getByRole('spinbutton', { name: 'Seconds to wait for a key' }).fill('8');
 		const preview = page.getByRole('region', { name: 'What will happen after saving' });
 		await expect(preview).toContainText('1Mira Novak 300');
@@ -288,9 +287,10 @@ test.describe('Incoming calls as the owner', () => {
 		await page
 			.getByRole('combobox', { name: 'Schedule' })
 			.selectOption({ label: 'Fernhill IT office hours' });
-		await page
-			.getByRole('combobox', { name: 'Outside office hours' })
-			.selectOption({ label: 'Extension 200, Clara Fernhill' });
+		await pickFrom(
+			page.getByRole('combobox', { name: 'Outside office hours' }),
+			'Extension 200, Clara Fernhill'
+		);
 		const preview = page.getByRole('region', { name: 'What will happen after saving' });
 		await expect(preview).toContainText('Outside hours');
 		const sent = nextRequest(page, 'PATCH', /^\/api\/dids\/\d+$/);

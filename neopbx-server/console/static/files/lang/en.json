@@ -4348,6 +4348,13 @@
     "question": "Is this your browser?",
     "started": "Started"
   },
+  "combobox": {
+    "failed": "The list could not be loaded.",
+    "found": "{count} found",
+    "none": "Nothing found",
+    "options": "Choices",
+    "shown": "{shown} of {total}"
+  },
   "common": {
     "cancel": "Cancel",
     "close": "Close",

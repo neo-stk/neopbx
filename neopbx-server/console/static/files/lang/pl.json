@@ -4348,6 +4348,13 @@
     "question": "Czy to twoja przeglądarka?",
     "started": "Rozpoczęto"
   },
+  "combobox": {
+    "failed": "Nie udało się wczytać listy.",
+    "found": "Znaleziono: {count}",
+    "none": "Nic nie znaleziono",
+    "options": "Opcje",
+    "shown": "{shown} z {total}"
+  },
   "common": {
     "cancel": "Anuluj",
     "close": "Zamknij",

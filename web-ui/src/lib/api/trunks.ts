@@ -492,13 +492,20 @@ export interface DestinationQuery {
 	limit?: number;
 }
 
+/** One page of the destinations that fit the query, for a list that loads on */
+export function destinationPage(
+	query: DestinationQuery & { limit: number; offset: number },
+	signal?: AbortSignal
+): Promise<v.InferOutput<typeof DestinationOptionPage>> {
+	return api(wrapped(DestinationOptionPage), '/api/destinations', { query: { ...query }, signal });
+}
+
 /** Every destination that fits the query, or one page when the query sets a limit */
 export async function listDestinations(
 	query: DestinationQuery,
 	signal?: AbortSignal
 ): Promise<DestinationOption[]> {
-	const one = (limit: number, offset: number) =>
-		api(wrapped(DestinationOptionPage), '/api/destinations', { query: { limit, offset, ...query }, signal });
+	const one = (limit: number, offset: number) => destinationPage({ limit, offset, ...query }, signal);
 	if (query.limit !== undefined) return (await one(query.limit, 0)).items;
 	return allItems(one);
 }

@@ -9,6 +9,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test discord
  */
 import type { Page } from '@playwright/test';
+import { optionsOf, pickFrom } from '../combobox.ts';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { stackSecret } from '../roles.ts';
@@ -100,8 +101,10 @@ test('a call flow connects a call to the channel and goes on when nobody is ther
 	await expect(openEnds(page)).toHaveCount(1);
 	await addStep(page, openEnds(page).first(), 'Put the call through');
 	const to = panel(page, 'Put the call through').getByRole('combobox', { name: /^Destination/ });
-	await expect(to.getByRole('option', { name: /Support voice chat/ })).toHaveCount(0);
-	await to.selectOption({ label: 'Queue 700, Support line' });
+	await to.fill('voice');
+	await expect(to.locator('xpath=..').getByText('Nothing found')).not.toHaveCount(0);
+	await expect(optionsOf(to)).toHaveCount(0);
+	await pickFrom(to, 'Queue 700, Support line');
 	await saveDraft(page);
 	const { draft, findings } = await draftOf(page);
 	expect(findings).toEqual([]);
@@ -157,10 +160,12 @@ test.describe('The channels', () => {
 		await edit.getByRole('checkbox', { name: /^Anyone who calls/ }).check();
 		await edit.getByLabel('PIN', { exact: true }).fill('4827');
 		// Any other place, the seeded channel too, but not the channel itself
-		const goes = edit.getByLabel('The call goes to').getByRole('option');
+		const goesTo = edit.getByLabel('The call goes to');
+		await goesTo.click();
+		const goes = optionsOf(goesTo);
 		await expect(goes.filter({ hasText: 'Support voice chat' })).toHaveCount(1);
 		await expect(goes.filter({ hasText: 'Lounge by phone' })).toHaveCount(0);
-		await edit.getByLabel('The call goes to').selectOption({ label: 'Queue 700, Support line' });
+		await pickFrom(goesTo, 'Queue 700, Support line');
 		await edit.getByLabel('Seconds a caller waits alone').fill('60');
 		await edit.getByText('What the caller hears').click();
 		await edit.getByLabel('Welcome', { exact: true }).selectOption({ label: 'Nothing' });
@@ -184,7 +189,7 @@ test.describe('The channels', () => {
 
 		// What was set is there again
 		await rowMenu(page, 'Actions for Lounge by phone', 'Change');
-		await expect(edit.getByLabel('The call goes to').locator('option:checked')).toHaveText(/Support line/);
+		await expect(edit.getByLabel('The call goes to')).toHaveValue(/Support line/);
 		await expect(edit.getByLabel('Seconds a caller waits alone')).toHaveValue('60');
 		await edit.getByText('What the caller hears').click();
 		await expect(edit.getByLabel('While waiting')).toHaveValue('ringing');

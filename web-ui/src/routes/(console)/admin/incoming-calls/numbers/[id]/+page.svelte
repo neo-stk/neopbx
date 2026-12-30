@@ -45,16 +45,7 @@
 	import { getQueue, updateQueue } from '#lib/api/queues.ts';
 	import { getRingGroup, updateRingGroup } from '#lib/api/ringgroups.ts';
 	import { allSchedules, type Destination, type Schedule } from '#lib/api/schedules.ts';
-	import {
-		deleteDID,
-		getDID,
-		listDestinations,
-		listTrunks,
-		updateDID,
-		type DestinationOption,
-		type DID,
-		type Trunk
-	} from '#lib/api/trunks.ts';
+	import { deleteDID, getDID, listTrunks, updateDID, type DID, type Trunk } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { allBoxes, listDetection, removeDetection, setDetection, type DIDFax } from '#lib/api/fax.ts';
 	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
@@ -482,7 +473,6 @@
 	});
 
 	// What the pickers offer, the office hours and the lines, once.
-	let choices = $state.raw<DestinationOption[] | undefined>(undefined);
 	let schedules = $state.raw<Schedule[]>([]);
 	let trunks = $state.raw<Trunk[]>([]);
 	let departments = $state.raw<Department[]>([]);
@@ -490,10 +480,6 @@
 		if (!allowed) return;
 		const ctrl = new AbortController();
 		untrack(() => {
-			listDestinations({}, ctrl.signal).then(
-				(list) => (choices = list),
-				() => (choices = [])
-			);
 			if (can('officehours.view'))
 				allSchedules(ctrl.signal).then(
 					(list) => (schedules = list),
@@ -731,7 +717,6 @@
 							<DestinationPicker
 								aria-label={form.values.schedule_id ? t('incoming.step2_open') : t('incoming.step2_always')}
 								none={t('incoming.dest_none')}
-								{choices}
 								disabled={!canNumber}
 								bind:value={form.values.destination}
 							/>
@@ -745,7 +730,6 @@
 											<DestinationPicker
 												aria-label={t('incoming.key_label', { key: o.key })}
 												none={t('incoming.step_hang_up')}
-												{choices}
 												disabled={!canMenu}
 												value={o.destination}
 												onchange={(d) => setKey(i, d)}
@@ -784,7 +768,6 @@
 								<DestinationPicker
 									aria-label={t('incoming.no_key_label')}
 									none={t('incoming.step_hang_up')}
-									{choices}
 									disabled={!canMenu}
 									bind:value={form.values.menu.timeout_destination}
 								/>
@@ -805,7 +788,6 @@
 								<DestinationPicker
 									aria-label={t('incoming.no_answer_label')}
 									none={t('incoming.step_end')}
-									{choices}
 									disabled={!canGroup}
 									bind:value={form.values.group.no_answer_destination}
 								/>
@@ -826,7 +808,6 @@
 								<DestinationPicker
 									aria-label={t('incoming.no_answer_label')}
 									none={t('incoming.step_end')}
-									{choices}
 									disabled={!canQueue}
 									bind:value={form.values.queue.timeout_destination}
 								/>
@@ -858,7 +839,6 @@
 								<DestinationPicker
 									aria-label={t('incoming.step4_closed')}
 									none={t('incoming.same_as_open')}
-									{choices}
 									disabled={!canNumber}
 									bind:value={form.values.closed}
 								/>
@@ -868,7 +848,6 @@
 								<DestinationPicker
 									id="dest-break"
 									none={t('incoming.same_as_closed')}
-									{choices}
 									disabled={!canNumber}
 									bind:value={form.values.break}
 								/>
@@ -876,7 +855,6 @@
 								<DestinationPicker
 									id="dest-holiday"
 									none={t('incoming.same_as_closed')}
-									{choices}
 									disabled={!canNumber}
 									bind:value={form.values.holiday}
 								/>

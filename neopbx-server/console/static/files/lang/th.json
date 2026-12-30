@@ -4348,6 +4348,13 @@
     "question": "นี่คือเบราว์เซอร์ของคุณใช่ไหม",
     "started": "เริ่มเมื่อ"
   },
+  "combobox": {
+    "failed": "โหลดรายการไม่ได้",
+    "found": "พบ {count} รายการ",
+    "none": "ไม่พบรายการ",
+    "options": "ตัวเลือก",
+    "shown": "{shown} จาก {total}"
+  },
   "common": {
     "cancel": "ยกเลิก",
     "close": "ปิด",

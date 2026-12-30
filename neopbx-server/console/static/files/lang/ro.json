@@ -4348,6 +4348,13 @@
     "question": "Acesta este browserul tău?",
     "started": "Pornit"
   },
+  "combobox": {
+    "failed": "Lista nu a putut fi încărcată.",
+    "found": "Rezultate: {count}",
+    "none": "Nu s-a găsit nimic",
+    "options": "Opțiuni",
+    "shown": "{shown} din {total}"
+  },
   "common": {
     "cancel": "Anulează",
     "close": "Închide",

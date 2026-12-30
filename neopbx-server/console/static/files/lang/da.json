@@ -4348,6 +4348,13 @@
     "question": "Er det din browser?",
     "started": "Startet"
   },
+  "combobox": {
+    "failed": "Listen kunne ikke indlæses.",
+    "found": "{count} fundet",
+    "none": "Intet fundet",
+    "options": "Valgmuligheder",
+    "shown": "{shown} af {total}"
+  },
   "common": {
     "cancel": "Annuller",
     "close": "Luk",

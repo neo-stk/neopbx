@@ -4348,6 +4348,13 @@
     "question": "这是你的浏览器吗？",
     "started": "开始于"
   },
+  "combobox": {
+    "failed": "无法加载列表。",
+    "found": "找到 {count} 项",
+    "none": "未找到任何内容",
+    "options": "选项",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "取消",
     "close": "关闭",

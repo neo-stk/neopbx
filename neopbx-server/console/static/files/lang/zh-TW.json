@@ -4348,6 +4348,13 @@
     "question": "這是你的瀏覽器嗎？",
     "started": "開始於"
   },
+  "combobox": {
+    "failed": "無法載入清單。",
+    "found": "找到 {count} 項",
+    "none": "找不到任何內容",
+    "options": "選項",
+    "shown": "{shown} / {total}"
+  },
   "common": {
     "cancel": "取消",
     "close": "關閉",
