@@ -22,6 +22,9 @@ void main() {
   late bool agreed;
   late int refusedParameters;
   Completer<void>? parametersGate;
+  // The devices selected, and whether the call sent then
+  late List<(Object?, bool)> selected;
+  late Set<Object?> gone;
   late String currentDirection;
   // The addresses found, and whether they come after the description is set
   late bool gathersLate;
@@ -91,6 +94,8 @@ void main() {
       };
 
   setUp(() {
+    selected = <(Object?, bool)>[];
+    gone = <Object?>{};
     disposedTrackIds = <String>{};
     calls = <MethodCall>[];
     hasAttachedSenderTrack = true;
@@ -178,6 +183,18 @@ void main() {
                   message: 'MediaStreamTrack has been disposed.',
                 );
               }
+              return null;
+            case 'getSources':
+              return <String, Object?>{
+                'sources': <Object?>[
+                  <String, Object?>{'deviceId': 'default', 'label': '', 'kind': 'audioinput', 'groupId': ''},
+                ],
+              };
+            case 'selectAudioInput':
+            case 'selectAudioOutput':
+              final id = (call.arguments! as Map<Object?, Object?>)['deviceId'];
+              if (gone.contains(id)) throw PlatformException(code: 'gone');
+              selected.add((id, senderActive));
               return null;
             case 'rtpSenderSetParameters':
               if (parametersGate != null) {
@@ -591,6 +608,29 @@ void main() {
       expect(senderActive, isFalse);
       mic.enabled = true;
       await settle();
+      expect(senderActive, isTrue);
+    });
+
+    test('on a Mac another speaker takes the microphone again, one change after the other', () async {
+      await pc.attachLocalTrack(mic);
+      final devices = FlutterWebRtcSystemDevices(macOS: true);
+      await Future.wait(<Future<void>>[
+        devices.useMicrophone('headset-mic'),
+        devices.useSpeaker('headset'),
+      ]);
+      expect(selected, <Object?>[
+        // Whether the call sent meanwhile
+        ('headset-mic', false),
+        ('headset', true),
+        ('headset-mic', false),
+      ]);
+      expect(senderActive, isTrue);
+
+      // The microphone went with the headset: the system's default
+      selected.clear();
+      gone.add('headset-mic');
+      await devices.useSpeaker('built-in');
+      expect(selected, <Object?>[('built-in', true), ('default', false)]);
       expect(senderActive, isTrue);
     });
 
