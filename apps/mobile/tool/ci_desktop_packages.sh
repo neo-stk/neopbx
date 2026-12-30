@@ -597,7 +597,15 @@ macos_update() {
     codesign --force --deep --sign - "$work/image/NeoPBX.app"
     bash tool/mac_image.sh "$work/image" "$work/$1.dmg"
   }
-  running() { pgrep -f "^$app/Contents/MacOS/NeoPBX" || true; }
+  # The app's process, the oldest: a program it starts carries the app's name until it runs
+  running() { pgrep -o -f "^$app/Contents/MacOS/NeoPBX" || true; }
+  # Says what became of the app before the test fails with $1
+  lost_app() {
+    echo "processes: $(pgrep -fl "^$app/Contents/MacOS/" || echo none)" >&2
+    tail -n 12 "$(dirname "$result")"/logs/* >&2 || true
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'NeoPBX*' -mmin -10 -exec head -c 6000 {} \; >&2 || true
+    fail "$1"
+  }
   # Starts the installed app as the Finder does and leaves its process in $pid.
   open_app() {
     open -n "$app"
@@ -654,7 +662,7 @@ macos_update() {
   [ "$code" = 0 ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update's helper ended with $code"; }
   [ "$(short_version "$app")" = 90.0.1 ] || fail "the update left version $(short_version "$app")"
   pid="$(running)"
-  [ -n "$pid" ] || fail "the new version does not run"
+  [ -n "$pid" ] || lost_app "the new version does not run"
   [ ! -e "$result" ] || fail "the new version did not take the result"
   codesign --verify --deep "$app" || fail "the updated app's signature does not hold"
   nothing_left "the update"
@@ -663,7 +671,7 @@ macos_update() {
   hand_over 90.0.3
   code=0; wait "$helper" || code=$?
   [ "$said" = "refused refused" ] || fail "an app that is not NeoPBX was answered with: $said"
-  [ "$(running)" = "$pid" ] || fail "the refused update ended the app"
+  [ "$(running)" = "$pid" ] || lost_app "the refused update ended the app (process $pid before)"
   nothing_left "the refused update"
   echo "disk image: an app that is not NeoPBX was refused, the running one stayed"
 
@@ -685,7 +693,7 @@ macos_update() {
       [ -z "$pid" ] || [ -e "$result" ] || break
       sleep 1
     done
-    [ -n "$pid" ] || fail "the version from before did not start again after one that $what"
+    [ -n "$pid" ] || lost_app "the version from before did not start again after one that $what"
     [ ! -e "$result" ] || fail "the version from before did not read why: $(cat "$result")"
     grep -rhs '"install_failed"' "$(dirname "$result")/logs" | grep "\"$broken\"" | grep -q '"start"' ||
       fail "the version from before does not say that $broken did not start"
