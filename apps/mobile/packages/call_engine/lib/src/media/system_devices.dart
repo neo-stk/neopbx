@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import 'call_devices.dart';
+import 'flutter_webrtc_media_engine.dart';
 
 /// [SystemDevices] of a computer, over `flutter_webrtc`.
 class FlutterWebRtcSystemDevices implements SystemDevices {
@@ -45,7 +46,10 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   }
 
   @override
-  Future<void> useMicrophone(String id) => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
+  Future<void> useMicrophone(String id) async {
+    Future<void> select() => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
+    await (Platform.isMacOS ? FlutterWebRtcPeerConnection.whileNoneSends(select) : select());
+  }
 
   @override
   Future<void> useSpeaker(String id) => _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);

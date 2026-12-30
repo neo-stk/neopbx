@@ -113,6 +113,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
   }) : _pc = peerConnection,
        _hasIceServers = hasIceServers,
        _iceGatheringTimeout = iceGatheringTimeout {
+    _open.add(this);
     _pc.onIceConnectionState = (rtc.RTCIceConnectionState state) {
       _iceState = _mapIceState(state);
       if (!_iceStateChanges.isClosed) {
@@ -299,6 +300,40 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       await _pc.addTrack(native.nativeTrack, native.nativeStream);
     }
     return true;
+  }
+
+  /// Every connection that is open: the computer records once for all.
+  static final Set<FlutterWebRtcPeerConnection> _open =
+      <FlutterWebRtcPeerConnection>{};
+
+  /// Runs [change] while no connection sends, so WebRTC records nothing.
+  /// macOS needs that for another microphone: changed while it records, it
+  /// delivers no sound any more, not even after changing back.
+  static Future<void> whileNoneSends(Future<void> Function() change) async {
+    final sending = <FlutterWebRtcPeerConnection>[
+      for (final pc in _open)
+        if (pc._local?.enabled ?? false) pc,
+    ];
+    for (final pc in sending) {
+      pc._again?.cancel();
+      try {
+        final sender = await pc._findAudioSender();
+        await sender?.replaceTrack(null);
+        await pc._setActive(sender, false);
+      } catch (_) {
+        // A closing connection.
+      }
+    }
+    try {
+      await change();
+    } finally {
+      for (final pc in sending) {
+        // Muted meanwhile, it waits for the unmute instead
+        if (pc._local case final local?) {
+          await pc._attachUnmuted(local);
+        }
+      }
+    }
   }
 
   Timer? _again;
@@ -553,6 +588,7 @@ class FlutterWebRtcPeerConnection implements CallPeerConnection {
       return;
     }
     _closed = true;
+    _open.remove(this);
     _again?.cancel();
     _local?._waiting.remove(this);
     _remoteAudioTracks.clear();
