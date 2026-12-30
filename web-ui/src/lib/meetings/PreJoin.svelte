@@ -3,7 +3,8 @@
   with a level meter of the microphone, the audio and video settings with
   the devices to use, a test of the connection, whether to come in with the
   microphone and the camera on, the name to show and the passcode when the
-  meeting has one, and that the meeting is recorded, when it is. The browser
+  meeting has one, and that the meeting is recorded, when it is. With the blur
+  on, the preview shows the camera once it is blurred. The browser
   asks for the devices only when the preview starts; a refusal is one
   sentence and joining still works without them.
 -->
@@ -21,7 +22,10 @@
 	import Meter from '#lib/ui/Meter.svelte';
 	import MediaSettings from './MediaSettings.svelte';
 	import SelfTest from './SelfTest.svelte';
-	import { constraints, readMedia, writeMedia, type MediaPrefs } from './media.ts';
+	import { BlurError, blurCamera, type BlurredCamera } from './blur.ts';
+	import { PICTURE, blurIsTooSlow, constraints, readMedia, writeMedia, type MediaPrefs } from './media.ts';
+	import { BLUR_KEY } from './meetings.ts';
+	import type { BlurState } from './room.ts';
 	import type { MediaChoice } from './session.svelte.ts';
 
 	interface Props {
@@ -45,6 +49,9 @@
 	let nameError = $state<string | undefined>(undefined);
 	let preview = $state<HTMLVideoElement | null>(null);
 	let stream = $state.raw<MediaStream | null>(null);
+	let blur = $state<BlurState>(null);
+	let blurred: BlurredCamera | null = null;
+	let blurring: AbortController | null = null;
 	let audioCtx: AudioContext | null = null;
 	let frame = 0;
 	/** Counts the starts and stops: a stream the browser gives after the next one is not wanted */
@@ -59,6 +66,9 @@
 		cancelAnimationFrame(frame);
 		stream?.getTracks().forEach((tr) => tr.stop());
 		stream = null;
+		blurring?.abort();
+		blurred?.stop();
+		blurring = blurred = null;
 		void audioCtx?.close().catch(() => undefined);
 		audioCtx = null;
 	}
@@ -67,6 +77,8 @@
 		stop();
 		const mine = turn;
 		deviceError = null;
+		// Said until the camera is wanted again
+		if (blur !== 'slow' || camera) blur = null;
 		if (!mic && !camera) return;
 		let got: MediaStream;
 		try {
@@ -79,8 +91,9 @@
 			got.getTracks().forEach((tr) => tr.stop());
 			return;
 		}
-		stream = got;
-		if (preview) preview.srcObject = got;
+		const picture = got.getVideoTracks()[0];
+		if (media.blur && picture) void showBlurred(picture, got.getAudioTracks());
+		else stream = got;
 		const track = got.getAudioTracks()[0];
 		if (track) {
 			audioCtx = new AudioContext();
@@ -94,6 +107,39 @@
 			};
 			tick();
 		}
+	}
+
+	// The element is there only while there is something to show in it
+	$effect(() => {
+		if (preview) preview.srcObject = stream;
+	});
+
+	/** Nothing is shown and nothing can be tested before the camera is blurred */
+	async function showBlurred(picture: MediaStreamTrack, sound: MediaStreamTrack[]) {
+		const mine = (blurring = new AbortController());
+		blur = 'starting';
+		stream = null;
+		// Sound that no stream holds would go on after the preview
+		mine.signal.addEventListener('abort', () => sound.forEach((tr) => tr.stop()));
+		try {
+			blurred = await blurCamera(picture, PICTURE[media.quality].frameRate, blurEnded, mine.signal);
+			if (mine.signal.aborted) return blurred.stop();
+			blur = null;
+			stream = new MediaStream([...sound, blurred.track]);
+		} catch (err) {
+			if (!mine.signal.aborted) blurEnded(err instanceof BlurError ? err.why : 'failed');
+		}
+	}
+
+	function blurEnded(why: BlurError['why']) {
+		blurred = null;
+		blur = why === 'camera' ? null : why;
+		if (why === 'camera') deviceError = t('meet.devices_refused');
+		stream = null;
+		if (why !== 'slow') return;
+		blurIsTooSlow();
+		media = { ...media, blur: false };
+		camera = false;
 	}
 
 	$effect(() => {
@@ -122,7 +168,9 @@
 <div class="prejoin">
 	<div class="preview-col">
 		<div class="preview">
-			{#if camera && !deviceError}
+			{#if blur}
+				<p class="preview-off" role="status">{t(BLUR_KEY[blur])}</p>
+			{:else if camera && !deviceError}
 				<video bind:this={preview} autoplay playsinline muted aria-label={t('meet.preview')}></video>
 			{:else}
 				<p class="preview-off">{t('meet.camera_off_preview')}</p>

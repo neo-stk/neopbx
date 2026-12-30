@@ -6,7 +6,8 @@
  * participant's own audio track, by frequency. A guest waits in the lobby
  * until the organiser admits them; the chat and a raised hand reach the
  * others; an organiser asks for a camera and shows somebody large; a shared
- * screen arrives; the quality chosen changes the picture; the self test
+ * screen arrives; the quality chosen changes the picture; a camera with the
+ * blur on is sent blurred or not at all; the self test
  * before joining measures the way there and back; a removed guest is
  * dropped; a second meeting does not see the first one's people; whoever
  * knocks at a personal room shows in the console and the web caller.
@@ -634,6 +635,94 @@ test('the tiles fill the page, with one person as with nine', async () => {
 	expect(panel?.height ?? 0).toBeGreaterThan(200);
 	await page.getByRole('button', { name: /^People/ }).click();
 	for (const n of [1, 2, 3, 5, 9]) await check(n);
+});
+
+/** The largest step between two pixels side by side in what this page gets of somebody's camera; 0 without a picture */
+function sharpness(page: Page, name: string): Promise<number> {
+	return page.evaluate(async (who) => {
+		const s = (
+			window as unknown as {
+				neopbxMeeting: {
+					peers: { identity: string; name: string }[];
+					track(i: string, s: string): MediaStreamTrack | null;
+				};
+			}
+		).neopbxMeeting;
+		const track = s.track(s.peers.find((p) => p.name === who)?.identity ?? '', 'camera');
+		if (!track) return 0;
+		const video = document.createElement('video');
+		video.muted = true;
+		video.srcObject = new MediaStream([track]);
+		await video.play();
+		await new Promise((done) => setTimeout(done, 500));
+		const c = document.createElement('canvas');
+		c.width = video.videoWidth;
+		c.height = video.videoHeight;
+		const ctx = c.getContext('2d');
+		if (!ctx || !c.width) return 0;
+		ctx.drawImage(video, 0, 0);
+		const { data } = ctx.getImageData(0, 0, c.width, c.height);
+		let most = 0;
+		for (let i = 4; i < data.length; i += 4)
+			if ((i / 4) % c.width) most = Math.max(most, Math.abs((data[i + 1] ?? 0) - (data[i - 3] ?? 0)));
+		return most;
+	}, name);
+}
+
+test('a camera with the blur on is sent blurred or not at all, and nothing leaves the server', async () => {
+	const room = await meeting(false);
+	const host = await person(TONES.anna, 'e2e/.auth/owner.json');
+	await joinAs(host, room, 'Anna Organiser');
+	await live(host);
+
+	const page = await person(TONES.lea);
+	const outside: string[] = [];
+	page.context().on('request', (r) => {
+		if (!r.url().startsWith(BASE) && !/^(blob|data):/.test(r.url())) outside.push(r.url());
+	});
+	let load: 'wait' | 'refuse' | 'go' = 'wait';
+	const held: (() => void)[] = [];
+	await page.context().route('**/*.wasm', async (route) => {
+		if (load === 'wait') await new Promise<void>((go) => held.push(go));
+		await (load === 'refuse' ? route.abort() : route.continue());
+	});
+	await page.goto(`/meet/${room}`);
+	await expect(page.locator('.preview video')).toBeVisible({ timeout: 30_000 });
+	await page.getByRole('button', { name: 'Audio and video…' }).click();
+	const settings = page.getByRole('dialog', { name: 'Audio and video' });
+	// Small, as the machines of the tests have no graphics chip
+	await settings.getByLabel('Picture quality').selectOption('save');
+	await settings.getByRole('checkbox', { name: 'Blur the background' }).click();
+	await expectNoAxeViolations(page);
+	await settings.locator('.modal-footer').getByRole('button', { name: 'Close' }).click();
+
+	// No picture while it loads, and none when it does not
+	await expect(page.locator('.preview')).toContainText('Nobody sees your camera until then.');
+	await expect(page.locator('.preview video')).toHaveCount(0);
+	load = 'refuse';
+	held.splice(0).forEach((go) => go());
+	await expect(page.locator('.preview')).toContainText('could not be blurred', { timeout: 30_000 });
+	await page.getByLabel('Your name').fill('Lea Guest');
+	await page.getByRole('button', { name: 'Join' }).click();
+	await live(page);
+	await expect(page.getByText('could not be blurred')).toBeVisible({ timeout: 30_000 });
+	await expect.poll(async () => (await others(host)).map((p) => p.name)).toContain('Lea Guest');
+	expect(await sharpness(host, 'Lea Guest')).toBe(0);
+
+	load = 'go';
+	await page.getByRole('button', { name: 'Start camera' }).click();
+	await expectVideo(host, 'Lea Guest');
+	const blurred = await sharpness(host, 'Lea Guest');
+	await page.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Audio and video…' }).click();
+	await settings.getByRole('checkbox', { name: 'Blur the background' }).click();
+	await settings.locator('.modal-footer').getByRole('button', { name: 'Close' }).click();
+	// The fake camera's picture has hard edges
+	await expect
+		.poll(() => sharpness(host, 'Lea Guest'), { timeout: 60_000 })
+		.toBeGreaterThan(Math.max(40, blurred * 2));
+	expect(blurred).toBeGreaterThan(0);
+	expect(outside).toEqual([]);
 });
 
 test('the self test before joining measures the way to the server and back', async () => {

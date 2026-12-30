@@ -243,3 +243,46 @@ func TestABuildForABasePathIsServedUnderIt(t *testing.T) {
 		t.Errorf("a build at the root has the base %q", got)
 	}
 }
+
+// A large file is in the build as its .gz alone: a client that takes gzip gets
+// it as it is, another one unpacked.
+func TestAFileThatIsOnlyThereCompressed(t *testing.T) {
+	build := testBuild()
+	name := "_app/immutable/workers/assets/x.wasm"
+	build[name+".gz"] = &fstest.MapFile{Data: gzipped("wasm code"), ModTime: built}
+	h := NewFS(build, false)
+	for _, c := range []struct{ method, takes, encoding, body string }{
+		{"GET", "gzip", "gzip", string(gzipped("wasm code"))},
+		{"GET", "identity", "", "wasm code"},
+		{"HEAD", "identity", "", ""},
+	} {
+		res, ok := serve(h, c.method, "/"+name, map[string]string{"Accept-Encoding": c.takes})
+		body, _ := io.ReadAll(res.Body)
+		if !ok || res.StatusCode != 200 || string(body) != c.body || res.Header.Get("Content-Encoding") != c.encoding ||
+			res.Header.Get("Content-Type") != "application/wasm" || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+			t.Errorf("%+v: %d %q %v", c, res.StatusCode, body, res.Header)
+		}
+	}
+}
+
+// WebAssembly runs in the worker that blurs a camera's background, which
+// reaches no other server, and on no page.
+func TestOnlyTheBlurWorkerMayRunWebAssembly(t *testing.T) {
+	build := testBuild()
+	for _, name := range []string{"_app/immutable/workers/blur.worker-Ab1.js", "_app/immutable/workers/other-Ab1.js", "blur.worker-Ab1.js"} {
+		build[name] = &fstest.MapFile{Data: []byte("1"), ModTime: built}
+	}
+	h := NewFS(build, false)
+	for target, want := range map[string]string{
+		"/_app/immutable/workers/blur.worker-Ab1.js": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
+		"/_app/immutable/workers/other-Ab1.js":       "",
+		"/blur.worker-Ab1.js":                        "",
+	} {
+		if res, _ := serve(h, "GET", target, nil); res.Header.Get("Content-Security-Policy") != want {
+			t.Errorf("%s: %q", target, res.Header.Get("Content-Security-Policy"))
+		}
+	}
+	if res, _ := serve(h, "GET", "/meet/abc", nil); strings.Contains(res.Header.Get("Content-Security-Policy"), "unsafe-eval") {
+		t.Error("the meeting page may run WebAssembly")
+	}
+}

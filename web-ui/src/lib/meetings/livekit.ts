@@ -3,11 +3,15 @@
  * docs/meetings.md). The library is loaded only when a meeting starts, so
  * the console's other pages never load it. Remote audio plays through
  * audio elements this module keeps in a hidden container.
+ *
+ * With the blur on, LiveKit never gets the camera's own track: the blur takes
+ * it, and only what it gives is published (blur.ts).
  */
 
-import type { EndReason, Peer, RoomPort, Source } from './room.ts';
+import { BlurError, blurCamera, type BlurredCamera } from './blur.ts';
+import type { BlurState, EndReason, Peer, RoomPort, Source } from './room.ts';
 import { ATTR_HAND, ATTR_SPOTLIGHT, participantIdOf, roleOf } from './room.ts';
-import { PICTURE, readMedia, type MediaPrefs } from './media.ts';
+import { PICTURE, blurIsTooSlow, constraints, readMedia, type MediaPrefs } from './media.ts';
 import { reading } from './stats.ts';
 
 type LK = typeof import('livekit-client');
@@ -71,6 +75,77 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		throw new Error('the meeting was left');
 	};
 
+	const Camera = lk.Track.Source.Camera;
+	type LocalTrack = import('livekit-client').LocalTrack;
+	const blurs = new Set<(state: BlurState) => void>();
+	const blurIs = (state: BlurState) => blurs.forEach((fn) => fn(state));
+	let blurred: BlurredCamera | null = null;
+	/** A camera that waits for its blur */
+	let starting: AbortController | null = null;
+
+	async function startCamera(): Promise<void> {
+		if (!prefs.blur) {
+			blurIs(null);
+			await lp.setCameraEnabled(true, picture(), encoding());
+			return;
+		}
+		if (blurred || starting) return;
+		const mine = (starting = new AbortController());
+		blurIs('starting');
+		let state: BlurState = null;
+		try {
+			const [track] = (
+				await navigator.mediaDevices.getUserMedia(constraints(prefs, false, true))
+			).getVideoTracks();
+			if (!track) throw new BlurError('camera');
+			const got = await blurCamera(track, PICTURE[prefs.quality].frameRate, blurEnded, mine.signal);
+			blurred = got;
+			await lp.publishTrack(got.track, { source: Camera, ...encoding() });
+			if (mine.signal.aborted) await lp.unpublishTrack(got.track);
+		} catch (err) {
+			if (mine.signal.aborted) return;
+			dropBlurred();
+			if (!(err instanceof BlurError) || err.why === 'camera') throw err;
+			state = err.why;
+		} finally {
+			// Turned off meanwhile, somebody else says how it is
+			if (starting === mine) {
+				starting = null;
+				blurIs(state);
+			}
+		}
+	}
+	function dropBlurred() {
+		blurred?.stop();
+		blurred = null;
+	}
+	function blurEnded(why: BlurError['why']) {
+		if (why === 'slow') {
+			blurIsTooSlow();
+			prefs = { ...prefs, blur: false };
+		}
+		void stopCamera()
+			.catch(() => undefined)
+			.then(() => {
+				blurIs(why === 'camera' ? null : why);
+				changed();
+			});
+	}
+	async function stopCamera(): Promise<void> {
+		if (!starting && !blurred) return void (await lp.setCameraEnabled(false));
+		starting?.abort();
+		starting = null;
+		const track = blurred?.track;
+		dropBlurred();
+		blurIs(null);
+		if (track && lp.getTrackPublication(Camera)) await lp.unpublishTrack(track);
+	}
+	/** The server muted the camera or took it away: a blurred one goes off with its light */
+	function cameraTaken(pub: import('livekit-client').TrackPublication, p: { identity: string }) {
+		if (!blurred || p.identity !== lp.identity || pub.source !== Camera) return;
+		if (pub.isMuted || blurred.track.readyState === 'ended') void stopCamera().then(changed, () => undefined);
+	}
+
 	const E = lk.RoomEvent;
 	for (const ev of [
 		E.ParticipantConnected,
@@ -91,6 +166,8 @@ export async function liveKitRoom(): Promise<RoomPort> {
 	]) {
 		room.on(ev, changed);
 	}
+	room.on(E.TrackMuted, cameraTaken);
+	room.on(E.LocalTrackUnpublished, cameraTaken);
 	room.on(E.TrackSubscribed, (track, pub) => {
 		receive(pub);
 		if (track.kind === lk.Track.Kind.Audio) audio.append(track.attach());
@@ -111,6 +188,8 @@ export async function liveKitRoom(): Promise<RoomPort> {
 						: reason === undefined
 							? 'network'
 							: 'other';
+		starting?.abort();
+		dropBlurred();
 		ends.forEach((fn) => fn(why));
 		audio.replaceChildren();
 	});
@@ -153,12 +232,14 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		},
 		async disconnect() {
 			left = true;
+			starting?.abort();
+			dropBlurred();
 			await room.disconnect(true);
 			audio.remove();
 		},
 		async setSource(source, on) {
 			if (source === 'microphone') await lp.setMicrophoneEnabled(on, sound());
-			else if (source === 'camera') await lp.setCameraEnabled(on, picture(), encoding());
+			else if (source === 'camera') await (on ? startCamera() : stopCamera());
 			else await lp.setScreenShareEnabled(on, { audio: true });
 			changed();
 		},
@@ -180,13 +261,15 @@ export async function liveKitRoom(): Promise<RoomPort> {
 				if (mic.isMuted) await lp.unpublishTrack(mic.track as import('livekit-client').LocalTrack);
 				else await mic.audioTrack?.restartTrack(sound());
 			}
-			const cam = lp.getTrackPublication(lk.Track.Source.Camera);
-			if ((next.camera !== was.camera || next.quality !== was.quality) && cam?.track) {
+			const cam = lp.getTrackPublication(Camera);
+			const seen = next.camera !== was.camera || next.quality !== was.quality || next.blur !== was.blur;
+			if (seen && (cam?.track || starting)) {
 				// Published anew: the sizes sent are set once, as it is published
-				const on = !cam.isMuted;
-				await lp.unpublishTrack(cam.track as import('livekit-client').LocalTrack);
-				if (on) await lp.setCameraEnabled(true, picture(), encoding());
-			}
+				const on = !!starting || !cam?.isMuted;
+				if (starting || blurred) await stopCamera();
+				else await lp.unpublishTrack(cam?.track as LocalTrack);
+				if (on) await startCamera();
+			} else if (seen) blurIs(null);
 			changed();
 		},
 		async stats() {
@@ -213,6 +296,10 @@ export async function liveKitRoom(): Promise<RoomPort> {
 		onEnded(fn) {
 			ends.add(fn);
 			return () => ends.delete(fn);
+		},
+		onBlur(fn) {
+			blurs.add(fn);
+			return () => blurs.delete(fn);
 		},
 		attach(identity, source, el) {
 			const track = find(identity)?.getTrackPublication(sourceOf[source])?.track;

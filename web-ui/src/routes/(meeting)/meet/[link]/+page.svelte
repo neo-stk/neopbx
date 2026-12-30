@@ -10,7 +10,7 @@
   docs/meetings.md describes it.
 -->
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { MAX_FILE } from '#lib/api/meetings.ts';
@@ -21,6 +21,7 @@
 	import LinkQR from '#lib/meetings/LinkQR.svelte';
 	import MediaSettings from '#lib/meetings/MediaSettings.svelte';
 	import { readMedia, type MediaPrefs } from '#lib/meetings/media.ts';
+	import { BLUR_KEY } from '#lib/meetings/meetings.ts';
 	import { canShare, shareLink } from '#lib/meetings/share.ts';
 	import { TILE_GAP, tileWidth } from '#lib/meetings/tiles.ts';
 	import TalkPanel from '#lib/meetings/TalkPanel.svelte';
@@ -133,6 +134,10 @@
 		await session.setMedia(prefs);
 		if (session.error) toast.error(t('meet.device_failed'));
 	}
+
+	$effect(() => {
+		if (session.blur === 'slow') media = { ...untrack(() => media), blur: false };
+	});
 
 	// The whole page, so that menus, dialogs and messages show too
 	let fullscreen = $state(false);
@@ -303,6 +308,7 @@
 			{/if}
 			<div class="asked" role="status">
 				{#if sending}<span class="sending">{t('meet.file_sending', { name: sending })}</span>{/if}
+				{#if session.blur}<span class="blur-state">{t(BLUR_KEY[session.blur])}</span>{/if}
 				{#if session.askedBy !== null}
 					<span>{t('meet.camera_asked', { name: session.askedBy })}</span>
 					<Button class="camera-yes" size="sm" icon="videocam" onclick={() => void answerCamera(true)}

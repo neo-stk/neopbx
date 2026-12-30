@@ -12,6 +12,8 @@ export type Quality = (typeof QUALITIES)[number];
 export interface MediaPrefs {
 	/** save: a small picture both ways; standard: 720p; full_hd: 1080p */
 	quality: Quality;
+	/** Blurs what is behind the person before the picture leaves the browser (blur.ts) */
+	blur: boolean;
 	echoCancellation: boolean;
 	noiseSuppression: boolean;
 	autoGainControl: boolean;
@@ -23,6 +25,7 @@ export interface MediaPrefs {
 
 export const DEFAULT_MEDIA: MediaPrefs = {
 	quality: 'standard',
+	blur: false,
 	echoCancellation: true,
 	noiseSuppression: true,
 	autoGainControl: true,
@@ -33,18 +36,27 @@ export const DEFAULT_MEDIA: MediaPrefs = {
 
 const PREF = 'neopbx_meeting_media';
 
+/** This device was too slow for the blur since the page opened: it stays off then, and what was chosen is kept */
+let slow = false;
+
+export function blurIsTooSlow(): void {
+	slow = true;
+}
+
 export function readMedia(): MediaPrefs {
 	const kept = readJsonPref<Partial<MediaPrefs> | null>(PREF, null) ?? {};
 	const out = { ...DEFAULT_MEDIA };
-	for (const k of ['echoCancellation', 'noiseSuppression', 'autoGainControl'] as const)
+	for (const k of ['blur', 'echoCancellation', 'noiseSuppression', 'autoGainControl'] as const)
 		if (typeof kept[k] === 'boolean') out[k] = kept[k];
 	for (const k of ['mic', 'camera', 'speaker'] as const) if (typeof kept[k] === 'string') out[k] = kept[k];
 	if (QUALITIES.includes(kept.quality as Quality)) out.quality = kept.quality as Quality;
+	if (slow) out.blur = false;
 	return out;
 }
 
 export function writeMedia(prefs: MediaPrefs): void {
-	writeJsonPref(PREF, prefs);
+	if (prefs.blur) slow = false;
+	writeJsonPref(PREF, slow ? { ...prefs, blur: true } : prefs);
 }
 
 /** The picture a camera is asked for, and what it may take to send */

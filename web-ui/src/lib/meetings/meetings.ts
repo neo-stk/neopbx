@@ -140,6 +140,13 @@ export function toFields(v: FormValues, personal: boolean, adding: boolean, zone
 	return f;
 }
 
+/** What the page says while the own camera is off for its blur */
+export const BLUR_KEY = {
+	starting: 'meet.blur_starting',
+	failed: 'meet.blur_failed',
+	slow: 'meet.blur_slow'
+} as const;
+
 /** The words and colours of a connection's rating */
 export const RATING_KEY = {
 	good: 'supervisor.quality_good',

@@ -4,6 +4,7 @@ import { Agent } from 'node:http';
 import { defineConfig } from 'vitest/config';
 import { ensureKit } from './vite-plugins/kit.ts';
 import { licenses } from './vite-plugins/licenses.ts';
+import { mediapipe } from './vite-plugins/mediapipe.ts';
 import { withRoutesList } from './vite-plugins/routes.ts';
 import { buildVersion } from './vite-plugins/version.ts';
 
@@ -33,6 +34,8 @@ export default defineConfig({
 	plugins: [
 		// licenses.txt next to the code; fails the build on a license the console may not ship
 		licenses(),
+		// The files of the meetings' blur are the ones pinned, and report nothing to Google
+		mediapipe(import.meta.dirname),
 		sveltekit({
 			// routes.json beside index.html: the server answers addresses no page has with 404
 			adapter: withRoutesList(
@@ -78,6 +81,9 @@ export default defineConfig({
 			compilerOptions: { runes: true }
 		})
 	],
+	worker: { format: 'es', plugins: () => [mediapipe(import.meta.dirname)] },
+	// Prepared for dev, it would miss the plugin above
+	optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] },
 	server: {
 		port: 5173,
 		strictPort: true,
