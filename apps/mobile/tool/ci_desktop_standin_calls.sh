@@ -48,7 +48,7 @@ password="$(sed -n 's/^password: \([^,]*\),.*/\1/p' "$log")"
 export CALL_ENGINE_STANDIN=1 CALL_ENGINE_STANDIN_LISTEN="$sip"
 export STANDIN_MOBILE="$mobile" STANDIN_DEVICE="$device" STANDIN_URL="http://127.0.0.1:$port" STANDIN_PASSWORD="$password"
 # shellcheck disable=SC2016 # the harness's shell reads the names
-export CALL_ENGINE_DRIVER_CMD='cd "$STANDIN_MOBILE" && flutter test integration_test/desktop_standin_calls_test.dart -d "$STANDIN_DEVICE" \
+export CALL_ENGINE_DRIVER_CMD='cd "$STANDIN_MOBILE" && flutter test "${DESKTOP_TEST:-integration_test/desktop_standin_calls_test.dart}" -d "$STANDIN_DEVICE" \
   --dart-define=NEOPBX_ALLOW_HTTP=true --dart-define="NEOPBX_TEST_URL=$STANDIN_URL" \
   --dart-define="NEOPBX_TEST_PASSWORD=$STANDIN_PASSWORD" --dart-define="NEOPBX_CONTROL_URL=$NEOPBX_CONTROL_URL"'
 cd packages/call_engine/tool/asterisk_test

@@ -25,7 +25,9 @@ import (
 // CALL_ENGINE_STANDIN_LISTEN is where the stand-in takes the socket. CALL_ENGINE_MIC_CMD plays what it reads
 // into the app's microphone, CALL_ENGINE_SPEAKER_CMD writes what the app plays, both as 48 kHz mono s16le.
 
-const emergencyToneHz = 1900.0
+// The same tone as phone B's, far enough from the microphone's: the app's echo canceller takes a closer one
+// (1900 Hz beside 2200 Hz) for the microphone's echo and silences it.
+const emergencyToneHz = phoneBToneHz
 
 func runStandin(driverCmd string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
@@ -74,11 +76,12 @@ func runStandin(driverCmd string) error {
 		}
 		fail(w, "registered", errors.New("the app did not register at the stand-in"))
 	})
+	mux.HandleFunc("POST /step/answer-b", ctl.answerB)
 	mux.HandleFunc("POST /step/ring-answer-b", ctl.ringAnswerB)
 	mux.HandleFunc("POST /step/verify-two-way", ctl.verifyTwoWay)
 	mux.HandleFunc("POST /step/verify-on-hold", ctl.verifyOnHold)
 	mux.HandleFunc("POST /step/verify-dtmf", ctl.verifyDTMF)
-	mux.HandleFunc("POST /step/verify-transfer", ctl.verifyTransfer)
+	mux.HandleFunc("POST /step/verify-transfer", ctl.verifyTransferred)
 	mux.HandleFunc("POST /step/call-from-b", ctl.callFromB)
 	mux.HandleFunc("POST /step/wait-b-answered", ctl.waitBAnswered)
 	mux.HandleFunc("POST /step/verify-b-ended", ctl.verifyBEnded)
@@ -213,6 +216,50 @@ func (c *controlServer) verifyOnHold(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// verifyTransferred answers phone C's call after the app's transfer. Without a phone system between them
+// phone B calls C itself and ends its call with the app.
+func (c *controlServer) verifyTransferred(w http.ResponseWriter, r *http.Request) {
+	callB := c.getCallB()
+	if callB == nil {
+		fail(w, "verify-transfer", errors.New("no active phone B call"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
+	defer cancel()
+	callC, err := c.phoneC.WaitCall(ctx)
+	if err != nil {
+		fail(w, "verify-transfer", fmt.Errorf("phone C: %w", err))
+		return
+	}
+	if err := callC.Answer(ctx); err != nil {
+		fail(w, "verify-transfer", fmt.Errorf("phone C answers: %w", err))
+		return
+	}
+	defer func() { _ = callC.Hangup(ctx) }()
+	next, err := callB.WaitReferredCall(ctx)
+	if err != nil {
+		fail(w, "verify-transfer", fmt.Errorf("phone B's call to C: %w", err))
+		return
+	}
+	for _, step := range []struct {
+		what string
+		is   func(context.Context) error
+	}{
+		{"phone B hears C", func(ctx context.Context) error { return next.HearsOnly(ctx, phoneCToneHz) }},
+		{"phone C hears B", func(ctx context.Context) error { return callC.HearsOnly(ctx, phoneBToneHz) }},
+		{"the app's call ends", callB.WaitEnded},
+	} {
+		if err := step.is(ctx); err != nil {
+			fail(w, "verify-transfer", fmt.Errorf("%s: %w", step.what, err))
+			return
+		}
+	}
+	c.mu.Lock()
+	c.activeCallB = nil
+	c.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
