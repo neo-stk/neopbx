@@ -1,0 +1,22 @@
+{
+  "version": "3.50.2",
+  "engine": "243fd893673d44defeb76ee3f6d310a5f386b419",
+  "archives": {
+    "linux-x64": {
+      "archive": "stable/linux/flutter_linux_3.50.2-stable.tar.xz",
+      "sha256": "7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462"
+    },
+    "macos-arm64": {
+      "archive": "stable/macos/flutter_macos_arm64_3.50.2-stable.zip",
+      "sha256": "b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9578"
+    },
+    "macos-x64": {
+      "archive": "stable/macos/flutter_macos_3.50.2-stable.zip",
+      "sha256": "8f88d13c530affd56b358f0ca81468e44c58c9ce74bfc5c1e691766a994227cb"
+    },
+    "windows-x64": {
+      "archive": "stable/windows/flutter_windows_3.50.2-stable.zip",
+      "sha256": "66e36808bef44e7eea605e13cb18e809ff6529d4fbda8bb330a0a1e6603775e8"
+    }
+  }
+}

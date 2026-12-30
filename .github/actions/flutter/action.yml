@@ -3,6 +3,9 @@
 # script needs. Some Windows images come without unzip, and the setup then
 # fails at once ("unzip: command not found").
 #
+# The SDK's archive is compared with the SHA-256 in sums.json before anything of
+# it is unpacked (sdk.sh); update_sums.py writes the sums for a new version.
+#
 # The SDK (about 2 GB) and the pub cache come through ./.github/actions/cache,
 # so only runs on main save them and pull requests restore main's (#1687).
 # The action's own cache would save a copy in every pull request's scope.
@@ -62,6 +65,22 @@ runs:
           echo "NEOPBX_PUB_CACHE_PATH=$PUB"
         } >>"$GITHUB_ENV"
 
+    # The archive's system and processor: Windows on ARM takes the one for x64
+    - name: The SDK's pinned sum
+      id: pin
+      shell: bash
+      env:
+        VERSION: ${{ steps.flutter.outputs.VERSION }}
+        ARCH: ${{ steps.flutter.outputs.ARCHITECTURE }}
+      run: |
+        system="$(tr '[:upper:]' '[:lower:]' <<<"$RUNNER_OS")-$ARCH"
+        sum="$(bash "$GITHUB_ACTION_PATH/sdk.sh" sum "$VERSION" "$system")"
+        { echo "system=$system"; echo "sum=$sum"; } >>"$GITHUB_OUTPUT"
+
+    # Named after the sum: only an SDK that was compared with it lies there.
+    # The runner's own processor stands before it, so that no name begins
+    # with another job's: GitHub takes such a cache when it finds no other.
+    #
     # actions/cache itself, not ./.github/actions/cache: nested one composite
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
@@ -70,14 +89,14 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
-        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.sum }}
 
     - name: Flutter from the cache (restore only)
       if: (inputs.cache == 'true') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
-        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.sum }}
 
     # The action's rule: the pub cache goes with the SDK's unless set apart
     # actions/cache itself, not ./.github/actions/cache: nested one composite
@@ -97,7 +116,14 @@ runs:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
-    # Downloads the SDK only when the cache did not bring it
+    - name: Flutter's SDK, compared with its pinned sum
+      shell: bash
+      env:
+        VERSION: ${{ steps.flutter.outputs.VERSION }}
+        SYSTEM: ${{ steps.pin.outputs.system }}
+      run: bash "$GITHUB_ACTION_PATH/sdk.sh" get "$VERSION" "$SYSTEM" "$NEOPBX_FLUTTER_CACHE_PATH"
+
+    # Finds the SDK there and only sets the paths
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: ${{ inputs.channel }}
