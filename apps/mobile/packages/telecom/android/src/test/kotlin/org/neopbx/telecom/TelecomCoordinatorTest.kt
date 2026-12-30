@@ -882,7 +882,7 @@ class TelecomCoordinatorTest {
         h.coordinator.onSystemMute("c1", false)
         assertEquals(emptyList<TelecomEvent>(), events)
 
-        // A press on the headset, opened again by the app for the other call; Android says so of the first
+        // A press on the headset, opened again by the app; what Android says of that is no press
         h.coordinator.onSystemMute("c1", true)
         h.coordinator.setMuted("c2", false)
         h.coordinator.onSystemMute("c1", false)
@@ -892,6 +892,40 @@ class TelecomCoordinatorTest {
                 TelecomEvent.CallMuted("c1", true),
                 TelecomEvent.CallMuted("c2", false),
                 TelecomEvent.CallMuted("c1", true),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun aMuteBesideAnEmergencyCallIsOpenedAgainAtOnce() {
+        val h = createHarness()
+        val events = mutableListOf<TelecomEvent>()
+        h.coordinator.attachEventSink(events::add)
+        fun start(id: String, emergency: Boolean) = h.coordinator.startOutgoingCall(
+            WireOutgoingCallRequest(id, "+493023125103", WireHandleType.PHONE_NUMBER, "Fernhill IT", false, null, emergency),
+        )
+
+        // Alone it stays muted, as any call
+        start("e", emergency = true)
+        h.coordinator.onSystemMute("e", true)
+        assertTrue(h.telecomPort.mutedStates.isEmpty())
+        h.coordinator.onSystemMute("e", false)
+        start("c", emergency = false)
+        events.clear()
+
+        // Android tells every call, and twice at times; one press is one mute
+        repeat(2) {
+            for (id in listOf("e", "c", "c")) h.coordinator.onSystemMute(id, true)
+            assertEquals(false, h.telecomPort.mutedStates["e"])
+            for (id in listOf("e", "c", "c")) h.coordinator.onSystemMute(id, false)
+        }
+        assertEquals(
+            listOf<TelecomEvent>(
+                TelecomEvent.CallMuted("e", true),
+                TelecomEvent.CallMuted("c", true),
+                TelecomEvent.CallMuted("e", true),
+                TelecomEvent.CallMuted("c", true),
             ),
             events,
         )

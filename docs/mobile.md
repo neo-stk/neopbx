@@ -1291,7 +1291,9 @@ Who else can use the install key and the session on the same computer:
   the phone's call system holds the emergency call for another one, the call goes on all the same. On a
   computer the call-waiting tone comes once beside it. Mute counts for the call it is pressed in: one
   from the phone's call screen, a headset or a car mutes the other call and never the emergency call,
-  unless that is the only one. The person's own Mute in the app on the emergency call stays theirs.
+  unless that is the only one. The other call's row then says Muted and has Unmute. Android has one
+  switch for all calls, so `TelecomCoordinator.onSystemMute` opens it again at once. The person's own
+  Mute in the app on the emergency call stays theirs.
   With a loudspeaker and echo cancelling off, the emergency service may hear the other caller.
 - **An emergency call holds no sign-out back and outlives every one**
   ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of

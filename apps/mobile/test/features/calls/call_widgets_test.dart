@@ -80,6 +80,11 @@ class _SpyActions implements CallActions {
   @override
   void answerBesideEmergency({required bool take}) => besideEmergency.add(take);
 
+  int unmuted = 0;
+
+  @override
+  void unmuteOther() => unmuted++;
+
   int takenAsFax = 0;
 
   @override
@@ -561,6 +566,30 @@ void main() {
       expect(find.text(talks ? '00:31' : 'On hold 00:31'), findsOneWidget);
       expect(find.text('Resume'), talks ? findsNothing : findsOneWidget);
     }
+  });
+
+  testWidgets('a muted call beside the emergency call says so, and Unmute takes it back', (tester) async {
+    final actions = _SpyActions();
+    await pumpLook(
+      tester,
+      CallView(
+        state: const CallViewState(
+          party: CallParty(name: '112', number: '112'),
+          phase: CallPhase.active,
+          emergency: true,
+          otherTalks: true,
+          otherMuted: true,
+          onHoldCall: CallParty(name: 'Clara Fernhill', number: '200'),
+          onHoldFor: Duration(seconds: 31),
+        ),
+        actions: actions,
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    expect(find.text('Muted, 00:31'), findsOneWidget);
+    await tester.tap(find.text('Unmute'));
+    expect(actions.unmuted, 1);
   });
 
   // An emergency notice stays until it is closed, and a later notice of

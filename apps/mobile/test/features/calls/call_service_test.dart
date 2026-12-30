@@ -3076,7 +3076,7 @@ void main() {
               telecom.calls[onPhone('112')]!.muted = true;
               telecom.simulateSystemMute(onPhone('301'), muted: true);
               await _pumpMicrotasks(12);
-              expect((heard(), service.current?.muted), ((true, false), false));
+              expect((heard(), service.current?.muted, service.current?.otherMuted), ((true, false), false, true));
               expect(telecom.calls[onPhone('112')]!.muted, isFalse, reason: 'the switch is open again');
               // The next press of the headset's key comes as a mute again
               debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -3084,8 +3084,28 @@ void main() {
               telecom.simulateSystemMute(onPhone('301'), muted: true);
               await _pumpMicrotasks(12);
               expect(heard(), (true, true));
+              // And the app's own way back
+              telecom.simulateSystemMute(onPhone('301'), muted: true);
+              await _pumpMicrotasks(12);
+              expect(heard(), (true, false));
+              service.unmuteOther();
+              await _pumpMicrotasks(12);
+              expect((heard(), service.current?.otherMuted), ((true, true), false));
             });
           }
+
+          test('one from the phone leaves a call that waits on hold as it was', () async {
+            other = (await emergencyBeside('fernhill', talked: true))!;
+            for (final number in ['112', '301']) {
+              telecom.simulateSystemMute(onPhone(number), muted: true);
+            }
+            await _pumpMicrotasks(12);
+            expect(speaks(emergency), isTrue);
+            service.swap();
+            await _pumpMicrotasks(12);
+            await reply(take: true);
+            expect((heard(), service.current?.otherMuted), ((true, true), false));
+          });
 
           test('one from the phone for the emergency call itself counts only while it is alone', () async {
             await both('fernhill');

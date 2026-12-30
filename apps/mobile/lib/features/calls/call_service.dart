@@ -3441,10 +3441,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     // Android has one mute for all calls, and it is lifted again below: each
     // press of the headset's key comes as a mute
     final now = muted && snap.muted && defaultTargetPlatform == TargetPlatform.android ? false : muted;
-    if (snap.muted != now && !(now && _staysUp(ref.key))) {
+    // Android says it of every call: one that rings or waits on hold must not
+    // begin muted later
+    final talks = snap.isEstablished && snap.state != ce.CallState.heldByMe;
+    if (snap.muted != now && !(now && (!talks || _staysUp(ref.key)))) {
       unawaited(ref.slot.engine.setMuted(muted: now, callId: _mutesAlone(ref) ? ref.snapshot.id : null));
     }
-    if (muted) _openPhoneMicrophone();
+    if (!muted) return;
+    // What the phone shows of the call, in its notification
+    final telecomId = _keyToTelecom[ref.key];
+    if (telecomId != null && !now && !_staysUp(ref.key)) unawaited(_safeSetTelecomMuted(telecomId, false));
+    _openPhoneMicrophone();
   }
 
   /// Takes back a mute of the phone itself, which silences an emergency call
@@ -3954,6 +3961,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _clearExpectedTake(serverCallId);
       _emitNotice(CallNotice(kind: CallNoticeKind.takeFailed, deviceName: moved.deviceName));
     }
+  }
+
+  @override
+  void unmuteOther() {
+    final both = _twoCallPair();
+    if (both == null) return;
+    unawaited(both.held.slot.engine.setMuted(muted: false, callId: both.held.snapshot.id));
+    final telecomId = _keyToTelecom[both.held.key];
+    if (telecomId != null) unawaited(_safeSetTelecomMuted(telecomId, false));
   }
 
   @override
@@ -4542,6 +4558,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       emergency: _staysUp(primary.key),
       asksBesideEmergency: _besideEmergency != null,
       otherTalks: otherTalks,
+      otherMuted: otherTalks && onHold.snapshot.muted,
       onHoldCall: onHold == null ? null : (_callMeta[onHold.key]?.displayParty ?? _partyFromSnapshot(onHold.snapshot)),
       onHoldFor: onHoldFor,
       waiting: waiting == null ? null : (_callMeta[waiting.key]?.displayParty ?? _partyFromSnapshot(waiting.snapshot)),

@@ -1270,10 +1270,12 @@ class _OtherCall extends StatelessWidget {
       _OtherCall._(
         wide: wide,
         name: state.onHoldCall!.name,
-        detail: (l10n) =>
-            state.otherTalks ? formatClock(state.onHoldFor) : l10n.callOnHold(formatClock(state.onHoldFor)),
+        detail: (l10n) => !state.otherTalks
+            ? l10n.callOnHold(formatClock(state.onHoldFor))
+            : [if (state.otherMuted) l10n.callSystemMuted, formatClock(state.onHoldFor)].join(', '),
         label: (l10n) => l10n.callWith(state.onHoldCall!.name),
         pills: (l10n) => [
+          if (state.otherMuted) _PlainPill(label: l10n.carUnmute, icon: NeoIcons.mic, onPressed: actions.unmuteOther),
           if (state.emergency)
             _PlainPill(
               label: state.otherTalks ? l10n.hold : l10n.callResume,
@@ -1282,7 +1284,9 @@ class _OtherCall extends StatelessWidget {
             )
           else
             _PlainPill(label: l10n.callSwap, icon: NeoIcons.swap, onPressed: actions.swap),
-          if (state.joinAllowed) _PlainPill(label: l10n.callJoin, icon: NeoIcons.join, onPressed: actions.join),
+          // Three do not fit the smallest phone, and Unmute comes first
+          if (state.joinAllowed && !state.otherMuted)
+            _PlainPill(label: l10n.callJoin, icon: NeoIcons.join, onPressed: actions.join),
         ],
       );
 

@@ -310,6 +310,7 @@ class CallViewState {
     this.onHoldCall,
     this.onHoldFor = Duration.zero,
     this.otherTalks = false,
+    this.otherMuted = false,
     this.emergency = false,
     this.asksBesideEmergency = false,
     this.waiting,
@@ -397,6 +398,10 @@ class CallViewState {
   /// [onHoldCall] is not on hold: the person took it beside the emergency call
   /// ([onHoldFor] is then how long it lasts).
   final bool otherTalks;
+
+  /// ... and the phone's call screen, a headset or a car muted it
+  /// ([CallActions.unmuteOther]). The emergency call still hears the person.
+  final bool otherMuted;
 
   /// An emergency call: it is put on hold for no other.
   final bool emergency;
@@ -508,6 +513,9 @@ abstract interface class CallActions {
   /// The answer to [CallViewState.asksBesideEmergency].
   void answerBesideEmergency({required bool take});
 
+  /// Takes back a mute of the other call ([CallViewState.otherMuted]).
+  void unmuteOther();
+
   /// Takes the answered call as a fax into the person's own fax box
   /// (`POST /api/calls/{id}/fax`); the person's side of the call ends.
   void takeAsFax();
@@ -569,6 +577,8 @@ class _NoActions implements CallActions {
   void holdAndAnswer() {}
   @override
   void answerBesideEmergency({required bool take}) {}
+  @override
+  void unmuteOther() {}
   @override
   void openDoor() {}
   @override

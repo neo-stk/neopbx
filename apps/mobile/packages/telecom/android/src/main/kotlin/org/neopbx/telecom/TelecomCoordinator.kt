@@ -16,6 +16,8 @@ data class ManagedCall(
     var isMuted: Boolean = false,
     /** What Android itself last said of its microphone during this call: one switch for all calls. */
     var systemMuted: Boolean = false,
+    /** The app opened Android's switch again: what Android says of that is not another press. */
+    var systemOpened: Boolean = false,
     var groupWithCallId: String? = null,
     /** The caller's picture for the call notification, from the app. */
     var picture: ByteArray? = null,
@@ -392,8 +394,8 @@ class TelecomCoordinator(
         synchronized(lock) {
             val call = requireCallLocked(callId)
             call.isMuted = muted
-            // Android's own switch is opened with it, and what it says of that is not another press
-            if (!muted) calls.values.forEach { it.systemMuted = false }
+            // Android's own switch is opened with it
+            if (!muted) systemOpenedLocked()
         }
         telecomPort.markConnectionMuted(callId, muted)
         syncForegroundNotification(preferredCallId = callId)
@@ -551,14 +553,31 @@ class TelecomCoordinator(
         emit(TelecomEvent.CallHeld(callId, held))
     }
 
+    /**
+     * A mute from a headset, a car or Android's call screen, which Android tells every call. It has one
+     * switch for all of them, so beside another call it would silence an emergency call too: that switch is
+     * opened again at once, and the app mutes the other call itself.
+     */
     fun onSystemMute(callId: String, muted: Boolean) {
+        val open: Boolean
         synchronized(lock) {
             val call = calls[callId] ?: return
             if (call.systemMuted == muted) return
             call.systemMuted = muted
+            if (!muted && call.systemOpened) {
+                call.systemOpened = false
+                return
+            }
             call.isMuted = muted
+            open = muted && calls.size > 1 && calls.values.any { it.goesOnWhenRefused }
+            if (open) systemOpenedLocked()
         }
+        if (open) telecomPort.markConnectionMuted(callId, false)
         emit(TelecomEvent.CallMuted(callId, muted))
+    }
+
+    private fun systemOpenedLocked() {
+        for (call in calls.values) if (call.systemMuted) call.systemOpened = true
     }
 
     fun onSystemDtmf(callId: String, digits: String) {
