@@ -86,24 +86,32 @@ func Kind(b []byte) string {
 	return ""
 }
 
-// Make checks the bytes and makes the stored picture from them.
-func Make(data []byte, limit int) (Picture, error) {
+// check reads what the file says of itself before anything is decoded: its
+// type and its size in pixels.
+func check(data []byte, limit int) (kind string, cfg image.Config, err error) {
 	if len(data) > limit {
-		return Picture{}, ErrTooLarge
+		return "", cfg, ErrTooLarge
 	}
-	kind := Kind(data)
-	if kind == "" {
-		return Picture{}, ErrType
+	if kind = Kind(data); kind == "" {
+		return "", cfg, ErrType
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return Picture{}, ErrBroken
+	if cfg, _, err = image.DecodeConfig(bytes.NewReader(data)); err != nil {
+		return "", cfg, ErrBroken
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxSide || cfg.Height > MaxSide || cfg.Width*cfg.Height > MaxPixels {
-		return Picture{}, ErrSize
+		return "", cfg, ErrSize
 	}
 	if kind == "image/jpeg" && jpegScans(data) > MaxScans {
-		return Picture{}, ErrBroken
+		return "", cfg, ErrBroken
+	}
+	return kind, cfg, nil
+}
+
+// Make checks the bytes and makes the stored picture from them.
+func Make(data []byte, limit int) (Picture, error) {
+	kind, _, err := check(data, limit)
+	if err != nil {
+		return Picture{}, err
 	}
 	large, err := decodeSquare(data, LargeSide)
 	if err != nil {

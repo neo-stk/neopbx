@@ -1430,6 +1430,13 @@ jobs:
         with:
           web: true
 
+      # The server draws the pages of a shown PDF with it
+      - name: Poppler
+        run: |
+          which pdftoppm && exit 0
+          .github/retry.sh 3 120 sudo apt-get update -qq
+          .github/retry.sh 3 120 sudo apt-get install -y -qq --no-install-recommends poppler-utils
+
       # A seeded server with meetings on, then LiveKit with the
       # configuration the server wrote (docs/meetings.md)
       - name: Start the server and the SFU

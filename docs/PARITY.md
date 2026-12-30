@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 320 |
-| done | 158 |
+| planned | 318 |
+| done | 160 |
 | deferred by owner | 27 |
 | not applicable | 13 |
 | total | 518 |
@@ -31,7 +31,7 @@ it names exist and pass.
 | 8 | Chat and messaging | 26 | 1 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 8 |
-| 11 | Video meetings | 24 | 15 |
+| 11 | Video meetings | 24 | 17 |
 | 12 | Apps | 19 | 2 |
 | 13 | Integration and switching | 8 | 4 |
 | 14 | Remote sites and operations | 14 | 3 |
@@ -425,8 +425,8 @@ it names exist and pass.
 | MEET-07 | Meeting profiles | done | 11 | `go:TestTokensCarryTheRightsOfRoleAndProfile`<br>`go:TestHiddenNamesReachOnlyWhoRunsTheMeeting`<br>`web:keeps a webinar participant from the sources the meeting does not allow` |  |
 | MEET-08 | Screen sharing | done | 11 | `e2e:a shared screen reaches the others and comes first` | With the tab's sound where the browser gives it. |
 | MEET-09 | Remote control | not applicable | none |  | Not built: NeoDesk, the sibling product, controls other computers. |
-| MEET-10 | Whiteboard | planned | 11 |  |  |
-| MEET-11 | PDF and image sharing | planned | 11 |  |  |
+| MEET-10 | Whiteboard | done | 11 | `go:TestWhoDrawsOnTheWhiteboard`<br>`web:a line of one’s own shows once, whether the room or the answer brings it first`<br>`e2e:on a whiteboard everybody draws, and only who shows it clears it` | Not in the recording. |
+| MEET-11 | PDF and image sharing | done | 11 | `go:TestADocumentIsShownPageByPageAndEndsWithItsFiles`<br>`go:TestAShownPictureIsEncodedAnew`<br>`e2e:a document is shown page by page to everybody` | Up to 300 pages. Not in the recording. |
 | MEET-12 | Chat and file sharing | done | 11 | `go:TestChatNeedsAdmissionAndTheRight`<br>`go:TestAMeetingsFilesEndWithIt`<br>`e2e:the chat and a raised hand reach the others`<br>`e2e:a file sent in the chat reaches the others` | Files are there until the meeting ends. |
 | MEET-13 | Q&A | done | 11 | `go:TestQuestionsOfAWebinarShowOnceTheyAreAnswered`<br>`go:TestQuestionsOfAMeetingAreAskedTogether`<br>`e2e:a question is asked for by others and answered` |  |
 | MEET-14 | Polls | done | 11 | `go:TestAPollDoesNotSayWhoChoseWhat`<br>`e2e:a poll shows its result to everybody once it is closed` | Nobody sees who chose what. A guest's browser counts once. |

@@ -70,6 +70,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *meetings.Service) {
 	r.Delete("/api/meetings/recordings/{id}", h.deleteRecording, d.RequireAuth)
 	registerMeet(h)
 	registerRoom(h)
+	registerShown(h)
 	registerSFU(h)
 	d.Job("meeting recordings", func(ctx context.Context) { expireRecordings(ctx, svc) })
 }

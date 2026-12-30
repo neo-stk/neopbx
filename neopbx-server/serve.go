@@ -487,6 +487,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		log.Printf("FATAL: meetings: %v", err)
 		return exitFailed
 	}
+	meetingService.SetPageDrawer(renderer)
 	meetingService.SetKnocked(knockNotice(bus, notifier))
 	// Webhooks send events to other systems; route points hand calls to
 	// applications of the call control API (docs/webhooks.md,

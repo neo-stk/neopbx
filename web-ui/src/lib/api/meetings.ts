@@ -563,3 +563,74 @@ export const meetingFileRequest = (link: string, key: string, id: string) => ({
 	path: `${base(link)}/files/${encodeURIComponent(id)}`,
 	headers: keyed(key)
 });
+
+/** A line: its colour and width by number, its points as x and y in turn, in ten-thousandths of the page's width */
+const shape = { color: v.number(), width: v.number(), points: v.array(v.number()) };
+export interface Shape {
+	color: number;
+	width: number;
+	points: number[];
+}
+export const Stroke = v.object({ id: v.string(), mine: v.boolean(), ...shape });
+export type Stroke = v.InferOutput<typeof Stroke>;
+export const Shown = v.object({
+	id: v.string(),
+	kind: v.picklist(['board', 'document']),
+	name: v.string(),
+	pages: v.number(),
+	page: v.number(),
+	may_turn: v.boolean(),
+	may_draw: v.boolean(),
+	strokes: v.array(Stroke)
+});
+export type Shown = v.InferOutput<typeof Shown>;
+export const ShownAnswer = v.object({ shown: v.nullable(Shown), pdf: v.boolean() });
+export type ShownAnswer = v.InferOutput<typeof ShownAnswer>;
+
+/** /api/meet/{link}/shown...: what the meeting looks at together; each answers it as it is then */
+function shownAt(
+	link: string,
+	key: string,
+	path = '',
+	method: 'GET' | 'POST' | 'DELETE' = 'GET',
+	body?: unknown
+): Promise<ShownAnswer> {
+	return api(wrapped(ShownAnswer), `${base(link)}/shown${path}`, {
+		method,
+		...(body === undefined ? {} : { body }),
+		headers: keyed(key),
+		allowAnonymous: true
+	});
+}
+const onShown = (id: string) => `/${encodeURIComponent(id)}`;
+export const meetingShown = (link: string, key: string) => shownAt(link, key);
+export const showBoard = (link: string, key: string) => shownAt(link, key, '/board', 'POST');
+export function showMeetingFile(link: string, key: string, file: Blob, name: string): Promise<ShownAnswer> {
+	const body = new FormData();
+	body.append('file', file, name);
+	return shownAt(link, key, '/files', 'POST', body);
+}
+export const endShown = (link: string, key: string, id: string) => shownAt(link, key, onShown(id), 'DELETE');
+export const turnShown = (link: string, key: string, id: string, page: number) =>
+	shownAt(link, key, `${onShown(id)}/page`, 'POST', { page });
+export const eraseShown = (link: string, key: string, id: string, stroke?: string) =>
+	shownAt(link, key, `${onShown(id)}/strokes${stroke ? onShown(stroke) : ''}`, 'DELETE');
+export function drawShown(
+	link: string,
+	key: string,
+	id: string,
+	page: number,
+	shape: Shape
+): Promise<Stroke> {
+	return api(wrapped(Stroke), `${base(link)}/shown${onShown(id)}/strokes`, {
+		method: 'POST',
+		headers: keyed(key),
+		body: { page, ...shape },
+		allowAnonymous: true
+	});
+}
+/** The address of GET /api/meet/{link}/shown/{shown}/pages/{page}, which takes the key as a header */
+export const meetingPageRequest = (link: string, key: string, id: string, page: number) => ({
+	path: `${base(link)}/shown${onShown(id)}/pages/${page}`,
+	headers: keyed(key)
+});

@@ -46,6 +46,14 @@ function guestKey(): string {
 	return guest;
 }
 
+/** Fetched like a file: an address for an image cannot carry the key */
+async function pagePicture(meeting: string, key: string, id: string, page: number): Promise<Blob> {
+	const { path, headers } = api.meetingPageRequest(meeting, key, id, page);
+	const res = await fetch(link(path), { headers, credentials: 'same-origin' });
+	if (!res.ok) throw new Error(t('meet.page_failed'));
+	return res.blob();
+}
+
 export function browserDeps(): SessionDeps {
 	return {
 		info: api.meetingInfo,
@@ -69,6 +77,16 @@ export function browserDeps(): SessionDeps {
 		actOnPoll: api.actOnPoll,
 		sendFile: (link, key, file) => api.sendMeetingFile(link, key, file, file.name),
 		saveFile,
+		shown: (link, key) => ({
+			read: () => api.meetingShown(link, key()),
+			board: () => api.showBoard(link, key()),
+			file: (file) => api.showMeetingFile(link, key(), file, file.name),
+			end: (id) => api.endShown(link, key(), id),
+			turn: (id, page) => api.turnShown(link, key(), id, page),
+			draw: (id, page, shape) => api.drawShown(link, key(), id, page, shape),
+			erase: (id, stroke) => api.eraseShown(link, key(), id, stroke),
+			picture: (id, page) => pagePicture(link, key(), id, page)
+		}),
 		room: liveKitRoom,
 		wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 		now: () => Date.now()

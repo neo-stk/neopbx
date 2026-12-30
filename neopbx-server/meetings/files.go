@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -106,14 +107,13 @@ func (s *Service) SendFile(ctx context.Context, m *Meeting, p *Participant, ip, 
 		if err := lockMeeting(ctx, tx, m); err != nil {
 			return err
 		}
-		var used int64
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(size_bytes), 0) FROM meeting_files WHERE meeting_id = ? AND session = ?`, m.id, m.session).Scan(&used); err != nil {
+		used, err := usedSpace(ctx, tx, m)
+		if err != nil {
 			return err
 		}
 		if used+int64(len(data)) > maxSessionFiles {
 			return ErrFilesFull
 		}
-		var err error
 		if msg, err = insertMessage(ctx, tx, m, p, "", s.now()); err != nil {
 			return err
 		}
@@ -136,6 +136,15 @@ func (s *Service) SendFile(ctx context.Context, m *Meeting, p *Participant, ip, 
 	}
 	s.tellMessage(ctx, m, &msg)
 	return msg, nil
+}
+
+// usedSpace is what the session's files take: those in the chat, and what is
+// shown with the pictures of its pages.
+func usedSpace(ctx context.Context, q store.Querier, m *Meeting) (int64, error) {
+	var used int64
+	err := q.QueryRow(ctx, `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM meeting_files WHERE meeting_id = ? AND session = ?)
+		+ (SELECT COALESCE(SUM(file_bytes + page_bytes), 0) FROM meeting_shown WHERE meeting_id = ? AND session = ?)`, m.id, m.session, m.id, m.session).Scan(&used)
+	return used, err
 }
 
 // OpenFile opens a file of the session for somebody in the meeting.
@@ -176,8 +185,11 @@ func (s *Service) SweepFiles(ctx context.Context) error {
 		return err
 	}
 	for _, e := range entries {
+		// The pictures of a document's pages are named after it (pagePath)
+		token, _, _ := strings.Cut(e.Name(), "-")
 		var n int
-		if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_files WHERE token = ?`, e.Name()).Scan(&n); err != nil {
+		if err := s.db.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM meeting_files WHERE token = ?) + (SELECT COUNT(*) FROM meeting_shown WHERE token = ?)`,
+			token, token).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {

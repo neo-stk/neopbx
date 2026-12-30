@@ -56,3 +56,29 @@ func TestOnePageOfAPDFIsDrawnAtAWidth(t *testing.T) {
 		t.Fatalf("a broken PDF: %v", err)
 	}
 }
+
+// A page in colour, and the count of the pages.
+func TestAPageIsDrawnInColour(t *testing.T) {
+	p := poppler(t)
+	data := pdfOf(t, testPage(21, FineYRes), testPage(22, FineYRes))
+	if n, err := p.Pages(context.Background(), data); err != nil || n != 2 {
+		t.Fatalf("%d pages, %v", n, err)
+	}
+	b, err := p.PagePNG(context.Background(), data, 2, 320, 2000, 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := png.DecodeConfig(bytes.NewReader(b)); err != nil || cfg.Width != 320 {
+		t.Errorf("%+v, %v", cfg, err)
+	}
+	// One that would be higher than it may is drawn smaller
+	if b, err = p.PagePNG(context.Background(), data, 2, 320, 200, 40); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := png.DecodeConfig(bytes.NewReader(b)); err != nil || cfg.Height != 200 || cfg.Width > 160 || cfg.Width < 130 {
+		t.Errorf("within 200: %+v, %v", cfg, err)
+	}
+	if _, err := p.Pages(context.Background(), []byte("%PDF-1.4 broken")); !errors.Is(err, ErrCorrupt) {
+		t.Errorf("a broken PDF: %v", err)
+	}
+}

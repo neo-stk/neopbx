@@ -28,6 +28,7 @@ import { poll } from '#lib/state/live.ts';
 import { writeMedia, type MediaPrefs } from './media.ts';
 import type { Reading } from './stats.ts';
 import type { EndReason, Layout, Peer, RoomPort, Source } from './room.ts';
+import { SharedView, type ShownDeps } from './shown.svelte.ts';
 import { UPDATE_TOPIC, readUpdate, tileOrder } from './room.ts';
 
 export interface SessionDeps {
@@ -59,6 +60,8 @@ export interface SessionDeps {
 	sendFile(link: string, key: string, file: File): Promise<Message>;
 	/** Saves a file of the chat on the person's device */
 	saveFile(link: string, key: string, file: { id: string; name: string }): Promise<void>;
+	/** What the meeting looks at together, for the participant whose key this is then */
+	shown(link: string, key: () => string): ShownDeps;
 	room(): Promise<RoomPort>;
 	/** Waits between two looks at the lobby */
 	wait(ms: number): Promise<void>;
@@ -123,6 +126,8 @@ export class MeetingSession {
 	askedBy = $state<string | null>(null);
 
 	readonly link: string;
+	/** The document or whiteboard everybody looks at */
+	readonly shared: SharedView;
 	private deps: SessionDeps;
 	private key = '';
 	private room: RoomPort | null = null;
@@ -136,6 +141,7 @@ export class MeetingSession {
 	constructor(link: string, deps: SessionDeps) {
 		this.link = link;
 		this.deps = deps;
+		this.shared = new SharedView(deps.shown(link, () => this.key));
 	}
 
 	/** The person left or the page went: whatever still waits must not go on */
@@ -324,6 +330,7 @@ export class MeetingSession {
 		}
 		if (u.kind === 'questions') return void this.refreshQuestions();
 		if (u.kind === 'polls') return void this.refreshPolls();
+		if (u.kind === 'shown' || u.kind === 'stroke' || u.kind === 'erased') return this.shared.update(u);
 		if (u.kind === 'ask_camera') {
 			if (!this.camera && this.mayUse('camera')) this.askedBy = u.name ?? '';
 			return;
@@ -420,6 +427,11 @@ export class MeetingSession {
 		return this.run(() => this.deps.saveFile(this.link, this.key, file));
 	}
 
+	/** Does something with what the meeting looks at */
+	share(fn: (view: SharedView) => Promise<void>): Promise<boolean> {
+		return this.run(() => fn(this.shared));
+	}
+
 	/** The name of a tile: the list has it where the room only has a place ("#3") */
 	nameOf(peer: Peer): string {
 		return this.roster.find((p) => p.id === peer.participantId)?.name ?? peer.name;
@@ -432,7 +444,8 @@ export class MeetingSession {
 			this.refreshRoster(),
 			this.refreshChat(),
 			this.refreshQuestions(),
-			this.refreshPolls()
+			this.refreshPolls(),
+			this.shared.refresh()
 		]);
 	}
 
@@ -603,6 +616,7 @@ export class MeetingSession {
 		this.stopRoster = null;
 		for (const off of this.offs) off();
 		this.offs = [];
+		this.shared.close();
 		const room = this.room;
 		this.room = null;
 		if (room) void room.disconnect().catch(() => undefined);
