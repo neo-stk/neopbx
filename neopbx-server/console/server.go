@@ -615,6 +615,11 @@ func New(o Options) (*Server, error) {
 	meetingroutes.Register(d, auth, o.Meetings)
 	if chatGroup != nil && o.Meetings != nil {
 		o.Meetings.SetFileCheck(meetingroutes.FileCheck(chatGroup.Service))
+		if house != nil {
+			for _, rule := range meetings.RetentionRules(chatGroup.Service.Keeps) {
+				house.Add(rule)
+			}
+		}
 	}
 	discordroutes.Register(d, auth, o.Discord)
 	bindMCP, err := startWebhooks(d, auth, &o)

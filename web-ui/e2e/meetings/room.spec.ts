@@ -353,6 +353,7 @@ test('a poll shows its result to everybody once it is closed', async () => {
 	await anna.getByRole('button', { name: 'Close and show the result' }).click();
 	for (const p of [anna, kai, lea])
 		await expect(p.locator('.result', { hasText: 'Oslo' })).toContainText('2 (67%)', { timeout: 30_000 });
+	await expect(kai.getByText('So few people voted that the result can show who chose what.')).toBeVisible();
 	await expectNoAxeViolations(kai);
 	// The people list again, for what follows
 	await anna

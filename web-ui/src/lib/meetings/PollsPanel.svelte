@@ -1,7 +1,7 @@
 <!--
   Polls: who runs the meeting starts one, everybody votes once, and the
-  result shows to everybody when it is closed. The server never keeps who
-  chose what; with few people the poll says that the result can tell.
+  result shows to everybody when it is closed. Nobody sees who chose what;
+  with few people the poll and its result say that the result can tell.
 -->
 <script lang="ts">
 	import type { Poll } from '#lib/api/meetings.ts';
@@ -151,11 +151,19 @@
 									{/if}
 								</div>
 							{/each}
-							{#if poll.state === 'open'}<p class="note">{t('meet.poll_voted')}</p>{/if}
+							{#if poll.state === 'open'}
+								<p class="note">{t('meet.poll_voted')}</p>
+							{:else if poll.voters === 1}
+								<p class="note">{t('meet.poll_single')}</p>
+							{:else if poll.few}
+								<p class="note">{t('meet.poll_few_voted')}</p>
+							{/if}
 						{/if}
 					</fieldset>
 				</form>
-				<p class="note">{t('meet.poll_voters', { count: formatNumber(poll.voters) })}</p>
+				{#if poll.state === 'open' || poll.voters !== 1}
+					<p class="note">{t('meet.poll_voters', { count: formatNumber(poll.voters) })}</p>
+				{/if}
 				{#if session.organises}
 					<div class="row">
 						{#if poll.state === 'open'}

@@ -616,8 +616,8 @@ func insertParticipant(ctx context.Context, q store.Querier, m *Meeting, p *Part
 		p.AdmittedAt = p.CreatedAt
 	}
 	id, err := q.Insert(ctx, `INSERT INTO meeting_participants (meeting_id, session, account_id, name, role, state, via, phone_number, key_hash,
-		created_at, admitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.id, m.session, account, p.Name, p.Role, p.State, p.Via, p.PhoneNumber, keyHash, store.TimeValue(now), tv(p.AdmittedAt))
+		guest_key, created_at, admitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.id, m.session, account, p.Name, p.Role, p.State, p.Via, p.PhoneNumber, keyHash, guestHash(m, p.guestKey), store.TimeValue(now), tv(p.AdmittedAt))
 	if err != nil {
 		return fmt.Errorf("insert participant: %w", err)
 	}
@@ -692,6 +692,14 @@ func endSession(ctx context.Context, q store.Querier, m *Meeting, now time.Time)
 	}
 	if _, err := q.Exec(ctx, `DELETE FROM meeting_files WHERE meeting_id = ? AND session = ?`, m.id, m.session); err != nil {
 		return fmt.Errorf("end files: %w", err)
+	}
+	if err := closePolls(ctx, q, `meeting_id = ? AND session = ?`, m.id, m.session); err != nil {
+		return err
+	}
+	for _, table := range talkTables {
+		if _, err := q.Exec(ctx, `UPDATE `+table+` SET ended_at = ? WHERE meeting_id = ? AND session = ?`, store.TimeValue(now), m.id, m.session); err != nil {
+			return fmt.Errorf("end %s: %w", table, err)
+		}
 	}
 	if _, err := q.Exec(ctx, `UPDATE meetings SET live_since = NULL, ended_at = ?, session = session + 1, locked = 0 WHERE id = ?`, store.TimeValue(now), m.id); err != nil {
 		return fmt.Errorf("end meeting: %w", err)

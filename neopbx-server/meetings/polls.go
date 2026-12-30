@@ -14,12 +14,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-// Polls (MEET-14). The server keeps who has voted and how many chose each
-// answer, and never the two together: no vote has a time, an audit entry or a
-// log line, each vote writes the rows of all who voted and of all answers
-// anew, so neither their order nor their last change belongs to one of them,
-// and while the poll is open everybody, also who runs the meeting, sees only
-// how many have voted.
+// Polls (MEET-14). Nobody sees who chose what. The server keeps how many chose
+// each answer and, until the poll is closed, who has voted, and never the two
+// together: no vote has a time, an audit entry or a log line, each vote writes
+// the rows of all who voted and of all answers anew, so neither their order nor
+// their last change belongs to one of them, and while the poll is open
+// everybody, also who runs the meeting, sees only how many have voted.
 
 const (
 	PollOpen   = "open"
@@ -42,16 +42,18 @@ type Poll struct {
 	Several  bool         `json:"several"`
 	State    string       `json:"state"`
 	Options  []PollOption `json:"options"`
-	// Voters is how many have voted.
+	// Voters is how many have voted. Voted is whether the one who reads did,
+	// false once the poll is closed: nobody knows it then.
 	Voters int  `json:"voters"`
 	Voted  bool `json:"voted"`
-	// Few warns before the vote: so few people are there that the result can
-	// say who chose what.
+	// Few warns before the vote and beside the result: so few people are there,
+	// or voted, that the result can say who chose what.
 	Few       bool       `json:"few"`
 	CreatedAt httpx.Time `json:"created_at"`
 }
 
-// PollOption is an answer to choose. Votes is null while the poll is open.
+// PollOption is an answer to choose. Votes is null while the poll is open, and
+// when only one person voted: the result would be their choice.
 type PollOption struct {
 	Text  string `json:"text"`
 	Votes *int   `json:"votes"`
@@ -67,7 +69,7 @@ func (s *Service) Polls(ctx context.Context, m *Meeting, v *Participant) ([]Poll
 		m.id, m.session).Scan(&there); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT id, question, several, state, created_at FROM meeting_polls WHERE meeting_id = ? AND session = ? ORDER BY id DESC`, m.id, m.session)
+	rows, err := s.db.Query(ctx, `SELECT id, question, several, state, voters, created_at FROM meeting_polls WHERE meeting_id = ? AND session = ? ORDER BY id DESC`, m.id, m.session)
 	if err != nil {
 		return nil, fmt.Errorf("list polls: %w", err)
 	}
@@ -75,26 +77,36 @@ func (s *Service) Polls(ctx context.Context, m *Meeting, v *Participant) ([]Poll
 	for rows.Next() {
 		var p Poll
 		var id, several int64
-		if err := rows.Scan(&id, &p.Question, &several, &p.State, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&id, &p.Question, &several, &p.State, &p.Voters, &p.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		p.ID, p.Several, p.Options = idText(id), several != 0, []PollOption{}
-		p.Few = p.State == PollOpen && there < fewVoters
+		p.Few = there < fewVoters
+		if p.State == PollClosed {
+			p.Few = p.Voters > 1 && p.Voters < fewVoters
+		}
 		out, ids = append(out, p), append(ids, id)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	me, err := selves(ctx, s.db, v)
+	if err != nil {
+		return nil, err
+	}
 	for i, id := range ids {
-		if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_poll_voters WHERE poll_id = ?`, id).Scan(&out[i].Voters); err != nil {
-			return nil, err
+		p := &out[i]
+		if p.State == PollOpen {
+			var mine int
+			if err := s.db.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN participant_id = ? THEN 1 ELSE 0 END), 0) FROM meeting_poll_voters WHERE poll_id = ?`,
+				me[0], id).Scan(&p.Voters, &mine); err != nil {
+				return nil, err
+			}
+			p.Voted = mine > 0
 		}
-		if out[i].Voted, err = hasVoted(ctx, s.db, id, v); err != nil {
-			return nil, err
-		}
-		if out[i].Options, err = pollOptions(ctx, s.db, id, out[i].State == PollClosed); err != nil {
+		if p.Options, err = pollOptions(ctx, s.db, id, p.State == PollClosed && p.Voters != 1); err != nil {
 			return nil, err
 		}
 	}
@@ -120,15 +132,6 @@ func pollOptions(ctx context.Context, q store.Querier, pollID int64, counts bool
 		out = append(out, o)
 	}
 	return out, rows.Err()
-}
-
-// hasVoted reports whether v voted, also as the participant they were before
-// they came in again with the same account.
-func hasVoted(ctx context.Context, q store.Querier, pollID int64, v *Participant) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_poll_voters w JOIN meeting_participants p ON p.id = w.participant_id
-		WHERE w.poll_id = ? AND (p.id = ? OR (p.account_id IS NOT NULL AND p.account_id = ?))`, pollID, v.id, v.accountID).Scan(&n)
-	return n > 0, err
 }
 
 // StartPoll puts a poll to everybody in the meeting.
@@ -206,9 +209,15 @@ func (s *Service) Vote(ctx context.Context, m *Meeting, p *Participant, id int64
 		if state != PollOpen {
 			return ErrPollClosed
 		}
-		if voted, err := hasVoted(ctx, tx, id, p); err != nil {
+		me, err := selves(ctx, tx, p)
+		if err != nil {
 			return err
-		} else if voted {
+		}
+		var voted int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_poll_voters WHERE poll_id = ? AND participant_id = ?`, id, me[0]).Scan(&voted); err != nil {
+			return err
+		}
+		if voted > 0 {
 			return ErrVoted
 		}
 		options, err := pollOptions(ctx, tx, id, false)
@@ -234,7 +243,7 @@ func (s *Service) Vote(ctx context.Context, m *Meeting, p *Participant, id int64
 			strings.TrimSuffix(strings.Repeat("?,", len(chosen)), ",")+`) THEN 1 ELSE 0 END WHERE poll_id = ?`, append(in, id)...); err != nil {
 			return err
 		}
-		return writeVoters(ctx, tx, id, p.id)
+		return writeVoters(ctx, tx, id, me[0])
 	})
 	if err != nil {
 		return err
@@ -274,6 +283,19 @@ func writeVoters(ctx context.Context, tx *store.Tx, pollID, more int64) error {
 	return nil
 }
 
+// closePolls closes the polls of a condition on them. Who voted is needed only
+// until then, and deleted.
+func closePolls(ctx context.Context, q store.Querier, where string, args ...any) error {
+	if _, err := q.Exec(ctx, `UPDATE meeting_polls SET state = 'closed', voters = (SELECT COUNT(*) FROM meeting_poll_voters v WHERE v.poll_id = meeting_polls.id)
+		WHERE state = 'open' AND `+where, args...); err != nil {
+		return fmt.Errorf("close polls: %w", err)
+	}
+	if _, err := q.Exec(ctx, `DELETE FROM meeting_poll_voters WHERE poll_id IN (SELECT id FROM meeting_polls WHERE `+where+`)`, args...); err != nil {
+		return fmt.Errorf("delete who voted: %w", err)
+	}
+	return nil
+}
+
 // ActOnPoll closes a poll, which shows its result to everybody, or deletes it.
 func (s *Service) ActOnPoll(ctx context.Context, m *Meeting, p *Participant, ip string, id int64, action string) error {
 	if err := p.in(); err != nil {
@@ -299,7 +321,7 @@ func (s *Service) ActOnPoll(ctx context.Context, m *Meeting, p *Participant, ip 
 				return nil
 			}
 			entry.Action = "meeting.poll_closed"
-			_, err = tx.Exec(ctx, `UPDATE meeting_polls SET state = 'closed' WHERE id = ?`, id)
+			err = closePolls(ctx, tx, `id = ?`, id)
 		}
 		if err != nil {
 			return err

@@ -1,7 +1,8 @@
 <!--
   Questions to who runs the meeting: the open ones first, those most people
   ask for ahead. Everybody can ask for the answer to another's; who runs the
-  meeting answers in writing or aloud, dismisses and opens again.
+  meeting answers in writing or aloud, dismisses, deletes and opens again.
+  Whoever asked can delete theirs.
 -->
 <script lang="ts">
 	import type { Question, QuestionAction } from '#lib/api/meetings.ts';
@@ -12,6 +13,7 @@
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import type { MeetingSession } from './session.svelte.ts';
@@ -38,6 +40,17 @@
 		return false;
 	}
 
+	async function remove(q: Question) {
+		const ok = await confirm({
+			title: t('meet.question_delete_title'),
+			message: q.body,
+			confirmLabel: t('meet.poll_delete'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (ok) await act(q, 'delete');
+	}
+
 	function write(q: Question) {
 		answering = q.id;
 		answer = q.answer;
@@ -55,23 +68,26 @@
 			<li class="question" data-state={q.state}>
 				<div class="head">
 					<span class="from">{q.name}</span>
-					{#if session.organises}
+					{#if session.organises || q.mine}
 						<MenuButton kebab label={t('meet.actions_for', { name: q.body })}>
-							{#if q.state !== 'dismissed'}
+							{#if session.organises && q.state !== 'dismissed'}
 								<MenuItem icon={ICONS.edit} onselect={() => write(q)}>{t('meet.question_answer')}</MenuItem>
 							{/if}
-							{#if q.state === 'open'}
+							{#if session.organises && q.state === 'open'}
 								<MenuItem icon={ICONS.approve} onselect={() => void act(q, 'answer')}
 									>{t('meet.question_aloud')}</MenuItem
 								>
 								<MenuItem icon={ICONS.reject} onselect={() => void act(q, 'dismiss')}
 									>{t('meet.question_dismiss')}</MenuItem
 								>
-							{:else}
+							{:else if session.organises}
 								<MenuItem icon="undo" onselect={() => void act(q, 'reopen')}
 									>{t('meet.question_reopen')}</MenuItem
 								>
 							{/if}
+							<MenuItem class="question-delete" icon={ICONS.delete} danger onselect={() => void remove(q)}
+								>{t('meet.poll_delete_menu')}</MenuItem
+							>
 						</MenuButton>
 					{/if}
 				</div>

@@ -3,6 +3,18 @@
 
 ALTER TABLE meetings ADD COLUMN hide_names INTEGER NOT NULL DEFAULT 0;
 
+-- A hash of the key a browser keeps for one session, so that a guest who
+-- joins again is the same person. '' is a browser that sent none.
+ALTER TABLE meeting_participants ADD COLUMN guest_key TEXT NOT NULL DEFAULT '';
+
+-- When the session of a message ended, from when the chat's retention
+-- counts; NULL while it goes on. Those of the sessions before get theirs here.
+ALTER TABLE meeting_messages ADD COLUMN ended_at TIMESTAMPTZ;
+
+UPDATE meeting_messages SET ended_at = COALESCE((SELECT MAX(p.left_at) FROM meeting_participants p
+    WHERE p.meeting_id = meeting_messages.meeting_id AND p.session = meeting_messages.session), created_at)
+WHERE session < (SELECT m.session FROM meetings m WHERE m.id = meeting_messages.meeting_id);
+
 -- A file in the chat of a session, kept under meeting-files/<token> in the
 -- data folder until the session ends. Its message carries its name.
 CREATE TABLE meeting_files (
@@ -32,7 +44,8 @@ CREATE TABLE meeting_questions (
     body TEXT NOT NULL,
     state TEXT NOT NULL DEFAULT 'open',
     answer TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ
 );
 
 CREATE INDEX meeting_questions_meeting ON meeting_questions (meeting_id, session);
@@ -44,7 +57,8 @@ CREATE TABLE meeting_question_votes (
     PRIMARY KEY (question_id, participant_id)
 );
 
--- A poll of a session. state is open or closed.
+-- A poll of a session. state is open or closed; voters is how many voted,
+-- written as it is closed.
 CREATE TABLE meeting_polls (
     id BIGSERIAL PRIMARY KEY,
     meeting_id BIGINT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
@@ -52,7 +66,9 @@ CREATE TABLE meeting_polls (
     question TEXT NOT NULL,
     several INTEGER NOT NULL DEFAULT 0,
     state TEXT NOT NULL DEFAULT 'open',
-    created_at TIMESTAMPTZ NOT NULL
+    voters INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ
 );
 
 CREATE INDEX meeting_polls_meeting ON meeting_polls (meeting_id, session);
@@ -67,7 +83,7 @@ CREATE TABLE meeting_poll_options (
     PRIMARY KEY (poll_id, position)
 );
 
--- Who has voted, so that nobody votes twice: without a time, and written anew
+-- Who has voted in an open poll, so that nobody votes twice: without a time, and written anew
 -- with each vote, so the rows lie in the order of the participants.
 CREATE TABLE meeting_poll_voters (
     poll_id BIGINT NOT NULL REFERENCES meeting_polls (id) ON DELETE CASCADE,

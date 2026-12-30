@@ -176,6 +176,7 @@ type Participant struct {
 	meetingID int64
 	session   int64
 	accountID int64
+	guestKey  string // what their browser sent as they joined
 	// place is what stands for the name of a caller whose name the others do
 	// not see, '' while they see it.
 	place string

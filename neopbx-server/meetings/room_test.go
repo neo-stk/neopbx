@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -118,6 +120,25 @@ func TestHiddenNamesReachOnlyWhoRunsTheMeeting(t *testing.T) {
 		}
 		if got := strings.Join(names(r.anna), " "); got != "Anna Kai Lea Kai Kai" {
 			t.Errorf("the organiser reads %s", got)
+		}
+		ben := r.person("ben", r.department("Support"), "user")
+		r.guest("Ben", &ben)
+		caller, _, err := r.svc.JoinByPhone(r.ctx, r.m(), "+493023125017")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// So does the picture of a recording, which shows the room's names
+		if got := caller.party(); got.Name != "#5" || got.Number != caller.ID {
+			t.Errorf("a caller's leg into the room is %+v", got)
+		}
+		people, err := r.svc.ParticipantsFor(r.ctx, r.m(), lea.Participant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range people {
+			if p.Role == RoleParticipant && p.AccountID != nil {
+				t.Errorf("%s has the account %s", p.Name, *p.AccountID)
+			}
 		}
 		no := false
 		if _, err := r.svc.Update(r.ctx, anna, actor(anna), r.m().id, Input{HideNames: &no}); !errors.Is(err, ErrNamesLive) {
@@ -364,6 +385,308 @@ func TestAPollDoesNotSayWhoChoseWhat(t *testing.T) {
 		if err := vote(r.anna, 0); !errors.Is(err, ErrPollClosed) {
 			t.Errorf("a vote after its end: %v", err)
 		}
+	})
+}
+
+// Neither the rows of who voted nor those of the answers show one vote: SQLite's
+// triggers see in which order and which rows a vote writes.
+func TestAVoteWritesAllRowsInTheSameOrder(t *testing.T) {
+	db := storetest.Migrated(t)
+	if db.Pick("sqlite", "") == "" {
+		t.Skip("the triggers are SQLite's")
+	}
+	r, _ := newRoom(t, db, Input{})
+	kai, lea, mia := r.guest("Kai", nil).Participant, r.guest("Lea", nil).Participant, r.guest("Mia", nil).Participant
+	if err := r.svc.StartPoll(r.ctx, r.m(), r.anna, "", "Where to?", []string{"Berlin", "Oslo", "Rome"}, false); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := r.svc.Polls(r.ctx, r.m(), kai)
+	id, _ := parseID(list[0].ID)
+	for _, q := range []string{`CREATE TABLE written (n INTEGER PRIMARY KEY, what TEXT)`,
+		`CREATE TRIGGER v AFTER INSERT ON meeting_poll_voters BEGIN INSERT INTO written (what) VALUES ('v' || NEW.participant_id); END`,
+		`CREATE TRIGGER o AFTER UPDATE ON meeting_poll_options BEGIN INSERT INTO written (what) VALUES ('o' || NEW.position); END`} {
+		if _, err := db.Exec(r.ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []*Participant{mia, kai, lea} { // not in the order they came
+		if err := r.svc.Vote(r.ctx, r.m(), p, id, []int{1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := db.Query(r.ctx, `SELECT what FROM written ORDER BY n`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, s)
+	}
+	k, l, m := "v"+kai.ID, "v"+lea.ID, "v"+mia.ID
+	if want := []string{"o0", "o1", "o2", m, "o0", "o1", "o2", k, m, "o0", "o1", "o2", k, l, m}; !slices.Equal(got, want) {
+		t.Errorf("three votes wrote %v, want %v", got, want)
+	}
+}
+
+// Who voted is gone once a poll is closed, by hand or as the meeting ends, and a
+// single vote stays a secret.
+func TestAClosedPollKeepsNobodysVote(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, anna := newRoom(t, db, Input{})
+		kai, lea := r.guest("Kai", nil).Participant, r.guest("Lea", nil).Participant
+		start := func() int64 {
+			t.Helper()
+			if err := r.svc.StartPoll(r.ctx, r.m(), r.anna, "", "Where to?", []string{"Berlin", "Oslo"}, false); err != nil {
+				t.Fatal(err)
+			}
+			list, _ := r.svc.Polls(r.ctx, r.m(), kai)
+			id, _ := parseID(list[0].ID)
+			return id
+		}
+		newest := func() Poll {
+			t.Helper()
+			list, err := r.svc.Polls(r.ctx, r.m(), kai)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return list[0]
+		}
+		voters := func() (n int) {
+			t.Helper()
+			if err := db.QueryRow(r.ctx, `SELECT COUNT(*) FROM meeting_poll_voters`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		vote := func(p *Participant, id int64) {
+			t.Helper()
+			if err := r.svc.Vote(r.ctx, r.m(), p, id, []int{1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		one := start()
+		vote(kai, one)
+		for _, action := range []string{PollClose, PollDelete} {
+			if err := r.svc.ActOnPoll(r.ctx, r.m(), kai, "", one, action); !errors.Is(err, ErrNotOrganiser) {
+				t.Errorf("a guest does %s: %v", action, err)
+			}
+		}
+		if p := newest(); p.State != PollOpen {
+			t.Fatalf("a guest changed it: %+v", p)
+		}
+		if err := r.svc.ActOnPoll(r.ctx, r.m(), r.anna, "", one, PollClose); err != nil {
+			t.Fatal(err)
+		}
+		if p := newest(); p.Voters != 1 || p.Few || p.Voted || p.Options[1].Votes != nil || voters() != 0 {
+			t.Errorf("closed after one vote: %+v, %d voters kept", p, voters())
+		}
+		if err := r.svc.Vote(r.ctx, r.m(), lea, one, []int{0}); !errors.Is(err, ErrPollClosed) || newest().Voters != 1 {
+			t.Errorf("a vote after its end: %v, %+v", err, newest())
+		}
+		two := start()
+		vote(kai, two)
+		vote(lea, two)
+		if err := r.svc.ActOnPoll(r.ctx, r.m(), r.anna, "", two, PollClose); err != nil {
+			t.Fatal(err)
+		}
+		if p := newest(); p.Voters != 2 || !p.Few || *p.Options[1].Votes != 2 {
+			t.Errorf("closed after two votes: %+v", p)
+		}
+		vote(kai, start())
+		if _, err := r.svc.ActOnMeeting(r.ctx, r.m(), actor(anna), "Anna", ActionEnd); err != nil {
+			t.Fatal(err)
+		}
+		if n := voters(); n != 0 {
+			t.Errorf("%d voters outlive the meeting", n)
+		}
+	})
+}
+
+// A guest who joins again from the same tab is the same person, and nothing
+// says so of another session.
+func TestAGuestWhoJoinsAgainIsTheSamePerson(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, _ := newRoom(t, db, Input{})
+		in := func(key string) *Participant {
+			t.Helper()
+			j, err := r.svc.Join(r.ctx, r.link, JoinRequest{Name: "Kai", IP: "192.0.2.10", GuestKey: key})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return j.Participant
+		}
+		tab, otherTab := strings.Repeat("a1", 24), strings.Repeat("b2", 24)
+		kai, again, lea, short := in(tab), in(tab), in(otherTab), in("a1")
+		if err := r.svc.StartPoll(r.ctx, r.m(), r.anna, "", "Where to?", []string{"Berlin", "Oslo"}, false); err != nil {
+			t.Fatal(err)
+		}
+		list, _ := r.svc.Polls(r.ctx, r.m(), kai)
+		id, _ := parseID(list[0].ID)
+		for _, v := range []struct {
+			who  string
+			p    *Participant
+			want error
+		}{{"Kai, joined again", again, nil}, {"Kai from before", kai, ErrVoted}, {"another tab", lea, nil}, {"no key", short, nil}, {"no key either", in("a1"), nil}} {
+			if err := r.svc.Vote(r.ctx, r.m(), v.p, id, []int{0}); !errors.Is(err, v.want) {
+				t.Errorf("%s: %v", v.who, err)
+			}
+		}
+		for i := range maxOpenQuestions {
+			if err := r.svc.Ask(r.ctx, r.m(), []*Participant{kai, again}[i%2], "And?"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.svc.Ask(r.ctx, r.m(), again, "And?"); !errors.Is(err, ErrQuestionsLimit) {
+			t.Errorf("one question more than a person may have open: %v", err)
+		}
+		questions := func(p *Participant) []Question {
+			t.Helper()
+			list, err := r.svc.Questions(r.ctx, r.m(), p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return list
+		}
+		if q := questions(again); !q[0].Mine || !q[1].Mine || questions(lea)[0].Mine {
+			t.Errorf("whose questions they are: %+v", q)
+		}
+		if err := r.svc.Ask(r.ctx, r.m(), lea, "Mine?"); err != nil {
+			t.Fatal(err)
+		}
+		its, _ := parseID(questions(lea)[maxOpenQuestions].ID)
+		for _, p := range []*Participant{kai, again} {
+			if err := r.svc.ActOnQuestion(r.ctx, r.m(), p, its, QuestionVote, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if q := questions(again)[0]; q.Votes != 1 || !q.Voted {
+			t.Errorf("one person asks for it twice: %+v", q)
+		}
+		// Kept is a hash, and another one in the next session
+		var kept string
+		if err := db.QueryRow(r.ctx, `SELECT guest_key FROM meeting_participants WHERE id = ?`, kai.id).Scan(&kept); err != nil {
+			t.Fatal(err)
+		}
+		next := *r.m()
+		next.session++
+		if kept != guestHash(r.m(), tab) || strings.Contains(kept, tab) || kept == guestHash(&next, tab) {
+			t.Errorf("kept is %q", kept)
+		}
+	})
+}
+
+func TestAQuestionIsDeletedByWhoAskedOrWhoRunsTheMeeting(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, _ := newRoom(t, db, Input{})
+		kai, lea := r.guest("Kai", nil).Participant, r.guest("Lea", nil).Participant
+		for _, by := range []*Participant{kai, r.anna} {
+			if err := r.svc.Ask(r.ctx, r.m(), kai, "When?"); err != nil {
+				t.Fatal(err)
+			}
+			list, _ := r.svc.Questions(r.ctx, r.m(), lea)
+			id, _ := parseID(list[0].ID)
+			if err := r.svc.ActOnQuestion(r.ctx, r.m(), lea, id, QuestionDelete, ""); !errors.Is(err, ErrNotOrganiser) {
+				t.Errorf("somebody else deletes it: %v", err)
+			}
+			if err := r.svc.ActOnQuestion(r.ctx, r.m(), by, id, QuestionDelete, ""); err != nil {
+				t.Errorf("%s deletes it: %v", by.Name, err)
+			}
+			if list, _ = r.svc.Questions(r.ctx, r.m(), r.anna); len(list) != 0 {
+				t.Errorf("left are %+v", list)
+			}
+		}
+	})
+}
+
+// What people wrote goes with the chat's retention, counted from the end of
+// the session, not from when they wrote it.
+func TestWhatWasWrittenGoesWithTheChatsRetention(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, anna := newRoom(t, db, Input{})
+		clock := r.svc.now()
+		r.svc.now = func() time.Time { return clock }
+		write := func() {
+			t.Helper()
+			if _, err := r.svc.PostMessage(r.ctx, r.m(), r.anna, "Hello"); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.svc.Ask(r.ctx, r.m(), r.anna, "When?"); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.svc.StartPoll(r.ctx, r.m(), r.anna, "", "Where to?", []string{"Berlin", "Oslo"}, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keep := 10 * 24 * time.Hour
+		sweep := func() string {
+			t.Helper()
+			house := housekeeping.NewAt(db, func() time.Time { return clock })
+			for _, rule := range RetentionRules(func(context.Context) time.Duration { return keep }) {
+				house.Add(rule)
+			}
+			if _, err := house.RunOnce(r.ctx); err != nil {
+				t.Fatal(err)
+			}
+			var left []string
+			for _, table := range talkTables {
+				var n int
+				if err := db.QueryRow(r.ctx, `SELECT COUNT(*) FROM `+table).Scan(&n); err != nil {
+					t.Fatal(err)
+				}
+				left = append(left, strconv.Itoa(n))
+			}
+			return strings.Join(left, " ")
+		}
+		write()
+		clock = clock.Add(20 * 24 * time.Hour)
+		if left := sweep(); left != "1 1 1" {
+			t.Errorf("while the meeting goes on: %s", left)
+		}
+		if _, err := r.svc.ActOnMeeting(r.ctx, r.m(), actor(anna), "Anna", ActionEnd); err != nil {
+			t.Fatal(err)
+		}
+		clock = clock.Add(9 * 24 * time.Hour)
+		if left := sweep(); left != "1 1 1" {
+			t.Errorf("nine days after its end: %s", left)
+		}
+		clock = clock.Add(2 * 24 * time.Hour)
+		if left := sweep(); left != "0 0 0" {
+			t.Errorf("eleven days after its end: %s", left)
+		}
+	})
+}
+
+// Only who is in the meeting opens its files, and where the chat is off nobody
+// but who runs it sends one.
+func TestWhoSendsAndOpensFiles(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, _ := newRoom(t, db, Input{Lobby: yes(), Rights: &Rights{Audio: true, Video: true}})
+		waits := r.guest("Kai", nil).Participant
+		msg, err := r.svc.SendFile(r.ctx, r.m(), r.anna, "", "plan.txt", []byte("the plan"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := parseID(msg.File.ID)
+		if _, _, err := r.svc.OpenFile(r.ctx, r.m(), waits, id); !errors.Is(err, ErrNotAdmitted) {
+			t.Errorf("from the lobby: %v", err)
+		}
+		kai, err := r.svc.ActOnParticipant(r.ctx, r.m(), ParticipantActor(r.anna, ""), r.anna.id, waits.id, ActionAdmit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.svc.SendFile(r.ctx, r.m(), kai, "", "notes.txt", []byte("x")); !errors.Is(err, ErrChatOff) {
+			t.Errorf("sent where the chat is off: %v", err)
+		}
+		_, data, err := r.svc.OpenFile(r.ctx, r.m(), kai, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = data.Close()
 	})
 }
 

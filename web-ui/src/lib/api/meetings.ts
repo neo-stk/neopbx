@@ -342,10 +342,10 @@ export function meetingInfo(link: string): Promise<Public> {
 }
 
 /** POST /api/meet/{link}/join */
-export function joinMeeting(link: string, name: string, passcode: string): Promise<Joined> {
+export function joinMeeting(link: string, name: string, passcode: string, guestKey: string): Promise<Joined> {
 	return api(wrapped(Joined), `${base(link)}/join`, {
 		method: 'POST',
-		body: { name, passcode },
+		body: { name, passcode, guest_key: guestKey },
 		allowAnonymous: true
 	});
 }
@@ -490,18 +490,18 @@ export const Question = v.object({
 });
 export type Question = v.InferOutput<typeof Question>;
 export const QuestionPage = pageOf(Question);
-export type QuestionAction = 'vote' | 'unvote' | 'answer' | 'dismiss' | 'reopen';
+export type QuestionAction = 'vote' | 'unvote' | 'answer' | 'dismiss' | 'reopen' | 'delete';
 
 export const Poll = v.object({
 	id: v.string(),
 	question: v.string(),
 	several: v.boolean(),
 	state: v.picklist(['open', 'closed']),
-	/** votes is null while the poll is open */
+	/** votes is null while the poll is open, and when only one person voted */
 	options: v.array(v.object({ text: v.string(), votes: v.nullable(v.number()) })),
 	voters: v.number(),
 	voted: v.boolean(),
-	/** So few people are there that the result can say who chose what */
+	/** So few people are there, or voted, that the result can say who chose what */
 	few: v.boolean(),
 	created_at: v.string()
 });

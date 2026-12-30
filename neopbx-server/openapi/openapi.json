@@ -61301,8 +61301,8 @@
         "tags": [
           "meetings"
         ],
-        "summary": "Vote for, answer or dismiss a question",
-        "description": "`vote` and `unvote` are for everybody, for open questions of others; `answer` (with a text, or without one when it was answered aloud), `dismiss` and `reopen` for who runs the meeting. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_not_organiser`; 404 `meeting_question_not_found`.",
+        "summary": "Vote for, answer, dismiss or delete a question",
+        "description": "`vote` and `unvote` are for everybody, for open questions of others; `answer` (with a text, or without one when it was answered aloud), `dismiss` and `reopen` for who runs the meeting; `delete` for who asked and who runs the meeting. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_not_organiser`; 404 `meeting_question_not_found`.",
         "security": [],
         "parameters": [
           {
@@ -61542,7 +61542,7 @@
           "meetings"
         ],
         "summary": "Vote in a poll",
-        "description": "Once for each participant and account. The server keeps that they voted and how many chose each answer, not who chose what, so a vote cannot be changed. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 400 `meeting_vote_invalid`; 404 `meeting_poll_not_found`; 409 `meeting_poll_voted`, `meeting_poll_closed`.",
+        "description": "Once for each person: an account, or a guest's browser (`guest_key` of the join). Nobody sees who chose what, so a vote cannot be changed. Who voted is deleted when the poll is closed. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 400 `meeting_vote_invalid`; 404 `meeting_poll_not_found`; 409 `meeting_poll_voted`, `meeting_poll_closed`.",
         "security": [],
         "parameters": [
           {
@@ -101500,7 +101500,8 @@
               "unvote",
               "answer",
               "dismiss",
-              "reopen"
+              "reopen",
+              "delete"
             ]
           },
           "answer": {
@@ -101561,7 +101562,7 @@
                     "integer",
                     "null"
                   ],
-                  "description": "null while the poll is open."
+                  "description": "null while the poll is open, and when only one person voted."
                 }
               },
               "description": "An answer to choose."
@@ -101573,11 +101574,11 @@
           },
           "voted": {
             "type": "boolean",
-            "description": "Whether the one who reads it has."
+            "description": "Whether the one who reads it has, false once the poll is closed: the server does not know it any more."
           },
           "few": {
             "type": "boolean",
-            "description": "Fewer than five people are there, so the result can say who chose what."
+            "description": "Fewer than five people are there, or voted in a closed poll with two votes or more, so the result can say who chose what."
           },
           "created_at": {
             "type": "string",
@@ -101784,6 +101785,11 @@
           },
           "passcode": {
             "type": "string"
+          },
+          "guest_key": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "22 to 64 random letters, digits, `-` and `_` that the browser keeps for this meeting. Whoever joins again with the same one is the same person for polls and questions. Only a hash for this session is kept. Anything else counts as none."
           }
         }
       },

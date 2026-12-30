@@ -715,6 +715,8 @@ type JoinRequest struct {
 	AccountID int64
 	Grants    *access.Grants
 	IP        string
+	// GuestKey is what the browser keeps for the session (guestHash).
+	GuestKey string
 }
 
 // Joined is the answer to a join: the participant, its key and, once
@@ -785,7 +787,7 @@ func (s *Service) Join(ctx context.Context, link string, req JoinRequest) (*Join
 			}
 		}
 	}
-	p := &Participant{Name: name, Role: role, Via: ViaBrowser, accountID: req.AccountID}
+	p := &Participant{Name: name, Role: role, Via: ViaBrowser, accountID: req.AccountID, guestKey: req.GuestKey}
 	key, hash := newKey()
 	now := s.now()
 	s.admit.Lock()

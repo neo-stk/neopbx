@@ -55,6 +55,7 @@ func (h *handlers) meetInfo(w http.ResponseWriter, r *http.Request) {
 type joinInput struct {
 	Name     string `json:"name"`
 	Passcode string `json:"passcode"`
+	GuestKey string `json:"guest_key"`
 }
 
 // Connection is what the meeting page connects to the SFU with.
@@ -85,7 +86,7 @@ func (h *handlers) meetJoin(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	req := meetings.JoinRequest{Name: in.Name, Passcode: in.Passcode, IP: kit.ClientIP(r)}
+	req := meetings.JoinRequest{Name: in.Name, Passcode: in.Passcode, GuestKey: in.GuestKey, IP: kit.ClientIP(r)}
 	if p := authn.From(r); p != nil && p.Impersonator == nil && p.Grants.ActsForSelf() {
 		req.AccountID, req.Grants = p.Account.ID, authn.Grants(r)
 	}

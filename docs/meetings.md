@@ -213,6 +213,9 @@ The chat of a meeting is stored per session in `meeting_messages` (at most 2000 
 message) and sent into the room. `meetings.Chat` is the seam the chat part takes over with its
 conversations once it is built; until then the meeting has its own table.
 
+Messages, questions and polls of a meeting go with the chat's retention (`chat.retention_days`,
+[chat.md](chat.md)), counted from the end of the session. With 0 they stay until the meeting is deleted.
+
 Whoever may write may send files too (`POST /api/meet/{link}/files`), up to 32 MB each and 512 MB in a
 session. They are the kinds a website visitor may send, and the chat's malware scanner checks them
 ([chat.md](chat.md)). A file is a message with `file` and an empty body. Everybody in the meeting can
@@ -225,16 +228,15 @@ back. Backups do not hold them.
 A participant asks who runs the meeting (`/api/meet/{link}/questions`). In a meeting everybody sees
 the questions and can ask for the same answer, which moves a question up. In a webinar a participant
 sees their own and the answered ones. Who runs the meeting answers in writing or aloud, dismisses
-and opens again; a dismissed question only its author and they see. A participant has at most ten
-open questions.
+and opens again; a dismissed question only its author and they see. Who asked a question can delete it, who
+runs the meeting any. A person has at most ten open questions.
 
 ### Polls
 
 Who runs the meeting starts a poll with two to ten answers (`/api/meet/{link}/polls`); everybody in it
-votes once, an account also only once when it comes in again. The result shows to everybody when the
-poll is closed.
+votes once. The result shows to everybody when the poll is closed, or the meeting ends.
 
-The server keeps who has voted and how many chose each answer, and nothing that joins the two:
+Nobody sees who chose what:
 
 - A vote has no time, no audit entry and no log line of its own, and what is sent into the room says
   only that something changed.
@@ -242,12 +244,17 @@ The server keeps who has voted and how many chose each answer, and nothing that 
   rows nor their last change belongs to one vote.
 - While the poll is open nobody sees the counts, only how many have voted. That goes for who runs the
   meeting too, since a count that changes as somebody votes would tell.
-- PostgreSQL keeps old versions of these rows in its files until it vacuums them. Whoever can read
-  those files could tell votes apart until then.
+- Who voted is deleted when the poll is closed; how many did stays.
 - A vote cannot be changed, since the server does not know what it was.
 
-With fewer than five people in the meeting the poll says, before the vote, that the result can show
-who chose what. A guest who leaves and comes in again is somebody new and can vote again.
+A result of few people can still say who chose what. With fewer than five in the meeting the poll says so
+before the vote, and with fewer than five votes beside the result. When only one person voted, it shows
+no result.
+
+A poll among guests is not a ballot. The page keeps a random key in the browser's tab and sends it with each join
+(`guest_key`), so a guest who leaves and comes in again, or loads the page anew, is the same person for
+polls, questions and their limit (`persons.go`). The server keeps a hash of it that is another one in each
+session. A guest who opens the link in another browser is somebody new and can vote again.
 
 ### Hidden names
 
@@ -255,7 +262,8 @@ With `hide_names` the participants do not see each other's names (`names.go`). T
 place in the session instead, such as `#3`. Who runs the meeting sees the names, and is seen by theirs.
 The names do not reach the other browsers: the SFU gets the place for a name, a caller's leg into the
 room has the place and the participant's id instead of the number, and a new message goes into the
-room without its content, so each browser reads it as its person may. The setting changes only while
+room without its content, so each browser reads it as its person may. A recording shows the names the SFU
+has, so the places too; its file is named after ids, and no announcement to callers says a name. The setting changes only while
 nobody is in the meeting (409 `meeting_names_live`).
 
 ## The SFU next to the server

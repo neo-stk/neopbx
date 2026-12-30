@@ -27,6 +27,9 @@ const (
 	QuestionAnswer  = "answer"
 	QuestionDismiss = "dismiss"
 	QuestionReopen  = "reopen"
+	// QuestionDelete takes it away for everybody: the author theirs, who runs
+	// the meeting any.
+	QuestionDelete = "delete"
 
 	// maxOpenQuestions is how many unanswered ones a participant may have.
 	maxOpenQuestions = 10
@@ -63,11 +66,15 @@ func (s *Service) Questions(ctx context.Context, m *Meeting, v *Participant) ([]
 	if err != nil {
 		return nil, err
 	}
+	me, err := selves(ctx, s.db, v)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(ctx, `SELECT q.id, q.participant_id, q.name, q.body, q.state, q.answer, q.created_at,
 		(SELECT COUNT(*) FROM meeting_question_votes v WHERE v.question_id = q.id),
 		(SELECT COUNT(*) FROM meeting_question_votes v WHERE v.question_id = q.id AND v.participant_id = ?)
 		FROM meeting_questions q WHERE q.meeting_id = ? AND q.session = ?
-		ORDER BY CASE q.state WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, 8 DESC, q.id`, v.id, m.id, m.session)
+		ORDER BY CASE q.state WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, 8 DESC, q.id`, me[0], m.id, m.session)
 	if err != nil {
 		return nil, fmt.Errorf("list questions: %w", err)
 	}
@@ -81,7 +88,7 @@ func (s *Service) Questions(ctx context.Context, m *Meeting, v *Participant) ([]
 		if err := rows.Scan(&id, &asker, &q.Name, &q.Body, &q.State, &q.Answer, &q.CreatedAt, &q.Votes, &voted); err != nil {
 			return nil, fmt.Errorf("read question: %w", err)
 		}
-		q.ID, q.Mine, q.Voted = idText(id), asker.Valid && asker.Int64 == v.id, voted > 0
+		q.ID, q.Mine, q.Voted = idText(id), asker.Valid && slices.Contains(me, asker.Int64), voted > 0
 		if !v.Organises() && !q.Mine && (q.State == QuestionDismissed || q.State == QuestionOpen && m.Profile == ProfileWebinar) {
 			continue
 		}
@@ -104,15 +111,23 @@ func (s *Service) Ask(ctx context.Context, m *Meeting, p *Participant, body stri
 		if err := lockMeeting(ctx, tx, m); err != nil {
 			return err
 		}
+		me, err := selves(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		args := []any{m.id, m.session}
+		for _, id := range me {
+			args = append(args, id)
+		}
 		var open int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_questions WHERE meeting_id = ? AND session = ? AND participant_id = ? AND state = 'open'`,
-			m.id, m.session, p.id).Scan(&open); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_questions WHERE meeting_id = ? AND session = ? AND state = 'open' AND participant_id IN (`+
+			strings.TrimSuffix(strings.Repeat("?,", len(me)), ",")+`)`, args...).Scan(&open); err != nil {
 			return err
 		}
 		if open >= maxOpenQuestions {
 			return ErrQuestionsLimit
 		}
-		_, err := tx.Insert(ctx, `INSERT INTO meeting_questions (meeting_id, session, participant_id, name, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		_, err = tx.Insert(ctx, `INSERT INTO meeting_questions (meeting_id, session, participant_id, name, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
 			m.id, m.session, p.id, p.Name, body, store.TimeValue(s.now()))
 		return err
 	})
@@ -136,8 +151,8 @@ func lockMeeting(ctx context.Context, tx *store.Tx, m *Meeting) error {
 	return nil
 }
 
-// ActOnQuestion votes for a question, or as an organiser answers, dismisses or
-// opens it again. An answer may be empty: it was given aloud.
+// ActOnQuestion votes for a question, takes one's own back, or as an organiser
+// answers, dismisses, deletes or opens it again. An answer may be empty: it was given aloud.
 func (s *Service) ActOnQuestion(ctx context.Context, m *Meeting, p *Participant, id int64, action, answer string) error {
 	list, err := s.Questions(ctx, m, p)
 	if err != nil {
@@ -156,11 +171,20 @@ func (s *Service) ActOnQuestion(ctx context.Context, m *Meeting, p *Participant,
 		if q.Voted == (action == QuestionVote) {
 			return nil
 		}
-		if action == QuestionVote {
-			_, err = s.db.Exec(ctx, `INSERT INTO meeting_question_votes (question_id, participant_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, id, p.id)
-		} else {
-			_, err = s.db.Exec(ctx, `DELETE FROM meeting_question_votes WHERE question_id = ? AND participant_id = ?`, id, p.id)
+		var me []int64
+		if me, err = selves(ctx, s.db, p); err != nil {
+			return err
 		}
+		if action == QuestionVote {
+			_, err = s.db.Exec(ctx, `INSERT INTO meeting_question_votes (question_id, participant_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, id, me[0])
+		} else {
+			_, err = s.db.Exec(ctx, `DELETE FROM meeting_question_votes WHERE question_id = ? AND participant_id = ?`, id, me[0])
+		}
+	case QuestionDelete:
+		if !q.Mine && !p.Organises() {
+			return ErrNotOrganiser
+		}
+		_, err = s.db.Exec(ctx, `DELETE FROM meeting_questions WHERE id = ?`, id)
 	case QuestionAnswer, QuestionDismiss, QuestionReopen:
 		if !p.Organises() {
 			return ErrNotOrganiser
