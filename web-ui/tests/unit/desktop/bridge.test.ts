@@ -274,6 +274,30 @@ describe('the desktop bridge', () => {
 		expect(h.host.prefill).toHaveBeenCalledTimes(1);
 	});
 
+	it('refuses the app’s hold for an emergency call and answers that there is one', () => {
+		const b = fakeMinimalBridge();
+		const h = fakeHost();
+		connectDesktop(b.bridge, h.host);
+		const emergency = { ...call('a', 'active', '112'), emergency: true, answered_at: 1000 };
+		h.emit(snap([{ ...emergency, state: 'ringing_out', answered_at: null }]));
+		expect(b.reports.at(-1)?.emergency_call).toBe('ringing');
+		h.emit(snap([emergency, call('b', 'active')]));
+		expect(b.reports.at(-1)?.emergency_call).toBe('talking');
+		for (const id of ['', 'a']) {
+			const before = b.reports.length;
+			b.action({ action: 'hold', call_id: id });
+			expect(h.host.hold).not.toHaveBeenCalled();
+			expect(b.reports.slice(before)).toMatchObject([{ emergency_call: 'talking' }]);
+		}
+		b.action({ action: 'hold', call_id: 'b' });
+		expect(h.host.hold).toHaveBeenCalledExactlyOnceWith('b');
+		// On the person's own hold it is a call like any other
+		h.emit(snap([{ ...emergency, state: 'held' }, call('b', 'active')]));
+		expect(b.reports.at(-1)).not.toHaveProperty('emergency_call');
+		b.action({ action: 'hold', call_id: '' });
+		expect(h.host.hold).toHaveBeenLastCalledWith('');
+	});
+
 	it('answers, declines, holds and hangs up only matching calls (or active call on empty id)', () => {
 		const b = fakeMinimalBridge();
 		const h = fakeHost();

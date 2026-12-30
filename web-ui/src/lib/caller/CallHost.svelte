@@ -77,7 +77,6 @@
 	const ctx = $derived<ViewContext>({
 		now: up.length ? secondNow() : Date.now(),
 		nameOf,
-		muted: snap?.muted ?? false,
 		heldSince: ui.heldSince,
 		recoveringSince: ui.recoveringSince,
 		recordingSince: ui.recordingSince
@@ -338,7 +337,7 @@
 			note={moveNote}
 			{microphone}
 			on={{
-				mute: () => ui.toggleMute(),
+				mute: () => ui.toggleMute(current),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),
 				transfer: (a) => ui.openSheet('transfer', a),
@@ -399,6 +398,13 @@
 					onclick={() => void ui.completeTransfer()}
 				/>{/if}
 			{#if besideEmergency && !isEmergency(other)}
+				{#if other.state === 'active' || other.state === 'remote_held'}<Pill
+						tone="plain"
+						glyph={other.muted ? 'mic_off' : 'mic'}
+						label={t('caller.call.mute')}
+						pressed={other.muted}
+						onclick={() => ui.toggleMute(other)}
+					/>{/if}
 				{#if other.state !== 'dialing' && other.state !== 'ringing_out'}<Pill
 						tone="plain"
 						glyph={other.state === 'held' ? 'play' : 'pause'}
@@ -484,7 +490,7 @@
 			{video}
 			{door}
 			on={{
-				mute: () => ui.toggleMute(),
+				mute: () => ui.toggleMute(current),
 				camera: () => void toggleCamera(),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),

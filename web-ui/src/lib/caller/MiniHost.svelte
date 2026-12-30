@@ -39,7 +39,6 @@
 	const ctx = $derived({
 		now: secondNow(),
 		nameOf,
-		muted: snap?.muted ?? false,
 		heldSince: ui.heldSince,
 		recoveringSince: ui.recoveringSince,
 		recordingSince: ui.recordingSince
@@ -73,7 +72,7 @@
 			);
 			if (a.do === 'none') return;
 			e.preventDefault();
-			if (a.do === 'mute') ui.toggleMute();
+			if (a.do === 'mute') ui.toggleMute(current);
 			else if (a.do === 'hold' && current) ui.toggleHold(current);
 			else if (a.do === 'arm_hangup') ui.escapeAt = Date.now();
 			else if (a.do === 'hangup' && current) ui.hangup(current);
@@ -85,14 +84,13 @@
 	});
 </script>
 
-{#if ui.question}
-	{#key ui.question}<EmergencyQuestion small />{/key}
-{:else if mini.dialer && !current && !ringing.length}
+{#if mini.dialer && !current && !ringing.length && !ui.question}
 	<MiniDialer {win} />
 {:else}
 	<!-- In the taller pop-out phone the call keeps its own height, in the middle -->
-	<div class={['call', mini.dialer && 'popout']}>
+	<div class={['call', mini.dialer && 'popout', ui.question && 'asks']}>
 		<MiniCall
+			brief={!!ui.question && !mini.dialer}
 			call={current
 				? {
 						...callView(named(current), ctx),
@@ -112,13 +110,14 @@
 			}}
 			parkedName={other?.state === 'held' ? parkedView(named(other), ctx).name : ''}
 			on={{
-				mute: () => ui.toggleMute(),
+				mute: () => ui.toggleMute(current),
 				hold: () => current && ui.toggleHold(current),
 				hangup: () => current && ui.hangup(current),
 				answer: () => ringing[0] && void ui.answer(ringing[0]),
 				decline: () => ringing[0] && ui.decline(ringing[0])
 			}}
 		/>
+		{#if ui.question}{#key ui.question}<EmergencyQuestion small />{/key}{/if}
 	</div>
 {/if}
 
@@ -131,6 +130,11 @@
 		flex-direction: column;
 		justify-content: center;
 		background: var(--np-bg);
+	}
+	/* The question under the call, all in the window's 120 px */
+	.asks {
+		display: flex;
+		flex-direction: column;
 	}
 	.popout :global(.np-mini) {
 		height: auto;

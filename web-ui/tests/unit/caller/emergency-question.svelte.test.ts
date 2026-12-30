@@ -7,6 +7,8 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import CallHost from '../../../src/lib/caller/CallHost.svelte';
+import MiniHost from '../../../src/lib/caller/MiniHost.svelte';
+import { mini } from '../../../src/lib/caller/mini.svelte.ts';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import { viewport } from '../../../src/lib/caller/viewport.svelte.ts';
 import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
@@ -25,6 +27,7 @@ const call = (id: string, number: string, state: string) => ({
 	direction: number === '112' ? 'outgoing' : 'incoming',
 	remote: { number, name: '' },
 	answered_at: state === 'active' ? Date.now() - 5000 : null,
+	muted: false,
 	quality: null
 });
 const calls = (...list: ReturnType<typeof call>[]) =>
@@ -43,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	mini.dialer = false;
 	caller.phone = null;
 });
 
@@ -53,9 +57,9 @@ function ask(other: string | null = 'b', emergencyNumber = false) {
 	return answer;
 }
 /** The emergency call in the bar, and the other call in this state under it */
-function beside(emergency: string, other: string) {
-	const both = [call('a', '112', emergency), call('b', '+493023125417', other)];
-	const toggled = { hold: vi.fn(), resume: vi.fn() };
+function beside(emergency: string, other: string, muted = false) {
+	const both = [call('a', '112', emergency), { ...call('b', '+493023125417', other), muted }];
+	const toggled = { hold: vi.fn(), resume: vi.fn(), setMuted: vi.fn() };
 	caller.phone = {
 		snapshot: { registration: 'registered', device_id: 'd1', muted: false, calls: both },
 		currentCall: both[0],
@@ -113,6 +117,32 @@ test('it covers nothing: the emergency call can be hung up while it is open', as
 	expect(question()).toBeNull();
 });
 
+test.each([false, true])('in the mini window too, also as the pop-out phone (%s)', async (dialer) => {
+	mini.dialer = dialer;
+	render(MiniHost, { win: window });
+	const answer = ask();
+	expect(question()).toBeVisible();
+	const group = screen.getByRole('group', { name: 'Call with 112' });
+	await fireEvent.click(within(group).getByRole('button', { name: 'Hang up' }));
+	expect(hangup).toHaveBeenCalledWith('a');
+	expect(question()).toBeVisible();
+	await fireEvent.click(screen.getByRole('button', { name: text.take }));
+	expect(await answer).toBe('take');
+	flushSync();
+	expect(within(group).getByRole('button', { name: 'Mute' })).toBeVisible();
+});
+
+test('an open sheet closes for it, and Answer beside an emergency call holds nothing', async () => {
+	render(CallHost);
+	expect(screen.getByRole('button', { name: 'Answer' })).toBeVisible();
+	expect(screen.queryByRole('button', { name: 'Hold and answer' })).toBeNull();
+	ui.openSheet('keypad', null);
+	const answer = ask();
+	expect(ui.sheet).toBeNull();
+	ui.question!.answer('stay');
+	await answer;
+});
+
 test('it goes when the other call is over, and stays while both are up', async () => {
 	render(CallHost);
 	const asked = ask();
@@ -146,15 +176,22 @@ test('when its screen goes away nobody waits for the answer, and the next one is
 	expect(await next).toBe('take');
 });
 
-test('after the yes the emergency call stays in the bar, and the other one has its own Hold and Hang up', async () => {
-	const { row, toggled, names } = beside('active', 'active');
-	expect(names).toEqual(['Hold', 'Hang up']);
+test('after the yes the emergency call stays in the bar, and the other one has its own Mute, Hold and Hang up', async () => {
+	const { row, toggled, names } = beside('active', 'active', true);
+	expect(names).toEqual(['Mute', 'Hold', 'Hang up']);
+	const mute = within(row).getByRole('button', { name: 'Mute' });
+	expect(mute).toHaveAttribute('aria-pressed', 'true');
+	await fireEvent.click(mute);
+	expect(toggled.setMuted).toHaveBeenCalledWith(false, 'b');
 	await fireEvent.click(within(row).getByRole('button', { name: 'Hold' }));
 	expect(toggled.hold).toHaveBeenCalledWith('b');
 	await fireEvent.click(within(row).getByRole('button', { name: 'Hang up' }));
 	expect(hangup).toHaveBeenCalledWith('b');
 	const bar = screen.getByRole('region', { name: 'Call with 112' });
-	expect(within(bar).getByRole('button', { name: 'Mute' })).toBeVisible();
+	const own = within(bar).getByRole('button', { name: 'Mute' });
+	expect(own).toHaveAttribute('aria-pressed', 'false');
+	await fireEvent.click(own);
+	expect(toggled.setMuted).toHaveBeenLastCalledWith(true, 'a');
 	await fireEvent.click(within(bar).getByRole('button', { name: 'Hang up' }));
 	expect(hangup).toHaveBeenLastCalledWith('a');
 });

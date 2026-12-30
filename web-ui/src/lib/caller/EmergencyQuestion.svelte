@@ -86,10 +86,39 @@
 		display: grid;
 		flex: 1 1 100%;
 	}
+	/* Under the call in 320 by 120: the call names the title, the words scroll, the answers stay */
 	.small {
-		padding: var(--np-space-2) var(--np-space-3);
-		gap: var(--np-space-2);
+		flex: 1;
+		flex-flow: column;
+		align-items: stretch;
+		gap: 4px;
+		min-height: 0;
+		padding: 4px var(--np-space-3);
+		border: 0;
+		background: none;
 		font-size: var(--np-size-1);
 		line-height: var(--np-line-1);
+	}
+	.small .words {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.small strong {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+	.small .answers {
+		display: grid;
+		flex: none;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--np-space-2);
+	}
+	.small .answers > :global(.np-btn) {
+		min-height: 32px;
+		padding: 2px var(--np-space-2);
+		font-size: var(--np-size-1);
+		line-height: 14px;
+		white-space: normal;
 	}
 </style>

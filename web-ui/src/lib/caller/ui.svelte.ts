@@ -277,9 +277,10 @@ class CallerUi {
 		}
 	}
 
-	toggleMute(): void {
+	/** Mutes or unmutes a call, the current one unless told otherwise */
+	toggleMute(call?: CallSnapshot | null): void {
 		const p = caller.phone;
-		if (p) p.phone.setMuted(!p.snapshot.muted);
+		if (p) p.phone.setMuted(!(call ?? p.snapshot).muted, call?.id);
 	}
 
 	toggleHold(call: CallSnapshot): void {

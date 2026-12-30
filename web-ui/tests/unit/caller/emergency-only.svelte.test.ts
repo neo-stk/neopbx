@@ -41,7 +41,7 @@ test('the call with Mute and Hang up is all that is left', () => {
 	]);
 	expect(screen.queryByRole('link')).toBeNull();
 	buttons[0]!.click();
-	expect(setMuted).toHaveBeenCalledWith(true);
+	expect(setMuted).toHaveBeenCalledWith(true, 'c1');
 	buttons[1]!.click();
 	expect(hangup).toHaveBeenCalledWith('c1');
 });

@@ -481,6 +481,8 @@ describe('call views', () => {
 		answered_at: 1_000,
 		ended_at: null,
 		end: null,
+		muted: false,
+		emergency: false,
 		remote_hold: false,
 		transferring: false,
 		quality: null,
@@ -494,7 +496,6 @@ describe('call views', () => {
 	const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
 		now: 98_000,
 		nameOf: () => 'Nordlicht Bäckerei',
-		muted: false,
 		heldSince: {},
 		recoveringSince: {},
 		recordingSince: {},

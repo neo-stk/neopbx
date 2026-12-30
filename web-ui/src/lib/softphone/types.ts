@@ -241,6 +241,10 @@ export interface CallSnapshot {
 	/** When it ended, null before. */
 	ended_at: number | null;
 	end: EndReason | null;
+	/** The person muted themselves in this call. */
+	muted: boolean;
+	/** It is with the emergency service, by its number or as the server says. */
+	emergency: boolean;
 	/** The far end holds the call. */
 	remote_hold: boolean;
 	/** A transfer is under way. */

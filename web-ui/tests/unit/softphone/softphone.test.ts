@@ -1821,7 +1821,7 @@ describe('another call beside an emergency call', () => {
 		expect(b.did).toEqual([]);
 	});
 
-	test('the other call goes on hold and comes back by itself, asked each time, and the first place stays', async () => {
+	test('the other call goes on hold and comes back by itself, and after one yes nobody is asked again', async () => {
 		const { id, s } = await inEmergencyCall();
 		const dialling = phone.call('202');
 		await settle();
@@ -1835,29 +1835,30 @@ describe('another call beside an emergency call', () => {
 		phone.hold(other);
 		expect(b.did).toEqual(['hold']);
 		expect(r.media.outputs[1]!.muted).toBe(true);
-		for (const go of [() => phone.switchTo(other), () => phone.resume(other)]) {
-			go();
-			await settle();
-			answer('stay');
-			await settle();
-			expect([b.did, phone.snapshot().current]).toEqual([['hold'], id]);
-		}
 		phone.resume(other);
-		await settle();
-		answer('take');
-		await settle();
 		expect([b.did, phone.snapshot().current]).toEqual([['hold', 'unhold'], id]);
-		expect(asked).toHaveLength(4);
+		phone.hold(other);
+		phone.switchTo(other);
+		expect(b.did).toHaveLength(4);
 		// Its own Hold and back leaves the other one up, and nobody is asked
 		phone.hold(id);
 		phone.resume(id);
-		expect(b.did).toEqual(['hold', 'unhold']);
+		expect(b.did).toHaveLength(4);
 		expect(s.did).toEqual(['hold', 'unhold']);
-		expect(asked).toHaveLength(4);
+		expect(asked).toHaveLength(1);
 		// Over, the other call takes the first place
 		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
 		expect(phone.snapshot().current).toBe(other);
 		expect([r.media.outputs[1]!.muted, mic(1).enabled]).toEqual([false, true]);
+		// The yes was for that emergency call, not for the next one
+		const next = await phone.call('112');
+		r.ua().sessions[2]!.emit('confirmed');
+		phone.resume(other);
+		await settle();
+		expect(asked.slice(1)).toEqual([{ emergency: next, other, number: false }]);
+		answer('stay');
+		await settle();
+		expect(phone.snapshot().calls[1]!.state).toBe('held');
 	});
 
 	test('a third call holds the one beside, never the emergency call', async () => {
@@ -1933,7 +1934,14 @@ describe('another call beside an emergency call', () => {
 		// Mute is the emergency call's now, and leaves the other one alone
 		phone.setMuted(true);
 		expect([mic(0).enabled, r.ua().sessions[0]!.mutes.at(-1), s.mutes.at(-1)]).toEqual([true, false, true]);
+		const shown = () => phone.snapshot().calls.map((c) => c.muted);
+		expect(shown()).toEqual([false, true]);
 		phone.setMuted(false);
+		// And the other call's leaves the emergency call alone
+		phone.setMuted(true, first);
+		expect([mic(1).enabled, r.ua().sessions[0]!.mutes.at(-1), s.mutes.at(-1)]).toEqual([true, true, false]);
+		expect(shown()).toEqual([true, false]);
+		phone.setMuted(false, first);
 		// With the emergency call on its own hold, the mute is the other call's, and never the emergency call's
 		phone.hold(id);
 		phone.hold(first);
@@ -1977,5 +1985,22 @@ describe('another call beside an emergency call', () => {
 		phone.hold(own);
 		phone.setEmergency(own);
 		expect(t.did).toEqual(['hold']);
+	});
+
+	test('the person’s own Hold stays after one that was put aside could not be held', async () => {
+		vi.useFakeTimers();
+		await registered();
+		const id = await phone.call('9112');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		r.ua().ring('203');
+		r.ua().emit('disconnected', 4012);
+		await phone.answer(phone.snapshot().calls[1]!.id);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		r.ua().up();
+		phone.hold(id);
+		phone.setEmergency(id);
+		expect(s.did).toEqual(['hold']);
 	});
 });

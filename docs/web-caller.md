@@ -616,15 +616,19 @@ What it does:
   `lib/caller/EmergencyQuestion.svelte`). Staying has the focus, Escape stays, and until the yes nothing
   goes out and the other call rings on or stays on hold. After the yes both calls have microphone and
   sound. The emergency call stays the current one, in the bar with its Mute and Hang up; the other one
-  has Hold and Hang up in its row under it. The question stands among the calls and covers nothing, so the emergency call can be hung up
-  meanwhile.
+  has its own Mute, Hold and Hang up in the row under it, and comes back from hold without another
+  question while the same emergency call lasts. The question stands among the calls and covers
+  nothing, in the mini window under the call, so the emergency call can be hung up meanwhile.
   - An emergency call that still rings counts too. Another emergency number asks nothing while the first
     one rings. Once it is answered it asks, and takes the place of an open question.
   - When the emergency call ends while the question is open, a call the person answered is answered.
     Nothing is dialled, resumed or switched by itself.
   - Mute counts for the person's other calls together and for an emergency call on its own, so muting
-    another call never mutes the emergency service. A call taken beside it is heard, also when the person
-    had muted themselves in a call before.
+    another call never mutes the emergency service. Each call shows its own (`muted` in the snapshot). A
+    call taken beside it is heard, also when the person had muted themselves in a call before.
+  - The desktop app asks a page to hold its call for one on another phone system. For an emergency call
+    the page refuses and reports its state again, whose `emergency_call` says that there is one
+    ([apps.md](apps.md)).
   - A call that rings beside an emergency call gives one quiet sign, and rings once that one is over.
   - With a loudspeaker the emergency service may hear the other caller, where the computer does not
     cancel the echo. A headset avoids it.
