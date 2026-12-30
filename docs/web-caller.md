@@ -371,6 +371,12 @@ removes the contact when its WebSocket closes. Asterisk pings each WebSocket wit
 (RFC 5626) and the browser answers with one; the socket lets both through. See
 [asterisk-config.md](asterisk-config.md).
 
+The browser opens the encrypted connection of every call. For a call into the browser it answers
+Asterisk's offer that way by itself. For a call it dials, and for every later offer (hold, camera,
+reconnect), the web caller writes `a=setup:active` into the SDP it sends (`withOpeningRole` in
+`jssip.ts`), and Asterisk answers `passive`. Were Asterisk to open it, its first packet would reach
+Firefox before the answer does, and Asterisk repeats it only after a second.
+
 ### What keeps a call up across the network
 
 A call has two paths: its signalling over the socket (browser, `/ws/sip`, Asterisk's WebSocket
