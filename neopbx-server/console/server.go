@@ -533,6 +533,7 @@ func New(o Options) (*Server, error) {
 	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)
 	var phones *provisioning.Service
 	if auth != nil {
+		d.PublicAddress = auth.MailURL
 		store := o.PhoneStore
 		if store == nil {
 			store = provisioning.NewMemoryStore()
@@ -550,7 +551,7 @@ func New(o Options) (*Server, error) {
 	if o.Security != nil && mailer != nil {
 		o.Security.SetNotifier(&security.MailNotifier{DB: o.Store, Mail: mailer, I18n: o.I18n,
 			Language: d.DefaultLanguage,
-			BaseURL:  func() string { return d.ConsoleURL(cfg.PublicURL, "") },
+			BaseURL:  func() string { return d.ConsoleURL(d.PublicURL(context.Background()), "") },
 			Zone:     serverzone.Location})
 	}
 	if o.Widgets == nil && o.Store != nil {
@@ -723,7 +724,7 @@ func NewPush(db *store.DB, secret string, cfg *config.Config) (*webpush.Service,
 	if err != nil {
 		return nil, err
 	}
-	return webpush.New(webpush.Options{DB: db, Sealer: sealer, Subject: func() string { return cfg.PublicURL }}), nil
+	return webpush.New(webpush.Options{DB: db, Sealer: sealer, Subject: func() string { return authn.PublicURL(context.Background(), db, cfg) }}), nil
 }
 
 // Chat is the chat service, nil without a store.

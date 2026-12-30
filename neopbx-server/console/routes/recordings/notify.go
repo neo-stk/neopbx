@@ -85,8 +85,8 @@ func mailStorage(ctx context.Context, d *kit.Deps, full bool, st recording.Stora
 			}
 			c.Facts = append(c.Facts, brandmail.Fact{Label: t("server.mail.recording_storage.reason"), Value: reason})
 		}
-		if d.Config != nil && d.Config.PublicURL != "" {
-			c.Button, c.URL = t("server.mail.recording_storage.action"), d.ConsoleURL(d.Config.PublicURL, "/admin/settings/recording")
+		if base := d.PublicURL(ctx); base != "" {
+			c.Button, c.URL = t("server.mail.recording_storage.action"), d.ConsoleURL(base, "/admin/settings/recording")
 		}
 		c.Heading, c.Preheader = subject, lead
 		text, html, err := brandmail.Render(c)
