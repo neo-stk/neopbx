@@ -91,6 +91,15 @@ func (s *namedServer) in(when, did string) {
 	must(s.t, in.WaitEnded(ctx))
 }
 
+// registered waits until the line that registers has done so since Asterisk or its settings were
+// loaded last. The provider alone does not tell: it keeps the registration from before, and what it
+// calls there does not reach the line any more.
+func (s *namedServer) registered() {
+	s.t.Helper()
+	waitRegistration(s.t, s.sys, astconf.TrunkEndpoint(calls.TrunkRegistration), "Registered")
+	must(s.t, s.sys.Carrier.WaitRegistered(s.sys.Context(), carriersim.RegistrationUser))
+}
+
 // restarted restarts Asterisk and waits until the phones are back.
 func (s *namedServer) restarted(server bool) {
 	s.t.Helper()
@@ -153,7 +162,7 @@ func TestALineAtANameNeedsNoNameServerInAsterisk(t *testing.T) {
 
 	s.start()
 	all("the server's restart in silence")
-	must(t, s.sys.Carrier.WaitRegistered(s.sys.Context(), carriersim.RegistrationUser))
+	s.registered()
 	s.in("the line that registers", carriersim.RegistrationDID(1))
 	if asked := s.askedBy(s.sys.Asterisk); len(asked) != before {
 		t.Errorf("Asterisk asked for %v itself", asked[before:])
@@ -187,7 +196,7 @@ func TestALineAtANameWorksSoonAfterTheFirstAnswer(t *testing.T) {
 	s.in("the first answer", carriersim.AddressDID(1))
 	s.emergency("the first answer", true)
 	s.outside("the first answer")
-	must(t, s.sys.Carrier.WaitRegistered(ctx, carriersim.RegistrationUser))
+	s.registered()
 	s.in("the first answer, registered", carriersim.RegistrationDID(1))
 	t.Logf("the provider is recognised %s after DNS came back", known.Round(100*time.Millisecond))
 	if known > time.Minute {
@@ -202,7 +211,7 @@ func TestALinesRequestsGoOnlyWhereTheServerChecked(t *testing.T) {
 	t.Parallel()
 	s, address, register := startNamedLines(t, "checked", nil)
 	s.start()
-	must(t, s.sys.Carrier.WaitRegistered(s.sys.Context(), carriersim.RegistrationUser))
+	s.registered()
 	ctx := s.sys.Context()
 	_, err := s.sys.Asterisk.CLI(ctx, "pjsip set logger on")
 	must(t, err)
