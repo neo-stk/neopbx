@@ -2433,26 +2433,23 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	for k, v := range extra {
 		vars[k] = v
 	}
-	ppi := choice.CallerID
 	if foreign {
 		own := fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
-		if trunk.ForeignFrom != "" {
-			// The customer chose at the provider which of the three it reads
-			ppi, shown = from, asterisk.Party{Number: trunk.ForeignFrom, Name: from}
-			vars["CONNECTEDLINE(num)"], vars["CONNECTEDLINE(name)"] = shown.Number, shown.Name
-		}
-		if trunk.NetworkHeader == "pai" || trunk.ForeignFrom != "" {
-			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = fmt.Sprintf("<sip:%s@%s>", ppi, trunk.Domain)
+		if trunk.NetworkHeader == "pai" && trunk.LineUser == "" {
+			vars["PJSIP_HEADER(add,P-Asserted-Identity)"] = own
 			endpoint = ForeignEndpointPrefix + strings.TrimPrefix(endpoint, TrunkEndpointPrefix)
 		}
 		if trunk.ForeignDiversion {
 			vars["PJSIP_HEADER(add,Diversion)"] = own
 		}
 	}
+	if trunk.LineUser != "" {
+		shown = nameTheLine(trunk, from, anonymous, vars)
+	}
 	if routing != nil {
-		if (trunk.NetworkHeader == "ppi" || foreign && trunk.ForeignFrom != "") && choice.CallerID != "" && (!anonymous || hidesInPPI) {
+		if trunk.NetworkHeader == "ppi" && trunk.LineUser == "" && choice.CallerID != "" && (!anonymous || hidesInPPI) {
 			// On a hidden call the provider still has a number to bill.
-			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", ppi, trunk.Domain)
+			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
 		}
 		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.Bridge != nil {
 			// The other side shows the caller's name too, and learns the
@@ -2506,6 +2503,38 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	}
 	c.After("outbound", timeout)
 	return l, nil
+}
+
+// nameTheLine writes a call on a line whose provider takes only the line's own
+// user in From (Trunk.LineUser), an emergency call too: it refuses any other.
+// The customer chose at the provider which of the display name,
+// P-Asserted-Identity and P-Preferred-Identity it reads, so number, the one
+// shown, goes in all three. A hidden call has it in none that is not marked
+// private: P-Asserted-Identity with Privacy: id where the line sends that
+// header, as Asterisk writes it on other lines.
+func nameTheLine(trunk Trunk, number string, anonymous bool, vars map[string]string) asterisk.Party {
+	identity := fmt.Sprintf("<sip:%s@%s>", number, trunk.Domain)
+	if anonymous {
+		if trunk.NetworkHeader == "pai" && number != "" {
+			vars["PJSIP_HEADER(add,P-Asserted-Identity)"], vars["PJSIP_HEADER(add,Privacy)"] = identity, "id"
+		}
+		if !trunk.LineUserHides {
+			party := asterisk.Party{Number: "anonymous"}
+			vars["CONNECTEDLINE(num)"] = party.Number
+			return party
+		}
+		// Asterisk would put "anonymous" over the user of a restricted From.
+		// The user is the line's sign-in name, which says nothing about who calls.
+		vars["CALLERID(pres)"], vars["CONNECTEDLINE(pres)"] = "allowed", "allowed"
+		party := asterisk.Party{Number: trunk.LineUser, Name: "Anonymous"}
+		vars["CONNECTEDLINE(num)"], vars["CONNECTEDLINE(name)"] = party.Number, party.Name
+		return party
+	}
+	if number != "" {
+		vars["PJSIP_HEADER(add,P-Asserted-Identity)"], vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = identity, identity
+	}
+	vars["CONNECTEDLINE(num)"], vars["CONNECTEDLINE(name)"] = trunk.LineUser, number
+	return asterisk.Party{Number: trunk.LineUser, Name: number}
 }
 
 // endpoint is the PJSIP endpoint the choice dials: the line's, or its

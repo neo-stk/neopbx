@@ -505,7 +505,9 @@ What Validate refuses so the failsafe keeps working:
   trunks after those that carry the caller ID, and they are tried last (decision P42). A trunk whose
   provider reads the caller ID from P-Preferred-Identity carries it: the engine adds that header,
   and the failsafe's emergency calls add it too, through the pre-dial handler
-  `neopbx-failsafe-ppi`. The API refuses a new choice of a line that does not carry the caller ID
+  `neopbx-failsafe-ppi`. On a line that takes only its own user in From (`Trunk.LineInFrom`, easybell) that
+  handler writes From, the display name and both identity headers, and `neopbx-failsafe-loop` does so for the
+  call to the fallback number. The API refuses a new choice of a line that does not carry the caller ID
   as the server's or a department's emergency line, and a change that turns a chosen line that
   carries it into one that does not (`emergency_line_hides_caller_id`); other saves go on. A chosen
   line that does not carry it anyway (chosen before that check, or changed by a template or a

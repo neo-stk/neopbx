@@ -331,7 +331,7 @@ func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 				for id, tr := range r.Trunks {
 					tr.ForeignNumbers = allowed
 					if tc.display {
-						tr.ForeignFrom = login
+						tr.LineUser = login
 					}
 					r.Trunks[id] = tr
 				}
@@ -341,7 +341,7 @@ func TestAForwardedCallShowsItsCallerWhereTheLineAllowsIt(t *testing.T) {
 				for i := range cfg.Trunks {
 					cfg.Trunks[i].ForeignNumbers = allowed
 					if tc.display {
-						cfg.Trunks[i].FromUser, cfg.Trunks[i].ForeignDisplay = login, true
+						cfg.Trunks[i].FromUser, cfg.Trunks[i].LineInFrom = login, true
 					}
 				}
 				return nil

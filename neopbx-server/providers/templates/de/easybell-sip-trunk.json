@@ -19,7 +19,11 @@
     },
     {
       "url": "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
-      "read_date": "2026-12-26"
+      "read_date": "2026-12-30"
+    },
+    {
+      "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/",
+      "read_date": "2026-12-30"
     }
   ],
   "variants": [
@@ -145,7 +149,8 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/foreign_numbers": [
-          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/"
         ],
         "/media": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
@@ -316,7 +321,8 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/foreign_numbers": [
-          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/"
+          "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/"
         ],
         "/media": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"

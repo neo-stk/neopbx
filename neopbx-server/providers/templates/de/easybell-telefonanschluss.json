@@ -22,11 +22,15 @@
     },
     {
       "url": "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
-      "read_date": "2026-12-26"
+      "read_date": "2026-12-30"
     },
     {
       "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/",
       "read_date": "2026-12-26"
+    },
+    {
+      "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/",
+      "read_date": "2026-12-30"
     }
   ],
   "variants": [
@@ -100,7 +104,8 @@
         ],
         "/foreign_numbers": [
           "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
-          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/"
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/"
         ],
         "/media": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
@@ -216,7 +221,8 @@
         ],
         "/foreign_numbers": [
           "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
-          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/"
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/yeastar-s-serie-ip-telefonanlagen/",
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/sip-authentifizierung-sip-invite-fuer-ausgehende-anrufe-ueberpruefen/"
         ],
         "/media": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
