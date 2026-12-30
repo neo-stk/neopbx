@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { allDepartments } from '#lib/api/departments.ts';
+	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { allItems } from '#lib/api/pages.ts';
 	import {
@@ -106,7 +106,7 @@
 
 	// The sheet's choices load once the sheet first opens.
 	let editing = $state<ParkSlot | null | undefined>(undefined);
-	let departments = $state.raw<{ value: string; label: string }[]>([]);
+	let departments = $state.raw<Department[]>([]);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	$effect(() => {
 		if (editing === undefined || extensions.length) return;
@@ -117,7 +117,7 @@
 		);
 		if (can('department.view')) {
 			allDepartments(ctrl.signal).then(
-				(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
+				(list) => (departments = list),
 				() => (departments = [])
 			);
 		}

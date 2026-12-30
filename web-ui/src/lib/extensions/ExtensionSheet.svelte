@@ -36,6 +36,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import type { RecordingTranscripts } from '#lib/api/speech.ts';
 	import RecordingTranscriptsField from '#lib/speech/RecordingTranscriptsField.svelte';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -67,15 +68,14 @@
 	const canSeeDIDs = can('number.view');
 	const canSetDIDs = canWrite('number.edit');
 
-	const firstDepartment = untrack(
-		() => extension?.department_id ?? departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? ''
-	);
+	const mine = $derived(startDepartments('extension.edit', departments));
+	const ownerDepartments = $derived(adding ? mine.list : departments);
 
 	const form = createForm({
 		initial: untrack(() => ({
 			number: extension?.number ?? '',
 			name: extension?.name ?? account?.display_name ?? '',
-			department_id: firstDepartment,
+			department_id: extension?.department_id ?? '',
 			account_id: extension?.account_id ?? account?.id ?? '',
 			outbound_caller_id: extension?.outbound_caller_id ?? '',
 			emergency_caller_id: extension?.emergency_caller_id ?? '',
@@ -106,7 +106,7 @@
 			const fields = {
 				number: v.number.trim(),
 				name: v.name.trim(),
-				department_id: v.department_id || undefined,
+				department_id: (v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')) || undefined,
 				account_id: canPickAccount || adding ? v.account_id : undefined,
 				outbound_caller_id: v.outbound_caller_id,
 				emergency_caller_id: v.emergency_caller_id.trim(),
@@ -160,11 +160,15 @@
 	let linked = $state.raw<Extension[]>([]);
 	let dids = $state.raw<DID[]>([]);
 
+	const effectiveDepartment = $derived(
+		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
+	);
+
 	// Free numbers of the chosen department; a new extension takes the
 	// first one until the person types a number of their own
 	let suggested = '';
 	$effect(() => {
-		const dept = form.values.department_id;
+		const dept = effectiveDepartment;
 		if (!dept) return;
 		const ctrl = new AbortController();
 		freeNumbers(dept, 6, ctrl.signal).then(
@@ -227,12 +231,12 @@
 		return results.filter((r) => r.status === 'rejected').length;
 	}
 
-	const departmentDIDs = $derived(dids.filter((d) => d.department_id === form.values.department_id));
+	const departmentDIDs = $derived(dids.filter((d) => d.department_id === effectiveDepartment));
 
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	const departmentOptions = $derived(ownerDepartments.map((d) => ({ value: d.id, label: d.name })));
 	const accountOptions = $derived([
 		{ value: '', label: t('extensions.no_person') },
-		...linkable(users, form.values.department_id, linked, extension?.id ?? null).map((u) => ({
+		...linkable(users, effectiveDepartment, linked, extension?.id ?? null).map((u) => ({
 			value: u.id,
 			label: u.display_name === u.username ? u.username : `${u.display_name} (${u.username})`
 		})),
@@ -252,7 +256,7 @@
 	const outboundOptions = $derived(OUTBOUND_CALLS.map((o) => ({ value: o, label: t(OUTBOUND_KEY[o]) })));
 	// The department's default names what it does for the department picked
 	const departmentHides = $derived(
-		departments.find((d) => d.id === form.values.department_id)?.hide_number ?? false
+		departments.find((d) => d.id === effectiveDepartment)?.hide_number ?? false
 	);
 	// While the extension hides its number, the lines a hidden call never
 	// uses (P161a (5)): its own once saved in this department, else the
@@ -261,7 +265,7 @@
 	$effect(() => {
 		const hides =
 			form.values.show_number === 'never' || (form.values.show_number === 'department' && departmentHides);
-		const department = form.values.department_id;
+		const department = effectiveDepartment;
 		if (!hides || !department) {
 			linesThatCannotHide = [];
 			return;
@@ -361,7 +365,7 @@
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

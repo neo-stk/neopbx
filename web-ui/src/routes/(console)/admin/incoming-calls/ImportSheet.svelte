@@ -13,6 +13,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import ImportSheet from '#lib/imports/ImportSheet.svelte';
 	import { MAX_IMPORT_ROWS } from '#lib/imports/imports.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -30,7 +31,13 @@
 	let { trunks, departments, trunkId = '', onclose, onsaved }: Props = $props();
 
 	let trunk = $state(untrack(() => trunkId || trunks[0]?.id || ''));
-	let department = $state('');
+	const mine = $derived(startDepartments('number.edit', departments));
+	let picked = $state('');
+	const department = $derived(picked || mine.start);
+	const departmentOptions = $derived([
+		...(mine.start ? [] : [{ value: '', label: t('numbers.department_default') }]),
+		...mine.list.map((d) => ({ value: d.id, label: d.name }))
+	]);
 
 	const columns = $derived<Column<ImportedDID>[]>([
 		{ id: 'number', label: t('numbers.number'), cell: numberCell, class: 'col-nowrap' },
@@ -70,15 +77,12 @@
 					/>{/snippet}
 			</Field>
 		{/if}
-		{#if departments.length > 1}
+		{#if mine.list.length > 1}
 			<Field label={t('extensions.import_department')}>
 				{#snippet children(f)}<Select
 						{...f}
-						options={[
-							{ value: '', label: t('numbers.department_default') },
-							...departments.map((d) => ({ value: d.id, label: d.name }))
-						]}
-						bind:value={department}
+						options={departmentOptions}
+						bind:value={() => department, (id) => (picked = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

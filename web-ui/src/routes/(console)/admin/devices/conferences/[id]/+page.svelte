@@ -29,7 +29,7 @@
 		type ConferenceRoom,
 		type Participant
 	} from '#lib/api/conferences.ts';
-	import { allDepartments } from '#lib/api/departments.ts';
+	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import {
 		CALLEE_STATE,
@@ -217,7 +217,7 @@
 
 	let editing = $state(false);
 	let inviting = $state(false);
-	let departments = $state.raw<{ value: string; label: string }[]>([]);
+	let departments = $state.raw<Department[]>([]);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	$effect(() => {
 		if ((!editing && !inviting && !room?.call_list.length) || extensions.length) return;
@@ -227,7 +227,7 @@
 			() => (extensions = [])
 		);
 		allDepartments(ctrl.signal).then(
-			(list) => (departments = list.map((d) => ({ value: String(d.id), label: d.name }))),
+			(list) => (departments = list),
 			() => (departments = [])
 		);
 		return () => ctrl.abort();

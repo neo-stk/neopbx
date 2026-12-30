@@ -4,13 +4,13 @@
   (POST /api/extensions/import, lib/imports/ImportSheet.svelte).
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import type { Department } from '#lib/api/departments.ts';
 	import { importExtensions, type ImportedExtension } from '#lib/api/imports.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import ImportSheet from '#lib/imports/ImportSheet.svelte';
 	import { MAX_IMPORT_ROWS } from '#lib/imports/imports.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -24,9 +24,9 @@
 
 	let { departments, onclose, onsaved }: Props = $props();
 
-	let department = $state(
-		untrack(() => departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? '')
-	);
+	const mine = $derived(startDepartments('extension.edit', departments));
+	let picked = $state('');
+	const department = $derived(picked || mine.start || mine.list[0]?.id || '');
 
 	const columns = $derived<Column<ImportedExtension>[]>([
 		{ id: 'number', label: t('extensions.col_number'), cell: numberCell, class: 'col-nowrap' },
@@ -55,12 +55,12 @@
 	{onsaved}
 >
 	{#snippet controls()}
-		{#if departments.length > 1}
+		{#if mine.list.length > 1}
 			<Field label={t('extensions.import_department')} hint={t('extensions.import_department_hint')}>
 				{#snippet children(f)}<Select
 						{...f}
-						options={departments.map((d) => ({ value: d.id, label: d.name }))}
-						bind:value={department}
+						options={mine.list.map((d) => ({ value: d.id, label: d.name }))}
+						bind:value={() => department, (id) => (picked = id)}
 					/>{/snippet}
 			</Field>
 		{/if}

@@ -4,11 +4,11 @@
   sheet until it is closed.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import type { Department } from '#lib/api/departments.ts';
 	import { importPhonebook, type PhonebookImport } from '#lib/api/phonebook.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FilePicker from '#lib/ui/FilePicker.svelte';
@@ -31,14 +31,19 @@
 	const imported = (n: number) =>
 		tn('webcaller.contacts.imported_one', 'webcaller.contacts.imported_other', n, { count: formatNumber(n) });
 
+	const mine = $derived(startDepartments('phonebook.edit', departments));
+	const startDepartment = $derived(
+		department && mine.list.some((d) => d.id === department)
+			? department
+			: mine.start || mine.list[0]?.id || ''
+	);
+
 	const form = createForm({
-		initial: untrack(() => ({
-			department_id: department || (departments.find((d) => d.is_default) ?? departments[0])?.id || ''
-		})),
+		initial: { department_id: '' },
 		submit: async (v) => {
 			const file = files?.[0];
 			if (!file) throw new FormError(t('webcaller.contacts.import_choose'));
-			const result = await importPhonebook('company', file, v.department_id);
+			const result = await importPhonebook('company', file, v.department_id || startDepartment);
 			onsaved();
 			if (result.skipped.length) {
 				done = result;
@@ -48,6 +53,7 @@
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(form.values.department_id || startDepartment);
 </script>
 
 <Sheet
@@ -69,12 +75,12 @@
 		</p>
 	{:else}
 		<form id={form.id} onsubmit={form.onsubmit} novalidate>
-			{#if departments.length > 1}
+			{#if mine.list.length > 1}
 				<Field label={t('users.department')}>
 					{#snippet children(f)}<Select
 							{...f}
-							options={departments.map((d) => ({ value: d.id, label: d.name }))}
-							bind:value={form.values.department_id}
+							options={mine.list.map((d) => ({ value: d.id, label: d.name }))}
+							bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 						/>{/snippet}
 				</Field>
 			{/if}

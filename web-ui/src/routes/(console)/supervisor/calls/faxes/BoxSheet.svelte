@@ -27,6 +27,7 @@
 	import { KIND_HINT_KEY, KIND_KEY, mailList } from '#lib/fax/fax.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -61,7 +62,9 @@
 
 	const adding = untrack(() => box === null);
 	const automatic = untrack(() => box?.automatic ?? false);
-	const defaultDepartment = $derived(departments.find((d) => d.is_default) ?? departments[0]);
+	const mine = $derived(startDepartments('fax.edit', departments));
+	const ownerDepartments = $derived(adding ? mine.list : departments);
+	const defaultDepartment = $derived(ownerDepartments[0]);
 
 	const kindChoices = $derived(
 		(['department', 'user', 'shared'] as const).map((k) => ({
@@ -75,8 +78,7 @@
 	const form = createForm({
 		initial: untrack(() => ({
 			name: box?.name ?? '',
-			department_id:
-				box?.department_id ?? (departments.find((d) => d.is_default) ?? departments[0])?.id ?? '',
+			department_id: box?.department_id ?? '',
 			kind: (box?.kind ?? 'department') as FaxBox['kind'],
 			extension_id: box?.extension_id ?? '',
 			members: [...(box?.member_ids ?? [])],
@@ -113,13 +115,13 @@
 				printer_id: v.printer_id
 			};
 			// A person's box goes into their extension's department, any other
-			// into the one chosen or the default department (the server's rule)
+			// into the one chosen or the department the person may edit (the server's rule)
 			const ext = extensions.find((x) => x.id === v.extension_id);
+			const dept = v.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '');
 			const body: BoxFields = {
 				...common,
 				kind: v.kind,
-				department_id:
-					v.kind === 'user' ? (ext?.department_id ?? '') : v.department_id || (defaultDepartment?.id ?? ''),
+				department_id: v.kind === 'user' ? (ext?.department_id ?? '') : dept,
 				extension_id: v.kind === 'user' ? v.extension_id : '',
 				member_ids: v.kind === 'shared' ? v.members : []
 			};
@@ -129,8 +131,11 @@
 			onclose();
 		}
 	});
+	const effectiveDepartment = $derived(
+		form.values.department_id || (adding ? mine.start || mine.list[0]?.id || '' : '')
+	);
 
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	const departmentOptions = $derived(ownerDepartments.map((d) => ({ value: d.id, label: d.name })));
 	const extensionOptions = $derived([
 		{ value: '', label: t('fax.box_person_pick') },
 		...extensions
@@ -155,7 +160,7 @@
 		form.values.fax_number.trim() || numbers[0] || t('fax.box_fax_number_default')
 	);
 	const headerDefault = $derived(
-		(departments.find((d) => d.id === form.values.department_id) ?? defaultDepartment)?.name ?? ''
+		(ownerDepartments.find((d) => d.id === effectiveDepartment) ?? defaultDepartment)?.name ?? ''
 	);
 
 	/** Fields under More that hold a value: More opens by itself for them */
@@ -259,13 +264,13 @@
 				choices={kindChoices}
 				bind:value={form.values.kind}
 			/>
-			<ShowWhen id="fax-box-department" when={form.values.kind === 'department' && departments.length > 1}>
+			<ShowWhen id="fax-box-department" when={form.values.kind === 'department' && departmentOptions.length > 1}>
 				<Field label={t('fax.box_department')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}
 							class="fax-box-department"
 							options={departmentOptions}
-							bind:value={form.values.department_id}
+							bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 						/>{/snippet}
 				</Field>
 			</ShowWhen>

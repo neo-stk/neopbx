@@ -24,6 +24,7 @@
 	import { MAX_SEVERAL, severalItems } from '#lib/extensions/sip.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { startDepartments } from '#lib/people/start-department.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -40,9 +41,11 @@
 
 	let { departments, onclose, onsaved }: Props = $props();
 
+	const mine = $derived(startDepartments('extension.edit', departments));
+
 	const form = createForm({
 		initial: untrack(() => ({
-			department_id: departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? '',
+			department_id: '',
 			start: '',
 			count: '10',
 			pattern: t('extensions.several_pattern_default'),
@@ -58,7 +61,7 @@
 		}),
 		submit: async (v) => {
 			const items = severalItems(v.start, Number(v.count), v.pattern, {
-				department_id: v.department_id || undefined,
+				department_id: (v.department_id || mine.start || mine.list[0]?.id || '') || undefined,
 				outbound_calls: v.outbound_calls
 			});
 			if (!items) return;
@@ -69,6 +72,7 @@
 		},
 		savedMessage: ''
 	});
+	const effectiveDepartment = $derived(form.values.department_id || mine.start || mine.list[0]?.id || '');
 
 	let planned = $state.raw<NewExtension[]>([]);
 	let verdicts = $state.raw<BulkVerdict[]>([]);
@@ -82,7 +86,7 @@
 	const toMake = $derived(current ? itemsToMake(planned, verdicts) : []);
 
 	$effect(() => {
-		const dept = form.values.department_id;
+		const dept = effectiveDepartment;
 		if (!dept) return;
 		const ctrl = new AbortController();
 		freeNumbers(dept, 1, ctrl.signal).then(
@@ -116,7 +120,7 @@
 		}
 	}
 
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	const departmentOptions = $derived(mine.list.map((d) => ({ value: d.id, label: d.name })));
 	const outboundOptions = $derived(OUTBOUND_CALLS.map((o) => ({ value: o, label: t(OUTBOUND_KEY[o]) })));
 </script>
 
@@ -136,7 +140,7 @@
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
-						bind:value={form.values.department_id}
+						bind:value={() => effectiveDepartment, (id) => (form.values.department_id = id)}
 					/>{/snippet}
 			</Field>
 		{/if}
