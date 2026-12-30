@@ -65,8 +65,9 @@
 	const faxView = $derived(faxCallView(current ? caller.ownCallOf(current) : null, () => ''));
 
 	// The list belongs to the call it was opened in
+	const currentId = $derived(current?.id);
 	$effect(() => {
-		void current?.id;
+		void currentId;
 		untrack(() => choose(false));
 	});
 

@@ -379,7 +379,8 @@ test.describe('on a phone', () => {
 		await topics.getByRole('link', { name: 'Sound' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Sound' })).toBeVisible();
 		await expect(page.getByRole('combobox', { name: 'Ring tone' })).toBeVisible();
-		await expect(page.getByRole('meter', { name: 'Input level' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Test the microphone' })).toBeVisible();
+		await expect(page.getByRole('slider', { name: 'Ringing volume' })).toHaveValue('100');
 		await expectNoAxeViolations(page);
 		await page.getByRole('button', { name: 'Back to the list' }).click();
 		await topics.getByRole('link', { name: 'Notifications' }).click();
