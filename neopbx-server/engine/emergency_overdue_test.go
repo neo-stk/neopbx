@@ -17,6 +17,7 @@ import (
 func TestAnEmergencyCallNobodyTakesEnds(t *testing.T) {
 	for name, does := range map[string]fake.Behaviour{"they say nothing": saysNothing, "one rings now and then": rings} {
 		t.Run(name, func(t *testing.T) {
+			last := DefaultEmergencyRing
 			h, _, _ := checkedHarness(t)
 			onlyLines(h, "1", "2")
 			h.carrierA.SetNumber("112", saysNothing)
@@ -28,7 +29,10 @@ func TestAnEmergencyCallNobodyTakesEnds(t *testing.T) {
 			}
 			h.carrierA.SetNumber("112", does)
 			h.carrierB.SetNumber("112", does)
-			h.advance(20*time.Second + DefaultEmergencyRing + 15*time.Second)
+			if !does.Unreachable {
+				last = h.eng.cfg.OutboundRingTimeout
+			}
+			h.advance(20*time.Second + last + 15*time.Second)
 			if h.a1.Calls() != 0 {
 				t.Errorf("the call goes on: %q", lineDials(h))
 			}
@@ -177,9 +181,9 @@ func TestASilentLineHasItsTryByAddressWhenTheTimeIsOver(t *testing.T) {
 	}
 }
 
-// A line that rings at its try by address has the ring time per line, not two minutes: the
-// caller has waited for long.
-func TestATryByAddressRingsForTheRingTime(t *testing.T) {
+// A line that rings at its try by address, as the only one that ever did, has two minutes there:
+// the emergency service may answer late.
+func TestATryByAddressThatRingsHasTwoMinutes(t *testing.T) {
 	h := overdueHarness(t, always)
 	h.advance(twoLines - time.Second)
 	for range 40 {
@@ -190,11 +194,11 @@ func TestATryByAddressRingsForTheRingTime(t *testing.T) {
 		h.carrierA.SetNumber("112", rings)
 		h.carrierB.SetNumber("112", rings)
 	}
-	h.advance(DefaultEmergencyRing - 2*time.Second)
+	h.advance(h.eng.cfg.OutboundRingTimeout - 5*time.Second)
 	if h.carrierA.Calls()+h.carrierB.Calls() != 1 {
-		t.Fatalf("the try does not ring for the ring time: %q", byAddress(h))
+		t.Fatalf("the try does not ring for two minutes: %q", byAddress(h))
 	}
-	h.advance(4 * time.Second)
+	h.advance(10 * time.Second)
 	if h.a1.Calls() != 0 {
 		t.Error("the try rings on")
 	}
@@ -246,7 +250,7 @@ func TestARestartDoesNotGiveTheCallItsTimeAnew(t *testing.T) {
 	if h.a1.Calls() != 1 {
 		t.Fatalf("the call ended early: %q", lineDials(h))
 	}
-	h.advance(10*time.Second + DefaultEmergencyRing + 3*connectSilence)
+	h.advance(10*time.Second + DefaultEmergencyRing + 3*connectSilence + inviteLasts)
 	if h.a1.Calls() != 0 {
 		t.Errorf("the call goes on: %q", lineDials(h))
 	}
@@ -420,4 +424,251 @@ func TestTheRouteThatBeginsAgainKeepsTheTime(t *testing.T) {
 	h.a1.HangUp()
 	h.advance(time.Minute)
 	h.assertClean()
+}
+
+// longRoute is three lines, each with a second server, that do on 112 what does says.
+func longRoute(t *testing.T, does map[string]fake.Behaviour) *routingHarness {
+	t.Helper()
+	h, _, _ := checkedHarness(t)
+	for _, id := range []string{"1", "2", "3"} {
+		line := h.r.Trunks[id]
+		line.Second = true
+		h.r.Trunks[id] = line
+		h.ast.AddPhone("trk-"+id+SecondServerSuffix, asterisk.Party{}, fake.Behaviour{})
+		for _, server := range []string{"", SecondServerSuffix} {
+			h.ast.Phone("trk-"+id+server).SetNumber("112", does[id])
+		}
+	}
+	return h
+}
+
+// The emergency service rings, or plays that all its lines are busy, and answers late. On a long
+// route each server rings for the ring time per line only, so before the call ends the one that
+// rang last does so for the outbound ring time.
+func TestAnEmergencyServiceThatAnswersLateHasTheCallOnALongRoute(t *testing.T) {
+	for name, does := range map[string]fake.Behaviour{
+		"rings for 45 seconds":  {AnswerAfter: 45 * time.Second},
+		"plays for 110 seconds": {Progress: true, AnswerAfter: 110 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := longRoute(t, map[string]fake.Behaviour{"1": does, "2": saysNothing, "3": saysNothing})
+			h.a1.Dial("112")
+			service := []*fake.Phone{h.carrierA, h.ast.Phone("trk-1" + SecondServerSuffix)}
+			for range 60 {
+				if h.advance(10 * time.Second); h.a1.TalksTo(service[0]) || h.a1.TalksTo(service[1]) {
+					h.overAndClean()
+					return
+				}
+			}
+			t.Errorf("the emergency service does not have the call: %q", lineDials(h))
+		})
+	}
+}
+
+// The line that rings as the time is over goes on ringing, and the caller keeps their place there.
+// When a line rests that was not dialled by its address yet, that comes first as before, and then
+// the call goes back to the one that rang.
+func TestALineThatRingsAsTheTimeIsOverRingsOn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		rests bool
+		dials string
+	}{
+		"nothing else is left": {dials: "1"},
+		"another line rests":   {rests: true, dials: "1 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			line := h.r.Trunks["2"]
+			if tc.rests {
+				line.Address = "sip:203.0.113.20:5060"
+			}
+			h.r.Trunks["2"] = line
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Second})
+			h.carrierB.SetNumber("112", saysNothing)
+			h.a1.Dial("112")
+			h.settle()
+			if err := h.eng.Exec(t.Context(), func() {
+				o := h.eng.calls["c1"].app.(*OutboundDial)
+				o.until = h.clk.Now().Add(20 * time.Second)
+				if tc.rests {
+					o.resting = append(o.resting, o.d.Trunks[1])
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			h.advance(DefaultEmergencyRing + 105*time.Second + time.Minute)
+			wantDials(t, h, tc.dials)
+			if got := strings.Count(strings.Join(h.ast.Actions(), "\n"), "sip:112@203.0.113.20"); got != 0 != tc.rests {
+				t.Errorf("line 2 was dialled by its address %d times", got)
+			}
+			wantTalk(t, h, h.carrierA, "after its two minutes")
+			h.overAndClean()
+		})
+	}
+}
+
+// Nobody answers there either: the line has its two minutes once, and the call ends.
+func TestTheLineThatRingsLastDoesSoOnce(t *testing.T) {
+	h := longRoute(t, map[string]fake.Behaviour{"1": rings, "2": saysNothing, "3": saysNothing})
+	h.a1.Dial("112")
+	h.settle()
+	for began := h.clk.Now(); h.a1.Calls() == 1; h.advance(time.Second) {
+		if h.clk.Now().Sub(began) > 10*time.Minute {
+			t.Fatalf("the call goes on: %q", lineDials(h))
+		}
+	}
+	h.assertClean()
+}
+
+// The server restarts while a line is dialled by its address: the next one still knows that the
+// other line rang, and that one has its two minutes.
+func TestTheNextServerKnowsWhichLineRang(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	line := h.r.Trunks["2"]
+	line.Address = "sip:203.0.113.20:5060"
+	h.r.Trunks["2"] = line
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 100 * time.Second})
+	h.carrierB.SetNumber("112", saysNothing)
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		h.eng.calls["c1"].app.(*OutboundDial).until = h.clk.Now().Add(20 * time.Second)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(DefaultEmergencyRing + 2*time.Second)
+	if by := byAddress(h); !slices.Equal(by, []string{"2"}) {
+		t.Fatalf("dialled by address %q, want line 2", by)
+	}
+	h.restart(nil)
+	for range 20 {
+		h.advance(10 * time.Second)
+	}
+	wantTalk(t, h, h.carrierA, "after the restart")
+	h.overAndClean()
+}
+
+// Asterisk did not answer the first dial of a line on a long route. As the time is over that
+// line has its try by address like any other, and the emergency service, which answers late, has
+// its two minutes.
+func TestADialWithoutAnAnswerDoesNotShortenTheLastRing(t *testing.T) {
+	h := longRoute(t, map[string]fake.Behaviour{"1": {AnswerAfter: 45 * time.Second}, "2": saysNothing, "3": saysNothing})
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		o := h.eng.calls["c1"].app.(*OutboundDial)
+		lost := o.d.Trunks[len(o.d.Trunks)-1]
+		o.silent, o.silentUntil = append(o.silent, lost), h.clk.Now()
+		o.until = h.clk.Now().Add(20 * time.Second)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(DefaultEmergencyRing + 50*time.Second)
+	wantTalk(t, h, h.ast.Phone("trk-1"+SecondServerSuffix), "after 45 seconds")
+	h.overAndClean()
+}
+
+// The only line that is there rings for the ring time while another one is still to try. Then
+// Asterisk refuses it, its try by address is over too, and the call would end long before its
+// time is over. Before that, the line has its two minutes, at its address.
+func TestALineThatRangHasTwoMinutesWhateverEndsTheCall(t *testing.T) {
+	h, _, l := checkedHarness(t)
+	onlyLines(h, "1", "2")
+	for _, id := range []string{"1", "2"} {
+		line := h.r.Trunks[id]
+		line.Address = "sip:203.0.113.1" + id + ":5060"
+		h.r.Trunks[id] = line
+	}
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 45 * time.Second})
+	h.carrierB.SetNumber("112", refuses)
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	if err := h.eng.Exec(t.Context(), func() {
+		o := h.eng.calls["c1"].app.(*OutboundDial)
+		o.wasAddressed(o.choice)
+		o.left, o.limited, o.ends = append(o.left, o.d.Trunks[1]), true, h.clk.Now().Add(DefaultEmergencyRing)
+		h.eng.calls["c1"].After("outbound", DefaultEmergencyRing)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	l.away["trk-1"] = true
+	h.carrierA.SetOnline(false)
+	h.advance(DefaultEmergencyRing - 4*time.Second)
+	for range 12 {
+		h.advance(10 * time.Second)
+	}
+	wantTalk(t, h, h.carrierA, "at its address")
+	h.overAndClean()
+}
+
+// A line that had its two minutes has them once, however the call goes on.
+func TestTheTwoMinutesAreGivenOnce(t *testing.T) {
+	h, _, _ := checkedHarness(t)
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		o.rangLong = true
+		o.leaveRinging(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.eng.Exec(t.Context(), func() {
+		if o := h.eng.calls["c1"].app.(*OutboundDial); o.longRing != nil || o.ringsLast() {
+			t.Error("a line has the two minutes again")
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.overAndClean()
+}
+
+// Lines that still have their try by address, and one that rang and has its two minutes to come,
+// end the rounds sooner, and a line that is back is dialled once more only as long as there is
+// time: a call nobody takes stays under ten minutes.
+func TestTheEndOfALongCallIsTakenFromItsRounds(t *testing.T) {
+	h := longRoute(t, map[string]fake.Behaviour{"1": rings, "2": saysNothing, "3": saysNothing})
+	for _, id := range []string{"1", "2", "3"} {
+		line := h.r.Trunks[id]
+		line.Address, line.SecondAddress = "sip:203.0.113.1"+id+":5060", "sip:203.0.113.2"+id+":5060"
+		h.r.Trunks[id] = line
+	}
+	h.a1.Dial("112")
+	h.settle()
+	if err := h.eng.Exec(t.Context(), func() {
+		c := h.eng.calls["c1"]
+		o := c.app.(*OutboundDial)
+		var tries []TrunkChoice
+		for _, second := range []bool{false, true} {
+			for _, ch := range o.d.Trunks[1:] {
+				ch.Second = second
+				tries = append(tries, ch)
+			}
+		}
+		o.d.Trunks, o.next, o.second, o.resting = o.d.Trunks[:1], 1, nil, tries
+		// The ring time, a check, four tries by address with 8, 8, 8 and 32 seconds, another dial and two minutes
+		end := DefaultEmergencyRing + lineCheckFor + 3*connectSilence + inviteLasts + DefaultEmergencyRing + h.eng.cfg.OutboundRingTimeout
+		longer := mostRings*DefaultEmergencyRing + end - 595*time.Second
+		if got := o.endTakesLonger(c); got != longer || longer <= 0 {
+			t.Errorf("the rounds end %s sooner, want %s", got, longer)
+		}
+		if o.until = h.eng.now().Add(longer + time.Second); o.overdue(c) {
+			t.Error("the time is over a second early")
+		}
+		if o.until = h.eng.now().Add(longer); !o.overdue(c) {
+			t.Error("the time is not over")
+		}
+		o.longRing = &tries[0]
+		for left, want := range map[time.Duration]bool{0: true, time.Second: false} {
+			o.endsBy = h.eng.now().Add(DefaultEmergencyRing + h.eng.cfg.OutboundRingTimeout - left)
+			if o.hasTimeFor(c) != want {
+				t.Errorf("%s short: there is time for one more dial %v", left, !want)
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.overAndClean()
 }

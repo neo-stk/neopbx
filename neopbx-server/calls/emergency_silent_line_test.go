@@ -229,3 +229,62 @@ func TestAServerThatIsBackHasTheCallWhileAnotherSaysNothing(t *testing.T) {
 	}
 	pbx.AssertIdle(pbx.Context())
 }
+
+// A provider needs 12 seconds for its first word, to a check too, so Asterisk refuses its line. The
+// very last dial of an emergency call, by the line's address, waits for it: as the only line, and
+// as the last of two when the other one refuses the call.
+func TestTheVeryLastDialWaitsForASlowProvider(t *testing.T) {
+	t.Parallel()
+	for name, only := range map[string]bool{"the only line": true, "the last of two": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var routing *engine.Routing
+			carrier := &carriersim.Options{}
+			if !only {
+				carrier.RefuseEmergency = carriersim.Registration
+			}
+			pbx := calls.Start(t, checksLines(calls.Setup{
+				Extensions: failsafeUsers(),
+				Carrier:    carrier,
+				Routing: func(p *calls.PBX) *engine.Routing {
+					routing = calls.SimRouting(p, nil)
+					if only {
+						delete(routing.Trunks, calls.TrunkRegistration)
+					}
+					return routing
+				},
+			}))
+			rctx := pbx.WaitRegistered()
+			provider := newWordlessProvider(t, pbx.Sandbox.IP, 12*time.Second)
+			provider.comesBack(0)
+			line := routing.Trunks[calls.TrunkAddress]
+			line.Address = fmt.Sprintf("sip:%s:%d", pbx.Sandbox.IP, provider.port())
+			routing.Trunks[calls.TrunkAddress] = line
+			_, err := pbx.Reconfigure(rctx, func(cfg *astconf.Config) {
+				for i := range cfg.Trunks {
+					if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+						tr.Host, tr.Port, tr.QualifySeconds = pbx.Sandbox.IP, provider.port(), 600
+					}
+				}
+			})
+			must(t, err)
+			must(t, calls.CheckTrunkHosts(pbx.Config, []string{pbx.Sandbox.IP, pbx.Carrier.IP()}))
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+			defer cancel()
+			waitContact(ctx, t, pbx, calls.TrunkAddress, "Unavail")
+			began := time.Now()
+			out, err := pbx.Phone("b1").Dial(ctx, "112")
+			must(t, err)
+			must(t, out.WaitRinging(ctx))
+			must(t, out.WaitAnswered(ctx))
+			t.Logf("answered after %s; the slow provider saw %q", time.Since(began), provider.requests())
+			must(t, out.Hangup(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			if rec.Outcome != engine.OutcomeAnswered || rec.TrunkID != calls.TrunkAddress {
+				t.Errorf("the record says %s on line %q, want answered on the slow one", rec.Outcome, rec.TrunkID)
+			}
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}
