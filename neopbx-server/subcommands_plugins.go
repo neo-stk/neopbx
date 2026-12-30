@@ -105,22 +105,47 @@ func runPlugins(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "Consecutive failed starts: %d/%d\n", snap.FailedStarts, pluginhost.MaxFailedStarts)
 		}
 		if live && snap.HelperRunning {
-			fmt.Fprintf(stdout, "Helper: running (pid %d, engine %s, sandbox seccomp=%s landlock=%s, nice %d, rss %d MiB, active %d, restarts %d)\n",
-				snap.HelperPID, snap.EngineMode, snap.Sandbox.Seccomp, snap.Sandbox.Landlock, snap.HelperNice, snap.HelperRSS>>20, snap.ActiveCalls, snap.Restarts)
+			fmt.Fprintf(stdout, "Helpers: %d/%d running (total rss %d MiB, private %d MiB, budget %d MiB, active %d, restarts %d)\n",
+				snap.RunningHelpers, snap.MaxHelpers, snap.TotalRSSBytes>>20, snap.TotalPrivateBytes>>20,
+				snap.TotalMemoryLimitBytes>>20, snap.ActiveCalls, snap.Restarts)
+			for _, h := range snap.Helpers {
+				if h.Running {
+					fmt.Fprintf(stdout, "  - %s: running (pid %d, engine %s, sandbox seccomp=%s landlock=%s, rss %d MiB, private %d MiB, active %d, holds %d, restarts %d)\n",
+						h.PluginKey, h.PID, h.EngineMode, h.Sandbox.Seccomp, h.Sandbox.Landlock,
+						h.RSSBytes>>20, h.PrivateBytes>>20, h.ActiveCalls, h.Holds, h.Restarts)
+				} else if h.Disabled {
+					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+				}
+			}
 			if snap.EngineNote != "" {
 				fmt.Fprintf(stdout, "Note: %s\n", snap.EngineNote)
 			}
 		} else if live {
-			fmt.Fprintln(stdout, "Helper: stopped (server running)")
+			fmt.Fprintln(stdout, "Helpers: 0 running (server running)")
+			for _, h := range snap.Helpers {
+				if h.Disabled {
+					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+				}
+			}
 			if snap.SandboxError != "" {
 				fmt.Fprintf(stdout, "Sandbox error: %s\n", snap.SandboxError)
 			}
 		} else {
-			fmt.Fprintln(stdout, "Helper: stopped (server not running)")
+			fmt.Fprintln(stdout, "Helpers: stopped (server not running)")
+			for _, h := range snap.Helpers {
+				if h.Disabled {
+					fmt.Fprintf(stdout, "  - %s: disabled (%s, failed starts %d/%d)\n",
+						h.PluginKey, h.Reason, h.FailedStarts, pluginhost.MaxFailedStarts)
+				}
+			}
 		}
-		fmt.Fprintf(stdout, "Limits: concurrency %d, helper ceiling %d MiB, wasm pool %d MiB, instance memory %d MiB, module max %d MiB\n",
+		fmt.Fprintf(stdout, "Limits: concurrency %d, per-helper ceiling %d MiB, total budget %d MiB (max %d helpers), wasm pool %d MiB, instance memory %d MiB, module max %d MiB\n",
 			snap.Limits.Concurrency,
 			snap.Limits.HelperMemoryBytes>>20,
+			snap.Limits.TotalMemoryBytes>>20,
+			snap.Limits.MaxHelpers,
 			snap.Limits.WasmPoolBytes>>20,
 			(uint64(snap.Limits.MaxMemoryPages)*pluginhost.WasmPageBytes)>>20,
 			snap.Limits.MaxModuleBytes>>20,

@@ -63,9 +63,10 @@ func isSIGSYS(_ error) bool {
 
 // ProcessStats captures live process memory, CPU time, and nice value.
 type ProcessStats struct {
-	RSSBytes uint64
-	CPUTime  time.Duration
-	Nice     int
+	RSSBytes     uint64
+	PrivateBytes uint64
+	CPUTime      time.Duration
+	Nice         int
 }
 
 // ReadProcessStats returns false on platforms without /proc.

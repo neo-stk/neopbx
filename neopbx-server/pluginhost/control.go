@@ -199,13 +199,32 @@ func ControlStatus(ctx context.Context, dataDir string, configEnabled bool) (sna
 	if !configEnabled && reason == "" {
 		reason = ReasonConfig
 	}
+	lim := DefaultLimits()
+	var helpers []HelperStatus
+	for k, ps := range st.Plugins {
+		if ps.Disabled || ps.FailedStarts > 0 || ps.BridgeFaults > 0 {
+			helpers = append(helpers, HelperStatus{
+				PluginKey:        k,
+				Running:          false,
+				Disabled:         ps.Disabled,
+				Reason:           ps.Reason,
+				DisabledAt:       ps.DisabledAt,
+				FailedStarts:     ps.FailedStarts,
+				BridgeFaults:     ps.BridgeFaults,
+				MemoryLimitBytes: lim.HelperMemoryBytes,
+			})
+		}
+	}
 	return StatusSnapshot{
-		ConfigEnabled: configEnabled,
-		Disabled:      disabled,
-		Reason:        reason,
-		DisabledAt:    st.DisabledAt,
-		FailedStarts:  st.FailedStarts,
-		Limits:        DefaultLimits(),
+		ConfigEnabled:         configEnabled,
+		Disabled:              disabled,
+		Reason:                reason,
+		DisabledAt:            st.DisabledAt,
+		FailedStarts:          st.FailedStarts,
+		MaxHelpers:            lim.MaxHelpers,
+		TotalMemoryLimitBytes: lim.TotalMemoryBytes,
+		Helpers:               helpers,
+		Limits:                lim,
 	}, false, nil
 }
 

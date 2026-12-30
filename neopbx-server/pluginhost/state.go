@@ -16,21 +16,38 @@ import (
 // plugins stay switched off automatically until an operator re-enables them.
 const MaxFailedStarts = 3
 
-// Reasons stored in State.Reason when plugins are switched off.
+// MaxBridgeFaults is how many host-call bridge violations (broken frames,
+// floods, write timeouts) a single plugin may trigger before only that plugin
+// is switched off automatically.
+const MaxBridgeFaults = 3
+
+// Reasons stored in State.Reason or PluginFailureState.Reason when disabled.
 const (
 	ReasonOperator     = "operator"
 	ReasonFailedStarts = "failed_starts"
+	ReasonBridgeFault  = "bridge_fault"
 	ReasonConfig       = "config"
 	ReasonSandbox      = "sandbox"
 )
 
-// State is the persistent switch and startup-crash tracker stored in
-// DATA_DIR/plugins/state.json.
-type State struct {
+// PluginFailureState tracks consecutive failed helper starts and bridge faults
+// for one plugin.
+type PluginFailureState struct {
 	Disabled     bool       `json:"disabled"`
 	Reason       string     `json:"reason,omitempty"`
 	DisabledAt   *time.Time `json:"disabled_at,omitempty"`
 	FailedStarts int        `json:"failed_starts"`
+	BridgeFaults int        `json:"bridge_faults,omitempty"`
+}
+
+// State is the persistent switch and startup-crash tracker stored in
+// DATA_DIR/plugins/state.json.
+type State struct {
+	Disabled     bool                          `json:"disabled"`
+	Reason       string                        `json:"reason,omitempty"`
+	DisabledAt   *time.Time                    `json:"disabled_at,omitempty"`
+	FailedStarts int                           `json:"failed_starts"`
+	Plugins      map[string]PluginFailureState `json:"plugins,omitempty"`
 }
 
 // ControlEndpoint records the running server's live control socket in
@@ -273,7 +290,7 @@ func CancelStart(dataDir string) error {
 }
 
 // SetDisabled updates the persistent switch in state.json. Enabling also clears
-// the failed-start counter and disabled reason.
+// the failed-start counters and disabled reasons across plugins.
 func SetDisabled(dataDir string, disabled bool, reason string, now time.Time) (State, error) {
 	st, err := ReadState(dataDir)
 	if err != nil {
@@ -292,11 +309,161 @@ func SetDisabled(dataDir string, disabled bool, reason string, now time.Time) (S
 		st.Reason = ""
 		st.DisabledAt = nil
 		st.FailedStarts = 0
+		st.Plugins = nil
 	}
 	if err := WriteState(dataDir, st); err != nil {
 		return st, err
 	}
 	return st, nil
+}
+
+// BeginPluginStart records a start attempt for pluginKey in state.json. Three
+// consecutive failed starts latch only that plugin off without disabling other
+// plugins on the server. When pluginKey is defaultPluginKey, it delegates to
+// BeginStart for backwards compatibility.
+func BeginPluginStart(dataDir, pluginKey string, configEnabled bool, now time.Time) (allow bool, pstate PluginFailureState, globalDisabled bool, latched bool, err error) {
+	if pluginKey == "" || pluginKey == defaultPluginKey {
+		ok, st, l, err := BeginStart(dataDir, configEnabled, now)
+		return ok, PluginFailureState{
+			Disabled:     st.Disabled,
+			Reason:       st.Reason,
+			DisabledAt:   st.DisabledAt,
+			FailedStarts: st.FailedStarts,
+		}, st.Disabled, l, err
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return false, PluginFailureState{Disabled: true, Reason: ReasonFailedStarts}, true, false, err
+	}
+	if !configEnabled || st.Disabled {
+		return false, PluginFailureState{}, true, false, nil
+	}
+	if st.Plugins == nil {
+		st.Plugins = make(map[string]PluginFailureState)
+	}
+	ps := st.Plugins[pluginKey]
+	if ps.Disabled {
+		return false, ps, false, false, nil
+	}
+	if ps.FailedStarts >= MaxFailedStarts {
+		ts := now.UTC()
+		ps.Disabled = true
+		ps.Reason = ReasonFailedStarts
+		ps.DisabledAt = &ts
+		st.Plugins[pluginKey] = ps
+		if werr := WriteState(dataDir, st); werr != nil {
+			return false, ps, false, true, werr
+		}
+		return false, ps, false, true, nil
+	}
+	ps.FailedStarts++
+	st.Plugins[pluginKey] = ps
+	if werr := WriteState(dataDir, st); werr != nil {
+		return false, ps, false, false, werr
+	}
+	return true, ps, false, false, nil
+}
+
+// MarkPluginReady resets the failed-start counter for pluginKey once its helper
+// is healthy.
+func MarkPluginReady(dataDir, pluginKey string) error {
+	if dataDir == "" {
+		return nil
+	}
+	if pluginKey == "" || pluginKey == defaultPluginKey {
+		return MarkReady(dataDir)
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return err
+	}
+	ps, ok := st.Plugins[pluginKey]
+	if !ok || ps.FailedStarts == 0 {
+		return nil
+	}
+	ps.FailedStarts = 0
+	if !ps.Disabled && ps.BridgeFaults == 0 {
+		delete(st.Plugins, pluginKey)
+	} else {
+		st.Plugins[pluginKey] = ps
+	}
+	return WriteState(dataDir, st)
+}
+
+// RecordPluginBridgeFault increments the bridge-fault counter for pluginKey in
+// state.json and latches only that plugin off with ReasonBridgeFault once it
+// reaches MaxBridgeFaults.
+func RecordPluginBridgeFault(dataDir, pluginKey string, now time.Time) (pstate PluginFailureState, latched bool, err error) {
+	if dataDir == "" {
+		return PluginFailureState{}, false, nil
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return PluginFailureState{}, false, err
+	}
+	if st.Plugins == nil {
+		st.Plugins = make(map[string]PluginFailureState)
+	}
+	ps := st.Plugins[pluginKey]
+	ps.BridgeFaults++
+	if ps.BridgeFaults >= MaxBridgeFaults && !ps.Disabled {
+		ts := now.UTC()
+		ps.Disabled = true
+		ps.Reason = ReasonBridgeFault
+		ps.DisabledAt = &ts
+		latched = true
+	}
+	st.Plugins[pluginKey] = ps
+	if werr := WriteState(dataDir, st); werr != nil {
+		return ps, latched, werr
+	}
+	return ps, latched, nil
+}
+
+// CancelPluginStart rolls back an in-flight start increment for pluginKey when
+// a start is canceled cleanly.
+func CancelPluginStart(dataDir, pluginKey string) error {
+	if dataDir == "" {
+		return nil
+	}
+	if pluginKey == "" || pluginKey == defaultPluginKey {
+		return CancelStart(dataDir)
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return err
+	}
+	ps, ok := st.Plugins[pluginKey]
+	if !ok || ps.FailedStarts <= 0 {
+		return nil
+	}
+	ps.FailedStarts--
+	if ps.FailedStarts == 0 && !ps.Disabled {
+		delete(st.Plugins, pluginKey)
+	} else {
+		st.Plugins[pluginKey] = ps
+	}
+	return WriteState(dataDir, st)
+}
+
+// EnablePluginState clears a single plugin's failed-start latch in state.json.
+func EnablePluginState(dataDir, pluginKey string) error {
+	if dataDir == "" {
+		return nil
+	}
+	if pluginKey == "" || pluginKey == defaultPluginKey {
+		_, err := SetDisabled(dataDir, false, "", time.Now())
+		return err
+	}
+	st, err := ReadState(dataDir)
+	if err != nil {
+		return err
+	}
+	if _, ok := st.Plugins[pluginKey]; !ok {
+		return nil
+	}
+	delete(st.Plugins, pluginKey)
+	return WriteState(dataDir, st)
 }
 
 // WriteControlEndpoint writes control.json so CLI commands can find the running
