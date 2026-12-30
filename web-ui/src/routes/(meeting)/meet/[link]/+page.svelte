@@ -3,7 +3,7 @@
   meeting's link. Before joining it shows the meeting and a device check
   (PreJoin), then the lobby while an organiser lets the person in, then
   the meeting: the participants' cameras and screens in a grid or with the
-  one speaking large, the controls (microphone, camera, screen, hand, chat,
+  one speaking large, or what the meeting looks at together (SharedPage), the controls (microphone, camera, screen, hand, chat,
   people, leave; a menu with one's own audio, video and view, and for
   organisers lock, recording, calling a phone and ending for everybody), the
   people and chat panels and the captions line.
@@ -12,6 +12,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { MAX_FILE } from '#lib/api/meetings.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { browserDeps } from '#lib/meetings/browser.ts';
@@ -23,6 +24,7 @@
 	import TalkPanel from '#lib/meetings/TalkPanel.svelte';
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
 	import PreJoin from '#lib/meetings/PreJoin.svelte';
+	import SharedPage from '#lib/meetings/SharedPage.svelte';
 	import Tile from '#lib/meetings/Tile.svelte';
 	import { MeetingSession, type MediaChoice } from '#lib/meetings/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -78,8 +80,33 @@
 	const recordingProblem = $derived(session.meeting?.recording_problem || null);
 
 	const tiles = $derived(session.tiles);
-	// Whom an organiser shows large; else the speaker layout's first tile: a shared screen, or who spoke last
-	const big = $derived(session.layout === 'speaker' || tiles[0]?.spotlight ? (tiles[0] ?? null) : null);
+	// The document or whiteboard everybody looks at, or a shared screen: what came last is large
+	const shown = $derived(session.shared.now);
+	const screens = $derived(
+		tiles
+			.filter((p) => p.screenOn)
+			.map((p) => p.identity)
+			.join()
+	);
+	let latest = $state<'shown' | 'screen'>('shown');
+	$effect(() => {
+		if (shown?.id) latest = 'shown';
+	});
+	$effect(() => {
+		if (screens) latest = 'screen';
+	});
+	const showsPage = $derived(!!shown && !(screens && latest === 'screen'));
+	// Whom an organiser shows large; else a screen shared over a document, or the speaker layout's
+	// first tile: a shared screen, or who spoke last
+	const big = $derived(
+		showsPage
+			? null
+			: session.layout === 'speaker' || tiles[0]?.spotlight
+				? (tiles[0] ?? null)
+				: shown
+					? (tiles.find((p) => p.screenOn) ?? null)
+					: null
+	);
 	const rest = $derived(big ? tiles.filter((p) => p.identity !== big.identity) : tiles);
 
 	async function share() {
@@ -132,6 +159,20 @@
 	$effect(() => {
 		if (recorded) toast.info(t('meet.recording_notice'));
 	});
+
+	let picker = $state<HTMLInputElement | null>(null);
+	let sending = $state('');
+	async function showFile(file: File | undefined) {
+		if (!file) return;
+		if (file.size > MAX_FILE) return void toast.error(t('api_errors.chat_file_too_large'));
+		sending = file.name;
+		if (!(await session.share((v) => v.showFile(file))))
+			toast.error(session.error ?? t('meet.action_failed'));
+		sending = '';
+	}
+	async function showBoard() {
+		if (!(await session.share((v) => v.showBoard()))) toast.error(session.error ?? t('meet.action_failed'));
+	}
 
 	async function endForAll() {
 		const ok = await confirm({
@@ -251,6 +292,7 @@
 				/>
 			{/if}
 			<div class="asked" role="status">
+				{#if sending}<span class="sending">{t('meet.file_sending', { name: sending })}</span>{/if}
 				{#if session.askedBy !== null}
 					<span>{t('meet.camera_asked', { name: session.askedBy })}</span>
 					<Button class="camera-yes" size="sm" icon="videocam" onclick={() => void answerCamera(true)}
@@ -263,7 +305,8 @@
 			</div>
 		</header>
 
-		<section class="stage" class:speaker={!!big} aria-label={t('meet.stage')}>
+		<section class="stage" class:speaker={!!big || showsPage} aria-label={t('meet.stage')}>
+			{#if showsPage}<SharedPage view={session.shared} />{/if}
 			{#if big}
 				<div class="featured"><Tile {session} peer={big} large {hideNames} /></div>
 			{/if}
@@ -340,6 +383,15 @@
 					: t('meet.people')}</Button
 			>
 			<MenuButton label={t('meet.more')} icon="settings">
+				{#if session.mayUse('screen_share')}
+					<MenuItem class="show-file" icon="description" onselect={() => picker?.click()}
+						>{t('meet.show_file')}</MenuItem
+					>
+					<MenuItem class="show-board" icon="edit" onselect={() => void showBoard()}
+						>{t('meet.show_board')}</MenuItem
+					>
+					<MenuDivider />
+				{/if}
 				<MenuItem icon="tune" haspopup="dialog" onselect={() => (dialog = 'media')}
 					>{t('meet.media')}</MenuItem
 				>
@@ -385,6 +437,19 @@
 			>
 		</div>
 	</div>
+	<input
+		bind:this={picker}
+		class="show-picker"
+		type="file"
+		hidden
+		accept="{session.shared.pdf ? 'application/pdf,' : ''}image/png,image/jpeg,image/gif,image/webp"
+		aria-label={t('meet.show_file')}
+		onchange={(e) => {
+			const file = e.currentTarget.files?.[0];
+			e.currentTarget.value = '';
+			void showFile(file);
+		}}
+	/>
 	{#if dialog === 'media'}<MediaSettings
 			{media}
 			onchange={(m) => void setMedia(m)}
@@ -472,6 +537,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
+	}
+	.sending {
+		color: var(--text-muted);
 	}
 	.featured {
 		flex: 1;

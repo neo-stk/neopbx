@@ -701,6 +701,9 @@ func endSession(ctx context.Context, q store.Querier, m *Meeting, now time.Time)
 			return fmt.Errorf("end %s: %w", table, err)
 		}
 	}
+	if _, err := q.Exec(ctx, `DELETE FROM meeting_shown WHERE meeting_id = ?`, m.id); err != nil {
+		return fmt.Errorf("end what is shown: %w", err)
+	}
 	if _, err := q.Exec(ctx, `UPDATE meetings SET live_since = NULL, ended_at = ?, session = session + 1, locked = 0 WHERE id = ?`, store.TimeValue(now), m.id); err != nil {
 		return fmt.Errorf("end meeting: %w", err)
 	}

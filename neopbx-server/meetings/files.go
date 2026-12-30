@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -176,8 +177,11 @@ func (s *Service) SweepFiles(ctx context.Context) error {
 		return err
 	}
 	for _, e := range entries {
+		// The pictures of a document's pages are named after it (pagePath)
+		token, _, _ := strings.Cut(e.Name(), "-")
 		var n int
-		if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_files WHERE token = ?`, e.Name()).Scan(&n); err != nil {
+		if err := s.db.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM meeting_files WHERE token = ?) + (SELECT COUNT(*) FROM meeting_shown WHERE token = ?)`,
+			token, token).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {

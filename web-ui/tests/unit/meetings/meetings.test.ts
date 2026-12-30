@@ -323,6 +323,19 @@ function deps(over: Partial<SessionDeps> = {}) {
 		ask: async () => [],
 		actOnQuestion: async () => [],
 		polls: async () => [],
+		shown: () => {
+			const none = async () => ({ shown: null, pdf: false });
+			return {
+				read: none,
+				board: none,
+				file: none,
+				end: none,
+				turn: none,
+				erase: none,
+				draw: async () => Promise.reject(new Error('nothing is shown')),
+				picture: async () => new Blob()
+			};
+		},
 		startPoll: async () => [],
 		vote: async () => [],
 		actOnPoll: async () => [],

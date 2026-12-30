@@ -406,6 +406,105 @@ test('a shared screen reaches the others and comes first', async () => {
 	await expectVideo(anna, 'Kai Guest');
 });
 
+/** A PDF whose pages say their number */
+function pdf(pages: number): Buffer {
+	const kids = Array.from({ length: pages }, (_, i) => 4 + 2 * i);
+	const parts = [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${pages} >>`,
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+		...kids.flatMap((k, i) => {
+			const text = `BT /F1 72 Tf 60 200 Td (Page ${i + 1}) Tj ET`;
+			return [
+				`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 640 400] /Contents ${k + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+				`<< /Length ${text.length} >>\nstream\n${text}\nendstream`
+			];
+		})
+	];
+	let out = '%PDF-1.4\n';
+	const at = parts.map((body, i) => {
+		const from = out.length;
+		out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+		return `${String(from).padStart(10, '0')} 00000 n \n`;
+	});
+	const xref = out.length;
+	out += `xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${at.join('')}`;
+	return Buffer.from(
+		`${out}trailer\n<< /Size ${parts.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+	);
+}
+
+/** Draws a straight line over the shared page, from and to as shares of its width and height */
+async function drawLine(p: Page, from: [number, number], to: [number, number]) {
+	const box = await p.locator('.shared .lines').boundingBox();
+	if (!box) throw new Error('nothing to draw on');
+	await p.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
+	await p.mouse.down();
+	await p.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
+	await p.mouse.up();
+}
+
+test('on a whiteboard everybody draws, and only who shows it clears it', async () => {
+	await kai.getByRole('button', { name: 'More' }).click();
+	await kai.getByRole('menuitem', { name: 'Show a whiteboard' }).click();
+	for (const p of [anna, kai, lea])
+		await expect(p.getByRole('img', { name: 'Whiteboard' })).toBeVisible({ timeout: 30_000 });
+	await expectNoAxeViolations(kai);
+	await kai.getByRole('radio', { name: 'Red' }).check({ force: true });
+	await drawLine(kai, [0.1, 0.2], [0.6, 0.2]);
+	await drawLine(lea, [0.2, 0.7], [0.7, 0.7]);
+	const lines = (p: Page) => p.locator('.shared .lines path');
+	for (const p of [anna, kai, lea]) await expect(lines(p)).toHaveCount(2, { timeout: 30_000 });
+	await expect(anna.locator('.shared .lines path[stroke="#c62828"]')).toHaveCount(1);
+	// Lea's eraser leaves Kai's line and takes hers
+	await expect(lea.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0);
+	await lea.getByRole('button', { name: 'Erase' }).click();
+	await drawLine(lea, [0.4, 0.1], [0.4, 0.9]);
+	for (const p of [anna, kai, lea]) await expect(lines(p)).toHaveCount(1, { timeout: 30_000 });
+	await drawLine(kai, [0.1, 0.5], [0.6, 0.5]);
+	await expect(lines(anna)).toHaveCount(2, { timeout: 30_000 });
+	await kai.getByRole('button', { name: 'Undo' }).click();
+	await expect(lines(anna)).toHaveCount(1, { timeout: 30_000 });
+	const [saved] = await Promise.all([
+		anna.waitForEvent('download'),
+		anna.getByRole('button', { name: 'Save as a picture' }).click()
+	]);
+	expect(saved.suggestedFilename()).toBe('Whiteboard.png');
+	await kai.getByRole('button', { name: 'Stop showing' }).click();
+	await kai.getByRole('dialog').getByRole('button', { name: 'Stop showing' }).click();
+	for (const p of [anna, kai, lea]) await expect(p.locator('.shared')).toHaveCount(0, { timeout: 30_000 });
+});
+
+test('a document is shown page by page to everybody', async () => {
+	await anna.getByRole('button', { name: 'More' }).click();
+	const [picker] = await Promise.all([
+		anna.waitForEvent('filechooser'),
+		anna.getByRole('menuitem', { name: 'Show a document…' }).click()
+	]);
+	await picker.setFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: pdf(2) });
+	const page = (p: Page) =>
+		p
+			.locator('.shared .page img')
+			.evaluate((i: HTMLImageElement) => [i.src, i.naturalWidth, i.naturalHeight]);
+	for (const p of [anna, kai, lea]) {
+		await expect(p.getByRole('img', { name: 'plan.pdf, Page 1 of 2' })).toBeVisible({ timeout: 60_000 });
+		await expect.poll(async () => (await page(p)).slice(1)).toEqual([1920, 1200]);
+	}
+	const [first] = await page(kai);
+	await expect(kai.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+	await anna.getByRole('button', { name: 'Next page' }).click();
+	await expect(kai.getByRole('img', { name: 'plan.pdf, Page 2 of 2' })).toBeVisible({ timeout: 60_000 });
+	await expect.poll(async () => (await page(kai))[0]).not.toBe(first);
+	await expectNoAxeViolations(anna);
+	// Kai's screen comes later, so it is large; the document is back after it
+	await kai.getByRole('button', { name: 'Share screen' }).click();
+	await expect(anna.locator('.shared')).toHaveCount(0, { timeout: 30_000 });
+	await kai.getByRole('button', { name: 'Stop sharing' }).click();
+	await expect(anna.locator('.shared')).toHaveCount(1, { timeout: 30_000 });
+	await anna.getByRole('button', { name: 'Stop showing' }).click();
+	await expect(kai.locator('.shared')).toHaveCount(0, { timeout: 30_000 });
+});
+
 test('the quality chosen changes the picture, and the figures show it', async () => {
 	await kai.getByRole('button', { name: 'More' }).click();
 	await kai.getByRole('menuitem', { name: 'Audio and video…' }).click();

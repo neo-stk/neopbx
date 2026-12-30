@@ -202,7 +202,7 @@ allowed.
 ### Updates in the room
 
 The server tells the browsers in a room what changed through LiveKit's data channel, topic
-`neopbx.update`: `{"kind":"lobby"}`, `participants`, `meeting`, `recording`, and
+`neopbx.update`: `{"kind":"lobby"}`, `participants`, `meeting`, `recording`, `questions`, `polls`, `shown`, `stroke`, `erased`, and
 `{"kind":"chat","message":{...}}`. The meeting page reads the server again on each, and every 15
 seconds anyway. Guests in the lobby are not in the room; their page asks `GET /api/meet/{link}/me`
 every two seconds.
@@ -255,6 +255,28 @@ A poll among guests is not a ballot. The page keeps a random key in the browser'
 (`guest_key`), so a guest who leaves and comes in again, or loads the page anew, is the same person for
 polls, questions and their limit (`persons.go`). The server keeps a hash of it that is another one in each
 session. A guest who opens the link in another browser is somebody new and can vote again.
+
+### Documents and the whiteboard
+
+A meeting looks at one thing together (`meetings/shown.go`, `/api/meet/{link}/shown`): a PDF of up to 300 pages, a
+picture, or a whiteboard. Whoever may share a screen may show it; what somebody else shows only who runs the
+meeting replaces. Who shows it and who runs the meeting turn the pages and take it down.
+
+- The browsers never get the document, only pictures of its pages. The server draws a PDF's page with
+  poppler, under the limits faxes have ([fax.md](fax.md)), when somebody first asks for it, and encodes
+  a picture anew. So nothing of the file but its look reaches the others. Without poppler-utils only pictures
+  and the whiteboard can be shown (`pdf` of the answer, 409 `meeting_show_no_pdf`).
+- The file goes through the checks of a file in the chat first, malware scanner included.
+- Everybody in a meeting draws on the page, in a webinar only who shows it and who runs it. A line is a colour, a width
+  and points in ten-thousandths of the page's width, so it looks the same on every screen. Everybody
+  takes off their own lines; who shows it and who runs the meeting any, or all of a page.
+- The room gets each new line (`stroke`) and each one taken off (`erased`) as an update, without who drew it.
+  Everything else (`shown`) makes the browsers read it again.
+- A document has at most 5000 lines, a line 1500 points.
+- Files, pages and lines are deleted when somebody shows something else, takes it down or the session ends.
+  "Save as a picture" keeps a page with its lines on one's own device.
+- Egress records what LiveKit carries, so a recording holds no shown document and no whiteboard. Share
+  a screen for that.
 
 ### Hidden names
 
@@ -639,6 +661,11 @@ for guests and colleagues, who see nothing else of the console.
    the speech part fills it through `pushCaption` (seam).
 5. The end: why (left, removed, denied, ended, network), and Join again where that makes sense.
 
+**What the meeting looks at together** (`SharedPage.svelte`, `shown.svelte.ts`, `drawing.ts`) is as large as
+fits, with the tiles in a row under it. When somebody shares a screen meanwhile, that is large until it
+ends. The pen is on for a whiteboard and off for a document; colours, widths, Erase and Undo show
+with it.
+
 **Shown large.** An organiser shows one participant large to everybody (`spotlight`,
 `end_spotlight`), before a shared screen and in both layouts. It is the attribute
 `neopbx.spotlight` in the SFU, so it outlives a restart of the server and ends with the
@@ -684,7 +711,7 @@ component kit expose the session as `window.neopbxMeeting` for the browser tests
 | `POST /api/meetings/{id}/dial-out` | `meetings dial-out` | the organiser with an extension |
 | `POST /api/meetings/{id}/invitations`, `GET .../invitation.ics` | `meetings invite`, `ics` | the organiser, meeting.edit |
 | `GET /api/meetings/{id}/recordings`, `GET /api/meetings/recordings/{id}/file`, `DELETE /api/meetings/recordings/{id}` | `meetings recordings`, `recording-download`, `recording-delete` | the organiser, recording.view, recording.delete |
-| `/api/meet/{link}`, `/check`, `/files`, `/questions`, `/polls`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
+| `/api/meet/{link}`, `/check`, `/files`, `/questions`, `/polls`, `/shown`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
 
 openapi.json describes every route; the meeting page's routes are excluded from the command line
 because only the page has a participant's key.

@@ -26778,6 +26778,42 @@
       "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
     },
     {
+      "route": "GET /api/meet/{link}/shown",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/shown/board",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/shown/files",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "DELETE /api/meet/{link}/shown/{shown}",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/shown/{shown}/page",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "GET /api/meet/{link}/shown/{shown}/pages/{page}",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/shown/{shown}/strokes",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "DELETE /api/meet/{link}/shown/{shown}/strokes",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "DELETE /api/meet/{link}/shown/{shown}/strokes/{stroke}",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
       "route": "POST /api/meet/{link}/join",
       "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
     },

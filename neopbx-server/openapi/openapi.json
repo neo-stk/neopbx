@@ -61718,6 +61718,754 @@
         }
       }
     },
+    "/api/meet/{link}/shown": {
+      "get": {
+        "operationId": "getMeetingShown",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "What the meeting looks at together",
+        "description": "A document or a whiteboard with what was drawn on the page everybody sees, null for nothing. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/board": {
+      "post": {
+        "operationId": "showMeetingBoard",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Put up a whiteboard",
+        "description": "For who may share their screen. It takes the place of what the same person showed, or for who runs the meeting of anything. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 409 `meeting_show_busy` while somebody else shows something.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/files": {
+      "post": {
+        "operationId": "showMeetingFile",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Show a PDF or a picture",
+        "description": "One file as `file` of the form, up to 32 MB: a PDF of at most 300 pages, or a PNG, JPEG, GIF or WebP picture. The browsers get pictures of the pages, which the server draws, never the file. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `chat_upload_missing`; 409 `meeting_show_busy`, `meeting_show_no_pdf` on a server without poppler, `meeting_files_full`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`, `meeting_show_kind`; 422 `chat_file_infected`, `meeting_show_unreadable`, `meeting_show_pages`; 503 `chat_scan_failed`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/{shown}": {
+      "delete": {
+        "operationId": "endMeetingShown",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "End what is shown",
+        "description": "For who shows it and who runs the meeting. What was drawn goes with it. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 404 `meeting_nothing_shown` once something else or nothing is shown.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/{shown}/page": {
+      "post": {
+        "operationId": "turnMeetingPage",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Turn to another page for everybody",
+        "description": "For who shows it and who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingPageTurn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/{shown}/pages/{page}": {
+      "get": {
+        "operationId": "getMeetingPage",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "The picture of a page",
+        "description": "PNG or JPEG, at most 1920 pixels wide, for everybody in the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found`; 422 `meeting_show_unreadable` for a page that cannot be drawn.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The page, from 1."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/{shown}/strokes": {
+      "post": {
+        "operationId": "drawMeetingStroke",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Draw a line",
+        "description": "On the page everybody sees. In a meeting everybody may draw, in a webinar who shows it and who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `meeting_stroke_invalid`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found` when the page was turned; 409 `meeting_strokes_full` after 5000 lines.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingStrokeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingStroke"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "eraseMeetingStrokes",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Take everything drawn off the page",
+        "description": "For who shows it and who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 404 `meeting_nothing_shown` once something else or nothing is shown.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/shown/{shown}/strokes/{stroke}": {
+      "delete": {
+        "operationId": "eraseMeetingStroke",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Take a line off the page",
+        "description": "One's own; for who shows it and who runs the meeting any. Another's is left alone. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 404 `meeting_nothing_shown` once something else or nothing is shown.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "shown",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of what is shown."
+          },
+          {
+            "name": "stroke",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The line's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingShownAnswer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/meet/{link}/hand": {
       "post": {
         "operationId": "raiseMeetingHand",
@@ -101666,6 +102414,182 @@
           }
         },
         "description": "What to do with a poll."
+      },
+      "MeetingStroke": {
+        "type": "object",
+        "required": [
+          "id",
+          "mine",
+          "color",
+          "width",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Whether the one who reads it drew it."
+          },
+          "color": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "One of the page's six colours."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Thin, medium or thick."
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 3000,
+            "items": {
+              "type": "integer",
+              "minimum": -1000,
+              "maximum": 60000
+            },
+            "description": "x and y in turn, in ten-thousandths of the page's width."
+          }
+        },
+        "description": "A line on the page everybody sees."
+      },
+      "MeetingShown": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "pages",
+          "page",
+          "may_turn",
+          "may_draw",
+          "strokes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "board",
+              "document"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The document's name, empty for a whiteboard."
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer",
+            "description": "The page everybody sees, from 1."
+          },
+          "may_turn": {
+            "type": "boolean",
+            "description": "Whether the one who reads it turns the page and ends it."
+          },
+          "may_draw": {
+            "type": "boolean",
+            "description": "Whether they draw on it."
+          },
+          "strokes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeetingStroke"
+            }
+          }
+        },
+        "description": "What the meeting looks at together."
+      },
+      "MeetingShownAnswer": {
+        "type": "object",
+        "required": [
+          "shown",
+          "pdf"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "shown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingShown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pdf": {
+            "type": "boolean",
+            "description": "Whether the server can show PDFs, besides pictures."
+          }
+        },
+        "description": "What is shown now, null for nothing."
+      },
+      "MeetingPageTurn": {
+        "type": "object",
+        "required": [
+          "page"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "description": "The page to turn to."
+      },
+      "MeetingStrokeCreate": {
+        "type": "object",
+        "required": [
+          "page",
+          "color",
+          "width",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page it was drawn on."
+          },
+          "color": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "One of the page's six colours."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Thin, medium or thick."
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 3000,
+            "items": {
+              "type": "integer",
+              "minimum": -1000,
+              "maximum": 60000
+            },
+            "description": "x and y in turn, in ten-thousandths of the page's width."
+          }
+        },
+        "description": "A line."
       },
       "MeetingPublic": {
         "type": "object",

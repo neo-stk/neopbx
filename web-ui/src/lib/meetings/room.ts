@@ -5,7 +5,7 @@
  * state the page draws.
  */
 
-import type { File } from '#lib/api/meetings.ts';
+import type { File, Stroke } from '#lib/api/meetings.ts';
 import type { MediaPrefs } from './media.ts';
 import type { Reading } from './stats.ts';
 
@@ -121,7 +121,23 @@ export function tileOrder(
 
 /** What a server update in the room asks the page to read again */
 export interface Update {
-	kind: 'lobby' | 'participants' | 'chat' | 'meeting' | 'recording' | 'ask_camera' | 'questions' | 'polls';
+	kind:
+		| 'lobby'
+		| 'participants'
+		| 'chat'
+		| 'meeting'
+		| 'recording'
+		| 'ask_camera'
+		| 'questions'
+		| 'polls'
+		| 'shown'
+		| 'stroke'
+		| 'erased';
+	/** What a line drawn or taken off is on */
+	shown?: string;
+	page?: number;
+	stroke?: Stroke;
+	erased?: string;
 	/** Who asks, for ask_camera */
 	name?: string;
 	message?: {

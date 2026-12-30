@@ -129,6 +129,9 @@ type Service struct {
 	checkFile FileCheck
 	uploads   chan struct{}
 	fileMu    sync.RWMutex
+	// pages and draws are of what a meeting looks at together (shown.go).
+	pages PageDrawer
+	draws chan struct{}
 	// dialIn: the last answer of DialInState and when it was asked
 	dialIn   string
 	dialInAt time.Time
@@ -156,7 +159,7 @@ func New(o Options) (*Service, error) {
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
 		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
 		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
-		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce)}
+		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce)}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}
@@ -1601,6 +1604,9 @@ const (
 	UpdateChat         = "chat"
 	UpdateQuestions    = "questions"
 	UpdatePolls        = "polls"
+	UpdateShown        = "shown"
+	UpdateStroke       = "stroke"
+	UpdateErased       = "erased"
 	UpdateMeeting      = "meeting"
 	UpdateRecording    = "recording"
 )
@@ -1614,6 +1620,11 @@ type Update struct {
 	Message *Message `json:"message,omitempty"`
 	// Name is who asks, for ask_camera.
 	Name string `json:"name,omitempty"`
+	// Shown and Page say what a stroke or an erased one is on.
+	Shown  string  `json:"shown,omitempty"`
+	Page   int     `json:"page,omitempty"`
+	Stroke *Stroke `json:"stroke,omitempty"`
+	Erased string  `json:"erased,omitempty"`
 }
 
 // notify sends an update into a live meeting's room; nothing happens when

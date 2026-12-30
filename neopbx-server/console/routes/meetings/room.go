@@ -46,13 +46,29 @@ func FileCheck(s *chat.Service) meetings.FileCheck {
 }
 
 func (h *handlers) sendFile(w http.ResponseWriter, r *http.Request) {
-	// Who sends it and its size come first, so that a refused file is not read
 	m, p, ok := h.attend(w, r)
 	if !ok {
 		return
 	}
-	if err := h.svc.MayWrite(m, p); err != nil {
-		fail(w, r, "", err)
+	name, data, done, ok := h.takeFile(w, r, h.svc.MayWrite(m, p))
+	if !ok {
+		return
+	}
+	defer done()
+	msg, err := h.svc.SendFile(r.Context(), m, p, kit.ClientIP(r), name, data)
+	if err != nil {
+		fail(w, r, "send a file", err)
+		return
+	}
+	kit.Created(w, r, msg)
+}
+
+// takeFile reads the form's file, unless refused says that this participant
+// may not send one: that and its size come first, so that a refused file is not
+// read. done gives back its place among the uploads (meetings.UploadSlot).
+func (h *handlers) takeFile(w http.ResponseWriter, r *http.Request, refused error) (name string, data []byte, done func(), ok bool) {
+	if refused != nil {
+		fail(w, r, "", refused)
 		return
 	}
 	if r.ContentLength > meetings.MaxFile+64<<10 {
@@ -63,20 +79,14 @@ func (h *handlers) sendFile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer done()
 	// A large file may take longer than the pipeline's 30 seconds
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute))
-	name, data, err := filePart(r)
-	if err != nil {
+	if name, data, err = filePart(r); err != nil {
+		done()
 		fail(w, r, "", err)
 		return
 	}
-	msg, err := h.svc.SendFile(r.Context(), m, p, kit.ClientIP(r), name, data)
-	if err != nil {
-		fail(w, r, "send a file", err)
-		return
-	}
-	kit.Created(w, r, msg)
+	return name, data, done, true
 }
 
 // filePart reads the form's file.

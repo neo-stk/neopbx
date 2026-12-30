@@ -227,33 +227,78 @@ func ReadPGM(data []byte, maxSide int) (*Gray, error) {
 // pages fails with ErrTooLarge, a page larger than maxInches on a side too,
 // and one that does not read with ErrCorrupt.
 func (p Poppler) RasterizePage(ctx context.Context, pdf []byte, page, width int, maxInches float64) (*Gray, error) {
+	data, err := p.onePage(ctx, pdf, page, width, maxInches, "page.pgm", "-gray")
+	if err != nil {
+		return nil, err
+	}
+	return ReadPGM(data, int(float64(width)*maxInches)+1)
+}
+
+// PagePNG is RasterizePage in colour, as a PNG file.
+func (p Poppler) PagePNG(ctx context.Context, pdf []byte, page, width int, maxInches float64) ([]byte, error) {
+	return p.onePage(ctx, pdf, page, width, maxInches, "page.png", "-png")
+}
+
+// Pages counts the pages of a PDF; one that does not read fails with ErrCorrupt.
+func (p Poppler) Pages(ctx context.Context, pdf []byte) (int, error) {
+	if !p.Available() {
+		return 0, ErrNoRasterizer
+	}
+	dir, err := p.folder(pdf)
+	if err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(dir)
+	return p.pages(ctx, dir)
+}
+
+// folder makes a run folder with the PDF in it as in.pdf.
+func (p Poppler) folder(pdf []byte) (string, error) {
+	dir, err := os.MkdirTemp(p.TempDir, "neopbx-fax-")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "in.pdf"), pdf, 0o600); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", err
+	}
+	return dir, nil
+}
+
+func (p Poppler) pages(ctx context.Context, dir string) (int, error) {
+	out, err := p.run(ctx, dir, "pdfinfo", "in.pdf")
+	if err != nil {
+		return 0, err
+	}
+	m := pagesLine.FindSubmatch(out)
+	if m == nil {
+		return 0, fmt.Errorf("%w: pdfinfo names no page count", ErrCorrupt)
+	}
+	n, _ := strconv.Atoi(string(m[1]))
+	return n, nil
+}
+
+// onePage draws one page through pdftoppm into file and reads that.
+func (p Poppler) onePage(ctx context.Context, pdf []byte, page, width int, maxInches float64, file, format string) ([]byte, error) {
 	if !p.Available() {
 		return nil, ErrNoRasterizer
 	}
 	if page < 1 || width < 1 {
 		return nil, tooLarge("page %d at %d pixels", page, width)
 	}
-	dir, err := os.MkdirTemp(p.TempDir, "neopbx-fax-")
+	dir, err := p.folder(pdf)
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	if err := os.WriteFile(filepath.Join(dir, "in.pdf"), pdf, 0o600); err != nil {
+	if pages, err := p.pages(ctx, dir); err != nil {
 		return nil, err
-	}
-	out, err := p.run(ctx, dir, "pdfinfo", "in.pdf")
-	if err != nil {
-		return nil, err
-	}
-	m := pagesLine.FindSubmatch(out)
-	if m == nil {
-		return nil, fmt.Errorf("%w: pdfinfo names no page count", ErrCorrupt)
-	}
-	if pages, _ := strconv.Atoi(string(m[1])); page > pages {
+	} else if page > pages {
 		return nil, tooLarge("page %d of %d", page, pages)
 	}
 	n := strconv.Itoa(page)
-	if out, err = p.run(ctx, dir, "pdfinfo", "-f", n, "-l", n, "in.pdf"); err != nil {
+	out, err := p.run(ctx, dir, "pdfinfo", "-f", n, "-l", n, "in.pdf")
+	if err != nil {
 		return nil, err
 	}
 	sizes := sizeLine.FindAllSubmatch(out, -1)
@@ -265,13 +310,13 @@ func (p Poppler) RasterizePage(ctx context.Context, pdf []byte, page, width int,
 	if w <= 0 || h <= 0 || w/72 > maxInches || h/72 > maxInches {
 		return nil, tooLarge("page %d is %.0f by %.0f points", page, w, h)
 	}
-	if _, err := p.run(ctx, dir, "pdftoppm", "-gray", "-scale-to-x", strconv.Itoa(width), "-scale-to-y", "-1",
+	if _, err := p.run(ctx, dir, "pdftoppm", format, "-scale-to-x", strconv.Itoa(width), "-scale-to-y", "-1",
 		"-f", n, "-l", n, "-singlefile", "in.pdf", "page"); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "page.pgm"))
+	data, err := os.ReadFile(filepath.Join(dir, file))
 	if err != nil {
 		return nil, fmt.Errorf("%w: pdftoppm wrote no page: %v", ErrCorrupt, err)
 	}
-	return ReadPGM(data, int(float64(width)*maxInches)+1)
+	return data, nil
 }
