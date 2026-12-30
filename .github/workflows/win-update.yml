@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {what: first-fix, run: "52711554654"}
-          - {what: now, run: "52734189018"}
+          - {what: retry-only, run: "52734189018"}
+          - {what: swap, run: "52737156824"}
     name: update (${{ matrix.what }})
     runs-on: windows-2025
     timeout-minutes: 15
