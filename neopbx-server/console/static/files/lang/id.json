@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Setiap undangan memerlukan alamat email yang valid, sekali saja, dan nama hingga 80 karakter.",
     "meeting_key_invalid": "Anda tidak lagi berada di rapat ini. Bergabunglah kembali.",
     "meeting_kind_invalid": "Ini tidak berlaku untuk jenis rapat ini.",
+    "meeting_lobby_full": "Terlalu banyak orang menunggu rapat ini. Coba lagi nanti.",
     "meeting_locked": "Rapat dikunci. Tidak ada orang lain yang dapat bergabung sekarang.",
     "meeting_mail_off": "Email belum disiapkan di server ini.",
     "meeting_message_invalid": "Pesan berisi 1 hingga 2000 karakter.",

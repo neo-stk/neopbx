@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Fiecare invitat are nevoie de o adresă de e-mail validă, o singură dată, și de un nume de până la 80 de caractere.",
     "meeting_key_invalid": "Nu mai ești în această întâlnire. Alătură-te din nou.",
     "meeting_kind_invalid": "Acest lucru nu funcționează pentru acest tip de întâlnire.",
+    "meeting_lobby_full": "Prea multe persoane așteaptă această întâlnire. Încercați mai târziu.",
     "meeting_locked": "Întâlnirea este blocată. Nimeni altcineva nu se mai poate alătura acum.",
     "meeting_mail_off": "E-mailul nu este configurat pe acest server.",
     "meeting_message_invalid": "Un mesaj are 1 până la 2000 de caractere.",

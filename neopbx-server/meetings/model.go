@@ -278,6 +278,7 @@ var (
 	ErrGuestsNotAllowed    = &Problem{Status: http.StatusForbidden, Code: "meeting_guests_not_allowed"}
 	ErrLocked              = &Problem{Status: http.StatusForbidden, Code: "meeting_locked"}
 	ErrClosed              = &Problem{Status: http.StatusGone, Code: "meeting_closed"}
+	ErrLobbyFull           = &Problem{Status: http.StatusConflict, Code: "meeting_lobby_full"}
 	ErrFull                = &Problem{Status: http.StatusConflict, Code: "meeting_full"}
 	ErrKeyInvalid          = &Problem{Status: http.StatusUnauthorized, Code: "meeting_key_invalid"}
 	ErrNotAdmitted         = &Problem{Status: http.StatusForbidden, Code: "meeting_not_admitted"}

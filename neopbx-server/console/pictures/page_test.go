@@ -1,9 +1,11 @@
 package pictures
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"image/color"
+	"image/gif"
 	"runtime"
 	"testing"
 )
@@ -78,5 +80,24 @@ func TestAPageStandsUpright(t *testing.T) {
 	}
 	if !reddish(img.At(20, 5)) || reddish(img.At(20, 75)) {
 		t.Errorf("above is %v, below %v", img.At(20, 5), img.At(20, 75))
+	}
+}
+
+// A GIF is as large as its canvas, also when its first frame is a part of it.
+func TestAPageShowsTheWholeCanvasOfAGIF(t *testing.T) {
+	frame := image.NewPaletted(image.Rect(40, 20, 60, 40), color.Palette{red})
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{frame}, Delay: []int{0}, Config: image.Config{ColorModel: frame.Palette, Width: 100, Height: 60}}); err != nil {
+		t.Fatal(err)
+	}
+	img, err := Page(buf.Bytes(), 1<<20, 50, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 50 || b.Dy() != 30 {
+		t.Fatalf("a canvas of 100 by 60 became %v", b)
+	}
+	if !reddish(img.At(25, 15)) || reddish(img.At(5, 5)) || reddish(img.At(45, 25)) {
+		t.Errorf("in the frame %v, beside it %v and %v", img.At(25, 15), img.At(5, 5), img.At(45, 25))
 	}
 }

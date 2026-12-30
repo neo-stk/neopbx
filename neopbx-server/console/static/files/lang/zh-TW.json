@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "每位受邀者需要一個有效的電子郵件地址（不重複）和不超過 80 個字元的姓名。",
     "meeting_key_invalid": "你已不在此會議中。請重新加入。",
     "meeting_kind_invalid": "此類型的會議不支援此操作。",
+    "meeting_lobby_full": "等待此會議的人太多。請稍後再試。",
     "meeting_locked": "會議已鎖定。現在其他人無法加入。",
     "meeting_mail_off": "此伺服器未設定郵件。",
     "meeting_message_invalid": "訊息為 1 到 2000 個字元。",

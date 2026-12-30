@@ -260,6 +260,9 @@ func (a *dialInApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		switch {
 		case leg.State == engine.LegUp && !leg.Gone:
 			// The room answered: the caller talks to it from now on.
+			if room, ok := c.Value(valueRoom).(*roomCall); ok {
+				room.beforeAnswer(c, leg)
+			}
 			c.Connect(leg)
 		case leg.Gone:
 			a.left(c)
@@ -741,8 +744,9 @@ func (d *DialIn) DialOut(ctx context.Context, extensionID, number string, m *Mee
 	if d.Languages != nil {
 		languages = d.Languages(ctx, m.department)
 	}
+	room := d.room(m, p.ID, languages)
 	return e.CallFromEndpoint(ctx, engine.EndpointCall{ExtensionID: extensionID, Number: number, Endpoint: d.Endpoint(RoomName(m.id, m.session)), Name: "meeting",
-		Values:    map[string]any{valueRoom: d.room(m, p.ID, languages)},
+		Values: map[string]any{valueRoom: room}, BeforeAnswer: room.beforeAnswer,
 		Variables: map[string]string{"PJSIP_HEADER(add," + SIPHeaderParticipant + ")": p.ID}})
 }
 

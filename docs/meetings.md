@@ -186,7 +186,9 @@ meeting (`KnockNotices.svelte`; `GET /api/meetings/knocks` and the live event `m
 ([web-push.md](web-push.md)), at most one a minute per meeting, so a guest who joins and leaves again
 and again does not ring each time. A browser that has not asked for 90 seconds counts as gone; a
 caller waits until their call ends. An organiser counts as there while they are in the room, and for
-a minute after they were let in.
+a minute after they were let in. The notice names the first five and says how many more wait. What happens
+in the lobby within a second is told together, to the organiser and to the room. 100 people can wait at
+one meeting (409 `meeting_lobby_full`).
 
 ### Tokens
 
@@ -578,12 +580,14 @@ called from the meeting or joined by their own phone (`meetings/notice.go`):
   call goes on.
 - The person a caller hands the call on to is a new person: they are muted and told as well. The room hears
   nothing of the call from before they join until they are muted. The notice goes along when the
-  room moves into another call, as after an attended transfer.
+  room moves into another call, as after an attended transfer; one that was cut plays anew there.
+- Whoever dials in or is called from the meeting is muted before the room hears them for the first time.
 - A call with the emergency service or a help line on it is left alone: nobody in it is muted,
   hears a notice or is hung up on, and whoever was muted before can be heard again. The recording ends
   instead, and none starts while they are in the room. One leg cannot be left out of it, because
-  Egress records the whole room. Its file can hold the first moment of that call, until Egress has stopped.
-- It goes on over a restart of the server. No recording starts while a caller is in the room whom a server
+  Egress records the whole room. The same goes for a call that leads into two meetings' rooms. Its file can hold the first moment of that call, until Egress has stopped.
+- It goes on over a restart of the server, also after a crash: whoever may be heard is unmuted once by the next
+  server. No recording starts while a caller is in the room whom a server
   from before this put there, as this one cannot tell them.
 - After a step back to a server from before this, a caller who was muted at that moment stays muted:
   they have to call again.

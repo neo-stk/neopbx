@@ -81,6 +81,11 @@ type roomCall struct {
 	missed    bool // they had the call on hold for a part of the notice
 	tries     map[asterisk.ChannelID]int
 	stuck     bool // somebody stays muted, and the organisers were told
+	// adopted: the call is from a server before, which may have muted somebody
+	// and stopped before it noted that. cleared are the legs that were unmuted
+	// once for it, whatever Muted and Closed say.
+	adopted bool
+	cleared map[asterisk.ChannelID]bool
 }
 
 func (r *roomCall) Name() string { return "meeting" }
@@ -92,7 +97,7 @@ func (d *DialIn) Companions(c *engine.Call) []engine.Companion {
 		return []engine.Companion{r}
 	}
 	if c.Adopted() {
-		return []engine.Companion{&roomCall{d: d}}
+		return []engine.Companion{&roomCall{d: d, adopted: true, cleared: map[asterisk.ChannelID]bool{}}}
 	}
 	return nil
 }
@@ -142,10 +147,36 @@ func people(c *engine.Call) []*engine.Leg {
 }
 
 // standsBack reports whether the call is none to touch: the emergency service
-// or a help line is on it, or is about to be.
+// or a help line is on it or is about to be, or a second room.
 func (r *roomCall) standsBack(c *engine.Call) bool {
 	rec := c.Record()
-	return r.urgent || rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine()
+	return r.urgent || rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine() || beyond(c)
+}
+
+// beyond reports whether the call leads into another room besides: nobody can
+// tell the people there.
+func beyond(c *engine.Call) bool {
+	rooms := 0
+	for _, l := range c.Parties() {
+		if l.ToEndpoint() && !l.Gone {
+			rooms++
+		}
+	}
+	return rooms > 1
+}
+
+// beforeAnswer mutes the person on the phone's side before the room hears them
+// for the first time, unless they may be heard already.
+func (r *roomCall) beforeAnswer(c *engine.Call, leg *engine.Leg) {
+	if r.standsBack(c) {
+		return
+	}
+	for _, l := range []*engine.Leg{c.Caller(), leg} {
+		if l != nil && !l.Gone && !l.ToEndpoint() && !r.told(l) {
+			// What Asterisk does not do now Changed asks for again
+			_ = r.mute(c, l)
+		}
+	}
 }
 
 // standBack gives back whatever the notice took from the call, and has the
@@ -198,18 +229,28 @@ var _ engine.LegFollower = (*roomCall)(nil)
 
 // Follow goes with the room into the call its leg moves to, as when somebody
 // who talks to a colleague calls a meeting and joins the two.
-func (r *roomCall) Follow(_, to *engine.Call, leg *engine.Leg) engine.Companion {
+func (r *roomCall) Follow(from, to *engine.Call, leg *engine.Leg) engine.Companion {
 	if r.Meeting == 0 || !leg.ToEndpoint() {
 		return nil
 	}
 	next := *r
 	r.Meeting = 0 // this one's End leaves everything as it is
 	next.callID, next.urgent = to.ID, false
+	// Its end comes to the call that is left: whoever did not hear it to the
+	// end hears it anew in this one
+	if next.playing != "" {
+		_ = from.StopPlaybackFor(next.playing)
+		next.playing, next.tries = "", nil
+	}
 	if have, ok := to.Companion("meeting").(*roomCall); ok && have.Meeting != 0 {
-		// Two rooms in one call: the one it has goes on, and nothing records
-		// the people of this one without their knowing
+		// Two rooms in one call: nothing records the people of either without
+		// their knowing, so nobody is muted for it. Without its seat no
+		// recording of this one's meeting starts (callersOut)
 		have.endRecording(to)
-		next.endRecording(to)
+		next.standBack(to)
+		r.d.mu.Lock()
+		delete(r.d.rooms, r.Participant)
+		r.d.mu.Unlock()
 		return nil
 	}
 	next.seat(func(*roomSeat) {})
@@ -220,6 +261,7 @@ func (r *roomCall) Follow(_, to *engine.Call, leg *engine.Leg) engine.Companion 
 // comes off hold.
 func (r *roomCall) Changed(c *engine.Call) {
 	if r.Meeting == 0 {
+		r.clear(c)
 		return
 	}
 	r.urgent = false
@@ -324,11 +366,36 @@ func (r *roomCall) muteUntold(c *engine.Call) error {
 	return failed
 }
 
+// clear unmutes, once each, the legs of a call from a server before that are not
+// muted now: next has muted whoever may not be heard. One nobody knows the meeting of is as a call of an older server: its
+// people are heard, and no recording starts with them (callersOut).
+func (r *roomCall) clear(c *engine.Call) {
+	room := func(l *engine.Leg) bool { return l.ToEndpoint() && !l.Gone }
+	if !r.adopted || !slices.ContainsFunc(c.Parties(), room) {
+		return // no call into a room is none of a meeting's
+	}
+	for _, l := range c.Parties() {
+		if l.Gone || r.cleared[l.Channel] || r.Muted[l.Channel] {
+			continue
+		}
+		way := asterisk.DirectionIn
+		if l.ToEndpoint() {
+			way = asterisk.DirectionOut
+		}
+		id := l.Channel
+		err := c.Do("unmute after a takeover", func(ctx context.Context, p asterisk.Port) error { return p.Unmute(ctx, id, way) })
+		r.cleared[id] = err == nil || errors.Is(err, asterisk.ErrNotFound)
+	}
+}
+
 // next brings the call to where it should be: who has not heard of the
 // recording is muted, the others are not, and the notice plays to the next one.
 func (r *roomCall) next(c *engine.Call) {
+	// Who is muted and who heard is for the next server too
+	defer c.SnapshotChanged()
 	if r.standsBack(c) {
 		r.standBack(c)
+		r.clear(c)
 		return
 	}
 	if r.muteUntold(c) != nil {
@@ -343,6 +410,7 @@ func (r *roomCall) next(c *engine.Call) {
 		}
 	}
 	r.open(c)
+	r.clear(c)
 	if !r.known || r.playing != "" && c.Now().Sub(r.since) < noticeWait {
 		return
 	}

@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "招待者ごとに有効なメールアドレス（重複なし）と80文字以内の名前が必要です。",
     "meeting_key_invalid": "この会議から退出しています。もう一度参加してください。",
     "meeting_kind_invalid": "この種類の会議ではできません。",
+    "meeting_lobby_full": "この会議を待っている人が多すぎます。後でもう一度お試しください。",
     "meeting_locked": "会議はロックされています。今は誰も参加できません。",
     "meeting_mail_off": "このサーバーではメールが設定されていません。",
     "meeting_message_invalid": "メッセージは1〜2000文字です。",

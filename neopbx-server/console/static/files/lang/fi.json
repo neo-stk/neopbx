@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Jokainen kutsuttu tarvitsee kelvollisen sähköpostiosoitteen, vain kerran, ja enintään 80 merkin nimen.",
     "meeting_key_invalid": "Et ole enää tässä kokouksessa. Liity uudelleen.",
     "meeting_kind_invalid": "Tämä ei toimi tämäntyyppisessä kokouksessa.",
+    "meeting_lobby_full": "Liian moni odottaa tätä kokousta. Yritä myöhemmin uudelleen.",
     "meeting_locked": "Kokous on lukittu. Kukaan muu ei voi liittyä nyt.",
     "meeting_mail_off": "Sähköpostia ei ole määritetty tällä palvelimella.",
     "meeting_message_invalid": "Viestissä on 1–2000 merkkiä.",

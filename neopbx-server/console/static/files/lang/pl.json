@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Każda zaproszona osoba potrzebuje poprawnego adresu e-mail, jeden raz, i imienia do 80 znaków.",
     "meeting_key_invalid": "Nie jesteś już w tym spotkaniu. Dołącz ponownie.",
     "meeting_kind_invalid": "To nie działa dla tego rodzaju spotkania.",
+    "meeting_lobby_full": "Na to spotkanie czeka zbyt wiele osób. Spróbuj ponownie później.",
     "meeting_locked": "Spotkanie jest zablokowane. Nikt więcej nie może teraz dołączyć.",
     "meeting_mail_off": "Poczta nie jest skonfigurowana na tym serwerze.",
     "meeting_message_invalid": "Wiadomość ma od 1 do 2000 znaków.",

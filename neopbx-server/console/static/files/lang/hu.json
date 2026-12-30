@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Minden meghívottnak érvényes e-mail-cím kell, egyszer, és legfeljebb 80 karakteres név.",
     "meeting_key_invalid": "Már nem vagy ezen a megbeszélésen. Csatlakozz újra.",
     "meeting_kind_invalid": "Ez ennél a megbeszéléstípusnál nem működik.",
+    "meeting_lobby_full": "Túl sokan várnak erre a megbeszélésre. Próbálja újra később.",
     "meeting_locked": "A megbeszélés zárolva van. Most már senki sem csatlakozhat.",
     "meeting_mail_off": "Az e-mail nincs beállítva ezen a szerveren.",
     "meeting_message_invalid": "Egy üzenet 1–2000 karakter.",

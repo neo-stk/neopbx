@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Každý pozvaný potřebuje platnou e-mailovou adresu, jen jednou, a jméno do 80 znaků.",
     "meeting_key_invalid": "Už nejste v této schůzce. Připojte se znovu.",
     "meeting_kind_invalid": "Pro tento druh schůzky to nefunguje.",
+    "meeting_lobby_full": "Na tuto schůzku čeká příliš mnoho lidí. Zkuste to později.",
     "meeting_locked": "Schůzka je zamčená. Nikdo další se teď nemůže připojit.",
     "meeting_mail_off": "E-mail není na tomto serveru nastavený.",
     "meeting_message_invalid": "Zpráva má 1 až 2000 znaků.",

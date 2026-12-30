@@ -854,6 +854,7 @@
     "meeting_invitee_invalid": "Hver invitert trenger en gyldig e-postadresse, bare én gang, og et navn på opptil 80 tegn.",
     "meeting_key_invalid": "Du er ikke lenger i dette møtet. Bli med på nytt.",
     "meeting_kind_invalid": "Dette fungerer ikke for denne typen møte.",
+    "meeting_lobby_full": "For mange venter på dette møtet. Prøv igjen senere.",
     "meeting_locked": "Møtet er låst. Ingen andre kan bli med nå.",
     "meeting_mail_off": "E-post er ikke satt opp på denne serveren.",
     "meeting_message_invalid": "En melding har 1 til 2000 tegn.",

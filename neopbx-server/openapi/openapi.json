@@ -60449,7 +60449,7 @@
           "meetings"
         ],
         "summary": "Join a meeting",
-        "description": "No sign-in: guests join with a name, and the passcode when the meeting has one. With a session the participant is the account's: the organiser and co-organisers come in at once and need no passcode. Others wait while the lobby is on, or until an organiser is there when the meeting says so. Ten wrong passcodes from one address in 15 minutes stop further tries. Writes `meeting.participant_joined` or `meeting.participant_waiting`. 400 `meeting_name_missing`, `meeting_text_too_long`; 403 `meeting_passcode_wrong`, `meeting_guests_not_allowed`, `meeting_locked`; 409 `meeting_full`; 410 `meeting_closed`; 429 `meeting_passcode_attempts`; 503 `meetings_off`, `meetings_sfu_unavailable`.",
+        "description": "No sign-in: guests join with a name, and the passcode when the meeting has one. With a session the participant is the account's: the organiser and co-organisers come in at once and need no passcode. Others wait while the lobby is on, or until an organiser is there when the meeting says so. Ten wrong passcodes from one address in 15 minutes stop further tries. Writes `meeting.participant_joined` or `meeting.participant_waiting`. 400 `meeting_name_missing`, `meeting_text_too_long`; 403 `meeting_passcode_wrong`, `meeting_guests_not_allowed`, `meeting_locked`; 409 `meeting_full`, `meeting_lobby_full` while 100 people wait; 410 `meeting_closed`; 429 `meeting_passcode_attempts`; 503 `meetings_off`, `meetings_sfu_unavailable`.",
         "security": [],
         "parameters": [
           {
@@ -102053,7 +102053,8 @@
           "kind",
           "title",
           "link",
-          "waiting"
+          "waiting",
+          "count"
         ],
         "additionalProperties": false,
         "properties": {
@@ -102075,8 +102076,14 @@
             "type": "string",
             "description": "The end of the meeting's address, /meet/{link}."
           },
+          "count": {
+            "type": "integer",
+            "description": "How many wait."
+          },
           "waiting": {
             "type": "array",
+            "maxItems": 5,
+            "description": "The first of them, who came first ahead.",
             "items": {
               "type": "object",
               "required": [
