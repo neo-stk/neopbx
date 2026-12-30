@@ -1299,8 +1299,57 @@ describe('calls', () => {
 		r.media.next = 'NotFoundError';
 		await expect(phone.selectMicrophone('mic-2')).rejects.toBeInstanceOf(SoftphoneError);
 		expect(old.readyState).toBe('live');
+		expect(phone.snapshot().microphone_id).toBe('');
 		phone.setMuted(true);
 		expect(old.enabled).toBe(false);
+	});
+
+	test('an unplugged chosen microphone falls back to the default on the next call and Ask again', async () => {
+		await registered();
+		await phone.selectMicrophone('mic-usb');
+		expect(phone.snapshot().microphone_id).toBe('mic-usb');
+
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = async (id: string, noise?: boolean, again?: boolean) => {
+			if (id === 'mic-usb') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+			return real(id, noise, again);
+		};
+
+		const id = await phone.call('202');
+		expect(id).toBeTruthy();
+		expect(phone.snapshot().microphone_id).toBe('');
+		expect(phone.snapshot().microphone).toBe('granted');
+		phone.hangup(id);
+
+		// Also recovers through requestMicrophone (Ask again) if chosen mic is gone
+		await phone.selectMicrophone('mic-usb');
+		expect(await phone.requestMicrophone()).toBe('granted');
+		expect(phone.snapshot().microphone_id).toBe('');
+	});
+
+	test('unplugging the microphone mid-call reopens the default microphone onto the active call', async () => {
+		await registered();
+		await phone.selectMicrophone('mic-2');
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		const usbTrack = r.media.opened[0]!.stream.tracks[0]!;
+
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = async (id: string, noise?: boolean, again?: boolean) => {
+			if (id === 'mic-2') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+			return real(id, noise, again);
+		};
+		r.media.devices = async () => ({
+			microphones: [{ id: 'mic-builtin', label: 'Built-in' }],
+			speakers: [{ id: 'spk-2', label: 'Headset' }]
+		});
+
+		usbTrack.unplug();
+		await settle();
+		expect(phone.snapshot().microphone_id).toBe('');
+		expect(r.media.opened.at(-1)?.deviceId).toBe('');
+		expect(s.tracks.at(-1)).toBe(r.media.opened.at(-1)!.stream.tracks[0]!.clones[0]);
 	});
 
 	test('another speaker moves every call', async () => {

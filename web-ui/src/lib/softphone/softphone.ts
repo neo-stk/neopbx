@@ -918,21 +918,36 @@ export class Softphone {
 	 */
 	private micOpening: Promise<MediaStream> | null = null;
 
-	private openMicrophone(again = false): Promise<MediaStream> {
+	private openMicrophone(again = false, fallback = true): Promise<MediaStream> {
 		if (this.micStream && this.micStream.getAudioTracks().some((t) => t.readyState === 'live'))
 			return Promise.resolve(this.micStream);
-		this.micOpening ??= this.openMicrophoneOnce(again).finally(() => (this.micOpening = null));
+		this.micOpening ??= this.openMicrophoneOnce(again, fallback).finally(() => (this.micOpening = null));
 		return this.micOpening;
 	}
 
-	private async openMicrophoneOnce(again: boolean): Promise<MediaStream> {
+	private async openMicrophoneOnce(again: boolean, fallback: boolean): Promise<MediaStream> {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId, this.noise, again);
+			let stream: MediaStream;
+			try {
+				stream = await this.deps.media.microphone(this.micId, this.noise, again);
+			} catch (err) {
+				if (!fallback || !this.micId || microphoneProblem(err) !== 'missing') throw err;
+				// The chosen microphone is gone (e.g. an unplugged USB headset): fall back to the default
+				stream = await this.deps.media.microphone('', this.noise, again);
+				this.micId = '';
+			}
 			this.micStream = stream;
 			this.microphone = 'granted';
-			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
+			for (const t of stream.getAudioTracks()) {
+				t.enabled = !this.muted;
+				t.addEventListener?.('ended', () => {
+					if (this.micStream !== stream || this.liveCalls().length === 0) return;
+					if (this.micId) this.micId = '';
+					void this.reopenMicrophone(true).catch(() => undefined);
+				});
+			}
 			this.emit();
 			void this.loadDevices();
 			return stream;
@@ -955,8 +970,9 @@ export class Softphone {
 	}
 
 	private releaseMicrophone() {
-		for (const t of this.micStream?.getTracks() ?? []) t.stop();
+		const old = this.micStream;
 		this.micStream = null;
+		for (const t of old?.getTracks() ?? []) t.stop();
 	}
 
 	private async loadDevices() {
@@ -964,6 +980,16 @@ export class Softphone {
 			const d = await this.deps.media.devices();
 			this.microphones = d.microphones;
 			this.speakers = d.speakers;
+			const liveMic = this.micStream?.getAudioTracks().some((t) => t.readyState === 'live') ?? false;
+			if (
+				this.micId &&
+				!liveMic &&
+				d.microphones.some((m) => m.id) &&
+				!d.microphones.some((m) => m.id === this.micId)
+			) {
+				this.micId = '';
+				if (this.liveCalls().length > 0) void this.reopenMicrophone(true).catch(() => undefined);
+			}
 			this.emit();
 		} catch {
 			// No device list: the defaults stay usable
@@ -972,9 +998,16 @@ export class Softphone {
 
 	/** Takes another microphone, also during calls. */
 	async selectMicrophone(id: string): Promise<void> {
+		const prev = this.micId;
 		this.micId = id;
 		this.emit();
-		await this.reopenMicrophone();
+		try {
+			await this.reopenMicrophone(false);
+		} catch (err) {
+			this.micId = prev;
+			this.emit();
+			throw err;
+		}
 	}
 
 	/**
@@ -989,7 +1022,7 @@ export class Softphone {
 	}
 
 	/** Opens the microphone again as chosen, in place of the one the calls send. */
-	private async reopenMicrophone(): Promise<void> {
+	private async reopenMicrophone(fallback = true): Promise<void> {
 		// A request under way opens the microphone chosen before: let it
 		// settle, then open this one in place of it
 		if (this.micOpening) await this.micOpening.catch(() => undefined);
@@ -1000,10 +1033,10 @@ export class Softphone {
 		this.micStream = null;
 		let stream: MediaStream;
 		try {
-			stream = await this.openMicrophone(true);
+			stream = await this.openMicrophone(true, fallback);
 		} catch (err) {
 			// The calls still send the old microphone: keep it, so mute reaches it.
-			if (old) {
+			if (old && old.getAudioTracks().some((t) => t.readyState === 'live')) {
 				this.micStream = old;
 				this.microphone = 'granted';
 				this.emit();

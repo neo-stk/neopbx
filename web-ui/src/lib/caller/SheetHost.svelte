@@ -286,13 +286,13 @@
 			<Option
 				title={t('webcaller.settings.default_device')}
 				checked={snap.microphone_id === ''}
-				onpick={() => void phone.phone.selectMicrophone('')}
+				onpick={() => void phone.phone.selectMicrophone('').catch((err) => ui.say(ui.errorText(err)))}
 			/>
 			{#each snap.microphones as d, i (d.id)}
 				<Option
 					title={deviceName(snap.microphones, i, d, 'webcaller.settings.microphone_n')}
 					checked={snap.microphone_id === d.id}
-					onpick={() => void phone.phone.selectMicrophone(d.id)}
+					onpick={() => void phone.phone.selectMicrophone(d.id).catch((err) => ui.say(ui.errorText(err)))}
 				/>
 			{/each}
 		</Rows>
