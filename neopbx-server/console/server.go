@@ -350,7 +350,7 @@ func New(o Options) (*Server, error) {
 			o.Calling.OnChange(o.Presence.Invalidate)
 		}
 		if o.Supervisor == nil {
-			o.Supervisor = supervisor.New(o.Store, nil, "")
+			o.Supervisor = supervisor.New(o.Store, nil, defaultLang)
 		}
 		if o.Voicemail == nil {
 			if o.Voicemail, err = voicemail.New(voicemail.Options{DB: o.Store, Secret: o.Secret, Bus: o.Bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), Now: o.Now,
