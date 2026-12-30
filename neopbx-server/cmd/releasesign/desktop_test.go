@@ -19,6 +19,7 @@ var desktopTestPackages = map[string][2]string{
 	"neopbx-desktop-1.2.0-windows-x64.msi":       {"windows", "x64"},
 	"neopbx-desktop-1.2.0-linux-amd64.deb":       {"linux", "amd64"},
 	"neopbx-desktop-1.2.0-linux-x86_64.rpm":      {"linux", "x86_64"},
+	"neopbx-desktop-1.2.0-macos-universal.dmg":   {"macos", "universal"},
 	"neopbx-desktop-1.2.0-linux-x86_64.AppImage": {"linux", "x86_64"},
 }
 
@@ -160,7 +161,7 @@ func TestDesktopNeedsTheFullSetOfKnownPackages(t *testing.T) {
 		t.Errorf("signed without the MSI: %d %s", code, errOut.String())
 	}
 	// macOS is built, not shipped yet: its disk image is no package of the release
-	for _, extra := range []string{"neopbx-desktop-1.2.0-linux-amd64.exe", "neopbx-desktop-1.2.0-windows-x64.exe.sig", "neopbx-desktop-1.2.0-macos-x64.dmg", "neopbx-desktop-1.2.0-macos-universal.dmg"} {
+	for _, extra := range []string{"neopbx-desktop-1.2.0-linux-amd64.exe", "neopbx-desktop-1.2.0-windows-x64.exe.sig", "neopbx-desktop-1.2.0-macos-x64.dmg"} {
 		if _, _, _, code, _ := desktopRelease(t, extra); code == 0 {
 			t.Errorf("%s was signed", extra)
 		}
@@ -172,7 +173,7 @@ func TestDesktopNeedsTheFullSetOfKnownPackages(t *testing.T) {
 	}
 	out.Reset()
 	if code := run([]string{"desktop-names", "-version", "1.2.0"}, os.Getenv, &out, &errOut); code != 0 ||
-		strings.Count(out.String(), "\n") != len(desktopTestPackages) || strings.Contains(out.String(), "macos") {
+		strings.Count(out.String(), "\n") != len(desktopTestPackages) {
 		t.Errorf("desktop-names: %d %q", code, out.String())
 	}
 	// What the macOS build job makes is still named, for its check
