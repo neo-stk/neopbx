@@ -7,7 +7,7 @@
   works without them.
 -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { Public } from '#lib/api/meetings.ts';
 	import { formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 	import { levelOf } from '#lib/webcaller/audio.ts';
@@ -19,28 +19,29 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Meter from '#lib/ui/Meter.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { DEVICES_PREF, forCalls, readChoice } from '#lib/softphone/devices.ts';
+	import { forCalls } from '#lib/softphone/devices.ts';
 	import { audioDevices } from '#lib/softphone/media.ts';
 	import type { AudioDevice } from '#lib/softphone/types.ts';
-	import { readPref } from '#lib/util/storage.ts';
-	import { keepDevice } from './audio.svelte.ts';
+	import type { MeetingChoice } from './audio.svelte.ts';
 	import type { MediaChoice } from './session.svelte.ts';
 
 	interface Props {
 		info: Public;
 		busy: boolean;
 		error: string | null;
+		/** The devices this person chose before */
+		choice: MeetingChoice;
 		onjoin: (name: string, passcode: string, media: MediaChoice) => void;
 	}
 
-	let { info, busy, error, onjoin }: Props = $props();
+	let { info, busy, error, choice, onjoin }: Props = $props();
 
 	let name = $state('');
 	let passcode = $state('');
 	let mic = $state(true);
 	let camera = $state(true);
 	// The microphone chosen for calls, or for the meeting before
-	let micDevice = $state(readChoice(readPref(DEVICES_PREF)).microphone?.id ?? '');
+	let micDevice = $state(untrack(() => choice.chosen.microphone?.id ?? ''));
 	let cameraDevice = $state('');
 	let mics = $state.raw<AudioDevice[]>([]);
 	let cameras = $state.raw<MediaDeviceInfo[]>([]);
@@ -197,7 +198,7 @@
 						value={micDevice}
 						onchange={(e: Event) => {
 							micDevice = (e.currentTarget as HTMLSelectElement).value;
-							keepDevice('microphone', mics.find((d) => d.id === micDevice) ?? null);
+							choice.keep('microphone', mics.find((d) => d.id === micDevice) ?? null);
 						}}
 					/>{/snippet}
 			</Field>

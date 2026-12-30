@@ -52,7 +52,7 @@ import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.
 import { onSignOut } from '#lib/shell/sign-out.ts';
 import { poll } from '#lib/state/live.ts';
 import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
-import { DEVICES_PREF, readChoice, type ChosenDevices } from '#lib/softphone/devices.ts';
+import { devicesPref, readChoice, type ChosenDevices } from '#lib/softphone/devices.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
@@ -69,8 +69,6 @@ export const CALLER_PREF = {
 	ringTone: 'neopbx_ring_tone',
 	/** 'off' once the person turned the browser's noise suppression off (#671) */
 	noise: 'neopbx_noise_suppression',
-	/** The microphone, the speaker and where it rings, as chosen (softphone/devices.ts) */
-	devices: DEVICES_PREF,
 	/** How loud it rings, 0 to 1 */
 	ringVolume: 'neopbx_ring_volume'
 } as const;
@@ -141,6 +139,8 @@ class Caller {
 	private pending = new Map<string, Promise<void>>();
 	private lastRegistered: string | null = null;
 
+	/** Whose choice of devices it is: the signed-in person */
+	private devicesOf = '';
 	private keptDevices: ChosenDevices | null = null;
 	private keptVolume: number | null = null;
 
@@ -148,7 +148,7 @@ class Caller {
 	private keepChoices(s: Snapshot): void {
 		const chosen = this.phone?.phone.chosenDevices ?? null;
 		if (chosen !== this.keptDevices) {
-			if (this.keptDevices) writePref(CALLER_PREF.devices, JSON.stringify(chosen));
+			if (this.keptDevices && this.devicesOf) writePref(devicesPref(this.devicesOf), JSON.stringify(chosen));
 			this.keptDevices = chosen;
 		}
 		if (s.ring_volume !== this.keptVolume) {
@@ -191,7 +191,8 @@ class Caller {
 		);
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		// The person's choices of this browser; no microphone is open yet
-		phone.phone.setChosenDevices(readChoice(readPref(CALLER_PREF.devices)));
+		this.devicesOf = session.raw?.user.id ?? '';
+		phone.phone.setChosenDevices(readChoice(this.devicesOf ? readPref(devicesPref(this.devicesOf)) : null));
 		const volume = Number.parseFloat(readPref(CALLER_PREF.ringVolume) ?? '');
 		if (volume >= 0) phone.phone.setRingVolume(volume);
 		this.stops.push(phone.phone.subscribe((s) => this.keepChoices(s)));

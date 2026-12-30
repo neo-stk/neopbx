@@ -606,14 +606,19 @@ What it does:
   Settings, Sound, and under Audio during a call, also in the mini window and in a meeting. The
   choice counts at once: the microphone's track is replaced without a re-INVITE, the speaker and the
   ringing device change with `setSinkId` where the browser has it (`can_choose_speaker`). The browser
-  keeps the choice for the next calls and meetings.
+  keeps each person's choice for their next calls and meetings; a guest's in a meeting ends with the
+  page.
   - The first entry is the system's default. It follows when the system gets another one.
   - A chosen device is found by its id, or by its name when the browser gave it another id. While it
     is away the call goes on with the default and the page says so (`device_gone`). It comes back by
     itself.
-  - A chosen microphone that fails to open, or takes longer than 0.7 seconds, is replaced by the
-    default and then by any other one, so no call waits for it, an emergency call least of all. It is
-    tried again with the next call.
+  - A microphone that fails to open is replaced by the system's default and then by any other one. It
+    is tried again with the next call.
+  - Once the browser may use the microphone, each one has 0.3 seconds to open before the next one is
+    asked too, so an emergency call has one within its second. When the chosen one comes later, the
+    calls take it. A question of the browser to the person takes the time it takes.
+  - A microphone picked during a call has 5 seconds. Until it is open every call, a new one too, has
+    the one before.
   - Windows lists a Bluetooth headset twice, for music and for calls. Only the one for calls is listed.
   - The ringing volume counts from the next ring on.
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early

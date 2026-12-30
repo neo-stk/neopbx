@@ -354,7 +354,14 @@ export class FakeMedia implements Media {
 	/** Microphones that fail to open, and ones that never answer */
 	broken = new Set<string>();
 	hanging = new Set<string>();
+	/** Microphones that take this many milliseconds */
+	slow = new Map<string, number>();
+	/** Every microphone asked for, whatever came of it */
+	asked: string[] = [];
 	async microphone(deviceId: string, noiseSuppression?: boolean, again?: boolean) {
+		this.asked.push(deviceId);
+		const ms = this.slow.get(deviceId);
+		if (ms) await new Promise((r) => setTimeout(r, ms));
 		if (this.hanging.has(deviceId)) return new Promise<MediaStream>(() => undefined);
 		if (this.broken.has(deviceId)) throw Object.assign(new Error('gone'), { name: 'NotReadableError' });
 		if (this.next === 'pending')

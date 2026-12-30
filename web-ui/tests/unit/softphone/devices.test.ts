@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { findDevice, forCalls, NO_CHOICE, readChoice } from '../../../src/lib/softphone/devices.ts';
 import { Softphone } from '../../../src/lib/softphone/softphone.ts';
 import { rig, type Rig } from './fakes.ts';
@@ -45,10 +45,16 @@ describe('devices during a call', () => {
 		for (let i = 0; i < 40; i++) await Promise.resolve();
 	}
 	const sent = () => r.media.opened.at(-1)?.deviceId;
+	const DE = { country: 'DE', numbers: ['112'], forms: { '112': '112' } };
 
 	beforeEach(() => {
 		r = rig();
+		r.media.permissionState = 'granted';
 		r.media.list = { microphones: [BUILT_IN, HEADSET], speakers: [SPEAKERS, HEADPHONES], defaults: 'a' };
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
 	async function registered(chosen = NO_CHOICE) {
@@ -163,20 +169,139 @@ describe('devices during a call', () => {
 		expect(phone.snapshot().microphone_id).toBe('mic-own');
 	});
 
-	test('an emergency call has another microphone before it would go out silent when the chosen one hangs', async () => {
+	test('the question of the browser takes the time it takes: the chosen microphone stays chosen', async () => {
 		vi.useFakeTimers();
-		try {
-			r.media.hanging.add('mic-jabra');
-			await registered({ microphone: HEADSET, speaker: null, ringer: null });
-			phone.setEmergencyList({ country: 'DE', numbers: ['112'], forms: { '112': '112' } });
-			const calling = phone.call('112');
-			await vi.advanceTimersByTimeAsync(900);
-			await calling;
-			expect(sent()).toBe('');
-			expect(r.media.silences).toHaveLength(0);
-		} finally {
-			vi.useRealTimers();
-		}
+		r.media.permissionState = 'unknown';
+		r.media.next = 'pending';
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(10_000);
+		r.media.allow();
+		await calling;
+		await vi.advanceTimersByTimeAsync(1);
+		expect(r.media.asked).toEqual(['mic-jabra']);
+		expect(phone.snapshot()).toMatchObject({ microphone_id: 'mic-jabra', device_gone: '' });
+	});
+
+	test('a chosen microphone that takes longer than the call waits is taken once it is there', async () => {
+		vi.useFakeTimers();
+		r.media.slow.set('mic-jabra', 900);
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(400);
+		await calling;
+		expect(sent()).toBe('');
+		const first = r.media.opened.at(-1)!.stream.tracks[0]!;
+		expect(phone.snapshot().device_gone).toBe('');
+		await vi.advanceTimersByTimeAsync(600);
+		expect(sent()).toBe('mic-jabra');
+		expect(r.ua().sessions[0]!.tracks.at(-1)).toBe(r.media.opened.at(-1)!.stream.tracks[0]!.clones[0]);
+		expect(first.readyState).toBe('ended');
+		expect(phone.snapshot()).toMatchObject({ microphone_id: 'mic-jabra', device_gone: '' });
+		expect(r.media.asked).toEqual(['mic-jabra', '']);
+	});
+
+	test('one that comes late and is not meant any more is closed', async () => {
+		vi.useFakeTimers();
+		r.media.slow.set('mic-jabra', 900);
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		const calling = phone.call('202');
+		await vi.advanceTimersByTimeAsync(400);
+		await calling;
+		await phone.selectMicrophone('mic-own');
+		await vi.advanceTimersByTimeAsync(600);
+		const late = r.media.opened.find((o) => o.deviceId === 'mic-jabra')!;
+		expect(late.stream.tracks[0]!.readyState).toBe('ended');
+		expect(phone.snapshot().microphone_id).toBe('mic-own');
+		expect(r.media.opened.filter((o) => o.stream.tracks[0]!.readyState === 'live')).toHaveLength(1);
+	});
+
+	test('an emergency call has the third microphone within its second when the chosen one and the default hang', async () => {
+		vi.useFakeTimers();
+		r.media.hanging.add('mic-jabra').add('');
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		phone.setEmergencyList(DE);
+		const calling = phone.call('112');
+		await vi.advanceTimersByTimeAsync(990);
+		await calling;
+		expect(sent()).toBe('mic-own');
+		expect(r.media.silences).toHaveLength(0);
+	});
+
+	test('an emergency call does not wait for a microphone picked during another call, and the pick is taken back', async () => {
+		vi.useFakeTimers();
+		await registered();
+		await inCall();
+		r.media.slow.set('mic-jabra', 60_000);
+		const pick = phone.selectMicrophone('mic-jabra').then(
+			() => 'taken',
+			(err: { code: string }) => err.code
+		);
+		await vi.advanceTimersByTimeAsync(10);
+		phone.setEmergencyList(DE);
+		const calling = phone.call('112');
+		await vi.advanceTimersByTimeAsync(10);
+		await calling;
+		expect(r.ua().sessions).toHaveLength(2);
+		expect(r.media.silences).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(await pick).toBe('microphone_unavailable');
+		expect(phone.snapshot().microphone_id).toBe('');
+		expect(phone.chosenDevices.microphone).toBe(null);
+		// It opens after all, and nobody wants it any more
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(r.media.opened.at(-1)!.stream.tracks[0]!.readyState).toBe('ended');
+		expect(phone.snapshot().microphone_id).toBe('');
+	});
+
+	test('a pick that fails is taken back, and the calls keep what they had', async () => {
+		await registered({ microphone: BUILT_IN, speaker: null, ringer: null });
+		await inCall();
+		r.media.broken.add('mic-jabra');
+		await expect(phone.selectMicrophone('mic-jabra')).rejects.toMatchObject({
+			code: 'microphone_unavailable'
+		});
+		expect(phone.chosenDevices.microphone).toEqual(BUILT_IN);
+		expect(phone.snapshot().microphone_id).toBe('mic-own');
+		expect(r.media.opened[0]!.stream.tracks[0]!.readyState).toBe('live');
+	});
+
+	test('what the person refuses is asked once, not for every microphone', async () => {
+		r.media.permissionState = 'unknown';
+		r.media.next = 'NotAllowedError';
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		await expect(phone.call('202')).rejects.toMatchObject({ code: 'microphone_denied' });
+		expect(r.media.asked).toEqual(['mic-jabra']);
+	});
+
+	test('a chosen microphone whose sound ends by itself is left alone, not opened again and again', async () => {
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		await inCall();
+		r.media.opened.at(-1)!.stream.tracks[0]!.unplug();
+		await settle();
+		r.media.plug({});
+		await settle();
+		expect(r.media.asked).toEqual(['mic-jabra', '']);
+		expect(phone.snapshot()).toMatchObject({ microphone_id: '', device_gone: 'Jabra Evolve2 65' });
+	});
+
+	test('a chosen device that is away is only said during a call', async () => {
+		r.media.list = { microphones: [BUILT_IN], speakers: [SPEAKERS] };
+		await registered({ microphone: HEADSET, speaker: null, ringer: null });
+		expect(phone.snapshot().device_gone).toBe('');
+		await inCall();
+		expect(phone.snapshot().device_gone).toBe('Jabra Evolve2 65');
+	});
+
+	test("a call's ring-back moves with the speaker", async () => {
+		await registered();
+		await phone.call('202');
+		r.ua().sessions[0]!.emit('progress', false);
+		await settle();
+		const ringback = r.media.tones.find((t) => t.kind === 'ringback')!;
+		expect(ringback).toMatchObject({ deviceId: '', stopped: false });
+		await phone.selectSpeaker('out-jabra');
+		expect(ringback).toMatchObject({ deviceId: 'out-jabra', stopped: false });
 	});
 
 	test('it rings as loud as chosen, and a chosen ringing device that goes rings on the default', async () => {

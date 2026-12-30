@@ -37,6 +37,8 @@
 		 * and no shadow. The page stays in use, so the dialog is not modal.
 		 */
 		clear?: () => { top: number; right: number; bottom: number } | null;
+		/** With `clear`: where Tab goes on after the box, whose place in the order is behind its button */
+		after?: () => HTMLElement | null | undefined;
 		onclose: () => void;
 		children: Snippet;
 		foot?: Snippet;
@@ -51,6 +53,7 @@
 		wide = false,
 		narrow = false,
 		clear,
+		after,
 		onclose,
 		children,
 		foot
@@ -94,11 +97,25 @@
 			e.stopPropagation();
 			close();
 		};
+		const tab = (e: KeyboardEvent) => {
+			if (e.key !== 'Tab') return;
+			const inside = focusables(el);
+			const at = document.activeElement;
+			let to: HTMLElement | null | undefined;
+			if (at === opener) to = e.shiftKey ? null : inside[0];
+			else if (e.shiftKey) to = at === inside[0] ? opener : at === after?.() ? inside.at(-1) : null;
+			else if (at === inside.at(-1)) to = after?.();
+			if (!to) return;
+			e.preventDefault();
+			to.focus();
+		};
 		document.addEventListener('pointerdown', outside);
 		document.addEventListener('keydown', escape, true);
+		document.addEventListener('keydown', tab);
 		return () => {
 			document.removeEventListener('pointerdown', outside);
 			document.removeEventListener('keydown', escape, true);
+			document.removeEventListener('keydown', tab);
 			const at = document.activeElement;
 			if (opener?.isConnected && (!at || at === document.body || el.contains(at))) {
 				opener.focus({ preventScroll: true });

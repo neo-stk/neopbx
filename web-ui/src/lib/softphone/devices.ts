@@ -19,8 +19,10 @@ export interface ChosenDevices {
 	ringer: ChosenDevice | null;
 }
 
-/** Where this browser keeps the choice, for calls and meetings alike */
-export const DEVICES_PREF = 'neopbx_audio_devices';
+/** Where this browser keeps a person's choice, for calls and meetings alike: the next one to sign in has their own */
+export function devicesPref(userId: string): string {
+	return `neopbx_audio_devices:${userId}`;
+}
 
 export const NO_CHOICE: ChosenDevices = { microphone: null, speaker: null, ringer: null };
 

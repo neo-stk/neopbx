@@ -158,6 +158,7 @@
 	kind={kind ?? undefined}
 	mode={kind === 'audio' ? 'popover' : viewport.sheetMode}
 	clear={kind === 'audio' ? hangupAndKeys : undefined}
+	after={() => ui.sheet?.anchor?.closest('.np-call')?.querySelector<HTMLElement>('.np-hangup')}
 	anchor={ui.sheet?.anchor ?? null}
 	onclose={() => ui.closeSheet()}
 	foot={kind === 'transfer' || kind === 'add'

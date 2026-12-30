@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { keepDevice, MeetingAudio } from '../../../src/lib/meetings/audio.svelte.ts';
-import { DEVICES_PREF, readChoice } from '../../../src/lib/softphone/devices.ts';
+import { MeetingAudio, MeetingChoice } from '../../../src/lib/meetings/audio.svelte.ts';
+import { devicesPref, readChoice } from '../../../src/lib/softphone/devices.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { FakeMedia } from '../softphone/fakes.ts';
 
@@ -14,7 +14,7 @@ let gone: string[];
 let refuse: Set<string>;
 
 beforeEach(() => {
-	writePref(DEVICES_PREF, '');
+	writePref(devicesPref('7'), '');
 	media = new FakeMedia();
 	media.list = { microphones: [BUILT_IN, HEADSET], speakers: [HEADPHONES] };
 	used = [];
@@ -24,8 +24,9 @@ beforeEach(() => {
 
 const settled = () => vi.waitFor(() => undefined).then(() => new Promise((r) => setTimeout(r, 0)));
 
-async function meeting() {
+async function meeting(choice = new MeetingChoice('7')) {
 	const audio = new MeetingAudio(
+		choice,
 		async (use, id) => {
 			used.push(`${use} ${id}`);
 			if (refuse.has(id)) throw new Error('does not open');
@@ -39,13 +40,13 @@ async function meeting() {
 }
 
 test('a meeting takes the choice made for calls, and keeps one made in it for the next call', async () => {
-	keepDevice('microphone', HEADSET);
+	new MeetingChoice('7').keep('microphone', HEADSET);
 	const audio = await meeting();
 	expect(used).toEqual(['microphone mic-jabra']);
 	await audio.choose('speaker', 'out-jabra');
 	await audio.choose('microphone', '');
 	expect(used.slice(1)).toEqual(['speaker out-jabra', 'microphone ']);
-	expect(readChoice(readPref(DEVICES_PREF))).toMatchObject({
+	expect(readChoice(readPref(devicesPref('7')))).toMatchObject({
 		microphone: null,
 		speaker: HEADPHONES
 	});
@@ -53,7 +54,7 @@ test('a meeting takes the choice made for calls, and keeps one made in it for th
 });
 
 test('a chosen headset that goes leaves the default, says so once, and comes back by itself', async () => {
-	keepDevice('microphone', HEADSET);
+	new MeetingChoice('7').keep('microphone', HEADSET);
 	const audio = await meeting();
 	media.plug({ microphones: [BUILT_IN] });
 	await settled();
@@ -67,11 +68,43 @@ test('a chosen headset that goes leaves the default, says so once, and comes bac
 });
 
 test('one that does not open is tried once', async () => {
-	keepDevice('microphone', HEADSET);
+	new MeetingChoice('7').keep('microphone', HEADSET);
 	refuse.add('mic-jabra');
 	const audio = await meeting();
 	media.plug({});
 	await settled();
 	expect(used).toEqual(['microphone mic-jabra', 'microphone ']);
 	expect(audio.microphone).toBe('');
+});
+
+test('the next person to sign in has their own choice, and a guest leaves none behind', async () => {
+	new MeetingChoice('7').keep('microphone', HEADSET);
+	expect(new MeetingChoice('8').chosen.microphone).toBe(null);
+	const guest = new MeetingChoice();
+	const audio = await meeting(guest);
+	await audio.choose('microphone', 'mic-jabra');
+	expect(guest.chosen.microphone).toEqual(HEADSET);
+	expect(new MeetingChoice().chosen.microphone).toBe(null);
+});
+
+test('one that hangs gives way to the default', async () => {
+	vi.useFakeTimers();
+	try {
+		media.permissionState = 'granted';
+		const audio = new MeetingAudio(
+			new MeetingChoice('7'),
+			(use, id) => {
+				used.push(`${use} ${id}`);
+				return id ? new Promise(() => undefined) : Promise.resolve();
+			},
+			(name) => gone.push(name),
+			media
+		);
+		new MeetingChoice('7').keep('microphone', HEADSET);
+		audio.start();
+		await vi.advanceTimersByTimeAsync(5_100);
+		expect(used).toEqual(['microphone mic-jabra', 'microphone ']);
+	} finally {
+		vi.useRealTimers();
+	}
 });

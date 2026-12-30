@@ -5,7 +5,7 @@
  */
 
 import {
-	DEVICES_PREF,
+	devicesPref,
 	findDevice,
 	NO_CHOICE,
 	readChoice,
@@ -17,10 +17,26 @@ import { readPref, writePref } from '#lib/util/storage.ts';
 
 type Use = 'microphone' | 'speaker';
 
-/** Keeps a device chosen for calls and meetings; null is the system's default */
-export function keepDevice(use: Use, device: AudioDevice | null): void {
-	writePref(DEVICES_PREF, JSON.stringify({ ...readChoice(readPref(DEVICES_PREF)), [use]: device }));
+/** The choice of whoever is in the meeting: a guest's lasts as long as the page. */
+export class MeetingChoice {
+	private guest: ChosenDevices = NO_CHOICE;
+
+	/** `userId`: the signed-in person, '' for a guest */
+	constructor(private userId = '') {}
+
+	get chosen(): ChosenDevices {
+		return this.userId ? readChoice(readPref(devicesPref(this.userId))) : this.guest;
+	}
+
+	/** Keeps a device chosen for calls and meetings; null is the system's default */
+	keep(use: Use, device: AudioDevice | null): void {
+		this.guest = { ...this.chosen, [use]: device };
+		if (this.userId) writePref(devicesPref(this.userId), JSON.stringify(this.guest));
+	}
 }
+
+/** How long another device may take before the meeting goes back to the default */
+const DEVICE_WAIT_MS = 5_000;
 
 export class MeetingAudio {
 	microphones = $state.raw<AudioDevice[]>([]);
@@ -34,15 +50,19 @@ export class MeetingAudio {
 	private broken = new Set<string>();
 
 	constructor(
+		private choice: MeetingChoice,
 		private use: (use: Use, id: string) => Promise<void>,
 		/** A chosen device went away: its name */
 		private gone: (name: string) => void,
-		private media: Pick<Media, 'devices' | 'onDeviceChange' | 'canChooseSpeaker'> = browserMedia()
+		private media: Pick<
+			Media,
+			'devices' | 'onDeviceChange' | 'canChooseSpeaker' | 'permission'
+		> = browserMedia()
 	) {}
 
 	/** Takes the kept choice and follows the devices until the returned call. */
 	start(): () => void {
-		this.chosen = readChoice(readPref(DEVICES_PREF));
+		this.chosen = this.choice.chosen;
 		void this.load();
 		return this.media.onDeviceChange(() => void this.load());
 	}
@@ -69,7 +89,7 @@ export class MeetingAudio {
 		this[use] = id;
 		if (!id && chosen) this.gone(chosen.label);
 		try {
-			await this.use(use, id);
+			await this.inTime(this.use(use, id));
 		} catch {
 			if (!id) return;
 			this.broken.add(id);
@@ -77,12 +97,22 @@ export class MeetingAudio {
 		}
 	}
 
+	/** A device that does not answer counts as one that does not open, unless the browser asks the person. */
+	private async inTime(change: Promise<void>): Promise<void> {
+		if ((await this.media.permission()) !== 'granted') return change;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<void>((_, reject) => {
+			timer = setTimeout(() => reject(new Error('the device does not open')), DEVICE_WAIT_MS);
+		});
+		await Promise.race([change, late]).finally(() => clearTimeout(timer));
+	}
+
 	async choose(use: Use, id: string): Promise<void> {
 		const list = use === 'microphone' ? this.microphones : this.speakers;
 		const device = list.find((d) => d.id === id) ?? null;
 		this.chosen = { ...this.chosen, [use]: device };
 		this.broken.delete(id);
-		keepDevice(use, device);
+		this.choice.keep(use, device);
 		await this.follow(use);
 	}
 }

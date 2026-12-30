@@ -1007,6 +1007,12 @@ test.describe('on a desktop', () => {
 		await expect(speakers.getByRole('radio', { name: 'Built-in speakers' })).toBeFocused();
 		await page.keyboard.press('Space');
 		await expect(headset).toHaveAttribute('aria-checked', 'false');
+		// Tab goes on from the list to Hang up, and back into it
+		await audio.getByRole('switch', { name: 'Noise suppression' }).focus();
+		await page.keyboard.press('Tab');
+		await expect(large.getByRole('button', { name: 'Hang up', exact: true })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(audio.getByRole('switch', { name: 'Noise suppression' })).toBeFocused();
 		// The browser's noise suppression: on until the person turns it off (#671)
 		const noise = audio.getByRole('switch', { name: 'Noise suppression' });
 		await expect(noise).toHaveAttribute('aria-checked', 'true');

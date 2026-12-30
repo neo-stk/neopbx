@@ -13,7 +13,8 @@
 	import { page } from '$app/state';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { MeetingAudio } from '#lib/meetings/audio.svelte.ts';
+	import { getMe } from '#lib/api/me.ts';
+	import { MeetingAudio, MeetingChoice } from '#lib/meetings/audio.svelte.ts';
 	import { browserDeps } from '#lib/meetings/browser.ts';
 	import ChatPanel from '#lib/meetings/ChatPanel.svelte';
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
@@ -36,7 +37,7 @@
 	const session = new MeetingSession(page.params.link ?? '', browserDeps());
 
 	onMount(() => {
-		void session.load();
+		void session.load().then(whose);
 		// The browser meeting tests read the session as the call tests read the softphone
 		if (__NEOPBX_KIT__) (window as unknown as { neopbxMeeting?: unknown }).neopbxMeeting = session;
 		const gone = () => session.dispose();
@@ -45,12 +46,22 @@
 	});
 	onDestroy(() => session.dispose());
 
-	const audio = new MeetingAudio(
-		(use, id) => session.setDevice(use, id),
-		(device) => toast.info(t('softphone.device_gone', { device }))
-	);
+	/** Known before the devices are opened */
+	let choice = $state.raw<MeetingChoice | null>(null);
+	async function whose() {
+		const me = session.info?.viewer_name ? await getMe().catch(() => null) : null;
+		choice = new MeetingChoice(me?.id);
+	}
+	let audio = $state.raw<MeetingAudio | null>(null);
 	$effect(() => {
-		if (session.phase === 'live') return audio.start();
+		if (session.phase !== 'live' || !choice) return;
+		const mine = new MeetingAudio(
+			choice,
+			(use, id) => session.setDevice(use, id),
+			(device) => toast.info(t('softphone.device_gone', { device }))
+		);
+		audio = mine;
+		return mine.start();
 	});
 
 	function join(name: string, passcode: string, media: MediaChoice) {
@@ -148,11 +159,11 @@
 {#snippet devices(use: 'microphone' | 'speaker', list: AudioDevice[], inUse: string)}
 	<MenuGroup label={t(`webcaller.settings.${use}`)}>
 		<span class="device-heading" aria-hidden="true">{t(`webcaller.settings.${use}`)}</span>
-		<MenuItem type="radio" checked={!inUse} onselect={() => void audio.choose(use, '')}
+		<MenuItem type="radio" checked={!inUse} onselect={() => void audio?.choose(use, '')}
 			>{t('webcaller.settings.default_device')}</MenuItem
 		>
 		{#each list as d, i (d.id)}
-			<MenuItem type="radio" checked={d.id === inUse} onselect={() => void audio.choose(use, d.id)}
+			<MenuItem type="radio" checked={d.id === inUse} onselect={() => void audio?.choose(use, d.id)}
 				>{d.label || t(`webcaller.settings.${use}_n`, { n: formatNumber(i + 1) })}</MenuItem
 			>
 		{/each}
@@ -173,8 +184,14 @@
 				>{/if}
 		</Notice>
 	</div>
-{:else if (session.phase === 'prejoin' || session.phase === 'joining') && session.info}
-	<PreJoin info={session.info} busy={session.phase === 'joining'} error={session.error} onjoin={join} />
+{:else if (session.phase === 'prejoin' || session.phase === 'joining') && session.info && choice}
+	<PreJoin
+		{choice}
+		info={session.info}
+		busy={session.phase === 'joining'}
+		error={session.error}
+		onjoin={join}
+	/>
 {:else if session.phase === 'waiting'}
 	<div class="center waiting">
 		<h1>{session.info?.title}</h1>
@@ -249,7 +266,7 @@
 					>{session.mic ? t('meet.mute_me') : t('meet.unmute_me')}</Button
 				>
 			{/if}
-			{#if (session.mayUse('microphone') && audio.microphones.length) || audio.speakers.length}
+			{#if audio && ((session.mayUse('microphone') && audio.microphones.length) || audio.speakers.length)}
 				<MenuButton class="ctl-audio" label={t('webcaller.settings.audio')} icon="volume_up">
 					{#if session.mayUse('microphone')}
 						{@render devices('microphone', audio.microphones, audio.microphone)}
