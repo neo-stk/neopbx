@@ -17377,6 +17377,13 @@
           "field": "allow_guests"
         },
         {
+          "name": "hide-names",
+          "in": "body",
+          "type": "bool",
+          "help": "participants do not see each other's names",
+          "field": "hide_names"
+        },
+        {
           "name": "rights",
           "in": "body",
           "type": "json",
@@ -17574,6 +17581,13 @@
           "type": "bool",
           "help": "people without an account may join by link",
           "field": "allow_guests"
+        },
+        {
+          "name": "hide-names",
+          "in": "body",
+          "type": "bool",
+          "help": "participants do not see each other's names",
+          "field": "hide_names"
         },
         {
           "name": "rights",
@@ -26726,6 +26740,42 @@
     {
       "route": "POST /api/meet/{link}/check",
       "reason": "The meeting page in the browser sends its camera and microphone over the two connections this opens; the command line has neither."
+    },
+    {
+      "route": "POST /api/meet/{link}/files",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "GET /api/meet/{link}/files/{file}",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "GET /api/meet/{link}/questions",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/questions",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/questions/{question}/actions",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "GET /api/meet/{link}/polls",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/polls",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/polls/{poll}/votes",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
+    },
+    {
+      "route": "POST /api/meet/{link}/polls/{poll}/actions",
+      "reason": "The meeting page in the browser calls it with the participant's key from its own join; the command line runs meetings through /api/meetings."
     },
     {
       "route": "POST /api/meet/{link}/join",

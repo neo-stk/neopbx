@@ -211,8 +211,50 @@ every two seconds.
 
 The chat of a meeting is stored per session in `meeting_messages` (at most 2000 characters a
 message) and sent into the room. `meetings.Chat` is the seam the chat part takes over with its
-conversations once it is built; until then the meeting has its own table. Files in the chat are not
-built yet.
+conversations once it is built; until then the meeting has its own table.
+
+Whoever may write may send files too (`POST /api/meet/{link}/files`), up to 32 MB each and 512 MB in a
+session. They are the kinds a website visitor may send, and the chat's malware scanner checks them
+([chat.md](chat.md)). A file is a message with `file` and an empty body. Everybody in the meeting can
+save it; the server never shows one in a page. They lie in `DATA_DIR/meeting-files` and are deleted
+when the session ends, at the latest within the hour after a server that stopped in between comes
+back. Backups do not hold them.
+
+### Questions
+
+A participant asks who runs the meeting (`/api/meet/{link}/questions`). In a meeting everybody sees
+the questions and can ask for the same answer, which moves a question up. In a webinar a participant
+sees their own and the answered ones. Who runs the meeting answers in writing or aloud, dismisses
+and opens again; a dismissed question only its author and they see. A participant has at most ten
+open questions.
+
+### Polls
+
+Who runs the meeting starts a poll with two to ten answers (`/api/meet/{link}/polls`); everybody in it
+votes once, an account also only once when it comes in again. The result shows to everybody when the
+poll is closed.
+
+The server keeps who has voted and how many chose each answer, and nothing that joins the two:
+
+- A vote has no time, no audit entry and no log line of its own, and what is sent into the room says
+  only that something changed.
+- Each vote writes all answers of the poll and all who voted anew, sorted. Neither the order of the
+  rows nor their last change belongs to one vote.
+- While the poll is open nobody sees the counts, only how many have voted. That goes for who runs the
+  meeting too, since a count that changes as somebody votes would tell.
+- A vote cannot be changed, since the server does not know what it was.
+
+With fewer than five people in the meeting the poll says, before the vote, that the result can show
+who chose what. A guest who leaves and comes in again is somebody new and can vote again.
+
+### Hidden names
+
+With `hide_names` the participants do not see each other's names (`names.go`). They read a participant's
+place in the session instead, such as `#3`. Who runs the meeting sees the names, and is seen by theirs.
+The names do not reach the other browsers: the SFU gets the place for a name, a caller's leg into the
+room has the place and the participant's id instead of the number, and a new message goes into the
+room without its content, so each browser reads it as its person may. The setting changes only while
+nobody is in the meeting (409 `meeting_names_live`).
 
 ## The SFU next to the server
 
@@ -632,7 +674,7 @@ component kit expose the session as `window.neopbxMeeting` for the browser tests
 | `POST /api/meetings/{id}/dial-out` | `meetings dial-out` | the organiser with an extension |
 | `POST /api/meetings/{id}/invitations`, `GET .../invitation.ics` | `meetings invite`, `ics` | the organiser, meeting.edit |
 | `GET /api/meetings/{id}/recordings`, `GET /api/meetings/recordings/{id}/file`, `DELETE /api/meetings/recordings/{id}` | `meetings recordings`, `recording-download`, `recording-delete` | the organiser, recording.view, recording.delete |
-| `/api/meet/{link}`, `/check`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
+| `/api/meet/{link}`, `/check`, `/files`, `/questions`, `/polls`, `/join`, `/me`, `/token`, `/leave`, `/participants`, `/participants/{pid}/actions`, `/actions`, `/hand`, `/messages`, `/dial-out`, `/invitation.ics` | (the meeting page) | no sign-in; the participant's key |
 
 openapi.json describes every route; the meeting page's routes are excluded from the command line
 because only the page has a participant's key.
@@ -681,7 +723,6 @@ Each has an issue:
 - Recordings in the native install (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
-- Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, live streaming, background
-  blur, hiding the participants' names from each other and the talk link for queues and ring groups
-  (#508).
+- Whiteboard, PDF and image sharing, live streaming, background blur and the talk link for queues and
+  ring groups (#508).
 - TURN for browsers whose networks block UDP and TCP to the media ports (#509).

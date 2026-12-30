@@ -116,6 +116,7 @@
       "ended_at": null,
       "ends_at": null,
       "has_passcode": true,
+      "hide_names": false,
       "id": "<id>",
       "invitees": [],
       "kind": "personal",

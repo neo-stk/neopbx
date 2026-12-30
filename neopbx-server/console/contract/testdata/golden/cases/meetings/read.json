@@ -86,6 +86,7 @@
       "ended_at": null,
       "ends_at": "<time>",
       "has_passcode": true,
+      "hide_names": false,
       "id": "{meeting}",
       "invitees": [
        {

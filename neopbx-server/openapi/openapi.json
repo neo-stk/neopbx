@@ -60975,6 +60975,749 @@
         }
       }
     },
+    "/api/meet/{link}/files": {
+      "post": {
+        "operationId": "sendMeetingFile",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Send a file into the meeting chat",
+        "description": "One file as `file` of the form, up to 32 MB, of the kinds website visitors may send (pictures, PDF, text, CSV and Office files without macros), checked for malware when the chat has a scanner. It becomes a message. The files of a session are deleted when it ends. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_chat_off`; 400 `chat_upload_missing`; 409 `meeting_files_full` once a session's files reach 512 MB or the disk is nearly full; 413 `chat_file_too_large`; 415 `chat_file_type_refused`; 422 `chat_file_infected`; 503 `chat_scan_failed`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingMessage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/files/{file}": {
+      "get": {
+        "operationId": "getMeetingFile",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Download a file of the meeting chat",
+        "description": "For everybody in the meeting while its session goes on. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 404 `chat_file_not_found`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The file's id, from its message."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, as an attachment.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/questions": {
+      "get": {
+        "operationId": "listMeetingQuestions",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "List the questions of the meeting",
+        "description": "What the participant sees: in a meeting all but the dismissed ones, in a webinar their own and the answered ones, who runs the meeting all. The open ones come first, those most people ask for ahead. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingQuestionPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "askMeetingQuestion",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Ask a question",
+        "description": "Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 400 `meeting_question_invalid`; 429 `meeting_questions_limit` with ten open questions.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingQuestionPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/questions/{question}/actions": {
+      "post": {
+        "operationId": "actOnMeetingQuestion",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Vote for, answer or dismiss a question",
+        "description": "`vote` and `unvote` are for everybody, for open questions of others; `answer` (with a text, or without one when it was answered aloud), `dismiss` and `reopen` for who runs the meeting. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_not_organiser`; 404 `meeting_question_not_found`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "question",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The question's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingQuestionAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingQuestionPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/polls": {
+      "get": {
+        "operationId": "listMeetingPolls",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "List the polls of the meeting",
+        "description": "The newest first. How many chose each answer shows once the poll is closed; before that nobody sees it, nor does who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingPollPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "startMeetingPoll",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Start a poll",
+        "description": "For who runs the meeting: a question and two to ten answers. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_not_organiser`; 400 `meeting_poll_invalid`; 409 `meeting_polls_limit` after 50 in a session.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingPollCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingPollPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/polls/{poll}/votes": {
+      "post": {
+        "operationId": "voteInMeetingPoll",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Vote in a poll",
+        "description": "Once for each participant and account. The server keeps that they voted and how many chose each answer, not who chose what, so a vote cannot be changed. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 400 `meeting_vote_invalid`; 404 `meeting_poll_not_found`; 409 `meeting_poll_voted`, `meeting_poll_closed`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "poll",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The poll's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingVote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingPollPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/meet/{link}/polls/{poll}/actions": {
+      "post": {
+        "operationId": "actOnMeetingPoll",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Close or delete a poll",
+        "description": "For who runs the meeting. `close` shows the result to everybody. Answers the list as it is then. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_not_organiser`; 404 `meeting_poll_not_found`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The unguessable id in the meeting's address, /meet/<link>."
+          },
+          {
+            "name": "X-Meeting-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The participant's key from the join."
+          },
+          {
+            "name": "poll",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The poll's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingPollAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MeetingPollPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/meet/{link}/hand": {
       "post": {
         "operationId": "raiseMeetingHand",
@@ -100177,6 +100920,7 @@
           "locked",
           "wait_for_organiser",
           "allow_guests",
+          "hide_names",
           "rights",
           "starts_at",
           "ends_at",
@@ -100282,6 +101026,10 @@
           "allow_guests": {
             "type": "boolean",
             "description": "People without an account of the meeting's company may join by link."
+          },
+          "hide_names": {
+            "type": "boolean",
+            "description": "The participants do not see each other's names, only their place in the meeting (`#3`). Who runs the meeting sees them, and is seen. 409 `meeting_names_live` for a change while the meeting is live."
           },
           "rights": {
             "$ref": "#/components/schemas/MeetingRights"
@@ -100394,6 +101142,10 @@
           },
           "allow_guests": {
             "type": "boolean"
+          },
+          "hide_names": {
+            "type": "boolean",
+            "description": "The participants do not see each other's names, only their place in the meeting (`#3`). Who runs the meeting sees them, and is seen. 409 `meeting_names_live` for a change while the meeting is live."
           },
           "rights": {
             "$ref": "#/components/schemas/MeetingRights"
@@ -100622,6 +101374,297 @@
         },
         "unevaluatedProperties": false,
         "description": "Your meetings where people wait and nobody who runs them is there."
+      },
+      "MeetingFile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "media_type",
+          "size_bytes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          }
+        },
+        "description": "A file in the meeting chat."
+      },
+      "MeetingQuestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mine",
+          "body",
+          "state",
+          "answer",
+          "votes",
+          "voted",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Who asks, or their place in the meeting (`#3`) where names are hidden."
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "answered",
+              "dismissed"
+            ]
+          },
+          "answer": {
+            "type": "string",
+            "description": "What an organiser wrote, empty when it was answered aloud."
+          },
+          "votes": {
+            "type": "integer",
+            "description": "How many others want it answered."
+          },
+          "voted": {
+            "type": "boolean",
+            "description": "Whether the one who reads it does."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A question to who runs the meeting."
+      },
+      "MeetingQuestionPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingQuestion"
+            }
+          }
+        },
+        "unevaluatedProperties": false,
+        "description": "The questions a participant sees."
+      },
+      "MeetingAsk": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "description": "A question."
+      },
+      "MeetingQuestionAction": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "vote",
+              "unvote",
+              "answer",
+              "dismiss",
+              "reopen"
+            ]
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "For `answer`."
+          }
+        },
+        "description": "What to do with a question."
+      },
+      "MeetingPoll": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "several",
+          "state",
+          "options",
+          "voters",
+          "voted",
+          "few",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "several": {
+            "type": "boolean",
+            "description": "More than one answer may be chosen."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "votes"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "votes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "null while the poll is open."
+                }
+              },
+              "description": "An answer to choose."
+            }
+          },
+          "voters": {
+            "type": "integer",
+            "description": "How many have voted."
+          },
+          "voted": {
+            "type": "boolean",
+            "description": "Whether the one who reads it has."
+          },
+          "few": {
+            "type": "boolean",
+            "description": "Fewer than five people are there, so the result can say who chose what."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A poll."
+      },
+      "MeetingPollPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingPoll"
+            }
+          }
+        },
+        "unevaluatedProperties": false,
+        "description": "The polls of the session."
+      },
+      "MeetingPollCreate": {
+        "type": "object",
+        "required": [
+          "question",
+          "options"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "several": {
+            "type": "boolean"
+          }
+        },
+        "description": "A new poll."
+      },
+      "MeetingVote": {
+        "type": "object",
+        "required": [
+          "options"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The places of the chosen answers, from 0."
+          }
+        },
+        "description": "A vote."
+      },
+      "MeetingPollAction": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "close",
+              "delete"
+            ]
+          }
+        },
+        "description": "What to do with a poll."
       },
       "MeetingPublic": {
         "type": "object",
@@ -100998,6 +102041,7 @@
           "participant_id",
           "name",
           "body",
+          "file",
           "created_at"
         ],
         "additionalProperties": false,
@@ -101018,6 +102062,17 @@
           },
           "body": {
             "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingFile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file sent, with an empty body; null for a text."
           },
           "created_at": {
             "type": "string",

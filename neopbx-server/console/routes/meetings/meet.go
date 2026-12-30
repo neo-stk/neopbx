@@ -236,27 +236,10 @@ func (h *handlers) meetParticipants(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", meetings.ErrNotAdmitted)
 		return
 	}
-	list, err := meetings.Participants(r.Context(), h.d.Store, m)
+	list, err := h.svc.ParticipantsFor(r.Context(), m, p)
 	if err != nil {
 		fail(w, r, "list participants", err)
 		return
-	}
-	h.svc.MarkUnheard(list)
-	if !p.Organises() {
-		// Everybody sees who is in the meeting; only organisers see the
-		// lobby and who left.
-		in := list[:0]
-		for _, q := range list {
-			if q.State == meetings.StateAdmitted {
-				in = append(in, q)
-			}
-		}
-		list = in
-	}
-	for _, q := range list {
-		if !p.Organises() {
-			q.PhoneNumber = ""
-		}
 	}
 	kit.OK(w, r, kit.Page[*meetings.Participant]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
 }
@@ -337,7 +320,7 @@ func (h *handlers) meetMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		after = n
 	}
-	list, err := h.svc.Chat().List(r.Context(), m, after, 200)
+	list, err := h.svc.Chat().List(r.Context(), m, p, after, 200)
 	if err != nil {
 		fail(w, r, "list messages", err)
 		return

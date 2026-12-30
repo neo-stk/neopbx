@@ -52,6 +52,8 @@ export const Meeting = v.object({
 	locked: v.boolean(),
 	wait_for_organiser: v.boolean(),
 	allow_guests: v.boolean(),
+	/** The participants do not see each other's names */
+	hide_names: v.boolean(),
 	rights: Rights,
 	starts_at: v.nullable(v.string()),
 	ends_at: v.nullable(v.string()),
@@ -142,11 +144,20 @@ export type State = v.InferOutput<typeof State>;
 export const Me = v.object({ participant: Participant, meeting: State });
 export type Me = v.InferOutput<typeof Me>;
 
+export const File = v.object({
+	id: v.string(),
+	name: v.string(),
+	media_type: v.string(),
+	size_bytes: v.number()
+});
+export type File = v.InferOutput<typeof File>;
+
 export const Message = v.object({
 	id: v.string(),
 	participant_id: v.nullable(v.string()),
 	name: v.string(),
 	body: v.string(),
+	file: v.nullable(File),
 	created_at: v.string()
 });
 export type Message = v.InferOutput<typeof Message>;
@@ -196,6 +207,7 @@ export interface MeetingFields {
 	locked?: boolean;
 	wait_for_organiser?: boolean;
 	allow_guests?: boolean;
+	hide_names?: boolean;
 	rights?: Rights;
 	starts_at?: string | null;
 	ends_at?: string | null;
@@ -464,3 +476,90 @@ export function dialOut(link: string, key: string, number: string): Promise<Part
 		allowAnonymous: true
 	});
 }
+
+export const Question = v.object({
+	id: v.string(),
+	name: v.string(),
+	mine: v.boolean(),
+	body: v.string(),
+	state: v.picklist(['open', 'answered', 'dismissed']),
+	answer: v.string(),
+	votes: v.number(),
+	voted: v.boolean(),
+	created_at: v.string()
+});
+export type Question = v.InferOutput<typeof Question>;
+export const QuestionPage = pageOf(Question);
+export type QuestionAction = 'vote' | 'unvote' | 'answer' | 'dismiss' | 'reopen';
+
+export const Poll = v.object({
+	id: v.string(),
+	question: v.string(),
+	several: v.boolean(),
+	state: v.picklist(['open', 'closed']),
+	/** votes is null while the poll is open */
+	options: v.array(v.object({ text: v.string(), votes: v.nullable(v.number()) })),
+	voters: v.number(),
+	voted: v.boolean(),
+	/** So few people are there that the result can say who chose what */
+	few: v.boolean(),
+	created_at: v.string()
+});
+export type Poll = v.InferOutput<typeof Poll>;
+export const PollPage = pageOf(Poll);
+
+/** GET and POST /api/meet/{link}/questions..., each answers the list as it is then */
+async function questionsAt(link: string, key: string, path = '', body?: unknown): Promise<Question[]> {
+	const page = await api(wrapped(QuestionPage), `${base(link)}/questions${path}`, {
+		...(body === undefined ? {} : { method: 'POST', body }),
+		headers: keyed(key),
+		allowAnonymous: true
+	});
+	return page.items;
+}
+export const meetingQuestions = (link: string, key: string) => questionsAt(link, key);
+export const askQuestion = (link: string, key: string, body: string) => questionsAt(link, key, '', { body });
+export const actOnQuestion = (link: string, key: string, id: string, action: QuestionAction, answer = '') =>
+	questionsAt(link, key, `/${encodeURIComponent(id)}/actions`, answer ? { action, answer } : { action });
+
+/** GET and POST /api/meet/{link}/polls..., each answers the list as it is then */
+async function pollsAt(link: string, key: string, path = '', body?: unknown): Promise<Poll[]> {
+	const page = await api(wrapped(PollPage), `${base(link)}/polls${path}`, {
+		...(body === undefined ? {} : { method: 'POST', body }),
+		headers: keyed(key),
+		allowAnonymous: true
+	});
+	return page.items;
+}
+export interface NewPoll {
+	question: string;
+	options: string[];
+	several: boolean;
+}
+export const meetingPolls = (link: string, key: string) => pollsAt(link, key);
+export const startPoll = (link: string, key: string, poll: NewPoll) => pollsAt(link, key, '', poll);
+export const votePoll = (link: string, key: string, id: string, options: number[]) =>
+	pollsAt(link, key, `/${encodeURIComponent(id)}/votes`, { options });
+export const actOnPoll = (link: string, key: string, id: string, action: 'close' | 'delete') =>
+	pollsAt(link, key, `/${encodeURIComponent(id)}/actions`, { action });
+
+/** The largest file the chat of a meeting takes */
+export const MAX_FILE = 32 * 1024 * 1024;
+
+/** POST /api/meet/{link}/files */
+export function sendMeetingFile(link: string, key: string, file: Blob, name: string): Promise<Message> {
+	const body = new FormData();
+	body.append('file', file, name);
+	return api(wrapped(Message), `${base(link)}/files`, {
+		method: 'POST',
+		headers: keyed(key),
+		body,
+		allowAnonymous: true
+	});
+}
+
+/** The address of GET /api/meet/{link}/files/{file}, which takes the key as a header */
+export const meetingFileRequest = (link: string, key: string, id: string) => ({
+	path: `${base(link)}/files/${encodeURIComponent(id)}`,
+	headers: keyed(key)
+});

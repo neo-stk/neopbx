@@ -14,6 +14,10 @@ import type {
 	Me,
 	MeetingAction,
 	Message,
+	NewPoll,
+	Poll,
+	Question,
+	QuestionAction,
 	Participant,
 	ParticipantAction,
 	Public,
@@ -39,6 +43,22 @@ export interface SessionDeps {
 	meetingAct(link: string, key: string, action: MeetingAction): Promise<State>;
 	hand(link: string, key: string, raised: boolean): Promise<Participant>;
 	dialOut(link: string, key: string, number: string): Promise<Participant>;
+	questions(link: string, key: string): Promise<Question[]>;
+	ask(link: string, key: string, body: string): Promise<Question[]>;
+	actOnQuestion(
+		link: string,
+		key: string,
+		id: string,
+		action: QuestionAction,
+		answer?: string
+	): Promise<Question[]>;
+	polls(link: string, key: string): Promise<Poll[]>;
+	startPoll(link: string, key: string, poll: NewPoll): Promise<Poll[]>;
+	vote(link: string, key: string, id: string, options: number[]): Promise<Poll[]>;
+	actOnPoll(link: string, key: string, id: string, action: 'close' | 'delete'): Promise<Poll[]>;
+	sendFile(link: string, key: string, file: File): Promise<Message>;
+	/** Saves a file of the chat on the person's device */
+	saveFile(link: string, key: string, file: { id: string; name: string }): Promise<void>;
 	room(): Promise<RoomPort>;
 	/** Waits between two looks at the lobby */
 	wait(ms: number): Promise<void>;
@@ -55,6 +75,9 @@ export type Unavailable = 'not_found' | 'closed' | 'off' | 'error';
 export type Ended = EndReason | 'denied';
 
 export type Panel = 'none' | 'people' | 'chat';
+
+/** What the chat's panel shows */
+export type Talk = 'chat' | 'questions' | 'polls';
 
 /** What to send when joining */
 export interface MediaChoice {
@@ -84,7 +107,11 @@ export class MeetingSession {
 	peers = $state.raw<Peer[]>([]);
 	roster = $state.raw<Participant[]>([]);
 	messages = $state.raw<Message[]>([]);
-	unread = $state(0);
+	questions = $state.raw<Question[]>([]);
+	polls = $state.raw<Poll[]>([]);
+	talk = $state<Talk>('chat');
+	/** What came since the person last looked, by part of the panel */
+	news = $state<Record<Talk, number>>({ chat: 0, questions: 0, polls: 0 });
 	layout = $state<Layout>('grid');
 	panel = $state<Panel>('none');
 	mic = $state(false);
@@ -289,10 +316,14 @@ export class MeetingSession {
 		if (topic !== UPDATE_TOPIC) return;
 		const u = readUpdate(payload);
 		if (!u) return;
-		if (u.kind === 'chat' && u.message) {
-			this.addMessages([u.message]);
+		if (u.kind === 'chat') {
+			// Without the message where names are hidden: read as this person may
+			if (u.message) this.addMessages([u.message]);
+			else void this.refreshChat();
 			return;
 		}
+		if (u.kind === 'questions') return void this.refreshQuestions();
+		if (u.kind === 'polls') return void this.refreshPolls();
 		if (u.kind === 'ask_camera') {
 			if (!this.camera && this.mayUse('camera')) this.askedBy = u.name ?? '';
 			return;
@@ -307,12 +338,102 @@ export class MeetingSession {
 		const fresh = list.filter((m) => !seen.has(m.id));
 		if (!fresh.length) return;
 		this.messages = [...this.messages, ...fresh];
-		if (this.panel !== 'chat') this.unread += fresh.filter((m) => m.participant_id !== this.me?.id).length;
+		this.count('chat', fresh.filter((m) => m.participant_id !== this.me?.id).length);
+	}
+
+	/** Everything new in the chat's panel */
+	get unread(): number {
+		return this.news.chat + this.news.questions + this.news.polls;
+	}
+
+	private count(talk: Talk, more: number) {
+		if (more > 0 && (this.panel !== 'chat' || this.talk !== talk)) this.news[talk] += more;
+	}
+
+	private setQuestions(list: Question[]) {
+		const had = this.questions;
+		this.questions = list;
+		// To who runs the meeting a question is news, to the others an answer to theirs
+		this.count(
+			'questions',
+			list.filter((q) => {
+				const was = had.find((h) => h.id === q.id);
+				return this.organises ? !was && !q.mine : q.mine && q.state === 'answered' && was?.state === 'open';
+			}).length
+		);
+	}
+
+	private setPolls(list: Poll[]) {
+		const had = this.polls;
+		this.polls = list;
+		this.count(
+			'polls',
+			list.filter(
+				(p) => had.find((h) => h.id === p.id)?.state !== p.state && !(this.organises && p.state === 'open')
+			).length
+		);
+	}
+
+	async refreshQuestions(): Promise<void> {
+		if (!this.key) return;
+		await this.deps.questions(this.link, this.key).then(
+			(l) => this.setQuestions(l),
+			() => undefined
+		);
+	}
+
+	async refreshPolls(): Promise<void> {
+		if (!this.key) return;
+		await this.deps.polls(this.link, this.key).then(
+			(l) => this.setPolls(l),
+			() => undefined
+		);
+	}
+
+	ask(body: string): Promise<boolean> {
+		return this.run(async () => this.setQuestions(await this.deps.ask(this.link, this.key, body)));
+	}
+
+	actOnQuestion(id: string, action: QuestionAction, answer = ''): Promise<boolean> {
+		return this.run(async () =>
+			this.setQuestions(await this.deps.actOnQuestion(this.link, this.key, id, action, answer))
+		);
+	}
+
+	startPoll(poll: NewPoll): Promise<boolean> {
+		return this.run(async () => this.setPolls(await this.deps.startPoll(this.link, this.key, poll)));
+	}
+
+	vote(id: string, options: number[]): Promise<boolean> {
+		return this.run(async () => this.setPolls(await this.deps.vote(this.link, this.key, id, options)));
+	}
+
+	actOnPoll(id: string, action: 'close' | 'delete'): Promise<boolean> {
+		return this.run(async () => this.setPolls(await this.deps.actOnPoll(this.link, this.key, id, action)));
+	}
+
+	sendFile(file: File): Promise<boolean> {
+		return this.run(async () => this.addMessages([await this.deps.sendFile(this.link, this.key, file)]));
+	}
+
+	saveFile(file: { id: string; name: string }): Promise<boolean> {
+		return this.run(() => this.deps.saveFile(this.link, this.key, file));
+	}
+
+	/** The name of a tile: the list has it where the room only has a place ("#3") */
+	nameOf(peer: Peer): string {
+		return this.roster.find((p) => p.id === peer.participantId)?.name ?? peer.name;
 	}
 
 	/** Reads the participant, the meeting, the roster and the chat again */
 	async refresh(): Promise<void> {
-		await Promise.all([this.refreshMe(), this.refreshRoster(), this.refreshChat()]);
+		await Promise.all([
+			this.refreshMe(),
+			this.refreshRoster(),
+			this.refreshChat(),
+			this.refreshQuestions(),
+			this.refreshPolls()
+		]);
 	}
 
 	async refreshMe(): Promise<void> {
@@ -388,7 +509,12 @@ export class MeetingSession {
 
 	openPanel(panel: Panel) {
 		this.panel = this.panel === panel ? 'none' : panel;
-		if (this.panel === 'chat') this.unread = 0;
+		if (this.panel === 'chat') this.news[this.talk] = 0;
+	}
+
+	openTalk(talk: Talk) {
+		this.talk = talk;
+		this.news[talk] = 0;
 	}
 
 	/** An organiser's action on a participant; the server says what failed */

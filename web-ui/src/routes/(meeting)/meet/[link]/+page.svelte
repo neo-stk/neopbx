@@ -20,7 +20,7 @@
 	import MediaSettings from '#lib/meetings/MediaSettings.svelte';
 	import { readMedia, type MediaPrefs } from '#lib/meetings/media.ts';
 	import { canShare, shareLink } from '#lib/meetings/share.ts';
-	import ChatPanel from '#lib/meetings/ChatPanel.svelte';
+	import TalkPanel from '#lib/meetings/TalkPanel.svelte';
 	import PeoplePanel from '#lib/meetings/PeoplePanel.svelte';
 	import PreJoin from '#lib/meetings/PreJoin.svelte';
 	import Tile from '#lib/meetings/Tile.svelte';
@@ -276,7 +276,7 @@
 
 		{#if session.panel !== 'none'}
 			<aside class="panel">
-				{#if session.panel === 'people'}<PeoplePanel {session} />{:else}<ChatPanel {session} />{/if}
+				{#if session.panel === 'people'}<PeoplePanel {session} />{:else}<TalkPanel {session} />{/if}
 			</aside>
 		{/if}
 

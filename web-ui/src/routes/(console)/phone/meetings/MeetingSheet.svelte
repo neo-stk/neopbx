@@ -145,6 +145,12 @@
 				hint={t('meetings.field_guests_hint')}
 				bind:checked={form.values.allowGuests}
 			/>
+			<Checkbox
+				class="hide-names"
+				label={t('meetings.field_hide_names')}
+				hint={t('meetings.field_hide_names_hint')}
+				bind:checked={form.values.hideNames}
+			/>
 		</FormSection>
 		<FormSection title={t('meetings.section_rights')}>
 			<Checkbox

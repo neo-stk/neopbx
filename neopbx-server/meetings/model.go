@@ -65,6 +65,8 @@ const (
 	MaxDescription = 4000
 	MaxName        = 80
 	MaxMessage     = 2000
+	MaxQuestion    = 500
+	MaxPollOption  = 200
 	MaxInvitees    = 200
 	// PasscodeMin and PasscodeMax bound a passcode: digits only, so a
 	// caller can type it on a phone.
@@ -99,31 +101,33 @@ type Invitee struct {
 
 // Meeting is a meeting as the API answers it.
 type Meeting struct {
-	ID               string     `json:"id"`
-	DepartmentID     string     `json:"department_id"`
-	Organiser        *Person    `json:"organiser"`
-	Kind             string     `json:"kind"`
-	Title            string     `json:"title"`
-	Description      string     `json:"description"`
-	Link             string     `json:"link"`
-	URL              string     `json:"url"`
-	Number           string     `json:"number"`
-	HasPasscode      bool       `json:"has_passcode"`
-	Passcode         *string    `json:"passcode"`
-	Profile          string     `json:"profile"`
-	Lobby            bool       `json:"lobby"`
-	Locked           bool       `json:"locked"`
-	WaitForOrganiser bool       `json:"wait_for_organiser"`
-	AllowGuests      bool       `json:"allow_guests"`
-	Rights           Rights     `json:"rights"`
-	StartsAt         httpx.Time `json:"starts_at"`
-	EndsAt           httpx.Time `json:"ends_at"`
-	TimeZone         string     `json:"time_zone"`
-	LiveSince        httpx.Time `json:"live_since"`
-	EndedAt          httpx.Time `json:"ended_at"`
-	Invitees         []Invitee  `json:"invitees"`
-	CreatedAt        httpx.Time `json:"created_at"`
-	UpdatedAt        httpx.Time `json:"updated_at"`
+	ID               string  `json:"id"`
+	DepartmentID     string  `json:"department_id"`
+	Organiser        *Person `json:"organiser"`
+	Kind             string  `json:"kind"`
+	Title            string  `json:"title"`
+	Description      string  `json:"description"`
+	Link             string  `json:"link"`
+	URL              string  `json:"url"`
+	Number           string  `json:"number"`
+	HasPasscode      bool    `json:"has_passcode"`
+	Passcode         *string `json:"passcode"`
+	Profile          string  `json:"profile"`
+	Lobby            bool    `json:"lobby"`
+	Locked           bool    `json:"locked"`
+	WaitForOrganiser bool    `json:"wait_for_organiser"`
+	AllowGuests      bool    `json:"allow_guests"`
+	// HideNames keeps the participants' names from each other (names.go).
+	HideNames bool       `json:"hide_names"`
+	Rights    Rights     `json:"rights"`
+	StartsAt  httpx.Time `json:"starts_at"`
+	EndsAt    httpx.Time `json:"ends_at"`
+	TimeZone  string     `json:"time_zone"`
+	LiveSince httpx.Time `json:"live_since"`
+	EndedAt   httpx.Time `json:"ended_at"`
+	Invitees  []Invitee  `json:"invitees"`
+	CreatedAt httpx.Time `json:"created_at"`
+	UpdatedAt httpx.Time `json:"updated_at"`
 
 	id          int64
 	department  int64
@@ -172,6 +176,9 @@ type Participant struct {
 	meetingID int64
 	session   int64
 	accountID int64
+	// place is what stands for the name of a caller whose name the others do
+	// not see, '' while they see it.
+	place string
 }
 
 // RowID is the participant's id in the store.
@@ -187,11 +194,13 @@ func (p *Participant) Organises() bool {
 
 // Message is one chat message of a meeting.
 type Message struct {
-	ID            string     `json:"id"`
-	ParticipantID *string    `json:"participant_id"`
-	Name          string     `json:"name"`
-	Body          string     `json:"body"`
-	CreatedAt     httpx.Time `json:"created_at"`
+	ID            string  `json:"id"`
+	ParticipantID *string `json:"participant_id"`
+	Name          string  `json:"name"`
+	Body          string  `json:"body"`
+	// File is what was sent with the message, or instead of a text (files.go).
+	File      *File      `json:"file"`
+	CreatedAt httpx.Time `json:"created_at"`
 }
 
 // Recording is one recording of a meeting.
@@ -292,10 +301,27 @@ var (
 	// ErrCheckLimit: too many self tests from an address, or at once
 	ErrCheckLimit = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_check_limit"}
 	// ErrCameraAsked: somebody asked them within the last minute
-	ErrCameraAsked    = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_camera_asked"}
-	ErrNotLive        = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
-	ErrDialOutOff     = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
-	ErrDialOutRefused = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}
+	ErrCameraAsked      = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_camera_asked"}
+	ErrNamesLive        = &Problem{Status: http.StatusConflict, Code: "meeting_names_live"}
+	ErrQuestionInvalid  = invalid("meeting_question_invalid")
+	ErrQuestionNotFound = &Problem{Status: http.StatusNotFound, Code: "meeting_question_not_found"}
+	ErrQuestionsLimit   = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_questions_limit"}
+	ErrPollInvalid      = invalid("meeting_poll_invalid")
+	ErrPollNotFound     = &Problem{Status: http.StatusNotFound, Code: "meeting_poll_not_found"}
+	ErrPollClosed       = &Problem{Status: http.StatusConflict, Code: "meeting_poll_closed"}
+	ErrPollsLimit       = &Problem{Status: http.StatusConflict, Code: "meeting_polls_limit"}
+	ErrVoted            = &Problem{Status: http.StatusConflict, Code: "meeting_poll_voted"}
+	ErrVoteInvalid      = invalid("meeting_vote_invalid")
+	ErrFileMissing      = invalid("chat_upload_missing")
+	ErrFileType         = &Problem{Status: http.StatusUnsupportedMediaType, Code: "chat_file_type_refused"}
+	ErrFileTooLarge     = &Problem{Status: http.StatusRequestEntityTooLarge, Code: "chat_file_too_large"}
+	ErrFileInfected     = &Problem{Status: http.StatusUnprocessableEntity, Code: "chat_file_infected"}
+	ErrFileUnchecked    = &Problem{Status: http.StatusServiceUnavailable, Code: "chat_scan_failed"}
+	ErrFilesFull        = &Problem{Status: http.StatusConflict, Code: "meeting_files_full"}
+	ErrFileNotFound     = &Problem{Status: http.StatusNotFound, Code: "chat_file_not_found"}
+	ErrNotLive          = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
+	ErrDialOutOff       = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
+	ErrDialOutRefused   = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}
 	// ErrNoPhoneOnline: none of the person's own phones is online to ring.
 	ErrNoPhoneOnline = &Problem{Status: http.StatusConflict, Code: "meeting_no_phone_online"}
 	// ErrPhoneJoinBusy: the person's phone rings for the meeting already, or

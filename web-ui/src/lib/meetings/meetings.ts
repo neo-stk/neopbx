@@ -41,6 +41,7 @@ export interface FormValues {
 	lobby: boolean;
 	waitForOrganiser: boolean;
 	allowGuests: boolean;
+	hideNames: boolean;
 	webinar: boolean;
 	rights: Rights;
 	invitees: string;
@@ -66,6 +67,7 @@ export function formValues(m: Meeting | null, now: number, zone = ''): FormValue
 		lobby: m?.lobby ?? false,
 		waitForOrganiser: m?.wait_for_organiser ?? false,
 		allowGuests: m?.allow_guests ?? true,
+		hideNames: m?.hide_names ?? false,
 		webinar: m?.profile === 'webinar',
 		rights: m?.rights ?? { audio: true, video: true, screen_share: true, chat: true },
 		invitees: (m?.invitees ?? []).map(inviteeLine).join('\n')
@@ -124,6 +126,7 @@ export function toFields(v: FormValues, personal: boolean, adding: boolean, zone
 		lobby: v.lobby,
 		wait_for_organiser: v.waitForOrganiser,
 		allow_guests: v.allowGuests,
+		hide_names: v.hideNames,
 		rights: v.rights,
 		passcode: v.passcode,
 		invitees: parseInvitees(v.invitees) ?? []

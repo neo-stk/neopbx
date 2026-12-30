@@ -37,7 +37,11 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	db := storetest.Migrated(t)
+	return newWorldOn(t, storetest.Migrated(t))
+}
+
+func newWorldOn(t *testing.T, db *store.DB) *world {
+	t.Helper()
 	f := fakesfu.New()
 	t.Cleanup(f.Close)
 	w := &world{t: t, ctx: context.Background(), db: db, sfu: f, now: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
@@ -742,7 +746,7 @@ func TestChatNeedsAdmissionAndTheRight(t *testing.T) {
 	if err != nil || msg.Body != "Welcome" {
 		t.Fatalf("organiser chat: %v %v", msg, err)
 	}
-	list, err := w.svc.Chat().List(w.ctx, m, 0, 50)
+	list, err := w.svc.Chat().List(w.ctx, m, org.Participant, 0, 50)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("chat list %v %v", list, err)
 	}

@@ -121,6 +121,7 @@
         "ended_at": null,
         "ends_at": null,
         "has_passcode": false,
+        "hide_names": false,
         "id": "<id>",
         "invitees": [],
         "kind": "instant",
@@ -198,6 +199,7 @@
         "ended_at": null,
         "ends_at": null,
         "has_passcode": true,
+        "hide_names": false,
         "id": "<id>",
         "invitees": [],
         "kind": "personal",
@@ -233,6 +235,7 @@
         "ended_at": null,
         "ends_at": "<time>",
         "has_passcode": false,
+        "hide_names": false,
         "id": "<id>",
         "invitees": [],
         "kind": "scheduled",
@@ -268,6 +271,7 @@
         "ended_at": null,
         "ends_at": "<time>",
         "has_passcode": false,
+        "hide_names": false,
         "id": "<id>",
         "invitees": [
          {
@@ -311,6 +315,7 @@
         "ended_at": null,
         "ends_at": "<time>",
         "has_passcode": true,
+        "hide_names": false,
         "id": "<id>",
         "invitees": [
          {
