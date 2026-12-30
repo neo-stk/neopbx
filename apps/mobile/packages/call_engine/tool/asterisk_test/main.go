@@ -40,6 +40,9 @@ func run() error {
 	sipAddr := os.Getenv("NEOPBX_SIP_ADDR")
 	appBin := os.Getenv("CALL_ENGINE_APP_BIN")
 	driverCmd := os.Getenv("CALL_ENGINE_DRIVER_CMD")
+	if os.Getenv("CALL_ENGINE_STANDIN") == "1" {
+		return runStandin(driverCmd)
+	}
 	controlListen := os.Getenv("CALL_ENGINE_CONTROL_LISTEN")
 	if serverURL == "" || password == "" || (appBin == "" && driverCmd == "") {
 		return errors.New("NEOPBX_URL, NEOPBX_PASSWORD and either CALL_ENGINE_APP_BIN or CALL_ENGINE_DRIVER_CMD are required")
