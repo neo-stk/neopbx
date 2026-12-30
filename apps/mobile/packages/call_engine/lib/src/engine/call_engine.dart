@@ -1230,6 +1230,8 @@ class CallEngine {
     final gen = ++_generation;
     _setRegistration(RegistrationState.fetchingCredentials, clearError: true);
 
+    // Beside the credentials, not after them: no call rings until this is done
+    final iceServers = _refreshIceServersBestEffort();
     final credsResult = await _fetchCredentials();
     if (gen != _generation || !_started) {
       return;
@@ -1259,7 +1261,7 @@ class CallEngine {
     final creds = credsResult.credentials!;
     _credentials = creds;
     _scheduleCredentialRefresh(creds);
-    await _refreshIceServersBestEffort();
+    await iceServers;
     if (gen != _generation || !_started) {
       return;
     }
@@ -1394,16 +1396,32 @@ class CallEngine {
     }
   }
 
+  /// How long the registration waits for the relay servers: a request that
+  /// gets no answer would keep the phone away for its whole timeout (#2311).
+  static const Duration iceServersWait = Duration(seconds: 2);
+
+  int _iceServersAsked = 0;
+
+  /// Asks for the relay servers. Done when they are there, or after
+  /// [iceServersWait]; an answer that comes later still counts.
   Future<void> _refreshIceServersBestEffort() async {
     final provider = _config.iceServerProvider;
     if (provider == null) {
       return;
     }
-    try {
-      _iceServers = List<IceServer>.from(await provider.fetchIceServers());
-    } catch (_) {
-      // Relay credentials are helpful, not mandatory for LAN or direct ICE.
+    final asked = ++_iceServersAsked;
+    Future<void> ask() async {
+      try {
+        final servers = List<IceServer>.from(await provider.fetchIceServers());
+        if (asked == _iceServersAsked) {
+          _iceServers = servers;
+        }
+      } catch (_) {
+        // Relay credentials are helpful, not mandatory for LAN or direct ICE.
+      }
     }
+
+    await ask().timeout(iceServersWait, onTimeout: () {});
   }
 
   void _scheduleCredentialRefresh(SipCredentials creds) {

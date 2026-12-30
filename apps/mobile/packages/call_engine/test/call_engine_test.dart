@@ -157,6 +157,33 @@ void main() {
       });
     });
 
+    test('relay servers that do not answer hold the registration for two seconds at most, and count later (#2311)',
+        () {
+      fakeAsync((async) {
+        final answer = Completer<List<IceServer>>();
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          iceServerProvider: CallbackIceServerProvider(() => answer.future),
+        );
+        unawaited(h.engine.start());
+        async.elapse(const Duration(milliseconds: 1900));
+        expect(h.engine.state.registration, RegistrationState.fetchingCredentials);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        answer.complete([
+          IceServer(urls: const <String>['stun:stun.example.com:3478']),
+        ]);
+        async.flushMicrotasks();
+        unawaited(h.engine.dial('201'));
+        async.flushMicrotasks();
+        expect(h.media.createdPeers.single.iceServers, hasLength(1));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('refetches credentials on 401 refusal and fails if password unchanged', () {
       fakeAsync((async) {
         final h = _TestHarness(
