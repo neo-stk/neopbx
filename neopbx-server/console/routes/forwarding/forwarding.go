@@ -606,7 +606,7 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	boxes, err := boxesOffered(r, h.d.Store)
+	boxes, err := boxesOffered(r, h.d.Store, x)
 	if err != nil {
 		routeutil.Internal(w, r, "mailboxes", err)
 		return
@@ -728,14 +728,28 @@ func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extens
 	return boxesSeen(r, q, boxes)
 }
 
-// boxesOffered are the mailboxes boxesSeen accepts, for listTargets.
-func boxesOffered(r *http.Request, q store.Querier) (calling.Reach, error) {
+// boxesOffered are the mailboxes boxesSeen accepts for a rule of extension x,
+// for listTargets: with several companies those of its own.
+func boxesOffered(r *http.Request, q store.Querier, x calling.Extension) (calling.Reach, error) {
+	multi, err := access.MultiCompany(r.Context(), q)
+	if err != nil {
+		return calling.Reach{}, err
+	}
 	scope, account := boxReach(r)
+	within := access.Scope{All: true}
+	if multi {
+		within = access.Scope{IDs: []int64{x.DepartmentID}}
+		if !scope.Contains(x.DepartmentID) {
+			scope = access.Scope{}
+		} else {
+			scope = within
+		}
+	}
 	out := calling.Reach{Kind: voicemail.KindVoicemail, Scope: scope}
 	if account == 0 {
 		return out, nil
 	}
-	own, _, err := voicemail.ListBoxes(r.Context(), q, access.Scope{All: true}, voicemail.BoxFilter{AccountID: account}, 500, 0)
+	own, _, err := voicemail.ListBoxes(r.Context(), q, within, voicemail.BoxFilter{AccountID: account}, 500, 0)
 	for _, b := range own {
 		out.IDs = append(out.IDs, b.ID)
 	}
