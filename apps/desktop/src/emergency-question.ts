@@ -14,19 +14,27 @@ export type Turn = 'go' | 'stay' | 'unasked';
 
 /**
  * Shows the question on the page of `systemId` until `over`. The page says
- * with `shown` that the person sees it; true only for the button that takes
- * the other call.
+ * with `shown` that it has it, and whether the person can see the page, again
+ * whenever that changes; true only for the button that takes the other call.
  */
-export type AskBeside = (systemId: string, shown: () => void, over: AbortSignal) => Promise<boolean>;
+export type AskBeside = (
+	systemId: string,
+	shown: (inSight: boolean) => void,
+	over: AbortSignal
+) => Promise<boolean>;
 
 /** How long a page has to show the question. One that hangs or crashed never does. */
 export const SHOWN_WITHIN_MS = 1_000;
+/** How long the question waits on a page nobody can see: minimised, or behind the lock screen. */
+export const IN_SIGHT_WITHIN_MS = 20_000;
 /** How long a page may not ask again after the person said no. */
 export const QUIET_AFTER_NO_MS = 3_000;
 /** How long what the person pressed still counts when the emergency call ends before their answer. */
 const COUNTS_MS = 60_000;
 
 type Answer = 'take' | 'stay' | 'emergency-over' | 'call-over' | 'replaced' | 'unasked';
+
+const callKey = (systemId: string, callId: string) => JSON.stringify([systemId, callId]);
 
 /** The call the question is about: the last one the person turned to. */
 interface Subject {
@@ -40,6 +48,10 @@ interface Subject {
 export class EmergencyQuestion {
 	private open: { on: string; subject: Subject; end: () => void } | null = null;
 	private readonly quietUntil = new Map<string, number>();
+	/** Calls the person said yes to, by phone system and call id, with the one whose emergency call it was beside */
+	private readonly agreed = new Map<string, string>();
+	/** A yes to a call that was being dialled: it has no id until somebody answers. `not`: the other calls there */
+	private readonly agreedDial = new Map<string, { on: string; not: Set<string> }>();
 
 	constructor(
 		/** What each phone system reported last; one that can't be reached has no call */
@@ -51,17 +63,19 @@ export class EmergencyQuestion {
 	/**
 	 * Whether `systemId`'s page may go on with the call `callId` ('' for one it
 	 * dials). When the emergency call ends before the answer it may too: a call
-	 * that rings always, anything else within a minute.
+	 * that rings always, anything else within a minute. After a yes the same
+	 * call comes back from hold without a question while that emergency call lasts.
 	 */
 	async mayTake(systemId: string, callId: string): Promise<Turn> {
 		const on = this.emergencyBeside(systemId);
-		if (on === null) return 'go';
+		if (on === null || this.agreed.get(callKey(systemId, callId)) === on) return 'go';
 		if (this.now() < (this.quietUntil.get(systemId) ?? 0)) return 'unasked';
 		const rings = this.calls(systemId, 'ringing').includes(callId);
 		// The reports name no call that still rings out: that one can't be seen to end
 		const known = rings || this.calls(systemId, 'active_calls').includes(callId) ? callId : '';
 		const asked = this.now();
 		const said = await this.about(on, systemId, known).answer;
+		if (said === 'take') this.agree(on, systemId, known);
 		if (said === 'stay') this.quietUntil.set(systemId, this.now() + QUIET_AFTER_NO_MS);
 		if (said === 'unasked') return 'unasked';
 		return said === 'take' || (said === 'emergency-over' && (rings || this.now() - asked < COUNTS_MS))
@@ -76,15 +90,33 @@ export class EmergencyQuestion {
 
 	/** After every report: the question goes when the emergency call or the call it is about is over. */
 	changed(): void {
+		this.keepAgreed();
 		if (!this.open) return;
 		const { on, subject } = this.open;
-		const live = [
-			...this.calls(subject.systemId, 'ringing'),
-			...this.calls(subject.systemId, 'active_calls')
-		];
-		if (subject.callId !== '' && !live.includes(subject.callId)) this.close('call-over');
+		if (subject.callId !== '' && !this.live(subject.systemId).includes(subject.callId))
+			this.close('call-over');
 		else if (this.emergencyBeside(subject.systemId) === null) this.close('emergency-over');
 		else if (!this.hasEmergency(on)) this.close('unasked');
+	}
+
+	private agree(on: string, systemId: string, callId: string): void {
+		if (callId !== '') this.agreed.set(callKey(systemId, callId), on);
+		else this.agreedDial.set(systemId, { on, not: new Set(this.live(systemId)) });
+	}
+
+	/** A yes counts beside that emergency call only, and names a dialled call once it is up. */
+	private keepAgreed(): void {
+		for (const [systemId, dial] of this.agreedDial) {
+			for (const id of this.calls(systemId, 'ringing')) dial.not.add(id);
+			const up = this.calls(systemId, 'active_calls').find((id) => !dial.not.has(id));
+			if (up !== undefined) this.agreed.set(callKey(systemId, up), dial.on);
+			if (up !== undefined || !this.hasEmergency(dial.on)) this.agreedDial.delete(systemId);
+		}
+		for (const [key, on] of this.agreed) if (!this.hasEmergency(on)) this.agreed.delete(key);
+	}
+
+	private live(systemId: string): string[] {
+		return [...this.calls(systemId, 'ringing'), ...this.calls(systemId, 'active_calls')];
 	}
 
 	/** Whether an emergency call is up on another phone system than `systemId`. */
@@ -111,7 +143,15 @@ export class EmergencyQuestion {
 
 	private show(on: string, subject: Subject): void {
 		const over = new AbortController();
-		const late = setTimeout(() => mine('unasked'), SHOWN_WITHIN_MS);
+		const unaskedAfter = (ms: number) => setTimeout(() => mine('unasked'), ms);
+		let late = unaskedAfter(SHOWN_WITHIN_MS);
+		let sight: boolean | null = null;
+		const shown = (inSight: boolean) => {
+			if (this.open !== open || inSight === sight) return;
+			sight = inSight;
+			clearTimeout(late);
+			if (!inSight) late = unaskedAfter(IN_SIGHT_WITHIN_MS);
+		};
 		const open = {
 			on,
 			subject,
@@ -124,7 +164,7 @@ export class EmergencyQuestion {
 			if (this.open === open) this.close(a);
 		};
 		this.open = open;
-		this.ask(on, () => clearTimeout(late), over.signal).then(
+		this.ask(on, shown, over.signal).then(
 			(yes) => mine(yes ? 'take' : 'stay'),
 			() => mine('unasked')
 		);

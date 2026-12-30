@@ -163,8 +163,11 @@ export interface DesktopBridge extends FaxPrintoutsBridge {
 	emergencyDialled?(): void;
 	getBesideQuestion?(): Promise<BesideQuestion | null>;
 	onBesideQuestion?(listener: (question: BesideQuestion | null) => void): () => void;
-	/** The person sees the question. Without this within a second it counts as not asked */
-	besideQuestionShown?(id: number): void;
+	/**
+	 * The page has the question on its screen, and whether the person can see the page, again when that changes.
+	 * Without this within a second it counts as not asked, and after 20 seconds out of sight too
+	 */
+	besideQuestionShown?(id: number, inSight: boolean): void;
 	answerBesideQuestion?(id: number, take: boolean): void;
 }
 
@@ -340,7 +343,7 @@ export interface DesktopHost {
 	/** Asks beside this page's emergency call whether the person takes a call on another phone system; null when it can't */
 	askBeside?(
 		emergency: string,
-		shown: () => void
+		shown: (inSight: boolean) => void
 	): { answer: Promise<BesideAnswer>; close: () => void } | null;
 }
 
@@ -477,7 +480,7 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 		// Over by now, which the report says
 		if (!emergency) return report(true);
 		// Nowhere to show it: the app hears nothing, and takes it as not asked
-		const asked = host.askBeside?.(emergency.id, () => bridge.besideQuestionShown?.(q.id));
+		const asked = host.askBeside?.(emergency.id, (inSight) => bridge.besideQuestionShown?.(q.id, inSight));
 		if (!asked) return;
 		shown = { id: q.id, close: asked.close };
 		// When the emergency call is over first, the report says so

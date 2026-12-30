@@ -131,9 +131,10 @@ if (isTopFrame && server && location.origin === server) {
 			besideListeners.add(l);
 			return () => void besideListeners.delete(l);
 		},
-		// The person sees it: without this within a second it counts as not asked
-		besideQuestionShown(id: unknown): void {
-			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideShown, id);
+		// The page has it on its screen, and whether the person can see the page, again when that changes.
+		// Without this within a second it counts as not asked, and after 20 seconds out of sight too
+		besideQuestionShown(id: unknown, inSight: unknown): void {
+			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideShown, id, inSight === true);
 		},
 		answerBesideQuestion(id: unknown, take: unknown): void {
 			if (typeof id === 'number') ipcRenderer.send(CHANNEL.besideAnswer, id, take === true);
