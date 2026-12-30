@@ -1451,10 +1451,10 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     final lock = ref.read(screenLockProvider);
     if (await lock.locked()) {
       _awaitsUnlock = true;
-      await lock.unlocked();
+      final unlocked = await lock.unlocked(() => ref.mounted && _inFront);
       if (!ref.mounted) return;
       _awaitsUnlock = false;
-      return _markSeen();
+      return unlocked ? _markSeen() : null;
     }
     if (ref.mounted && _inFront) await markRead(lastReadId);
   }

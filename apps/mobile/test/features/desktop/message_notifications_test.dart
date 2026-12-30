@@ -17,6 +17,9 @@ import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/calls/call_samples.dart';
+import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -67,6 +70,65 @@ class _Daemon extends DBusObject {
       unawaited(emitSignal('org.freedesktop.Notifications', signal, values));
 }
 
+class _ShownSystem extends Fake implements SystemMessages {
+  final shown = <String>[];
+
+  @override
+  Future<bool> locked() async => false;
+
+  @override
+  Future<void> show({
+    required String systemId,
+    required String conversationId,
+    required String title,
+    required String body,
+    required String discreet,
+  }) async => shown.add(body);
+
+  @override
+  Future<void> close({required String systemId, required String conversationId}) async {}
+
+  @override
+  Stream<({String systemId, String conversationId, String? activation})> get clicks => const Stream.empty();
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class _Calls implements CallStateSource {
+  final _changes = StreamController<CallViewState?>.broadcast();
+
+  @override
+  CallViewState? current;
+
+  void put(CallViewState? call) => _changes.add(current = call);
+
+  @override
+  Stream<CallViewState?> get changes => _changes.stream;
+
+  @override
+  CallActions get actions => CallActions.none;
+
+  @override
+  bool get microphoneAllowed => true;
+}
+
+class _LockedSystem extends Fake implements SystemMessages {
+  bool isLocked = true;
+  int asked = 0;
+
+  @override
+  Future<bool> locked() async {
+    asked++;
+    return isLocked;
+  }
+
+  @override
+  Stream<({String systemId, String conversationId, String? activation})> get clicks => const Stream.empty();
+  @override
+  Future<void> dispose() async {}
+}
+
 class _Links implements DesktopLinks {
   final incoming = StreamController<String>.broadcast();
   @override
@@ -98,7 +160,10 @@ class _Screen extends ScreenLock {
   @override
   Future<bool> locked() async => _until != null;
   @override
-  Future<void> unlocked() async => _until?.future;
+  Future<bool> unlocked(bool Function() wanted) async {
+    await _until?.future;
+    return wanted();
+  }
 }
 
 final _branch = PhoneSystem(
@@ -242,6 +307,46 @@ void main() {
     expect((await notifier.actions.first).conversationId, '4');
   });
 
+  testWidgets('it asks about the lock once for all who wait, and no longer than they do', (tester) async {
+    final system = _LockedSystem();
+    final notifier = DesktopChatNotifier(system, bringForward: (_) async {});
+    var first = true;
+    final answers = <bool>[];
+    unawaited(notifier.unlocked(() => first).then(answers.add));
+    unawaited(notifier.unlocked(() => true).then(answers.add));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(system.asked, 4);
+    expect(answers, isEmpty);
+    first = false;
+    await tester.pump(const Duration(seconds: 2));
+    expect(answers, [false]);
+    system.isLocked = false;
+    await tester.pump(const Duration(seconds: 2));
+    expect(answers, [false, true]);
+
+    system
+      ..isLocked = true
+      ..asked = 0;
+    var last = true;
+    unawaited(notifier.unlocked(() => last).then(answers.add));
+    await tester.pump();
+    last = false;
+    await tester.pump(const Duration(minutes: 1));
+    expect(system.asked, 1, reason: 'nobody waits any longer');
+    expect(answers, [false, true, false]);
+    unawaited(notifier.dispose());
+    await tester.pump();
+  });
+
+  test('only the whole key fits', () {
+    expect(isMessageLinkKey('0123', '0123'), isTrue);
+    for (final other in ['', '012', '0124', '1123', '01234']) {
+      expect(isMessageLinkKey(other, '0123'), isFalse, reason: other);
+    }
+  });
+
   group('in the app', () {
     const desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
     late FakeChatRepository chat;
@@ -358,6 +463,52 @@ void main() {
       screen.unlock();
       await tester.pumpAndSettle();
       expect(chat.readMarksSent.last.$2, '9002', reason: 'another program is in front now');
+    }, variant: desktop);
+
+    testWidgets('a message waits until no call rings, and goes when it was read meanwhile', (tester) async {
+      final calls = _Calls();
+      final system = _ShownSystem();
+      final container = await start(
+        tester,
+        overrides: [
+          callStateSourceProvider.overrideWithValue(calls),
+          desktopSystemMessagesProvider.overrideWithValue(system),
+        ],
+      );
+      final notifier = container.read(desktopChatNotifierProvider);
+      Future<void> message(String conversation, String body) async {
+        await notifier.showMessage(
+          ChatLocalNotification(
+            systemId: 'fernhill',
+            conversationId: conversation,
+            title: 'Jonas Weber',
+            body: body,
+            publicBody: 'New message',
+            hidePreview: false,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      await message('1', 'before');
+      expect(system.shown, ['before']);
+      calls.put(CallSamples.incoming);
+      await tester.pump(const Duration(milliseconds: 100));
+      await message('1', 'first');
+      await message('1', 'second');
+      await message('2', 'read on the phone');
+      expect(system.shown, ['before']);
+      await notifier.cancelConversation(systemId: 'fernhill', conversationId: '2');
+      calls.put(CallSamples.active);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(system.shown, ['before', 'second']);
+      calls.put(CallSamples.secondRings);
+      await tester.pump(const Duration(milliseconds: 100));
+      await message('1', 'third');
+      expect(system.shown, hasLength(2));
+      calls.put(null);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(system.shown, ['before', 'second', 'third']);
     }, variant: desktop);
 
     group('a link', () {
