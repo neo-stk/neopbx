@@ -90,7 +90,7 @@ function message(over: Partial<Message> = {}): Message {
 		id: 'msg-1',
 		box_id: 'box-1',
 		call_id: 'call-1',
-		caller_number: '+4930123456',
+		caller_number: '+493023125418',
 		caller_name: 'Sam Example',
 		caller_extension_id: null,
 		received_at: '2026-12-30T02:00:00Z',
