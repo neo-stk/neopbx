@@ -25,6 +25,7 @@ type fakeUpdate struct {
 	code       int
 	err        error
 	runCode    int
+	runCodes   []int // what the first runs give, before runCode
 	prove      func(path string) error
 	links      func(path string) error
 	elevated   [][]string
@@ -105,6 +106,9 @@ func (f *fakeUpdate) run(exe string, args []string) (int, error) {
 		panic("the installer runs while the app may start")
 	}
 	f.ran = append(f.ran, append([]string{exe}, args...))
+	if n := len(f.ran); n <= len(f.runCodes) {
+		return f.runCodes[n-1], nil
+	}
 	return f.runCode, nil
 }
 
@@ -487,6 +491,21 @@ func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing
 	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
 	if len(f.ran) != 0 || len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe")}) || resultOf(t, filepath.Join(folder, "result")) != "failed fax_printer 1.1.0" {
 		t.Fatalf("a fax printer that stays: ran %q started %q startedGUI %q", f.ran, f.started, f.startedGUI)
+	}
+
+	// A file in use: once more, until the installer had them all
+	folder = t.TempDir()
+	f = &fakeUpdate{runCodes: []int{installerInUse, installerInUse, 0}}
+	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
+	if len(f.ran) != 3 || len(f.startedGUI) != 1 || resultOf(t, filepath.Join(folder, "result")) != "ok 1.1.0" {
+		t.Fatalf("files in use: ran %q startedGUI %q result %q", f.ran, f.startedGUI, resultOf(t, filepath.Join(folder, "result")))
+	}
+	// Never free: said, the app back
+	folder = t.TempDir()
+	f = &fakeUpdate{runCode: installerInUse}
+	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
+	if len(f.ran) != installTries || len(f.startedGUI) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed installer 1.1.0" {
+		t.Fatalf("files never free: ran %d times, startedGUI %q", len(f.ran), f.startedGUI)
 	}
 
 	// The installer fails: said, the app back

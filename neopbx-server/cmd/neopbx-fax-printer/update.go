@@ -252,6 +252,27 @@ func startApp(sys updateSystem, a updateArgs) {
 	_, _ = sys.startGUI(filepath.Join(a.dir, "neopbx.exe"), args)
 }
 
+// installerInUse is the exit code of the per-account installer when a file of
+// the app was in use and stayed the old one (apps/mobile/windows/packaging/neopbx.nsi).
+const installerInUse = 6
+
+// installTries is how often the installer runs when files are in use.
+const installTries = 10
+
+// installOnceFree runs the per-account installer, again while files of the app
+// are in use: a start that holdStarts ends has them open for a moment.
+func installOnceFree(sys updateSystem, a updateArgs) (code int, err error) {
+	for range installTries {
+		if here, _, err := sys.running(a.dir, "neopbx.exe"); err != nil || here == 0 {
+			if code, err := sys.run(a.pkg, []string{"/S"}); err != nil || code != installerInUse {
+				return code, err
+			}
+		}
+		time.Sleep(pollEvery)
+	}
+	return installerInUse, nil
+}
+
 // updateHelper is the account's side (see the top of this file).
 func updateHelper(args []string, sys updateSystem) int {
 	a := parseUpdate("helper", args)
@@ -272,7 +293,7 @@ func updateHelper(args []string, sys updateSystem) int {
 			startApp(sys, a)
 			return 1
 		}
-		code, err := sys.run(a.pkg, []string{"/S"})
+		code, err := installOnceFree(sys, a)
 		if err != nil || code != 0 {
 			writeText(a.result, "failed installer "+a.version)
 		} else {

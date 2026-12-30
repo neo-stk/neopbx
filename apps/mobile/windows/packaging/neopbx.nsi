@@ -78,6 +78,13 @@ Section "NeoPBX"
   ClearErrors
   ; The runner's own test program stays out
   File /r /x desktop_sound_test.exe "${BUILD}\*.*"
+  ; Without anybody to ask, a file in use is skipped: a start of the app holds its files for a moment even when
+  ; it ends at once. Exit code 6 says so, and the update's helper runs this installer again
+  IfErrors 0 files_there
+    IfSilent 0 files_there
+      SetErrorLevel 6
+      Quit
+  files_there:
   ; Which package this is, for the updater.
   FileOpen $0 "$INSTDIR\package-kind" w
   FileWrite $0 "exe$\r$\n"
