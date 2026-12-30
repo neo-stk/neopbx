@@ -25,7 +25,9 @@ if [ "$device" = macos ]; then
   [ -n "$into" ] || { echo "ci_desktop_standin_calls.sh: ffmpeg does not list BlackHole 2ch" >&2; exit 1; }
   pcm='-f s16le -ar 48000 -ac 1'
   export CALL_ENGINE_MIC_CMD="ffmpeg -hide_banner -loglevel error -fflags nobuffer $pcm -i pipe:0 -f audiotoolbox -audio_device_index $into -"
-  export CALL_ENGINE_SPEAKER_CMD="ffmpeg -hide_banner -loglevel error -nostdin -fflags nobuffer -f avfoundation -i ':BlackHole 16ch' $pcm -flush_packets 1 pipe:1"
+  listen="$(mktemp -d)/mac_listen"
+  swiftc -O -o "$listen" tool/mac_listen.swift
+  export CALL_ENGINE_SPEAKER_CMD="'$listen' 'BlackHole 16ch'"
 fi
 if [ "$device" = windows ]; then
   pwsh -NoProfile -File tool/windows_sound_devices.ps1
