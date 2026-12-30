@@ -10,8 +10,13 @@
 	import { ui } from '#lib/caller/ui.svelte.ts';
 	import VoicemailList from '#lib/caller/VoicemailList.svelte';
 	import VoicemailMessage from '#lib/caller/VoicemailMessage.svelte';
+	import { voicemail } from '#lib/caller/voicemail.svelte.ts';
 
-	const picked = $derived(ui.selected?.kind === 'voicemail' ? ui.selected.message : null);
+	const picked = $derived.by(() => {
+		if (ui.selected?.kind !== 'voicemail') return null;
+		const m = ui.selected.message;
+		return voicemail.messages.find((x) => x.id === m.id) ?? m;
+	});
 	const back = () => (ui.selected = null);
 </script>
 
