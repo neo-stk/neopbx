@@ -318,6 +318,14 @@ type signerSummary struct {
 	KeyFingerprint string `json:"key_fingerprint,omitempty"`
 }
 
+func isOwnerSession(r *http.Request) bool {
+	if !signinsettings.IsOwner(r) {
+		return false
+	}
+	p := authn.From(r)
+	return p != nil && p.Token == nil && p.Impersonator == nil && (p.Session != nil || p.App != nil)
+}
+
 type installConflict struct {
 	PackageID      string        `json:"package_id"`
 	PackageName    string        `json:"package_name"`
@@ -326,6 +334,7 @@ type installConflict struct {
 	NextSHA256     string        `json:"next_sha256"`
 	CurrentSigner  signerSummary `json:"current_signer"`
 	NextSigner     signerSummary `json:"next_signer"`
+	Unsigned       bool          `json:"unsigned,omitempty"`
 	SignerChanged  bool          `json:"signer_changed"`
 	Downgrade      bool          `json:"downgrade"`
 	RequiresOwner  bool          `json:"requires_owner"`
@@ -368,7 +377,7 @@ func lookupSigner(keys []extkit.TrustedKey, signed bool, keyID, fallbackName str
 func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []byte, sourceKind, sourceURL string, allowUnsigned, allowDowngrade, allowSignerChange, requireVerified bool, expectedSHA256 string, extraKeys []extkit.TrustedKey) {
 	expectedSHA256 = strings.TrimSpace(expectedSHA256)
 	isRemote := sourceKind == themestore.SourceURL || sourceKind == themestore.SourceDirectory
-	if isRemote && (allowDowngrade || allowSignerChange) && expectedSHA256 == "" {
+	if isRemote && (allowUnsigned || allowDowngrade || allowSignerChange) && expectedSHA256 == "" {
 		kit.FailCode(w, r, http.StatusUnprocessableEntity, "Confirming a remote install requires the SHA-256 digest shown in the confirmation prompt.", "theme_digest_required")
 		return
 	}
@@ -403,10 +412,6 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 			kit.FailCode(w, r, http.StatusUnprocessableEntity, fmt.Sprintf("Package signature could not be verified (%s).", vr.Reason), "theme_signature_invalid")
 			return
 		}
-		if !allowUnsigned {
-			kit.FailCode(w, r, http.StatusUnprocessableEntity, "This package is unsigned. Confirm installation to continue.", "theme_unsigned_confirm_required")
-			return
-		}
 	}
 	b, err := extkit.OpenZip(raw)
 	if err != nil {
@@ -419,6 +424,22 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 	}
 	if !b.Manifest.SupportsProduct(extkit.ProductNeoPBX) {
 		kit.FailCode(w, r, http.StatusBadRequest, "Package does not target NeoPBX.", "theme_package_incompatible")
+		return
+	}
+	if !requireVerified && !vr.Verified && !allowUnsigned {
+		kit.JSON(w, r, http.StatusUnprocessableEntity, installConflictResponse{
+			Success: false,
+			Error:   "This package is unsigned. Confirm installation to continue.",
+			Code:    "theme_unsigned_confirm_required",
+			Conflict: installConflict{
+				PackageID:   b.Manifest.ID,
+				PackageName: b.Manifest.Name,
+				NextVersion: b.Manifest.Version,
+				NextSHA256:  b.ArchiveSHA256,
+				NextSigner:  signerSummary{Signed: false},
+				Unsigned:    true,
+			},
+		})
 		return
 	}
 	ctx := r.Context()
@@ -449,7 +470,7 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		}
 		signerChanged := prevSigned && (!vr.Verified || vr.KeyID != prevSignerKeyID)
 		isDowngrade := found && extkit.CompareSemver(b.Manifest.Version, existing.Version) < 0
-		if signerChanged && allowSignerChange && !signinsettings.IsOwner(r) {
+		if signerChanged && allowSignerChange && !isOwnerSession(r) {
 			return errOwnerOnly
 		}
 		if (signerChanged && !allowSignerChange) || (isDowngrade && !allowDowngrade) {
@@ -534,7 +555,7 @@ func (h *handlers) installArchive(w http.ResponseWriter, r *http.Request, raw []
 		})
 	})
 	if errors.Is(err, errOwnerOnly) {
-		signinsettings.OwnerOnly(w, r)
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	if errors.As(err, &conflictErr) {
@@ -790,6 +811,10 @@ func (h *handlers) deleteTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	if rec.SourceKind == themestore.SourceBuiltin {
+		kit.FailCode(w, r, http.StatusForbidden, "Built-in themes cannot be deleted.", "theme_builtin_delete_forbidden")
 		return
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
@@ -1350,7 +1375,8 @@ func (h *handlers) listPackageSigners(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) liftPackageSigner(w http.ResponseWriter, r *http.Request) {
-	if !signinsettings.OwnerOnly(w, r) {
+	if !isOwnerSession(r) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors."+signinsettings.OwnerCode, signinsettings.OwnerCode)
 		return
 	}
 	pkgID := strings.TrimSpace(r.PathValue("package_id"))

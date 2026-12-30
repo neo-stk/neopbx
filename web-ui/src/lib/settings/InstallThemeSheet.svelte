@@ -52,15 +52,15 @@
 
 	// URL tab state.
 	let url = $state('');
-	let urlAllowUnsigned = $state(false);
 
 	// Directory tab state.
 	let selectedDirId = $state('');
 	let catalog = $state<DirectoryEntry[]>([]);
 	let loadingCatalog = $state(false);
 
-	// Replacement confirmation state (signer change or downgrade).
+	// Replacement or unsigned confirmation state (pins SHA-256 digest).
 	type InstallAttempt = (flags?: {
+		allowUnsigned?: boolean;
 		allowDowngrade?: boolean;
 		allowSignerChange?: boolean;
 		expectedSha256?: string;
@@ -118,6 +118,7 @@
 		try {
 			const saved = await withStepUp(() =>
 				retry({
+					allowUnsigned: conflict.unsigned || !conflict.next_signer.signed || undefined,
 					allowDowngrade: conflict.downgrade,
 					allowSignerChange: conflict.signer_changed,
 					expectedSha256: conflict.next_sha256
@@ -160,8 +161,7 @@
 			message = t('settings.appearance.packages_url_required');
 			return;
 		}
-		const unsigned = !requireSigned && urlAllowUnsigned;
-		void runInstall((flags) => installThemeFromURL(trimmed, unsigned, flags));
+		void runInstall((flags) => installThemeFromURL(trimmed, Boolean(flags?.allowUnsigned), flags));
 	}
 
 	async function loadCatalog(id: string) {
@@ -226,7 +226,6 @@
 				<Notice tone="info" message={t('settings.appearance.packages_signed_required')} />
 			{:else}
 				<Notice tone="warning" message={t('settings.appearance.packages_unsigned_warning')} />
-				<Checkbox label={t('settings.appearance.packages_allow_unsigned')} bind:checked={urlAllowUnsigned} />
 			{/if}
 		{:else}
 			<Field label={t('settings.appearance.packages_dir_label')}>
@@ -282,7 +281,9 @@
 		size="small"
 		title={conflict.signer_changed
 			? t('settings.appearance.packages_confirm_signer_title')
-			: t('settings.appearance.packages_confirm_downgrade_title')}
+			: conflict.unsigned
+				? t('settings.appearance.packages_unsigned')
+				: t('settings.appearance.packages_confirm_downgrade_title')}
 		beforeclose={() => !busy}
 		onclose={() => (pendingConflict = null)}
 	>

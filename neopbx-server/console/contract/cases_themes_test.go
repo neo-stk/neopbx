@@ -73,6 +73,7 @@ func init() {
 			Name: "upload-unsigned-refused", Method: "POST", Path: "/api/themes/upload",
 			Multipart: []contract.Part{{Field: "file", FileName: "contract.neopkg", ContentType: "application/zip", Content: pkgBytes}},
 			Roles:     admin, Headers: bearer, NoCookies: true,
+			Volatile: []string{"conflict.next_sha256"},
 		},
 		contract.Case{
 			Name: "upload", Method: "POST", Path: "/api/themes/upload",

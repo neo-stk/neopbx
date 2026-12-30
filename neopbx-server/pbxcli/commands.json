@@ -26297,6 +26297,13 @@
           "type": "bool",
           "help": "confirm replacing a package signed by a different key",
           "field": "allow_signer_change"
+        },
+        {
+          "name": "expected-sha256",
+          "in": "body",
+          "type": "string",
+          "help": "SHA-256 hex digest shown in the confirmation prompt",
+          "field": "expected_sha256"
         }
       ],
       "examples": [
@@ -26337,6 +26344,13 @@
           "type": "bool",
           "help": "confirm replacing a package signed by a different key",
           "field": "allow_signer_change"
+        },
+        {
+          "name": "expected-sha256",
+          "in": "body",
+          "type": "string",
+          "help": "SHA-256 hex digest shown in the confirmation prompt",
+          "field": "expected_sha256"
         }
       ],
       "examples": [
@@ -26378,6 +26392,13 @@
           "type": "bool",
           "help": "confirm replacing a package signed by a different key",
           "field": "allow_signer_change"
+        },
+        {
+          "name": "expected-sha256",
+          "in": "body",
+          "type": "string",
+          "help": "SHA-256 hex digest shown in the confirmation prompt",
+          "field": "expected_sha256"
         }
       ],
       "examples": [

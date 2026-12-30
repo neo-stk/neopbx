@@ -141,6 +141,7 @@ export const ThemeInstallConflict = v.object({
 	next_signer: ThemeSignerSummary,
 	signer_changed: v.boolean(),
 	downgrade: v.boolean(),
+	unsigned: v.optional(v.boolean(), false),
 	requires_owner: v.boolean()
 });
 export type ThemeInstallConflict = v.InferOutput<typeof ThemeInstallConflict>;
@@ -151,9 +152,9 @@ const ThemeInstallConflictBody = v.looseObject({
 	conflict: ThemeInstallConflict
 });
 
-/** Extracts structured conflict details from a 409 theme install response. */
+/** Extracts structured conflict details from a 409 or 422 theme install response. */
 export function parseInstallConflict(err: unknown): ThemeInstallConflict | null {
-	if (!(err instanceof ApiError) || err.status !== 409) return null;
+	if (!(err instanceof ApiError) || (err.status !== 409 && err.status !== 422)) return null;
 	const parsed = v.safeParse(ThemeInstallConflictBody, err.data);
 	return parsed.success ? parsed.output.conflict : null;
 }

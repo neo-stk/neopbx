@@ -83370,7 +83370,7 @@
             "$ref": "#/components/responses/PayloadTooLarge"
           },
           "422": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ThemeInstallConflict"
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
@@ -83464,7 +83464,7 @@
             "$ref": "#/components/responses/Error"
           },
           "422": {
-            "$ref": "#/components/responses/Error"
+            "$ref": "#/components/responses/ThemeInstallConflict"
           },
           "502": {
             "$ref": "#/components/responses/Error"
@@ -126426,11 +126426,17 @@
           "next_version": {
             "type": "string"
           },
+          "next_sha256": {
+            "type": "string"
+          },
           "current_signer": {
             "$ref": "#/components/schemas/ThemeSignerSummary"
           },
           "next_signer": {
             "$ref": "#/components/schemas/ThemeSignerSummary"
+          },
+          "unsigned": {
+            "type": "boolean"
           },
           "signer_changed": {
             "type": "boolean"

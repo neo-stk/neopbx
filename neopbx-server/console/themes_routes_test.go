@@ -134,8 +134,13 @@ func repackThemeWith(t *testing.T, baseRaw []byte, replace map[string][]byte) ([
 }
 
 func manifestWithVersion(t *testing.T, b *extkit.Bundle, version string) []byte {
+	return manifestWithIDAndVersion(t, b, b.Manifest.ID, version)
+}
+
+func manifestWithIDAndVersion(t *testing.T, b *extkit.Bundle, id, version string) []byte {
 	t.Helper()
 	m := b.Manifest
+	m.ID = id
 	m.Version = version
 	raw, err := json.Marshal(m)
 	if err != nil {
@@ -289,8 +294,22 @@ func TestThemePackagesLifecycleRBACAndDepartmentIsolation(t *testing.T) {
 			t.Fatalf("exported archive invalid: %v", err)
 		}
 
-		// Deleting the active theme resets server-wide theme back to built-in.
-		owner.do("DELETE", "/api/themes/"+demoID, nil).want(t, 200, "delete active")
+		// Built-in themes cannot be deleted through the API.
+		if delB := owner.do("DELETE", "/api/themes/"+demoID, nil); delB.status != 403 || delB.code() != "theme_builtin_delete_forbidden" {
+			t.Fatalf("expected built-in delete refused, got %d %s", delB.status, delB.raw)
+		}
+
+		// Upload a custom theme, activate it, then delete it: resets server-wide theme back to built-in.
+		baseB, baseRaw, err := extkit.SlateCyanBundle()
+		if err != nil {
+			t.Fatal(err)
+		}
+		customRaw, _ := repackThemeWith(t, baseRaw, map[string][]byte{
+			"manifest.json": manifestWithIDAndVersion(t, baseB, "org.example.theme.removable", "1.0.0"),
+		})
+		customID := owner.uploadMultipart("/api/themes/upload", "file", "removable.neopkg", customRaw, map[string]string{"allow_unsigned": "true"}).want(t, 200, "upload removable").data()["id"].(string)
+		owner.do("POST", "/api/themes/"+customID+"/activate", nil).want(t, 200, "activate removable")
+		owner.do("DELETE", "/api/themes/"+customID, nil).want(t, 200, "delete active")
 		if active := anon.do("GET", "/api/theme/active", nil).want(t, 200, "after delete").data(); active["source"] != "builtin" {
 			t.Fatalf("expected builtin after deleting active theme: %+v", active)
 		}
@@ -728,7 +747,50 @@ func TestThemeSignerRememberedPastDeleteAndOwnerLift(t *testing.T) {
 			t.Fatalf("non-owner lift signer: %d %s", a3.status, a3.raw)
 		}
 
-		// 3. Owner sees remembered signer and lifts it.
+		// Owner's API token must NOT lift remembered signer or confirm a signer change (browser/app session only).
+		tokData := owner.do("POST", "/api/tokens", map[string]any{"name": "owner-theme-tok", "permissions": []string{"theme.manage"}}).want(t, 201, "owner token").data()
+		ownerTok := s.client("192.0.2.88")
+		ownerTok.bearer = tokData["token"].(string)
+		if at1 := ownerTok.do("DELETE", "/api/packages/signers/org.example.theme.pinned", nil); at1.status != 403 {
+			t.Fatalf("owner API token must not lift remembered signer: %d %s", at1.status, at1.raw)
+		}
+		if at2 := ownerTok.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true"}); at2.status != 403 {
+			t.Fatalf("owner API token must not confirm signer change: %d %s", at2.status, at2.raw)
+		}
+
+		// Built-in theme cannot be deleted via API.
+		themesList := owner.do("GET", "/api/themes", nil).want(t, 200, "list themes").items()
+		var builtinID string
+		for _, item := range themesList {
+			m := item.(map[string]any)
+			if m["source_kind"] == "builtin" {
+				builtinID = m["id"].(string)
+				break
+			}
+		}
+		if builtinID == "" {
+			t.Fatal("expected seeded builtin theme")
+		}
+		if delB := owner.do("DELETE", "/api/themes/"+builtinID, nil); delB.status != 403 || delB.code() != "theme_builtin_delete_forbidden" {
+			t.Fatalf("expected 403 theme_builtin_delete_forbidden for built-in theme, got %d %s", delB.status, delB.raw)
+		}
+
+		// 3. Owner signed in interactively confirms unsigned package over remembered signed package -> old signer is forgotten.
+		owner.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true", "allow_signer_change": "true"}).want(t, 200, "owner confirm unsigned over remembered signed")
+		afterForget := owner.do("GET", "/api/packages/signers", nil).want(t, 200, "signers after unsigned confirm")
+		if strings.Contains(string(afterForget.raw), "org.example.theme.pinned") {
+			t.Fatalf("expected old signer forgotten after confirmed unsigned install: %s", afterForget.raw)
+		}
+
+		// 4. Re-install signed, delete, then owner lifts the remembered signer so system admin can install unsigned.
+		owner.uploadMultipart("/api/themes/upload", "file", "pinned-signed.neopkg", signedRaw, nil).want(t, 200, "reinstall signed")
+		curList := owner.do("GET", "/api/themes", nil).want(t, 200, "list").items()
+		for _, item := range curList {
+			m := item.(map[string]any)
+			if m["package_id"] == "org.example.theme.pinned" {
+				owner.do("DELETE", "/api/themes/"+m["id"].(string), nil).want(t, 200, "delete signed again")
+			}
+		}
 		listAns := owner.do("GET", "/api/packages/signers", nil)
 		listAns.want(t, 200, "list remembered signers")
 		if !strings.Contains(string(listAns.raw), "org.example.theme.pinned") || !strings.Contains(string(listAns.raw), "pin-key-1") {
@@ -736,7 +798,7 @@ func TestThemeSignerRememberedPastDeleteAndOwnerLift(t *testing.T) {
 		}
 		owner.do("DELETE", "/api/packages/signers/org.example.theme.pinned", nil).want(t, 200, "owner lift signer")
 
-		// 4. After owner lifts the remembered signer, system admin can install the unsigned package.
+		// 5. After owner lifts the remembered signer, system admin can install the unsigned package.
 		admin.uploadMultipart("/api/themes/upload", "file", "pinned.neopkg", customRaw, map[string]string{"allow_unsigned": "true"}).want(t, 200, "install unsigned after lift")
 	})
 }
@@ -767,13 +829,55 @@ func TestThemeURLInstallConfirmChecksDigest(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		// Install v2 first.
+		// Confirming allow_unsigned on a remote URL without expected_sha256 must be refused.
 		served = v2Raw
-		owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true}).want(t, 200, "url install v2")
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true}); a.status != 422 || a.code() != "theme_digest_required" {
+			t.Fatalf("unsigned url confirm without digest: %d %s", a.status, a.raw)
+		}
 
-		// Request v1 -> 409 conflict returns next_sha256.
+		// Initial unsigned URL request returns 422 theme_unsigned_confirm_required WITH next_sha256.
+		unsignedAns := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg"})
+		if unsignedAns.status != 422 || unsignedAns.code() != "theme_unsigned_confirm_required" {
+			t.Fatalf("expected 422 theme_unsigned_confirm_required, got %d %s", unsignedAns.status, unsignedAns.raw)
+		}
+		var unsignedBody struct {
+			Conflict struct {
+				PackageID  string `json:"package_id"`
+				NextSHA256 string `json:"next_sha256"`
+				Unsigned   bool   `json:"unsigned"`
+			} `json:"conflict"`
+		}
+		if err := json.Unmarshal([]byte(unsignedAns.raw), &unsignedBody); err != nil || len(unsignedBody.Conflict.NextSHA256) != 64 || !unsignedBody.Conflict.Unsigned {
+			t.Fatalf("missing unsigned confirm digest: %s", unsignedAns.raw)
+		}
+
+		// Swapping the file before confirming unsigned fails with 409 theme_digest_mismatch.
+		served = altV1Raw
+		if a := owner.do("POST", "/api/themes/install-url", map[string]any{
+			"url":             srv.URL + "/theme.neopkg",
+			"allow_unsigned":  true,
+			"expected_sha256": unsignedBody.Conflict.NextSHA256,
+		}); a.status != 409 || a.code() != "theme_digest_mismatch" {
+			t.Fatalf("unsigned url confirm swapped archive: %d %s", a.status, a.raw)
+		}
+
+		// Install v2 with confirmed digest.
+		served = v2Raw
+		owner.do("POST", "/api/themes/install-url", map[string]any{
+			"url":             srv.URL + "/theme.neopkg",
+			"allow_unsigned":  true,
+			"expected_sha256": unsignedBody.Conflict.NextSHA256,
+		}).want(t, 200, "url install v2")
+
+		// Request v1 -> 422 unsigned confirm gives v1 digest, then 409 downgrade conflict returns same next_sha256.
 		served = v1Raw
-		conflictAns := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true})
+		v1Sum := sha256.Sum256(v1Raw)
+		v1SHA := hex.EncodeToString(v1Sum[:])
+		conflictAns := owner.do("POST", "/api/themes/install-url", map[string]any{
+			"url":             srv.URL + "/theme.neopkg",
+			"allow_unsigned":  true,
+			"expected_sha256": v1SHA,
+		})
 		if conflictAns.status != 409 || conflictAns.code() != "theme_downgrade_confirm_required" {
 			t.Fatalf("url downgrade conflict: %d %s", conflictAns.status, conflictAns.raw)
 		}
@@ -782,11 +886,11 @@ func TestThemeURLInstallConfirmChecksDigest(t *testing.T) {
 				NextSHA256 string `json:"next_sha256"`
 			} `json:"conflict"`
 		}
-		if err := json.Unmarshal([]byte(conflictAns.raw), &body); err != nil || len(body.Conflict.NextSHA256) != 64 {
+		if err := json.Unmarshal([]byte(conflictAns.raw), &body); err != nil || body.Conflict.NextSHA256 != v1SHA {
 			t.Fatalf("missing next_sha256: %s", conflictAns.raw)
 		}
 
-		// Confirming without expected_sha256 is refused.
+		// Confirming downgrade without expected_sha256 is refused.
 		if a := owner.do("POST", "/api/themes/install-url", map[string]any{"url": srv.URL + "/theme.neopkg", "allow_unsigned": true, "allow_downgrade": true}); a.status != 422 || a.code() != "theme_digest_required" {
 			t.Fatalf("url confirm without digest: %d %s", a.status, a.raw)
 		}

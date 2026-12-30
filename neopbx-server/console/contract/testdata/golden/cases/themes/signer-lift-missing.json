@@ -13,7 +13,7 @@
    "roles": [
     "owner"
    ],
-   "status": 404,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -33,8 +33,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "package_signer_not_found",
-     "error": "No remembered signer exists for this package ID.",
+     "code": "owner_only_setting",
+     "error": "Only an owner can change this, because it decides where sign-ins and password mails go.",
      "success": false
     }
    }

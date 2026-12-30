@@ -35,6 +35,23 @@
     "kind": "json",
     "json": {
      "code": "theme_unsigned_confirm_required",
+     "conflict": {
+      "current_signer": {
+       "signed": false
+      },
+      "current_version": "",
+      "downgrade": false,
+      "next_sha256": "<volatile>",
+      "next_signer": {
+       "signed": false
+      },
+      "next_version": "1.0.0",
+      "package_id": "org.neopbx.theme.contract-test",
+      "package_name": "Contract Test",
+      "requires_owner": false,
+      "signer_changed": false,
+      "unsigned": true
+     },
      "error": "This package is unsigned. Confirm installation to continue.",
      "success": false
     }
