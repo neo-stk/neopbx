@@ -102,6 +102,8 @@ export class SharedView {
 			const blob = await this.deps.picture(s.id, s.page);
 			if (this.pictureOf === want) this.picture = URL.createObjectURL(blob);
 		} catch {
+			// Only the page of now has a picture: it may have been turned meanwhile
+			await this.refresh();
 			if (this.pictureOf === want) this.pictureFailed = true;
 		}
 	}

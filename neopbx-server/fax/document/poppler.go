@@ -227,16 +227,17 @@ func ReadPGM(data []byte, maxSide int) (*Gray, error) {
 // pages fails with ErrTooLarge, a page larger than maxInches on a side too,
 // and one that does not read with ErrCorrupt.
 func (p Poppler) RasterizePage(ctx context.Context, pdf []byte, page, width int, maxInches float64) (*Gray, error) {
-	data, err := p.onePage(ctx, pdf, page, width, maxInches, "page.pgm", "-gray")
+	data, err := p.onePage(ctx, pdf, page, width, 0, maxInches, "page.pgm", "-gray")
 	if err != nil {
 		return nil, err
 	}
 	return ReadPGM(data, int(float64(width)*maxInches)+1)
 }
 
-// PagePNG is RasterizePage in colour, as a PNG file.
-func (p Poppler) PagePNG(ctx context.Context, pdf []byte, page, width int, maxInches float64) ([]byte, error) {
-	return p.onePage(ctx, pdf, page, width, maxInches, "page.png", "-png")
+// PagePNG is RasterizePage in colour, as a PNG file. A page that would be
+// higher than height is drawn that high, and less wide.
+func (p Poppler) PagePNG(ctx context.Context, pdf []byte, page, width, height int, maxInches float64) ([]byte, error) {
+	return p.onePage(ctx, pdf, page, width, height, maxInches, "page.png", "-png")
 }
 
 // Pages counts the pages of a PDF; one that does not read fails with ErrCorrupt.
@@ -278,8 +279,9 @@ func (p Poppler) pages(ctx context.Context, dir string) (int, error) {
 	return n, nil
 }
 
-// onePage draws one page through pdftoppm into file and reads that.
-func (p Poppler) onePage(ctx context.Context, pdf []byte, page, width int, maxInches float64, file, format string) ([]byte, error) {
+// onePage draws one page through pdftoppm into file and reads that. height 0
+// is as high as it gets.
+func (p Poppler) onePage(ctx context.Context, pdf []byte, page, width, height int, maxInches float64, file, format string) ([]byte, error) {
 	if !p.Available() {
 		return nil, ErrNoRasterizer
 	}
@@ -310,7 +312,11 @@ func (p Poppler) onePage(ctx context.Context, pdf []byte, page, width int, maxIn
 	if w <= 0 || h <= 0 || w/72 > maxInches || h/72 > maxInches {
 		return nil, tooLarge("page %d is %.0f by %.0f points", page, w, h)
 	}
-	if _, err := p.run(ctx, dir, "pdftoppm", format, "-scale-to-x", strconv.Itoa(width), "-scale-to-y", "-1",
+	toX, toY := strconv.Itoa(width), "-1"
+	if height > 0 && h/w*float64(width) > float64(height) {
+		toX, toY = "-1", strconv.Itoa(height)
+	}
+	if _, err := p.run(ctx, dir, "pdftoppm", format, "-scale-to-x", toX, "-scale-to-y", toY,
 		"-f", n, "-l", n, "-singlefile", "in.pdf", "page"); err != nil {
 		return nil, err
 	}

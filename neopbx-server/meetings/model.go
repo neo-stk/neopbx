@@ -329,6 +329,9 @@ var (
 	ErrNoPDF            = &Problem{Status: http.StatusConflict, Code: "meeting_show_no_pdf"}
 	ErrPageNotFound     = &Problem{Status: http.StatusNotFound, Code: "meeting_page_not_found"}
 	ErrStrokeInvalid    = invalid("meeting_stroke_invalid")
+	ErrShowSize         = &Problem{Status: http.StatusUnprocessableEntity, Code: "avatar_size"}
+	ErrStrokesShare     = &Problem{Status: http.StatusConflict, Code: "meeting_strokes_share"}
+	ErrStrokesFast      = &Problem{Status: http.StatusTooManyRequests, Code: "meeting_strokes_fast"}
 	ErrStrokesFull      = &Problem{Status: http.StatusConflict, Code: "meeting_strokes_full"}
 	ErrNotLive          = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
 	ErrDialOutOff       = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}

@@ -10,7 +10,7 @@ export const PAGE_WIDTH = 10_000;
 /** The height of a whiteboard */
 export const BOARD_HEIGHT = 5625;
 /** The server takes this many points in a line */
-export const MOST_POINTS = 1500;
+export const MOST_POINTS = 1000;
 
 /** By number, as the server keeps them. The page is white in the dark theme too */
 export const COLORS = [

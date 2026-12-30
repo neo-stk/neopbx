@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ type pdfOf struct {
 
 func (*pdfOf) Available() bool                              { return true }
 func (p *pdfOf) Pages(context.Context, []byte) (int, error) { return p.n, nil }
-func (p *pdfOf) PagePNG(_ context.Context, _ []byte, page, _ int, _ float64) ([]byte, error) {
+func (p *pdfOf) PagePNG(_ context.Context, _ []byte, page, _, _ int, _ float64) ([]byte, error) {
 	p.drawn++
 	return []byte("page " + idText(int64(page))), nil
 }
@@ -283,8 +284,8 @@ func TestWhatIsNotShown(t *testing.T) {
 	if cfg, err := png.DecodeConfig(bytes.NewReader(huge)); err != nil || cfg.Width != 60000 {
 		t.Fatalf("%+v, %v", cfg, err)
 	}
-	if _, err := redraw(huge); err == nil || !strings.Contains(err.Error(), "size") {
-		t.Errorf("a huge picture is read: %v", err)
+	if err := show("photo.png", huge); !errors.Is(err, ErrShowSize) {
+		t.Errorf("a huge picture: %v", err)
 	}
 	r.svc.SetFileCheck(func(context.Context, string, []byte) (string, string, error) {
 		return "plan.pdf", "application/pdf", ErrFileInfected
@@ -308,19 +309,60 @@ func TestTheWhiteboardEndsWithTheMeetingAndIsNotEndless(t *testing.T) {
 			t.Fatal(err)
 		}
 		id, _ := parseID(r.showing(r.anna).ID)
-		draw := func() error {
-			_, err := r.svc.Draw(r.ctx, r.m(), r.anna, id, 1, Shape{Points: []int{0, 0}})
+		kai, lea := r.guest("Kai", nil).Participant, r.guest("Lea", nil).Participant
+		draw := func(p *Participant) error {
+			_, err := r.svc.Draw(r.ctx, r.m(), p, id, 1, Shape{Points: []int{0, 0}})
 			return err
 		}
-		if err := draw(); err != nil {
-			t.Fatal(err)
+		// drawn leaves n lines of that many bytes each, on another page than the one of now
+		drawn := func(p *Participant, n, size int) {
+			t.Helper()
+			for ; n > 0; n -= 500 {
+				if _, err := db.Exec(r.ctx, `INSERT INTO meeting_strokes (shown_id, page, participant_id, shape, bytes)
+					WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) SELECT ?, 2, ?, '{}', ? FROM n`,
+					min(n, 500), id, p.id, size); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
-		if _, err := db.Exec(r.ctx, `INSERT INTO meeting_strokes (shown_id, page, participant_id, shape)
-			WITH RECURSIVE n (i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < ?) SELECT s.shown_id, 2, s.participant_id, s.shape FROM meeting_strokes s, n`, maxStrokes); err != nil {
-			t.Fatal(err)
+		clear := func() {
+			t.Helper()
+			if _, err := db.Exec(r.ctx, `DELETE FROM meeting_strokes`); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := draw(); !errors.Is(err, ErrStrokesFull) {
-			t.Errorf("one line more than there is room for: %v", err)
+		for _, c := range []struct{ lines, size int }{{maxStrokes / drawnShare, 20}, {4, maxDrawn / drawnShare / 4}} {
+			drawn(kai, c.lines, c.size)
+			if err := draw(kai); !errors.Is(err, ErrStrokesShare) {
+				t.Errorf("%+v: Kai draws on: %v", c, err)
+			}
+			if err := draw(lea); err != nil {
+				t.Errorf("%+v: no room left for Lea: %v", c, err)
+			}
+			for _, p := range []*Participant{r.anna, r.anna, r.anna} {
+				drawn(p, c.lines, c.size)
+			}
+			if err := draw(lea); !errors.Is(err, ErrStrokesFull) {
+				t.Errorf("%+v: more than there is room for: %v", c, err)
+			}
+			clear()
+		}
+		// Nobody's hand is faster than this, and the others are not held up
+		r.now = r.now.Add(strokeWindow)
+		for range strokesAtOnce {
+			if err := draw(kai); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := draw(kai); !errors.Is(err, ErrStrokesFast) {
+			t.Errorf("one line more at once: %v", err)
+		}
+		if err := draw(lea); err != nil {
+			t.Errorf("Lea waits for Kai: %v", err)
+		}
+		r.now = r.now.Add(strokeWindow)
+		if err := draw(kai); err != nil {
+			t.Errorf("a moment later: %v", err)
 		}
 		if _, err := r.svc.ActOnMeeting(r.ctx, r.m(), ParticipantActor(r.anna, ""), "Anna", ActionEnd); err != nil {
 			t.Fatal(err)
@@ -331,6 +373,117 @@ func TestTheWhiteboardEndsWithTheMeetingAndIsNotEndless(t *testing.T) {
 		}
 		if files, _ := os.ReadDir(filepath.Join(r.svc.dataDir, FilesDir)); left != 0 || len(files) != 0 {
 			t.Errorf("%d rows and %d files outlive the meeting", left, len(files))
+		}
+	})
+}
+
+// What somebody shows only they and who runs the meeting replace.
+func TestNobodyShowsSomethingOverSomebodyElses(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, _ := newShowRoom(t, db, Input{}, 3)
+		kai, lea := r.guest("Kai", nil).Participant, r.guest("Lea", nil).Participant
+		file := func(p *Participant, name string) error {
+			return r.svc.ShowFile(r.ctx, r.m(), p, "", name, []byte("%PDF"))
+		}
+		board := func(p *Participant) error { return r.svc.ShowBoard(r.ctx, r.m(), p, "") }
+		for what, first := range map[string]func() error{"a document": func() error { return file(kai, "kai.pdf") }, "a whiteboard": func() error { return board(kai) }} {
+			if err := first(); err != nil {
+				t.Fatal(err)
+			}
+			before := r.showing(lea).ID
+			if err := file(lea, "lea.pdf"); !errors.Is(err, ErrShowBusy) {
+				t.Errorf("a document over %s: %v", what, err)
+			}
+			if err := board(lea); !errors.Is(err, ErrShowBusy) {
+				t.Errorf("a whiteboard over %s: %v", what, err)
+			}
+			if now := r.showing(lea); now.ID != before {
+				t.Errorf("%s was replaced: %+v", what, now)
+			}
+		}
+		if err := file(r.anna, "anna.pdf"); err != nil || r.showing(lea).Name != "anna.pdf" {
+			t.Errorf("who runs the meeting: %v", err)
+		}
+	})
+}
+
+// A document and the pictures of its pages take their space from the
+// session's, also when somebody turns through all of them.
+func TestWhatIsShownCountsTowardsTheSessionsSpace(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		r, _ := newShowRoom(t, db, Input{}, 3)
+		show := func() error {
+			return r.svc.ShowFile(r.ctx, r.m(), r.anna, "", "plan.pdf", []byte("%PDF"))
+		}
+		used := func() int64 {
+			t.Helper()
+			n, err := usedSpace(r.ctx, db, r.m())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		if err := show(); err != nil || used() != 4 {
+			t.Fatalf("%v, %d bytes used", err, used())
+		}
+		id, _ := parseID(r.showing(r.anna).ID)
+		page := func(n int) error {
+			t.Helper()
+			if err := r.svc.TurnPage(r.ctx, r.m(), r.anna, id, n); err != nil {
+				t.Fatal(err)
+			}
+			_, err := r.svc.PagePicture(r.ctx, r.m(), r.anna, id, n)
+			return err
+		}
+		kept := func() (out []int) {
+			t.Helper()
+			var token string
+			if err := db.QueryRow(r.ctx, `SELECT token FROM meeting_shown`).Scan(&token); err != nil {
+				t.Fatal(err)
+			}
+			for n := 1; n <= 3; n++ {
+				if _, err := os.Stat(r.svc.pagePath(token, n)); err == nil {
+					out = append(out, n)
+				}
+			}
+			return out
+		}
+		if err := errors.Join(page(1), page(2)); err != nil || used() != 4+2*int64(len("page 1")) {
+			t.Fatalf("%v, %d bytes used", err, used())
+		}
+		if _, err := r.svc.PagePicture(r.ctx, r.m(), r.anna, id, 3); !errors.Is(err, ErrPageNotFound) || !slices.Equal(kept(), []int{1, 2}) {
+			t.Errorf("a page nobody sees: %v, kept are %v", err, kept())
+		}
+		// Room for one page only: the others make place, and the chat has none left
+		fill := func(n int64) {
+			t.Helper()
+			if _, err := db.Exec(r.ctx, `UPDATE meeting_shown SET file_bytes = ?`, n); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fill(maxSessionFiles - int64(len("page 3")))
+		if err := page(3); err != nil || used() != maxSessionFiles || !slices.Equal(kept(), []int{3}) {
+			t.Errorf("the last page: %v, %d bytes used, kept are %v", err, used(), kept())
+		}
+		if _, err := r.svc.SendFile(r.ctx, r.m(), r.anna, "", "notes.txt", []byte("x")); !errors.Is(err, ErrFilesFull) {
+			t.Errorf("a file in the chat: %v", err)
+		}
+		fill(maxSessionFiles)
+		if err := page(1); !errors.Is(err, ErrFilesFull) {
+			t.Errorf("a page without room: %v", err)
+		}
+		// Something else in its place has its space; beside the chat's files it needs its own
+		if err := show(); err != nil || used() != 4 {
+			t.Errorf("in its place: %v, %d bytes used", err, used())
+		}
+		if _, err := r.svc.SendFile(r.ctx, r.m(), r.anna, "", "notes.txt", []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(r.ctx, `UPDATE meeting_files SET size_bytes = ?`, maxSessionFiles-3); err != nil {
+			t.Fatal(err)
+		}
+		if err := show(); !errors.Is(err, ErrFilesFull) || r.showing(r.anna) == nil {
+			t.Errorf("beside a full chat: %v", err)
 		}
 	})
 }

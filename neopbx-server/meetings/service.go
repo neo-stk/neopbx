@@ -124,6 +124,8 @@ type Service struct {
 	asked map[int64]time.Time
 	// checks are the self tests of the last minutes by address (selftest.go).
 	checks map[string][]time.Time
+	// drawn is when each person drew their last lines (mayDrawNow).
+	drawn map[int64][]time.Time
 	// checkFile, uploads and fileMu are of the chat's files (files.go); fileMu
 	// keeps a file on its way in and a sweep apart.
 	checkFile FileCheck
@@ -159,7 +161,7 @@ func New(o Options) (*Service, error) {
 	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
 		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{},
 		seen: map[int64]time.Time{}, knockPushed: map[int64]time.Time{}, asked: map[int64]time.Time{},
-		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce)}
+		checks: map[string][]time.Time{}, uploads: make(chan struct{}, uploadsAtOnce), draws: make(chan struct{}, drawsAtOnce), drawn: map[int64][]time.Time{}}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}

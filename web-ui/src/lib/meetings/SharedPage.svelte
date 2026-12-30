@@ -204,7 +204,10 @@
 			</div>
 		</div>
 		<div role="status">
-			{#if recorded && shown.may_turn}<p class="not-recorded">{t('meet.show_not_recorded')}</p>{/if}
+			{#if shown.may_turn && shown.kind === 'document'}
+				<p class="said">{t('meet.show_name', { name: shown.name })}</p>
+			{/if}
+			{#if recorded && shown.may_turn}<p class="said">{t('meet.show_not_recorded')}</p>{/if}
 		</div>
 		<div class="tools">
 			{#if shown.pages > 1}
@@ -372,11 +375,11 @@
 		margin: 0;
 	}
 	.tools,
-	.not-recorded {
+	.said {
 		margin: 0;
 		padding-block-start: var(--space-2);
 	}
-	.not-recorded {
+	.said {
 		color: var(--text-muted);
 	}
 	.tools,

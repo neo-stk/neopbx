@@ -61864,7 +61864,7 @@
           "meetings"
         ],
         "summary": "Show a PDF or a picture",
-        "description": "One file as `file` of the form, up to 32 MB: a PDF of at most 300 pages, or a PNG, JPEG, GIF or WebP picture. The browsers get pictures of the pages, which the server draws, never the file. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `chat_upload_missing`; 409 `meeting_show_busy`, `meeting_show_no_pdf` on a server without poppler, `meeting_files_full`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`, `meeting_show_kind`; 422 `chat_file_infected`, `meeting_show_unreadable`, `meeting_show_pages`; 503 `chat_scan_failed`.",
+        "description": "One file as `file` of the form, up to 32 MB: a PDF of at most 300 pages, or a PNG, JPEG, GIF or WebP picture. The browsers get pictures of the pages, which the server draws, never the file. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `chat_upload_missing`; 409 `meeting_show_busy`, `meeting_show_no_pdf` on a server without poppler, `meeting_files_full`; 413 `chat_file_too_large`; 415 `chat_file_type_refused`, `meeting_show_kind`; 422 `chat_file_infected`, `meeting_show_unreadable`, `meeting_show_pages`, `avatar_size` for a picture of more than 24 million pixels, 10000 on a side or six times as high as wide; 503 `chat_scan_failed`.",
         "security": [],
         "parameters": [
           {
@@ -62136,7 +62136,7 @@
           "meetings"
         ],
         "summary": "The picture of a page",
-        "description": "PNG or JPEG, at most 1920 pixels wide, for everybody in the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found`; 422 `meeting_show_unreadable` for a page that cannot be drawn.",
+        "description": "PNG or JPEG, at most 1920 by 2720 pixels, for everybody in the meeting. Only the page everybody sees has one. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found`; 409 `meeting_files_full` when the meeting has no space left for it; 422 `meeting_show_unreadable` for a page that cannot be drawn.",
         "security": [],
         "parameters": [
           {
@@ -62219,7 +62219,7 @@
           "meetings"
         ],
         "summary": "Draw a line",
-        "description": "On the page everybody sees. In a meeting everybody may draw, in a webinar who shows it and who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `meeting_stroke_invalid`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found` when the page was turned; 409 `meeting_strokes_full` after 5000 lines.",
+        "description": "On the page everybody sees. In a meeting everybody may draw, in a webinar who shows it and who runs the meeting. 401 `meeting_key_invalid`; 403 `meeting_not_admitted`, `meeting_show_off`; 400 `meeting_stroke_invalid`; 404 `meeting_nothing_shown` once something else or nothing is shown, `meeting_page_not_found` when the page was turned; 409 `meeting_strokes_share` once a person has drawn a quarter of what fits, `meeting_strokes_full` after 5000 lines or 3 MB of them; 429 `meeting_strokes_fast` for more than 20 lines of one person in two seconds.",
         "security": [],
         "parameters": [
           {

@@ -634,3 +634,18 @@ func TestVisitorUploadsAreSweptAfterHalfAnHour(t *testing.T) {
 		}
 	})
 }
+
+// The meetings show a file's name to everybody in them: never the folder it
+// came from, nor signs that make it read as something else.
+func TestAForeignFileKeepsOnlyTheLastPartOfItsName(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWorld(t, db)
+		for sent, want := range map[string]string{`C:\Users\kai\Clients\offer.txt`: "offer.txt", "/home/kai/offer.txt": "offer.txt",
+			"../offer.txt": "offer.txt", "off\u202eer.txt": "offer.txt", "off\ner.txt": "offer.txt"} {
+			got, _, err := w.s.CheckForeign(w.ctx, sent, []byte("hello"))
+			if err != nil || got != want {
+				t.Errorf("%q is kept as %q, %v", sent, got, err)
+			}
+		}
+	})
+}

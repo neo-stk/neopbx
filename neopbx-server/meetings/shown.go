@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
-	_ "image/gif" // image.Decode reads GIF
 	"image/jpeg"
 	"image/png"
 	"os"
@@ -17,11 +15,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp" // image.Decode reads WebP
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -35,24 +32,31 @@ const (
 	ShownDocument = "document"
 
 	maxShownPages = 300
-	// pageWidth is how wide the server draws a page.
-	pageWidth = 1920
-	// maxPixels is the largest picture it reads.
-	maxPixels    = 50_000_000
+	// pageWidth and pageHeight are the largest page the server draws: a sheet of
+	// paper as wide as a screen.
+	pageWidth    = 1920
+	pageHeight   = 2720
 	maxPageInch  = 200
 	bigPagePNG   = 1 << 20
 	drawsAtOnce  = 2
-	maxStrokes   = 5000
-	maxPoints    = 1500
 	strokeColors = 6
 	strokeWidths = 3
+
+	// What people drew loads in a few MB. One person draws at most a share of
+	// it, and no faster than a hand does, so there is room for the others.
+	maxPoints     = 1000
+	maxStrokes    = 5000
+	maxDrawn      = 3 << 20 // bytes
+	drawnShare    = 4       // one person has a quarter
+	strokesAtOnce = 20      // a person's lines within strokeWindow
+	strokeWindow  = 2 * time.Second
 )
 
 // PageDrawer draws PDF pages (fax/document.Poppler).
 type PageDrawer interface {
 	Available() bool
 	Pages(ctx context.Context, pdf []byte) (int, error)
-	PagePNG(ctx context.Context, pdf []byte, page, width int, maxInches float64) ([]byte, error)
+	PagePNG(ctx context.Context, pdf []byte, page, width, height int, maxInches float64) ([]byte, error)
 }
 
 // SetPageDrawer gives the service what draws PDFs; without one only pictures
@@ -112,6 +116,8 @@ type shownRow struct {
 	id    int64
 	by    int64
 	token string
+	// bytes is what the file takes, pageBytes what the pictures of its pages do.
+	bytes, pageBytes int64
 	// me are the participants the one who looks is (selves).
 	me []int64
 }
@@ -128,8 +134,8 @@ func (r *shownRow) mayDraw(m *Meeting, p *Participant) bool {
 func readShown(ctx context.Context, q store.Querier, m *Meeting, p *Participant) (*shownRow, error) {
 	var r shownRow
 	var by sql.NullInt64
-	err := q.QueryRow(ctx, `SELECT id, participant_id, kind, name, token, pages, page FROM meeting_shown WHERE meeting_id = ? AND session = ?`,
-		m.id, m.session).Scan(&r.id, &by, &r.Kind, &r.Name, &r.token, &r.Pages, &r.Page)
+	err := q.QueryRow(ctx, `SELECT id, participant_id, kind, name, token, pages, page, page_bytes FROM meeting_shown WHERE meeting_id = ? AND session = ?`,
+		m.id, m.session).Scan(&r.id, &by, &r.Kind, &r.Name, &r.token, &r.Pages, &r.Page, &r.pageBytes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNothingShown
 	}
@@ -220,7 +226,7 @@ func (s *Service) ShowFile(ctx context.Context, m *Meeting, p *Participant, ip, 
 		}
 	case strings.HasPrefix(mediaType, "image/"):
 		if first, err = redraw(data); err != nil {
-			return ErrShowUnreadable
+			return err
 		}
 	default:
 		return ErrShowKind
@@ -236,6 +242,7 @@ func (s *Service) ShowFile(ctx context.Context, m *Meeting, p *Participant, ip, 
 	if first != nil {
 		path, data = s.pagePath(row.token, 1), first
 	}
+	row.bytes = int64(len(data))
 	if err := os.WriteFile(path, data, 0o640); err != nil {
 		_ = os.Remove(path)
 		return fmt.Errorf("keep what is shown: %w", err)
@@ -268,8 +275,15 @@ func (s *Service) show(ctx context.Context, m *Meeting, p *Participant, ip strin
 		if _, err := tx.Exec(ctx, `DELETE FROM meeting_shown WHERE meeting_id = ?`, m.id); err != nil {
 			return err
 		}
-		if _, err := tx.Insert(ctx, `INSERT INTO meeting_shown (meeting_id, session, participant_id, kind, name, token, pages, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			m.id, m.session, p.id, row.Kind, row.Name, row.token, row.Pages, store.TimeValue(s.now())); err != nil {
+		used, err := usedSpace(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		if used+row.bytes > maxSessionFiles {
+			return ErrFilesFull
+		}
+		if _, err := tx.Insert(ctx, `INSERT INTO meeting_shown (meeting_id, session, participant_id, kind, name, token, pages, file_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			m.id, m.session, p.id, row.Kind, row.Name, row.token, row.Pages, row.bytes, store.TimeValue(s.now())); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, ParticipantActor(p, ip), auditlog.Entry{Action: "meeting.shown", TargetType: "meeting", TargetID: m.ID,
@@ -353,14 +367,13 @@ func (s *Service) Draw(ctx context.Context, m *Meeting, p *Participant, id int64
 		if page != r.Page {
 			return ErrPageNotFound
 		}
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_strokes WHERE shown_id = ?`, r.id).Scan(&n); err != nil {
+		if !s.mayDrawNow(r.me[0]) {
+			return ErrStrokesFast
+		}
+		if err := roomToDraw(ctx, tx, r, len(raw)); err != nil {
 			return err
 		}
-		if n >= maxStrokes {
-			return ErrStrokesFull
-		}
-		sid, err := tx.Insert(ctx, `INSERT INTO meeting_strokes (shown_id, page, participant_id, shape) VALUES (?, ?, ?, ?)`, r.id, page, p.id, string(raw))
+		sid, err := tx.Insert(ctx, `INSERT INTO meeting_strokes (shown_id, page, participant_id, shape, bytes) VALUES (?, ?, ?, ?, ?)`, r.id, page, p.id, string(raw), len(raw))
 		st.ID = idText(sid)
 		return err
 	})
@@ -369,6 +382,49 @@ func (s *Service) Draw(ctx context.Context, m *Meeting, p *Participant, id int64
 	}
 	s.notify(ctx, m, Update{Kind: UpdateStroke, Shown: idText(id), Page: page, Stroke: &Stroke{ID: st.ID, Shape: shape}})
 	return st, nil
+}
+
+// mayDrawNow counts a line of a person, by the first participant they were.
+func (s *Service) mayDrawNow(person int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for id, times := range s.drawn {
+		times = slices.DeleteFunc(times, func(at time.Time) bool { return now.Sub(at) >= strokeWindow })
+		if s.drawn[id] = times; len(times) == 0 {
+			delete(s.drawn, id)
+		}
+	}
+	if len(s.drawn[person]) >= strokesAtOnce {
+		return false
+	}
+	s.drawn[person] = append(s.drawn[person], now)
+	return true
+}
+
+// roomToDraw reports why a line of that many bytes does not fit any more, for
+// the person or for anybody.
+func roomToDraw(ctx context.Context, q store.Querier, r *shownRow, more int) error {
+	mine := `participant_id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(r.me)), ",") + `)`
+	var args []any
+	for range 2 {
+		for _, id := range r.me {
+			args = append(args, id)
+		}
+	}
+	var lines, size, ownLines, ownSize int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(bytes), 0), COALESCE(SUM(CASE WHEN `+mine+` THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN `+mine+` THEN bytes ELSE 0 END), 0) FROM meeting_strokes WHERE shown_id = ?`,
+		append(args, r.id)...).Scan(&lines, &size, &ownLines, &ownSize); err != nil {
+		return err
+	}
+	if lines >= maxStrokes || size+more > maxDrawn {
+		return ErrStrokesFull
+	}
+	if ownLines >= maxStrokes/drawnShare || ownSize+more > maxDrawn/drawnShare {
+		return ErrStrokesShare
+	}
+	return nil
 }
 
 // Erase takes one line off the page, their own or, for who shows it and who
@@ -409,7 +465,7 @@ func (s *Service) Erase(ctx context.Context, m *Meeting, p *Participant, id, str
 	return nil
 }
 
-// PagePicture is the picture of a page of what is shown, PNG or JPEG. The
+// PagePicture is the picture of the page everybody sees, PNG or JPEG. The
 // server draws a PDF's page when somebody first asks for it and keeps it.
 func (s *Service) PagePicture(ctx context.Context, m *Meeting, p *Participant, id int64, page int) ([]byte, error) {
 	if err := p.in(); err != nil {
@@ -419,7 +475,7 @@ func (s *Service) PagePicture(ctx context.Context, m *Meeting, p *Participant, i
 	if err != nil {
 		return nil, err
 	}
-	if r.id != id || r.token == "" || page < 1 || page > r.Pages {
+	if r.id != id || r.token == "" || page != r.Page {
 		return nil, ErrPageNotFound
 	}
 	path := s.pagePath(r.token, page)
@@ -445,7 +501,7 @@ func (s *Service) PagePicture(ctx context.Context, m *Meeting, p *Participant, i
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.pages.PagePNG(ctx, pdf, page, pageWidth, maxPageInch)
+	data, err := s.pages.PagePNG(ctx, pdf, page, pageWidth, pageHeight, maxPageInch)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -459,10 +515,44 @@ func (s *Service) PagePicture(ctx context.Context, m *Meeting, p *Participant, i
 			data = asJPEG(img)
 		}
 	}
+	if err := s.spaceForPage(ctx, m, p, r, page, int64(len(data))); err != nil {
+		return nil, err
+	}
 	if err := keepPage(path, data); err != nil {
 		s.log.Warn("a drawn page was not kept; it is drawn again next time", "meeting", m.ID, "page", page, "err", err)
 	}
 	return data, nil
+}
+
+// spaceForPage takes the space of a page's picture from the session's. When
+// it is used up, the pictures of the document's other pages make room; they
+// are drawn again when somebody turns back.
+func (s *Service) spaceForPage(ctx context.Context, m *Meeting, p *Participant, r *shownRow, page int, size int64) error {
+	others := false
+	err := s.change(ctx, m, p, r.id, func(tx *store.Tx, now *shownRow) error {
+		used, err := usedSpace(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		kept := now.pageBytes
+		if used+size > maxSessionFiles {
+			used, kept, others = used-kept, 0, true
+		}
+		if used+size > maxSessionFiles {
+			return ErrFilesFull
+		}
+		_, err = tx.Exec(ctx, `UPDATE meeting_shown SET page_bytes = ? WHERE id = ?`, kept+size, r.id)
+		return err
+	})
+	if err != nil || !others {
+		return err
+	}
+	for n := 1; n <= r.Pages; n++ {
+		if n != page {
+			_ = os.Remove(s.pagePath(r.token, n))
+		}
+	}
+	return nil
 }
 
 // keepPage writes a page aside first: a reader never sees half of one, also
@@ -482,35 +572,22 @@ func keepPage(path string, data []byte) error {
 	return err
 }
 
-// redraw reads a picture and encodes it anew, at most pageWidth wide: what a
-// browser gets holds nothing of the file but its pixels.
+// redraw encodes a picture anew: what a browser gets holds nothing of the file
+// but its pixels.
 func redraw(data []byte) ([]byte, error) {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	img, err := pictures.Page(data, MaxFile, pageWidth, pageHeight)
+	if errors.Is(err, pictures.ErrSize) {
+		return nil, ErrShowSize
+	}
 	if err != nil {
-		return nil, err
+		return nil, ErrShowUnreadable
 	}
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxPixels/cfg.Height || cfg.Height > 6*cfg.Width {
-		return nil, errors.New("a picture of this size is not shown")
-	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	if w > pageWidth {
-		w, h = pageWidth, max(1, h*pageWidth/w)
-	}
-	// On white: a picture with holes would show the page's colour through
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(out, out.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
-	draw.CatmullRom.Scale(out, out.Bounds(), img, b, draw.Over, nil)
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, out); err != nil {
+	if err := png.Encode(&buf, img); err != nil {
 		return nil, err
 	}
 	if buf.Len() > bigPagePNG {
-		return asJPEG(out), nil
+		return asJPEG(img), nil
 	}
 	return buf.Bytes(), nil
 }

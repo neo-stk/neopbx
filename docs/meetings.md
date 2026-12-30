@@ -266,13 +266,21 @@ meeting replaces. Who shows it and who runs the meeting turn the pages and take 
   poppler, under the limits faxes have ([fax.md](fax.md)), when somebody first asks for it, and encodes
   a picture anew. So nothing of the file but its look reaches the others. Without poppler-utils only pictures
   and the whiteboard can be shown (`pdf` of the answer, 409 `meeting_show_no_pdf`).
-- The file goes through the checks of a file in the chat first, malware scanner included.
+- The file goes through the checks of a file in the chat first, malware scanner included. A picture has the
+  limits of a profile picture (24 million pixels, 10,000 on a side), read before anything is decoded. A
+  page is drawn at most 1920 by 2720 pixels large.
+- The document and the pictures of its pages count towards the 512 MB of the session's files. When the space is
+  used up, the pictures of its other pages go; they are drawn again when somebody turns back. Only the page
+  everybody sees has a picture.
+- Everybody sees the file's name, without its folder. The page says so to whoever shows it.
 - Everybody in a meeting draws on the page, in a webinar only who shows it and who runs it. A line is a colour, a width
   and points in ten-thousandths of the page's width, so it looks the same on every screen. Everybody
   takes off their own lines; who shows it and who runs the meeting any, or all of a page.
 - The room gets each new line (`stroke`) and each one taken off (`erased`) as an update, without who drew it.
   Everything else (`shown`) makes the browsers read it again.
-- A document has at most 5000 lines, a line 1500 points.
+- What was drawn on a document or whiteboard has at most 5000 lines and 3 MB, so a page loads fast. One person
+  has a quarter of that and 20 lines in two seconds, so there is room for the others; whoever reaches a limit
+  reads which. A line has at most 1000 points; the page begins the next one by itself.
 - Files, pages and lines are deleted when somebody shows something else, takes it down or the session ends.
   "Save as a picture" keeps a page with its lines on one's own device.
 - Egress records what LiveKit carries, so a recording holds no shown document and no whiteboard (#3573). The

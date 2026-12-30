@@ -2,7 +2,9 @@
 -- whiteboard, one at a time, and what people drew on it (docs/meetings.md, #508).
 
 -- token names the document's file, meeting-files/<token> in the data folder,
--- '' for a whiteboard. page is the one everybody sees, from 1.
+-- '' for a whiteboard. page is the one everybody sees, from 1. file_bytes and
+-- page_bytes are what the file and the kept pictures of its pages take of the
+-- session's space.
 CREATE TABLE meeting_shown (
     id BIGSERIAL PRIMARY KEY,
     meeting_id BIGINT NOT NULL UNIQUE REFERENCES meetings (id) ON DELETE CASCADE,
@@ -13,17 +15,20 @@ CREATE TABLE meeting_shown (
     token TEXT NOT NULL DEFAULT '',
     pages INTEGER NOT NULL DEFAULT 1,
     page INTEGER NOT NULL DEFAULT 1,
+    file_bytes BIGINT NOT NULL DEFAULT 0,
+    page_bytes BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL
 );
 
 -- A line somebody drew on a page. shape is JSON: the colour, the width and the
--- points, in ten-thousandths of the page's width.
+-- points, in ten-thousandths of the page's width; bytes is its length.
 CREATE TABLE meeting_strokes (
     id BIGSERIAL PRIMARY KEY,
     shown_id BIGINT NOT NULL REFERENCES meeting_shown (id) ON DELETE CASCADE,
     page INTEGER NOT NULL,
     participant_id BIGINT REFERENCES meeting_participants (id) ON DELETE SET NULL,
-    shape TEXT NOT NULL
+    shape TEXT NOT NULL,
+    bytes INTEGER NOT NULL
 );
 
 CREATE INDEX meeting_strokes_page ON meeting_strokes (shown_id, page);
