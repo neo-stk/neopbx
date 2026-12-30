@@ -146,7 +146,7 @@ void main() {
     await _show(tester);
     for (final entry in const {
       'calls': ['Your status', 'Forwarding', 'Call waiting', 'Smart paste', 'Page for incoming calls'],
-      'sound': ['Ring tone', 'Noise suppression by default', 'Test the microphone', 'Play a test sound'],
+      'sound': ['Microphone', 'Speaker', 'Ring tone', 'Ringing volume', 'Noise suppression'],
       'notifications': ['Messages', 'Hide sender and message text', 'Voicemail', 'Missed calls'],
       'appearance': ['Light', 'Dark', 'Language'],
       'computer': ['Start at sign-in', 'Open phone links with NeoPBX'],
@@ -176,25 +176,31 @@ void main() {
     expect(container.read(callSettingsProvider).value!.smartPaste, isFalse);
     await _back(tester);
     await openSettingsTopic(tester, 'sound');
-    await tester.tap(_label('Noise suppression by default'));
+    await tester.tap(_label('Noise suppression'));
     await tester.pumpAndSettle();
     expect(container.read(callSettingsProvider).value!.noiseSuppressionDefault, isFalse);
     final audio = container.read(callAudioServiceProvider) as FakeCallAudioService;
-    await tester.tap(_label('Ring tone'));
+    await tester.tap(find.bySemanticsLabel('Ring tone, Chord'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bright'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play the ring tone'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Play the ring tone'));
+    await tester.pump();
     expect(audio.previewedRingTones, [RingToneChoice.bright]);
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
+    // It stops by itself
+    await tester.pump(const Duration(seconds: 4));
     expect(audio.playingRingTone, isNull);
+    await tester.tap(find.bySemanticsLabel('Microphone, The system\'s default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jabra Evolve2 65'));
+    await tester.pumpAndSettle();
+    expect(container.read(callSettingsProvider).value!.microphone?.id, 'mic-jabra');
     expect(container.read(callSettingsProvider).value!.ringTone, RingToneChoice.bright);
-    await tester.tap(_label('Test the microphone'));
+    await tester.tap(find.bySemanticsLabel('Test the microphone'));
     await tester.pump();
     expect(audio.micTestActive, isTrue);
-    await tester.tap(_label('Play a test sound'));
+    expect(audio.testedMicrophone?.id, 'mic-jabra');
+    await tester.tap(find.bySemanticsLabel('Play a test tone'));
     await tester.pump();
     expect(audio.playingTestTone, isTrue);
     await _back(tester);
@@ -464,8 +470,8 @@ void main() {
     await _back(tester);
     await _search(tester, 'microphone');
     await openSettingsTopic(tester, 'sound');
-    expect(_label('Test the microphone'), findsNothing);
-    expect(_label('Play a test sound'), findsOneWidget);
+    expect(_label('Microphone'), findsNothing);
+    expect(_label('Speaker'), findsOneWidget);
     await tester.tap(_label('Allow microphone'));
     await tester.pumpAndSettle();
     expect(permissions.openedSettingsCount, 2);

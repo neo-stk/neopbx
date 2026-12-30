@@ -172,6 +172,7 @@ class _SoundSettingsState extends ConsumerState<SoundSettings> {
           row(
             l10n.ringDevice,
             (_) => SoundRow(
+              key: const ValueKey('ring-device'),
               label: l10n.ringDevice,
               value: ringDevice?.name ?? l10n.deviceDefault,
               // Chosen, but not there or not playing: the computer's own rings.

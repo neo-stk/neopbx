@@ -11,15 +11,17 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
   FlutterWebRtcSystemDevices({Future<({String? microphone, String? speaker})> Function()? defaults})
       : _defaults = defaults;
 
-  /// The system's default devices by their id. WebRTC names them on Linux
-  /// only; elsewhere the app asks the system.
+  /// The system's default devices by their id, which WebRTC does not say on
+  /// Windows: the app asks the system there.
   final Future<({String? microphone, String? speaker})> Function()? _defaults;
 
-  /// PulseAudio's default stands first in WebRTC's list as "default: <its
-  /// name>": the sound on it moves along when the default changes.
-  static bool _isDefault(rtc.MediaDeviceInfo d) => Platform.isLinux && d.deviceId.startsWith('default: ');
+  /// WebRTC's own entry for the default: "default: <its name>" on Linux,
+  /// "default" on macOS, none on Windows. The sound on it moves along when the
+  /// default changes.
+  static bool _isDefault(rtc.MediaDeviceInfo d) =>
+      Platform.isLinux && d.deviceId.startsWith('default: ') || Platform.isMacOS && d.deviceId == 'default';
 
-  Future<List<rtc.MediaDeviceInfo>> _all() => rtc.navigator.mediaDevices.enumerateDevices();
+  static Future<List<rtc.MediaDeviceInfo>> _all() => rtc.navigator.mediaDevices.enumerateDevices();
 
   static Iterable<rtc.MediaDeviceInfo> _of(List<rtc.MediaDeviceInfo> all, String kind) =>
       all.where((d) => d.kind == kind && d.deviceId.isNotEmpty);
@@ -36,20 +38,28 @@ class FlutterWebRtcSystemDevices implements SystemDevices {
 
   @override
   Future<({String? microphone, String? speaker})> defaults() async {
-    if (Platform.isLinux) {
+    if (!Platform.isWindows) {
       return (microphone: SystemDevices.followed, speaker: SystemDevices.followed);
     }
     return await _defaults?.call() ?? (microphone: null, speaker: null);
   }
 
   @override
-  Future<void> useMicrophone(String id) async => rtc.Helper.selectAudioInput(await _real(id, 'audioinput'));
+  Future<void> useMicrophone(String id) => _use(id, 'audioinput', rtc.Helper.selectAudioInput);
 
   @override
-  Future<void> useSpeaker(String id) async => rtc.Helper.selectAudioOutput(await _real(id, 'audiooutput'));
+  Future<void> useSpeaker(String id) => _use(id, 'audiooutput', rtc.Helper.selectAudioOutput);
 
-  Future<String> _real(String id, String kind) async =>
-      id == SystemDevices.followed ? _of(await _all(), kind).firstWhere(_isDefault).deviceId : id;
+  static Future<void> _use(String id, String kind, Future<void> Function(String id) select) async {
+    if (id != SystemDevices.followed) return select(id);
+    Future<String> now() async => _of(await _all(), kind).firstWhere(_isDefault).deviceId;
+    try {
+      await select(await now());
+    } on Exception {
+      // Its name carries the device behind it, which can change in between
+      await select(await now());
+    }
+  }
 
   /// How often the devices are looked at where the system does not tell.
   static const _every = Duration(seconds: 2);
