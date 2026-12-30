@@ -89,7 +89,7 @@
 		':host{all:initial}',
 		'*{box-sizing:border-box}',
 		'.w{--c:#1f5fbf;--bg:#fff;--fg:#1d2433;--mu:#5b6475;--bd:#d5d9e0;--in:#f3f5f8;position:fixed;inset-block-end:16px;inset-inline-end:16px;z-index:2147483000;',
-		'font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg)}',
+		'font:15px/1.4 var(--f,system-ui),-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg)}',
 		'.w.start{inset-inline-end:auto;inset-inline-start:16px}',
 		'.w.dark{--bg:#1b2230;--fg:#e8ebf1;--mu:#a9b1c1;--bd:#3a4458;--in:#252e3f}',
 		'@media (prefers-color-scheme:dark){.w.auto{--bg:#1b2230;--fg:#e8ebf1;--mu:#a9b1c1;--bd:#3a4458;--in:#252e3f}}',
@@ -98,6 +98,8 @@
 		'button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--c);outline-offset:2px}',
 		'.l{background:var(--c);color:#fff;border:0;padding:0 18px;border-radius:24px;min-width:56px;height:56px;display:flex;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,.25)}',
 		'.l svg{width:24px;height:24px;fill:currentColor}',
+		'.l img{width:36px;height:36px;margin:0 -8px;border-radius:50%}',
+		'.l img+span{margin-inline-start:8px}',
 		'.p{position:absolute;inset-block-end:68px;inset-inline-end:0;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 100px));',
 		'background:var(--bg);border:1px solid var(--bd);border-radius:4px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.2)}',
 		'.start .p{inset-inline-end:auto;inset-inline-start:0}',
@@ -110,6 +112,7 @@
 		'.m.in{align-self:flex-end;background:var(--c);color:#fff}',
 		'.m .a{display:block;font-size:12px;color:var(--mu);margin-block-end:2px}',
 		'.m.in .a{color:#e8eefb}',
+		'.a img{width:24px;height:24px;margin-inline-end:6px;border-radius:50%;background:var(--bd);vertical-align:middle}',
 		'.s{align-self:center;color:var(--mu);font-size:13px;text-align:center}',
 		'form{display:flex;flex-direction:column;gap:8px}',
 		'label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}',
@@ -137,12 +140,13 @@
 		'.cb{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--bd)}',
 		'.cb .st{flex:1}',
 		'.o{margin:0;color:var(--mu);font-size:13px}',
-		'@media (prefers-reduced-motion:no-preference){.p{transition:opacity .15s}}',
+		'@media (prefers-reduced-motion:no-preference){.fade .p{animation:f .15s}.slide .p{animation:s .2s}}',
+		'@keyframes f{from{opacity:0}}@keyframes s{from{opacity:0;transform:translateY(24px)}}',
 		'[hidden]{display:none!important}',
 		'.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
 	].join('');
 
-	var CHAT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>';
+	var BUBBLE = 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z';
 	var CLIP = 'M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z';
 
 	// The texts of the server's refusals of a visitor's file.
@@ -279,8 +283,20 @@
 				root.appendChild(el('style', '', CSS));
 			}
 		} else root.appendChild(el('style', '', CSS));
-		var w = el('div', 'w ' + look.theme + (look.position === 'start' ? ' start' : '') + (look.show_on_mobile ? '' : ' nomobile'));
+		var w = el('div', 'w ' + look.theme + (look.position === 'start' ? ' start' : '') + (look.show_on_mobile ? '' : ' nomobile') + ' ' + look.animation);
 		w.style.setProperty('--c', look.color);
+		// The page has loaded its own font: the widget asks nobody for it
+		if (look.font === 'website') w.style.setProperty('--f', getComputedStyle(document.body).fontFamily);
+		if (look.font === 'serif') w.style.setProperty('--f', 'ui-serif,Georgia,Cambria,serif');
+		if (look.font === 'ibm_plex_sans') {
+			// The page gets the font under a name of the widget's own: a
+			// shadow root cannot bring one along.
+			var css = el('link');
+			css.rel = 'stylesheet';
+			css.href = this.base + '/widget/v1/font.css';
+			document.head.appendChild(css);
+			w.style.setProperty('--f', 'NeoPBXWidget');
+		}
 		w.setAttribute('dir', RTL[cfg.language] ? 'rtl' : 'ltr');
 		w.setAttribute('lang', cfg.language);
 		var title = cfg.texts.title || this.t('title');
@@ -288,7 +304,14 @@
 		launcher.type = 'button';
 		launcher.setAttribute('aria-expanded', 'false');
 		launcher.setAttribute('aria-label', this.t('open'));
-		launcher.innerHTML = CHAT_ICON;
+		if (cfg.icon) {
+			var icon = el('img');
+			icon.alt = '';
+			icon.crossOrigin = 'anonymous';
+			icon.onerror = function () { icon.replaceWith(svg(BUBBLE)); };
+			icon.src = this.iconURL(cfg.icon);
+			launcher.appendChild(icon);
+		} else launcher.appendChild(svg(BUBBLE));
 		if (look.style === 'bar') launcher.appendChild(el('span', '', title));
 		var panel = el('div', 'p');
 		panel.hidden = true;
@@ -342,6 +365,40 @@
 			if (c) store(key, JSON.stringify({ at: Date.now(), call: c }));
 		});
 		if (this.token && Date.now() - kept.at < 10000) this.call(kept.call);
+	};
+
+	Widget.prototype.iconURL = function (version) { return this.api + 'icon?v=' + version; };
+
+	// picture is the address of an agent's picture, asked for once: the
+	// server answers it to this chat only, so it comes as a blob.
+	Widget.prototype.picture = function (id) {
+		var known = this.pictures || (this.pictures = {});
+		return known[id] || (known[id] = fetch(this.api + 'picture', {
+			method: 'POST', mode: 'cors', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+			body: JSON.stringify({ token: this.token, picture: id })
+		}).then(function (r) {
+			if (!r.ok) throw new Error('picture');
+			return r.blob();
+		}).then(function (b) { return URL.createObjectURL(b); }));
+	};
+
+	// face puts an agent's picture before their name; without it the name
+	// stands alone.
+	Widget.prototype.face = function (name, id) {
+		var img = el('img');
+		function gone() { img.remove(); }
+		img.alt = '';
+		img.onerror = gone;
+		name.insertBefore(img, name.firstChild);
+		this.picture(id).then(function (url) { img.src = url; }, gone);
+	};
+
+	// faceless takes an agent's picture off their earlier answers: they do not
+	// want it shown any more.
+	Widget.prototype.faceless = function (author) {
+		this.log.querySelectorAll('.a img').forEach(function (img) {
+			if (img.parentNode.textContent === author) img.remove();
+		});
 	};
 
 	// open shows what fits: the running chat, the pre-chat form, or the
@@ -677,7 +734,10 @@
 				this.unoffer();
 			}
 			var b = el('div', 'm ' + m.direction);
-			b.appendChild(el('span', 'a', m.direction === 'in' ? this.t('you') : m.author || this.t('agent')));
+			var who = el('span', 'a', m.direction === 'in' ? this.t('you') : m.author || this.t('agent'));
+			if (m.picture) this.face(who, m.picture);
+			else if (m.direction === 'out') this.faceless(m.author);
+			b.appendChild(who);
 			if (m.text) b.appendChild(document.createTextNode(m.text));
 			// The visitor's own files, by name: nothing opens them here.
 			for (var j = 0; m.files && j < m.files.length; j++) {

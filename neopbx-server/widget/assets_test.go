@@ -4,18 +4,18 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
-	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// The size budgets of the widget's scripts, gzipped: what every page of a
-// company's website loads (widget.js), and what a call adds (call.js).
+// The size budgets of the widget's scripts as they are sent, gzipped: what
+// every page of a company's website loads (widget.js), and what a call adds
+// (call.js).
 const (
-	widgetBudgetBytes = 12 << 10
-	callBudgetBytes   = 5 << 10
+	widgetBudgetBytes = 11 << 10
+	callBudgetBytes   = 4 << 10
 )
 
 func gzipped(t *testing.T, b []byte) int {
@@ -28,7 +28,7 @@ func gzipped(t *testing.T, b []byte) int {
 
 func readAsset(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := fs.ReadFile(Assets, "assets/"+name)
+	b, err := Asset(name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,16 +42,35 @@ func TestTheWidgetScriptsKeepTheirBudget(t *testing.T) {
 			t.Errorf("%s is %d bytes gzipped, the budget is %d", name, n, budget)
 		}
 		// No dependencies and nothing that turns text into code or markup.
-		for _, bad := range []string{"import ", "require(", "eval(", "new Function", "document.write", "insertAdjacentHTML", "outerHTML"} {
+		for _, bad := range []string{"import ", "require(", "eval(", "new Function", "document.write", "insertAdjacentHTML", "outerHTML", "innerHTML"} {
 			if bytes.Contains(b, []byte(bad)) {
 				t.Errorf("%s uses %q", name, bad)
 			}
 		}
-		if n := bytes.Count(b, []byte(".innerHTML")); n > 1 || (n == 1 && !bytes.Contains(b, []byte("innerHTML = CHAT_ICON"))) {
-			t.Errorf("%s writes markup other than its own icon", name)
-		}
 		if bytes.Contains(b, []byte("document.cookie")) || bytes.Contains(b, []byte("localStorage")) {
 			t.Errorf("%s keeps something beyond the tab", name)
+		}
+	}
+}
+
+// Asset takes whole lines out, which is safe only while no text and no
+// comment of the scripts runs over several lines.
+func TestTheWidgetScriptsCanBeCompacted(t *testing.T) {
+	for _, name := range []string{"widget.js", "call.js"} {
+		src, err := Assets.ReadFile("assets/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(src, []byte("`")) || regexp.MustCompile(`(?m)\\$`).Match(src) {
+			t.Errorf("%s has a text over several lines", name)
+		}
+		for line := range bytes.Lines(src) {
+			if bytes.Count(line, []byte("/*")) != bytes.Count(line, []byte("*/")) {
+				t.Errorf("%s has a comment over several lines: %s", name, line)
+			}
+		}
+		if !bytes.HasPrefix(readAsset(t, name), []byte("/*! NeoPBX")) {
+			t.Errorf("%s is sent without its licence line", name)
 		}
 	}
 }

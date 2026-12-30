@@ -2,20 +2,22 @@ package livechat
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"io/fs"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
@@ -62,8 +64,11 @@ type public struct {
 	assets map[string]asset
 }
 
+// asset is a file of the widget; gz is it compressed, since a website's
+// visitor loads it on every first page and no proxy may stand in between.
 type asset struct {
 	body  []byte
+	gz    []byte
 	etag  string
 	ctype string
 }
@@ -76,8 +81,12 @@ func registerPublic(d *kit.Deps, s *widget.Service) {
 	mark := kit.MachineCall
 	d.Router.Get(ScriptPath, p.file("widget.js"), lim)
 	d.Router.Get(CallPath, p.file("call.js"), lim)
+	d.Router.Get(PublicPrefix+"font.css", p.file("font.css"), lim)
 	d.Router.Get(PublicPrefix+"lang/{code}", p.lang, lim)
+	d.Router.Get(PublicPrefix+"font/{part}", p.font, lim)
 	d.Router.Get(PublicPrefix+"w/{key}/config", p.config, lim)
+	d.Router.Get(PublicPrefix+"w/{key}/icon", p.icon, lim)
+	d.Router.Post(PublicPrefix+"w/{key}/picture", p.picture, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/challenge", p.challenge, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/sessions", p.start, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/poll", p.poll, mark, lim)
@@ -250,7 +259,7 @@ func (p *public) poll(w http.ResponseWriter, r *http.Request) {
 		}
 		after = id
 	}
-	answer, err := p.s.Poll(r.Context(), sess, p.visitor(r), after, in.PageURL, in.PageTitle)
+	answer, err := p.s.Poll(r.Context(), x, sess, p.visitor(r), after, in.PageURL, in.PageTitle)
 	if err != nil {
 		fail(w, r, "poll", err)
 		return
@@ -529,17 +538,25 @@ func (p *public) serve(w http.ResponseWriter, r *http.Request, name string) {
 	// in them depends on who asks, and the fetch carries no credentials.
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Set("Cache-Control", "public, max-age=300")
-	h.Set("ETag", a.etag)
+	h.Add("Vary", "Accept-Encoding")
+	body, etag := a.body, a.etag
+	if httpx.AcceptsGzip(r.Header.Get("Accept-Encoding")) {
+		body, etag = a.gz, strings.TrimSuffix(etag, `"`)+`-gz"`
+		h.Set("Content-Encoding", "gzip")
+	}
+	h.Set("ETag", etag)
 	h.Set("Content-Type", a.ctype)
 	h.Set("X-Content-Type-Options", "nosniff")
-	if match := r.Header.Get("If-None-Match"); match != "" && match == a.etag {
+	if match := r.Header.Get("If-None-Match"); match != "" && match == etag {
+		h.Del("Content-Encoding")
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	if r.Method == http.MethodHead {
 		return
 	}
-	_, _ = w.Write(a.body)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	_, _ = w.Write(body)
 }
 
 func (p *public) asset(name string) (asset, error) {
@@ -548,16 +565,23 @@ func (p *public) asset(name string) (asset, error) {
 	if a, ok := p.assets[name]; ok {
 		return a, nil
 	}
-	body, err := fs.ReadFile(widget.Assets, path.Join("assets", name))
+	body, err := widget.Asset(name)
 	if err != nil {
 		return asset{}, err
 	}
 	sum := sha256.Sum256(body)
 	ctype := "text/javascript; charset=utf-8"
-	if strings.HasSuffix(name, ".json") {
+	switch path.Ext(name) {
+	case ".json":
 		ctype = "application/json; charset=utf-8"
+	case ".css":
+		ctype = "text/css; charset=utf-8"
 	}
-	a := asset{body: body, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, ctype: ctype}
+	var gz bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+	_, _ = zw.Write(body)
+	_ = zw.Close()
+	a := asset{body: body, gz: gz.Bytes(), etag: `"` + hex.EncodeToString(sum[:8]) + `"`, ctype: ctype}
 	p.assets[name] = a
 	return a, nil
 }

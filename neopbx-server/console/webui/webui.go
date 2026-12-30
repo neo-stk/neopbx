@@ -118,6 +118,15 @@ func NewFS(fsys fs.FS, https bool) *Host {
 // HasBuild reports whether the Host has a build to serve.
 func (h *Host) HasBuild() bool { return h.files != nil }
 
+// File reads a file of the build by its path in it ("fonts/x.woff2"); an
+// error that is fs.ErrNotExist without it or without a build.
+func (h *Host) File(name string) ([]byte, error) {
+	if h == nil || h.files == nil {
+		return nil, fs.ErrNotExist
+	}
+	return fs.ReadFile(h.files, name)
+}
+
 // HasPage reports whether the build has a page at the path p (a query is
 // ignored). known is false when the Host cannot tell: there is no build,
 // or the build has no routes.json, the list of its pages that the web

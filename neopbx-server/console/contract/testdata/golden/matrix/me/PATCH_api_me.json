@@ -95,6 +95,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],
@@ -117,6 +118,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -128,6 +130,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -169,6 +172,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],
@@ -191,6 +195,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -202,6 +207,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -243,6 +249,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],
@@ -317,6 +324,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],
@@ -339,6 +347,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -350,6 +359,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -391,6 +401,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],
@@ -413,6 +424,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -424,6 +436,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -465,6 +478,7 @@
       "passkey_rp_id": "",
       "passkeys_available": false,
       "password_changed_at": "<time>",
+      "picture_on_websites": false,
       "recovery_codes_left": 0,
       "second_factor": "",
       "second_factor_methods": [],

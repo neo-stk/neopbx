@@ -146,3 +146,21 @@ func Ref(source string, value []byte) string {
 	sum := sha256.Sum256(value)
 	return source + ":" + hex.EncodeToString(sum[:16])
 }
+
+// OnWebsites reports whether a person agreed that visitors of the
+// company's websites see their picture (docs/live-chat.md).
+func OnWebsites(ctx context.Context, q store.Querier, accountID int64) (bool, error) {
+	var on int
+	err := q.QueryRow(ctx, `SELECT picture_on_websites FROM accounts WHERE id = ?`, accountID).Scan(&on)
+	return on != 0, err
+}
+
+// SetOnWebsites keeps what the person said.
+func SetOnWebsites(ctx context.Context, q store.Querier, accountID int64, on bool) error {
+	v := 0
+	if on {
+		v = 1
+	}
+	_, err := q.Exec(ctx, `UPDATE accounts SET picture_on_websites = ? WHERE id = ?`, v, accountID)
+	return err
+}

@@ -90,6 +90,9 @@ type meView struct {
 	// directory), "" without one.
 	AvatarVersion *string `json:"avatar_version"`
 	AvatarSource  string  `json:"avatar_source"`
+	// PictureOnWebsites says the person agreed that visitors of the
+	// company's websites see their picture when they answer a chat there.
+	PictureOnWebsites bool `json:"picture_on_websites"`
 	// EmailConfirmForReset says a password reset does not reach the
 	// address until its holder confirms it through the mailed link: an
 	// account with a system role that signs in with a password, whose
@@ -136,6 +139,10 @@ func (h *handlers) view(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "picture", err)
 		return
 	}
+	if out.PictureOnWebsites, err = pictures.OnWebsites(ctx, h.d.Store, a.ID); err != nil {
+		routeutil.Internal(w, r, "picture", err)
+		return
+	}
 	if pic.Version != "" {
 		out.AvatarVersion, out.AvatarSource = &pic.Version, pic.Source
 	}
@@ -154,6 +161,8 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		Formats   *string `json:"formats"`
 		Clock     *string `json:"clock"`
 		Theme     *string `json:"theme"`
+		// PictureOnWebsites is the person's own word; no admin sets it.
+		PictureOnWebsites *bool `json:"picture_on_websites"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -163,6 +172,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := authn.From(r)
+	if in.PictureOnWebsites != nil && p.Impersonator != nil {
+		// Nobody agrees for somebody else
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+		return
+	}
 	ctx := r.Context()
 	// The account as it is now: the address is compared with the stored one
 	a, _, err := authn.GetAccount(ctx, h.d.Store, p.Account.ID)
@@ -219,6 +233,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Theme != nil {
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET theme = ? WHERE id = ?`, *in.Theme, a.ID); err != nil {
+				return err
+			}
+		}
+		if in.PictureOnWebsites != nil {
+			if err := pictures.SetOnWebsites(ctx, tx, a.ID, *in.PictureOnWebsites); err != nil {
 				return err
 			}
 		}

@@ -28,7 +28,8 @@ country). What one holds:
 | `offer_call_after_seconds` | Offer a call after: how many seconds a visitor's chat waits for an agent before the widget offers a call instead, 30 to 1800, or 0 (the default) for no offer. Needs `call_enabled`; a value other than 0 without it is refused (400 `widget_limits_invalid`). Turning the calls off without naming it sets it back to 0, and so does deleting the call destination ([The offer of a call](#the-offer-of-a-call)). |
 | `schedule_id` | Office hours ([office-hours.md](office-hours.md)). Outside them the widget shows the form for a message and offers no call. Empty is always open. Office hours a widget follows cannot be deleted. |
 | `language` | A fixed language, or empty for the visitor's browser language. |
-| `look` | Colour, side of the page (`end` or `start`, mirrored on right-to-left pages), `bubble` or `bar`, theme `auto`, `light` or `dark`, on phones or not, and what visitors see of the agent who answers: the first name (`first`, what new widgets show), the full name (`real`) or one name for everyone (`default` with `agent_name`) (inventory CHAT-12, CHAT-14). |
+| `look` | Colour, side of the page (`end` or `start`, mirrored on right-to-left pages), `bubble` or `bar`, theme `auto`, `light` or `dark`, on phones or not, the font, how the chat opens, and what visitors see of the agent who answers: the first name (`first`, what new widgets show), the full name (`real`) or one name for everyone (`default` with `agent_name`), and their picture (inventory CHAT-12, CHAT-14, [The look](#the-look)). |
+| `icon_version` | Names the widget's own icon, null while the button shows the speech bubble. `PUT` and `DELETE /api/live-chat/widgets/{id}/icon` set it. |
 | `texts` | Title, greetings while agents are there and when nobody is, and a privacy notice, per language. Empty fields take the widget's own texts in the visitor's language (CHAT-13). |
 | `prechat` | Name, mail address and phone number before a chat: each `off`, `optional` or `required`. |
 | `offline_form`, `offline_mail_to` | The form for a message when nobody is there; its messages go into the chat and, with an address, by mail. |
@@ -56,6 +57,34 @@ A visitor's first message and each later one are the webhook events `chat.conver
 and `chat.message_received`, without the text, files or who the visitor said they are
 ([webhooks.md](webhooks.md)).
 
+## The look
+
+- **Icon.** A picture of one's own on the button in place of the speech bubble: a JPEG, PNG, WebP or
+  GIF, never an SVG. The server decodes it, cuts the middle square and keeps its own copy of 96 pixels
+  (`chat_widget_icons`), so nothing of the file reaches a website as it was. The widget asks for it at
+  `GET w/{key}/icon?v=<version>`; when it does not load, the speech bubble shows.
+- **Font.** The visitor's system font, the font the website has already (what its `body` uses; the
+  widget loads nothing for it), a serif from the visitor's system, or IBM Plex Sans from this server
+  (`font.css` and `font/{part}`, loaded only by a widget that has it). No website asks a third party
+  for a font because of the widget. A shadow root cannot bring a font along, so the page gets the
+  stylesheet, which names the font `NeoPBXWidget` and nothing else. A page whose
+  Content-Security-Policy allows no styles or fonts from the server keeps the system font.
+- **Opening.** At once, fading in or sliding up. A visitor whose system asks for less motion sees it
+  at once.
+- **The agent's picture.** Beside the name over an answer: of agents who agreed (`agreed`, what new
+  widgets do), of every agent (`all`), or none (`off`). An agent agrees under Your account
+  (`picture_on_websites` of `PATCH /api/me`); nobody has until they say so, and an admin signed in as
+  somebody cannot say it for them. Taking it back counts at once: the picture is served no more.
+  A widget that is open keeps the picture it has loaded until that agent writes again, which takes it off the
+  earlier answers too. With one name for everyone the widget shows no picture. A message
+  names the picture (`picture`), and `POST w/{key}/picture` with the session's token answers it only
+  when an agent of that very chat has it and the widget may show it now, so nobody reads a company's
+  pictures through its widget. The widget shows it as a `blob:` image; a page whose policy forbids
+  those shows the name alone.
+
+The sheet shows the widget beside these settings. It is drawn by the script the websites load
+(`web-ui/src/lib/livechat/preview.ts`), with a sample chat and without any request of a visitor's.
+
 ## The script
 
 The website embeds one tag, which the Embed code dialog shows with a copy button:
@@ -64,8 +93,9 @@ The website embeds one tag, which the Embed code dialog shows with a copy button
 <script src="https://pbx.example.com/widget/v1/widget.js" data-neopbx-widget="KEY" async></script>
 ```
 
-- `widget.js` is one file without dependencies, at most 12 KB gzipped; `call.js` (the call) loads
-  only when a visitor presses Call, at most 5 KB. A test in `widget/assets_test.go` holds both
+- `widget.js` is one file without dependencies, at most 11 KB gzipped; `call.js` (the call) loads
+  only when a visitor presses Call, at most 4 KB. The server leaves out lines that are only a comment
+  and the indentation (`widget.Asset`), and sends them compressed to a browser that takes gzip. A test in `widget/assets_test.go` holds both
   budgets and refuses `eval`, `new Function`, `document.write`, markup from strings, cookies and
   `localStorage` in them.
 - It draws itself in a closed shadow root, so the page's styles cannot reach it and its own cannot
@@ -78,14 +108,19 @@ The website embeds one tag, which the Embed code dialog shows with a copy button
 - Keyboard: the button, the panel and every control are reachable with Tab, Escape closes the
   panel, new messages are announced to screen readers, and targets are 44 px.
 
-### A plugin for WordPress and other systems
+### WordPress and other systems
 
-The tag works on any site that lets an editor add HTML to every page (WordPress, Joomla, TYPO3,
-Shopify, Wix and others with a "custom code" or "footer scripts" setting). A WordPress plugin
-(inventory CHAT-16) would add a settings page for the server address and the widget key, print the
-tag in the footer with `wp_enqueue_script` (`async`, the key as `data-neopbx-widget`), and offer to
-hide the widget on chosen pages. It would not proxy anything: the browser still talks to NeoPBX,
-which checks the page's origin. The plugin is not built yet (issue in the report).
+The tag works on any site that lets an editor add HTML to every page (Joomla, TYPO3, Shopify, Wix
+and others with a "custom code" or "footer scripts" setting).
+
+For WordPress 6.5 and newer there is a plugin (`apps/wordpress`, inventory CHAT-16). Each release
+carries it as `neopbx-live-chat-<version>.zip`, uploaded under Plugins, Add New Plugin. Its settings
+page takes the embed code and the pages without the chat, and names the address the widget must list
+as one of its sites. It takes the code apart and keeps only the address of a `widget.js` over https
+and the key, so nothing else gets onto the site through it, and prints the tag in the footer. It
+does not stand in between: the browser talks to NeoPBX, which checks the page's origin. Its texts are
+in the console's languages. `apps/wordpress/pack.sh <version> <folder>` packs it. It is not in the
+WordPress plugin directory.
 
 ## The public routes
 
@@ -95,6 +130,9 @@ internet:
 | Route | What it does |
 |---|---|
 | `GET widget.js`, `GET call.js`, `GET lang/{code}` | The scripts and texts, the same for every widget, with an ETag |
+| `GET font.css`, `GET font/{part}` | IBM Plex Sans for widgets that have it, the same for every site |
+| `GET w/{key}/icon` | The widget's own icon |
+| `POST w/{key}/picture` | The picture of an agent who wrote in this chat, with the session's token ([The look](#the-look)) |
 | `GET w/{key}/config` | The widget's look and texts in the visitor's language, whether agents are there, whether calls are offered and after how many seconds a waiting chat offers one |
 | `POST w/{key}/challenge` | A challenge before a new chat or an offline message |
 | `POST w/{key}/sessions` | A new chat with the pre-chat fields and the answer to the challenge; answers the token |
@@ -535,6 +573,8 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget tests/unit/
 - `engine/guest_test.go`: a guest call reaches only its grant's destination; without a grant or
   without a source it is refused.
 - `asterisk/astconf/guests_test.go`: guest endpoints reach only `call` and only from loopback.
+- `console/livechat_looks_test.go`: an agent's picture only with their consent or the widget's setting
+  and only in their own chat, the icon served to the widget's sites only, and the compressed script.
 - `widget/assets_test.go`: the size budgets, no markup from strings, the texts in every language
   with the placeholders of English.
 - `web-ui/tests/unit/widget`: the script in a page: shadow root, languages, right to left, the

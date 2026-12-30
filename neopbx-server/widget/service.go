@@ -564,10 +564,12 @@ type PublicConfig struct {
 	// Busy says that the widget holds as many waiting chats as it may: it
 	// takes no new chat now. Its offline form still takes messages while
 	// they have room of their own.
-	Busy              bool    `json:"busy"`
-	CallOnline        bool    `json:"call_online"`
-	Texts             Texts   `json:"texts"`
-	Look              Look    `json:"look"`
+	Busy       bool  `json:"busy"`
+	CallOnline bool  `json:"call_online"`
+	Texts      Texts `json:"texts"`
+	Look       Look  `json:"look"`
+	// Icon names the widget's own icon, "" for the speech bubble.
+	Icon              string  `json:"icon"`
 	Prechat           Prechat `json:"prechat"`
 	OfflineForm       bool    `json:"offline_form"`
 	RatingsEnabled    bool    `json:"ratings_enabled"`
@@ -609,6 +611,10 @@ func (s *Service) Config(ctx context.Context, w Widget, addr, lang string) Publi
 	if look.AgentDisplay != AgentOneName {
 		look.AgentName = ""
 	}
+	icon := ""
+	if w.IconVersion != nil {
+		icon = *w.IconVersion
+	}
 	calls := s.CallOnline(ctx, w)
 	offer := 0
 	if calls {
@@ -616,7 +622,7 @@ func (s *Service) Config(ctx context.Context, w Widget, addr, lang string) Publi
 	}
 	return PublicConfig{
 		Name: w.Name, Language: lang, Online: s.Online(ctx, w) && !s.dayFull(w, addr), Busy: s.Full(ctx, w), CallOnline: calls, Texts: w.TextsFor(lang),
-		Look: look, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
+		Look: look, Icon: icon, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
 		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes, Files: s.publicFiles(ctx, w),
 		OfferCallAfterSeconds: offer,
 	}
@@ -944,6 +950,9 @@ type Message struct {
 	// the visitor's browser gets no file back.
 	Files     []MessageFile `json:"files"`
 	CreatedAt httpx.Time    `json:"created_at"`
+	// Picture names the picture of the agent who answered (AgentPicture),
+	// "" for none.
+	Picture string `json:"picture"`
 }
 
 // MessageFile is a file of a visitor's message as the visitor sees it.
@@ -1264,7 +1273,7 @@ const maxPollsPerAddress = 20
 // Poll answers the messages after afterID, and waits up to PollWait for
 // one when there are none. The visitor's page and the time it was seen
 // are kept.
-func (s *Service) Poll(ctx context.Context, x Session, v Visitor, afterID int64, page, title string) (PollAnswer, error) {
+func (s *Service) Poll(ctx context.Context, w Widget, x Session, v Visitor, afterID int64, page, title string) (PollAnswer, error) {
 	sid, _ := ParseID(x.ID)
 	if !s.limits.hold("poll|"+addressKey(v.Address), maxPollsPerAddress) {
 		return PollAnswer{}, ErrRateLimited
@@ -1278,6 +1287,9 @@ func (s *Service) Poll(ctx context.Context, x Session, v Visitor, afterID int64,
 	for {
 		msgs, err := s.Messages(ctx, sid, afterID, 100)
 		if err != nil {
+			return PollAnswer{}, err
+		}
+		if err := s.addPictures(ctx, w, sid, msgs); err != nil {
 			return PollAnswer{}, err
 		}
 		cur, err := GetSession(ctx, s.o.DB, sid)

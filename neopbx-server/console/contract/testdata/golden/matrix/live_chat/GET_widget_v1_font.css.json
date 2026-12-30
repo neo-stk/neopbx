@@ -1,0 +1,47 @@
+{
+ "id": "GET /widget/v1/font.css",
+ "request": {
+  "method": "GET",
+  "path": "/widget/v1/font.css"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "public, max-age=300",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "text/css; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "cross-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "240",
+    "ratelimit-policy": "240;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "bytes",
+    "type": "text/css",
+    "length": 1332,
+    "sha256": "e44d2afba19021bbd78d779dcf4f07f8ee8c77b03096d7c14d2c1d4119082f3a",
+    "head": "/* IBM Plex Sans, SIL OFL 1.1, for the live chat widget: the ranges of web-ui/src/lib/brand/brand.css */\n@font-face{font-family:NeoPBXWidget;font-weight:100 700;font-display:swap;src:url(font/cyrillic) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}\n@font-face{font-f"
+   }
+  }
+ ]
+}

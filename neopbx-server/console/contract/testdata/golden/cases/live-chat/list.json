@@ -117,6 +117,7 @@
          "kind": "queue"
         },
         "enabled": true,
+        "icon_version": null,
         "id": "<id>",
         "language": "de",
         "limits": {
@@ -133,7 +134,10 @@
         "look": {
          "agent_display": "default",
          "agent_name": "Fernhill Shop",
+         "agent_picture": "agreed",
+         "animation": "none",
          "color": "#2e7d32",
+         "font": "system",
          "position": "start",
          "show_on_mobile": true,
          "style": "bar",
@@ -255,6 +259,7 @@
          "kind": "queue"
         },
         "enabled": true,
+        "icon_version": null,
         "id": "{front_desk}",
         "language": "de",
         "limits": {
@@ -271,7 +276,10 @@
         "look": {
          "agent_display": "default",
          "agent_name": "Fernhill Shop",
+         "agent_picture": "agreed",
+         "animation": "none",
          "color": "#2e7d32",
+         "font": "system",
          "position": "start",
          "show_on_mobile": true,
          "style": "bar",
@@ -319,6 +327,7 @@
          "kind": "queue"
         },
         "enabled": true,
+        "icon_version": null,
         "id": "<id>",
         "language": "",
         "limits": {
@@ -335,7 +344,10 @@
         "look": {
          "agent_display": "first",
          "agent_name": "",
+         "agent_picture": "agreed",
+         "animation": "none",
          "color": "#1f5fbf",
+         "font": "system",
          "position": "end",
          "show_on_mobile": true,
          "style": "bubble",

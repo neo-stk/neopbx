@@ -44,6 +44,7 @@
 		"email_pending_until": null,
 		"avatar_version": null,
 		"avatar_source": "",
+		"picture_on_websites": false,
 		"email_confirm_for_reset": false
 	}
 }

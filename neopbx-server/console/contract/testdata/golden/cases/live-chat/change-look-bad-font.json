@@ -1,0 +1,56 @@
+{
+ "id": "live-chat/change-look-bad-font",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/live-chat/widgets/{second}",
+  "body": {
+   "look": {
+    "agent_display": "first",
+    "agent_name": "",
+    "agent_picture": "all",
+    "animation": "slide",
+    "color": "#2e7d32",
+    "font": "Comic Sans",
+    "position": "end",
+    "show_on_mobile": true,
+    "style": "bubble",
+    "theme": "auto"
+   }
+  },
+  "notes": [
+   "a body against the schema: a font of a third party"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 400,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "widget_look_invalid",
+     "error": "This look is not possible. Check the colour, and give a name when the widget shows a default agent.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

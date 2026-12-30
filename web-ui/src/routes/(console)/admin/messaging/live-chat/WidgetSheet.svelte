@@ -10,18 +10,27 @@
 	import type { Department } from '#lib/api/departments.ts';
 	import {
 		AGENT_DISPLAYS,
+		AGENT_PICTURES,
+		ANIMATIONS,
 		CHALLENGES,
 		FIELD_STATES,
+		FONTS,
 		POSITIONS,
 		STYLES,
 		THEMES,
 		createWidget,
+		removeWidgetIcon,
+		setWidgetIcon,
 		updateWidget,
+		widgetIconUrl,
 		type Widget
 	} from '#lib/api/livechat.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import IconField from '#lib/livechat/IconField.svelte';
+	import WidgetPreview from '#lib/livechat/WidgetPreview.svelte';
+	import type { Sample } from '#lib/livechat/preview.ts';
 	import {
 		EMPTY_TEXTS,
 		FIELD_STATE_KEY,
@@ -39,6 +48,8 @@
 		originLooksRight,
 		originsFromText
 	} from '#lib/livechat/widgets.ts';
+	import { pictureUrl, refreshAvatarDirectory } from '#lib/state/avatars.svelte.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ColorField from '#lib/ui/ColorField.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -91,7 +102,23 @@
 		real: 'live_chat.agent_real_hint',
 		default: 'live_chat.agent_default_hint'
 	};
+	const PICTURE_HINT: Record<string, string> = {
+		agreed: 'live_chat.agent_picture_agreed_hint',
+		all: 'live_chat.agent_picture_all_hint'
+	};
+	const PICTURE_KEY: Record<string, string> = {
+		agreed: 'live_chat.agent_picture_agreed',
+		all: 'live_chat.agent_picture_all',
+		off: 'live_chat.agent_picture_off'
+	};
 	const LOOK_KEY: Record<string, string> = {
+		system: 'live_chat.font_system',
+		website: 'live_chat.font_website',
+		serif: 'live_chat.font_serif',
+		ibm_plex_sans: 'live_chat.font_ibm_plex_sans',
+		none: 'live_chat.animation_none',
+		fade: 'live_chat.animation_fade',
+		slide: 'live_chat.animation_slide',
 		end: 'live_chat.position_end',
 		start: 'live_chat.position_start',
 		bubble: 'live_chat.style_bubble',
@@ -163,11 +190,62 @@
 		submit: async (v) => {
 			const body = bodyOf(v);
 			if (departments.length <= 1) delete body.department_id;
-			const saved = widget ? await updateWidget(widget.id, changesOf(widget, v)) : await createWidget(body);
+			// Kept at once: when only the icon is refused, the next Save changes the widget made here
+			let saved = (kept = kept ? await updateWidget(kept.id, changesOf(kept, v)) : await createWidget(body));
+			if (icon instanceof File) saved = kept = await setWidgetIcon(saved.id, icon);
+			else if (icon === null && saved.icon_version) saved = kept = await removeWidgetIcon(saved.id);
 			toast.success(t(adding ? 'live_chat.added_done' : 'live_chat.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
 		}
+	});
+
+	// The icon: a file to save, null to go back to the speech bubble, undefined for the widget's own
+	let icon = $state.raw<File | null | undefined>(undefined);
+	let kept: Widget | null = untrack(() => widget);
+	let chosenUrl = $state('');
+	$effect(() => {
+		if (!(icon instanceof File)) return;
+		const url = URL.createObjectURL(icon);
+		chosenUrl = url;
+		return () => {
+			chosenUrl = '';
+			URL.revokeObjectURL(url);
+		};
+	});
+	const iconUrl = $derived(
+		icon instanceof File
+			? chosenUrl
+			: icon === undefined && widget?.icon_version
+				? widgetIconUrl(widget.id, widget.icon_version)
+				: ''
+	);
+
+	// The preview's agent is the reader, with their picture
+	$effect(() => refreshAvatarDirectory());
+	const sample = $derived.by<Sample>(() => {
+		const v = form.values;
+		const me = session.user;
+		const name = me?.display_name ?? '';
+		const showsPicture = v.look.agent_display !== 'default' && v.look.agent_picture !== 'off';
+		// The widget's own language, else the one whose texts are being written
+		const language = v.language || v.texts_language;
+		return {
+			look: v.look,
+			language,
+			texts: v.texts[language] ?? EMPTY_TEXTS,
+			icon: iconUrl,
+			calls: v.call_enabled,
+			question: t('live_chat.preview_question'),
+			answer: t('live_chat.preview_answer'),
+			agent:
+				v.look.agent_display === 'default'
+					? v.look.agent_name
+					: v.look.agent_display === 'first'
+						? (name.split(' ')[0] ?? '')
+						: name,
+			picture: showsPicture && me?.avatar_version ? pictureUrl({ id: me.id }) : ''
+		};
 	});
 
 	/* The texts of the language the sheet edits */
@@ -338,65 +416,108 @@
 		</FormSection>
 
 		<FormSection title={t('live_chat.section_look')}>
-			<Field label={t('live_chat.field_color')} width="medium">
-				{#snippet children(f)}<ColorField
-						{...f}
-						label={t('live_chat.field_color')}
-						bind:value={form.values.look.color}
-					/>{/snippet}
-			</Field>
-			<Field label={t('live_chat.field_position')} hint={t('live_chat.field_position_hint')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						class="w-position"
-						options={options(POSITIONS)}
-						bind:value={form.values.look.position}
-					/>{/snippet}
-			</Field>
-			<Field label={t('live_chat.field_style')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						class="w-style"
-						options={options(STYLES)}
-						bind:value={form.values.look.style}
-					/>{/snippet}
-			</Field>
-			<Field label={t('live_chat.field_theme')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						class="w-theme"
-						options={options(THEMES)}
-						bind:value={form.values.look.theme}
-					/>{/snippet}
-			</Field>
-			<Switch
-				class="w-mobile"
-				label={t('live_chat.field_mobile')}
-				bind:checked={form.values.look.show_on_mobile}
-			/>
-			<Field
-				label={t('live_chat.field_agent')}
-				hint={t(AGENT_HINT[form.values.look.agent_display] ?? '')}
-				error={form.errors.look}
-				width="medium"
-			>
-				{#snippet children(f)}<Select
-						{...f}
-						class="w-agent"
-						options={options(AGENT_DISPLAYS)}
-						bind:value={form.values.look.agent_display}
-					/>{/snippet}
-			</Field>
-			{#if form.values.look.agent_display === 'default'}
-				<Field label={t('live_chat.field_agent_name')} width="medium" required>
-					{#snippet children(f)}<Input
-							{...f}
-							class="w-agent-name"
-							maxlength={80}
-							bind:value={form.values.look.agent_name}
-						/>{/snippet}
-				</Field>
-			{/if}
+			<div class="look">
+				<div class="look-fields">
+					<Field label={t('live_chat.field_color')} width="medium">
+						{#snippet children(f)}<ColorField
+								{...f}
+								label={t('live_chat.field_color')}
+								bind:value={form.values.look.color}
+							/>{/snippet}
+					</Field>
+					<Field
+						label={t('live_chat.field_position')}
+						hint={t('live_chat.field_position_hint')}
+						width="medium"
+					>
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-position"
+								options={options(POSITIONS)}
+								bind:value={form.values.look.position}
+							/>{/snippet}
+					</Field>
+					<Field label={t('live_chat.field_style')} width="medium">
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-style"
+								options={options(STYLES)}
+								bind:value={form.values.look.style}
+							/>{/snippet}
+					</Field>
+					<IconField own={!!iconUrl} onchoose={(f) => (icon = f)} onremove={() => (icon = null)} />
+					<Field
+						label={t('live_chat.field_font')}
+						hint={form.values.look.font === 'website' ? t('live_chat.font_website_hint') : ''}
+						width="medium"
+					>
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-font"
+								options={options(FONTS)}
+								bind:value={form.values.look.font}
+							/>{/snippet}
+					</Field>
+					<Field label={t('live_chat.field_animation')} width="medium">
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-animation"
+								options={options(ANIMATIONS)}
+								bind:value={form.values.look.animation}
+							/>{/snippet}
+					</Field>
+					<Field label={t('live_chat.field_theme')} width="medium">
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-theme"
+								options={options(THEMES)}
+								bind:value={form.values.look.theme}
+							/>{/snippet}
+					</Field>
+					<Switch
+						class="w-mobile"
+						label={t('live_chat.field_mobile')}
+						bind:checked={form.values.look.show_on_mobile}
+					/>
+					<Field
+						label={t('live_chat.field_agent')}
+						hint={t(AGENT_HINT[form.values.look.agent_display] ?? '')}
+						error={form.errors.look}
+						width="medium"
+					>
+						{#snippet children(f)}<Select
+								{...f}
+								class="w-agent"
+								options={options(AGENT_DISPLAYS)}
+								bind:value={form.values.look.agent_display}
+							/>{/snippet}
+					</Field>
+					{#if form.values.look.agent_display === 'default'}
+						<Field label={t('live_chat.field_agent_name')} width="medium" required>
+							{#snippet children(f)}<Input
+									{...f}
+									class="w-agent-name"
+									maxlength={80}
+									bind:value={form.values.look.agent_name}
+								/>{/snippet}
+						</Field>
+					{:else}
+						<Field
+							label={t('live_chat.field_agent_picture')}
+							hint={t(PICTURE_HINT[form.values.look.agent_picture] ?? '')}
+							width="medium"
+						>
+							{#snippet children(f)}<Select
+									{...f}
+									class="w-agent-picture"
+									options={AGENT_PICTURES.map((p) => ({ value: p, label: t(PICTURE_KEY[p] ?? p) }))}
+									bind:value={form.values.look.agent_picture}
+								/>{/snippet}
+						</Field>
+					{/if}
+				</div>
+				<WidgetPreview {sample} />
+			</div>
 		</FormSection>
 
 		<FormSection title={t('live_chat.section_texts')}>
@@ -498,6 +619,35 @@
 </Sheet>
 
 <style>
+	.look {
+		display: grid;
+		gap: var(--space-4) var(--space-5);
+	}
+	.look-fields {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		min-width: 0;
+	}
+	.look-fields > :global(.form-group) {
+		margin: 0;
+	}
+	.look > :global(.preview) {
+		order: -1;
+	}
+	@media (min-width: 720px) {
+		.look > :global(.preview) {
+			order: 0;
+		}
+		.look {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: start;
+		}
+		.look > :global(.preview) {
+			position: sticky;
+			top: var(--space-4);
+		}
+	}
 	.limits-error {
 		margin: 0;
 		color: var(--danger);

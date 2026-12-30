@@ -18,6 +18,7 @@
    "headers": {
     "access-control-allow-origin": "*",
     "cache-control": "public, max-age=300",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "text/javascript; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -29,15 +30,16 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
    "body": {
     "kind": "bytes",
     "type": "text/javascript",
-    "length": 39865,
-    "sha256": "90ab952f5b20c14c031f6c2a077b38448f1177ed0e1f2e48c84c7474afc7ec39",
-    "head": "/*! NeoPBX live chat widget. AGPL-3.0. docs/live-chat.md */\n(function () {\n\t'use strict';\n\n\t// The widget a page embeds with one tag:\n\t//   <script src=\"https://pbx.example.com/widget/v1/widget.js\" data-neopbx-widget=\"KEY\" async></script>\n\t// It draws itself in a closed shadow root, so the page's st"
+    "length": 35534,
+    "sha256": "3d811814f85cbe68e2a4bf6c9806698047ed38a2eab3d85914f6d8435bdca1b5",
+    "head": "/*! NeoPBX live chat widget. AGPL-3.0. docs/live-chat.md */\n(function () {\n'use strict';\nvar LANGS = ['ar', 'cs', 'da', 'de', 'en', 'es', 'fi', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nb', 'nl', 'pl', 'pt', 'ro', 'sv', 'th', 'tr', 'uk', 'vi', 'zh', 'zh-TW'];\nvar RTL = { ar: true };\nfunction pickL"
    }
   }
  ]

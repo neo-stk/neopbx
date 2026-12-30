@@ -510,6 +510,7 @@ func New(o Options) (*Server, error) {
 		Clock:        o.Clock,
 		HasPage:      o.WebUI.HasPage,
 		UIBase:       o.WebUI.Base,
+		WebFile:      o.WebUI.File,
 		Media:        mediaFolder,
 		Secret:       o.Secret,
 		Recording:    rec,
