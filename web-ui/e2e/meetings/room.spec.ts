@@ -272,7 +272,7 @@ test('another microphone and speaker in the meeting, unplugged and plugged in ag
 			media.dispatchEvent(new Event('devicechange'));
 		}, on);
 	await plugged(false);
-	await expect(kai.getByText('Fake Audio Input 2 is gone')).toBeVisible();
+	await expect(kai.getByText('Fake Audio Input 2 is gone').first()).toBeVisible();
 	expect(await chosen('Microphone')).toContain("The system's default");
 	await expectHears(anna, 'Kai Guest', TONES.kai);
 	await plugged(true);
