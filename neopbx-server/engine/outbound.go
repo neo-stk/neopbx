@@ -2328,7 +2328,9 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 			// without it
 			left.Location, left.noLocation = "", true
 		}
-		if left.rang = rang; rang && o.emergency && !o.rangLong {
+		if left.rang = rang; rang && o.emergency && (!o.rangLong || o.hasAddress(c)) {
+			// Also when a line had the time before: a try by address still to come is no reason
+			// to leave this one for good. Each hop has one, so this ends
 			o.longRing = &left
 		}
 		o.comesBack(left)

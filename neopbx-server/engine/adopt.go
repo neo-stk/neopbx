@@ -212,6 +212,8 @@ type adoptSnapshot struct {
 	// goes on that talks on a line with HangupAt (unsureLine). An older server
 	// reads it in a ringing call only.
 	Dial *adoptDial `json:"dial,omitempty"`
+	// Refusal is the announcement an emergency call that no line took ends with.
+	Refusal *adoptRefusal `json:"refusal,omitempty"`
 	// paired: made from emergency marks without a snapshot (pairEmergency).
 	paired bool
 	// cut: its line went after they had talked (afterLineCut).
@@ -459,6 +461,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			legs = slices.Insert(slices.Delete(legs, i, i+1), 1, o.leg)
 		}
 	}
+	if _, ends := c.app.(*refusal); ends && c.rec.Emergency {
+		return legs, adoptRinging // the announcement that no line took it (refusesOn)
+	}
 	if len(legs) < 2 && !(ok && o.emergency) {
 		// Without a line leg only an emergency dial, which has a line still to
 		// try then: a fresh engine finds it in the dial's place
@@ -533,6 +538,8 @@ func (c *Call) keepForAdoption() {
 	dial, _ := c.app.(*OutboundDial)
 	if dial != nil && dial.emergency && state == adoptRinging {
 		s.Dial = dial.place(c)
+	} else if r, ok := c.app.(*refusal); ok {
+		s.Refusal = &adoptRefusal{Outcome: r.outcome, Cause: r.cause, Prompt: r.prompt, Playback: string(r.playback), Again: r.again}
 	} else if u := c.unsure; u != nil && !u.untold && state == adoptTalking {
 		// Of an untold one nobody knows that a hang-up is out: only this server,
 		// which sees the line go, goes on without it
@@ -1820,7 +1827,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if checking := s.State == adoptRinging && s.Dial != nil && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
+	if checking := s.State == adoptRinging && (s.Dial != nil || s.Refusal != nil) && len(s.Legs) == 1; s.State != adoptApp && len(s.Legs) < 2 && !checking {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {
@@ -2035,6 +2042,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				}
 				return ""
 			}
+		}
+		if c.rec.Emergency && s.Refusal != nil {
+			if c.refusesOn(*s.Refusal); !c.ended {
+				c.save()
+			}
+			return ""
 		}
 		if c.rec.Emergency && e.resumeEmergencyDial(c, s, legs, app) {
 			if !c.ended {

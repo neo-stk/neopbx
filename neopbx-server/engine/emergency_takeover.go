@@ -251,7 +251,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		o.until = e.now().Add(max(min(left, most), o.emergencyRing(c)))
 	}
 	if o.began = e.now(); s.cut {
-		o.addressed = nil
+		o.addressed, o.rangLong, o.longRing = nil, false, nil // as in beginAgain
 	} else if s.Dial != nil {
 		o.began = e.now().Add(-time.Duration(s.Dial.Lasts) * time.Second)
 	}

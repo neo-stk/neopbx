@@ -113,6 +113,38 @@ type refusal struct {
 	media    []string
 	answered bool
 	playback asterisk.PlaybackID
+	// again: a former server had begun it, and it plays from the start once more.
+	again bool
+}
+
+// adoptRefusal is the announcement at the end of an emergency call in its snapshot: a server that
+// takes the call over then plays it once more and ends the call, and does not dial anew.
+type adoptRefusal struct {
+	Outcome  Outcome        `json:"outcome"`
+	Cause    asterisk.Cause `json:"cause"`
+	Prompt   string         `json:"prompt"`
+	Playback string         `json:"playback,omitempty"`
+	Again    bool           `json:"again,omitempty"`
+}
+
+// refusesOn goes on with the announcement a former server had begun. It plays from the start
+// once, however often servers take over: nobody knows how much of it the caller heard.
+func (c *Call) refusesOn(s adoptRefusal) {
+	r := &refusal{outcome: s.Outcome, cause: s.Cause, prompt: s.Prompt, again: true}
+	if a := c.e.cfg.Announcements; a != nil && !s.Again && c.caller.State != LegUp {
+		r.media = a.Media(c, s.Prompt)
+	}
+	if len(r.media) == 0 {
+		c.app = r
+		r.end(c)
+		return
+	}
+	if s.Playback != "" {
+		c.e.beside(func(ctx context.Context, p asterisk.Port) error {
+			return p.StopPlayback(ctx, asterisk.PlaybackID(s.Playback))
+		}, func(error) {})
+	}
+	c.Enter(r)
 }
 
 func (r *refusal) Name() string { return "refusal" }
@@ -125,7 +157,10 @@ func (r *refusal) Enter(c *Call) {
 			return
 		}
 	}
-	c.openSegment(SegmentRefusal, c.caller.Device.ExtensionID, c.caller.Device.ID)
+	if !r.again {
+		c.openSegment(SegmentRefusal, c.caller.Device.ExtensionID, c.caller.Device.ID)
+	}
+	c.dirty = true
 	id, err := c.Play(c.caller, r.media...)
 	if err != nil {
 		r.end(c)
