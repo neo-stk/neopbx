@@ -4451,6 +4451,26 @@ void main() {
       });
     });
 
+    test('events that come while the own calls are read bring one more read, not one each (#3486)', () async {
+      await service.dispose();
+      service = build();
+      final api = _FakeApiCaller()..deviceId = 'dev-app-1';
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final reads = api.ownCallReads;
+      final gate = api.ownCallsGate = Completer<void>();
+      for (var i = 0; i < 5; i++) {
+        service.handleLiveMessage('fernhill', LiveMessage('call.updated', now, const {'type': 'call.updated'}));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(api.ownCallReads, reads + 1);
+      api.ownCallsGate = null;
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(api.ownCallReads, reads + 2, reason: 'what the events said came after the first read was sent');
+    });
+
     test('calls the server could not list are asked for again, so none stays that ended meanwhile (#3346)', () async {
       await service.dispose();
       service = build(ownCallsAgain: const Duration(milliseconds: 5));

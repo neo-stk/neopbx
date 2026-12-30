@@ -1863,7 +1863,38 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     await _refreshSlotOwnState(activeId);
   }
 
-  Future<void> _refreshSlotOwnState(String systemId) async {
+  /// How long a running read of one's own state takes others along.
+  static const ownReadShares = Duration(seconds: 3);
+
+  /// Reads one's own devices and calls, for something that may have changed
+  /// them. Asked again while a read runs, one more follows it, however often
+  /// it was asked: at the start the profile, the registration and the live
+  /// events all ask one after the other (#3486). A read that takes longer holds
+  /// nobody up.
+  Future<void> _refreshSlotOwnState(String systemId) {
+    final slot = _slots[systemId];
+    if (slot == null || slot.parted || _disposed) return Future.value();
+    final running = slot.ownRead;
+    if (running != null && _uptime.elapsed - running.since < ownReadShares) {
+      running.again = true;
+      return running.done;
+    }
+    final read = slot.ownRead = _OwnRead();
+    return read.done = () async {
+      try {
+        do {
+          read
+            ..again = false
+            ..since = _uptime.elapsed;
+          await _readSlotOwnState(systemId);
+        } while (read.again);
+      } finally {
+        if (identical(slot.ownRead, read)) slot.ownRead = null;
+      }
+    }();
+  }
+
+  Future<void> _readSlotOwnState(String systemId) async {
     final slot = _slots[systemId];
     if (slot == null || slot.parted || _disposed) return;
     try {
@@ -2588,6 +2619,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
       }
+    }
+    if (state.registration != ce.RegistrationState.registered && prevReg == ce.RegistrationState.registered) {
+      // The network may be gone, and with it the answer to a read that runs: the next one waits for none
+      slot.ownRead = null;
     }
     if (state.registration == ce.RegistrationState.registered && prevReg != ce.RegistrationState.registered) {
       slot.retryOnResume = false;
@@ -3641,7 +3676,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (slot == null || slot.deviceId == null) return;
     var serverCallId = moved.serverCallId;
     if (serverCallId == null) {
-      await _refreshSlotOwnState(slot.system.id);
+      await _readSlotOwnState(slot.system.id);
       serverCallId = slot.ownCalls.where((c) => c.state == 'talking' && c.movable).firstOrNull?.id;
     }
     if (serverCallId == null) {
@@ -3989,7 +4024,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   Future<String?> _resolveRingingOwnCallId(_SystemSlot slot, ce.CallSnapshot snap) async {
-    await _refreshSlotOwnState(slot.system.id);
+    await _readSlotOwnState(slot.system.id);
     final myDeviceId = slot.deviceId;
     final ringing = slot.ownCalls.where((c) {
       if (c.deviceId.isNotEmpty || c.emergency) return false;
@@ -4008,7 +4043,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   Future<String?> _resolveServerCallId(_SystemSlot slot, ce.CallSnapshot snap) async {
-    await _refreshSlotOwnState(slot.system.id);
+    await _readSlotOwnState(slot.system.id);
     // The INVITE named the call (X-NeoPBX-Call, #761): the call it named, as
     // long as the person's calls still hold it.
     final known = snap.serverCallId;
@@ -4806,6 +4841,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 }
 
+/// A read of one's own devices and calls that runs.
+class _OwnRead {
+  Duration since = Duration.zero;
+  bool again = false;
+  Future<void> done = Future.value();
+}
+
 class _SystemSlot {
   _SystemSlot({required this.system, required this.connection, required this.engine});
 
@@ -4909,6 +4951,7 @@ class _SystemSlot {
   String mobileNumber = '';
   List<api.OwnDevice> devices = const <api.OwnDevice>[];
   List<api.OwnCall> ownCalls = const <api.OwnCall>[];
+  _OwnRead? ownRead;
   Timer? ownCallsAgain;
 
   /// The names of the fax boxes the person reads, for a fax call's screen.
