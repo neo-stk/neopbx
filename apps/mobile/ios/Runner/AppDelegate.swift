@@ -1084,18 +1084,24 @@ enum PhotoMetadataStripper {
 /// side has sent or queued them, as Android does (ChatNotifications.kt). Each has
 /// an id of its own, which the server takes once.
 final class KeptReplies {
-  /// Beside the chat's other files, which no backup takes.
-  static let file: URL? = {
-    let root = ChatPlatformPlugin.persistentRoot()
-    return root?.appendingPathComponent("kept_replies.json")
-  }()
+  /// Beside the chat's other files, which no backup takes. Nil while their
+  /// folder cannot be made.
+  static var file: URL? {
+    ChatPlatformPlugin.persistentRoot()?.appendingPathComponent("kept_replies.json")
+  }
 
-  private let file: URL?
-  /// Those that could not be written: here until the app ends.
+  private let place: () -> URL?
+  private var found: URL?
+  /// Asked for again until there is one: the folder may come later.
+  private var file: URL? {
+    if found == nil { found = place() }
+    return found
+  }
+  /// Those that could not be written: here until the next that can, or the app ends.
   private var unwritten: [String: [String: String]] = [:]
 
-  init(file: URL?) {
-    self.file = file
+  init(file: @autoclosure @escaping () -> URL?) {
+    place = file
   }
 
   private var written: [String: [String: String]] {
@@ -1118,8 +1124,9 @@ final class KeptReplies {
       "conversationId": conversationId,
       "replyText": text,
     ]
-    if !write(written.merging([id: reply]) { _, new in new }) {
-      unwritten[id] = reply
+    unwritten[id] = reply
+    if write(written.merging(unwritten) { _, new in new }) {
+      unwritten = [:]
     }
     return id
   }
@@ -1237,7 +1244,7 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
   /// Keeps a reply and has Dart send it. [completion] tells iOS that the app is
   /// done: once the reply went out or was queued, or when the time is up. Then it
   /// stays kept and goes out at the next start. One that could not be written is
-  /// gone with the app, and the person hears of it ([failed]).
+  /// dropped then, and the person hears of it ([failed]).
   func reply(
     systemId: String, conversationId: String, text: String, failed: String, completion: @escaping () -> Void
   ) {
@@ -1251,6 +1258,8 @@ final class NotificationResponses: NSObject, UNUserNotificationCenterDelegate {
     let timeUp = { [weak self] in
       guard let self, let end = self.running.removeValue(forKey: id) else { return }
       if self.replies.isUnwritten(id) {
+        // Not kept any longer: the person may type it again, and it would go out twice
+        self.replies.done(id)
         self.say(systemId, conversationId, failed)
       }
       end()

@@ -38,7 +38,8 @@ private final class App {
 
   init(file: URL? = nil, writable: Bool = true) {
     self.file = file ?? FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
-    let replies = KeptReplies(file: writable ? self.file : nil)
+    let place = writable ? self.file : nil
+    let replies = KeptReplies(file: place)
     responses = NotificationResponses(
       replies: replies,
       wake: { [unowned self] in
@@ -107,6 +108,20 @@ struct RunnerTests {
     app.timers.forEach { $0.1() }
     #expect(app.said == ["Not sent."])
     #expect(app.told == 1)
+    // The person types it again: only that one may go out
+    #expect(app.texts.isEmpty)
+  }
+
+  @Test func aFolderThatComesLaterTakesTheRepliesThatWaited() {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+    var there: URL?
+    let kept = KeptReplies(file: there)
+    let first = kept.keep(systemId: "a", conversationId: "1", text: "first", at: Date(timeIntervalSince1970: 1_800_000_000))
+    #expect(kept.isUnwritten(first))
+    there = file
+    _ = kept.keep(systemId: "a", conversationId: "1", text: "second", at: Date(timeIntervalSince1970: 1_800_000_001))
+    #expect(!kept.isUnwritten(first))
+    #expect(KeptReplies(file: file).all().map { $0["replyText"] } == ["first", "second"])
   }
 
   @Test func anEmptyReplyIsDropped() {
