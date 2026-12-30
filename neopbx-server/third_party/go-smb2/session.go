@@ -230,11 +230,6 @@ func sessionSetup(ctx context.Context, conn *conn, i Initiator) (*session, error
 		}
 	}
 
-	if conn.requireSigning && (status != erref.STATUS_MORE_PROCESSING_REQUIRED || s.verifier == nil) {
-		// NeoPBX: a sign-in that ended before the password was used
-		return nil, ErrNotSigned
-	}
-
 	if status == erref.STATUS_MORE_PROCESSING_REQUIRED {
 		pkt, err = s.recv(rr)
 		if err != nil {
@@ -262,7 +257,7 @@ func sessionSetup(ctx context.Context, conn *conn, i Initiator) (*session, error
 	// server has a key from this person's password. A server that lets somebody
 	// it does not know in as a guest has none, with or without the flag for it.
 	if conn.requireSigning {
-		if s.sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 ||
+		if s.verifier == nil || s.sessionFlags&(smb2.SMB2_SESSION_FLAG_IS_GUEST|smb2.SMB2_SESSION_FLAG_IS_NULL) != 0 ||
 			smb2.PacketCodec(pkt).Flags()&smb2.SMB2_FLAGS_SIGNED == 0 || !s.verify(pkt) {
 			return nil, ErrNotSigned
 		}

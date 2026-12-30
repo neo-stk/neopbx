@@ -441,6 +441,21 @@ func TestRealServers(t *testing.T) {
 	}
 }
 
+// On a Samba with "map to guest = bad user" and a share for guests, named by
+// NEOPBX_TEST_REMOTE_GUEST: an account it does not know gets no session here.
+func TestARealServerWithGuests(t *testing.T) {
+	at := os.Getenv("NEOPBX_TEST_REMOTE_GUEST")
+	if at == "" {
+		t.Skip("no NEOPBX_TEST_REMOTE_GUEST")
+	}
+	s := remoteOf(t, at)
+	open(t, s)
+	s.User = "nobody-there"
+	if _, err := target.Open(t.Context(), s, target.Options{Timeout: 10 * time.Second}); err == nil || !strings.Contains(err.Error(), "did not accept the sign-in as nobody-there") {
+		t.Errorf("an account it does not know: %v", err)
+	}
+}
+
 // On servers with little room: NEOPBX_TEST_REMOTE_SMALL names some with 8 MB.
 // A copy that does not fit fails as such, leaves nothing, and takes nothing from
 // the one before.
