@@ -650,11 +650,11 @@ While the call waits with no line ringing (`waitsForRoute`), the resting hops ar
 
 **The call has an end** (`overdue`), also when providers answer checks and take no call. Its time is what the rounds over
 the route take when every hop is left each time (`mostTime`): each round is one hop shorter, the last hop rings for the
-outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 14 ring times at most, seven
-minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
+outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 13 ring times at most, six and
+a half minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and none
 is checked. The line that rings keeps its ring time, each hop that said nothing has its one try by address, the last one for
-up to 32 seconds, and after a last check the caller hears the announcement. With two lines that is after about nine minutes
-at the latest, with the turn of a line whose provider answered that check. The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
+up to 32 seconds, and after a last check the caller hears the announcement. All in all it stays under ten minutes
+([lines.md](lines.md#emergency-calls)). The snapshot has how much of that time is left (`adoptDial.TimeLeft`, not a time of day,
 since the next server may have another clock) and which hops had their try by address (`Addressed`). The server saves it
 every 10 seconds while it dials. So a call goes on with its time over a restart, however often the server restarts, and
 gets a line for one ring time at least from each server. When the last line rang for the outbound ring time and nobody answered,

@@ -2060,9 +2060,9 @@ func (o *OutboundDial) mostTime(c *Call) time.Duration {
 	return max(min(most, mostRings*ring), time.Duration(hops)*(ring+connectSilence))
 }
 
-// mostRings is how many ring times an emergency call goes from line to line at most, seven
-// minutes by default.
-const mostRings = 14
+// mostRings is how many ring times an emergency call goes from line to line at most, six
+// and a half minutes by default. The last tries come after it, and all in all it is less than ten.
+const mostRings = 13
 
 // ringOn has the ringing line ring as long as the last hop does.
 func (o *OutboundDial) ringOn(c *Call, legs []*Leg) {

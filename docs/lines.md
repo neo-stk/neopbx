@@ -393,10 +393,16 @@ whose provider answers has its turn once the ringing line had its ring time. Onl
 answered with an error, is not tried again.
 
 The caller hears the ringing tone the whole time, also between two lines and while lines are checked. When no line
-took the call they hear the announcement. With the default ring time no line is dialled in turn any more after seven
-minutes, or once every line of a longer route had its turn. A line that rings then keeps its ring time, and each silent
-line has a last try, the very last one for up to 32 seconds, since a provider may be slow. With two lines the announcement
-comes after about nine minutes at the latest.
+took the call they hear the announcement. With the default ring time no line is dialled in turn any more after six and a
+half minutes, or once every line of a longer route had its turn. A line that rings then keeps its ring time, and each
+silent line has a last try, the very last one for up to 32 seconds, since a provider may be slow. Measured with every mix of
+lines that say nothing, only ring or refuse the call, a call nobody takes lasts at most:
+
+| Lines | Without second servers | Each with a second server |
+| --- | --- | --- |
+| One | 2 min | 5 min 15 s |
+| Two | 5 min 16 s | 9 min 28 s |
+| Three | 8 min 4 s | 9 min 19 s |
 
 An emergency call never ends while a line that only rang could still be tried. A line that was
 left at the ring time is kept: once every line of the route has been tried, the call goes back to
