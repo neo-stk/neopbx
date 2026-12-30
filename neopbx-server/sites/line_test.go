@@ -51,6 +51,9 @@ type adapter struct {
 	second int
 	// deaf is a device that answers no check.
 	deaf bool
+	// loses is a device that answers checks and no call, lost the Call-IDs of those.
+	loses bool
+	lost  map[string]bool
 	// stands is a device that stands still: what comes waits, as in its socket, until goesOn.
 	stands bool
 	queue  []queued
@@ -70,7 +73,7 @@ func (a *adapter) goesOn() {
 
 func newAdapter(t *testing.T) *adapter {
 	t.Helper()
-	a := &adapter{t: t, over: map[string]bool{}}
+	a := &adapter{t: t, over: map[string]bool{}, lost: map[string]bool{}}
 	for _, c := range []**net.UDPConn{&a.sip, &a.rtp} {
 		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 4)})
 		if err != nil {
@@ -154,6 +157,11 @@ func (a *adapter) run() {
 			continue
 		}
 		a.mu.Lock()
+		if a.loses && m.Method == "INVITE" {
+			a.lost[m.CallID()] = true
+			a.mu.Unlock()
+			continue
+		}
 		mute, tries, refuses, rings, password := a.mute, a.tries, a.refuses, a.rings, a.password
 		send := func(raw []byte) { a.sip.WriteToUDPAddrPort(raw, from) }
 		if a.one && m.Method == "INVITE" && a.over[m.CallID()] {
@@ -1230,8 +1238,8 @@ func TestASlowDeviceGetsTheWaitingCallOnceMore(t *testing.T) {
 	}
 	const late = 6 * time.Second // longer than a try is waited for
 	for name, tc := range map[string]struct {
-		lost, deaf bool
-		then       func(t at)
+		lost, deaf, loses bool
+		then              func(t at)
 	}{
 		"its first word comes late": {then: func(t at) {
 			time.Sleep(late)
@@ -1253,6 +1261,16 @@ func TestASlowDeviceGetsTheWaitingCallOnceMore(t *testing.T) {
 			}
 			t.a.goesOn()
 			t.a.got("once it goes on, with nobody waiting", "INVITE 112", "CANCEL")
+		}},
+		"it answers checks and no call": {loses: true, then: func(t at) {
+			time.Sleep(13 * time.Second) // two tries of 4 seconds, and time for a third
+			n := 0
+			if t.a.set(func() { n = len(t.a.lost) }); n != 2 {
+				t.Fatalf("the line dials %d times, want 2", n)
+			}
+			if m := t.ph.hears("sos"); m.Status != 503 {
+				t.Errorf("the phone hears %d", m.Status)
+			}
 		}},
 		"it never answered a check": {deaf: true, then: func(t at) {
 			began := time.Now()
@@ -1299,7 +1317,7 @@ func TestASlowDeviceGetsTheWaitingCallOnceMore(t *testing.T) {
 			ph := newPhone(t, o, o.mine)
 			st.signIn(t, ph)
 			st.away(t, o, w, "goodbye")
-			a.set(func() { a.stands, a.mute = !tc.lost, tc.lost })
+			a.set(func() { a.stands, a.mute, a.loses = !tc.lost && !tc.loses, tc.lost, tc.loses })
 			ph.dial("sos")
 			tc.then(at{T: t, st: st, a: a, ph: ph, w: w, o: o})
 			if a.set(func() {}); a.second > 0 {

@@ -297,7 +297,8 @@ nobody speaks on; the gateway cancels it as soon as it reaches the server.
   nobody else has the call, it waits up to 5 seconds more for the device, and a call the server refused up to 10. Meanwhile
   the gateway asks the device again whether it is there. If the device says its first word to the old `INVITE`, the line
   dials once more when that call has ended. If it answers the question without such a word, it never got the `INVITE`, and
-  the line dials at once. So the device never has two calls. A device that answers no checks at all is not waited for: the
+  the line dials at once. So the device never has two calls. Only when another process of the device answers its
+  checks than takes its calls, the two can overlap for a moment. A device that answers no checks at all is not waited for: the
   call goes on after 4 seconds, and one the server refused is dialled again after 3.
 - **A device that says only that it is trying** (`100`) has 20 seconds to ring, since a mobile adapter may
   look for its network first. The call does not wait for it alone: a server that is back gets it at once,
