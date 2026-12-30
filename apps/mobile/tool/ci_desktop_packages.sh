@@ -194,9 +194,10 @@ linux() {
 }
 
 windows() {
-  local exe msi
-  exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.exe)"
-  msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.msi)"
+  local exe msi arch
+  arch="$(bash tool/windows_arch.sh)"
+  exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-"$arch".exe)"
+  msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-"$arch".msi)"
   local uninstall_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.neopbx.app'
   local local_app_data
   local_app_data="$(cygpath -u "$LOCALAPPDATA")"
@@ -258,7 +259,7 @@ windows() {
     next="${version%.*}.$((${version##*.} + 1))"
     bash tool/package_windows.sh "$next" >/dev/null
     work="$(mktemp -d)"
-    cp "$packages/neopbx-desktop-$next-windows-x64.exe" "$work/"
+    cp "$packages/neopbx-desktop-$next-windows-$arch.exe" "$work/"
     cp "$dir/neopbx-fax-printer.exe" "$work/neopbx-update.exe"
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$dir/neopbx.exe" >"$home/out.log" 2>&1 &
@@ -272,7 +273,7 @@ windows() {
     helper() {
       local at="$1"
       "$work/neopbx-update.exe" update helper --kind exe --dir "$(cygpath -w "$dir")" \
-        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-x64.exe")" --version "$next" --app-pid "$winpid" \
+        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-$arch.exe")" --version "$next" --app-pid "$winpid" \
         --result "$result" --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" \
         --nonce 0123456789abcdef0123456789abcdef --hidden >/dev/null 2>&1 &
       for _ in $(seq 1 30); do [ -s "$at/status" ] && break; sleep 1; done
@@ -467,11 +468,11 @@ windows() {
   msi_version="${version%%-*}"
   next="${msi_version%.*}.$((${msi_version##*.} + 1))"
   bash tool/package_windows.sh "$next" >/dev/null
-  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
+  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-"$arch".msi)"
   source="$(mktemp -d)"
   cp "$next_msi" "$source/"
-  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"x64","size_bytes":%s,"sha256":"%s"}]}' \
-    "$next" "$(basename "$next_msi")" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
+  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"%s","size_bytes":%s,"sha256":"%s"}]}' \
+    "$next" "$(basename "$next_msi")" "$arch" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
   other_key="$(mktemp -d)"
   openssl genpkey -algorithm ed25519 -out "$other_key/key.pem"
   openssl pkeyutl -sign -inkey "$other_key/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"

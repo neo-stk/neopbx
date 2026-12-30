@@ -10,7 +10,7 @@
     msiexec /i neopbx-desktop-X.Y.Z-windows-x64.msi /qn SERVER=https://pbx.example.com
 
   A newer MSI replaces an older one. Built with WiX 5:
-    wix build -arch x64 -d Version=X.Y.Z -d Build=<release folder> -d Kind=<folder with package-kind> neopbx.wxs
+    wix build -arch x64|arm64 -d Version=X.Y.Z -d Build=<release folder> -d Kind=<folder with package-kind> neopbx.wxs
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="NeoPBX" Manufacturer="NeoPBX" Version="$(var.Version)"
