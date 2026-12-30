@@ -543,6 +543,22 @@ describe('the JsSIP adapter', () => {
 			expect(rtc.isMuted().audio).toBe(true);
 		});
 
+		test.each([true, false])('a mute from before the microphone is on the connection holds: %s', (muted) => {
+			const ua = createJsSIPUA(config);
+			const s = ua.call('202', {} as MediaStream);
+			const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+			const senders: { track: { kind: string; enabled: boolean } }[] = [];
+			const pc = Object.assign(new EventTarget(), { getSenders: () => senders });
+			rtc.connection = pc;
+			s.setMuted(!muted);
+			rtc.emit('peerconnection', { peerconnection: pc });
+			s.setMuted(muted);
+			// JsSIP adds the track now, as it was made, and connects
+			senders.push({ track: { kind: 'audio', enabled: muted } });
+			rtc.emit('connecting', {});
+			expect(senders[0]!.track.enabled).toBe(!muted);
+		});
+
 		test('a call answered while muted tells JsSIP', () => {
 			const inbound = new FakeRTC();
 			inbound.direction = 'incoming';

@@ -70,6 +70,9 @@ function without<T>(rec: Record<string, T>, ...ids: string[]): Record<string, T>
 /** The per-browser mark that the first run (the audio test) is done */
 export const FIRST_RUN_PREF = 'neopbx_caller_first_run';
 
+/** How long Mute and Hang up rest after an emergency call took another call's place on the screen */
+const TOOK_PLACE_MS = 500;
+
 /** The open question of askBeside; `other` is the call it is about, null for one the person dials */
 interface Question {
 	emergency: string;
@@ -295,10 +298,33 @@ class CallerUi {
 		}
 	}
 
+	/** The call that took another one's place in the bar on the server's word, and when */
+	private took = { id: '', at: 0 };
+	/** The calls of the last snapshot, and whether each was an emergency call */
+	private knew = new Map<string, boolean>();
+	private barHad: string | null = null;
+
+	/** Mute and Hang up were meant for the call that was there a moment ago */
+	private justTook(id: string | null): boolean {
+		// Not by the time of day, which may be set back
+		return id === this.took.id && performance.now() - this.took.at < TOOK_PLACE_MS;
+	}
+
+	private noteTakenPlace(s: Snapshot): void {
+		const c = s.calls.find((x) => x.id === s.current);
+		const before = this.barHad;
+		const stands = s.calls.some((x) => x.id === before && x.state !== 'ended');
+		if (c && c.id !== before && stands && c.emergency && this.knew.get(c.id) === false)
+			this.took = { id: c.id, at: performance.now() };
+		this.barHad = s.current;
+		this.knew = new Map(s.calls.map((x) => [x.id, x.emergency]));
+	}
+
 	/** Mutes or unmutes a call, the current one unless told otherwise */
 	toggleMute(call?: CallSnapshot | null): void {
 		const p = caller.phone;
-		if (p) p.phone.setMuted(!(call ?? p.snapshot).muted, call?.id);
+		if (p && !this.justTook(call?.id ?? p.snapshot.current))
+			p.phone.setMuted(!(call ?? p.snapshot).muted, call?.id);
 	}
 
 	toggleHold(call: CallSnapshot): void {
@@ -309,6 +335,7 @@ class CallerUi {
 	}
 
 	hangup(call: CallSnapshot): void {
+		if (this.justTook(call.id)) return;
 		const seconds = call.answered_at ? Math.floor((Date.now() - call.answered_at) / 1000) : null;
 		caller.phone?.phone.hangup(call.id);
 		this.sheet = null;
@@ -571,6 +598,7 @@ class CallerUi {
 	 * layout subscribes it to the softphone.
 	 */
 	follow(s: Snapshot): void {
+		this.noteTakenPlace(s);
 		// A notice of the softphone (#2356) shows once; one from before
 		// this screen followed stays unsaid
 		const seq = s.notice?.seq ?? 0;
