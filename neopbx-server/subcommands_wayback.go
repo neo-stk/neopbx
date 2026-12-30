@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"time"
 
@@ -74,7 +75,15 @@ func afterWayBack(ctx context.Context, cfg *config.Config, run string) error {
 		return errors.New("there is no database")
 	}
 	defer db.Close()
-	return errors.Join(noteErr, putBack(ctx, db, e))
+	err = putBack(ctx, db, e)
+	if e != nil && err == nil {
+		// The Docker manager's restore left a note of its own with the same. The
+		// next start would hold it against the entry putBack wrote
+		if _, err := backup.TakeEnded(cfg.DataDir); err != nil {
+			log.Printf("WARN: remove the note of the restore: %v", err)
+		}
+	}
+	return errors.Join(noteErr, err)
 }
 
 // putBack is afterRestore for a database the managers put back; e may be nil.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,6 +112,13 @@ func TestARestoreKeepsWhatEndedHere(t *testing.T) {
 			t.Errorf("disabled by the directory: %v", marked)
 		}
 		check("asked for by an owner", ids["olivia"], "olivia", []string{"otto", "mia", "ben"}, []string{"olivia"}, 1)
+		// Without the passkeys the accounts are still carried over, and no passkey counts as removed
+		here.PasskeysUnread = true
+		back()
+		if got, err := carryEnded(ctx, db, here, 0, "root", time.Now()); err != nil || !got.earlier || got.passkeys != 0 || !slices.Equal(got.deleted, []string{"ben"}) {
+			t.Errorf("passkeys that could not be read: %+v %v", got, err)
+		}
+		here.PasskeysUnread = false
 		// The ids are the same, the log is not
 		for i := range here.Marks {
 			here.Marks[i].At = here.Marks[i].At.Add(-time.Hour)
@@ -184,13 +192,34 @@ func TestTheWayBackFromAnUpdateEndsTheSignIns(t *testing.T) {
 		t.Errorf("the note of another run: %v %v", e, err)
 	}
 	step("before", "--run", "this", "--kept-at", time.Now().UTC().Format(time.RFC3339))
+	// The Docker manager restores the backup in between, which leaves its own
+	// note and result for the next start
+	restore := filepath.Join(dir, "restore")
+	for name, text := range map[string]string{
+		"ended.json":        `{"revoked_tokens":{"h":"2026-12-08T09:00:00Z"}}`,
+		"last.json.pending": `{"backup":{"id":"b1","product_version":"1.5.0"}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(restore, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := os.Rename(kept, place); err != nil {
 		t.Fatal(err)
 	}
 	step("after", "--run", "this")
-
 	db = open()
 	defer db.Close()
+	if res := afterRestore(ctx, &config.Config{DataDir: dir}, db); res == nil {
+		t.Fatal("the start did not finish the restore")
+	}
+	var restored string
+	if err := db.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'backup.restored'`).Scan(&restored); err != nil {
+		t.Fatal(err)
+	}
+	// The entry of the way back says it already
+	if strings.Contains(restored, "earlier_state") {
+		t.Errorf("the entry of the restore: %s", restored)
+	}
 	var links, live int
 	var mia, by, details string
 	if err := db.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM password_links), (SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NULL),
