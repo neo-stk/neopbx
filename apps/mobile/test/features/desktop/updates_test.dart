@@ -372,6 +372,7 @@ void main() {
         final names = {
           ('windows', 'x64', 'exe'): 'neopbx-desktop-1.1.0-windows-x64.exe',
           ('windows', 'x64', 'msi'): 'neopbx-desktop-1.1.0-windows-x64.msi',
+          ('windows', 'arm64', 'exe'): 'neopbx-desktop-1.1.0-windows-arm64.exe',
           ('macos', 'universal', 'dmg'): 'neopbx-desktop-1.1.0-macos-universal.dmg',
           ('linux', 'amd64', 'deb'): 'neopbx-desktop-1.1.0-linux-amd64.deb',
           ('linux', 'x86_64', 'rpm'): 'neopbx-desktop-1.1.0-linux-x86_64.rpm',
@@ -416,10 +417,11 @@ void main() {
               {'name': n, 'browser_download_url': '$base/$n'},
           ],
         });
-        Future<String?> found(String os, String arch, String kind) async => (await DesktopUpdater(
+        Future<String?> found(String os, String arch, String kind, {String? better}) async => (await DesktopUpdater(
           current: AppVersion.parse('1.0.0')!,
           os: os,
           arch: arch,
+          better: better,
           kind: kind,
           fetch: source.fetch,
           open: source.open,
@@ -435,7 +437,10 @@ void main() {
         expect(await found('linux', 'arm64', 'appimage'), names[('linux', 'aarch64', 'appimage')]);
         // Nothing for another system: the universal image is macOS's alone
         expect(await _problem(() => found('linux', 'arm64', 'dmg')), UpdateProblem.noPackage);
-        expect(await _problem(() => found('windows', 'arm64', 'exe')), UpdateProblem.noPackage);
+        expect(await found('windows', 'arm64', 'exe'), names[('windows', 'arm64', 'exe')]);
+        // The build for x64 on an ARM computer moves to the package for ARM, and stays where there is none
+        expect(await found('windows', 'x64', 'exe', better: 'arm64'), names[('windows', 'arm64', 'exe')]);
+        expect(await found('windows', 'x64', 'msi', better: 'arm64'), names[('windows', 'x64', 'msi')]);
         // The system is checked too: the Windows installer is nothing for Linux on the same processor
         expect(await _problem(() => found('linux', 'x64', 'exe')), UpdateProblem.noPackage);
         // A list signed for another product (the server's) is refused
