@@ -2027,9 +2027,7 @@ func (o *OutboundDial) staysUntilLast(c *Call, then time.Time) time.Time {
 }
 
 // lineStays is how long the last line of an emergency call has from its own dial at least.
-func (e *Engine) lineStays() time.Duration {
-	return max(e.cfg.EmergencyStays/2, e.cfg.OutboundRingTimeout)
-}
+func (e *Engine) lineStays() time.Duration { return e.cfg.EmergencyStays / 2 }
 
 // staysLast has the line that rings when nothing else is left go on for as long as
 // staysUntilLast says. It reports false once that is over.
@@ -2910,7 +2908,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	limit := timeout + 5*time.Second
 	if o, ok := c.app.(*OutboundDial); ok && o.emergency {
 		// Any of its lines may be the last one, which stays (staysLast)
-		limit = o.staysUntilLast(c, c.e.now()).Sub(c.e.now()) + 5*time.Second
+		limit = max(limit, o.staysUntilLast(c, c.e.now()).Sub(c.e.now())+5*time.Second)
 	}
 	if choice.last {
 		// An Asterisk that stood still ends no line by its own limit that the
