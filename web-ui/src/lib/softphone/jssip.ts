@@ -127,6 +127,12 @@ export function takeIdOf(request: Message | undefined): string | null {
 	return /^[a-z0-9-]{1,64}$/.test(v) ? v : null;
 }
 
+/** The engine's call id an INVITE carries, or null. */
+export function engineIdOf(request: Message | undefined): string | null {
+	const v = request?.getHeader?.('X-NeoPBX-Call') ?? '';
+	return /^[a-z0-9-]{1,64}$/.test(v) ? v : null;
+}
+
 /** Whether an INVITE is marked as a possible call back of the emergency service that outlives the session. */
 function callBackOf(request: Message | undefined): boolean {
 	return (request?.getHeader?.('X-NeoPBX-Callback') ?? '').trim() === 'stays';
@@ -150,6 +156,7 @@ class JsSIPSession implements SipSession {
 	readonly direction: 'incoming' | 'outgoing';
 	readonly remote: Party;
 	readonly takeId: string | null;
+	readonly engineId: string | null;
 	readonly callBack: boolean;
 	readonly rtc: RTCSession;
 	private on_ = new Listeners<SessionEvents>();
@@ -160,6 +167,7 @@ class JsSIPSession implements SipSession {
 		this.rtc = rtc;
 		this.link = link;
 		this.takeId = takeIdOf(request);
+		this.engineId = engineIdOf(request);
 		this.callBack = callBackOf(request);
 		this.id = rtc.id;
 		this.direction = rtc.direction === 'incoming' ? 'incoming' : 'outgoing';

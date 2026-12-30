@@ -546,6 +546,22 @@ class CallerUi {
 		}
 	}
 
+	/** Goes back to a call this page had before it was loaded anew */
+	async backTo(callId: string): Promise<void> {
+		this.taking = { ...this.taking, [callId]: true };
+		this.takeErrors = without(this.takeErrors, callId);
+		try {
+			await caller.backTo(callId);
+		} catch (err) {
+			this.takeErrors = {
+				...this.takeErrors,
+				[callId]: err instanceof ApiError && err.message ? err.message : t('caller.lost.failed')
+			};
+		} finally {
+			this.taking = without(this.taking, callId);
+		}
+	}
+
 	/** Opens the page of somebody; `editing` starts with their contact to fill in */
 	open(party: Party, editing = false): void {
 		this.selected = { kind: 'party', party, editing };

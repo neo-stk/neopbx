@@ -2471,6 +2471,13 @@
       "star": "Stjerne"
     },
     "loading": "Laster inn",
+    "lost": {
+      "back": "Tilbake til samtalen",
+      "coming": "Samtalen din kommer tilbake…",
+      "emergency": "Nødanrop",
+      "failed": "Samtalen din kom ikke tilbake. Prøv igjen.",
+      "label": "Du var i denne samtalen da siden ble lastet inn på nytt"
+    },
     "menu": {
       "calls": "Samtaler",
       "people": "Personer"

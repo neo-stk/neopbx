@@ -23,6 +23,8 @@ type hangUps struct {
 	invites   []string
 	others    int
 	emergency map[string]engine.EmergencyDevice
+	// lost are the devices whose calls wait on hold
+	lost []string
 	// back are the devices whose socket was attached
 	back []string
 }
@@ -32,6 +34,13 @@ func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (
 	defer h.mu.Unlock()
 	h.got = append(h.got, id)
 	h.invites = append(h.invites, invites...)
+	return 1, nil
+}
+
+func (h *hangUps) HoldLost(_ context.Context, id string) (int, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.lost = append(h.lost, id)
 	return 1, nil
 }
 
@@ -164,6 +173,13 @@ func TestADeviceThatComesBackKeepsItsCalls(t *testing.T) {
 		if n := calls.count(); n != 0 {
 			t.Errorf("close %d: hung up %d times", code, n)
 		}
+		// Only a page that says it goes has its calls wait on hold: another may
+		// be there still, with its sound
+		calls.mu.Lock()
+		if want := map[websocket.StatusCode]int{CloseLeaving: 1}[code]; len(calls.lost) != want {
+			t.Errorf("close %d: calls on hold for %v, want %d", code, calls.lost, want)
+		}
+		calls.mu.Unlock()
 	}
 }
 

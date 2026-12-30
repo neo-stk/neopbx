@@ -126,6 +126,8 @@ export interface SipSession {
 	 * engine rings this device because it asked to take that call.
 	 */
 	readonly takeId: string | null;
+	/** The engine's id of the call in the X-NeoPBX-Call header of an incoming INVITE. */
+	readonly engineId?: string | null;
 	/**
 	 * Whether the server's mark on an incoming INVITE (X-NeoPBX-Callback) says
 	 * that the emergency service may be calling back this device, and that the

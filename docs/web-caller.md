@@ -424,8 +424,29 @@ this way: it stays up as long as Asterisk keeps it. When the server hangs up:
   connects again within seconds and its call goes on. Firefox also sends 1001 instead of 4014 at a
   reload, since it closes the socket before the page can.
 
-A reloaded page cannot take its call back. The call stays up until `rtp_timeout`, and the person can
-take it on another of their devices meanwhile ([own-devices.md](own-devices.md)).
+**After a reload** the call comes back to the page ([#3579](https://github.com/neo-stk/neopbx/issues/3579),
+`engine/comeback.go`, `owncalls.ts`). The sound and the keys of a call live in the page that had it, so its
+leg stays in Asterisk with nobody behind it:
+
+- A socket that closes with 4014 puts the calls of that page on hold at once: the other side hears the music. With
+  1001 nobody knows whether the page went, so the hold begins once a new page asks for the call and takes
+  longer than two seconds to answer.
+- The next page registers, reads `GET /api/me/calls` and finds an answered call on its own device that it never
+  had: by the engine's id in `X-NeoPBX-Call`, or by the Call-ID of the INVITE it sent. It asks for it
+  (`POST /api/me/calls/{id}/take` with `"back": true`), the engine rings the device with the take mark, and the
+  page answers by itself. The new leg takes the lost one's place, as in a move
+  ([own-devices.md](own-devices.md#moving-a-live-call)).
+- With several lost calls the emergency service comes first, then one that may be the emergency service calling
+  back, then the call the person talked in, then the newest.
+  The page takes one back by itself, and only while the person is in no other call. Each lost call is a row
+  above everything else, with one button back to it, until it is back: also when the first try failed, as with
+  a microphone the browser does not give.
+- Without the person the call ends: 30 seconds after the page was asked to answer, or a minute after it went.
+  Meanwhile they can take it on another of their devices.
+- An emergency call, and one that may be the emergency service calling back, is never put on hold and never
+  ended for this. The page answers a call to the emergency service within a second also without the microphone,
+  which joins once the browser gives it, so the person hears the emergency service at once. No question comes
+  before it.
 
 A socket that drops without a close (the network, a browser that crashed), a renewed one (4010), one
 a newer socket replaced (4000), a server that stops and a move to another keeper (4013) end no
@@ -481,8 +502,8 @@ it:
   server started since (`console/sipws/ending.go`). After every other end the hang-up reaches the
   server over the socket it kept; when that connection is lost, the audio goes on, and Asterisk ends
   the call once it hears nothing.
-- The browser asks before the page is closed or loaded again, which takes the call from the page. The
-  apps do the same ([mobile.md](mobile.md)).
+- The browser asks before the page is closed or loaded again. After a reload the call comes back
+  ([above](#what-keeps-a-call-up-across-the-network)). The apps ask before they close ([mobile.md](mobile.md)).
 
 All of it holds over a restart of the server
 ([#2854](https://github.com/neo-stk/neopbx/issues/2854)). While an emergency call runs and for the

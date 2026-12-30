@@ -31,9 +31,10 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if leg == nil || !leg.Gone || !c.isParty(leg) {
 		return
 	}
-	if m := c.move; m != nil && m.from == leg && m.awaiting {
+	if m := c.move; m != nil && m.from == leg && (m.awaiting || m.back) {
 		// The person moves the call and hung up the old device while the
-		// move waits for a recording to stop: the move takes over
+		// move waits for a recording to stop, or the page that had the call
+		// went and the next one takes it: the move takes over
 		return
 	}
 	c.dropParty(leg)

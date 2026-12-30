@@ -2471,6 +2471,13 @@
       "star": "Csillag"
     },
     "loading": "Betöltés",
+    "lost": {
+      "back": "Vissza a híváshoz",
+      "coming": "A hívása visszatér…",
+      "emergency": "Segélyhívás",
+      "failed": "A hívása nem tért vissza. Próbálja újra.",
+      "label": "Ebben a hívásban volt, amikor az oldal újratöltődött"
+    },
     "menu": {
       "calls": "Hívások",
       "people": "Személyek"

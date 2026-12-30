@@ -291,6 +291,9 @@ func (l *link) setReason(reason string) {
 // devices that stay for an emergency call.
 type DeviceCalls interface {
 	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
+	// HoldLost puts the calls of a page that went on hold until the next page
+	// of the device takes them back (engine.HoldLost).
+	HoldLost(ctx context.Context, deviceID string) (int, error)
 	EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error)
 	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
 	KeptLogin(ctx context.Context, owner string) (pbx.KeptLogin, bool)
@@ -371,6 +374,26 @@ func (p *Proxy) endCallsUnlessBack(deviceID string, l *link, wait time.Duration)
 			p.hangUp(deviceID, l)
 		}
 	})
+}
+
+// holdCalls puts the calls of a page that went on hold: after a reload the next
+// page takes them back. The reader of the socket does not wait for it.
+func (p *Proxy) holdCalls(deviceID string, l *link) {
+	p.mu.Lock()
+	calls, current := p.deviceCalls, p.open[deviceID] == l
+	p.mu.Unlock()
+	if calls == nil || !current {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), endCallsTimeout)
+		defer cancel()
+		if n, err := calls.HoldLost(ctx, deviceID); err != nil {
+			logging.Logf("sipws", "WARN: device %s: its page went (#%d) and its calls could not be put on hold: %v", deviceID, l.n, err)
+		} else if n > 0 {
+			logging.Logf("sipws", "device %s: its page went (#%d); %d of its calls wait on hold", deviceID, l.n, n)
+		}
+	}()
 }
 
 // endCalls hangs up the calls of a client the server sent away for good.
@@ -1199,6 +1222,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	sent := false
 	comingBack := false
 	var away time.Duration
+	leaving := false // its page went with calls up
 	for {
 		binary, data, err := l.browser.Read()
 		if err == nil {
@@ -1209,6 +1233,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			comingBack = websocket.CloseStatus(err) == CloseComingBack && !l.serverClosed.Load()
 			if !l.serverClosed.Load() {
 				away = p.awayWait(websocket.CloseStatus(err), ss.App != nil)
+				leaving = websocket.CloseStatus(err) == CloseLeaving && ss.App == nil
 			}
 			switch {
 			case errors.Is(err, ws.ErrTooBig):
@@ -1281,6 +1306,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	if l.goneForGood() {
 		p.endCalls(dev.ID, l)
 	} else if away > 0 {
+		if leaving {
+			p.holdCalls(dev.ID, l)
+		}
 		p.endCallsUnlessBack(dev.ID, l, away)
 	}
 	// Close waits for Asterisk's answer (at most five seconds); the reader

@@ -1527,6 +1527,57 @@ describe('own devices', () => {
 		expect(again.did).not.toContain('answer');
 	});
 
+	test('knows which calls of the engine it had, also after they ended', async () => {
+		await registered();
+		phone.expectTake('c7');
+		const s = r.ua().ringWith('c7');
+		await settle();
+		s.emit('confirmed');
+		expect(phone.hadCall({ id: 'c7' })).toBe(true);
+		expect(phone.hadCall({ id: 'c8', sip_call_id: '' })).toBe(false);
+		s.hangup();
+		await settle();
+		expect(phone.hadCall({ id: 'c7' })).toBe(true);
+		const id = await phone.call('202');
+		expect(phone.hadCall({ id: 'c9', sip_call_id: id })).toBe(true);
+		expect(phone.hadCall({ id: 'c9', sip_call_id: 'another' })).toBe(false);
+	});
+
+	test('an emergency call that comes back is heard before the microphone is allowed', async () => {
+		await registered();
+		r.media.next = 'NotAllowedError';
+		phone.expectTake('c7', undefined, true);
+		const s = r.ua().ringWith('c7');
+		await settle();
+		expect(s.did).toContain('answer');
+		expect(s.answeredWith).toBe(r.media.silences[0]!.stream);
+		expect(phone.snapshot().calls[0]).toMatchObject({ emergency: true, microphone_missing: true });
+		r.media.next = 'ok';
+		await phone.turnOnMicrophone(phone.snapshot().calls[0]!.id);
+		expect(phone.snapshot().calls[0]).toMatchObject({ microphone_missing: false });
+	});
+
+	test('another call that comes back without a microphone is not taken, and can be tried again', async () => {
+		await registered();
+		r.media.next = 'NotAllowedError';
+		const failed = vi.fn();
+		phone.expectTake('c7', undefined, false, failed);
+		const s = r.ua().ringWith('c7');
+		await settle();
+		expect(s.did).not.toContain('answer');
+		expect(phone.snapshot().calls[0]).toMatchObject({ state: 'ended' });
+		expect(failed).toHaveBeenCalledOnce();
+		expect(phone.hadCall({ id: 'c7' })).toBe(false);
+		r.media.next = 'ok';
+		phone.expectTake('c7', undefined, false, failed);
+		const again = r.ua().ringWith('c7');
+		await settle();
+		expect(phone.hadCall({ id: 'c7' })).toBe(false);
+		again.emit('confirmed');
+		expect(phone.hadCall({ id: 'c7' })).toBe(true);
+		expect(failed).toHaveBeenCalledOnce();
+	});
+
 	test('a take that waited too long rings as usual', async () => {
 		let clock = Date.now();
 		r.deps.now = () => clock;

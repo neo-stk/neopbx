@@ -2471,6 +2471,13 @@
       "star": "Asterisco"
     },
     "loading": "Cargando",
+    "lost": {
+      "back": "Volver a la llamada",
+      "coming": "Recuperando su llamada…",
+      "emergency": "Llamada de emergencia",
+      "failed": "Su llamada no se recuperó. Inténtelo de nuevo.",
+      "label": "Estaba en esta llamada cuando se recargó la página"
+    },
     "menu": {
       "calls": "Llamadas",
       "people": "Personas"

@@ -127,6 +127,7 @@ type stepBody struct {
 	Hz      float64 `json:"hz"`
 	Held    bool    `json:"held"`
 	Take    bool    `json:"take"`
+	Back    bool    `json:"back"`
 	Seconds float64 `json:"seconds"`
 }
 
@@ -223,16 +224,19 @@ func (c *control) ownCalls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type row struct {
-		ID       string `json:"id"`
-		State    string `json:"state"`
-		DeviceID string `json:"device_id"`
-		Video    bool   `json:"video"`
-		Door     string `json:"door"`
-		Opens    bool   `json:"door_opens"`
+		ID        string `json:"id"`
+		State     string `json:"state"`
+		DeviceID  string `json:"device_id"`
+		Video     bool   `json:"video"`
+		Door      string `json:"door"`
+		Opens     bool   `json:"door_opens"`
+		SIPCallID string `json:"sip_call_id"`
+		Emergency bool   `json:"emergency"`
 	}
 	out := []row{}
 	for _, oc := range list {
-		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID, Video: oc.Call.Video, Door: oc.DoorID, Opens: oc.DoorOpens})
+		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID, Video: oc.Call.Video, Door: oc.DoorID, Opens: oc.DoorOpens,
+			SIPCallID: oc.SIPCallID, Emergency: oc.Call.Emergency})
 	}
 	answer(w, map[string]any{"calls": out})
 }
@@ -246,12 +250,12 @@ func (c *control) move(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	b := body(r)
 	for _, oc := range list {
-		if !oc.Movable {
+		if !oc.Movable && !b.Back || b.Back && oc.DeviceID != b.Target {
 			continue
 		}
-		b := body(r)
-		st, err := c.pbx.Engine().MoveCall(r.Context(), engine.MoveRequest{CallID: oc.Call.ID, ExtensionID: ext, DeviceID: b.Target, Take: b.Take})
+		st, err := c.pbx.Engine().MoveCall(r.Context(), engine.MoveRequest{CallID: oc.Call.ID, ExtensionID: ext, DeviceID: b.Target, Take: b.Take, Back: b.Back})
 		if err != nil {
 			fail(w, err)
 			return

@@ -584,6 +584,10 @@ type Call struct {
 	// holder is the leg that put the call on hold through the API: it is
 	// out of the bridge and the others hear music.
 	holder *Leg
+	// lost is the leg whose page went with the call (comeback.go).
+	lost *Leg
+	// lostEnd ends the call when nobody comes back to it.
+	lostEnd *timer
 	// builder is the party who made the call of three (Merge): when they
 	// leave, the other two stay connected only as a transfer of theirs
 	// would leave them (#283).

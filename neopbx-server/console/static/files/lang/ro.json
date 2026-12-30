@@ -2471,6 +2471,13 @@
       "star": "Stea"
     },
     "loading": "Se încarcă",
+    "lost": {
+      "back": "Înapoi la apel",
+      "coming": "Apelul dvs. revine…",
+      "emergency": "Apel de urgență",
+      "failed": "Apelul dvs. nu a revenit. Încercați din nou.",
+      "label": "Erați în acest apel când pagina s-a reîncărcat"
+    },
     "menu": {
       "calls": "Apeluri",
       "people": "Persoane"

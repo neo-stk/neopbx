@@ -2471,6 +2471,13 @@
       "star": "Hvězdička"
     },
     "loading": "Načítání",
+    "lost": {
+      "back": "Zpět k hovoru",
+      "coming": "Váš hovor se vrací…",
+      "emergency": "Tísňové volání",
+      "failed": "Váš hovor se nevrátil. Zkuste to znovu.",
+      "label": "Byli jste v tomto hovoru, když se stránka znovu načetla"
+    },
     "menu": {
       "calls": "Hovory",
       "people": "Lidé"

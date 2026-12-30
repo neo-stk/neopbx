@@ -187,10 +187,11 @@ export function moveMyCall(callId: string, target: MoveTarget): Promise<CallMove
 	});
 }
 
-export function takeMyCall(callId: string, deviceId: string): Promise<CallMove> {
+/** `back`: this device has the call already, and the page that had it went */
+export function takeMyCall(callId: string, deviceId: string, back = false): Promise<CallMove> {
 	return api(wrapped(CallMove), `/api/me/calls/${encodeURIComponent(callId)}/take`, {
 		method: 'POST',
-		body: { device_id: deviceId }
+		body: { device_id: deviceId, ...(back && { back }) }
 	});
 }
 

@@ -2471,6 +2471,13 @@
       "star": "Tähti"
     },
     "loading": "Ladataan",
+    "lost": {
+      "back": "Takaisin puheluun",
+      "coming": "Puhelusi palaa…",
+      "emergency": "Hätäpuhelu",
+      "failed": "Puhelusi ei palannut. Yritä uudelleen.",
+      "label": "Olit tässä puhelussa, kun sivu ladattiin uudelleen"
+    },
     "menu": {
       "calls": "Puhelut",
       "people": "Henkilöt"

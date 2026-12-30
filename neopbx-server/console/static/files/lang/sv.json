@@ -2471,6 +2471,13 @@
       "star": "Stjärna"
     },
     "loading": "Läser in",
+    "lost": {
+      "back": "Tillbaka till samtalet",
+      "coming": "Ditt samtal kommer tillbaka…",
+      "emergency": "Nödsamtal",
+      "failed": "Ditt samtal kom inte tillbaka. Försök igen.",
+      "label": "Du var i det här samtalet när sidan lästes in på nytt"
+    },
     "menu": {
       "calls": "Samtal",
       "people": "Personer"
