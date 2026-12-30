@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:call_engine/call_engine.dart' as ce;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,11 @@ import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/design/design.dart';
+import 'package:neopbx/features/calls/call_devices.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_screens.dart';
+import 'package:neopbx/features/calls/call_sheets.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
@@ -32,12 +35,14 @@ import 'package:neopbx/features/dialpad/dial_contacts.dart';
 import 'package:neopbx/features/dialpad/dial_controller.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/settings/first_run_screen.dart';
+import 'package:neopbx/features/settings/settings_providers.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 import 'package:neopbx/features/team/team_models.dart';
 import 'package:neopbx/features/team/team_providers.dart';
 import 'package:neopbx/features/team/team_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations.dart';
 
+import '../../support/devices.dart';
 import '../../support/harness.dart';
 import '../../support/settings.dart';
 
@@ -105,6 +110,9 @@ class _Recorded implements CallActions {
 
   @override
   void decline() => done.add('decline');
+
+  @override
+  void hangUp() => done.add('hangUp');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -947,19 +955,76 @@ void main() {
       }
     }
 
-    testWidgets('Audio is left out with one output; a key off for now says why', (tester) async {
-      const oneOutput = CallViewState(
-        party: CallParty(name: 'Lea Brandt', number: '202'),
-        phase: CallPhase.active,
-        recordAllowed: true,
-      );
+    for (final (where, size) in const [('beside the keys', Size(1500, 860)), ('over the page', Size(416, 720))]) {
+      testWidgets('Audio lists the microphones and speakers $where and leaves Hang up free', (tester) async {
+        final calls = _Calls();
+        final system = FakeSystemDevices();
+        final (container, _) = await _pump(
+          tester,
+          call: CallSamples.active,
+          callSource: calls,
+          docked: false,
+          size: size,
+          overrides: [callDevicesProvider.overrideWithValue(ce.CallDevices(system))],
+        );
+        container.read(stripProvider.notifier).show(StripSection.call);
+        await _settle(tester);
+        final list = find.byType(CallDevicesSheet);
+        final audio = find.descendant(of: find.byType(ActiveCallScreen), matching: find.text('Audio'));
+        await tester.tap(audio);
+        await _settle(tester);
+        final sheet = tester.getRect(list);
+        final hangUp = tester.getRect(find.byType(HangUpButton));
+        expect(sheet.overlaps(hangUp), isFalse);
+        if (where == 'beside the keys') {
+          expect(sheet.left, greaterThan(tester.getRect(find.text('Keypad')).right));
+        }
+
+        // A choice is kept and marked; one plugged in now is in the open list
+        await tester.tap(find.descendant(of: list, matching: find.text('Jabra Evolve2 65')).last);
+        await _settle(tester);
+        expect(container.read(callSettingsProvider).value!.speaker?.id, 'out-jabra');
+        expect(list, findsOneWidget, reason: 'it stays open');
+        system.plug(
+          const ce.CallDeviceList(
+            microphones: [ce.CallDevice('mic-own', 'Built-in microphone'), ce.CallDevice('usb', 'USB microphone')],
+            speakers: [ce.CallDevice('out-own', 'Built-in speakers')],
+          ),
+        );
+        await _settle(tester);
+        expect(find.descendant(of: list, matching: find.text('USB microphone')), findsOneWidget);
+        // The chosen speaker is gone: the call page says so
+        expect(find.textContaining('Jabra Evolve2 65 is gone'), findsOneWidget);
+
+        // Escape closes it, and so does the first click on Hang up, which counts
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await _settle(tester);
+        expect(list, findsNothing);
+        await tester.tap(audio);
+        await _settle(tester);
+        await tester.tap(find.byType(HangUpButton));
+        await _settle(tester);
+        expect(list, findsNothing);
+        expect(calls.done, ['hangUp']);
+      }, variant: _desktop);
+    }
+
+    testWidgets('folded, the strip opens the call with the list', (tester) async {
+      final (container, _) = await _pump(tester, call: CallSamples.active);
+      container.read(stripProvider.notifier).toggle();
+      await _settle(tester);
+      await _resize(tester, const Size(76, 720));
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('strip-live')), matching: find.text('Audio')));
+      await _settle(tester);
+      await _resize(tester, const Size(416, 720));
+      expect(find.byType(CallDevicesSheet), findsOneWidget);
+    }, variant: _desktop);
+
+    testWidgets('a key off for now says why', (tester) async {
       final calls = _Calls();
-      final (container, _) = await _pump(tester, call: oneOutput, callSource: calls);
+      final (container, _) = await _pump(tester, call: CallSamples.active, callSource: calls);
       container.read(stripProvider.notifier).show(StripSection.call);
       await _settle(tester);
-      expect(find.text('Mute'), findsOneWidget);
-      expect(find.text('Audio'), findsNothing);
-
       calls.set(CallSamples.reconnecting);
       await _settle(tester);
       final mute = find.ancestor(of: find.text('Mute'), matching: find.byType(Tooltip));
