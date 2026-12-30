@@ -104,3 +104,22 @@ test('somebody who is gone from the list is marked no more', async () => {
 	flushSync();
 	expect(screen.getByRole('button', { name: 'Call Anna Becker' })).toBeDefined();
 });
+
+test('somebody else who has the number by then does not take the mark', async () => {
+	render(TopField);
+	const input = screen.getByRole('combobox');
+	input.focus();
+	await fireEvent.input(input, { target: { value: 'Anna' } });
+	await fireEvent.keyDown(input, { key: 'ArrowDown' });
+	await fireEvent.keyDown(input, { key: 'ArrowDown' });
+	expect(screen.getByRole('button', { name: 'Call Anna Schmidt' })).toBeDefined();
+	caller.colleagues = [
+		caller.colleagues[0],
+		{ extension_id: 'e3', number: '105', name: 'Anna Zimmer', numbers: [] }
+	] as never;
+	flushSync();
+	expect(screen.getAllByRole('row')[1]!.textContent).toContain('Anna Zimmer');
+	// With nobody marked the first one is what Enter opens
+	expect(document.querySelector('[role="row"] [aria-selected="true"]')!.textContent).toContain('Anna Becker');
+	expect(screen.getByRole('button', { name: 'Call Anna Becker' })).toBeDefined();
+});
