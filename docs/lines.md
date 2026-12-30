@@ -378,7 +378,8 @@ The call's journal shows a line it left with its leg not answered (`no_answer`, 
 
 **A line from which nothing comes back** does not hold the call that long. While the route has another line or
 second server, the server goes on after 4 seconds, 8 over TCP and TLS, when the provider sent nothing at all, not
-even `100 Trying` (#3262). One that answered anything keeps the ring time. Once the call was everywhere, all goes as
+even `100 Trying` (#3262). It does the same when Asterisk gave no answer as it was asked for another line, and then dials that one
+again (#3465). A line that answered anything keeps the ring time. Once the call was everywhere, all goes as
 if that short round had not been: each silent line has its turn again, in the route's order and with its whole ring
 time, and then the call goes back to the lines it left. So a provider that is back is reached as before, only a few
 seconds later at most, unless a line before it is back too and rings.
