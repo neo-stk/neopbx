@@ -303,6 +303,10 @@ type System struct {
 	// gets mode 0660, so members of Asterisk's group (the server) can use
 	// it for reloads and restarts.
 	ControlSocket string
+	// MaxFiles is how many files and sockets Asterisk may have open. It sets its
+	// limit to that at the start. When the system does not let it have so many, the
+	// limit stays as it was. 0 changes nothing.
+	MaxFiles int
 
 	// SIP listeners. A disabled listener has no transport.
 	UDP Listener
@@ -1127,6 +1131,7 @@ func Defaults() Config {
 			TCP:          Listener{Enabled: true, Address: "0.0.0.0", Port: 5060},
 			TLS:          Listener{Enabled: false, Address: "0.0.0.0", Port: 5061},
 			WebSocket:    true,
+			MaxFiles:     65536,
 			RTPPortStart: 10082,
 			RTPPortEnd:   10999,
 			HTTP:         HTTPServer{Address: "127.0.0.1", Port: 8088},
