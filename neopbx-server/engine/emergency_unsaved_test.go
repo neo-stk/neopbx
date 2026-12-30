@@ -542,3 +542,57 @@ func TestACallTheServerBeforeNeverMarkedIsPlaced(t *testing.T) {
 		})
 	}
 }
+
+// The server is killed as it asks Asterisk to dial a line, and nothing comes back from the
+// provider: the next one does not wait for a line that may never have been dialled. The
+// call goes to the next line, or to the same one again when there is no other (#3216).
+func TestALineThatWasMaybeNeverDialledIsLeft(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lines []string
+		dials string
+	}{
+		"with another line": {lines: []string{"1", "2"}, dials: "1 2"},
+		"the only line":     {lines: []string{"1"}, dials: "1 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, _ := checkedHarness(t)
+			onlyLines(h, tc.lines...)
+			h.carrierA.SetNumber("112", saysNothing)
+			h.carrierB.SetNumber("112", answers)
+			h.a1.Dial("112")
+			h.settle()
+			h.restart(func() {
+				putSnapshots(h, nil)
+				h.carrierA.SetNumber("112", answers)
+			})
+			wantDials(t, h, "1")
+			h.advance(serverSilence + 3*time.Second)
+			wantDials(t, h, tc.dials)
+			line := h.carrierB
+			if len(tc.lines) == 1 {
+				line = h.carrierA
+			}
+			wantTalk(t, h, line, "after the restart")
+			h.overAndClean()
+		})
+	}
+}
+
+// Somebody who was answered already, by a menu say, and whom nobody marked is not a caller
+// the former server had no time for: nothing is dialled for them (#3216).
+func TestOnlyACallerNobodyAnsweredIsPlacedAgain(t *testing.T) {
+	h := newRoutingHarness(t)
+	onlyLines(h, "1")
+	h.carrierA.SetNumber("112", answers)
+	h.restart(func() {
+		id := h.a1.Dial("112")
+		if err := h.ast.Answer(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+		for h.ast.Pending() > 0 {
+			<-h.ast.Events()
+		}
+	})
+	h.advance(2 * time.Second)
+	wantDials(t, h, "")
+}
