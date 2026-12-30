@@ -3986,7 +3986,8 @@
       "delivered": "Doručeno",
       "failed": "Nedoručeno",
       "queued": "Čeká na odeslání",
-      "sent": "Odesláno"
+      "sent": "Odesláno",
+      "unknown": "Není známo, zda byla odeslána"
     },
     "department_conversation": "Všichni v oddělení",
     "digest_mail": "Poslat mi e-mail o zmeškaných zprávách",

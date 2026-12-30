@@ -3986,7 +3986,8 @@
       "delivered": "Levererat",
       "failed": "Inte levererat",
       "queued": "Väntar på att skickas",
-      "sent": "Skickat"
+      "sent": "Skickat",
+      "unknown": "Det är okänt om det skickades"
     },
     "department_conversation": "Alla på avdelningen",
     "digest_mail": "Mejla mig om meddelanden jag missat",

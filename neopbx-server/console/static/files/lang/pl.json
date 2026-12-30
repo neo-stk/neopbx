@@ -3986,7 +3986,8 @@
       "delivered": "Dostarczono",
       "failed": "Nie dostarczono",
       "queued": "Czeka na wysłanie",
-      "sent": "Wysłano"
+      "sent": "Wysłano",
+      "unknown": "Nie wiadomo, czy wysłano"
     },
     "department_conversation": "Wszyscy w dziale",
     "digest_mail": "Wysyłaj mi e-mail o nieprzeczytanych wiadomościach",

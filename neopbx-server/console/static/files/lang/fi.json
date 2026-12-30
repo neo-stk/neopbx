@@ -3986,7 +3986,8 @@
       "delivered": "Toimitettu",
       "failed": "Ei toimitettu",
       "queued": "Odottaa lähetystä",
-      "sent": "Lähetetty"
+      "sent": "Lähetetty",
+      "unknown": "Ei tiedetä, lähtikö viesti"
     },
     "department_conversation": "Kaikki osastolla",
     "digest_mail": "Lähetä minulle sähköpostia lukemattomista viesteistä",

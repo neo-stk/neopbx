@@ -3986,7 +3986,8 @@
       "delivered": "配信済み",
       "failed": "未配信",
       "queued": "送信待ち",
-      "sent": "送信済み"
+      "sent": "送信済み",
+      "unknown": "送信されたかどうか不明"
     },
     "department_conversation": "部署の全員",
     "digest_mail": "未読メッセージのメール通知を受け取る",

@@ -3986,7 +3986,8 @@
       "delivered": "Delivered",
       "failed": "Not delivered",
       "queued": "Waiting to go out",
-      "sent": "Sent"
+      "sent": "Sent",
+      "unknown": "Not known whether it went out"
     },
     "department_conversation": "Everyone in the department",
     "digest_mail": "Mail me about messages I missed",

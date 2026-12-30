@@ -3986,7 +3986,8 @@
       "delivered": "Afgeleverd",
       "failed": "Niet afgeleverd",
       "queued": "Wacht op verzending",
-      "sent": "Verstuurd"
+      "sent": "Verstuurd",
+      "unknown": "Niet bekend of het verstuurd is"
     },
     "department_conversation": "Iedereen op de afdeling",
     "digest_mail": "Mail mij over gemiste berichten",

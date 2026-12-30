@@ -3986,7 +3986,8 @@
       "delivered": "Consegnato",
       "failed": "Non consegnato",
       "queued": "In attesa di invio",
-      "sent": "Inviato"
+      "sent": "Inviato",
+      "unknown": "Non si sa se è partito"
     },
     "department_conversation": "Tutti nel reparto",
     "digest_mail": "Inviami un'email per i messaggi persi",

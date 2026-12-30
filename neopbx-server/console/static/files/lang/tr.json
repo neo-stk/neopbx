@@ -3986,7 +3986,8 @@
       "delivered": "Teslim edildi",
       "failed": "Teslim edilmedi",
       "queued": "Gönderilmeyi bekliyor",
-      "sent": "Gönderildi"
+      "sent": "Gönderildi",
+      "unknown": "Gönderilip gönderilmediği bilinmiyor"
     },
     "department_conversation": "Departmandaki herkes",
     "digest_mail": "Kaçırdığım mesajları e-postayla bildir",

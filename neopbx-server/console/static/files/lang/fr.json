@@ -3986,7 +3986,8 @@
       "delivered": "Distribué",
       "failed": "Non distribué",
       "queued": "En attente d'envoi",
-      "sent": "Envoyé"
+      "sent": "Envoyé",
+      "unknown": "On ne sait pas s'il est parti"
     },
     "department_conversation": "Tout le monde dans le service",
     "digest_mail": "M'envoyer un courriel pour les messages manqués",

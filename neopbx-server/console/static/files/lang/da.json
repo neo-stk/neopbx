@@ -3986,7 +3986,8 @@
       "delivered": "Leveret",
       "failed": "Ikke leveret",
       "queued": "Venter på at blive sendt",
-      "sent": "Sendt"
+      "sent": "Sendt",
+      "unknown": "Det vides ikke, om den blev sendt"
     },
     "department_conversation": "Alle i afdelingen",
     "digest_mail": "Send mig mail om beskeder, jeg gik glip af",
