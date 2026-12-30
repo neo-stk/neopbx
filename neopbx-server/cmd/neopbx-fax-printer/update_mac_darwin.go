@@ -101,13 +101,32 @@ func (realMac) running(app string) (own []int, others int, err error) {
 
 func (realMac) alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
-func (realMac) start(app string, args []string) error {
+func macOpen(app string, args []string) []string {
 	open := []string{"-n", app}
 	if len(args) > 0 {
 		open = append(append(open, "--args"), args...)
 	}
-	_, err := runMac(time.Minute, "/usr/bin/open", open...)
+	return open
+}
+
+func (realMac) start(app string, args []string) error {
+	_, err := runMac(time.Minute, "/usr/bin/open", macOpen(app, args)...)
 	return err
+}
+
+// watch leaves open running beside the app: with -W it ends when the app does, or at once when macOS
+// could not start it.
+func (realMac) watch(app string, args []string) (<-chan struct{}, func(), error) {
+	cmd := exec.Command("/usr/bin/open", append([]string{"-W"}, macOpen(app, args)...)...)
+	if err := cmd.Start(); err != nil {
+		return nil, nil, err
+	}
+	ended := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(ended)
+	}()
+	return ended, func() { _ = cmd.Process.Kill() }, nil
 }
 
 func (m realMac) end(pid int) {

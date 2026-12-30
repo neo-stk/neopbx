@@ -36,6 +36,8 @@ type macSystem interface {
 	running(app string) (own []int, others int, err error)
 	alive(pid int) bool
 	start(app string, args []string) error
+	// watch starts it too, and says when it has ended; stop ends the watching.
+	watch(app string, args []string) (ended <-chan struct{}, stop func(), err error)
 	end(pid int)
 }
 
@@ -45,8 +47,6 @@ var (
 	// How long the new app has to show that it started.
 	macStartWait = 90 * time.Second
 	macLooks     = 500 * time.Millisecond
-	// So many looks in a row without the new app, after it was there, are a crash at its start.
-	macGoneLooks = 6
 )
 
 func updateMac(a updateArgs, sys macSystem) int {
@@ -115,9 +115,13 @@ func updateMac(a updateArgs, sys macSystem) int {
 		return failed("installer")
 	}
 	// next is the old one from here on
-	if err := sys.start(app, macStartArgs(a)); err == nil && macStarted(sys, app, a.result) {
-		_ = os.RemoveAll(work)
-		return 0
+	if ended, stop, err := sys.watch(app, macStartArgs(a)); err == nil {
+		started := macStarted(ended, a.result)
+		stop()
+		if started {
+			_ = os.RemoveAll(work)
+			return 0
+		}
 	}
 	if own, _, err := sys.running(app); err == nil {
 		for _, pid := range own {
@@ -171,24 +175,17 @@ func macStartArgs(a updateArgs) []string {
 	return args
 }
 
-// macStarted waits until the new app has taken the result. An app that was there and ended without that
-// crashed: nobody waits the whole time without a phone for it. One that was never seen may still be held up
-// by macOS, which looks through a new app before its first start.
-func macStarted(sys macSystem, app, result string) bool {
-	seen, gone := false, 0
-	for until := time.Now().Add(macStartWait); time.Now().Before(until); time.Sleep(macLooks) {
+// macStarted waits until the new app has taken the result. When it ends without that, it crashed or never
+// started: nobody waits the whole time without a phone for it.
+func macStarted(ended <-chan struct{}, result string) bool {
+	for until := time.Now().Add(macStartWait); time.Now().Before(until); {
 		if !exists(result) {
 			return true
 		}
-		own, _, err := sys.running(app)
-		switch {
-		case err != nil:
-		case len(own) > 0:
-			seen, gone = true, 0
-		case seen:
-			if gone++; gone >= macGoneLooks {
-				return !exists(result)
-			}
+		select {
+		case <-ended:
+			return !exists(result)
+		case <-time.After(macLooks):
 		}
 	}
 	return false

@@ -17,7 +17,8 @@ type fakeMac struct {
 	tampered bool   // it is changed while the helper waits
 	noSwap   bool
 	mute     bool // the new version starts without a sign of life
-	crash    int  // looks until the new version, started without a sign of life, is gone
+	crash    bool // and ends at once
+	watched  int
 	others   int
 	own      []int
 	app      int // looks until the app has ended
@@ -59,13 +60,16 @@ func (m *fakeMac) swap(a, b string) error {
 	}
 	return errors.Join(os.Rename(a, a+".x"), os.Rename(b, a), os.Rename(a+".x", b))
 }
-func (m *fakeMac) running(string) ([]int, int, error) {
-	if m.crash > 0 && len(m.own) > 0 {
-		if m.crash--; m.crash == 0 {
-			m.own = nil
-		}
+func (m *fakeMac) running(string) ([]int, int, error) { return m.own, m.others, nil }
+func (m *fakeMac) watch(app string, args []string) (<-chan struct{}, func(), error) {
+	m.watched++
+	ended := make(chan struct{})
+	err := m.start(app, args)
+	if m.crash {
+		m.own = nil
+		close(ended)
 	}
-	return m.own, m.others, nil
+	return ended, func() { m.watched-- }, err
 }
 func (m *fakeMac) alive(int) bool {
 	m.app--
@@ -115,14 +119,14 @@ func TestTheMacsUpdateNoticesACrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(say, "status"), result: filepath.Join(say, "result")}
-	m := &fakeMac{image: "1.6.0", mute: true, crash: 3, result: a.result}
+	m := &fakeMac{image: "1.6.0", mute: true, crash: true, result: a.result}
 	from := time.Now()
 	updateMac(a, m)
 	if v, _ := m.version(app); v != "1.5.0" || !slices.Equal(m.started, []string{"1.6.0", "1.5.0"}) || !slices.Equal(m.read, []string{"failed start 1.6.0"}) {
 		t.Errorf("the app is %s, started %q, read %q", v, m.started, m.read)
 	}
-	if took := time.Since(from); took > macStartWait/3 {
-		t.Errorf("it took %s", took)
+	if took := time.Since(from); took > macStartWait/3 || m.watched != 0 {
+		t.Errorf("it took %s, %d still watched", took, m.watched)
 	}
 }
 
