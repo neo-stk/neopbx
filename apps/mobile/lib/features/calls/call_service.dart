@@ -1753,6 +1753,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (slot.parted) return;
     slot.parted = true;
     phoneWatch.settled(systemId);
+    for (final call in slot.engine.state.calls) {
+      final meta = _callMeta[_callKey(systemId, call.id)];
+      if (call.state == ce.CallState.ringingIn && (meta?.maybeCallBack ?? false)) meta!.callBack = true;
+    }
     for (final call in slot.engine.state.calls.where((c) => !c.isEnded && !_outlivesSession(slot, c)).toList()) {
       // One that only rings here goes on ringing on the person's other devices
       unawaited(
@@ -2932,10 +2936,43 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _handleIncomingSnapshot(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
     // The system's phone went (a sign-out after its last call, #1834) while its engine still ends:
     // nothing rings on it
-    if (slot.parted || !identical(_slots[slot.system.id], slot)) {
+    if (!identical(_slots[slot.system.id], slot)) {
       unawaited(slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
       return;
     }
+    // Signed out, it stays up for its emergency call alone, and for the service calling back
+    if (slot.parted) {
+      meta.callBack = true;
+      unawaited(_ringsBackSignedOut(slot, snap, key, meta));
+      return;
+    }
+    _ringIncoming(slot, snap, key, meta);
+  }
+
+  /// Rings for a new call of a system that is signed out, unless the server says
+  /// that it is an ordinary one. Without an answer it may be a call back: servers
+  /// ring no other call on a phone in an emergency call.
+  Future<void> _ringsBackSignedOut(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) async {
+    try {
+      final calls = await slot.connection.api.listMyLiveCalls(limit: 20).timeout(signedOutLook);
+      _noteListed(slot, calls.items);
+    } on Object {
+      // The session may be over there already
+    }
+    if (_disposed || slot.engine.state.callById(snap.id)?.state != ce.CallState.ringingIn) return;
+    if (meta.listed && !meta.maybeCallBack) {
+      meta.callBack = false;
+      await slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable');
+      _updateSystemsInCall();
+      return;
+    }
+    _ringIncoming(slot, snap, key, meta);
+  }
+
+  /// How long a call on a signed-out system waits for the server's word.
+  static const signedOutLook = Duration(seconds: 2);
+
+  void _ringIncoming(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
     // Auto-answer exact X-NeoPBX-Take call (from Take it here or push wake).
     final takeId = snap.takeCallId;
     final pendingTake = takeId == null ? null : _expectedTakes[takeId];
@@ -3448,8 +3485,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       return;
     }
     // Android has one mute for all calls, and it is lifted again below: each
-    // press of the headset's key comes as a mute
-    final now = muted && snap.muted && defaultTargetPlatform == TargetPlatform.android ? false : muted;
+    // press of the headset's key comes as a mute. It never takes back the
+    // person's own mute of the emergency call
+    final now = muted && snap.muted && !_staysUp(ref.key) && defaultTargetPlatform == TargetPlatform.android
+        ? false
+        : muted;
     // Android says it of every call: one that rings or waits on hold must not
     // begin muted later
     final talks = snap.isEstablished && snap.state != ce.CallState.heldByMe;

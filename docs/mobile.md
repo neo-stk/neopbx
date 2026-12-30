@@ -1300,7 +1300,8 @@ Who else can use the install key and the session on the same computer:
   ([#2598](https://github.com/neo-stk/neopbx/issues/2598)), also Sign out everywhere and the end of
   this device's session. The system is signed out at once: its lists and chats go, its other calls
   end, one that only rings here goes on ringing on the person's other devices, and nothing can be
-  dialled on it. The emergency call stays on the screen with Mute and Hang up until somebody hangs up
+  dialled on it. A new call is turned away when the server says that it is an ordinary one; one that
+  may be the service calling back rings, and keeps the phone up until it ends (`_ringsBackSignedOut`). The emergency call stays on the screen with Mute and Hang up until somebody hangs up
   (`MobileCallService._endSlot`), and says that the person signs in again after it. A sign-in
   meanwhile gets its phone once that call is over. When the person signs out themselves, the session
   ends on the server only after the call, out of their sight: until then its phone can connect again,

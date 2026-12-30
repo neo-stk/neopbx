@@ -283,8 +283,12 @@ class FakeTelecom implements Telecom {
   Future<void> setMuted(String callId, {required bool muted}) async {
     final call = _requireLiveCall(callId);
     call.muted = muted;
+    mutesFromApp.add((callId: callId, muted: muted));
     _emit(CallMutedEvent(callId, muted: muted));
   }
+
+  /// What the app asked for with [setMuted], in order.
+  final List<({String callId, bool muted})> mutesFromApp = [];
 
   @override
   Future<void> swapCalls({
