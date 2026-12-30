@@ -1833,11 +1833,11 @@ The CI job `desktop app` proves it on each system:
   system docks, and on X11 that `_NET_WM_STRUT_PARTIAL` keeps the right edge, that the tray takes its icon (Windows and macOS), and that pressing Ctrl+Shift+Space
   for real (xdotool on X11, SendInput on Windows) opens the folded column.
 - **Without Asterisk**: `integration_test/desktop_standin_calls_test.dart`
-  (`tool/ci_desktop_standin_calls.sh`) makes the calls on macOS runners, which have no Docker. The
+  (`tool/ci_desktop_standin_calls.sh`) makes the calls on macOS and Windows runners, which have no Docker. The
   calling harness stands in for the phone system (`CALL_ENGINE_STANDIN=1`, `standin.go`): it takes the
   app's registration and hands the messages on to the farm's phones, whose sound goes to the app as a
   browser's does. Ring-back, two-way sound, hold, keys, a transfer, an incoming call and 112, which is one
-  of the farm's phones, are checked by frequency through two virtual sound devices (BlackHole). What the
+  of the farm's phones, are checked by frequency through virtual sound devices: two on macOS (BlackHole), one on Windows (VB-CABLE), where the two directions take turns. What the
   phone system itself decides is checked on Linux only.
 
 ### Packages

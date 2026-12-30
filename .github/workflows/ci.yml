@@ -111,8 +111,12 @@
 #                           apps/mobile/tool/package_*,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
 #                           apps/mobile/tool/*fax_printer*,
-#                           apps/mobile/tool/windows_*.sh,
-#                           apps/mobile/tool/ci_desktop_smoke.sh, @helper
+#                           apps/mobile/tool/windows_*,
+#                           apps/mobile/tool/ci_desktop_smoke.sh,
+#                           apps/mobile/tool/ci_desktop_standin_calls.sh,
+#                           apps/mobile/integration_test/desktop_standin_calls_test.dart,
+#                           apps/mobile/packages/call_engine/tool/asterisk_test/standin*,
+#                           @helper
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls/sipcore
 #   sip-core-macos          apps/mobile/packages/sip_core,
@@ -3373,6 +3377,13 @@ jobs:
         if: matrix.part == 'windows-arm64'
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh windows optional
+
+      # As on macOS, against a stand-in for the phone system, on one virtual sound cable for the
+      # microphone and the speaker (apps/mobile/tool/windows_sound_devices.ps1)
+      - name: Calls on Windows, heard in both directions
+        if: startsWith(matrix.part, 'windows')
+        working-directory: apps/mobile
+        run: bash tool/ci_desktop_standin_calls.sh windows
 
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
