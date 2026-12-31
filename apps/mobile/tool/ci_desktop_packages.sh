@@ -659,7 +659,7 @@ macos_update() {
   # Says what became of the app before the test fails with $1
   lost_app() {
     echo "processes: $(pgrep -fl "^$app/Contents/MacOS/" || echo none)" >&2
-    tail -n 12 "$(dirname "$result")"/logs/* >&2 || true
+    tail -n 60 "$(dirname "$result")"/logs/* >&2 || true
     find "$HOME/Library/Logs/DiagnosticReports" -name 'NeoPBX*' -mmin -10 -exec head -c 6000 {} \; >&2 || true
     fail "$1"
   }
@@ -715,7 +715,7 @@ macos_update() {
   hand_over 90.0.1
   [ "$said" = ready ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update was not taken: $said"; }
   [ "$(short_version "$app")" = "$old" ] || fail "the update replaced the app while it ran"
-  swift tool/quit_event.swift "$pid" >/dev/null
+  echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
   code=0; wait "$helper" || code=$?
   [ "$code" = 0 ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update's helper ended with $code"; }
   [ "$(short_version "$app")" = 90.0.1 ] || fail "the update left version $(short_version "$app")"
@@ -729,10 +729,11 @@ macos_update() {
   # The version that runs already, and an image its signed list does not name
   hand_over 90.0.1
   [ "$said" = "refused refused" ] || fail "the version that runs was offered again and answered with: $said"
+  cp "$work/90.0.2/NeoPBX.dmg" "$work/whole.dmg"
   printf x >>"$work/90.0.2/NeoPBX.dmg"
   hand_over 90.0.2
   [ "$said" = "refused refused" ] || fail "an image the signed list does not name was answered with: $said"
-  signed_list 90.0.2 "$work/90.0.2/NeoPBX.dmg"
+  mv "$work/whole.dmg" "$work/90.0.2/NeoPBX.dmg"
   [ "$(running)" = "$pid" ] || lost_app "a refused update ended the app (process $pid before)"
   echo "disk image: the helper refused the version that runs and an image its signed list does not name"
 
@@ -750,7 +751,7 @@ macos_update() {
     [ "$broken" = 90.0.4 ] || what=hangs
     hand_over "$broken"
     [ "$said" = ready ] || { cat "$work/helper-$broken.log" >&2; fail "the version that $what was not taken: $said"; }
-    swift tool/quit_event.swift "$pid" >/dev/null
+    echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
     gone_app "$pid"
     from=$SECONDS
     code=0; wait "$helper" || code=$?
@@ -773,12 +774,12 @@ macos_update() {
     sleep 10
   done
 
-  swift tool/quit_event.swift "$pid" >/dev/null
+  echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
   for _ in $(seq 1 20); do
     [ -n "$(running)" ] || break
     sleep 1
   done
-  [ -z "$(running)" ] || fail "the app still ran 20 seconds after Quit"
+  [ -z "$(running)" ] || lost_app "the app still ran 20 seconds after Quit"
   rm -rf "$work"
 }
 
