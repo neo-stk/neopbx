@@ -50,6 +50,11 @@ type s3Target struct {
 	names  *regexp.Regexp
 	// silence is how long a request may stand still (watch)
 	silence time.Duration
+	// single, part, tries, left and stopping are s3Single, s3Part, s3Tries,
+	// s3Left and s3Stopping
+	single, part   int64
+	tries          []time.Duration
+	left, stopping time.Duration
 }
 
 func openS3(s Settings, o Options) (Target, error) {
@@ -77,7 +82,8 @@ func openS3(s Settings, o Options) (Target, error) {
 			return errors.New("target: S3 answered with a redirect; check the region and the endpoint")
 		},
 	}
-	return &s3Target{s: s, base: u, client: client, now: time.Now, silence: maxSilence}, nil
+	return &s3Target{s: s, base: u, client: client, now: time.Now, silence: maxSilence,
+		single: s3Single, part: s3Part, tries: s3Tries, left: s3Left, stopping: s3Stopping}, nil
 }
 
 // objectURL is the address of a key, path style or virtual-host style.
@@ -241,6 +247,10 @@ func (t *s3Target) Put(ctx context.Context, name, local string) error {
 	if err != nil {
 		return err
 	}
+	if info.Size() > t.single {
+		t.dropLeftParts(ctx)
+		return t.putParts(ctx, name, f, info.Size())
+	}
 	// The payload's hash goes into the signature, so the storage refuses
 	// a body that changed on the way.
 	h := sha256.New()
@@ -263,6 +273,7 @@ type s3Object struct {
 	Key          string `xml:"Key"`
 	Size         int64  `xml:"Size"`
 	LastModified string `xml:"LastModified"`
+	ETag         string `xml:"ETag"`
 }
 
 func (t *s3Target) List(ctx context.Context) ([]Object, error) {
@@ -336,12 +347,17 @@ func (t *s3Target) Delete(ctx context.Context, name string) error {
 // question for the one object does not tell a missing one from a right the
 // key lacks.
 func (t *s3Target) Has(ctx context.Context, name string) (int64, bool, error) {
-	key := t.key(name)
+	o, err := t.object(ctx, t.key(name))
+	return o.Size, o.Key != "", err
+}
+
+// object is what the storage says of a key, zero when it is not there.
+func (t *s3Target) object(ctx context.Context, key string) (s3Object, error) {
 	c, err := t.first(ctx, key, 1)
 	if err != nil || len(c) == 0 || c[0].Key != key {
-		return 0, false, err
+		return s3Object{}, err
 	}
-	return c[0].Size, true, nil
+	return c[0], nil
 }
 
 // Holds does not count the object of the folder itself, which the consoles of

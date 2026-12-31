@@ -58,6 +58,10 @@ type Manifest struct {
 	// ServerID is the server that made it (ServerIDFile), "" in a backup
 	// from before it.
 	ServerID string `json:"server_id,omitempty"`
+	// OverdueAt is when the schedule is overdue with its next backup, for a
+	// standby server that waits for it; zero when the schedule makes none, or
+	// none for the target this one went to.
+	OverdueAt time.Time `json:"overdue_at,omitzero"`
 	// Contents are the groups in the backup: database, keys,
 	// settings_file and the items' groups. LeftOut are groups the admin
 	// left out or that the backup could not hold, with the reason.

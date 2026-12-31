@@ -64,7 +64,12 @@ again while the target has it. The console and the API do not delete the backup 
 with (409 `backup_used_by_standby`), and the standby's own backup schedule neither removes nor counts it.
 To delete it, first change the standby's source (another target or active server) or make the server the
 active one.
-While there is none, `failover.sync_failed` says so in the event log and the system
+A scheduled backup says by when the next one is overdue (`overdue_at` in the manifest: 2 hours, 26 hours or 8 days after it for an
+hourly, daily or weekly schedule). When that has passed, with an hour and the time for the backup's size at 1 MB a second on top, and
+nothing newer is on the target, the sync's error says so: the active server's backup or its copy to the target does not work.
+It says so too after the schedule was changed to run less often or turned off. A backup made by hand there, with a copy to this target,
+ends it: it carries the schedule of then.
+While there is no backup, `failover.sync_failed` says so in the event log and the system
 notifications, at once and then once a day, and Admin home shows the reason. A file nothing vouches for stays in the
 backup folder. An admin who knows where it comes from restores it from the list of backups,
 confirmed by its name. That restore runs no hook, so the address has to be moved by hand.

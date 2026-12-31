@@ -50,6 +50,9 @@ type CreateOptions struct {
 	Passphrase string
 	// LeaveOut are optional groups (GroupSize.Optional) to leave out.
 	LeaveOut []string
+	// OverdueAfter is how long after this backup the schedule is overdue
+	// with the next one, 0 for a backup without a schedule.
+	OverdueAfter time.Duration
 	// EnvFile overrides the settings file: its content, for a server that
 	// cannot read the file itself (the Docker install hands it in).
 	EnvFile []byte
@@ -115,6 +118,9 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		ID: newID(kind, now, hex.EncodeToString(random)), Name: o.Name, Kind: kind, CreatedAt: now,
 		ProductVersion: env.Version, Encrypted: o.Passphrase != "",
 		Contents: []string{}, LeftOut: []LeftOut{},
+	}
+	if o.OverdueAfter > 0 {
+		m.OverdueAt = now.Add(o.OverdueAfter)
 	}
 	RemoveStaleWork(dir, env.now())
 	work, err := os.MkdirTemp(dir, WorkPrefix)

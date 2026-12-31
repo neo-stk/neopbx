@@ -596,10 +596,10 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'critical',
 				count: 1,
 				href: '/admin/settings/backup',
-				details: { target: 'backup.example.com' }
+				details: { target: 'backup.example.com', error: 'S3 answered 403 AccessDenied' }
 			},
 			title: 'Last backup failed',
-			detail: 'Could not finish uploading to backup.example.com.',
+			detail: 'Could not finish uploading to backup.example.com. S3 answered 403 AccessDenied',
 			action: 'Open backups'
 		},
 		{

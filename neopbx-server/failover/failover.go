@@ -180,7 +180,10 @@ type State struct {
 	BackupID        string    `json:"backup_id"`
 	BackupCreatedAt time.Time `json:"backup_created_at"`
 	BackupVersion   string    `json:"backup_version"`
-	SyncedAt        time.Time `json:"synced_at"`
+	// DueBy is when the active server's next scheduled backup has to be here,
+	// from the newest one with a schedule; zero without any.
+	DueBy    time.Time `json:"due_by,omitzero"`
+	SyncedAt time.Time `json:"synced_at"`
 	// SyncError is the last sync's failure, "" when it worked.
 	SyncError string    `json:"sync_error"`
 	SyncTried time.Time `json:"sync_tried"`
@@ -501,6 +504,10 @@ func (s *Service) syncOnce(ctx context.Context) error {
 				st.BackupID, st.BackupCreatedAt, st.BackupVersion = info.Manifest.ID, info.Manifest.CreatedAt, info.Manifest.ProductVersion
 				st.SyncedAt, st.Replaced = s.o.Now().UTC(), ""
 				st.Dropped, st.DroppedTold = "", time.Time{}
+				st.DueBy = dueBy(info.Manifest.OverdueAt, info.SizeBytes)
+			}
+			if err == nil {
+				err = overdue(*st, s.o.Now())
 			}
 			settle(st, err)
 			return nil
@@ -614,6 +621,35 @@ func (s *Service) noneFound(n tries, where string) error {
 		why += fmt.Sprintf("; it left out %d with this server's secret, as %s does not read, which tells this server's backups from others", n.unread, file)
 	}
 	return fmt.Errorf("%w%s%s", ErrNoneFound, where, why)
+}
+
+// A backup has onItsWay to get to the target, and more for its size at a slow
+// line's bytes a second, before it is missing.
+const (
+	onItsWay    = time.Hour
+	slowestCopy = 1 << 20
+)
+
+// dueBy is when the backup after one of size bytes is missing, zero for one
+// that names no schedule.
+func dueBy(overdue time.Time, size int64) time.Time {
+	if overdue.IsZero() {
+		return overdue
+	}
+	return overdue.Add(onItsWay + time.Duration(size/slowestCopy)*time.Second)
+}
+
+// overdue is the error of a standby whose active server has sent nothing for
+// longer than its schedule says: its backup or the copy to the target fails, or
+// the schedule was changed. A takeover would lose all that came since. A backup
+// made by hand brings the schedule of then, or none, and so ends it.
+func overdue(st State, now time.Time) error {
+	if st.BackupID == "" || st.DueBy.IsZero() || !now.After(st.DueBy) {
+		return nil
+	}
+	return leftOut(fmt.Errorf("no new backup of the active server came by %s, and the newest here is from %s. Look at the backups and their target on the active server. "+
+		"If their schedule was changed or turned off there, make a backup by hand with a copy to this target: it ends this message",
+		st.DueBy.UTC().Format("2006-01-02 15:04 UTC"), st.BackupCreatedAt.UTC().Format("2006-01-02 15:04 UTC")))
 }
 
 // leftOut is err for a standby that has a checked backup, nil for nil.

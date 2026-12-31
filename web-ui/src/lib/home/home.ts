@@ -550,7 +550,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				: t('home.att_backup_failed_detail');
 			return {
 				title: t('home.att_backup_failed_title'),
-				detail,
+				detail: `${detail} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_backup_action')
 			};
 		}

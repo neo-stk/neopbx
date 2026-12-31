@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -382,6 +383,17 @@ type fakeS3 struct {
 	secret  string
 	region  string
 	bad     int
+	parts   *fakeParts
+	// written counts how often put wrote a key, which is its second
+	written map[string]int
+}
+
+func (f *fakeS3) put(key string, b []byte) {
+	if f.written == nil {
+		f.written = map[string]int{}
+	}
+	f.objects[key] = b
+	f.written[key]++
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -411,6 +423,9 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(r.URL.Path, prefix)
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.parts != nil && f.parts.serve(f, w, r, key, body) {
+		return
+	}
 	switch {
 	case r.Method == http.MethodPut:
 		f.objects[key] = body
@@ -433,7 +448,7 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			res.Contents = append(res.Contents, content{Key: k, Size: len(f.objects[k]), LastModified: "2026-12-05T10:00:00.000Z"})
+			res.Contents = append(res.Contents, content{Key: k, Size: len(f.objects[k]), LastModified: fmt.Sprintf("2026-12-05T10:00:%02d.000Z", f.written[k])})
 		}
 		_ = xml.NewEncoder(w).Encode(res)
 	case r.Method == http.MethodGet:

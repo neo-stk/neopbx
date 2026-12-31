@@ -161,7 +161,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 		t.Fatalf("%d backups are kept, want 2", len(list))
 	}
 	for _, b := range list {
-		if b.Manifest.Kind != KindScheduled || !b.Manifest.Encrypted || !b.Manifest.Has(ContentKeys) {
+		if b.Manifest.Kind != KindScheduled || !b.Manifest.Encrypted || !b.Manifest.Has(ContentKeys) || !b.Manifest.OverdueAt.Equal(b.Manifest.CreatedAt.Add(26*time.Hour)) {
 			t.Errorf("backup %+v", b.Manifest)
 		}
 	}
@@ -516,5 +516,54 @@ func TestASecondTargetAtTheSamePlaceIsRefused(t *testing.T) {
 	}
 	if _, err := s.UpdateTarget(ctx, proof, second.ID, "Renamed", false, folder("/mnt/nas")); err != nil {
 		t.Errorf("one that was there before: %v", err)
+	}
+}
+
+// A standby goes on waiting for the schedule's next backup after one made by
+// hand, but only on a target the schedule sends to.
+func TestABackupByHandSaysWhetherTheScheduleHasANextOne(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	in := newInstall(t, "sqlite")
+	s := newService(t, in, clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)), &notes{})
+	var ids []int64
+	for _, name := range []string{"NAS", "Other"} {
+		row, err := s.CreateTarget(ctx, name, true, target.Settings{Kind: target.KindFolder, Path: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, row.ID)
+	}
+	for _, c := range []struct {
+		what    string
+		on, off bool
+		to      []int64
+		want    time.Duration
+	}{
+		{"to the schedule's target", true, false, ids[:1], 8 * 24 * time.Hour},
+		{"to another one too", true, false, ids, 0},
+		{"with the schedule off", false, false, ids[:1], 0},
+		{"with all schedules off in the settings", true, true, ids[:1], 0},
+	} {
+		if _, err := s.SetSchedule(ctx, Schedule{Enabled: c.on, Frequency: Weekly, Time: "02:30", KeepCount: 2, TargetIDs: ids[:1]}, nil); err != nil {
+			t.Fatal(err)
+		}
+		in.cfg().BackupScheduleOff = c.off
+		if _, err := s.StartBackup(ctx, BackupRequest{TargetIDs: c.to}, auditlog.Actor{}); err != nil {
+			t.Fatal(err)
+		}
+		s.wg.Wait()
+		_, last, _ := s.Status()
+		info, err := Get(in.cfg().BackupDir, last.BackupID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got time.Duration
+		if m := info.Manifest; !m.OverdueAt.IsZero() {
+			got = m.OverdueAt.Sub(m.CreatedAt)
+		}
+		if got != c.want {
+			t.Errorf("%s: %v, want %v", c.what, got, c.want)
+		}
 	}
 }

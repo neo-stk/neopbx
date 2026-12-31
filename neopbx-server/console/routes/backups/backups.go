@@ -128,6 +128,11 @@ func notify(d *kit.Deps, op backup.Operation) {
 		code = "backup_upload_failed"
 	}
 	logging.Logf("backup", "ERROR: the %s backup %s failed: %s %s", op.Trigger, op.BackupID, code, op.Error)
+	for _, u := range op.Uploads {
+		if !u.OK {
+			logging.Logf("backup", "ERROR: the backup %s did not get to the target %s: %s", op.BackupID, u.TargetName, u.Error)
+		}
+	}
 	if d.Bus != nil {
 		d.Bus.Publish(events.Event{Type: TypeBackupFailed, Data: map[string]string{"trigger": op.Trigger, "backup_id": op.BackupID, "error": code}})
 	}

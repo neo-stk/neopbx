@@ -318,7 +318,7 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 |---|---|---|
 | `folder` | `path` | An absolute path the server may write to. Not the backup folder itself. |
 | `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
-| `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
+| `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. A file over 512 MB goes in parts ([below](#large-files-on-s3)). |
 
 Secrets are sealed with the server secret and never answered. A change that leaves a secret empty
 keeps the stored one only while it would go to the same place: for SFTP the same host, port and
@@ -342,6 +342,25 @@ in `recordings/` ([recording.md](recording.md)), and the daily chat
 archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.
+
+### Large files on S3
+
+Amazon and others take at most 5 GB in one request. So a backup, recording or archive over 512 MB goes in parts of 64 MB, larger
+ones for files over 640 GB (S3's multipart upload, `backup/target/s3parts.go`). The object appears once the last part is
+there.
+
+- Each part is read from the disk as it is sent, so an upload needs little memory whatever its size, and is checked by its SHA-256.
+- A part that breaks off or that the storage is too busy for is sent again on its own, up to five times over about four
+  minutes. A part may take as long as it needs while it goes on: only five minutes without a byte end it.
+- When an upload doesn't work, the server removes the parts it sent. The key needs `s3:AbortMultipartUpload` for that;
+  without it the error says that parts stay, and a lifecycle rule of the bucket can remove them. A server that is stopping
+  gives this five seconds and leaves the rest to the next upload in parts.
+- A server that was killed in the middle leaves its parts. The next upload in parts removes those of backups that got no part for
+  a day, for which the key needs `s3:ListBucketMultipartUploads` and `s3:ListMultipartUploadParts`. Without them the log says so, and
+  the upload goes on. MinIO lists such parts only for a single file, so there nothing is found: it removes them itself, by default
+  after a day.
+
+When a copy doesn't get to its target, Admin home, the mail and the server's log name the target and the reason.
 
 ### Two servers with the same id
 
@@ -559,6 +578,6 @@ image. Start the test server with `-c max_locks_per_transaction=1024`: one resto
 ## Not there yet
 
 - Restoring a SQLite backup into PostgreSQL or the other way round.
-- FTP and SMB targets; S3 uploads over 5 GB (multipart).
+- FTP and SMB targets (#253). An SMB share works when it is mounted and used as a folder.
 - Restic: the targets give off-site copies; restic's own repository format is not carried over
   from NeoDesk.

@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -2456,13 +2457,13 @@ func (h *homeHandlers) backupAttention(ctx context.Context, now time.Time) (Atte
 		}
 	}
 	if last != nil && last.Kind == "backup" {
-		uploadTarget := ""
+		uploadTarget, uploadError := "", ""
 		uploadFailed := false
 		for _, u := range last.Uploads {
 			if !u.OK {
 				uploadFailed = true
 				if uploadTarget == "" {
-					uploadTarget = u.TargetName
+					uploadTarget, uploadError = u.TargetName, u.Error
 				}
 			}
 		}
@@ -2473,6 +2474,9 @@ func (h *homeHandlers) backupAttention(ctx context.Context, now time.Time) (Atte
 			}
 			if uploadTarget != "" {
 				details["target"] = uploadTarget
+			}
+			if uploadError != "" {
+				details["error"] = cleantext.Cut(uploadError, 500)
 			}
 			return AttentionItem{
 				Kind: AttentionBackupFailed, Severity: SeverityCritical, Count: 1,
@@ -2505,7 +2509,7 @@ func (h *homeHandlers) backupAttention(ctx context.Context, now time.Time) (Atte
 	if latestArchive.After(latestOK) {
 		latestOK = latestArchive
 	}
-	threshold := backupOverdueAfter(sch.Frequency)
+	threshold := sch.OverdueAfter()
 	ref := latestOK
 	if !schUpdated.IsZero() && schUpdated.Time.After(ref) {
 		ref = schUpdated.Time
@@ -2518,17 +2522,6 @@ func (h *homeHandlers) backupAttention(ctx context.Context, now time.Time) (Atte
 		Href:    "/admin/settings/backup",
 		Details: map[string]string{"frequency": sch.Frequency},
 	}, true, nil
-}
-
-func backupOverdueAfter(frequency string) time.Duration {
-	switch frequency {
-	case backup.Hourly:
-		return 2 * time.Hour
-	case backup.Weekly:
-		return 8 * 24 * time.Hour
-	default:
-		return 26 * time.Hour
-	}
 }
 
 // peopleReachability counts the people of the People page by its reach
