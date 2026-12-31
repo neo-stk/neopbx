@@ -330,6 +330,7 @@ func (s *lanSide) sendUDP(flow string, to netip.AddrPort, raw []byte) {
 // fromPhone passes a phone's message into the tunnel; answer sends the
 // phone what the gateway says itself.
 func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) {
+	msg.Drop(sbc.GivenUpHeader) // the gateway's own word, never a phone's
 	if s.own.takes(flow, msg) || s.waiting.ofLine(flow, msg) && s.own.takes(flow, msg) || s.waiting.repeated(flow, msg, answer) || s.own.registers(flow, msg, answer) {
 		return
 	}

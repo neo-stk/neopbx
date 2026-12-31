@@ -362,7 +362,7 @@ func (g *Gateway) hello() sbc.Frame {
 	secret := g.state.Secret
 	g.mu.Unlock()
 	host, _ := os.Hostname()
-	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.lanAddress().String(), Can: []string{sbc.CanLine}})
+	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: g.Version, Host: host, Arch: runtime.GOARCH, LANAddress: g.lanAddress().String(), Can: []string{sbc.CanLine, sbc.CanGiveUp}})
 	return sbc.Frame{Type: sbc.FrameHello, Body: b}
 }
 

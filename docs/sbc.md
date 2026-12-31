@@ -244,8 +244,13 @@ A call the gateway refused must not ring on at the server. The gateway sends its
 there is a tunnel, and keeps late answers from the phone. The same goes for a phone that hangs up while
 its call waits. The gateway cannot accept and end a call that was answered in between, because Asterisk
 asks for the device's password on a `BYE`, and it takes a `CANCEL` after the answer without ending the
-call. Asterisk hangs up by itself 32 seconds after an answer nobody confirmed, so the emergency service
-may have a silent call for that long.
+call. So the gateway marks these `CANCEL`s (`X-NeoPBX-Given-Up`): the server passes one on and 0.7 seconds
+later ends what Asterisk still has of the call (`siteConn.endGivenUp`). It asks up to five times when Asterisk says
+nothing. The call is found by the device, the Call-ID and the `CSeq` of its `INVITE`, so a phone that calls again with the
+same Call-ID keeps its new call. The mark is the gateway's own: it takes the header out of what phones send and says so in its
+`hello` (`given_up`), and the server heeds it from such a gateway only. A phone's own `CANCEL` of a call the server has answered with
+anything goes through without the mark, since the phone confirms an answer that crosses it and hangs up itself. With a
+gateway that does not say it, Asterisk hangs up by itself 32 seconds after an answer nobody confirmed.
 
 At most 256 calls or 2 MB of them wait, and as many emergency calls beside them.
 
@@ -698,7 +703,7 @@ fixed limit, and the status counts phones and calls.
   gateway with a device certificate the server checks, the tunnel cut and back, a device of another
   site refused before Asterisk; and a phone on TCP whose connection ends during a call.
 - `sites/restart_test.go`: the server's end stops, vanishes and comes back, with ordinary calls and calls
-  to 112 placed before and meanwhile; a line that stands still for 4, 8 and 16 seconds with a call up; a
+  to 112 placed before and meanwhile; a call the gateway gave up, which the server ends; a line that stands still for 4, 8 and 16 seconds with a call up; a
   line that loses 30 % each way; a gateway the server refuses.
 - `sites/line_test.go`: calls over a line of the site's own after a goodbye, a tunnel that ended and a silent
   server; a line that refuses or says nothing; a server that is back, takes the call and refuses it; what other phones and numbers hear meanwhile; a gateway that starts

@@ -205,3 +205,17 @@ func TestURIReadsContactsWithInstanceParam(t *testing.T) {
 		}
 	}
 }
+
+// A phone may write a header's name in any way the server reads as the same.
+func TestDropTakesAHeaderOutHoweverItIsWritten(t *testing.T) {
+	m, err := ParseMessage([]byte("CANCEL sip:112@pbx.test SIP/2.0\r\nx-neopbx-given-up: yes\r\nCall-ID: a\r\nX-NEOPBX-GIVEN-UP \t:\r\n yes\r\n" +
+		" X-Folded: into the line before\r\n\u00a0X-NeoPBX-Given-Up: yes\r\nX-NeoPBX-Given-Up-Not: stays\r\nCSeq: 1 CANCEL\r\n\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Drop(GivenUpHeader)
+	again, err := ParseMessage(m.Bytes())
+	if err != nil || again.Header(GivenUpHeader) != "" || again.CallID() != "a" || again.CSeqMethod() != "CANCEL" || again.Header("X-NeoPBX-Given-Up-Not") != "stays" {
+		t.Errorf("%v, left:\n%s", err, m.Bytes())
+	}
+}

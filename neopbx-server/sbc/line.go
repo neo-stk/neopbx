@@ -15,6 +15,11 @@ import (
 // one that does not neither the line nor its password.
 const CanLine = "emergency_line"
 
+// CanGiveUp in Hello.Can says that GivenUpHeader on a CANCEL is the gateway's own: it takes
+// the header out of what phones send. From a gateway that does not say so the server
+// ignores it.
+const CanGiveUp = "given_up"
+
 // EmergencyLine is the line as the server pushes it to the gateway, which keeps
 // it in its state for when it starts without the server.
 type EmergencyLine struct {

@@ -81,6 +81,7 @@ type stack struct {
 	grace     time.Duration
 	check     func(context.Context, []string)
 	calls     func(context.Context, func(string) bool) ([]LiveCall, error)
+	hangUp    func(ctx context.Context, device, callID string, seq uint64) error
 	called    calledLine
 	broken    atomic.Bool // passwords cannot be opened
 }
@@ -113,7 +114,7 @@ func (st *stack) start(t *testing.T, addr string, udp int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := New(Options{Secrets: plainSecrets{broken: &st.broken}, LineCalled: st.called.note, Grace: st.grace, Ports: row, Check: st.check, Calls: st.calls, DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
+	svc := New(Options{Secrets: plainSecrets{broken: &st.broken}, LineCalled: st.called.note, Grace: st.grace, Ports: row, Check: st.check, Calls: st.calls, HangUp: st.hangUp, DB: st.db, Asterisk: st.asterisk.LocalAddr().(*net.UDPAddr).AddrPort(), Bind: func(int64) netip.Addr { return lo },
 		Pins: func() []string { return []string{st.serverPin} }, ResetKey: []byte("test-only reset key"),
 		Provisioning: func(kind byte, c net.Conn) {
 			// The phones' listener: TLS with the server's certificate,

@@ -51,7 +51,7 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports 
 		resetKey = []byte("sites tunnel reset key\x00" + secret)
 	}
 	p.svc = sites.New(sites.Options{
-		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: link.CheckDevices, Calls: siteCalls(link),
+		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: link.CheckDevices, Calls: siteCalls(link), HangUp: link.HangUpDeviceCall,
 		Secrets: secrets, LineCalled: siteLineCalled(db, tell),
 		Pins: func() []string {
 			if m == nil {
