@@ -3,12 +3,15 @@
 python3 -I -m unittest discover -s .github/ci -t .github/ci
 """
 
+import contextlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -234,6 +237,20 @@ class Rules(unittest.TestCase):
                 self.assertIn("runs-on: macos", blocks[job])
                 self.assertEqual(set(re.findall(r"apps/mobile/packages/(\w+)", blocks[job])) - {package}, set())
                 self.assertNotRegex(blocks[job], r"working-directory: apps/mobile\n|neopbx-server/|web-ui/")
+
+    def test_github_is_asked_again_when_it_fails(self):
+        answers = [subprocess.CalledProcessError(1, "gh", stderr="HTTP 502"), '{"a": 1}\n']
+
+        def gh(*_):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with unittest.mock.patch.object(main_issues, "gh", gh), contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(main_issues.gh_json_lines("api", "x", wait=0), [{"a": 1}])
+            self.assertIn("HTTP 502", said.getvalue())
+            answers[:] = [subprocess.CalledProcessError(1, "gh")] * 4
+            self.assertRaises(subprocess.CalledProcessError, main_issues.gh_json_lines, "api", "x", wait=0)
 
     def test_a_night_that_fails_a_mac_job_opens_its_issue_and_a_merge_does_not_close_it(self):
         name, repo = "sip core on iOS", "o/r"
