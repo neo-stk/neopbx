@@ -88,7 +88,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `menu` | call | its keys, `timeout`, `invalid` | Says the choices, waits for a key, repeats, counts wrong keys |
 | `input` | call | `valid`, `invalid`, `timeout` | Takes digits with fewest and most digits, a stop key, timeouts and a check expression |
 | `record` | call | `recorded`, `empty`, `not_kept` (may lead nowhere) | Records the caller after an optional beep (the catalogue's `tone.beep`), stops on silence, a key, the maximum length or the caller hanging up. The recording counts only when the caller was heard: at least `heard_ms` (500 by default) of it louder than `quiet_level` dBFS (-45 by default, which hears a soft voice on a mobile and not line noise). Else the step takes `empty` and the file is deleted, so a caller who says nothing until the silence limit, or waits and hangs up, leaves no message. A message the caller ends by hanging up is kept when it lasted a second and was heard: the flow takes `recorded` and runs on through every step that needs no caller (mail, HTTP requests, lookups, set, conditions, office hours, log), each once, to its end, and the call log's path shows them. It stops at a step that would talk to the caller, send them on or place a call; a limit or an error then sends nobody to the fallback. At a server stop, work a flow still has out finishes first, for at most the stop's timeout |
-| `transfer` | call | `after_call` (may lead nowhere) | Sends the call to a destination or a number. When `after_call` leads somewhere and the other side hangs up first in a call of two, the caller comes back there with the flow's variables (`engine.ValueAfterCall`), once; otherwise the flow ends |
+| `transfer` | call | `after_call` (may lead nowhere) | Sends the call to a destination or a number. When `after_call` leads somewhere and the other side hangs up first in a call of two, the caller comes back there with the flow's variables (`engine.ValueAfterCall`), once; otherwise the flow ends. `reach` says what a number from a template may reach ([below](#numbers-from-a-template)) |
 | `discord` | call | `no_answer`, `unavailable`; `not_allowed`, `ended`, `time_up`, `declined` and `sent_on` (may lead nowhere) | Connects the caller with the people in a Discord voice channel, by the channel's own rules for who may enter ([discord.md](discord.md#where-a-call-goes-on)), and goes on by how it ended, with the flow's variables and in the version the call was in. `alone_seconds` is how long the caller stays with nobody from Discord there (60 by default, 0 without end), `max_minutes` the longest call; the channel's own longest call holds too. What the caller hears is the channel's to say, unless the step does: `welcome` (`standard`, `none` or an announcement's key), `waiting` (`music` of `music_class`, `ringing` or `none`) and `mute_hint` (`on` or `off`). With `enter` set to `ring` the call rings in Discord for `ring_seconds` (30 by default) until somebody there answers or declines it by a button; `join`, the default, lets the caller in at once. `chat_message` (`on` or `off`), `sound_join`, `sound_leave` and `sound_ring` (`standard`, `none` or an announcement's key) say what happens in Discord where the channel's settings should not count; a call that rings always has its message. A declined call takes `declined`, or `no_answer` while that leads nowhere; `sent_on` is for the **Send on** button, which is there only when this way leads somewhere. A caller who may not enter takes `not_allowed`, or `unavailable` while that leads nowhere; the trace and the call's Discord stretch name the reason (`not_allowed`, `wrong_pin`, `busy`, `lost`, `no_message`). Without a way for `ended` or `time_up` the call ends there. The time in the channel does not count against the flow's, nothing of it is recorded, and the channel's own fallback is not used |
 | `disconnect` | call | | Says its prompts and hangs up |
 | `set_language` | call | `next` | Speaks another language from here: the flow's prompts and the menus, queues, voicemail boxes and flows the call goes on to; the caller's choice wins over a queue's or box's own language. A language the server has no sound pack for (English it always has) is refused at the step (`language_no_sounds`) |
@@ -107,7 +107,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `send_sms` | tools | `sent`, `failed` | Queues an SMS through the chat part's outbox ([chat.md](chat.md)): to the caller by default, from the number called when it takes SMS, else from the first SMS number of the flow's department. It goes into the open conversation with the number, or into a closed one that waits for nobody; an answer opens a conversation as any other. A contact who sent STOP, a number turned off, the channel off and emergency numbers take `failed`. The call goes on at once; the provider is asked by the outbox |
 | `chat_post` | tools | `sent`, `failed` | Writes a message into the team chat of the flow's department, with the flow's name as its author; the members are told as for any message |
 | `webhook_event` | tools | `next` | Queues the webhook event `call_flow.event` ([webhooks.md](webhooks.md)) with the step's name for it, the call, and the values of the variables the step names, for the webhooks of the flow's department and of the whole server |
-| `make_call` | phone system | `next` | Rings an extension and calls a number from it, now or after the caller hung up |
+| `make_call` | phone system | `next` | Rings an extension and calls a number from it, now or after the caller hung up. `reach` says what a number from a template may reach ([below](#numbers-from-a-template)) |
 | `tag_call` | phone system | `next` | Tags the call with a word or a few (1 to 40 characters), kept in the journal as a segment of kind `tag` with the tag as its detail; the call log filters by it (`GET /api/calls?tag=`, whole tag, without case) and its search finds it. A tag is kept once per call |
 | `show_caller_as` | phone system | `next` | Sets the caller's name the phones show from here, a template such as `VIP {{caller.name}}`: in the record, on the live call, on the phones of the call and on those it rings later. Whitespace folds to one space and other control characters are dropped, at most 80 characters. A lookup provider's name that arrives afterwards does not replace it |
 | `record_call` | phone system | `next` | `yes` records each answered conversation separately, subject to the parties' recording protections. Recording stops before a survey. `no` overrides automatic recording and stays in force across flows until the caller agrees to a new question. Leaving a message (`record`) and speaking to a `speech_input` step make separate recordings. The check warns (`record_without_yes`) when a path from silence or a wrong key leads to a recording step |
@@ -163,6 +163,8 @@ reader's language. Errors stop publishing and test runs; warnings do not. It fin
   does not have, a port connected twice, open ports (warning);
 - nodes no call reaches, groups of nodes a call never leaves, and loops that never wait for the
   caller (strongly connected parts of the graph);
+- steps with a number from a template for which nobody chose what it may reach
+  (`number_reach_internal`, `number_reach_open`, warnings);
 - type and name errors in expressions, settings out of range, prompts and their placeholders,
   destinations, extensions and office hours the department cannot reach, unknown secrets, headers
   that cannot be set, time zones, languages and numbers.
@@ -485,6 +487,43 @@ the check names it at the step; the console fills in the department's office hou
 made. `POST /api/call-flows` with `template` starts a flow from one; without one a new flow plays a
 short welcome and says goodbye. The sample company in devseed has an order line (680), messages
 after hours (681) and a support triage draft (682).
+
+## Numbers from a template
+
+A transfer to a number and `make_call` have the setting `reach` (**May reach** in the editor), for a number with
+expressions in it: `internal` for internal numbers only, `outside` for outside numbers too. The editor shows it only for
+such a number, and a new step starts with `internal`. A number without an expression is the admin's and meets no rule here.
+The rule is in `callflows/reach.go`, one for both steps.
+
+It asks where the value comes from. A value is the caller's when it is
+
+- a key, digits or speech of a `menu`, `input` or `speech_input` step;
+- the caller's number or name, the number called, or any other built-in value except `call.id`, `flow.id` and
+  `flow.version`;
+- made in a `set` step with any of these in the expression, also only as the condition of `if`;
+- handed over by a flow that runs this one, or given back by one it runs, when it is the caller's there.
+
+The answer of an HTTP request or a lookup comes from elsewhere: "Ask the CRM who looks after this caller and transfer to that
+mobile" works without a choice. Choose what the step may reach all the same; `internal` is the safe choice.
+
+One step that fills a variable from the caller makes it the caller's in the whole flow, whatever way a call took.
+
+| `reach` | The number is the caller's | It comes from elsewhere |
+|---|---|---|
+| `internal` | internal numbers | internal numbers |
+| `outside` | outside numbers too, without premium, shared-cost, personal and short service numbers and the calling codes of no country such as +870 and +979 (`numbering.SpecialRate`). In a country without a number plan here (`numbering.KnownCountry`) only when the allowed countries that hold for the call name it | every number the call rules allow |
+| not set (a step from before the setting) | internal numbers; the check warns with `number_reach_internal` | every number the call rules allow; the check warns with `number_reach_open` |
+
+`make_call` without the setting calls the caller's own number back, except at those special rates. Block lists, refused
+ranges, allowed countries, outbound rules, barring and the call limits hold in every case. For a number of the caller's a
+transfer asks the call rules before it leaves the flow, so a refusal takes the same way as any other.
+
+A transfer that is refused is an error of the flow: the fallback takes the call, or the caller hears that the service is not
+available. `make_call` places no call and goes on at `next`. The trace and the server's log say why. Admin Home names the
+published flows with a step under `number_reach_internal` (`call_flow_numbers_internal`) until a version with a choice is
+published.
+
+An emergency number the caller enters is left to the engine, whatever `reach` says.
 
 ## From a voice menu
 

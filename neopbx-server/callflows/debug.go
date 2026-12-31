@@ -222,6 +222,9 @@ type Debugger struct {
 	// sound pack's lengths), so call.seconds and time-outs come out as
 	// on a call; nil or zero plays two seconds.
 	Length func(media string) time.Duration
+	// Guard gives the limits of outside calls, for the countries a number from
+	// the caller may go to; nil names none.
+	Guard func() engine.CallGuard
 }
 
 // debugKinds are the destination kinds a test run ends at: the run
@@ -477,6 +480,7 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 				Longest: time.Duration(q.LongestSeconds) * time.Second}, nil
 		},
 		DryCalls: true,
+		Guard:    dbg.Guard,
 		Discord:  scriptDiscord(s.Discord),
 		Finished: func(_, result string, vars map[string]expr.Value) {
 			mu.Lock()

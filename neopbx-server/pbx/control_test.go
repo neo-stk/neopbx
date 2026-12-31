@@ -300,3 +300,22 @@ func TestLineAnswersOverABusySocket(t *testing.T) {
 		})
 	}
 }
+
+type answers string
+
+func (a answers) Command(_ context.Context, command string) (string, error) {
+	if command != "database get neopbx-failsafe emergency" {
+		return "", errors.New("another command: " + command)
+	}
+	return string(a), nil
+}
+func (answers) Send(context.Context, string) error { return nil }
+
+func TestTheFailsafesLastEmergencyCallIsReadFromAsterisksDatabase(t *testing.T) {
+	for out, want := range map[string]int64{"Value: 1798540000\n": 1798540000, "Database entry not found.\n": 0, "": -1, "Value: x\n": -1} {
+		at, err := FailsafeEmergencyAt(answers(out))(t.Context())
+		if want < 0 && err == nil || want == 0 && (err != nil || !at.IsZero()) || want > 0 && (err != nil || at.Unix() != want) {
+			t.Errorf("%q: %v, %v", out, at, err)
+		}
+	}
+}

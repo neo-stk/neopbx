@@ -538,6 +538,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_flow_messages_detail', { names: d.names ?? formatNumber(item.count) }),
 				actionLabel: t('home.att_flow_messages_action')
 			};
+		case 'call_flow_numbers_internal':
+			return {
+				title: tn('home.att_flow_reach_title_one', 'home.att_flow_reach_title_other', item.count),
+				detail: t('home.att_flow_reach_detail', { names: d.names ?? formatNumber(item.count) }),
+				actionLabel: t('home.att_flow_messages_action')
+			};
 		case 'backup_failed': {
 			const detail = d.target
 				? t('home.att_backup_failed_target', { target: d.target })
@@ -902,6 +908,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_rtp_small_title'),
 				detail: t('home.att_rtp_small_detail', { calls: d.calls ?? '', limits: d.limits ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'outside_calls_without_department':
+			return {
+				title: t('home.att_outside_at_once_title', { limit: d.limit ?? '' }),
+				detail: t('home.att_outside_at_once_detail', { calls: d.calls ?? '', limit: d.limit ?? '' }),
+				actionLabel: t('home.att_outside_at_once_action')
 			};
 		case 'update_ready':
 			return {
