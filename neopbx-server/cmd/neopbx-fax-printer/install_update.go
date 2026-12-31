@@ -601,10 +601,7 @@ type signedManifest struct {
 	} `json:"files"`
 }
 
-var (
-	versionRE     = regexp.MustCompile(`^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-rc\.(\d{1,6}))?$`)
-	packageNameRE = regexp.MustCompile(`^neopbx-desktop-[0-9A-Za-z.-]{1,60}-linux-[a-z0-9_]{1,20}\.(deb|rpm)$`)
-)
+var packageNameRE = regexp.MustCompile(`^neopbx-desktop-[0-9A-Za-z.-]{1,60}-linux-[a-z0-9_]{1,20}\.(deb|rpm)$`)
 
 // signedPackage checks the list with keys and gives the one package in it
 // for this computer.
@@ -633,26 +630,6 @@ func signedPackage(list, sig []byte, keys []ed25519.PublicKey, kind, goarch stri
 		}
 	}
 	return m, manifestFile{}, refusedCheck
-}
-
-// newerVersion reports whether a is newer than b, X.Y.Z or X.Y.Z-rc.N.
-func newerVersion(a, b string) bool {
-	x, y := versionRE.FindStringSubmatch(a), versionRE.FindStringSubmatch(b)
-	if x == nil || y == nil {
-		return false
-	}
-	for i := 1; i <= 4; i++ {
-		// A release is newer than its candidates
-		if i == 4 && (x[i] == "" || y[i] == "") {
-			return x[i] == "" && y[i] != ""
-		}
-		m, _ := strconv.Atoi(x[i])
-		n, _ := strconv.Atoi(y[i])
-		if m != n {
-			return m > n
-		}
-	}
-	return false
 }
 
 // plainVersion is a package's version as releases write it: packages have

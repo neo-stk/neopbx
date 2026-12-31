@@ -32,18 +32,17 @@ esac
 # The API client is not in git; the build compiles before its hook has
 # written it, so write it first (docs/mobile.md)
 dart run tool/gen_api.dart
-# Windows: a key of this run's own for the signed test update the raised step must take (P155a), built
-# into the fax printer program of these packages only (tool/fax_printer.sh); a release never has one
-if [ "$system" = windows ]; then
+# Windows and macOS: a key of this run's own for the lists of the test updates, which the helper checks
+# itself (P155a), built into the fax printer program of these packages only (tool/fax_printer.sh); a release
+# never has one (tool/desktop_release_build.sh). On macOS such a helper also takes an update that is signed
+# ad hoc and has no team (update_mac_darwin.go).
+openssl=openssl
+if [ "$system" != linux ]; then
+  # Apple's own has no Ed25519
+  [ "$system" != macos ] || openssl="$(brew --prefix openssl@3)/bin/openssl"
   update_keys="$(mktemp -d)"
-  openssl genpkey -algorithm ed25519 -out "$update_keys/key.pem"
-  NEOPBX_TEST_RELEASE_KEY="$(openssl pkey -in "$update_keys/key.pem" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')"
-  export NEOPBX_TEST_RELEASE_KEY
-fi
-# macOS: any key marks the build as a test's, whose helper takes an update that is signed ad hoc and
-# has no team (update_mac_darwin.go); nothing is signed with it
-if [ "$system" = macos ]; then
-  NEOPBX_TEST_RELEASE_KEY="$(openssl rand -hex 32)"
+  "$openssl" genpkey -algorithm ed25519 -out "$update_keys/key.pem"
+  NEOPBX_TEST_RELEASE_KEY="$("$openssl" pkey -in "$update_keys/key.pem" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')"
   export NEOPBX_TEST_RELEASE_KEY
 fi
 flutter build "$system" --release --build-name="$version" --dart-define=NEOPBX_VERSION="$version"
@@ -54,6 +53,16 @@ packages="$PWD/build/packages"
 fail() {
   echo "ci_desktop_packages.sh: $*" >&2
   exit 1
+}
+
+# Writes the signed list of version $1 with the package $2 beside it, signed with $3 (this run's key, when left out).
+signed_list() {
+  local folder sum
+  folder="$(dirname "$2")"
+  sum="$("$openssl" dgst -sha256 -r "$2" | cut -d' ' -f1)"
+  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"%s","arch":"any","size_bytes":%s,"sha256":"%s"}]}' \
+    "$1" "$(basename "$2")" "$system" "$(($(wc -c <"$2")))" "$sum" >"$folder/manifest.json"
+  "$openssl" pkeyutl -sign -inkey "${3:-$update_keys/key.pem}" -rawin -in "$folder/manifest.json" -out "$folder/manifest.json.sig"
 }
 
 # Waits until the app's log under $1 has its start, with the version the
@@ -224,6 +233,36 @@ windows() {
     wait "$pid" 2>/dev/null || true
   }
 
+  # The packages of version $1 as a release makes them: the programs and the uninstaller signed before they
+  # are packed, the packages after it (.github/workflows/desktop-release.yml), here with a test certificate.
+  # The build itself is not signed, so an update to them is one from an unsigned version.
+  local signer='NeoPBX test signature' signed_files=""
+  signed_packages() {
+    local made
+    made="$(mktemp -d)"
+    if [ -z "$signed_files" ]; then
+      signed_files="$(mktemp -d)"
+      bash tool/package_windows.sh files "$version" "$signed_files"
+      pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$signed_files")"
+    fi
+    bash tool/package_windows.sh uninstaller "$1" "$signed_files" "$made/uninstall.exe" >/dev/null
+    pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$made/uninstall.exe")"
+    bash tool/package_windows.sh pack "$1" "$signed_files" "$arch" "$made/packages" "$made/uninstall.exe" >/dev/null
+    pwsh -NoProfile -File tool/windows_sign_test.ps1 "$(cygpath -w "$made/packages")"
+    pwsh -NoProfile -File tool/windows_signed.ps1 "$signer" "$(cygpath -w "$made")"
+    cp "$made/packages"/* "$packages/"
+  }
+  unsigned() {
+    ask_windows "if ((Get-AuthenticodeSignature -LiteralPath '$(cygpath -w "$1")').Status -ne 'NotSigned') { exit 1 }" ||
+      fail "$1 is signed: the update would not be one from an unsigned version"
+  }
+  # Not the updates folder: the old version's helper ran from there, and goes with the next clean-up
+  all_signed() {
+    local mine=()
+    mapfile -t mine < <(find "$1" -mindepth 1 -maxdepth 1 ! -name updates -exec cygpath -w {} \;)
+    pwsh -NoProfile -File tool/windows_signed.ps1 "$signer" "${mine[@]}" || fail "$2"
+  }
+
   # PowerShell for what Git Bash can't ask Windows.
   ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
 
@@ -259,9 +298,11 @@ windows() {
   update_running() {
     local dir="$1" next home pid winpid work fax result
     next="${version%.*}.$((${version##*.} + 1))"
-    bash tool/package_windows.sh "$next" >/dev/null
+    signed_packages "$next"
+    unsigned "$dir/neopbx.exe"
     work="$(mktemp -d)"
     cp "$packages/neopbx-desktop-$next-windows-$arch.exe" "$work/"
+    signed_list "$next" "$work/neopbx-desktop-$next-windows-$arch.exe"
     cp "$dir/neopbx-fax-printer.exe" "$work/neopbx-update.exe"
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$dir/neopbx.exe" >"$home/out.log" 2>&1 &
@@ -273,14 +314,19 @@ windows() {
     fax=$!
     result="$(cygpath -w "$home")\\update-result"
     helper() {
-      local at="$1"
+      local at="$1" want="${2:-ready}"
       "$work/neopbx-update.exe" update helper --kind exe --dir "$(cygpath -w "$dir")" \
-        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-$arch.exe")" --version "$next" --app-pid "$winpid" \
+        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-$arch.exe")" --version "$next" --running "$version" --app-pid "$winpid" \
         --result "$result" --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" \
         --nonce 0123456789abcdef0123456789abcdef --hidden >/dev/null 2>&1 &
       for _ in $(seq 1 30); do [ -s "$at/status" ] && break; sleep 1; done
-      grep -q '^ready' "$at/status" 2>/dev/null || fail "the update helper did not take the package: $(cat "$at/status" 2>/dev/null)"
+      grep -q "^$want" "$at/status" 2>/dev/null || fail "the update helper answered $(cat "$at/status" 2>/dev/null), not $want"
     }
+    # Another file than the one its signed list names
+    printf x >>"$work/neopbx-desktop-$next-windows-$arch.exe"
+    helper "$(mktemp -d)" 'refused refused'
+    cp "$packages/neopbx-desktop-$next-windows-$arch.exe" "$work/"
+    echo "installer: the helper refused a package its signed list does not name"
     # A call or a fax during the hand-over: the app cancels, nothing installs, the app runs on
     local first second
     first="$(mktemp -d)"
@@ -307,6 +353,8 @@ windows() {
     grep -q "^ok $next" "$(cygpath -u "$result")" || fail "the update ended with: $(cat "$(cygpath -u "$result")")"
     reg query "$uninstall_key" //v DisplayVersion | grep "$next" >/dev/null || fail "Apps & features does not list $next after the update"
     back_in_tray "$dir" || fail "the app did not come back in the tray after the update"
+    all_signed "$dir" "the update left programs that are not the signed ones"
+    echo "installer: updated from an unsigned version to a signed one"
     taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
     taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
     echo "installer: a running app updated to $next and came back in the tray"
@@ -331,6 +379,7 @@ windows() {
   [ -f "$dir/neopbx.exe" ] || fail "the installer put no neopbx.exe in $dir"
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
   runtime_beside "$dir" installer
+  if "$dir/neopbx-fax-printer.exe" release-build; then fail "a program with the test key passes as a release build"; fi
   reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "Apps & features does not list $version"
   # A server under HKCU, which the account writes itself, is no administrator's preset (#1900): HKLM only
   reg add 'HKCU\SOFTWARE\NeoPBX' //v Server //t REG_SZ //d https://pbx.account.example //f >/dev/null
@@ -471,15 +520,14 @@ windows() {
   local msi_version next next_msi source other_key
   msi_version="${version%%-*}"
   next="${msi_version%.*}.$((${msi_version##*.} + 1))"
-  bash tool/package_windows.sh "$next" >/dev/null
+  signed_packages "$next"
+  unsigned "$program_files/neopbx.exe"
   next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-"$arch".msi)"
   source="$(mktemp -d)"
   cp "$next_msi" "$source/"
-  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"%s","size_bytes":%s,"sha256":"%s"}]}' \
-    "$next" "$(basename "$next_msi")" "$arch" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
   other_key="$(mktemp -d)"
   openssl genpkey -algorithm ed25519 -out "$other_key/key.pem"
-  openssl pkeyutl -sign -inkey "$other_key/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"
+  signed_list "$next" "$source/$(basename "$next_msi")" "$other_key/key.pem"
   # The raised step as the system's prompt starts it (the runner's account is an administrator without one)
   raised() {
     MSYS_NO_PATHCONV=1 "$program_files/neopbx-fax-printer.exe" update raised --source "$(cygpath -w "$source")" \
@@ -490,7 +538,7 @@ windows() {
   [ "$code" = 3 ] || fail "the raised step took a list signed with another key: $code"
   [ ! -e "$program_files/updates/1111111111111111111111111111111a" ] || fail "the refused package stayed in the raised step's folder"
   echo "MSI: the raised step refused a list signed with another key, and kept nothing"
-  openssl pkeyutl -sign -inkey "$update_keys/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"
+  signed_list "$next" "$source/$(basename "$next_msi")"
   # The attack: the step's folder made beforehand and given to the normal account (its owner, its full control)
   ask_windows "New-Item -ItemType Directory -Force -Path '$updates_win\\$nonce' | Out-Null; & (Join-Path \$env:SystemRoot 'System32\\icacls.exe') '$updates_win\\$nonce' /setowner updnorm | Out-Null; & (Join-Path \$env:SystemRoot 'System32\\icacls.exe') '$updates_win\\$nonce' /grant 'updnorm:(OI)(CI)F' | Out-Null" >/dev/null
   code=0
@@ -519,7 +567,7 @@ windows() {
   at="$(mktemp -d)"
   result="$(cygpath -w "$home")\\update-result"
   MSYS_NO_PATHCONV=1 "$program_files/neopbx-fax-printer.exe" update helper --kind msi --dir "$program_win" \
-    --package "$(cygpath -w "$source/$(basename "$next_msi")")" --version "$next" --app-pid "$winpid" --result "$result" \
+    --package "$(cygpath -w "$source/$(basename "$next_msi")")" --version "$next" --running "$version" --app-pid "$winpid" --result "$result" \
     --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" --nonce "$nonce" --hidden >/dev/null 2>&1 &
   for _ in $(seq 1 120); do [ -s "$at/status" ] && break; sleep 1; done
   grep -q '^ready' "$at/status" 2>/dev/null || fail "the MSI's update did not start: $(cat "$at/status" 2>/dev/null)"
@@ -554,6 +602,8 @@ windows() {
   grep -q "^ok $next" "$work/result" || fail "the MSI's update ended with: $(cat "$work/result")"
   [[ "$(installed)" == "$next"* ]] || fail "the MSI's update did not install $next: $(installed)"
   back_in_tray "$program_files" || fail "the app did not come back in the tray after the MSI's update"
+  all_signed "$program_files" "the MSI's update left programs that are not the signed ones"
+  echo "MSI: updated from an unsigned version to a signed one"
   # An upgrade without SERVER keeps the preset server (#1838)
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
   grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI's update lost the preset server: $preset"
@@ -600,14 +650,16 @@ macos_update() {
         ;;
     esac
     codesign --force --deep --sign - "$work/image/NeoPBX.app"
-    bash tool/mac_image.sh "$work/image" "$work/$1.dmg"
+    mkdir "$work/$1"
+    bash tool/mac_image.sh "$work/image" "$work/$1/NeoPBX.dmg"
+    signed_list "$1" "$work/$1/NeoPBX.dmg"
   }
   # The app's process, the oldest: a program it starts carries the app's name until it runs
   running() { pgrep -o -f "^$app/Contents/MacOS/NeoPBX" || true; }
   # Says what became of the app before the test fails with $1
   lost_app() {
     echo "processes: $(pgrep -fl "^$app/Contents/MacOS/" || echo none)" >&2
-    tail -n 12 "$(dirname "$result")"/logs/* >&2 || true
+    tail -n 60 "$(dirname "$result")"/logs/* >&2 || true
     find "$HOME/Library/Logs/DiagnosticReports" -name 'NeoPBX*' -mmin -10 -exec head -c 6000 {} \; >&2 || true
     fail "$1"
   }
@@ -627,8 +679,9 @@ macos_update() {
   # Hands version $1 to the helper; its answer is in $said, its process in $helper.
   hand_over() {
     status="$work/status-$1" cancel="$work/cancel-$1" said=""
-    "$app/Contents/MacOS/neopbx-fax-printer" update helper --kind dmg --dir "$app" --package "$work/$1.dmg" \
-      --version "$1" --result "$result" --status "$status" --cancel "$cancel" --nonce ci --app-pid "$pid" \
+    rm -f "$status"
+    "$app/Contents/MacOS/neopbx-fax-printer" update helper --kind dmg --dir "$app" --package "$work/$1/NeoPBX.dmg" \
+      --version "$1" --running "$(short_version "$app")" --result "$result" --status "$status" --cancel "$cancel" --nonce ci --app-pid "$pid" \
       >"$work/helper-$1.log" 2>&1 &
     helper=$!
     for _ in $(seq 1 300); do
@@ -644,7 +697,7 @@ macos_update() {
       kill -0 "$1" 2>/dev/null || return 0
       sleep 0.5
     done
-    fail "the app still ran $((i / 2)) seconds after Quit"
+    lost_app "the app still ran $((i / 2)) seconds after Quit"
   }
   nothing_left() {
     local left
@@ -662,7 +715,7 @@ macos_update() {
   hand_over 90.0.1
   [ "$said" = ready ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update was not taken: $said"; }
   [ "$(short_version "$app")" = "$old" ] || fail "the update replaced the app while it ran"
-  swift tool/quit_event.swift "$pid" >/dev/null
+  echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
   code=0; wait "$helper" || code=$?
   [ "$code" = 0 ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update's helper ended with $code"; }
   [ "$(short_version "$app")" = 90.0.1 ] || fail "the update left version $(short_version "$app")"
@@ -672,6 +725,17 @@ macos_update() {
   codesign --verify --deep "$app" || fail "the updated app's signature does not hold"
   nothing_left "the update"
   echo "disk image: updated from $old to 90.0.1 by its own helper, and started"
+
+  # The version that runs already, and an image its signed list does not name
+  hand_over 90.0.1
+  [ "$said" = "refused refused" ] || fail "the version that runs was offered again and answered with: $said"
+  cp "$work/90.0.2/NeoPBX.dmg" "$work/whole.dmg"
+  printf x >>"$work/90.0.2/NeoPBX.dmg"
+  hand_over 90.0.2
+  [ "$said" = "refused refused" ] || fail "an image the signed list does not name was answered with: $said"
+  mv "$work/whole.dmg" "$work/90.0.2/NeoPBX.dmg"
+  [ "$(running)" = "$pid" ] || lost_app "a refused update ended the app (process $pid before)"
+  echo "disk image: the helper refused the version that runs and an image its signed list does not name"
 
   hand_over 90.0.3
   code=0; wait "$helper" || code=$?
@@ -687,7 +751,7 @@ macos_update() {
     [ "$broken" = 90.0.4 ] || what=hangs
     hand_over "$broken"
     [ "$said" = ready ] || { cat "$work/helper-$broken.log" >&2; fail "the version that $what was not taken: $said"; }
-    swift tool/quit_event.swift "$pid" >/dev/null
+    echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
     gone_app "$pid"
     from=$SECONDS
     code=0; wait "$helper" || code=$?
@@ -710,12 +774,12 @@ macos_update() {
     sleep 10
   done
 
-  swift tool/quit_event.swift "$pid" >/dev/null
+  echo "Quit to $pid: $(swift tool/quit_event.swift "$pid")"
   for _ in $(seq 1 20); do
     [ -n "$(running)" ] || break
     sleep 1
   done
-  [ -z "$(running)" ] || fail "the app still ran 20 seconds after Quit"
+  [ -z "$(running)" ] || lost_app "the app still ran 20 seconds after Quit"
   rm -rf "$work"
 }
 
@@ -733,6 +797,7 @@ macos() {
   [ "$(cat "$app/Contents/MacOS/package-kind")" = dmg ] || fail "the disk image's package kind is not dmg"
   codesign --verify --deep "$app" || fail "the app's signature does not hold"
   bash tool/check_fax_printer.sh "$app/Contents/MacOS"
+  if "$app/Contents/MacOS/neopbx-fax-printer" release-build; then fail "a program with the test key passes as a release build"; fi
 
   # Started as a new person (its folder in HOME).
   local home

@@ -5,6 +5,9 @@
 ; without asking (as CI does).
 ;
 ;   makensis /DVERSION=X.Y.Z[-rc.N] /DNUMERIC=X.Y.Z /DBUILD=<release folder> /DOUT=<installer> neopbx.nsi
+;
+; NSIS makes the uninstaller itself, inside the installer. To sign it, it comes out in one run
+; (/DUNINSTALLER_TO=<file>) and goes in signed in the next (/DUNINSTALLER=<file>).
 
 Unicode true
 RequestExecutionLevel user
@@ -27,6 +30,12 @@ ${UnStrStr}
 
 Name "NeoPBX"
 OutFile "${OUT}"
+!ifdef UNINSTALLER_TO
+  !uninstfinalize 'cmd /c copy /y "%1" "${UNINSTALLER_TO}"' = 0
+!endif
+!ifdef UNINSTALLER
+  !uninstfinalize 'cmd /c copy /y "${UNINSTALLER}" "%1"' = 0
+!endif
 InstallDir "$LOCALAPPDATA\Programs\NeoPBX"
 BrandingText "NeoPBX ${VERSION}"
 VIProductVersion "${NUMERIC}.0"
@@ -76,8 +85,7 @@ Section "NeoPBX"
       Rename "$INSTDIR\neopbx-fax-printer.exe" "$INSTDIR\neopbx-fax-printer.old"
   printer_free:
   ClearErrors
-  ; The runner's own test program stays out
-  File /r /x desktop_sound_test.exe "${BUILD}\*.*"
+  File /r "${BUILD}\*.*"
   ; Which package this is, for the updater.
   FileOpen $0 "$INSTDIR\package-kind" w
   FileWrite $0 "exe$\r$\n"

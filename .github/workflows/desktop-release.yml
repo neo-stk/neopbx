@@ -8,7 +8,7 @@
 # release key (the secret RELEASE_SIGNING_KEY of the environment release, which
 # takes only tags v* and desktop-v*; read in the key test and the signing step
 # alone, in the two jobs that name the environment on a tag push; macos-sign
-# names it too, for the keys of the disk image) and
+# and windows-sign name it too, for the keys of the disk image and of the Windows publisher) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
 # The job publish, whose token alone may write to the repository, compares the files with the sign job's
 # sums and publishes the release with all of it, not as the repo's latest release (that stays the
@@ -148,6 +148,127 @@ jobs:
       runner: macos-latest
       version: ${{ needs.check.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
+
+  # The Windows programs, signed by our publisher with Azure Artifact Signing and then packed, for x64 and
+  # ARM64 (.github/actions/sign-windows, apps/mobile/tool/package_windows.sh). As with macos-sign: on a tag push
+  # alone it runs in the environment release, whose keys only the two signing steps read, and what it signs are
+  # the build jobs' programs, by their names and sums, checked before any key is in reach. A dry run signs with a
+  # certificate of its own, so that everything but Azure's part is tried.
+  windows-sign:
+    needs: [check, windows, windows-arm64]
+    name: Windows (signed)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    outputs:
+      x64: ${{ steps.sums.outputs.x64 }}
+      arm64: ${{ steps.sums.outputs.arm64 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      # In place before any key is
+      - name: NSIS and WiX
+        run: |
+          if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
+            choco install nsis --version=3.11 --no-progress -y
+          fi
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-windows
+          path: unsigned/x64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-windows-arm64
+          path: unsigned/arm64
+
+      - name: The programs are the ones the build jobs made
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUMS_X64: ${{ needs.windows.outputs.sums }}
+          SUMS_ARM64: ${{ needs.windows-arm64.outputs.sums }}
+        run: |
+          for arch in x64 arm64; do
+            var="SUMS_${arch^^}"
+            name="neopbx-desktop-$VERSION-windows-$arch-files.tar.gz"
+            SUMS="${!var}" NAMES="$name" bash apps/mobile/tool/desktop_release_check.sh "unsigned/$arch" "windows $arch"
+            mkdir -p "programs/$arch"
+            tar -C "programs/$arch" -xzf "unsigned/$arch/$name"
+            bash apps/mobile/tool/windows_native.sh "programs/$arch" "$arch"
+            bash apps/mobile/tool/package_windows.sh uninstaller "$VERSION" "programs/$arch" "uninstaller/$arch/uninstall.exe"
+          done
+
+      - name: The programs, signed
+        if: needs.check.outputs.publish == 'true'
+        uses: ./.github/actions/sign-windows
+        with:
+          paths: |
+            programs
+            uninstaller
+          description: NeoPBX
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+      - name: The programs, signed with a certificate of this run (a dry run)
+        if: needs.check.outputs.publish != 'true'
+        run: pwsh -NoProfile -File apps/mobile/tool/windows_sign_test.ps1 programs uninstaller
+
+      - name: Packed
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for arch in x64 arm64; do
+            bash apps/mobile/tool/package_windows.sh pack "$VERSION" "programs/$arch" "$arch" "signed/$arch" \
+              "uninstaller/$arch/uninstall.exe"
+          done
+
+      - name: The packages, signed
+        if: needs.check.outputs.publish == 'true'
+        uses: ./.github/actions/sign-windows
+        with:
+          paths: signed
+          description: NeoPBX
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+      - name: The packages, signed with a certificate of this run (a dry run)
+        if: needs.check.outputs.publish != 'true'
+        run: pwsh -NoProfile -File apps/mobile/tool/windows_sign_test.ps1 signed
+
+      - name: Every program and package is signed
+        env:
+          PUBLISHER: ${{ needs.check.outputs.publish == 'true' && 'Rath & Blume GbR' || 'NeoPBX test signature' }}
+        run: pwsh -NoProfile -File apps/mobile/tool/windows_signed.ps1 "$PUBLISHER" programs uninstaller signed
+
+      - name: The packages' sums
+        id: sums
+        run: |
+          for arch in x64 arm64; do
+            sums=$(bash apps/mobile/tool/desktop_release_sums.sh "signed/$arch")
+            printf '%s\n' "$sums"
+            { echo "$arch<<SUMS_END"; printf '%s\n' "$sums"; echo "SUMS_END"; } >> "$GITHUB_OUTPUT"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-release-windows-signed
+          path: signed/x64/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-release-windows-arm64-signed
+          path: signed/arm64/
+          if-no-files-found: error
+          retention-days: 7
 
   # The disk image signed by our team, notarised and stapled (apps/mobile/tool/mac_sign.sh). On a tag push
   # alone it runs in the environment release, whose keys only the named steps read: what it signs is the
@@ -368,12 +489,11 @@ jobs:
           retention-days: 7
 
   sign:
-    needs: [check, linux, windows, windows-arm64, macos-sign, android, android-sign]
+    needs: [check, linux, windows-sign, macos-sign, android, android-sign]
     # The desktop app does not wait for an Android app that failed: the release then says it has none
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.linux.result == 'success' &&
-      needs.windows.result == 'success' && needs.windows-arm64.result == 'success' &&
-      needs.macos-sign.result == 'success'
+      needs.windows-sign.result == 'success' && needs.macos-sign.result == 'success'
     name: sign and check
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -400,11 +520,11 @@ jobs:
           path: parts/linux
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: desktop-release-windows
+          name: desktop-release-windows-signed
           path: parts/windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: desktop-release-windows-arm64
+          name: desktop-release-windows-arm64-signed
           path: parts/windows-arm64
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -417,8 +537,8 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
           SUMS_LINUX: ${{ needs.linux.outputs.sums }}
-          SUMS_WINDOWS: ${{ needs.windows.outputs.sums }}
-          SUMS_WINDOWS_ARM64: ${{ needs.windows-arm64.outputs.sums }}
+          SUMS_WINDOWS: ${{ needs.windows-sign.outputs.x64 }}
+          SUMS_WINDOWS_ARM64: ${{ needs.windows-sign.outputs.arm64 }}
           SUMS_MACOS: ${{ needs.macos-sign.outputs.sums }}
         run: |
           for part in linux windows windows-arm64 macos; do

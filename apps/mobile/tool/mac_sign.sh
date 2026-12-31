@@ -29,6 +29,10 @@ identity="${MACOS_CODESIGN_IDENTITY:-}"
 
 fail() { echo "::error::mac_sign.sh: $*" >&2; exit 1; }
 
+# An argument for `security -i`, which reads its commands from stdin: no password stands on a command line,
+# where every process of the computer could read it
+quoted() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }
+
 keychain() {
   : "${MACOS_P12_BASE64:?}" "${MACOS_P12_PASSWORD:?}" "${MACOS_CODESIGN_IDENTITY:?}"
   local p12 pass line
@@ -37,13 +41,13 @@ keychain() {
   pass="$(uuidgen)"
   echo "::add-mask::$pass"
   rm -f "$KEYCHAIN"
-  security create-keychain -p "$pass" "$KEYCHAIN"
+  security -i <<<"create-keychain -p $pass $(quoted "$KEYCHAIN")"
   security set-keychain-settings -lut 21600 "$KEYCHAIN"
-  security unlock-keychain -p "$pass" "$KEYCHAIN"
-  security import "$p12" -k "$KEYCHAIN" -f pkcs12 -P "$MACOS_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security >/dev/null ||
-    { rm -f "$p12"; fail "MACOS_P12_BASE64 could not be imported with MACOS_P12_PASSWORD"; }
+  security -i <<<"unlock-keychain -p $pass $(quoted "$KEYCHAIN")"
+  security -i >/dev/null <<<"import $(quoted "$p12") -k $(quoted "$KEYCHAIN") -f pkcs12 -P $(quoted "$MACOS_P12_PASSWORD") -T /usr/bin/codesign -T /usr/bin/security" || true
   rm -f "$p12"
-  security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$KEYCHAIN" >/dev/null
+  security find-certificate "$KEYCHAIN" >/dev/null 2>&1 || fail "MACOS_P12_BASE64 could not be imported with MACOS_P12_PASSWORD"
+  security -i >/dev/null <<<"set-key-partition-list -S apple-tool:,apple: -s -k $pass $(quoted "$KEYCHAIN")"
   # shellcheck disable=SC2046 # one argument for each keychain
   security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
   line="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -iF -- "$identity" | head -n 1 || true)"
@@ -237,6 +241,8 @@ verify() {
 }
 
 cleanup() {
+  # shellcheck disable=SC2046 # one argument for each keychain
+  security list-keychains -d user -s $(security list-keychains -d user | tr -d '" ' | grep -vF "/$(basename "$KEYCHAIN")") || true
   security delete-keychain "$KEYCHAIN" 2>/dev/null || true
   rm -f "$KEYCHAIN" "$NOTARY_KEY"
 }

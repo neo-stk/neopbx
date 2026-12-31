@@ -66,6 +66,8 @@ func main() {
 		os.Exit(cupsSetupCmd(os.Args[2:]))
 	case "background":
 		os.Exit(backgroundCmd(os.Args[2:]))
+	case "release-build":
+		os.Exit(releaseBuildCmd())
 	case "check-update":
 		os.Exit(checkUpdateCmd(os.Args[2:]))
 	case "update":

@@ -95,6 +95,14 @@ func macApp(path, version string) error {
 	return errors.Join(os.MkdirAll(path, 0o755), os.WriteFile(filepath.Join(path, "version"), []byte(version), 0o600))
 }
 
+// macImage is a disk image with its signed list beside it.
+func macImage(t *testing.T, version string) string {
+	t.Helper()
+	pkg := filepath.Join(t.TempDir(), "neopbx-desktop-"+version+"-macos-universal.dmg")
+	signedList(t, filepath.Dir(pkg), filepath.Base(pkg), version, []byte("the image of "+version), asItIs)
+	return pkg
+}
+
 // Without a place for the new app's sign of life nothing is replaced.
 func TestTheMacsUpdateNeedsAPlaceForTheResult(t *testing.T) {
 	dir := t.TempDir()
@@ -103,7 +111,7 @@ func TestTheMacsUpdateNeedsAPlaceForTheResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &fakeMac{image: "1.6.0"}
-	updateMac(updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(t.TempDir(), "status"), result: filepath.Join(blocked, "result")}, m)
+	updateMac(updateArgs{kind: "dmg", dir: app, pkg: macImage(t, "1.6.0"), version: "1.6.0", running: "1.5.0", status: filepath.Join(t.TempDir(), "status"), result: filepath.Join(blocked, "result")}, m)
 	if v, _ := m.version(app); v != "1.5.0" || !slices.Equal(m.started, []string{"1.5.0"}) {
 		t.Errorf("the app is %s, started %q", v, m.started)
 	}
@@ -118,7 +126,7 @@ func TestTheMacsUpdateNoticesACrash(t *testing.T) {
 	if err := macApp(app, "1.5.0"); err != nil {
 		t.Fatal(err)
 	}
-	a := updateArgs{kind: "dmg", dir: app, version: "1.6.0", status: filepath.Join(say, "status"), result: filepath.Join(say, "result")}
+	a := updateArgs{kind: "dmg", dir: app, pkg: macImage(t, "1.6.0"), version: "1.6.0", running: "1.5.0", status: filepath.Join(say, "status"), result: filepath.Join(say, "result")}
 	m := &fakeMac{image: "1.6.0", mute: true, crash: true, result: a.result}
 	from := time.Now()
 	updateMac(a, m)
@@ -139,6 +147,8 @@ func TestTheMacsUpdateLeavesAnAppThatStarts(t *testing.T) {
 		mac            fakeMac
 		cancel         bool
 		version        string
+		running        string
+		otherFile      bool
 		have           string
 		status, result string
 		started        []string
@@ -149,6 +159,8 @@ func TestTheMacsUpdateLeavesAnAppThatStarts(t *testing.T) {
 		"a call began":                         {mac: fakeMac{image: "1.6.0"}, cancel: true, have: "1.5.0", status: "ready"},
 		"not signed by our team":               {mac: fakeMac{image: "1.6.0", forged: true}, have: "1.5.0", status: "refused refused"},
 		"another version than the one offered": {mac: fakeMac{image: "1.4.0"}, have: "1.5.0", status: "refused refused"},
+		"another image than the list names":    {mac: fakeMac{image: "1.6.0"}, otherFile: true, have: "1.5.0", status: "refused refused"},
+		"an older version":                     {mac: fakeMac{image: "1.6.0"}, running: "1.6.1", have: "1.5.0", status: "refused refused"},
 		"another person has it open":           {mac: fakeMac{image: "1.6.0", others: 1}, have: "1.5.0", status: "refused others_open"},
 		"changed while it waited":              {mac: fakeMac{image: "1.6.0", tampered: true}, have: "1.5.0", status: "ready", result: "failed refused 1.6.0", started: []string{"1.5.0 --hidden"}},
 		"it can't change places":               {mac: fakeMac{image: "1.6.0", noSwap: true}, have: "1.5.0", status: "ready", result: "failed installer 1.6.0", started: []string{"1.5.0 --hidden"}},
@@ -161,10 +173,17 @@ func TestTheMacsUpdateLeavesAnAppThatStarts(t *testing.T) {
 			if err := errors.Join(macApp(app, "1.5.0"), macApp(filepath.Join(dir, macStaging+"1", "NeoPBX.app"), "1.4.9")); err != nil {
 				t.Fatal(err)
 			}
-			a := updateArgs{kind: "dmg", dir: app, pkg: "x.dmg", version: "1.6.0", app: 42, hidden: true,
+			a := updateArgs{kind: "dmg", dir: app, version: "1.6.0", running: "1.5.0", app: 42, hidden: true,
 				status: filepath.Join(say, "status"), result: filepath.Join(say, "result"), cancel: filepath.Join(say, "cancel")}
 			if tc.version != "" {
 				a.version = tc.version
+			}
+			a.pkg = macImage(t, a.version)
+			if tc.running != "" {
+				a.running = tc.running
+			}
+			if tc.otherFile {
+				writeText(a.pkg, "another image")
 			}
 			m := &tc.mac
 			m.app, m.result = 4, a.result

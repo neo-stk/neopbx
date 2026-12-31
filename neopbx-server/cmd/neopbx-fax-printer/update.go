@@ -145,9 +145,9 @@ func updateClean(args []string) int {
 
 // updateArgs are the flags the steps share.
 type updateArgs struct {
-	kind, dir, pkg, source, name, version, result, status, cancel, nonce, work string
-	app                                                                        int
-	hidden, behind                                                             bool
+	kind, dir, pkg, source, name, version, running, result, status, cancel, nonce, work string
+	app                                                                                 int
+	hidden, behind                                                                      bool
 }
 
 func parseUpdate(step string, args []string) updateArgs {
@@ -159,6 +159,7 @@ func parseUpdate(step string, args []string) updateArgs {
 	fs.StringVar(&a.source, "source", "", "the account's folder with the package and its signed list")
 	fs.StringVar(&a.name, "name", "", "the package's file name")
 	fs.StringVar(&a.version, "version", "", "the version it installs")
+	fs.StringVar(&a.running, "running", "", "the version of the app that runs")
 	fs.StringVar(&a.result, "result", "", "where the account's app reads what happened")
 	fs.StringVar(&a.status, "status", "", "where the app reads that the hand-over is done")
 	fs.StringVar(&a.cancel, "cancel", "", "a file the app makes to cancel the update")
@@ -250,6 +251,13 @@ func updateHelper(args []string, sys updateSystem) int {
 	if a.dir == "" || a.pkg == "" || a.version == "" || a.status == "" || a.cancel == "" || a.app <= 0 {
 		usage()
 	}
+	if a.kind == "exe" || a.kind == "msi" { // updateMac looks itself
+		if err := checkHelperUpdate(a.pkg, a.version, a.running); err != nil {
+			fmt.Fprintln(os.Stderr, "update:", err)
+			writeText(a.status, "refused refused")
+			return 1
+		}
+	}
 	switch a.kind {
 	case "dmg":
 		mac := newMacSystem()
@@ -264,6 +272,13 @@ func updateHelper(args []string, sys updateSystem) int {
 		}
 		if !waitForFaxPrinters(sys, a.dir) {
 			writeText(a.result, "failed fax_printer "+a.version)
+			startApp(sys, a)
+			return 1
+		}
+		// The account's folder: looked at again after the wait
+		if err := checkHelperUpdate(a.pkg, a.version, a.running); err != nil {
+			fmt.Fprintln(os.Stderr, "update:", err)
+			writeText(a.result, "failed refused "+a.version)
 			startApp(sys, a)
 			return 1
 		}

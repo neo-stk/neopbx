@@ -11,7 +11,8 @@ import (
 
 // The desktop app's update on macOS (docs/updates.md, "macOS"): the helper step with --kind dmg, as the
 // account, for an app in a folder the account may change. The app has checked the disk image against the
-// signed list by then.
+// signed list by then, and the helper does it again itself: another image, or a version that is not newer than
+// the app that runs, is refused.
 //
 //  1. The new app is taken out of the image into a folder beside the old one, and must be signed by our
 //     team, be NeoPBX, and have the version it was announced as. Until then nothing is touched.
@@ -66,6 +67,9 @@ func updateMac(a updateArgs, sys macSystem) int {
 		for _, l := range left {
 			_ = os.RemoveAll(l)
 		}
+	}
+	if err := checkHelperUpdate(a.pkg, a.version, a.running); err != nil {
+		return refuse("refused", err)
 	}
 	if _, others, err := sys.running(app); err != nil || others > 0 {
 		return refuse("others_open", fmt.Errorf("%d others have it open: %v", others, err))

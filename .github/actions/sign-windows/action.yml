@@ -1,0 +1,102 @@
+# Signs Windows files with Azure Artifact Signing as "Rath & Blume GbR".
+#
+# Looks for .exe, .dll and .msi files under the given paths and signs the ones that have no signature yet, so
+# files that come signed by somebody else (Microsoft's runtime) keep theirs. Fails when a file it signed does
+# not then carry a valid, timestamped signature by the publisher. The certificates last three days: a
+# signature without a timestamp stops being valid soon after.
+#
+# The log names files, results and the publisher only: GitHub prints an action's inputs, so the signing
+# account and its profile (account.json) are masked before they are one. The tools that read the keys come from
+# no cache, which holds what an earlier run left there.
+#
+# It runs on x64 only (azure/artifact-signing-action does); files for ARM64 are signed there too. A step
+# before the keys has to have checked what the files are.
+name: Sign Windows files
+description: Sign unsigned exe, dll and msi files with Azure Artifact Signing.
+inputs:
+  paths:
+    description: Files or folders (searched recursively), one per line.
+    required: true
+  description:
+    description: >-
+      Product name in the signature. UAC shows it as the program name of a signed MSI, which otherwise gets the
+      random name of its cached copy.
+    required: true
+  azure-tenant-id:
+    required: true
+  azure-client-id:
+    required: true
+  azure-client-secret:
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: List files to sign
+      id: list
+      shell: pwsh
+      env:
+        SIGN_PATHS: ${{ inputs.paths }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $files = foreach ($p in ($env:SIGN_PATHS -split "`r?`n" | Where-Object { $_.Trim() })) {
+          $item = Get-Item -LiteralPath $p.Trim()
+          if ($item.PSIsContainer) {
+            Get-ChildItem -LiteralPath $item.FullName -Recurse -File |
+              Where-Object { $_.Extension -in '.exe', '.dll', '.msi' }
+          } else {
+            $item
+          }
+        }
+        $todo = @($files | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -eq 'NotSigned' } |
+          ForEach-Object { $_.FullName } | Sort-Object -Unique)
+        Write-Host "Files to sign: $($todo.Count)"
+        $todo | ForEach-Object { Write-Host "  $_" }
+        if (-not $todo.Count) { throw 'Nothing to sign under these paths' }
+        $list = Join-Path $env:RUNNER_TEMP "sign-$([guid]::NewGuid()).txt"
+        Set-Content -LiteralPath $list -Value $todo -Encoding utf8
+        "list=$list" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        $delimiter = "EOF_$([guid]::NewGuid().ToString('N'))"
+        "files<<$delimiter" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        $todo | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        $delimiter | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+    - name: The signing account, masked in the log
+      id: account
+      shell: pwsh
+      run: |
+        $a = Get-Content -Raw -LiteralPath (Join-Path $env:GITHUB_ACTION_PATH 'account.json') | ConvertFrom-Json
+        foreach ($name in 'account', 'profile') {
+          Write-Host "::add-mask::$($a.$name)"
+          "$name=$($a.$name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        }
+
+    - name: Sign
+      uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+      with:
+        azure-tenant-id: ${{ inputs.azure-tenant-id }}
+        azure-client-id: ${{ inputs.azure-client-id }}
+        azure-client-secret: ${{ inputs.azure-client-secret }}
+        endpoint: https://plc.codesigning.azure.net/
+        signing-account-name: ${{ steps.account.outputs.account }}
+        certificate-profile-name: ${{ steps.account.outputs.profile }}
+        # A cache holds what an earlier run left there, and these tools read the keys
+        cache-dependencies: 'false'
+        files: ${{ steps.list.outputs.files }}
+        description: ${{ inputs.description }}
+        file-digest: SHA256
+        timestamp-rfc3161: http://timestamp.acs.microsoft.com
+        timestamp-digest: SHA256
+
+    - name: Check the new signatures
+      shell: pwsh
+      env:
+        SIGN_LIST: ${{ steps.list.outputs.list }}
+      run: |
+        $bad = 0
+        Get-Content -LiteralPath $env:SIGN_LIST | Where-Object { $_ } | ForEach-Object {
+          $s = Get-AuthenticodeSignature -LiteralPath $_
+          $by = if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) } else { 'nobody' }
+          Write-Host "$($_): $($s.Status), signed by $by, $(if ($s.TimeStamperCertificate) { 'with' } else { 'without' }) a timestamp"
+          if ($s.Status -ne 'Valid' -or $by -ne 'Rath & Blume GbR' -or -not $s.TimeStamperCertificate) { $bad++ }
+        }
+        if ($bad) { throw "$bad file(s) without a valid, timestamped Rath & Blume GbR signature" }
