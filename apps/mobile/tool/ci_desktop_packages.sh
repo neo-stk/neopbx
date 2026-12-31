@@ -697,7 +697,7 @@ macos_update() {
       kill -0 "$1" 2>/dev/null || return 0
       sleep 0.5
     done
-    fail "the app still ran $((i / 2)) seconds after Quit"
+    lost_app "the app still ran $((i / 2)) seconds after Quit"
   }
   nothing_left() {
     local left
