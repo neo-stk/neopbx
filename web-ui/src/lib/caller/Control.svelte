@@ -50,7 +50,7 @@
 >
 	<span class="face"><Glyph name={glyph} /></span>
 	{#if recording}
-		<span class="label rec"
+		<span class="label rec" data-theme-protected
 			><span class="dot" aria-hidden="true"></span><span role="timer">{recording}</span></span
 		>
 	{:else if !bare}

@@ -1,0 +1,19 @@
+/* Slate Cyan: crisp active edge and clean hairline borders */
+.rail .rail-item[aria-current='true'] {
+	box-shadow: inset 3px 0 0 0 #00a3e0;
+}
+
+.topbar .search-trigger {
+	border-width: 1px;
+}
+
+.np-key {
+	border-radius: 4px;
+}
+
+@media (prefers-contrast: more) {
+	.rail .rail-item[aria-current='true'] {
+		outline: 2px solid #ffffff;
+		outline-offset: -2px;
+	}
+}

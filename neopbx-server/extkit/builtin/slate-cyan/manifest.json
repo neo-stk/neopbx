@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "id": "org.neopbx.theme.slate-cyan",
+  "kind": "theme",
+  "name": "Slate Cyan",
+  "version": "1.0.0",
+  "description": "Charcoal navigation rail with a cyan active edge, unified topbar, crisp 4px corners, framed sign-in, and high-contrast light and dark operator workspaces.",
+  "author": "NeoPBX",
+  "license": "AGPL-3.0-or-later",
+  "products": ["any"],
+  "department_configurable": true,
+  "theme": {
+    "default_mode": "light",
+    "tokens": {
+      "light": {
+        "palette": {
+          "bgPrimary": "#ffffff",
+          "bgSecondary": "#f4f6f8",
+          "bgTertiary": "#e7ecf0",
+          "bgElevated": "#ffffff",
+          "textPrimary": "#171c20",
+          "textSecondary": "#46525c",
+          "borderPrimary": "#6b7782",
+          "borderSecondary": "#d8dfe5",
+          "accentBlue": "#006a9c",
+          "accentGreen": "#1b7a43",
+          "accentRed": "#c62828",
+          "accentYellow": "#825200",
+          "accentPurple": "#435664"
+        },
+        "radius": "4px",
+        "radius_s": "4px",
+        "radius_m": "6px",
+        "radius_l": "8px",
+        "density": "compact",
+        "fonts": {
+          "sans": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "display": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "mono": "'IBM Plex Mono', ui-monospace, monospace"
+        },
+        "series": ["#006a9c", "#b85c1b", "#147a74"],
+        "chrome": {
+          "rail_bg": "#1e2328",
+          "rail_text": "#d8e0e6",
+          "rail_active_bg": "#2b3238",
+          "rail_active_text": "#38bdf8",
+          "rail_active_bar": "#00a3e0",
+          "topbar_bg": "#ffffff",
+          "topbar_text": "#171c20",
+          "topbar_line": "#dfe4e8",
+          "search_bg": "#f1f4f7",
+          "search_ink": "#2b3540",
+          "search_line": "#6b7782"
+        }
+      },
+      "dark": {
+        "palette": {
+          "bgPrimary": "#181d21",
+          "bgSecondary": "#14181c",
+          "bgTertiary": "#252c33",
+          "bgElevated": "#20262c",
+          "textPrimary": "#e8edf1",
+          "textSecondary": "#a2b0bb",
+          "borderPrimary": "#6b7985",
+          "borderSecondary": "#303840",
+          "accentBlue": "#38bdf8",
+          "accentGreen": "#5cd18b",
+          "accentRed": "#ff8b7d",
+          "accentYellow": "#f0be59",
+          "accentPurple": "#a8bdc9"
+        },
+        "radius": "4px",
+        "radius_s": "4px",
+        "radius_m": "6px",
+        "radius_l": "8px",
+        "density": "compact",
+        "fonts": {
+          "sans": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "display": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "mono": "'IBM Plex Mono', ui-monospace, monospace"
+        },
+        "series": ["#38bdf8", "#e5894b", "#39bfb6"],
+        "chrome": {
+          "rail_bg": "#15191c",
+          "rail_text": "#c9d3dc",
+          "rail_active_bg": "#252c33",
+          "rail_active_text": "#38bdf8",
+          "rail_active_bar": "#38bdf8",
+          "topbar_bg": "#1b2025",
+          "topbar_text": "#e4ebf1",
+          "topbar_line": "#2d353d",
+          "search_bg": "#242b32",
+          "search_ink": "#e4ebf1",
+          "search_line": "#6b7985"
+        }
+      }
+    },
+    "caller": {
+      "light": {
+        "bg": "#ffffff",
+        "canvas": "#f0f3f6",
+        "raised": "#ffffff",
+        "fill": "#eef2f5",
+        "hover": "#e4eaf0",
+        "pressed": "#d8e0e8",
+        "ink": "#171c20",
+        "ink_2": "#46525c",
+        "ink_3": "#586570",
+        "line": "#d6dde4",
+        "line_strong": "#6b7782",
+        "tint": "#e8f4fa",
+        "lime": "#197a42",
+        "lime_hover": "#156737",
+        "on_lime": "#ffffff",
+        "lime_ink": "#176e3b",
+        "red": "#c62828",
+        "red_hover": "#a82020",
+        "on_red": "#ffffff",
+        "red_ink": "#b82222",
+        "amber": "#825200",
+        "focus": "#006a9c",
+        "radius_s": "4px",
+        "radius_m": "6px",
+        "radius_l": "8px"
+      },
+      "dark": {
+        "bg": "#181d21",
+        "canvas": "#121619",
+        "raised": "#20262c",
+        "fill": "#252c33",
+        "hover": "#2d353d",
+        "pressed": "#36404a",
+        "ink": "#e8edf1",
+        "ink_2": "#a2b0bb",
+        "ink_3": "#8c9ba6",
+        "line": "#2f3740",
+        "line_strong": "#6b7985",
+        "tint": "#132836",
+        "lime": "#1b7a43",
+        "lime_hover": "#166638",
+        "on_lime": "#ffffff",
+        "lime_ink": "#5cd18b",
+        "red": "#c8372c",
+        "red_hover": "#b22f25",
+        "on_red": "#ffffff",
+        "red_ink": "#ff8b7d",
+        "amber": "#f0be59",
+        "focus": "#38bdf8",
+        "radius_s": "4px",
+        "radius_m": "6px",
+        "radius_l": "8px"
+      }
+    },
+    "login": {
+      "light": {
+        "backdrop": "#eef2f6",
+        "box_bg": "#ffffff",
+        "box_border": "#d6dde4",
+        "box_radius": "6px"
+      },
+      "dark": {
+        "backdrop": "#111519",
+        "box_bg": "#1b2025",
+        "box_border": "#2f3740",
+        "box_radius": "6px"
+      }
+    },
+    "assets": {
+      "logo": "assets/logo-light.svg",
+      "logo_dark": "assets/logo-dark.svg",
+      "favicon": "assets/favicon.svg"
+    },
+    "custom_css": "styles/theme.css"
+  }
+}

@@ -40,6 +40,11 @@
 		const s = await extendImpersonation();
 		session.impersonation = { ...current, expires_at: s.expires_at, can_extend: s.can_extend };
 	}
+
+	$effect(() => {
+		if (!imp) return;
+		document.querySelector('.viewing-banner')?.setAttribute('data-theme-protected', '');
+	});
 </script>
 
 {#if imp}
@@ -54,7 +59,9 @@
 		onexpire={back}
 	/>
 	{#if leftOut.length}
-		<p class="left-out">{t('impersonation.left_out', { rights: leftOut.join(', ') })}</p>
+		<p class="left-out" data-theme-protected>
+			{t('impersonation.left_out', { rights: leftOut.join(', ') })}
+		</p>
 	{/if}
 {/if}
 

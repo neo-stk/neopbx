@@ -1,0 +1,133 @@
+{
+ "id": "themes/upload",
+ "request": {
+  "method": "POST",
+  "path": "/api/themes/upload",
+  "notes": [
+   "multipart form: file (file contract.neopkg, 952 bytes), allow_unsigned",
+   "header Authorization: Bearer {secret:themes_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "active": false,
+      "author": "NeoPBX",
+      "created_at": "<time>",
+      "dark_swatches": [
+       "#151719",
+       "#1c2023",
+       "#5ca6ff",
+       "#e5e9ec"
+      ],
+      "department_configurable": true,
+      "description": "Deterministic theme archive for contract tests.",
+      "has_custom_css": false,
+      "id": "{uploaded_id}",
+      "license": "AGPL-3.0-or-later",
+      "light_swatches": [
+       "#ffffff",
+       "#f5f6f7",
+       "#1b5ec9",
+       "#1a1d20"
+      ],
+      "manifest": {
+       "author": "NeoPBX",
+       "department_configurable": true,
+       "description": "Deterministic theme archive for contract tests.",
+       "id": "<id>",
+       "kind": "theme",
+       "license": "AGPL-3.0-or-later",
+       "name": "Contract Test",
+       "products": [
+        "any"
+       ],
+       "schema_version": 1,
+       "theme": {
+        "assets": {
+         "logo": "assets/logo.svg"
+        },
+        "default_mode": "system",
+        "tokens": {
+         "dark": {
+          "fonts": {},
+          "palette": {
+           "accentBlue": "#5ca6ff",
+           "accentGreen": "#6bc98e",
+           "accentPurple": "#a5b7c4",
+           "accentRed": "#ff8d80",
+           "accentYellow": "#e6b85c",
+           "bgElevated": "#202428",
+           "bgPrimary": "#151719",
+           "bgSecondary": "#1c2023",
+           "bgTertiary": "#252a2e",
+           "borderPrimary": "#6e7880",
+           "borderSecondary": "#2e3439",
+           "textPrimary": "#e5e9ec",
+           "textSecondary": "#9ea7ae"
+          }
+         },
+         "light": {
+          "fonts": {},
+          "palette": {
+           "accentBlue": "#1b5ec9",
+           "accentGreen": "#1a6e39",
+           "accentPurple": "#495763",
+           "accentRed": "#b0261e",
+           "accentYellow": "#7f5200",
+           "bgElevated": "#ffffff",
+           "bgPrimary": "#ffffff",
+           "bgSecondary": "#f5f6f7",
+           "bgTertiary": "#e9ecee",
+           "borderPrimary": "#737d85",
+           "borderSecondary": "#dadfe3",
+           "textPrimary": "#1a1d20",
+           "textSecondary": "#525b63"
+          }
+         }
+        }
+       },
+       "version": "1.0.0"
+      },
+      "name": "Contract Test",
+      "package_id": "<id>",
+      "revision": "22bf1a97bd64",
+      "signed": false,
+      "signer_key_id": "",
+      "source_kind": "upload",
+      "updated_at": "<time>",
+      "verified": false,
+      "version": "1.0.0"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

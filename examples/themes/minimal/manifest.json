@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "com.example.theme.minimal",
+  "kind": "theme",
+  "name": "Minimal Starter",
+  "version": "1.0.0",
+  "description": "Minimal reference theme package defining light and dark palettes and a geometric mark.",
+  "author": "NeoPBX",
+  "license": "AGPL-3.0-or-later",
+  "products": ["any"],
+  "department_configurable": true,
+  "theme": {
+    "default_mode": "system",
+    "tokens": {
+      "light": {
+        "palette": {
+          "bgPrimary": "#ffffff",
+          "bgSecondary": "#f5f6f7",
+          "bgTertiary": "#e9ecee",
+          "bgElevated": "#ffffff",
+          "textPrimary": "#1a1d20",
+          "textSecondary": "#525b63",
+          "borderPrimary": "#737d85",
+          "borderSecondary": "#dadfe3",
+          "accentBlue": "#1b5ec9",
+          "accentGreen": "#1a6e39",
+          "accentRed": "#b0261e",
+          "accentYellow": "#7f5200",
+          "accentPurple": "#495763"
+        }
+      },
+      "dark": {
+        "palette": {
+          "bgPrimary": "#151719",
+          "bgSecondary": "#1c2023",
+          "bgTertiary": "#252a2e",
+          "bgElevated": "#202428",
+          "textPrimary": "#e5e9ec",
+          "textSecondary": "#9ea7ae",
+          "borderPrimary": "#6e7880",
+          "borderSecondary": "#2e3439",
+          "accentBlue": "#5ca6ff",
+          "accentGreen": "#6bc98e",
+          "accentRed": "#ff8d80",
+          "accentYellow": "#e6b85c",
+          "accentPurple": "#a5b7c4"
+        }
+      }
+    },
+    "assets": {
+      "logo": "assets/logo.svg"
+    }
+  }
+}

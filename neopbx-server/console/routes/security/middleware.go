@@ -114,7 +114,7 @@ func callsEmergency(r *http.Request) bool {
 		return p == "/api/webcaller/credentials" || p == "/api/app/sip-credentials" || p == "/api/emergency/check"
 	case http.MethodGet, http.MethodHead:
 		switch p {
-		case "/phone", "/console-boot.js", "/css/branding.css", "/api/console/bootstrap", "/api/webcaller/me", "/api/media/ice-servers", "/api/emergency/numbers":
+		case "/phone", "/console-boot.js", "/css/branding.css", "/css/theme-guard.css", "/api/console/bootstrap", "/api/webcaller/me", "/api/media/ice-servers", "/api/emergency/numbers":
 			return true
 		}
 		return slices.ContainsFunc([]string{"/_ui/", "/fonts/", "/img/", "/branding/", "/api/console/strings/"}, func(dir string) bool {

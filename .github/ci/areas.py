@@ -226,22 +226,22 @@ AREAS = {
     },
     "system": {
         "server": ["backup", "updater", "alerts", "security", "sipfirewall", "notifications", "mailtemplates", "timesync",
-                   "diskspace", "metrics", "logging", "import3cx", "console/mail", "console/brandmail",
+                   "diskspace", "metrics", "logging", "import3cx", "extkit", "themes", "console/mail", "console/brandmail",
                    "console/branding", "console/housekeeping", "console/serversettings", "console/routes/sysadmin",
                    "console/routes/system", "console/routes/backups", "console/routes/security",
                    "console/routes/settings", "console/routes/mailsettings", "console/routes/overview",
-                   "console/routes/pbx", "console/routes/languages", "console/routes/shell"],
+                   "console/routes/pbx", "console/routes/languages", "console/routes/shell", "console/routes/themes"],
         "web": ["lib/backups", "lib/security", "lib/settings", "lib/system", "lib/home", "lib/imports", "lib/pbx",
                 "lib/brand", "routes/(console)/admin/+page.svelte", "routes/(console)/admin/settings",
                 "routes/(console)/settings", "routes/(console)/system", "routes/(console)/phone-system",
                 "routes/(console)/security", "routes/(console)/backups", "routes/(console)/+page.svelte",
                 "lib/api/backups.ts", "lib/api/security.ts", "lib/api/settings.ts", "lib/api/system.ts",
                 "lib/api/home.ts", "lib/api/imports.ts", "lib/api/mail.ts", "lib/api/pbx.ts", "lib/api/appearance.ts",
-                "lib/api/accessibility.ts", "lib/api/console.ts"],
+                "lib/api/accessibility.ts", "lib/api/console.ts", "lib/api/themes.ts"],
         "words": ["modules", "sipfirewall"],
         "calls": ["attack/*"],
         "browser": ["settings", "system", "security", "home", "mail"],
-        "contract": ["system", "sysadmin", "settings", "security", "backups", "mail", "pbx", "console", "i18n"],
+        "contract": ["system", "sysadmin", "settings", "security", "backups", "mail", "pbx", "console", "i18n", "themes"],
     },
 }
 
@@ -257,7 +257,7 @@ CALL_HARNESS = ["calls", "harness", "sandbox"]
 # What calls import and that is no part of placing one: a change there runs
 # no call test in a pull request
 NOT_CALLS = ["console", "internal", "lookup", "pbxcli", "updater", "webhooks", "events", "eventlog", "chat", "discord",
-             "auth", "faxprinter", "csvfile"]
+             "auth", "faxprinter", "csvfile", "extkit", "themes"]
 
 # About thirty tests of the calls package that every change to a call runs
 CORE_CALLS = [

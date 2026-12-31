@@ -23,6 +23,16 @@ var (
 // IsHexColor reports a colour an admin may save: #rrggbb.
 func IsHexColor(s string) bool { return reHex6.MatchString(s) }
 
+// ContrastRatio returns the WCAG contrast ratio of two CSS colours.
+func ContrastRatio(front, back string) (float64, bool) {
+	f, ok1 := parseColor(front)
+	b, ok2 := parseColor(back)
+	if !ok1 || !ok2 {
+		return 0, false
+	}
+	return ratio(f, b), true
+}
+
 // parseColor reads #rgb, #rrggbb and rgb()/rgba() with numbers, the forms
 // the palettes file and the tokens use.
 func parseColor(s string) (rgba, bool) {

@@ -20,7 +20,16 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { rangeProblem } from '#lib/people/people.ts';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
-	import { session } from '#lib/state/session.svelte.ts';
+	import {
+		clearDepartmentTheme,
+		getDepartmentTheme,
+		listThemePackages,
+		saveDepartmentTheme,
+		type ThemePackage
+	} from '#lib/api/themes.ts';
+	import { canWrite, holdsIn, session } from '#lib/state/session.svelte.ts';
+	import { withStepUp, failureText } from '#lib/people/step-up.svelte.ts';
+	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -91,16 +100,34 @@
 			if (department) {
 				// A company admin may not send the range or the published flag at all in multi-company mode (P22)
 				const changes = changedFields(body, department);
-				try {
-					saved = await updateDepartment(department.id, changes);
-				} catch (error) {
-					if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
-						const field = ['published', 'number_range_start', 'number_range_end'].find(
-							(key) => key in changes
-						);
-						throw new FormError(error.message, field);
+				if (Object.keys(changes).length > 0 || !deptThemeDirty) {
+					try {
+						saved = await updateDepartment(department.id, changes);
+					} catch (error) {
+						if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
+							const field = ['published', 'number_range_start', 'number_range_end'].find(
+								(key) => key in changes
+							);
+							throw new FormError(error.message, field);
+						}
+						throw error;
 					}
-					throw error;
+				} else {
+					saved = department;
+				}
+				if (deptThemeDirty) {
+					await withStepUp(() =>
+						saveDepartmentTheme(department.id, {
+							theme_package_id: deptThemePkg || null,
+							theme_mode: deptThemeMode,
+							accent_light: deptThemeAccentLight.trim(),
+							accent_dark: deptThemeAccentDark.trim()
+						})
+					);
+					initThemePkg = deptThemePkg;
+					initThemeMode = deptThemeMode;
+					initThemeAccentLight = deptThemeAccentLight.trim();
+					initThemeAccentDark = deptThemeAccentDark.trim();
 				}
 			} else {
 				saved = await createDepartment(body);
@@ -113,6 +140,79 @@
 	// The lines a hidden call of the department's extensions never uses
 	// (P161a (5)), named while hiding is on
 	let linesThatCannotHide = $state<NamedLine[]>([]);
+	let themePackages = $state<ThemePackage[]>([]);
+	let deptThemePkg = $state('');
+	let deptThemeMode = $state('');
+	let deptThemeAccentLight = $state('');
+	let deptThemeAccentDark = $state('');
+	let initThemePkg = $state('');
+	let initThemeMode = $state('');
+	let initThemeAccentLight = $state('');
+	let initThemeAccentDark = $state('');
+	let deptThemeMessage = $state('');
+	let deptThemeTone = $state<'ok' | 'error'>('ok');
+	let deptThemeBusy = $state(false);
+	const canTheme = $derived(
+		!adding && !!department && canWrite('theme.department') && holdsIn('theme.department', department.id)
+	);
+	const deptThemeDirty = $derived(
+		canTheme &&
+			(deptThemePkg !== initThemePkg ||
+				deptThemeMode !== initThemeMode ||
+				deptThemeAccentLight.trim() !== initThemeAccentLight ||
+				deptThemeAccentDark.trim() !== initThemeAccentDark)
+	);
+
+	$effect(() => {
+		const id = department?.id;
+		if (!id || !canTheme) return;
+		let alive = true;
+		Promise.all([getDepartmentTheme(id), listThemePackages()]).then(
+			([ov, list]) => {
+				if (!alive) return;
+				themePackages = list.filter((p) => p.department_configurable);
+				deptThemePkg = ov.theme_package_id ?? '';
+				deptThemeMode = ov.theme_mode;
+				deptThemeAccentLight = ov.accent_light;
+				deptThemeAccentDark = ov.accent_dark;
+				initThemePkg = deptThemePkg;
+				initThemeMode = deptThemeMode;
+				initThemeAccentLight = deptThemeAccentLight;
+				initThemeAccentDark = deptThemeAccentDark;
+			},
+			() => {}
+		);
+		return () => {
+			alive = false;
+		};
+	});
+
+	async function resetDeptTheme() {
+		if (!department) return;
+		deptThemeBusy = true;
+		deptThemeMessage = '';
+		try {
+			await withStepUp(() => clearDepartmentTheme(department.id));
+			deptThemePkg = '';
+			deptThemeMode = '';
+			deptThemeAccentLight = '';
+			deptThemeAccentDark = '';
+			initThemePkg = '';
+			initThemeMode = '';
+			initThemeAccentLight = '';
+			initThemeAccentDark = '';
+			deptThemeTone = 'ok';
+			deptThemeMessage = t('departments.theme_cleared');
+		} catch (err) {
+			const text = failureText(err, t('departments.theme_failed'));
+			if (text !== null) {
+				deptThemeTone = 'error';
+				deptThemeMessage = text;
+			}
+		} finally {
+			deptThemeBusy = false;
+		}
+	}
 	$effect(() => {
 		const id = department?.id;
 		if (!id || !form.values.hide_number) {
@@ -206,6 +306,59 @@
 				</Field>
 			</div>
 		</FormSection>
+		{#if canTheme}
+			<FormSection title={t('departments.theme_title')}>
+				<p class="note">{t('departments.theme_hint')}</p>
+				<Field label={t('departments.theme_package')} width="medium">
+					{#snippet children(f)}
+						<Select
+							{...f}
+							options={[
+								{ value: '', label: t('departments.theme_server_default') },
+								...themePackages.map((p) => ({ value: p.id, label: `${p.name} ${p.version}` }))
+							]}
+							bind:value={deptThemePkg}
+						/>
+					{/snippet}
+				</Field>
+				<Field label={t('departments.theme_mode')} width="medium">
+					{#snippet children(f)}
+						<Select
+							{...f}
+							options={[
+								{ value: '', label: t('departments.theme_server_default') },
+								{ value: 'light', label: t('theme.light') },
+								{ value: 'dark', label: t('theme.dark') },
+								{ value: 'system', label: t('theme.system') }
+							]}
+							bind:value={deptThemeMode}
+						/>
+					{/snippet}
+				</Field>
+				<div class="range">
+					<Field label={t('settings.appearance.accent_light')} width="short">
+						{#snippet children(f)}<Input
+								{...f}
+								placeholder={t('departments.theme_accent_light_placeholder')}
+								bind:value={deptThemeAccentLight}
+							/>{/snippet}
+					</Field>
+					<Field label={t('settings.appearance.accent_dark')} width="short">
+						{#snippet children(f)}<Input
+								{...f}
+								placeholder={t('departments.theme_accent_dark_placeholder')}
+								bind:value={deptThemeAccentDark}
+							/>{/snippet}
+					</Field>
+				</div>
+				<div class="theme-actions">
+					<Button size="sm" variant="ghost" disabled={deptThemeBusy} onclick={() => void resetDeptTheme()}
+						>{t('departments.theme_reset')}</Button
+					>
+				</div>
+				<FormStatus message={deptThemeMessage} tone={deptThemeTone} />
+			</FormSection>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
@@ -226,5 +379,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 var(--space-4);
+	}
+	.theme-actions {
+		display: flex;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
 	}
 </style>

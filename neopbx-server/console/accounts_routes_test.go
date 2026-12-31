@@ -13,15 +13,19 @@ import (
 
 // publicRoutes need no sign-in.
 var publicRoutes = map[string]bool{
-	"GET /api/health":                            true,
-	"GET /api/openapi.json":                      true,
-	"GET /api/i18n/languages":                    true,
-	"GET /api/i18n/strings/{code}":               true,
-	"GET /console-boot.js":                       true,
-	"GET /css/branding.css":                      true,
-	"GET /branding/favicon.svg":                  true,
-	"GET /branding/logo":                         true,
-	"GET /branding/logo-dark":                    true,
+	"GET /api/health":              true,
+	"GET /api/openapi.json":        true,
+	"GET /api/i18n/languages":      true,
+	"GET /api/i18n/strings/{code}": true,
+	"GET /console-boot.js":         true,
+	"GET /css/branding.css":        true,
+	"GET /css/theme-guard.css":     true,
+	"GET /branding/favicon.svg":    true,
+	"GET /branding/logo":           true,
+	"GET /branding/logo-dark":      true,
+	// Active theme payload and validated theme assets (sign-in gets server-wide only)
+	"GET /api/theme/active":                      true,
+	"GET /themes/{id}/asset":                     true,
 	"GET /api/console/strings/{lang}":            true,
 	"PUT /api/console/language":                  true,
 	"GET /api/auth/state":                        true,

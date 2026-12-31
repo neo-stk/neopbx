@@ -86,7 +86,7 @@
 				{#if talking}<span role="timer" aria-label={t('caller.call.duration')}
 						>{clock(call.seconds ?? 0)}</span
 					>{/if}
-				{#if call.recordingSeconds !== null}<span class="rec"
+				{#if call.recordingSeconds !== null}<span class="rec" data-theme-protected
 						><span class="dot" aria-hidden="true"></span>{t('caller.call.record')}</span
 					>{/if}
 				{#if call.quality === 'weak' && talking}<QualityBars level={call.quality} /><span class="weak"

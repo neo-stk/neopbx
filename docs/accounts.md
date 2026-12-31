@@ -217,6 +217,8 @@ add new ones to the list, a role's defaults and this table in the same change.
 | `backup.run` | backup | system | Make backups and download them without keys, and change the schedule. |
 | `backup.restore` | backup | system | Make and download backups with keys, upload backups and restore them, and manage backup targets. Only the owner holds it by default (#263). |
 | `server.config` | settings | system | Change the server's settings, security and updates. |
+| `theme.manage` | settings | system | Install, activate and remove theme packages, directories and trusted keys. |
+| `theme.department` | departments | department | Pick and configure the department theme shown after sign-in. |
 | `metrics.view` | - | system | Read GET /metrics. |
 
 ## How a route declares its permission

@@ -1,0 +1,106 @@
+{
+ "id": "themes/active-safe",
+ "request": {
+  "method": "GET",
+  "path": "/api/theme/active?safe=1"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-cache",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "app_description": "",
+      "app_name": "NeoPBX",
+      "assets": {
+       "favicon_url": "/branding/favicon.svg"
+      },
+      "css_url": "/css/branding.css?safe=1",
+      "footer_text": "",
+      "name": "NeoPBX",
+      "palettes": {
+       "dark": {
+        "accentBlue": "#58a6ff",
+        "accentBlueHover": "#79b8ff",
+        "accentBlueMuted": "rgba(88, 166, 255, 0.15)",
+        "accentGreen": "#72c98c",
+        "accentGreenHover": "#8fd6a4",
+        "accentGreenMuted": "rgba(114, 201, 140, 0.15)",
+        "accentPurple": "#a9bcc4",
+        "accentPurpleHover": "#c2d1d7",
+        "accentPurpleMuted": "rgba(169, 188, 196, 0.15)",
+        "accentRed": "#ff8f80",
+        "accentRedHover": "#ffaba0",
+        "accentRedMuted": "rgba(255, 143, 128, 0.15)",
+        "accentYellow": "#e3b85a",
+        "accentYellowHover": "#ecc97c",
+        "accentYellowMuted": "rgba(227, 184, 90, 0.15)",
+        "bgElevated": "#1f2323",
+        "bgPrimary": "#141616",
+        "bgSecondary": "#1b1e1e",
+        "bgTertiary": "#262a2a",
+        "borderPrimary": "#6a7474",
+        "borderSecondary": "#2c3131",
+        "textPrimary": "#e4e7e7",
+        "textSecondary": "#a3abad"
+       },
+       "light": {
+        "accentBlue": "#1b62cf",
+        "accentBlueHover": "#1854b3",
+        "accentBlueMuted": "rgba(27, 98, 207, 0.15)",
+        "accentGreen": "#1c793b",
+        "accentGreenHover": "#135c2b",
+        "accentGreenMuted": "rgba(28, 122, 59, 0.15)",
+        "accentPurple": "#4a5a62",
+        "accentPurpleHover": "#36444b",
+        "accentPurpleMuted": "rgba(74, 90, 98, 0.15)",
+        "accentRed": "#b3261e",
+        "accentRedHover": "#8c1d17",
+        "accentRedMuted": "rgba(179, 38, 30, 0.15)",
+        "accentYellow": "#875b00",
+        "accentYellowHover": "#6b4800",
+        "accentYellowMuted": "rgba(135, 91, 0, 0.15)",
+        "bgElevated": "#ffffff",
+        "bgPrimary": "#ffffff",
+        "bgSecondary": "#f3f4f4",
+        "bgTertiary": "#e8ebeb",
+        "borderPrimary": "#7e888b",
+        "borderSecondary": "#dde1e2",
+        "textPrimary": "#1b1e1f",
+        "textSecondary": "#566064"
+       }
+      },
+      "revision": "safe",
+      "safe_css_url": "/css/branding.css?safe=1",
+      "scope": "server",
+      "source": "builtin",
+      "theme_mode": "system"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

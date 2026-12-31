@@ -242,7 +242,7 @@
 				</div>
 			{/if}
 		{:else}
-			<form id={form.id} class="step-up-form" onsubmit={form.onsubmit} novalidate>
+			<form id={form.id} class="step-up-form" data-theme-protected onsubmit={form.onsubmit} novalidate>
 				<Field
 					label={t('stepup.password')}
 					hint={passkeyOnly ? t('stepup.password_for_key') : undefined}

@@ -199,7 +199,12 @@
       "x-displayName": "Live chat",
       "description": "The live chat widget on a company's website: widgets with their look, texts, office hours, destinations and allowed sites, the embed code, what agents see of a visitor, blocking a visitor's address, and the public routes the widget's script calls."
     },
-    {"name": "discord", "x-displayName": "Discord", "description": "Discord voice channels callers can dial: the bots an admin connects (the token is write-only), the channels with their numbers and who may call in, a test of a channel, and the callers in a channel now (docs/discord.md)."}
+    {"name": "discord", "x-displayName": "Discord", "description": "Discord voice channels callers can dial: the bots an admin connects (the token is write-only), the channels with their numbers and who may call in, a test of a channel, and the callers in a channel now (docs/discord.md)."},
+    {
+      "name": "themes",
+      "x-displayName": "Themes",
+      "description": "Installable theme packages, department theme overrides, signed directory feeds, trusted publisher keys, and package trust policy."
+    }
   ],
   "paths": {
     "/api/users/{id}/app-invitations": {
@@ -73363,6 +73368,1952 @@
           }
         }
       }
+    },
+    "/api/theme/active": {
+      "get": {
+        "operationId": "getActiveTheme",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Get the resolved active theme",
+        "description": "Public or optionally authenticated. Unauthenticated requests always receive the server-wide theme; signed-in accounts may receive their department override. Pass `?safe=1` to force the built-in default theme.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "safe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ActiveTheme"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes": {
+      "get": {
+        "operationId": "listThemePackages",
+        "tags": [
+          "themes"
+        ],
+        "summary": "List installed theme packages",
+        "description": "Requires either `theme.manage` (system-wide) or `theme.department` in at least one department.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "total"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ThemePackage"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes/{id}": {
+      "get": {
+        "operationId": "getThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Get details and manifest of an installed theme package",
+        "description": "Requires either `theme.manage` (system-wide) or `theme.department` in at least one department.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ThemePackage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Delete an installed theme package",
+        "description": "A browser session needs a step-up. Deleting the active server-wide theme resets the server to the built-in theme.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes/upload": {
+      "post": {
+        "operationId": "uploadThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Upload a .neopkg or .zip theme package",
+        "description": "A browser session needs a step-up. Unsigned archives require `allow_unsigned=true` and are rejected when `require_signed_packages` is enabled.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "allow_unsigned": {
+                    "type": "string"
+                  },
+                  "allow_downgrade": {
+                    "type": "string"
+                  },
+                  "allow_signer_change": {
+                    "type": "string"
+                  },
+                  "expected_sha256": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ThemePackage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/ThemeInstallConflict"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/ThemeInstallConflict"
+          }
+        }
+      }
+    },
+    "/api/themes/install-url": {
+      "post": {
+        "operationId": "installThemeFromURL",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Install a theme package from an SSRF-guarded HTTPS URL",
+        "description": "A browser session needs a step-up. Private and non-HTTPS URLs are refused with 400 `theme_url_blocked`.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "allow_unsigned": {
+                    "type": "boolean"
+                  },
+                  "allow_downgrade": {
+                    "type": "boolean"
+                  },
+                  "allow_signer_change": {
+                    "type": "boolean"
+                  },
+                  "expected_sha256": {
+                    "type": "string",
+                    "description": "SHA-256 digest shown in a confirmation prompt; required when confirming a remote replacement or downgrade."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ThemePackage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/ThemeInstallConflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "409": {
+            "$ref": "#/components/responses/ThemeInstallConflict"
+          }
+        }
+      }
+    },
+    "/api/themes/install-directory": {
+      "post": {
+        "operationId": "installThemeFromDirectory",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Install a signed theme package from a directory feed",
+        "description": "A browser session needs a step-up. Both the directory feed and package archive must pass Ed25519 signature verification and SHA-256 matching.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "directory_id",
+                  "package_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "directory_id": {
+                    "type": "string"
+                  },
+                  "package_id": {
+                    "type": "string"
+                  },
+                  "allow_downgrade": {
+                    "type": "boolean"
+                  },
+                  "allow_signer_change": {
+                    "type": "boolean"
+                  },
+                  "expected_sha256": {
+                    "type": "string",
+                    "description": "SHA-256 digest shown in a confirmation prompt; required when confirming a remote replacement or downgrade."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ThemePackage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/ThemeInstallConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes/{id}/activate": {
+      "post": {
+        "operationId": "activateThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Activate an installed theme package server-wide",
+        "description": "A browser session needs a step-up. Pass `default` as `id` to reset to the built-in theme.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ActiveTheme"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes/reset": {
+      "post": {
+        "operationId": "resetThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Reset the server-wide theme to built-in default",
+        "description": "A browser session needs a step-up.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ActiveTheme"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/themes/{id}/export": {
+      "get": {
+        "operationId": "exportThemePackage",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Download an installed theme package as a .neopkg archive",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The .neopkg zip archive.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/departments/{id}/theme": {
+      "get": {
+        "operationId": "getDepartmentTheme",
+        "tags": [
+          "departments",
+          "themes"
+        ],
+        "summary": "Get a department's post-sign-in theme override",
+        "x-permission": "theme.department",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DepartmentTheme"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setDepartmentTheme",
+        "tags": [
+          "departments",
+          "themes"
+        ],
+        "summary": "Set a department's post-sign-in theme override",
+        "description": "A browser session needs a step-up. Applies only after sign-in.",
+        "x-permission": "theme.department",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "theme_package_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "theme_mode": {
+                    "type": "string"
+                  },
+                  "accent_light": {
+                    "type": "string"
+                  },
+                  "accent_dark": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DepartmentTheme"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearDepartmentTheme",
+        "tags": [
+          "departments",
+          "themes"
+        ],
+        "summary": "Clear a department's theme override",
+        "description": "A browser session needs a step-up.",
+        "x-permission": "theme.department",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/themes/{id}/asset": {
+      "get": {
+        "operationId": "getThemeAsset",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Serve a validated theme package asset",
+        "description": "Serves a validated image, icon, or WOFF2 font from an installed theme package with a strict Content-Security-Policy header. Public for the active server-wide theme; inactive theme assets require `theme.manage` or membership in a department using that theme.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The validated asset bytes.",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/*": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "font/woff2": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/packages/policy": {
+      "get": {
+        "operationId": "getPackagePolicy",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Get package trust policy settings",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionPolicy"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePackagePolicy",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Update package trust policy settings",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "require_signed_packages"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "require_signed_packages": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionPolicy"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/directories": {
+      "get": {
+        "operationId": "listPackageDirectories",
+        "tags": [
+          "themes"
+        ],
+        "summary": "List configured signed package directory feeds",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "total"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ExtensionDirectory"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPackageDirectory",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Add a signed package directory feed",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "url",
+                  "key_id",
+                  "public_key"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "key_id": {
+                    "type": "string"
+                  },
+                  "public_key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionDirectory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/directories/{id}": {
+      "delete": {
+        "operationId": "deletePackageDirectory",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Remove a package directory feed",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/directories/{id}/catalog": {
+      "get": {
+        "operationId": "getPackageDirectoryCatalog",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Fetch and verify a signed package directory catalog",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "index",
+                        "signature"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "index": {
+                          "type": "object",
+                          "required": [
+                            "schema_version",
+                            "name",
+                            "updated_at",
+                            "packages"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "schema_version": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "updated_at": {
+                              "type": "string"
+                            },
+                            "packages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "name",
+                                  "version",
+                                  "products",
+                                  "download_url",
+                                  "sha256"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "author": {
+                                    "type": "string"
+                                  },
+                                  "license": {
+                                    "type": "string"
+                                  },
+                                  "products": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "download_url": {
+                                    "type": "string"
+                                  },
+                                  "sha256": {
+                                    "type": "string"
+                                  },
+                                  "size_bytes": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "signature": {
+                          "type": "object",
+                          "required": [
+                            "signed",
+                            "verified"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "signed": {
+                              "type": "boolean"
+                            },
+                            "verified": {
+                              "type": "boolean"
+                            },
+                            "official": {
+                              "type": "boolean"
+                            },
+                            "key_id": {
+                              "type": "string"
+                            },
+                            "signer_name": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/packages/keys": {
+      "get": {
+        "operationId": "listPackageKeys",
+        "tags": [
+          "themes"
+        ],
+        "summary": "List trusted publisher Ed25519 keys",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "total"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ExtensionKey"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPackageKey",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Add a trusted publisher Ed25519 key",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "key_id",
+                  "name",
+                  "public_key"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "key_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionKey"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/keys/{id}": {
+      "delete": {
+        "operationId": "deletePackageKey",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Remove a trusted publisher Ed25519 key",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/css/theme-guard.css": {
+      "get": {
+        "operationId": "getThemeGuardCSS",
+        "tags": [
+          "console"
+        ],
+        "summary": "Protected UI stylesheet loaded after branding.css",
+        "description": "Standalone stylesheet loaded after `/css/branding.css` that locks protected UI surfaces (viewing-as banner, emergency screens, dialogs, and theme reset controls) to immutable high-contrast colours and interactive states. Needs no sign-in.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The stylesheet.",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed."
+          }
+        }
+      }
+    },
+    "/api/packages/signers": {
+      "get": {
+        "operationId": "listPackageSigners",
+        "tags": [
+          "themes"
+        ],
+        "summary": "List remembered verified package signers",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "total"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "package_id",
+                              "signer_key_id",
+                              "updated_at"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "package_id": {
+                                "type": "string"
+                              },
+                              "signer_key_id": {
+                                "type": "string"
+                              },
+                              "key_name": {
+                                "type": "string"
+                              },
+                              "key_fingerprint": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/packages/signers/{package_id}": {
+      "delete": {
+        "operationId": "liftPackageSigner",
+        "tags": [
+          "themes"
+        ],
+        "summary": "Lift a remembered package signer pin",
+        "description": "A browser session needs a step-up. Owner only.",
+        "x-permission": "theme.manage",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "package_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -73491,6 +75442,16 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "ThemeInstallConflict": {
+        "description": "Replacement needs confirmation (older version or different signer), or the directory feed is disabled.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ThemeInstallConflictError"
+            }
           }
         }
       }
@@ -108457,6 +110418,435 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "ThemePackage": {
+        "type": "object",
+        "required": [
+          "id",
+          "package_id",
+          "name",
+          "version",
+          "description",
+          "author",
+          "license",
+          "signed",
+          "verified",
+          "signer_key_id",
+          "source_kind",
+          "active",
+          "department_configurable",
+          "has_custom_css",
+          "revision",
+          "light_swatches",
+          "dark_swatches",
+          "created_at",
+          "updated_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "package_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "signer_key_id": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "department_configurable": {
+            "type": "boolean"
+          },
+          "has_custom_css": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "light_swatches": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dark_swatches": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "manifest": {
+            "type": "object"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ActiveTheme": {
+        "type": "object",
+        "required": [
+          "source",
+          "scope",
+          "name",
+          "revision",
+          "app_name",
+          "app_description",
+          "footer_text",
+          "theme_mode",
+          "palettes",
+          "assets",
+          "css_url",
+          "safe_css_url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "department_id": {
+            "type": "string"
+          },
+          "package_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "app_name": {
+            "type": "string"
+          },
+          "app_description": {
+            "type": "string"
+          },
+          "footer_text": {
+            "type": "string"
+          },
+          "theme_mode": {
+            "type": "string"
+          },
+          "palettes": {
+            "type": "object"
+          },
+          "tokens": {
+            "type": "object"
+          },
+          "caller": {
+            "type": "object"
+          },
+          "mail": {
+            "type": "object"
+          },
+          "widget": {
+            "type": "object"
+          },
+          "assets": {
+            "type": "object"
+          },
+          "fonts": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "css_url": {
+            "type": "string"
+          },
+          "safe_css_url": {
+            "type": "string"
+          }
+        }
+      },
+      "DepartmentTheme": {
+        "type": "object",
+        "required": [
+          "department_id",
+          "theme_package_id",
+          "theme_mode",
+          "accent_light",
+          "accent_dark"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "department_id": {
+            "type": "string"
+          },
+          "theme_package_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "theme_mode": {
+            "type": "string"
+          },
+          "accent_light": {
+            "type": "string"
+          },
+          "accent_dark": {
+            "type": "string"
+          }
+        }
+      },
+      "ExtensionPolicy": {
+        "type": "object",
+        "required": [
+          "require_signed_packages"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "require_signed_packages": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ExtensionDirectory": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "key_id",
+          "public_key",
+          "enabled",
+          "last_synced_at",
+          "last_error",
+          "created_at",
+          "updated_at",
+          "last_index_updated_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_index_updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ExtensionTrustedKey": {
+        "type": "object",
+        "required": [
+          "id",
+          "key_id",
+          "name",
+          "public_key",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ExtensionKey": {
+        "type": "object",
+        "required": [
+          "id",
+          "key_id",
+          "name",
+          "public_key",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeSignerSummary": {
+        "type": "object",
+        "required": [
+          "signed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "signed": {
+            "type": "boolean"
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "key_fingerprint": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeInstallConflict": {
+        "type": "object",
+        "required": [
+          "package_id",
+          "package_name",
+          "current_version",
+          "next_version",
+          "next_sha256",
+          "current_signer",
+          "next_signer",
+          "signer_changed",
+          "downgrade",
+          "requires_owner"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "package_id": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "current_version": {
+            "type": "string"
+          },
+          "next_version": {
+            "type": "string"
+          },
+          "next_sha256": {
+            "type": "string"
+          },
+          "current_signer": {
+            "$ref": "#/components/schemas/ThemeSignerSummary"
+          },
+          "next_signer": {
+            "$ref": "#/components/schemas/ThemeSignerSummary"
+          },
+          "unsigned": {
+            "type": "boolean"
+          },
+          "signer_changed": {
+            "type": "boolean"
+          },
+          "downgrade": {
+            "type": "boolean"
+          },
+          "requires_owner": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ThemeInstallConflictError": {
+        "type": "object",
+        "required": [
+          "success",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "conflict": {
+            "$ref": "#/components/schemas/ThemeInstallConflict"
           }
         }
       }

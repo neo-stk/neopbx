@@ -1239,6 +1239,17 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'SpeechRoleState=SpeechStatus.roles[]',
 		'SpeechWord=SpeechSegment.words[]',
 		'SpeechSpeaker=SpeechResult.speakers[]'
+	],
+	'themes.ts': [
+		'DepartmentTheme',
+		'ExtensionPolicy',
+		'ExtensionDirectory',
+		'TrustedKey=ExtensionTrustedKey',
+		'PackageSigner=GET /api/packages/signers > data.items[]',
+		'DirectoryCatalog=GET /api/packages/directories/{id}/catalog > data',
+		'DirectoryEntry=GET /api/packages/directories/{id}/catalog > data.index.packages[]',
+		'ThemeSignerSummary',
+		'ThemeInstallConflict'
 	]
 };
 /**
@@ -1250,7 +1261,8 @@ const PARTS: Record<string, string[]> = {
 	'hotdesk.ts': ['ExtensionChoice=Extension', 'DeviceChoice=Device'],
 	'media.ts': ['DeviceBrief=Device', 'TrunkBrief=Trunk'],
 	'recordings.ts': ['TrunkChoice=Trunk', 'RecordingsDeleted', 'CopyStays=RecordingCopyToLeave'],
-	'ringgroups.ts': ['ExtensionChoicePage=ExtensionPage']
+	'ringgroups.ts': ['ExtensionChoicePage=ExtensionPage'],
+	'themes.ts': ['ThemePackage', 'ActiveTheme']
 };
 
 /** What no table compares, and why: an export of those files is in FILE_PAIRS, PARTS, PAIRS or here */
