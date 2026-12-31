@@ -177,6 +177,8 @@ func installHelperSandbox(forceFail bool) (SandboxInfo, error) {
 	if forceFail {
 		return SandboxInfo{Error: "sandbox installation forced to fail"}, errors.New("sandbox installation forced to fail")
 	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 
 	var info SandboxInfo
 
