@@ -34,7 +34,9 @@
       "error": null,
       "error_code": null,
       "host_key": null,
-      "ok": true
+      "ok": true,
+      "warning": null,
+      "warning_code": null
      },
      "success": true
     }

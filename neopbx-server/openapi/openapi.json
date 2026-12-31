@@ -18445,7 +18445,7 @@
         "operationId": "testBackupTarget",
         "tags": ["backups"],
         "summary": "Test a backup target",
-        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
+        "description": "Connects, lists the backups there, and writes a small file (`.neopbx-test`) that it deletes again. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -79905,14 +79905,14 @@
       },
       "BackupTargetTest": {
         "type": "object",
-        "required": ["ok", "backups_count", "error_code", "error", "host_key"],
+        "required": ["ok", "backups_count", "error_code", "error", "host_key", "warning_code", "warning"],
         "additionalProperties": false,
         "properties": {
           "ok": { "type": "boolean" },
           "backups_count": { "type": "integer" },
           "error_code": {
             "type": ["string", "null"],
-            "description": "backup_target_failed or backup_target_host_key."
+            "description": "backup_target_failed, backup_target_host_key, or backup_target_write_failed when the target answers and takes no file."
           },
           "error": { "type": ["string", "null"] },
           "host_key": {
@@ -79928,7 +79928,12 @@
                 }
               }
             ]
-          }
+          },
+          "warning_code": {
+            "type": ["string", "null"],
+            "description": "What the target's rights left open while `ok` is true: backup_target_not_tried (the server may not delete there, so it wrote no file) or backup_target_no_delete (it could write the file and not delete it)."
+          },
+          "warning": { "type": ["string", "null"] }
         }
       },
       "PhoneVendor": {
