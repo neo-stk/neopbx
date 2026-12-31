@@ -119,3 +119,53 @@ func TestTheHistoryWithSomebodyHoldsOnlyOnesOwn(t *testing.T) {
 		}
 	})
 }
+
+// History stops at maxHistoryDepth (1000): pages at or past the reported total
+// return no items past it, even when several kinds together hold more.
+func TestHistoryDoesNotReturnItemsPastReportedTotal(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		anaAccount := s.addUser(owner, "ana", main, "user")
+		anaExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "ana", "account_id": anaAccount,
+			"department_id": main}).want(t, 201, "extension").data()["id"].(string)
+		ana := s.login("ana", "ana-password", "192.0.2.2")
+		ana.do("GET", "/api/voicemail/my-boxes", nil).want(t, 200, "boxes")
+		var box int64
+		if err := db.QueryRow(ctx, `SELECT id FROM voicemail_boxes WHERE account_id = ?`, anaAccount).Scan(&box); err != nil {
+			t.Fatal(err)
+		}
+		const remote = "+493023125418"
+		base := time.Now().UTC().Truncate(time.Second)
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			for i := range 600 {
+				at := store.TimeValue(base.Add(-time.Duration(i*2) * time.Second))
+				if _, err := tx.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_number, to_number, to_extension_id,
+					outcome, started_at, ended_at, answered_at, talk_ms) VALUES (?, ?, 'inbound', ?, '201', ?, 'answered', ?, ?, ?, 1000)`,
+					fmt.Sprintf("call-%04d", i), main, remote, anaExt, at, at, at); err != nil {
+					return err
+				}
+			}
+			for i := range 500 {
+				at := store.TimeValue(base.Add(-time.Duration(i*2+1) * time.Second))
+				if _, err := tx.Exec(ctx, `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, received_at, duration_ms, size_bytes, file)
+					VALUES (?, ?, ?, '', ?, 5000, 10, ?)`, box, fmt.Sprintf("vm-%04d", i), remote, at, fmt.Sprintf("vm-%04d.wav", i)); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		edge := ana.do("GET", "/api/me/history?number=%2B493023125418&limit=20&offset=990", nil).want(t, 200, "edge")
+		if total := edge.data()["total"].(float64); total != 1000 || len(edge.items()) != 10 {
+			t.Errorf("offset 990: total=%v items=%d, want total=1000 items=10", total, len(edge.items()))
+		}
+		past := ana.do("GET", "/api/me/history?number=%2B493023125418&limit=20&offset=1000", nil).want(t, 200, "past")
+		if total := past.data()["total"].(float64); total != 1000 || len(past.items()) != 0 {
+			t.Errorf("offset 1000: total=%v items=%d, want total=1000 items=0", total, len(past.items()))
+		}
+	})
+}

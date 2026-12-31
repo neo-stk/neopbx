@@ -29,19 +29,19 @@ func mailStorage(ctx context.Context, d *kit.Deps, full bool, st recording.Stora
 	if _, ready, err := d.Mail.Ready(ctx, d.Store); err != nil || !ready {
 		return 0, err
 	}
-	rows, err := d.Store.Query(ctx, `SELECT id, email, language, first_name, username FROM accounts
+	rows, err := d.Store.Query(ctx, `SELECT id, email, language, first_name, username, time_zone FROM accounts
 		WHERE status = 'active' AND system_role IN (?, ?) AND email <> '' ORDER BY id`, auth.RoleOwner, auth.RoleSystemAdmin)
 	if err != nil {
 		return 0, err
 	}
 	type recipient struct {
-		id                               int64
-		email, language, first, username string
+		id                                     int64
+		email, language, first, username, zone string
 	}
 	var to []recipient
 	for rows.Next() {
 		var r recipient
-		if err := rows.Scan(&r.id, &r.email, &r.language, &r.first, &r.username); err != nil {
+		if err := rows.Scan(&r.id, &r.email, &r.language, &r.first, &r.username, &r.zone); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -69,11 +69,12 @@ func mailStorage(ctx context.Context, d *kit.Deps, full bool, st recording.Stora
 		if full {
 			subject, lead = t("server.mail.recording_storage.subject_full"), t("server.mail.recording_storage.lead_full")
 		}
+		zone := humanize.AccountZone(r.zone)
 		c := brandmail.Content{Lang: lang, RTL: lang == "ar",
 			Greeting:   d.I18n.T(lang, "server.mail.greeting", i18n.Vars{"name": name}),
 			Footer:     []string{t("server.mail.footer_auto")},
 			Paragraphs: []string{lead},
-			Facts:      []brandmail.Fact{{Label: t("server.mail.fact_time"), Value: time.Now().UTC().Format("2006-01-02 15:04") + " (UTC)"}},
+			Facts:      []brandmail.Fact{{Label: t("server.mail.fact_time"), Value: time.Now().In(zone).Format("2006-01-02 15:04") + " (" + zone.String() + ")"}},
 		}
 		if full {
 			sizes := humanize.ForAccount(humanize.Account{Language: lang})
