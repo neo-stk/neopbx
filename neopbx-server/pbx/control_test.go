@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -131,19 +130,27 @@ func noneLeft(t *testing.T, c Control) {
 	}
 }
 
-// Asterisk takes no connection for a while, and the whole server wants something of
-// it. An emergency call that comes last is among the first Asterisk hears.
+// Asterisk greets no connection for a while, and the whole server wants something of
+// it. An emergency call that comes last is among the three Asterisk hears first.
 func TestAnEmergencyCallsCommandStandsBehindNoOther(t *testing.T) {
 	const others = 40
-	open := make(chan struct{})
-	var mu sync.Mutex
-	var heard []string
-	c := NewControl(consoleOf(t, open, func(command string) string {
-		mu.Lock()
-		defer mu.Unlock()
-		heard = append(heard, command)
-		return "done\n"
-	}))
+	path := filepath.Join(t.TempDir(), "ctl")
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	came, greet := make(chan net.Conn, others+1), make(chan struct{})
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			came <- conn
+		}
+	}()
+	c := NewControl(path)
 	var wg sync.WaitGroup
 	run := func(ctx context.Context, command string) {
 		wg.Go(func() {
@@ -152,17 +159,47 @@ func TestAnEmergencyCallsCommandStandsBehindNoOther(t *testing.T) {
 			}
 		})
 	}
+	// next takes a connection and returns what gives the command on it, once
+	// Asterisk greets
+	next := func(what string) <-chan string {
+		t.Helper()
+		var conn net.Conn
+		select {
+		case conn = <-came:
+		case <-time.After(30 * time.Second):
+			t.Fatalf("%s does not reach Asterisk", what)
+		}
+		command := make(chan string, 1)
+		go func() {
+			defer conn.Close()
+			<-greet
+			_, _ = io.WriteString(conn, "neopbx/1/24.0.0\n")
+			line, _ := bufio.NewReader(conn).ReadString(0)
+			_, _ = io.WriteString(conn, "done\n")
+			command <- strings.TrimSuffix(strings.TrimPrefix(line, "cli quit after "), "\x00")
+		}()
+		return command
+	}
 	for range others {
 		run(t.Context(), "core show uptime")
 	}
-	time.Sleep(50 * time.Millisecond)
+	// No other gets further than these two before Asterisk greets
+	first := []<-chan string{next("the first command"), next("the second command")}
 	run(forEmergency(t.Context()), "pjsip qualify trk-1")
-	time.Sleep(50 * time.Millisecond)
-	close(open)
-	wg.Wait()
-	if at := slices.Index(heard, "pjsip qualify trk-1"); at < 0 || at > 5 || len(heard) != others+1 {
-		t.Errorf("the emergency call's command was number %d of %d", at+1, len(heard))
+	third := next("the emergency call's command")
+	close(greet)
+	for range others - 2 {
+		first = append(first, next("a command"))
 	}
+	if got := <-third; got != "pjsip qualify trk-1" {
+		t.Errorf("the third command Asterisk got is %q", got)
+	}
+	for _, f := range first {
+		if got := <-f; got != "core show uptime" {
+			t.Errorf("another command is %q", got)
+		}
+	}
+	wg.Wait()
 	noneLeft(t, c)
 }
 

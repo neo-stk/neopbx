@@ -321,6 +321,16 @@ class List(unittest.TestCase):
         self.assertEqual(len(comments), 1)
         self.assertIn("```\nwhy\n```", comments[0])
 
+    def test_a_broken_branch_is_not_chance(self):
+        for failed, listed in ((5, 6), (6, 1)):
+            with tempfile.TemporaryDirectory() as d:
+                for i in range(failed):
+                    with open(os.path.join(d, "%d.json" % i), "w") as f:
+                        json.dump(self.rec("a.TestEmergency%d" % i, "failed", True, "no table"), f)
+                with open(os.path.join(d, "9.json"), "w") as f:
+                    json.dump(self.rec("a.TestX"), f)
+                self.assertEqual(len(chance_list.merged({}, chance_list.read(d), "u", "d")), listed)
+
     def test_what_a_run_left_cannot_write_markup_mentions_or_end_the_state(self):
         with tempfile.TemporaryDirectory() as d:
             bad = {"test": "x` @owner <img src=x> [a](https://evil) --> \n# h", "second": "passed", "guard": True,
