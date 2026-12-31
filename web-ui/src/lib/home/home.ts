@@ -178,6 +178,19 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_asterisk_outdated_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'asterisk_update': {
+			const how = {
+				native: 'home.att_asterisk_update_native',
+				docker: 'home.att_asterisk_update_docker',
+				kubernetes: 'home.att_asterisk_update_kubernetes'
+			}[d.install ?? ''];
+			const why = t('home.att_asterisk_update_detail');
+			return {
+				title: t('home.att_asterisk_update_title'),
+				detail: how ? `${why} ${t(how, { command: d.command ?? '' })}` : why,
+				actionLabel: t('home.att_engine_action')
+			};
+		}
 		case 'opus_missing':
 			return {
 				title: t('home.att_opus_missing_title'),

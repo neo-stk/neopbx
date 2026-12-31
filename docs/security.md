@@ -466,8 +466,8 @@ address: with less, an office takes very long to come back after an outage
 
 | Who | Counts against |
 |---|---|
-| A call to an emergency number | nothing, whoever sends it and whatever they sent before |
-| A request inside a call that is up, or a call's start sent again | nothing |
+| A new call to an emergency number | nothing, whoever sends it and whatever they sent before |
+| A request inside a call that is up, or a call's start sent again | nothing here; what is sent inside a call has an allowance of its own (below) |
 | A line's provider or another NeoPBX of a bridge (its addresses, host names looked up) | nothing |
 | A phone that registered, known by its address, port and user for two hours after each registration | its own limit only |
 | Anyone else | the limit per phone (a SIP user at an address) and the limit per address (IPv6 as its /64) |
@@ -476,6 +476,26 @@ address: with less, an office takes very long to come back after an outage
 So one broken phone in an office uses up its own limit and no other phone's: what is left out for
 its sake does not count against the address. When a flood under many names uses up the whole
 address, the phones there that registered go on calling.
+
+What is sent inside a call counts for that call, whoever sends it, lines and other servers too, and
+never for an address:
+
+| Inside a call | A second | At once |
+|---|---|---|
+| REFER (a phone's transfer) | 2 | 10 |
+| INVITE and UPDATE: hold and resume, a change of the media, session timers | 5 | 30 |
+| Everything else, such as INFO: key presses over SIP, asking for a new picture | 20 | 150 |
+| All but REFER in calls to an emergency number, beside that and for all of them on the server together | 100 | 300 |
+
+ACK, BYE, CANCEL and PRACK never count, so a call can always be set up and ended. What is over the
+allowance is left out before Asterisk handles it, the call goes on, and Asterisk's log names the
+sender. Texts (MESSAGE) do not count here either: they have a limit of their own, which answers with
+503 ([bridges.md](bridges.md)). A request that has to come again with the password counts twice.
+These numbers are fixed. The last row needs a limit per phone or per address: without one Asterisk
+has no list of the emergency numbers, and such a call has the allowance of any other.
+
+A request that names a call that is not there gets 481 (Call/Transaction Does Not Exist). ACK, CANCEL,
+REGISTER and NOTIFY are left to Asterisk, and so is a request sent again because its answer was lost.
 
 A fifth of an address's limit is set aside for its phones that start again or come back on a new
 port: only a REGISTER of a SIP user that registered from that address (IPv6: its /64) within the last
