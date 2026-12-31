@@ -3,12 +3,14 @@
 import type { CallPageTrigger, HotkeySettings } from '../config.ts';
 import type { HotkeyAction, HotkeyError } from '../hotkey.ts';
 import type { FaxPrinterStatus } from '../fax/fax-view.ts';
+import { applyDesktopTheme, type DesktopTheme } from '../theme.ts';
 import type { TrayStatus } from '../tray-model.ts';
 
 export interface Texts {
 	lang: string;
 	dir: 'ltr' | 'rtl';
 	texts: Record<string, string>;
+	theme?: DesktopTheme | null;
 }
 
 export type CheckResult =
@@ -77,6 +79,8 @@ export interface IncomingAlertItem {
 	picture?: string;
 	/** The picture is still loading (main process only) */
 	picture_pending?: string;
+	/** Active package theme of the phone system the call originates from */
+	theme?: DesktopTheme | null;
 }
 
 export interface LinkPromptPayload {
@@ -165,9 +169,10 @@ export const offlineApi = (window as unknown as { neopbxOffline: OfflineApi }).n
 export async function setUpTexts(
 	getTexts: () => Promise<Texts> = () => appApi.texts()
 ): Promise<(key: string, vars?: Record<string, string | number>) => string> {
-	const { lang, dir, texts } = await getTexts();
+	const { lang, dir, texts, theme } = await getTexts();
 	document.documentElement.lang = lang;
 	document.documentElement.dir = dir;
+	applyDesktopTheme(document, theme ?? null);
 	const t = (key: string, vars?: Record<string, string | number>) => {
 		let s = texts[key] ?? key;
 		for (const [k, v] of Object.entries(vars ?? {})) s = s.split(`{${k}}`).join(String(v));

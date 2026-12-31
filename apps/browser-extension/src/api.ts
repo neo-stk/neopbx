@@ -229,3 +229,8 @@ export async function placeCall(
 export async function revoke(f: Fetch, server: string, token: string, tokenId: string): Promise<void> {
 	await request(f, server, 'DELETE', `/api/tokens/${encodeURIComponent(tokenId)}`, { bearer: token });
 }
+
+/** Reads the server's active theme JSON (with optional bearer for department overrides). */
+export async function activeTheme(f: Fetch, server: string, bearer?: string): Promise<unknown> {
+	return request(f, server, 'GET', '/api/theme/active', bearer ? { bearer } : {});
+}

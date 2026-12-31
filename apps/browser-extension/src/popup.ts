@@ -4,7 +4,7 @@
  * page once" (activeTab), and the last calls with Call back.
  */
 
-import { ApiError, profile, recentCalls, UNREACHABLE } from './api.ts';
+import { activeTheme, ApiError, profile, recentCalls, UNREACHABLE } from './api.ts';
 import { callNumber, failureText } from './calling.ts';
 import { numberInSelection } from './detect.ts';
 import { serverCountry } from './emergency.ts';
@@ -13,6 +13,7 @@ import { modeNow, originOf, patternOf, siteEnabled } from './sites.ts';
 import { load, save, type Stored } from './storage.ts';
 import { applyTexts } from './strings.ts';
 import { LANG, t } from './texts.ts';
+import { applyExtensionTheme, deserializeTheme, parseActiveTheme, serializeTheme } from './theme.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -121,12 +122,20 @@ async function main(): Promise<void> {
 	document.documentElement.lang = LANG;
 	document.documentElement.dir = ['ar'].includes(LANG) ? 'rtl' : 'ltr';
 	const s = await load();
+	applyExtensionTheme(document, deserializeTheme(s.theme));
 	$('open-options').onclick = () => void chrome.runtime.openOptionsPage();
 	$('settings').onclick = () => void chrome.runtime.openOptionsPage();
 	if (!s.server || !s.token) {
 		$('unpaired').hidden = false;
 		return;
 	}
+	void activeTheme(fetch, s.server, s.token)
+		.then(async (raw) => {
+			const next = parseActiveTheme(raw);
+			applyExtensionTheme(document, next);
+			await save({ theme: serializeTheme(next) });
+		})
+		.catch(() => undefined);
 	$('paired').hidden = false;
 	$('who').textContent = s.extension
 		? t('extension.popup_paired_as', { name: s.account_name, number: s.extension })

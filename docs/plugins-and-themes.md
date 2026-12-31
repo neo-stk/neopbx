@@ -167,9 +167,18 @@ When a theme package is active server-wide, outgoing emails rendered by `brandma
 
 The live-chat widget's public configuration (`GET /widget/v1/w/{key}/config`) includes an optional `theme` object (`accent`, `surface_light`, `surface_dark`, `text_light`, `text_dark`, `radius`) resolved for the widget's department. When no theme package applies, `theme` is omitted and the widget keeps its built-in defaults. Explicit per-widget colours configured by an admin take precedence over the theme's default `accent`.
 
+## Desktop app and browser extension
+
+The desktop app's native pages (setup, incoming call alert, link confirmation, HID picker, screen picker, and offline screen) and the browser extension's pages (popup, options, and confirmation window) read validated theme tokens from `GET /api/theme/active`.
+
+- Only validated `#rrggbb` colours, pixel radii, and light/dark modes are accepted. Contrast checks run on text, call action buttons, and accent text; pairs that fall below `4.5:1` fall back to built-in defaults.
+- Raw custom CSS is never injected into Electron or browser extension origins.
+- The browser extension caches the validated theme in extension storage so popup and confirmation windows draw with the active palette before contacting the server. Clearing the pairing resets the cached theme.
+- The desktop app fetches the active theme per configured phone system and returns it through `neopbx:texts`.
+
 ## Planned follow-up PRs
 
-- PR 2b: apply theme packages to the desktop app, browser extension, and structural Web Caller layout mode.
-- PR 3: plugin runtime (migration `0150`, sandboxed in-process WebAssembly via Apache-2.0 `wazero` and external signed HTTPS plugins), KV storage, encrypted per-plugin secrets, event bus hooks, and custom plugin routes.
-- PR 4: NeoPBX phone hooks (call flow steps, caller lookup/journal providers, call control and dial guardrails) plus UI plugin surfaces.
-- PR 5: mobile app theme sync and declarative plugin cards.
+- PR 2c: structural Web Caller operator layout mode.
+- Part 3 (4 PRs): plugin sandbox helper process (limits and tests first), rights/storage with migration `0150`, network and host-bound secrets, and routes/events.
+- Part 4: plugin pages (separate-origin or sandboxed frame design reviewed first) and NeoPBX phone hooks.
+- Part 5: mobile app theme sync and declarative plugin cards.

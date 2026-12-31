@@ -24,6 +24,8 @@ export interface Stored {
 	blocked: string[];
 	/** The server's emergency numbers as JSON ({server, list}), "" before the first answer (emergency.ts) */
 	emergency_list: string;
+	/** Cached validated theme JSON from GET /api/theme/active, "" when built-in */
+	theme: string;
 }
 
 export const DEFAULTS: Stored = {
@@ -36,7 +38,8 @@ export const DEFAULTS: Stored = {
 	device_id: '',
 	mode: 'allow',
 	blocked: [],
-	emergency_list: ''
+	emergency_list: '',
+	theme: ''
 };
 
 const pairingKey = 'neopbx-pairing';
@@ -119,7 +122,8 @@ export function forgetPairing(area: chrome.storage.StorageArea = chrome.storage.
 			account_name: '',
 			extension: '',
 			token_ended: false,
-			device_id: ''
+			device_id: '',
+			theme: ''
 		},
 		area
 	);
