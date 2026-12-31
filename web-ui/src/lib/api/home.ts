@@ -64,6 +64,7 @@ export const ATTENTION_KINDS = [
 	'site_emergency_line',
 	'site_own_line',
 	'asterisk_outdated',
+	'asterisk_update',
 	'opus_missing',
 	'sip_requests_limited',
 	'address_blocked',

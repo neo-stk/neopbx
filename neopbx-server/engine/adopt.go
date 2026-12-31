@@ -199,6 +199,10 @@ type adoptSnapshot struct {
 	// Bridges are other bridges the legs are in, such as a conference
 	// room's: a takeover that waits keeps them from the orphan clean-up.
 	Bridges []string `json:"bridges,omitempty"`
+	// Leaving are channels that may still be in the call's bridge though they
+	// are no part of it any more: a phone is told first that its transfer
+	// worked (letGoOf). A takeover hangs them up.
+	Leaving []string `json:"leaving,omitempty"`
 	// Comps is what the companions that go on across a restart need
 	// (CompanionTakeover), by name.
 	Comps map[string]json.RawMessage `json:"comps,omitempty"`
@@ -549,6 +553,11 @@ func (c *Call) keepForAdoption() {
 					s.Comps[comp.Name()] = st
 				}
 			}
+		}
+	}
+	for _, l := range c.legs {
+		if l.leaving && !l.left && !l.Destroyed {
+			s.Leaving = append(s.Leaving, string(l.Channel))
 		}
 	}
 	for _, l := range legs {
@@ -1797,7 +1806,14 @@ func (s adoptSnapshot) afterLineCut() adoptSnapshot {
 
 // adoptCall rebuilds one call from its snapshot; it returns why it could
 // not, "" once the call is the engine's.
-func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
+func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) (why string) {
+	defer func() {
+		if why == "" {
+			for _, id := range s.Leaving {
+				e.hangUpLeaving(asterisk.ChannelID(id))
+			}
+		}
+	}()
 	if _, taken := e.calls[s.Call]; taken {
 		return "the call id is taken"
 	}
@@ -1837,7 +1853,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				return whyLineLeft
 			}
 		}
-		got := slices.Clone(br.Channels)
+		got := slices.DeleteFunc(slices.Clone(br.Channels), func(id asterisk.ChannelID) bool { return slices.Contains(s.Leaving, string(id)) })
 		slices.Sort(want)
 		slices.Sort(got)
 		if !slices.Equal(want, got) {
@@ -2098,6 +2114,16 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.publish(LiveCallChanged)
 	c.save()
 	return ""
+}
+
+// hangUpLeaving hangs up a channel a snapshot names as leaving, beside the
+// loop, until Asterisk answered.
+func (e *Engine) hangUpLeaving(id asterisk.ChannelID) {
+	e.beside(func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) }, func(err error) {
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.after(giveUpLast, func() { e.hangUpLeaving(id) })
+		}
+	})
 }
 
 // takeCompanions gives the call its companions with what the former engine's had to

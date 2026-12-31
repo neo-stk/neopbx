@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -121,6 +122,10 @@ const (
 	// older build than the server expects (pbx.ExpectedAsteriskLevel, P159);
 	// what needs the newer one stays off until it is updated.
 	AttentionAsteriskOutdated = "asterisk_outdated"
+	// AttentionAsteriskUpdate: a later build of Asterisk replaced the one that
+	// runs (pbx.AsteriskBuild.Replaced); details name the build, how the server
+	// was installed (install) and the command that updates Asterisk there.
+	AttentionAsteriskUpdate = "asterisk_update"
 	// AttentionCallSettingsOld: calls run on older settings, as the database
 	// could not be read again after a change (#2943); details name since when
 	// and the reason: timeout or error.
@@ -649,6 +654,18 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				attention = append(attention, AttentionItem{
 					Kind: AttentionAsteriskOutdated, Severity: SeverityWarning, Count: 1,
 					Href: "/admin/settings/network#phone-engine", Details: map[string]string{"build": b.User},
+				})
+			}
+			if b, ok := h.d.PBX.AsteriskReplaced(); ok {
+				kind := updater.KindBinary
+				if h.d.Config != nil {
+					kind = updater.ResolveKind(h.d.Config.InstallKind, updater.InContainer)
+				}
+				install, command := asteriskUpdate(kind, os.Getenv("KUBERNETES_SERVICE_HOST") != "")
+				attention = append(attention, AttentionItem{
+					Kind: AttentionAsteriskUpdate, Severity: SeverityWarning, Count: 1,
+					Href:    "/admin/settings/network#phone-engine",
+					Details: map[string]string{"build": b.User, "install": install, "command": command},
 				})
 			}
 			if item, ok, err := h.phonesAwayAttention(ctx, now); err != nil {
@@ -1583,12 +1600,27 @@ func severityRank(s string) int {
 	return 1
 }
 
+// asteriskUpdate is what updates Asterisk on an install of this kind: where the
+// notice says it is ("" for a server somebody runs by hand) and the command, if one
+// does it. The update from the console leaves Asterisk as it is on a native install.
+func asteriskUpdate(kind string, kubernetes bool) (install, command string) {
+	switch {
+	case kubernetes:
+		return "kubernetes", ""
+	case updater.ByRootUnit(kind):
+		return "native", "sudo bash /opt/neopbx/neopbx.sh update --download"
+	case kind == updater.KindDocker:
+		return "docker", "sudo bash /opt/neopbx/neopbx-docker.sh update"
+	}
+	return "", ""
+}
+
 func kindRank(kind string) int {
 	switch kind {
 	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionAsteriskUpdate, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

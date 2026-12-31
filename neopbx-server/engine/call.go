@@ -182,6 +182,9 @@ type Leg struct {
 	// wait; the leg's end stops it.
 	heldBack      bool
 	heldBackTimer *timer
+	// leaving: the leg counts as gone, and its channel is hung up once its
+	// phone was told that its transfer worked (letGoOf).
+	leaving bool
 	// expectLeave is set while the engine has sent the leg into the
 	// dialplan and expects it back (fax, fax detection): its StasisEnd
 	// does not make it gone.
@@ -1373,6 +1376,12 @@ func (c *Call) hangupBeside(l *Leg, cause asterisk.Cause, result LegResult) {
 		l.Result = result
 	}
 	c.hungUp(l, cause, nil)
+	c.askHangup(l, cause)
+}
+
+// askHangup asks Asterisk, beside the loop, to hang up a leg that counts as
+// gone, until it answered.
+func (c *Call) askHangup(l *Leg, cause asterisk.Cause) {
 	id, pause := l.Channel, dialAgainWait
 	var ask func()
 	ask = func() {

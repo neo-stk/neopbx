@@ -292,6 +292,12 @@ type Engine struct {
 	// kept are the devices the SIP keeper holds without their app since the
 	// server's restart (kept.go, #3247)
 	kept map[string]*keptDevice
+	// transferAnswers are the answers to phones about their transfers, by
+	// channel: the first is on its way, the others wait for it (transfer.go)
+	transferAnswers map[asterisk.ChannelID][]transferAnswer
+	// transferPauses are the channels whose phones could not be told and are
+	// left alone for a while (transfer.go)
+	transferPauses map[asterisk.ChannelID]*timer
 	// goneINVITEs are the INVITEs of clients that are gone and whose call
 	// is not here yet, by SIP Call-ID (keepermove.go)
 	goneINVITEs map[string]goneINVITE
@@ -841,6 +847,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()
 		clear(e.linesDown)
+	case asterisk.ChannelDestroyed:
+		e.resumeTransferAnswers(ev.Channel.ID)
+	case asterisk.StasisEnd:
+		e.resumeTransferAnswers(ev.Channel.ID)
 	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
