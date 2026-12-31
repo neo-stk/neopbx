@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
@@ -87,6 +88,36 @@ func TestACallWithoutItsLineNeverReachesAnotherCompany(t *testing.T) {
 				t.Errorf("a number nobody has was not refused: %+v", rec)
 			}
 		} else if rec.Outcome != engine.OutcomeAnswered || rec.TrunkID != c.trunk {
+			t.Errorf("%s: outcome %s on line %s, want %s", c.number, rec.Outcome, rec.TrunkID, c.trunk)
+		}
+	}
+	p.AssertIdle(ctx)
+}
+
+// The same with one company: Alice's number and Bob's each ring on their own
+// line, though Asterisk picks one of the two by the address (#3456).
+func TestACallWithoutItsLineReachesItsNumber(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{Extensions: outsideUsers(), Carrier: &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.AddressDID(1): "alice", carriersim.RegistrationDID(1): "bob"})
+		}})
+	ctx := p.WaitRegistered()
+	for i, c := range []struct{ number, device, trunk string }{
+		{carriersim.AddressDID(1), "a1", calls.TrunkAddress},
+		{carriersim.RegistrationDID(1), "b1", calls.TrunkRegistration},
+	} {
+		key, err := p.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: c.number, From: "+493023125999",
+			Tone: phonefarm.Tones[3], RingTime: 10 * time.Second})
+		must(t, err)
+		in, err := p.Phone(c.device).WaitCall(ctx)
+		must(t, err)
+		must(t, in.Answer(ctx))
+		must(t, in.HearsOnly(ctx, phonefarm.Tones[3]))
+		must(t, p.Carrier.Hangup(ctx, key))
+		rec, err := p.WaitEnded(ctx, fmt.Sprintf("c%d", i+1))
+		must(t, err)
+		if rec.Outcome != engine.OutcomeAnswered || rec.TrunkID != c.trunk {
 			t.Errorf("%s: outcome %s on line %s, want %s", c.number, rec.Outcome, rec.TrunkID, c.trunk)
 		}
 	}

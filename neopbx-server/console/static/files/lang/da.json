@@ -3800,6 +3800,7 @@
     "trace_no_line": "ikke brugt: ingen trunk kunne tage opkaldet",
     "trace_not_registered": "ikke prøvet: ikke registreret",
     "trace_other_company": "et nummer hos en anden virksomhed",
+    "trace_other_line": "et nummer på en anden trunk",
     "trace_own_number": "afviste nummeret på den, der ringer, prøvet igen med vores",
     "trace_refused": "afvist",
     "trace_second_server": "anden server prøvet",

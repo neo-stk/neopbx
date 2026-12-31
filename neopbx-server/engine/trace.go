@@ -60,6 +60,9 @@ const (
 	TraceKnown        = "known"
 	TraceUnknown      = "unknown"
 	TraceOtherCompany = "other_company"
+	// TraceOtherLine: the number of a call that came in on the line is
+	// another one's at the same provider, which sends it on.
+	TraceOtherLine    = "other_line"
 	TraceUsed         = "used"
 	TraceClosedNext   = "closed_next"
 	TraceNoLine       = "no_line"
@@ -110,7 +113,7 @@ var (
 )
 
 var traceWords = set(
-	TraceKnown, TraceUnknown, TraceOtherCompany, TraceUsed, TraceClosedNext, TraceNoLine, TraceTried, TraceSecondServer, TraceOff,
+	TraceKnown, TraceUnknown, TraceOtherCompany, TraceOtherLine, TraceUsed, TraceClosedNext, TraceNoLine, TraceTried, TraceSecondServer, TraceOff,
 	TraceTaken, TraceDialFailed, TraceOwnNumber,
 	string(HoursOpen), string(HoursClosed), string(HoursBreak), string(HoursHoliday),
 	string(DecideInternal), string(DecideOutbound), string(DecideEmergency), string(DecideBlocked), string(DecideRefused),

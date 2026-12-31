@@ -3,6 +3,8 @@ package engine
 import (
 	"cmp"
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,7 +39,7 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 		did := r.DIDs["+494066969002"]
 		did.DepartmentID = "d2"
 		r.DIDs[did.Number] = did
-		r.DIDs["+493023125301"] = DID{Number: "+493023125301", TrunkID: "3", DepartmentID: "d1", Destination: bob}
+		r.DIDs["+493023125301"] = DID{Number: "+493023125301", TrunkID: "3", DepartmentID: "d1", Destination: alice}
 	}
 	line := func(id string, change func(*Trunk)) func(*Routing) {
 		return func(r *Routing) {
@@ -127,18 +129,20 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
 		}, rings: "alice"},
 
-		// This company's calls take the default
-		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice"},
-		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice"},
-		{name: "a call that names the account of the same company's other line", on: "1", called: "s", to: "account3", rings: "alice"},
+		// This company's other line has its calls too (#3456)
+		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice", line: "3"},
+		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice", line: "3"},
+		{name: "a call that names the account of the same company's other line", on: "1", called: "s", to: "account3", rings: "alice", line: "3"},
+		{name: "an account both this company's line and one of the others have", on: "1", called: "s", to: "account2",
+			change: line("3", func(tr *Trunk) { tr.AccountUsers = []string{"account2"} }), rings: "alice", line: "3"},
 		{name: "a main number both companies' lines have", on: "1", called: "04066969000",
 			change: line("1", func(tr *Trunk) { tr.MainNumber = "+494066969000" }), rings: "alice"},
 		{name: "a main number of a line of no company", on: "1", called: "04066969000",
-			change: line("2", func(tr *Trunk) { tr.Departments = nil }), rings: "alice"},
+			change: line("2", func(tr *Trunk) { tr.Departments = nil }), rings: "bob", line: "2"},
 
 		// A line two companies share
 		{name: "a shared line whose default is the number's company's", on: "1", called: "04066969002",
-			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
+			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob", line: "2"},
 		{name: "a shared line whose default is the other company's", on: "1", called: "04066969002",
 			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line, the main number of the other company's line", on: "1", called: "04066969000",
@@ -146,14 +150,36 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 		{name: "a shared line, the account of the other company's line", on: "1", called: "s", to: "account2",
 			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line whose default is the main number's company's", on: "1", called: "04066969000",
-			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
+			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob", line: "2"},
 		{name: "a line whose default is a third company's", on: "1", called: "03023125301",
 			change: func(r *Routing) { r.Departments[alice] = "d3" }, line: "3", why: OutcomeNoRoute},
 
-		// One company: nothing changes
-		{name: "single company, a number of another line", on: "1", called: "04066969002", change: single, rings: "alice"},
-		{name: "single company, another line's main number", on: "1", called: "04066969000", change: single, rings: "alice"},
-		{name: "single company, another line's account", on: "1", called: "s", to: "account2", change: single, rings: "alice"},
+		// One company: another line at the provider has its calls too
+		{name: "single company, a number of another line", on: "1", called: "04066969002", change: single, rings: "bob", line: "2"},
+		{name: "single company, another line's main number", on: "1", called: "04066969000", change: single, rings: "bob", line: "2"},
+		{name: "single company, another line's account", on: "1", called: "s", to: "account2", change: single, rings: "bob", line: "2"},
+		{name: "single company, a number of another line, no default destination", on: "1", called: "04066969002", change: func(r *Routing) {
+			single(r)
+			line("1", func(tr *Trunk) { tr.Default = Ref{} })(r)
+		}, rings: "bob", line: "2"},
+		{name: "single company, a number of another line that is off", on: "1", called: "04066969002", change: func(r *Routing) {
+			single(r)
+			line("2", func(tr *Trunk) { tr.Enabled = false })(r)
+		}, line: "2", why: OutcomeNoRoute},
+		{name: "single company, a number of a line at another provider", on: "1", called: "04066969002",
+			change: func(r *Routing) { single(r); apart(r) }, rings: "alice"},
+		{name: "single company, a main number at another provider", on: "1", called: "04066969000",
+			change: func(r *Routing) { single(r); apart(r) }, rings: "alice"},
+		{name: "single company, an account at another provider", on: "1", called: "s", to: "account2",
+			change: func(r *Routing) { single(r); apart(r) }, rings: "alice"},
+		{name: "single company, a main number a bridge at the same address has too", on: "1", called: "04066969000", change: func(r *Routing) {
+			single(r)
+			apart(r)
+			bridge := r.Trunks["1"]
+			bridge.ID, bridge.MainNumber, bridge.Numbers, bridge.Bridge = "0", "+494066969000", nil, &BridgeLink{Prefix: "8", LocalID: "srvhere"}
+			r.Trunks["0"] = bridge
+		}, rings: "alice"},
+		{name: "single company, a number of this line", on: "1", called: "03023125001", change: single, rings: "alice"},
 		{name: "single company, a number nobody has", on: "1", called: "03023125777", change: single, rings: "alice"},
 		{name: "single company, a call without a number", on: "1", called: "s", change: single, rings: "alice"},
 	} {
@@ -180,6 +206,11 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 				t.Errorf("Bob rings: %v", got)
 			}
 			rec := h.call("c1")
+			if other := slices.ContainsFunc(rec.Trace, func(s TraceStep) bool {
+				return s.Result == TraceOtherLine && s.Target == trunkRef("1")
+			}); other != (c.line != "" && !strings.Contains(c.name, "other company") && !strings.Contains(c.name, "third company")) {
+				t.Errorf("the trace says that line 1 brought it for another: %v, %+v", other, rec.Trace)
+			}
 			if want := cmp.Or(c.line, c.on); rec.TrunkID != want || rec.From.TrunkID != want || rec.Legs[0].TrunkID != want ||
 				callsOn(t, h, want) != map[bool]int{true: 1}[c.rings != ""] {
 				t.Errorf("the call is on line %s, want %s", rec.TrunkID, want)
@@ -217,8 +248,15 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 		after     time.Duration
 		apart     bool // line 2 is at another provider
 		mayBe     bool // it was at the same one, and its name leads elsewhere now
+		single    bool // both lines are one company's
 		rings     bool
 	}{
+		{name: "one company, the direct number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", single: true, rings: true},
+		{name: "one company, the line's main number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"}, called: "04066969000", single: true, rings: true},
+		{name: "one company, the account called", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"},
+			called: "s", to: "account2", single: true, rings: true},
+		{name: "one company, after the hour", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002",
+			after: 61 * time.Minute, single: true},
 		{name: "the direct number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", rings: true},
 		{name: "the line's main number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"}, called: "04066969000", rings: true},
 		{name: "the server's number shown, the account called", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"},
@@ -242,6 +280,9 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 				one.Departments, one.Default = map[string]int{"d2": 0}, bob
 				two.Departments, two.Default, two.AccountUsers = map[string]int{"d1": 0}, alice, []string{"account2"}
 				two.Inbound = false
+				if c.single {
+					r.MultiCompany, r.DepartmentEmergency, r.Emergency = false, nil, c.emergency
+				}
 				if !c.apart {
 					two.Domain = one.Domain
 				}

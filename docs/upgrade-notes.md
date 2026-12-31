@@ -3,6 +3,17 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Two trunks at one provider: calls ring where the number says
+
+Only with two or more trunks at the same provider. On a server with several companies, only where both trunks are of one
+company, one of them is of none, or companies share one. A call for a number of one
+trunk that arrived on the other went to that other trunk's default destination, or was refused. Now it rings where the
+number says, and the call log shows it on the number's own trunk, with that trunk's call limit. When that trunk is switched
+off or takes no incoming calls, the call is refused, where it rang at the other trunk's default destination before. If you relied on the
+default destination for such calls, set the destination on the number itself. Two trunks that name the provider's server by
+different host names count as the same provider once one of them was saved, as long as both names lead to the same
+addresses.
+
 ## Snom, Mitel and AudioCodes phones load the phonebook
 
 Where **Phones load the phonebook** is on in the provisioning settings, these phones load it too from their next fetch, as

@@ -3800,6 +3800,7 @@
     "trace_no_line": "nefolosită: niciun trunchi nu a putut prelua apelul",
     "trace_not_registered": "neîncercată: neînregistrată",
     "trace_other_company": "un număr al altei companii",
+    "trace_other_line": "un număr al altui trunchi",
     "trace_own_number": "a refuzat numărul apelantului, încercat din nou cu al nostru",
     "trace_refused": "refuzat",
     "trace_second_server": "al doilea server încercat",

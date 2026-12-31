@@ -3800,6 +3800,7 @@
     "trace_no_line": "nem használva: egyik trönk sem tudta fogadni a hívást",
     "trace_not_registered": "nem próbálva: nincs regisztrálva",
     "trace_other_company": "egy másik cég száma",
+    "trace_other_line": "egy másik trönk száma",
     "trace_own_number": "elutasította a hívó számát, újra próbálva a miénkkel",
     "trace_refused": "elutasítva",
     "trace_second_server": "második kiszolgáló megpróbálva",
