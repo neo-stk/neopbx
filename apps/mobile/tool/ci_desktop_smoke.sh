@@ -54,9 +54,14 @@ if [ "$device" != windows ] && sudo -n true 2>/dev/null; then root_policy=requir
 
 # On Windows the app needs its helper program next to it, as the installed one
 # has it: the log's folder and the policy file are its work.
-if [ "$device" = windows ]; then bash tool/fax_printer.sh build/windows/x64/runner/Debug windows; fi
+if [ "$device" = windows ]; then bash tool/fax_printer.sh "build/windows/$(bash tool/windows_arch.sh)/runner/Debug" windows; fi
+
+# GitHub's Windows 11 image for ARM refuses every program's tray icon (Shell_NotifyIcon: E_FAIL)
+tray=required
+if [ "$device" = windows ] && [ "$(bash tool/windows_arch.sh)" = arm64 ]; then tray=optional; fi
 
 flutter test integration_test/desktop_smoke_test.dart -d "$device" \
+  --dart-define="NEOPBX_TEST_TRAY=$tray" \
   --dart-define=NEOPBX_ALLOW_HTTP=true \
   --dart-define="NEOPBX_TEST_URL=http://127.0.0.1:$port" \
   --dart-define="NEOPBX_TEST_PASSWORD=$password" \

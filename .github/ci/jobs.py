@@ -128,10 +128,14 @@ OWN = {
                           "apps/mobile/test/core/platform/desktop_connectivity_test.dart"],
     "desktop-packages": ["apps/mobile/linux/**", "apps/mobile/windows/**", "apps/mobile/tool/package_*",
                          "apps/mobile/tool/ci_desktop_packages.sh", "apps/mobile/tool/*fax_printer*",
+                         "apps/mobile/tool/windows_*", "apps/mobile/tool/ci_desktop_smoke.sh",
+                         "apps/mobile/tool/ci_desktop_standin_calls.sh", "apps/mobile/integration_test/desktop_standin_calls_test.dart",
+                         "apps/mobile/packages/call_engine/tool/asterisk_test/standin*",
                          "@helper"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/sipcore/**"],
     "sip-core-macos": ["apps/mobile/packages/sip_core/**"],
     "sip-core-windows": ["apps/mobile/packages/sip_core/**"],
+    "sip-core-windows-arm64": ["apps/mobile/packages/sip_core/**"],
     "sip-core-android": ["apps/mobile/packages/sip_core/**"],
     "sip-core-ios": ["apps/mobile/packages/sip_core/**"],
 }
@@ -522,6 +526,7 @@ LANES = [
     ["mobile-calling-android", "mobile-car-e2e-android", "asterisk", "sip-core-linux"],
     ["sip-core-android", "mobile-car-android", "mobile-telecom-android", "mobile-call-engine"],
     ["desktop-calls", "sip-core-windows"],
+    ["sip-core-windows-arm64"],
     # Two of the five macOS runners stay free for a release's packages
     ["mobile-ios", "mobile-car-ios", "mobile-telecom-ios"],
     ["desktop-app-macos", "sip-core-macos"],

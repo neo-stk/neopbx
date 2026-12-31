@@ -301,6 +301,8 @@ type controlServer struct {
 	phoneC  *phonefarm.Phone
 	speaker *speakerAnalyser
 	audio   *audioKeeper
+	// mic turns the app's microphone tone on and off where it has one device with the speaker, else nil
+	mic *toneSwitch
 
 	mu          sync.Mutex
 	activeCallB *phonefarm.Call
@@ -482,6 +484,9 @@ func (c *controlServer) checkTwoWay(ctx context.Context) error {
 	if callB == nil {
 		return errors.New("no active phone B call")
 	}
+	if c.mic != nil {
+		return c.inTurns(ctx, callB, phoneBToneHz)
+	}
 	var wg sync.WaitGroup
 	errCh := make(chan error, 2)
 	wg.Add(2)
@@ -559,6 +564,11 @@ func (c *controlServer) verifyDTMF(w http.ResponseWriter, r *http.Request) {
 	if in.Muted {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
+	}
+	if c.mic != nil {
+		callB.Mute(true)
+		c.mic.on.Store(true)
+		defer func() { c.mic.on.Store(false); callB.Mute(false) }()
 	}
 	// WaitDTMF returns on the first RFC 4733 packet of the final digit; wait
 	// for normal engine audio to resume so the DTMF end packet has cleared

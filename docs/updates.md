@@ -504,8 +504,8 @@ queue knows no priority. Three things keep a release from waiting behind tests:
 
 ## The desktop app
 
-The desktop app ships for Windows (an installer for one person and an MSI for every person on the
-computer), macOS (one disk image for Apple silicon and Intel) and Linux (deb, rpm and AppImage). The
+The desktop app ships for Windows on x64 and on ARM64 (an installer for one person and an MSI for every
+person on the computer), macOS (one disk image for Apple silicon and Intel) and Linux (deb, rpm and AppImage). The
 app checks its own releases the same way:
 a GitHub release tagged `desktop-vX.Y.Z` with `manifest.json` (product `neopbx-desktop`, one
 file per package with `os`, `arch`, `size_bytes` and `sha256`) and `manifest.json.sig`, signed
@@ -518,14 +518,14 @@ not match, it installs nothing. It installs only when no call runs (docs/mobile.
 A tag `desktop-vX.Y.Z` on a commit of main starts the workflow Desktop release
 (`.github/workflows/desktop-release.yml`); a tag on any other commit is refused. Each system builds in
 a job of its own (`.github/workflows/desktop-release-build.yml`, no secrets): Windows (installer and
-MSI), macOS (disk image, signed in the job after it) and Linux (deb, rpm, AppImage), with that
+MSI, on x64 and on ARM64), macOS (disk image, signed in the job after it) and Linux (deb, rpm, AppImage), with that
 version as build name and
 `NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`). Each job prints its packages' SHA-256
 sums as its output. The sign job takes each system's artifact by its name and checks it with
 `apps/mobile/tool/desktop_release_check.sh`: exactly that system's packages (`releasesign
 desktop-names`), with the sums its job printed. Only then does it write and sign the manifest with
-`releasesign desktop`, which needs the full set of the systems that ship (`desktopShipped`: the five
-Windows and Linux packages and the disk image) and nothing else, and check it with
+`releasesign desktop`, which needs the full set of the systems that ship (`desktopShipped`: four packages
+for Windows, three for Linux and the disk image) and nothing else, and check it with
 `releasesign desktop-verify` against the public key the app carries. The job publish then compares
 the files with the sums the sign job printed and publishes the release. Its token alone may write to
 the repository; it runs on a tag only and has no code of the repository. The

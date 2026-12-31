@@ -17,6 +17,8 @@ import (
 var desktopTestPackages = map[string][2]string{
 	"neopbx-desktop-1.2.0-windows-x64.exe":       {"windows", "x64"},
 	"neopbx-desktop-1.2.0-windows-x64.msi":       {"windows", "x64"},
+	"neopbx-desktop-1.2.0-windows-arm64.exe":     {"windows", "arm64"},
+	"neopbx-desktop-1.2.0-windows-arm64.msi":     {"windows", "arm64"},
 	"neopbx-desktop-1.2.0-linux-amd64.deb":       {"linux", "amd64"},
 	"neopbx-desktop-1.2.0-linux-x86_64.rpm":      {"linux", "x86_64"},
 	"neopbx-desktop-1.2.0-macos-universal.dmg":   {"macos", "universal"},

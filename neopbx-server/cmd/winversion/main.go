@@ -2,7 +2,7 @@
 // takes from the program's folder: who made it, what it is and its version, as Windows shows them in
 // the file's properties and in the Task Manager.
 //
-//	winversion -version 1.2.3-rc.1 -description "NeoPBX Fax" -name neopbx-fax-printer.exe -out DIR/version_windows_amd64.syso
+//	winversion -version 1.2.3-rc.1 -description "NeoPBX Fax" -name neopbx-fax-printer.exe -arch amd64 -out DIR/version_windows_amd64.syso
 package main
 
 import (
@@ -20,10 +20,11 @@ func main() {
 	version := flag.String("version", "", "X.Y.Z, or X.Y.Z-rc.N")
 	description := flag.String("description", "", "what the program is")
 	name := flag.String("name", "", "the program's file name")
+	arch := flag.String("arch", "amd64", "the program's processor: amd64 or arm64")
 	out := flag.String("out", "", "the .syso file")
 	flag.Parse()
 	numbers, err := parseVersion(*version)
-	if err != nil || *description == "" || *name == "" || *out == "" {
+	if err != nil || *description == "" || *name == "" || *out == "" || machines[*arch] == [2]uint16{} {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -37,7 +38,7 @@ func main() {
 		{"ProductName", "NeoPBX"},
 		{"ProductVersion", *version},
 	})
-	if err := os.WriteFile(*out, object(resource), 0o644); err != nil {
+	if err := os.WriteFile(*out, object(*arch, resource), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "winversion:", err)
 		os.Exit(1)
 	}
@@ -117,9 +118,13 @@ func versionInfo(v [4]uint16, values [][2]string) []byte {
 		block("VarFileInfo", nil, true, block("Translation", []byte{0x09, 0x04, 0xB0, 0x04}, false)))
 }
 
-// object is a COFF object for x64 with one section, .rsrc, that holds the version resource (type 16,
-// name 1, language 1033) and one relocation: the resource's address, which the linker fills in.
-func object(resource []byte) []byte {
+// machines are the processors an object can be for: the file header's machine and the relocation that is
+// an address without the image's base (IMAGE_REL_AMD64_ADDR32NB, IMAGE_REL_ARM64_ADDR32NB).
+var machines = map[string][2]uint16{"amd64": {0x8664, 3}, "arm64": {0xAA64, 2}}
+
+// object is a COFF object for the processor arch with one section, .rsrc, that holds the version resource
+// (type 16, name 1, language 1033) and one relocation: the resource's address, which the linker fills in.
+func object(arch string, resource []byte) []byte {
 	const (
 		headerSize  = 20 + 40
 		treeSize    = 3*(16+8) + 16
@@ -150,14 +155,14 @@ func object(resource []byte) []byte {
 			_ = binary.Write(&b, le, x)
 		}
 	}
-	// The file: x64, one section, one symbol
-	write(uint16(0x8664), uint16(1), uint32(0), symbols, uint32(1), uint16(0), uint16(0))
+	// The file: one section, one symbol
+	write(machines[arch][0], uint16(1), uint32(0), symbols, uint32(1), uint16(0), uint16(0))
 	// The section: initialized data, readable
 	write([8]byte{'.', 'r', 's', 'r', 'c'}, uint32(0), uint32(0), uint32(len(data)), uint32(headerSize), relocations,
 		uint32(0), uint16(1), uint16(0), uint32(0x40000040))
 	b.Write(data)
-	// IMAGE_REL_AMD64_ADDR32NB against the section's symbol
-	write(uint32(entryOffset), uint32(0), uint16(3))
+	// The address, against the section's symbol
+	write(uint32(entryOffset), uint32(0), machines[arch][1])
 	write([8]byte{'.', 'r', 's', 'r', 'c'}, uint32(0), int16(1), uint16(0), uint8(3), uint8(0))
 	write(uint32(4)) // an empty string table
 	return b.Bytes()

@@ -315,6 +315,7 @@ class DesktopUpdater {
     required this._fetch,
     required this._open,
     required this._key,
+    this.better,
     this.product = UpdateProduct.desktop,
     this.packageDeadline = const Duration(minutes: 20),
     this.source = 'https://api.github.com/repos/neo-stk/neopbx/releases',
@@ -327,6 +328,10 @@ class DesktopUpdater {
   /// windows, macos, linux or android; and x64 or arm64.
   final String os;
   final String arch;
+
+  /// The computer's own processor where it is another than this build's: a
+  /// build for x64 that runs in emulation on ARM. A package for it comes first.
+  final String? better;
 
   /// The package this install came from (exe, msi, dmg, appimage, deb, rpm, apk):
   /// an update comes as the same kind.
@@ -428,7 +433,9 @@ class DesktopUpdater {
     final m = _parseManifest(manifest);
     if (m.$1 != bestVersion) throw UpdateException(UpdateProblem.badManifest, 'version ${m.$1} in ${best['tag_name']}');
     if (m.$3 && !prerelease) throw UpdateException(UpdateProblem.badManifest, 'pre-release ${m.$1}');
-    final package = m.$2.where((p) => p.os == os && archFits(p.arch, arch, os) && kindFits(p.name, kind)).firstOrNull;
+    UpdatePackage? packageFor(String arch) =>
+        m.$2.where((p) => p.os == os && archFits(p.arch, arch, os) && kindFits(p.name, kind)).firstOrNull;
+    final package = (better == null ? null : packageFor(better!)) ?? packageFor(arch);
     if (package == null) throw UpdateException(UpdateProblem.noPackage, '$os $arch $kind');
     final url = asset(package.name);
     if (url == null) throw UpdateException(UpdateProblem.noPackage, package.name);

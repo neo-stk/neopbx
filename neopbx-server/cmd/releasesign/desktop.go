@@ -23,17 +23,19 @@ import (
 // release tagged desktop-vX.Y.Z (#1519).
 const desktopProduct = "neopbx-desktop"
 
-// desktopPackages is what the release builds per system: the processor and the kind after the name's
-// version and system, as the package scripts write them (apps/mobile/tool/package_*.sh).
+// desktopPackages is what each build job of the release makes: the processor and the kind after the name's
+// version and system, as the package scripts write them (apps/mobile/tool/package_*.sh). A job is named
+// after its system, with the processor behind it where another job builds for the same system.
 var desktopPackages = map[string][]string{
-	"linux":   {"amd64.deb", "x86_64.AppImage", "x86_64.rpm"},
-	"macos":   {"universal.dmg"},
-	"windows": {"x64.exe", "x64.msi"},
+	"linux":         {"amd64.deb", "x86_64.AppImage", "x86_64.rpm"},
+	"macos":         {"universal.dmg"},
+	"windows":       {"x64.exe", "x64.msi"},
+	"windows-arm64": {"arm64.exe", "arm64.msi"},
 }
 
-// desktopShipped are the systems a release signs and publishes: their packages are its full set, each
+// desktopShipped are the jobs whose packages a release signs and publishes: they are its full set, each
 // one there and nothing else.
-var desktopShipped = []string{"linux", "macos", "windows"}
+var desktopShipped = []string{"linux", "macos", "windows", "windows-arm64"}
 
 var (
 	desktopVersion = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
@@ -41,13 +43,14 @@ var (
 	desktopCommit  = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-// desktopNames is the file names for version of what one system builds, or of the full set that ships ("").
-func desktopNames(version, system string) []string {
+// desktopNames is the file names for version of what one job builds, or of the full set that ships ("").
+func desktopNames(version, part string) []string {
 	var names []string
-	for goos, packages := range desktopPackages {
-		if system != "" && goos != system || system == "" && !slices.Contains(desktopShipped, goos) {
+	for of, packages := range desktopPackages {
+		if part != "" && of != part || part == "" && !slices.Contains(desktopShipped, of) {
 			continue
 		}
+		goos, _, _ := strings.Cut(of, "-")
 		for _, p := range packages {
 			names = append(names, desktopProduct+"-"+version+"-"+goos+"-"+p)
 		}
@@ -68,7 +71,10 @@ func desktopFile(name, version string) (goos, arch string, ok bool) {
 		return "", "", false
 	}
 	goos, rest, ok = strings.Cut(rest, "-")
-	if !ok || !slices.Contains(desktopShipped, goos) || !slices.Contains(desktopPackages[goos], rest) {
+	if !ok || !slices.ContainsFunc(desktopShipped, func(part string) bool {
+		of, _, _ := strings.Cut(part, "-")
+		return of == goos && slices.Contains(desktopPackages[part], rest)
+	}) {
 		return "", "", false
 	}
 	arch, _, _ = strings.Cut(rest, ".")
@@ -89,17 +95,17 @@ func desktopFullSet(names []string, version string) error {
 	return nil
 }
 
-// desktopNamesCommand prints the full set's names, of one system with -os: the release workflow checks
+// desktopNamesCommand prints the full set's names, of one build job with -os: the release workflow checks
 // each build job's packages against it.
 func desktopNamesCommand(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("desktop-names", flag.ContinueOnError)
 	version := fs.String("version", "", "the release's version")
-	system := fs.String("os", "", "one system: linux, macos or windows")
+	system := fs.String("os", "", "one build job: linux, macos, windows or windows-arm64")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !desktopVersion.MatchString(*version) || (*system != "" && desktopPackages[*system] == nil) {
-		return errors.New("a -version X.Y.Z and an -os linux, macos or windows are needed")
+		return errors.New("a -version X.Y.Z and an -os linux, macos, windows or windows-arm64 are needed")
 	}
 	for _, name := range desktopNames(*version, *system) {
 		fmt.Fprintln(stdout, name)

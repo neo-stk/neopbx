@@ -4,8 +4,9 @@
 #
 #   tool/ci_desktop_standin_calls.sh linux|macos|windows
 #
-# CALL_ENGINE_MIC_CMD and CALL_ENGINE_SPEAKER_CMD feed the app's microphone and record what it plays
-# (packages/call_engine/tool/asterisk_test/standin.go). macOS gets them here, with two virtual devices.
+# What feeds the app's microphone and records what it plays (openSound in
+# packages/call_engine/tool/asterisk_test) is set here: on macOS two virtual devices, on Windows one. On
+# Linux whoever calls this sets CALL_ENGINE_MIC_CMD and CALL_ENGINE_SPEAKER_CMD.
 set -euo pipefail
 
 device="${1:?linux, macos or windows}"
@@ -24,7 +25,15 @@ if [ "$device" = macos ]; then
   [ -n "$into" ] || { echo "ci_desktop_standin_calls.sh: ffmpeg does not list BlackHole 2ch" >&2; exit 1; }
   pcm='-f s16le -ar 48000 -ac 1'
   export CALL_ENGINE_MIC_CMD="ffmpeg -hide_banner -loglevel error -fflags nobuffer $pcm -i pipe:0 -f audiotoolbox -audio_device_index $into -"
-  export CALL_ENGINE_SPEAKER_CMD="ffmpeg -hide_banner -loglevel error -nostdin -fflags nobuffer -f avfoundation -i ':BlackHole 16ch' $pcm -flush_packets 1 pipe:1"
+  listen="$(mktemp -d)/mac_listen"
+  swiftc -O -o "$listen" tool/mac_listen.swift
+  export CALL_ENGINE_SPEAKER_CMD="'$listen' 'BlackHole 16ch'"
+fi
+if [ "$device" = windows ]; then
+  pwsh -NoProfile -File tool/windows_sound_devices.ps1
+  export CALL_ENGINE_MIC_DEVICE='Speakers (VB' CALL_ENGINE_SPEAKER_DEVICE='CABLE Output (VB'
+  (cd packages/call_engine/tool/asterisk_test && go test -count=1 -run TestTheCableIsHeard .)
+  bash tool/fax_printer.sh "build/windows/$(bash tool/windows_arch.sh)/runner/Debug" windows
 fi
 if [ "$device" = linux ]; then
   XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" XDG_STATE_HOME="$(mktemp -d)"

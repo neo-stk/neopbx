@@ -652,6 +652,10 @@ def needs_for(expected, results=None):
     return n
 
 
+# The build jobs of the desktop release, each with its own packages
+DESKTOP_PARTS = ("linux", "windows", "windows-arm64", "macos")
+
+
 def _workflow_jobs(text):
     """The jobs of a workflow file by name, each as its text (two-space job keys under jobs:)."""
     jobs, current = {}, None
@@ -697,25 +701,25 @@ class DesktopRelease(unittest.TestCase):
                 broken.append("the key in a step that runs without a tag push")
         if "secrets" in build:
             broken.append("a secret in the build workflow")
-        for part in ("linux", "windows", "macos"):
+        for part in DESKTOP_PARTS:
             call = jobs.get(part, "")
-            if "uses: ./.github/workflows/desktop-release-build.yml" not in call or f"part: {part}" not in call:
+            if "uses: ./.github/workflows/desktop-release-build.yml" not in call or f"part: {part}\n" not in call:
                 broken.append(f"no build job of its own for {part}")
             if "secrets" in call:
                 broken.append(f"a secret handed to the {part} build")
         sign = _steps(jobs.get("sign", ""))
         if "pattern:" in jobs.get("sign", "") or "merge-multiple" in jobs.get("sign", ""):
             broken.append("artifacts merged by a pattern")
-        for part in ("linux", "windows", "macos"):
+        for part in DESKTOP_PARTS:
             name = "macos-signed" if part == "macos" else part
-            if not any(f"name: desktop-release-{name}\n" in step and f"path: parts/{part}" in step for step in sign):
+            if not any(f"name: desktop-release-{name}\n" in step and f"path: parts/{part}\n" in step + "\n" for step in sign):
                 broken.append(f"the {part} artifact not taken by its name into its own folder")
 
         def first(pred):
             return next((i for i, step in enumerate(sign) if pred(step)), None)
 
         check = first(lambda step: "desktop_release_check.sh" in step
-                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "macos-sign")))
+                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "windows-arm64", "macos-sign")))
         signs = [i for i, step in enumerate(sign) if re.search(r"releasesign\"? desktop -dir", step)]
         if check is None or not signs or min(signs) < check:
             broken.append("no compare with the build jobs' sums before the sign")
@@ -746,7 +750,7 @@ class DesktopRelease(unittest.TestCase):
         if "git merge-base --is-ancestor" not in jobs.get("check", "") or "fetch-depth: 0" not in jobs.get("check", ""):
             broken.append("a tag not checked against main")
         moved = " ".join(re.findall(r"^\s*mv (parts/.*) dist/\s*$", jobs.get("sign", ""), re.M))
-        if any(f"parts/{part}/*" not in moved for part in ("linux", "windows", "macos")):
+        if any(f"parts/{part}/*" not in moved for part in DESKTOP_PARTS):
             broken.append("a system missing in what is signed")
         return broken
 
@@ -874,7 +878,7 @@ class DesktopRelease(unittest.TestCase):
                 t.replace("  publish:\n", "  publish:\n    # neopbx-server\n", 1), b),
             "a tag not checked against main": lambda t, b: (t.replace("git merge-base --is-ancestor", "true", 1), b),
             "a system missing in what is signed": lambda t, b: (
-                t.replace("mv parts/linux/* parts/windows/* parts/macos/* dist/", "mv parts/linux/* parts/windows/* dist/", 1), b),
+                t.replace("parts/windows-arm64/* parts/macos/* dist/", "parts/macos/* dist/", 1), b),
             "a trigger other than a tag push or a dry run by hand": lambda t, b: (t.replace("on:\n", "on:\n  pull_request:\n", 1), b),
         }
         for reason, mutate in mutations.items():

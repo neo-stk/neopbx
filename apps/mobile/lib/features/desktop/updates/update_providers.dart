@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/platform/desktop_platform.dart';
+import '../../../core/platform/windows_machine.dart';
 import '../../../core/platform/windows_paths.dart';
 import '../../calls/call_providers.dart';
 import '../../fax/fax_providers.dart';
@@ -712,6 +713,7 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
       _ => 'linux',
     },
     arch: Platform.version.contains('arm64') ? 'arm64' : 'x64',
+    better: windowsOnArm() ? 'arm64' : null,
     kind: installKind()!,
     fetch: http.get,
     open: http.open,

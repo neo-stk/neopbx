@@ -194,9 +194,10 @@ linux() {
 }
 
 windows() {
-  local exe msi
-  exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.exe)"
-  msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.msi)"
+  local exe msi arch
+  arch="$(bash tool/windows_arch.sh)"
+  exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-"$arch".exe)"
+  msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-"$arch".msi)"
   local uninstall_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.neopbx.app'
   local local_app_data
   local_app_data="$(cygpath -u "$LOCALAPPDATA")"
@@ -229,8 +230,10 @@ windows() {
   local printer_data="$APPDATA\\NeoPBX\\fax-printer"
   # The Visual C++ runtime comes with the app (#1970): a Windows without it starts the app all the same
   runtime_beside() {
-    local f
-    for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+    local f names=(msvcp140.dll vcruntime140.dll)
+    # For x64 programs alone
+    [ "$arch" = arm64 ] || names+=(vcruntime140_1.dll)
+    for f in "${names[@]}"; do
       [ -f "$1/$f" ] || fail "$2: $f is not next to neopbx.exe"
     done
     echo "$2: the Visual C++ runtime is next to neopbx.exe"
@@ -258,7 +261,7 @@ windows() {
     next="${version%.*}.$((${version##*.} + 1))"
     bash tool/package_windows.sh "$next" >/dev/null
     work="$(mktemp -d)"
-    cp "$packages/neopbx-desktop-$next-windows-x64.exe" "$work/"
+    cp "$packages/neopbx-desktop-$next-windows-$arch.exe" "$work/"
     cp "$dir/neopbx-fax-printer.exe" "$work/neopbx-update.exe"
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$dir/neopbx.exe" >"$home/out.log" 2>&1 &
@@ -272,7 +275,7 @@ windows() {
     helper() {
       local at="$1"
       "$work/neopbx-update.exe" update helper --kind exe --dir "$(cygpath -w "$dir")" \
-        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-x64.exe")" --version "$next" --app-pid "$winpid" \
+        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-$arch.exe")" --version "$next" --app-pid "$winpid" \
         --result "$result" --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" \
         --nonce 0123456789abcdef0123456789abcdef --hidden >/dev/null 2>&1 &
       for _ in $(seq 1 30); do [ -s "$at/status" ] && break; sleep 1; done
@@ -350,9 +353,14 @@ windows() {
   # a watcher started before the app sees it on screen (#2401). It takes about 0.1 s on the runners. A
   # runner that stood still for a moment gets up to three starts, and an app that waits for something
   # before it shows the window is late in each.
-  local printhome printapp seen watcher shown try
+  local printhome printapp seen watcher looker shown try
   for try in 1 2 3; do
     printhome="$(mktemp -d)"
+    powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" \
+      -Ready "$(cygpath -w "$printhome/looks")" -Stop "$(cygpath -w "$printhome/stop")" >"$printhome/windows.txt" 2>&1 &
+    looker=$!
+    for _ in $(seq 1 120); do [ -e "$printhome/looks" ] && break; sleep 0.5; done
+    [ -e "$printhome/looks" ] || fail "nobody looks at the app's windows: $(cat "$printhome/windows.txt")"
     powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_fax_window_time.ps1")" \
       -Seconds 30 -Ready "$(cygpath -w "$printhome/ready")" >"$printhome/visible.txt" 2>&1 &
     watcher=$!
@@ -362,13 +370,10 @@ windows() {
     printapp=$!
     for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
     grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
-    # Read for 12 s by the clock: each look starts a PowerShell, which takes a second or more itself
-    seen=''
-    local until=$((SECONDS + 12))
-    while [ "$SECONDS" -lt "$until" ]; do
-      seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX' || true)"$'\n'
-      sleep 0.5
-    done
+    sleep 12
+    : >"$printhome/stop"
+    wait "$looker" 2>/dev/null || true
+    seen="$(tr -d '\r' <"$printhome/windows.txt" | sort -u)"
     grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
     if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
     grep -q '^NeoPBX Fax|visible' <<<"$seen" || fail "a print's start showed no fax window: $seen"
@@ -467,11 +472,11 @@ windows() {
   msi_version="${version%%-*}"
   next="${msi_version%.*}.$((${msi_version##*.} + 1))"
   bash tool/package_windows.sh "$next" >/dev/null
-  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
+  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-"$arch".msi)"
   source="$(mktemp -d)"
   cp "$next_msi" "$source/"
-  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"x64","size_bytes":%s,"sha256":"%s"}]}' \
-    "$next" "$(basename "$next_msi")" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
+  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"%s","size_bytes":%s,"sha256":"%s"}]}' \
+    "$next" "$(basename "$next_msi")" "$arch" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
   other_key="$(mktemp -d)"
   openssl genpkey -algorithm ed25519 -out "$other_key/key.pem"
   openssl pkeyutl -sign -inkey "$other_key/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"

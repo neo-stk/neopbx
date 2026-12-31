@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -22,8 +22,8 @@ import (
 // hands the app's SIP socket to it. The phones are the farm's, speaking as a browser does. 112 is one of them:
 // nothing leaves the machine.
 //
-// CALL_ENGINE_STANDIN_LISTEN is where the stand-in takes the socket. CALL_ENGINE_MIC_CMD plays what it reads
-// into the app's microphone, CALL_ENGINE_SPEAKER_CMD writes what the app plays, both as 48 kHz mono s16le.
+// CALL_ENGINE_STANDIN_LISTEN is where the stand-in takes the socket. The app's microphone and speaker are
+// virtual devices (openSound).
 
 // The same tone as phone B's, far enough from the microphone's: the app's echo canceller takes a closer one
 // (1900 Hz beside 2200 Hz) for the microphone's echo and silences it.
@@ -62,10 +62,11 @@ func runStandin(driverCmd string) error {
 	defer func() { _ = emergency.Close() }()
 
 	speaker := newSpeakerAnalyser()
-	if err := startSoundCommands(ctx, speaker); err != nil {
+	mic, err := startSound(ctx, speaker)
+	if err != nil {
 		return err
 	}
-	ctl := &controlServer{runCtx: ctx, phoneB: phoneB, phoneC: phoneC, speaker: speaker, audio: newAudioKeeper()}
+	ctl := &controlServer{runCtx: ctx, mic: mic, phoneB: phoneB, phoneC: phoneC, speaker: speaker, audio: newAudioKeeper()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /verify/registered", func(w http.ResponseWriter, r *http.Request) {
 		for until := time.Now().Add(stepTimeout); time.Now().Before(until); time.Sleep(200 * time.Millisecond) {
@@ -147,49 +148,51 @@ func ownAddress() string {
 	return c.LocalAddr().(*net.UDPAddr).IP.String()
 }
 
-// startSoundCommands gives the app a microphone that hears a tone, and listens to what it plays.
-func startSoundCommands(ctx context.Context, speaker *speakerAnalyser) error {
-	run := func(name string) (*exec.Cmd, error) {
-		line := strings.TrimSpace(os.Getenv(name))
-		if line == "" {
-			return nil, errors.New(name + " is required")
-		}
-		cmd := exec.CommandContext(ctx, "bash", "-c", "exec "+line)
-		cmd.Stderr = os.Stderr
-		return cmd, nil
-	}
-	mic, err := run("CALL_ENGINE_MIC_CMD")
+// startSound gives the app a microphone that hears a tone, and listens to what it plays (openSound). Where
+// there is one device for both (oneSoundDevice), the switch it returns turns the microphone's tone on and
+// off; else it is nil and the tone plays all the time.
+func startSound(ctx context.Context, speaker *speakerAnalyser) (*toneSwitch, error) {
+	mic, spk, err := openSound(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	in, err := mic.StdinPipe()
-	if err != nil {
-		return err
+	var gate *toneSwitch
+	if oneSoundDevice {
+		gate = &toneSwitch{to: mic}
+		mic = gate
 	}
-	if err := mic.Start(); err != nil {
-		return fmt.Errorf("microphone: %w", err)
+	go writeToneStream(ctx, mic, engineToneHz)
+	go speaker.readFrom(ctx, spk)
+	return gate, nil
+}
+
+// toneSwitch passes the microphone's tone on, or silence.
+type toneSwitch struct {
+	to io.Writer
+	on atomic.Bool
+}
+
+func (s *toneSwitch) Write(b []byte) (int, error) {
+	if !s.on.Load() {
+		b = make([]byte, len(b))
 	}
-	go func() {
-		writeToneStream(ctx, in, engineToneHz)
-		_ = in.Close()
-		_ = mic.Wait()
-	}()
-	spk, err := run("CALL_ENGINE_SPEAKER_CMD")
-	if err != nil {
-		return err
+	return s.to.Write(b)
+}
+
+// inTurns proves the sound of the call in both directions one after the other: the app's microphone hears
+// what the app plays, so only one side speaks at a time.
+func (c *controlServer) inTurns(ctx context.Context, call *phonefarm.Call, tone float64) error {
+	defer func() { c.mic.on.Store(false); call.Mute(false) }()
+	c.mic.on.Store(false)
+	call.Mute(false)
+	if err := c.speaker.HearsOnly(ctx, tone); err != nil {
+		return fmt.Errorf("the app plays %.0f Hz: %w", tone, err)
 	}
-	out, err := spk.StdoutPipe()
-	if err != nil {
-		return err
+	call.Mute(true)
+	c.mic.on.Store(true)
+	if err := call.HearsOnly(ctx, engineToneHz); err != nil {
+		return fmt.Errorf("the phone hears the app: %w", err)
 	}
-	if err := spk.Start(); err != nil {
-		return fmt.Errorf("speaker: %w", err)
-	}
-	go func() {
-		speaker.readFrom(ctx, out)
-		_, _ = io.Copy(io.Discard, out)
-		_ = spk.Wait()
-	}()
 	return nil
 }
 
@@ -208,8 +211,15 @@ func (c *controlServer) verifyOnHold(w http.ResponseWriter, r *http.Request) {
 		is   func(context.Context) error
 	}{
 		{"phone B told of the hold", func(ctx context.Context) error { return callB.WaitRemoteHold(ctx, true) }},
-		{"phone B hears nothing", callB.HearsSilence},
 		{"the app plays nothing", c.speaker.HearsSilence},
+		{"phone B hears nothing", func(ctx context.Context) error {
+			if c.mic != nil {
+				c.mic.on.Store(true)
+				defer c.mic.on.Store(false)
+				time.Sleep(time.Second)
+			}
+			return callB.HearsSilence(ctx)
+		}},
 	} {
 		if err := step.is(ctx); err != nil {
 			fail(w, "verify-on-hold", fmt.Errorf("%s: %w", step.what, err))
@@ -272,14 +282,21 @@ func (c *controlServer) answerEmergency(w http.ResponseWriter, r *http.Request, 
 		fail(w, "answer-emergency", err)
 		return
 	}
-	for _, step := range []struct {
+	hears := []struct {
 		what string
 		is   func(context.Context) error
 	}{
 		{"answer", call.Answer},
 		{"112 hears the app", func(ctx context.Context) error { return call.HearsOnly(ctx, engineToneHz) }},
 		{"the app plays 112", func(ctx context.Context) error { return c.speaker.HearsOnly(ctx, emergencyToneHz) }},
-	} {
+	}
+	if c.mic != nil {
+		hears = append(hears[:1], struct {
+			what string
+			is   func(context.Context) error
+		}{"in turns", func(ctx context.Context) error { return c.inTurns(ctx, call, emergencyToneHz) }})
+	}
+	for _, step := range hears {
 		if err := step.is(ctx); err != nil {
 			fail(w, "answer-emergency", fmt.Errorf("%s: %w", step.what, err))
 			return

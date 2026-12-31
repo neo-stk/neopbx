@@ -6,6 +6,7 @@ require (
 	github.com/gobwas/ws v1.5.0
 	github.com/neodeskapp/neopbx/neopbx-server v0.0.0
 	github.com/neodeskapp/neopbx/relay v0.0.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
@@ -23,7 +24,6 @@ require (
 	github.com/pion/transport/v5 v5.1.1 // indirect
 	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 )
 
 replace github.com/neodeskapp/neopbx/neopbx-server => ../../../../../../neopbx-server

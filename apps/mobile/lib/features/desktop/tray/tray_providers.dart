@@ -411,6 +411,13 @@ int _unread(Ref ref) {
   return missed + voicemail + chat;
 }
 
+/// When a tray icon Windows refused is tried again.
+const trayAgain = Duration(seconds: 3);
+
+/// So long after a start at sign-in the window still goes to the tray that was
+/// not there before; later somebody may be working in it.
+const _hideAtStart = Duration(seconds: 30);
+
 /// Keeps the tray up to date, blinks the lamp while a call rings, and does
 /// what the person picks in its menu. While the tray is there, closing the
 /// window hides it; a start at sign-in goes straight to the tray.
@@ -423,9 +430,12 @@ final trayProvider = Provider<void>((ref) {
   var lampOn = true;
   var shown = false;
   var startChecked = false;
+  final started = Stopwatch()..start();
   var disposed = false;
   Future<void> pending = Future.value();
   Timer? blink;
+  var refused = false;
+  Timer? again;
 
   // Without the tray a close must go through Dart while printouts or a
   // hang-up wait: Quit asks about them (#2324)
@@ -445,19 +455,28 @@ final trayProvider = Provider<void>((ref) {
     );
     if (disposed) return;
     final ok = await tray.set(icon: icon, tooltip: view.tooltip, menu: view.menu);
+    refused = !ok;
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
     await window.setCloseToTray(ok || closeNeedsAsking());
     if (ok && !startChecked) {
       startChecked = true;
-      if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
+      if (started.elapsed < _hideAtStart && await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
     }
   }
 
   void schedule() {
     if (disposed) return;
     pending = pending.then((_) => push()).catchError((Object _) {});
+    // Windows refuses an icon while its taskbar is busy or not there yet, as after signing in
+    pending = pending.then((_) {
+      if (disposed || !refused || defaultTargetPlatform != TargetPlatform.windows) return;
+      again ??= Timer(trayAgain, () {
+        again = null;
+        schedule();
+      });
+    });
   }
 
   void ringing(bool on) {
@@ -535,6 +554,7 @@ final trayProvider = Provider<void>((ref) {
   });
 
   ref.onDispose(() {
+    again?.cancel();
     disposed = true;
     blink?.cancel();
     unawaited(clicks.cancel());
