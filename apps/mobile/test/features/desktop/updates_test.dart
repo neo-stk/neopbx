@@ -1926,7 +1926,8 @@ void main() {
         target.path,
         before: before.path,
         hidden: true,
-        watch: const Duration(seconds: 1),
+        // Only the one that runs on is watched to the end: the others end by themselves, however slowly
+        watch: Duration(seconds: does.startsWith('exec') ? 1 : 30),
       );
       final env = {...Platform.environment, 'WAYLAND_DISPLAY': '${dir.path}/screen', 'SCREEN': '${dir.path}/screen'}
         ..remove('DISPLAY')

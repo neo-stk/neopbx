@@ -673,6 +673,9 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	// leaves is the call as the hang-up of line 1 is out
 	leaves := func(t *testing.T, timeout time.Duration, n int, done bool) (*routingHarness, *heldReads) {
 		t.Helper()
+		if done {
+			timeout = 2 * time.Second // line 2 is seen to ring long before the lost answer is given up
+		}
 		h, _, port := ringsUntilTheEnd(t, timeout, 2, false)
 		port.holdHangups(n, done)
 		h.clk.Advance(time.Second)
@@ -680,6 +683,10 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 		h.handled()
 		if !done && (h.carrierA.Calls() != 1 || len(h.carrierB.Dials()) != 0) {
 			t.Fatalf("before line 1 is gone: line 1 %d calls, line 2 %d dials", h.carrierA.Calls(), len(h.carrierB.Dials()))
+		}
+		// Line 1 goes a moment after its hang-up is out, and line 2 does not wait for the answer
+		for began := time.Now(); done && h.carrierB.Calls() == 0 && time.Since(began) < timeout/2; {
+			time.Sleep(time.Millisecond)
 		}
 		return h, port
 	}

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -256,6 +257,33 @@ func onlyLanguages(t *testing.T, codes ...string) {
 	t.Setenv("NEOPBX_STATIC_DIR", dir)
 }
 
+// databaseClosed waits until SQLite has put its files away. A connection that database/sql is just
+// opening as the server closes its database is closed a moment after the server has ended, and the
+// last one that closes removes the files beside the database: a folder removed meanwhile is not
+// empty.
+func databaseClosed(t *testing.T) {
+	t.Helper()
+	cfg, err := config.Load(os.Getenv, nil)
+	if err != nil {
+		return // the test's own settings, which no server started with
+	}
+	file := sqliteFile(cfg)
+	if file == "" {
+		return
+	}
+	stacks := make([]byte, 4<<20)
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		opening := bytes.Contains(stacks[:runtime.Stack(stacks, true)], []byte("database/sql.(*DB).openNewConnection("))
+		if _, err := os.Stat(file + "-wal"); err != nil && !opening {
+			return
+		}
+		if time.Now().After(end) {
+			t.Error("the database is still open ten seconds after its server ended")
+			return
+		}
+	}
+}
+
 // startServer runs serve in the background on a free port and returns its
 // address, its restart function, a stop channel and its exit code.
 func startServer(t *testing.T, args ...string) (addr string, restart func(), stop chan struct{}, exit chan int) {
@@ -297,6 +325,7 @@ func startServer(t *testing.T, args ...string) (addr string, restart func(), sto
 		case <-time.After(3 * time.Minute):
 			t.Error("the server still ran three minutes after its test ended")
 		}
+		databaseClosed(t)
 	})
 	go func() {
 		exit <- serve(args, io.Discard, &errOut, serveHooks{
