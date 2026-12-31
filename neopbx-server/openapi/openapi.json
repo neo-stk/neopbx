@@ -83319,6 +83319,8 @@
           "name",
           "hidden",
           "offline",
+          "during",
+          "elsewhere",
           "when",
           "after_seconds",
           "reason",
@@ -83347,7 +83349,18 @@
           },
           "offline": {
             "type": "boolean",
-            "description": "An extension without a device online, when the person sees its presence."
+            "description": "An extension without a device online, when the person sees its presence; a ring group none of whose members has one; a queue without an agent on duty (logged in and not on a break)."
+          },
+          "during": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/IncomingSchedule" },
+              { "type": "null" }
+            ],
+            "description": "Office hours of an inbound rule or a menu that are not the ones the path is told for: calls take this path only while they are open. Without a name (hidden) when the person may not see them, or when there are several. Null when the path does not depend on any."
+          },
+          "elsewhere": {
+            "type": "boolean",
+            "description": "Some calls do not take this path, and it cannot tell which: a person's forwarding exceptions for some callers or times, or a break or holiday of office hours as in during."
           },
           "when": {
             "type": "string",

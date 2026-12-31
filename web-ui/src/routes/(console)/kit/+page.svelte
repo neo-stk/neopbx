@@ -100,6 +100,8 @@
 		name: '',
 		hidden: false,
 		offline: false,
+		during: null,
+		elsewhere: false,
 		when: '',
 		after_seconds: 0,
 		reason: '',
