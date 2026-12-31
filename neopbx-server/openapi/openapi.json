@@ -82905,7 +82905,8 @@
           "transport",
           "registers",
           "same_provider",
-          "names_unanswered"
+          "names_unanswered",
+          "from_user_hint"
         ],
         "additionalProperties": false,
         "properties": {
@@ -82976,6 +82977,22 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
+          "from_user_hint": {
+            "type": ["object", "null"],
+            "required": ["provider", "value", "caller_id_mode", "portal"],
+            "additionalProperties": false,
+            "properties": {
+              "provider": { "type": "string", "description": "The provider the line's server name belongs to." },
+              "value": { "type": "string", "description": "What to enter as from_user." },
+              "caller_id_mode": {
+                "type": "string",
+                "enum": ["", "pai", "ppi"],
+                "description": "What to choose as caller_id_mode on a line that has from there, so that calls still show their number; empty on any other line, and where no header is known for the provider."
+              },
+              "portal": { "type": "boolean", "description": "Whether the customer has to choose the same field in the provider's customer portal." }
+            },
+            "description": "Set for a line set up by hand whose provider asks for a user in From the line does not have. Null otherwise, and for an account that may not read the line's sign-in name."
           },
           "names_unanswered": {
             "type": "boolean",
