@@ -302,7 +302,7 @@ func TestAWaitingTranscriptFollowsTheSettingAcrossARestart(t *testing.T) {
 	auto, asked := e.recording(1), e.recording(1)
 	e.exec(`UPDATE recordings SET transcript_state = 'pending', transcript_auto = 1 WHERE id = ?`, auto)
 	e.exec(`UPDATE recordings SET transcript_state = 'pending' WHERE id = ?`, asked)
-	if err := e.svc.recover(e.ctx); err != nil {
+	if _, err := e.svc.pickUp(e.ctx); err != nil {
 		t.Fatal(err)
 	}
 	e.until("an empty queue", func() bool { q, _ := e.svc.QueueList(); return len(q) == 0 })
@@ -329,7 +329,7 @@ func TestNothingThatWaitsIsMadeOfARecordingWithoutItsCall(t *testing.T) {
 	e.exec(`UPDATE recordings SET transcript = 'from before', transcript_state = 'done' WHERE id = ?`, scored)
 	now := store.TimeValue(time.Now())
 	e.exec(`INSERT INTO speech_results (recording_id, sentiment_state, transcribed_at, created_at, updated_at) VALUES (?, 'pending', ?, ?, ?)`, scored, now, now, now)
-	if err := e.svc.recover(e.ctx); err != nil {
+	if _, err := e.svc.pickUp(e.ctx); err != nil {
 		t.Fatal(err)
 	}
 	e.until("an empty queue", func() bool { q, _ := e.svc.QueueList(); return len(q) == 0 })
