@@ -76,6 +76,7 @@ The server mails its admins about events of the event log. Each topic is a set o
 | `asterisk` | `asterisk.lost` | yes |
 | `disk` | `storage.low`, `storage.full` | yes |
 | `recording_storage` | `recording.storage_full` | no: the recordings mail their own notice |
+| `call_records` | `call_records.failing`, `call_records.dropped` ([call-records.md](call-records.md)) | yes |
 | `clock` | `clock.wrong` | yes |
 | `certificate` | `certificate.order_failed`, `certificate.warning`, `certificate.expiring`, `certificate.authority_expiring` | yes |
 | `backup_failed` | `backup.failed` | no: the backup part mails failures itself |

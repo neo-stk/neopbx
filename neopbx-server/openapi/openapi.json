@@ -98314,6 +98314,7 @@
               "connect_failed",
               "tls_failed",
               "plain_refused",
+              "address_refused",
               "write_failed"
             ]
           }
@@ -98461,6 +98462,7 @@
                   "connect_failed",
                   "tls_failed",
                   "plain_refused",
+                  "address_refused",
                   "write_failed"
                 ],
                 "description": "Why the target takes no records now."
@@ -106386,6 +106388,7 @@
               "asterisk",
               "disk",
               "recording_storage",
+              "call_records",
               "clock",
               "certificate",
               "backup_failed",

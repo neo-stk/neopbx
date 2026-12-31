@@ -40,6 +40,7 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		}{
 			"a file name with a folder":        {map[string]any{"file_name": "../../etc/passwd"}, "call_records_setting_invalid"},
 			"another machine without TLS":      {map[string]any{"mode": "socket", "host": "192.0.2.10", "port": 5000, "tls": false}, "call_records_plain_refused"},
+			"a cloud's metadata service":       {map[string]any{"enabled": true, "mode": "socket", "host": "169.254.169.254", "port": 80}, "call_records_address_refused"},
 			"a department that is not there":   {map[string]any{"department_id": "999"}, "call_records_setting_invalid"},
 			"files kept for less than no days": {map[string]any{"keep_days": -1}, "call_records_setting_invalid"},
 			"a field nobody knows":             {map[string]any{"fields": []string{"id", "caller_id_received"}}, "call_records_setting_invalid"},

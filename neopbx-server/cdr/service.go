@@ -31,6 +31,8 @@ const (
 	settle = 5 * time.Second
 	// batch is how many calls are read at once.
 	batch = 200
+	// batchTime is how long one batch goes on with a slow target.
+	batchTime = 10 * time.Second
 	// maxWait is the longest pause between two tries of a target that
 	// fails.
 	maxWait = time.Minute
@@ -60,6 +62,12 @@ type Service struct {
 	lastWritten  time.Time
 	lastError    string
 	failingSince time.Time
+
+	// Of Run's goroutine: what the event log was told (alarm.go), nil until it
+	// is read.
+	told *alarm
+	// dropping says that this step gave calls up.
+	dropping bool
 }
 
 // New makes the service. dir is the server's own folder for the files.
@@ -87,7 +95,13 @@ type Status struct {
 // Failing reports whether an administrator should look: records were
 // dropped, or the target has failed for a while.
 func (st Status) Failing(now time.Time) bool {
-	return st.Dropped > 0 || (st.FailingSince != nil && now.Sub(st.FailingSince.Time) >= failingFor)
+	return st.Dropped > 0 || (st.FailingSince != nil && failsForGood(st.LastError, now.Sub(st.FailingSince.Time)))
+}
+
+// failsForGood reports whether a target that has failed for a time counts as
+// failing. An address that is refused does not get better by itself.
+func failsForGood(code string, since time.Duration) bool {
+	return code == ErrRefused || since >= failingFor
 }
 
 // Status reads how the output does.
@@ -131,8 +145,10 @@ func (s *Service) Run(ctx context.Context) {
 	defer t.Stop()
 	defer s.closeSink()
 	for {
-		if err := s.step(ctx); err != nil && ctx.Err() == nil {
-			logging.Logf("cdr", "WARN: call record output: %v", err)
+		for _, f := range []func(context.Context) error{s.step, s.alarm} {
+			if err := f(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("cdr", "WARN: call record output: %v", err)
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -182,7 +198,7 @@ func (s *Service) step(ctx context.Context) error {
 		return nil
 	}
 	for ctx.Err() == nil {
-		n, err := s.writeBatch(ctx, set)
+		more, err := s.writeBatch(ctx, set)
 		var te *targetError
 		if errors.As(err, &te) {
 			s.closeSink()
@@ -194,11 +210,15 @@ func (s *Service) step(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if n < batch {
+		if !more {
 			// Nothing waits for the target, also when the settings now
 			// leave out the calls it refused
 			s.forget()
 			return nil
+		}
+		// A slow target keeps this going, and calls end meanwhile
+		if err := errors.Join(s.trim(ctx), s.alarm(ctx)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -265,6 +285,7 @@ func (s *Service) trim(ctx context.Context) error {
 	}
 	_, err := s.db.Exec(ctx, `UPDATE cdr_queue SET state = 'dropped' WHERE id IN (SELECT id FROM cdr_queue WHERE state = 'waiting' ORDER BY id LIMIT ?)`,
 		n-s.maxWaiting)
+	s.dropping = s.dropping || err == nil
 	return err
 }
 
@@ -286,14 +307,14 @@ func Resend(ctx context.Context, tx *store.Tx) (int, error) {
 const skipped = `(c.outcome IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused')
 	OR EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind IN ('listen', 'whisper', 'barge')))`
 
-// writeBatch writes the next calls out and marks them; n is how many it
-// took from the queue. A call is marked after it went out: a server that
+// writeBatch writes the next calls out and marks them; more says that others may
+// wait. A call is marked after it went out: a server that
 // stops between the two sends it once more, with the same id.
-func (s *Service) writeBatch(ctx context.Context, set Settings) (n int, err error) {
+func (s *Service) writeBatch(ctx context.Context, set Settings) (more bool, err error) {
 	rows, err := s.db.Query(ctx, `SELECT q.call_id, CASE WHEN `+skipped+` THEN 1 ELSE 0 END FROM cdr_queue q JOIN calls c ON c.id = q.call_id
 		WHERE q.state = 'waiting' AND c.ended_at <= ? ORDER BY q.id LIMIT ?`, store.TimeValue(s.now().Add(-settle)), batch)
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	var all, ids, done []string
 	for rows.Next() {
@@ -301,7 +322,7 @@ func (s *Service) writeBatch(ctx context.Context, set Settings) (n int, err erro
 		var skip int
 		if err := rows.Scan(&id, &skip); err != nil {
 			rows.Close()
-			return 0, err
+			return false, err
 		}
 		all = append(all, id)
 		if skip == 0 {
@@ -312,18 +333,22 @@ func (s *Service) writeBatch(ctx context.Context, set Settings) (n int, err erro
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil || len(all) == 0 {
-		return 0, err
+		return false, err
 	}
 	calls, err := calling.CallsByID(ctx, s.db, ids)
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	nm, err := s.names(ctx)
 	if err != nil {
-		return 0, err
+		return false, err
 	}
 	var failed error
+	begun, cut := s.now(), false
 	for _, c := range calls {
+		if cut = s.now().Sub(begun) >= batchTime; cut {
+			break
+		}
 		if set.DepartmentID == "" || c.DepartmentID == set.DepartmentID {
 			if failed = s.writeCall(ctx, set, c, nm); failed != nil {
 				break
@@ -332,9 +357,9 @@ func (s *Service) writeBatch(ctx context.Context, set Settings) (n int, err erro
 		done = append(done, c.ID)
 	}
 	if err := s.mark(ctx, done); err != nil {
-		return 0, err
+		return false, err
 	}
-	return len(all), failed
+	return cut || len(all) == batch, failed
 }
 
 func (s *Service) writeCall(ctx context.Context, set Settings, c calling.Call, nm names) error {

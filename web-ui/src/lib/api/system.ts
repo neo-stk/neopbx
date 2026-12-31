@@ -270,6 +270,7 @@ export const ALERT_TOPICS = [
 	'asterisk',
 	'disk',
 	'recording_storage',
+	'call_records',
 	'clock',
 	'certificate',
 	'backup_failed',

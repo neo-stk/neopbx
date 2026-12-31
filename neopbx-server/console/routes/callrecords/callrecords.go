@@ -136,6 +136,10 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cd
 			err = &cdr.FieldError{Field: "department_id"}
 		}
 	}
+	if errors.Is(err, cdr.ErrAddress) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.call_records_address_refused", "call_records_address_refused")
+		return s, before, false
+	}
 	var fe *cdr.FieldError
 	if errors.As(err, &fe) {
 		if fe.Field == "allow_plain" {

@@ -84,6 +84,14 @@
        },
        {
         "codes": [
+         "call_records.failing",
+         "call_records.dropped"
+        ],
+        "key": "call_records",
+        "on": false
+       },
+       {
+        "codes": [
          "clock.wrong"
         ],
         "key": "clock",

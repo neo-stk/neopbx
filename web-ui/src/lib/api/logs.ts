@@ -97,6 +97,7 @@ const CallRecordError = v.picklist([
 	'connect_failed',
 	'tls_failed',
 	'plain_refused',
+	'address_refused',
 	'write_failed'
 ]);
 
