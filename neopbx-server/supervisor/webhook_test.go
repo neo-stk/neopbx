@@ -117,7 +117,7 @@ func TestAListenInThatStartedIsAWebhookEvent(t *testing.T) {
 		hooks.Changed()
 		hooks.FollowAudit(ctx) // the feed starts here
 
-		s := New(db, nil, "")
+		s := New(db, nil, nil)
 		dept := strconv.FormatInt(main, 10)
 		session := func(mode monitor.Mode) monitor.Session {
 			return monitor.Session{CallID: "m-" + string(mode), SupervisorExtensionID: sup, Mode: mode, TargetCallID: "c1",
