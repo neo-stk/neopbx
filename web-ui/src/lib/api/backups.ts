@@ -90,7 +90,9 @@ export const BackupStatus = v.object({
 			/** Why it did not go through and what to do next */
 			error: v.nullable(v.string()),
 			skipped_postgres_lines: v.record(v.string(), v.number()),
-			adjusted_postgres_sequences: v.array(v.string())
+			adjusted_postgres_sequences: v.array(v.string()),
+			/** What of the server before could not be read: something that had ended there may work again */
+			not_compared: v.array(v.picklist(['api_tokens', 'accounts', 'passkeys']))
 		})
 	),
 	folder: v.string(),

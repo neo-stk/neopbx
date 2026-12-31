@@ -1973,6 +1973,7 @@
     "restore_what": "NeoPBX {version} ile oluşturulmuş {date} tarihli yedek geri yüklensin mi?",
     "restored_env": "Yedeğin ayar dosyası {path} konumunda. Bu sunucununkiyle karşılaştır.",
     "restored_left_out": "Yedeğin veritabanından dışarıda bırakılanlar, türe göre: {lines}.",
+    "restored_not_compared": "Önceki verilerle karşılaştırılamadı: {parts}. Orada iptal edilen, kapatılan veya kaldırılanlar yeniden çalışabilir, gözden geçir.",
     "restored_safety": "Önceki veriler {id} güvenlik yedeğinde yer alıyor.",
     "restored_sequences": "Geri yüklenen kimliklerin ötesine taşınan diziler: {names}.",
     "restored_text": "{by} bir yedeği şu tarihte geri yükledi:",

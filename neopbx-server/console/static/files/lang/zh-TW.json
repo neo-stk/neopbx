@@ -1973,6 +1973,7 @@
     "restore_what": "要還原 {date} 由 NeoPBX {version} 建立的備份嗎？",
     "restored_env": "備份的設定檔位於 {path}，請與此伺服器原本的設定檔比對。",
     "restored_left_out": "從備份資料庫中略過的內容（依類型）：{lines}。",
+    "restored_not_compared": "無法與先前的資料比較：{parts}。在那裡已撤銷、停用或移除的項目可能再次有效，請逐一檢查。",
     "restored_safety": "原本的資料保存在安全備份 {id} 中。",
     "restored_sequences": "已推進到還原 ID 之後的序列：{names}。",
     "restored_text": "{by} 還原了一筆備份，時間為",

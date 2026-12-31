@@ -1973,6 +1973,7 @@
     "restore_what": "Gjenopprette sikkerhetskopien fra {date}, laget av NeoPBX {version}?",
     "restored_env": "Innstillingsfilen fra sikkerhetskopien ligger i {path}. Sammenlign den med denne serverens egen.",
     "restored_left_out": "Utelatt fra sikkerhetskopiens database, etter type: {lines}.",
+    "restored_not_compared": "Kunne ikke sammenlignes med dataene fra før: {parts}. Det som var trukket tilbake, deaktivert eller fjernet, virker kanskje igjen, så gå gjennom det.",
     "restored_safety": "Dataene fra før ligger i sikkerhetskopien {id}.",
     "restored_sequences": "Sekvenser flyttet forbi de gjenopprettede ID-ene: {names}.",
     "restored_text": "{by} gjenopprettet en sikkerhetskopi",

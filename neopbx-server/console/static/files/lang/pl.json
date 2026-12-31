@@ -1973,6 +1973,7 @@
     "restore_what": "Przywrócić kopię zapasową z {date}, utworzoną przez NeoPBX {version}?",
     "restored_env": "Plik ustawień z kopii znajduje się w {path}. Porównaj go z plikiem tego serwera.",
     "restored_left_out": "Pominięte w bazie danych kopii, według rodzaju: {lines}.",
+    "restored_not_compared": "Nie udało się porównać z danymi sprzed przywrócenia: {parts}. To, co było unieważnione, wyłączone lub usunięte, może znów działać, więc sprawdź to.",
     "restored_safety": "Poprzednie dane znajdują się w kopii bezpieczeństwa {id}.",
     "restored_sequences": "Sekwencje przesunięte za przywrócone identyfikatory: {names}.",
     "restored_text": "{by} przywrócił kopię zapasową dnia",

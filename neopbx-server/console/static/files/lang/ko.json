@@ -1973,6 +1973,7 @@
     "restore_what": "NeoPBX {version}에서 {date}에 만든 백업을 복원할까요?",
     "restored_env": "백업의 설정 파일은 {path}에 있습니다. 이 서버의 설정 파일과 비교하세요.",
     "restored_left_out": "백업의 데이터베이스에서 제외한 항목(종류별): {lines}.",
+    "restored_not_compared": "이전 데이터와 비교할 수 없었습니다: {parts}. 거기서 취소, 비활성화 또는 삭제된 항목이 다시 작동할 수 있으니 확인하세요.",
     "restored_safety": "이전 데이터는 안전 백업 {id}에 보관되어 있습니다.",
     "restored_sequences": "복원된 ID 다음으로 옮긴 시퀀스: {names}.",
     "restored_text": "{by}님이 백업을 복원했습니다:",

@@ -1973,6 +1973,7 @@
     "restore_what": "Restore the backup of {date}, made by NeoPBX {version}?",
     "restored_env": "The backup's settings file is in {path}. Compare it with this server's own.",
     "restored_left_out": "Left out of the backup's database, by kind: {lines}.",
+    "restored_not_compared": "Could not be compared with the data from before: {parts}. What was revoked, disabled or removed there may work again, so look through them.",
     "restored_safety": "The data from before is in the safety backup {id}.",
     "restored_sequences": "Sequences moved past the restored IDs: {names}.",
     "restored_text": "{by} restored a backup on",

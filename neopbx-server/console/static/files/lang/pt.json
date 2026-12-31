@@ -1973,6 +1973,7 @@
     "restore_what": "Restaurar a cópia de segurança de {date}, criada pelo NeoPBX {version}?",
     "restored_env": "O ficheiro de definições da cópia de segurança está em {path}. Compare-o com o deste servidor.",
     "restored_left_out": "Deixado de fora da base de dados da cópia, por tipo: {lines}.",
+    "restored_not_compared": "Não foi possível comparar com os dados de antes: {parts}. O que lá estava revogado, desativado ou removido pode voltar a funcionar, revê tudo.",
     "restored_safety": "Os dados anteriores estão na cópia de segurança preventiva {id}.",
     "restored_sequences": "Sequências avançadas para além dos IDs restaurados: {names}.",
     "restored_text": "{by} restaurou uma cópia de segurança em",

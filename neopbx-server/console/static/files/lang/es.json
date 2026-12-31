@@ -1973,6 +1973,7 @@
     "restore_what": "¿Restaurar la copia del {date}, creada por NeoPBX {version}?",
     "restored_env": "El archivo de ajustes de la copia está en {path}. Compáralo con el de este servidor.",
     "restored_left_out": "Omitido de la base de datos de la copia, por tipo: {lines}.",
+    "restored_not_compared": "No se pudo comparar con los datos de antes: {parts}. Lo que allí estaba revocado, desactivado o eliminado puede volver a funcionar, revísalo.",
     "restored_safety": "Los datos anteriores están en la copia de seguridad previa {id}.",
     "restored_sequences": "Secuencias movidas más allá de los ID restaurados: {names}.",
     "restored_text": "{by} restauró una copia el",
