@@ -183,13 +183,34 @@ func isSIGSYS(err error) bool {
 
 // ProcessStats captures live Linux process memory, CPU time, and nice value.
 type ProcessStats struct {
-	RSSBytes uint64
-	CPUTime  time.Duration
-	Nice     int
+	RSSBytes     uint64
+	PrivateBytes uint64
+	CPUTime      time.Duration
+	Nice         int
 }
 
-// ReadProcessStats reads RSS, cumulative CPU time (user+system), and nice value
-// for pid from /proc. ok is false if the process no longer exists.
+func readProcessPrivateBytes(pid int) uint64 {
+	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "RssAnon:") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				if kb, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
+					return kb * 1024
+				}
+			}
+			break
+		}
+	}
+	return 0
+}
+
+// ReadProcessStats reads RSS, private anonymous RSS (RssAnon), cumulative CPU
+// time (user+system), and nice value for pid from /proc. ok is false if the
+// process no longer exists.
 func ReadProcessStats(pid int) (stats ProcessStats, ok bool) {
 	if pid <= 0 {
 		return ProcessStats{}, false
@@ -220,8 +241,9 @@ func ReadProcessStats(pid int) (stats ProcessStats, ok bool) {
 	const hz = 100 // Linux USER_HZ on amd64/arm64
 	cpuNanos := (utime + stime) * uint64(time.Second/hz)
 	return ProcessStats{
-		RSSBytes: rssPages * uint64(os.Getpagesize()),
-		CPUTime:  time.Duration(cpuNanos),
-		Nice:     niceVal,
+		RSSBytes:     rssPages * uint64(os.Getpagesize()),
+		PrivateBytes: readProcessPrivateBytes(pid),
+		CPUTime:      time.Duration(cpuNanos),
+		Nice:         niceVal,
 	}, true
 }

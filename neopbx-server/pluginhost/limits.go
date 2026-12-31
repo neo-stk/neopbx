@@ -47,6 +47,13 @@ const (
 	DefaultStartTimeout      = 5 * time.Second
 	DefaultBackoffMin        = 100 * time.Millisecond
 	DefaultBackoffMax        = 5 * time.Second
+	DefaultIdleTimeout       = 5 * time.Minute
+	DefaultMaxHoldDuration   = 15 * time.Minute
+	DefaultMaxHoldsPerPlugin = 32
+	DefaultMaxQueuedCalls    = 100
+	DefaultFaultWindow       = time.Hour
+	DefaultLookupTimeout     = 750 * time.Millisecond
+	DefaultMaxHelpersCap     = 8
 )
 
 // Error codes returned across the helper RPC boundary.
@@ -57,6 +64,8 @@ const (
 	CodeModuleTooLarge   = "module_too_large"
 	CodePayloadTooLarge  = "payload_too_large"
 	CodeConcurrencyLimit = "concurrency_limit"
+	CodeHelperCapacity   = "helper_capacity"
+	CodePluginDisabled   = "plugin_disabled"
 	CodeInvalidModule    = "invalid_module"
 	CodeTrap             = "trap"
 	CodeInternal         = "internal"
@@ -65,7 +74,9 @@ const (
 // Sentinel errors returned by Supervisor and Engine operations.
 var (
 	ErrDisabled          = errors.New("plugins are disabled")
+	ErrPluginDisabled    = errors.New("plugin is disabled after failed starts")
 	ErrHelperUnavailable = errors.New("plugin helper is unavailable")
+	ErrHelperCapacity    = errors.New("plugin memory limit reached; all active plugin helpers are busy")
 	ErrTimeout           = errors.New("plugin execution timed out")
 	ErrCompileTimeout    = errors.New("plugin compilation timed out")
 	ErrOOM               = errors.New("plugin exceeded memory limit")
@@ -106,6 +117,10 @@ func sentinelForCode(code string) error {
 		return ErrPayloadTooLarge
 	case CodeConcurrencyLimit:
 		return ErrConcurrencyLimit
+	case CodeHelperCapacity:
+		return ErrHelperCapacity
+	case CodePluginDisabled:
+		return ErrPluginDisabled
 	case CodeInvalidModule:
 		return ErrInvalidModule
 	case CodeTrap:
@@ -216,12 +231,57 @@ func DefaultLimitsFor(cpus int, totalMemBytes uint64) Limits {
 		conc = memSlots
 	}
 
+	totalMem, maxHelpers := defaultPoolBudget(totalMemBytes, helperMem)
+
 	return Limits{
 		Concurrency:       conc,
 		MaxMemoryPages:    maxPages,
 		HelperMemoryBytes: helperMem,
 		WasmPoolBytes:     poolBytes,
+		TotalMemoryBytes:  totalMem,
+		MaxHelpers:        maxHelpers,
+		IdleTimeout:       DefaultIdleTimeout,
 	}.Normalize()
+}
+
+// defaultPoolBudget sizes the combined memory ceiling and maximum count of
+// simultaneously running per-plugin helpers from machine/container RAM so
+// multiple plugins can never starve calls on small servers.
+func defaultPoolBudget(totalMemBytes, perHelper uint64) (totalBudget uint64, maxHelpers int) {
+	if perHelper == 0 {
+		perHelper = DefaultHelperMemoryBytes
+	}
+	if totalMemBytes == 0 {
+		return 4 * perHelper, 4
+	}
+	switch {
+	case totalMemBytes <= 1536<<20: // <= 1.5 GiB (1 GB servers)
+		maxHelpers = 2
+		totalBudget = 2 * perHelper
+	case totalMemBytes <= 3<<30: // 2 GB servers
+		maxHelpers = 4
+		totalBudget = 4 * perHelper
+	case totalMemBytes <= 6<<30: // 4 GB servers
+		maxHelpers = 6
+		totalBudget = 6 * perHelper
+	default:
+		maxHelpers = DefaultMaxHelpersCap
+		// Cap total helper budget at 25% of host RAM or 2 GiB, whichever is smaller.
+		totalBudget = totalMemBytes / 4
+		if totalBudget > 2<<30 {
+			totalBudget = 2 << 30
+		}
+		if capByMem := int(totalBudget / perHelper); capByMem < maxHelpers {
+			maxHelpers = capByMem
+		}
+	}
+	if maxHelpers < 1 {
+		maxHelpers = 1
+	}
+	if totalBudget < perHelper {
+		totalBudget = perHelper
+	}
+	return totalBudget, maxHelpers
 }
 
 // Limits configures the resource ceilings for the helper process and each
@@ -235,11 +295,31 @@ type Limits struct {
 	MaxPayloadBytes int `json:"max_payload_bytes"`
 	// MaxMemoryPages caps linear memory per plugin instance (64 KiB pages).
 	MaxMemoryPages uint32 `json:"max_memory_pages"`
-	// HelperMemoryBytes is the total memory ceiling for the helper process.
+	// HelperMemoryBytes is the total memory ceiling for one helper process.
 	HelperMemoryBytes uint64 `json:"helper_memory_bytes"`
 	// WasmPoolBytes is the synchronous byte ceiling shared across all
-	// concurrent Wasm linear memories in the helper process.
+	// concurrent Wasm linear memories in one helper process.
 	WasmPoolBytes uint64 `json:"wasm_pool_bytes"`
+	// TotalMemoryBytes is the combined memory ceiling across all running
+	// per-plugin helpers on this server.
+	TotalMemoryBytes uint64 `json:"total_memory_bytes"`
+	// MaxHelpers caps how many per-plugin helper processes may run at once.
+	MaxHelpers int `json:"max_helpers"`
+	// IdleTimeout stops an idle plugin helper after this duration with no
+	// active calls or open keep-alive holds.
+	IdleTimeout time.Duration `json:"idle_timeout"`
+	// MaxHoldDuration caps how long a single keep-alive hold on a plugin helper
+	// stays active before expiring automatically.
+	MaxHoldDuration time.Duration `json:"max_hold_duration"`
+	// MaxHoldsPerPlugin caps how many concurrent holds may be tracked on a
+	// single plugin at once.
+	MaxHoldsPerPlugin int `json:"max_holds_per_plugin"`
+	// MaxQueuedCalls caps how many invocations may wait for an execution slot
+	// on one plugin before excess callers get concurrency_limit immediately.
+	MaxQueuedCalls int `json:"max_queued_calls"`
+	// FaultWindow is the sliding time window over which runtime and bridge
+	// faults accumulate toward a plugin's auto-disable threshold.
+	FaultWindow time.Duration `json:"fault_window"`
 	// CompileTimeout bounds Wasm compilation before execution starts.
 	CompileTimeout time.Duration `json:"compile_timeout"`
 	// CompileSlots bounds concurrent Wasm compilations in the helper.
@@ -340,6 +420,36 @@ func (l Limits) Normalize() Limits {
 	}
 	if l.BackoffMin > l.BackoffMax {
 		l.BackoffMin = l.BackoffMax
+	}
+	if l.TotalMemoryBytes == 0 {
+		l.TotalMemoryBytes, _ = defaultPoolBudget(ReadSystemMemoryBytes(), l.HelperMemoryBytes)
+	}
+	if l.TotalMemoryBytes < l.HelperMemoryBytes {
+		l.TotalMemoryBytes = l.HelperMemoryBytes
+	}
+	if l.MaxHelpers <= 0 {
+		_, l.MaxHelpers = defaultPoolBudget(ReadSystemMemoryBytes(), l.HelperMemoryBytes)
+		if capByMem := int(l.TotalMemoryBytes / l.HelperMemoryBytes); capByMem > 0 && capByMem < l.MaxHelpers {
+			l.MaxHelpers = capByMem
+		}
+	}
+	if l.MaxHelpers < 1 {
+		l.MaxHelpers = 1
+	}
+	if l.IdleTimeout == 0 {
+		l.IdleTimeout = DefaultIdleTimeout
+	}
+	if l.MaxHoldDuration <= 0 {
+		l.MaxHoldDuration = DefaultMaxHoldDuration
+	}
+	if l.MaxHoldsPerPlugin <= 0 {
+		l.MaxHoldsPerPlugin = DefaultMaxHoldsPerPlugin
+	}
+	if l.MaxQueuedCalls <= 0 {
+		l.MaxQueuedCalls = DefaultMaxQueuedCalls
+	}
+	if l.FaultWindow <= 0 {
+		l.FaultWindow = DefaultFaultWindow
 	}
 	return l
 }

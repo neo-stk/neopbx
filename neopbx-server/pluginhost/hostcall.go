@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"os"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
@@ -37,6 +39,14 @@ const (
 	// MaxHostCallsPerPluginPerSecond caps total host calls per plugin across
 	// all concurrent and sequential invocations in any 1-second window.
 	MaxHostCallsPerPluginPerSecond = 200
+	// MaxHostCallFramesPerSecond is the soft raw IPC frame rate cap per helper
+	// per second. Valid frames above this rate receive a rate_limited response
+	// without terminating the helper or counting a bridge fault.
+	MaxHostCallFramesPerSecond = 500
+	// MaxHostCallFloodFramesPerSecond is the hard flood ceiling per helper per
+	// second. A helper that keeps flooding past this rate even after receiving
+	// rate_limited responses is terminated and counted as a bridge fault.
+	MaxHostCallFloodFramesPerSecond = 4000
 	// MaxHostCallPanicsPerPlugin caps recovered host-handler panics per plugin
 	// within one minute before further host calls from that plugin are refused.
 	MaxHostCallPanicsPerPlugin = 5
@@ -273,6 +283,59 @@ func (s *Supervisor) SetHostCallRateLimit(perSecond int) {
 	}
 }
 
+// SetHostCallFrameRateLimit sets the soft raw per-helper frames-per-second
+// ceiling enforced by serveHostCalls (answers rate_limited without ending the
+// helper).
+func (s *Supervisor) SetHostCallFrameRateLimit(perSecond int) {
+	s.mu.Lock()
+	s.maxFramesPerSec = perSecond
+	s.mu.Unlock()
+}
+
+// SetHostCallFloodRateLimit sets the hard raw per-helper flood frames-per-second
+// ceiling that terminates a continuously flooding helper and counts a bridge fault.
+func (s *Supervisor) SetHostCallFloodRateLimit(perSecond int) {
+	s.mu.Lock()
+	s.maxFloodFramesPerSec = perSecond
+	s.mu.Unlock()
+}
+
+// CancelTestReporter is satisfied by *testing.T and *testing.B without pulling
+// package testing into non-test binaries.
+type CancelTestReporter interface {
+	Helper()
+	Fatalf(format string, args ...any)
+}
+
+// AssertHandlerRespectsCancel verifies that a HostCallHandler stops promptly
+// and returns a context error when its invocation context is already canceled.
+// Every server-side host function should pass this check so database or I/O
+// work never outlives a canceled invocation.
+func AssertHandlerRespectsCancel(t CancelTestReporter, handler HostCallHandler, op string, payload []byte) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	done := make(chan struct{})
+	var (
+		data []byte
+		err  error
+	)
+	go func() {
+		defer close(done)
+		data, err = handler(ctx, op, payload)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatalf("host handler %q ignored canceled context (still running after 250ms)", op)
+	}
+	if err == nil {
+		t.Fatalf("host handler %q succeeded with canceled context (returned %q); must fail on ctx.Err()", op, string(data))
+	}
+}
+
 // PluginPanicCount returns how many host-call handler panics have been recorded
 // against pluginKey.
 func (s *Supervisor) PluginPanicCount(pluginKey string) int64 {
@@ -457,14 +520,34 @@ func procHasExited(proc *helperProc) bool {
 	}
 }
 
-func (s *Supervisor) terminateBridgeHelper(proc *helperProc, rw io.ReadWriteCloser, reason string) {
+func waitForProcExit(proc *helperProc, wait time.Duration) bool {
+	if proc == nil || proc.exited == nil {
+		return false
+	}
+	select {
+	case <-proc.exited:
+		return true
+	case <-time.After(wait):
+		return false
+	}
+}
+
+func isBridgeCloseErr(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) || errors.Is(err, os.ErrClosed)
+}
+
+func (s *Supervisor) terminateBridgeHelper(proc *helperProc, rw io.ReadWriteCloser, reason string, countFault bool) {
 	_ = rw.Close()
 	if proc != nil {
 		proc.killOnce.Do(func() {
 			if procHasExited(proc) {
 				return
 			}
-			s.logf("[plugins] WARN: terminating helper pid %d (%s)", proc.pid, reason)
+			if countFault {
+				proc.setKillReason("bridge_fault", reason)
+				s.recordBridgeFault(proc.pluginKey, reason)
+			}
+			s.logf("[plugins] WARN: terminating helper for %s (pid %d, %s)", proc.pluginKey, proc.pid, reason)
 			killProcessGroup(proc.pid, syscall.SIGKILL)
 		})
 	} else {
@@ -480,7 +563,8 @@ func (s *Supervisor) terminateBridgeHelper(proc *helperProc, rw io.ReadWriteClos
 
 // serveHostCalls runs on the server side of the callback socketpair and
 // dispatches plugin host calls strictly against server-registered active
-// invocations, bounding concurrent frames in flight and write latency.
+// invocations, bounding frame rate, concurrent frames in flight, and write
+// latency.
 func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 	defer func() { _ = rw.Close() }()
 
@@ -492,12 +576,27 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 	if writeTimeout <= 0 {
 		writeTimeout = HostCallWriteTimeout
 	}
+	s.mu.Lock()
+	maxFramesPerSec := s.maxFramesPerSec
+	maxFloodFramesPerSec := s.maxFloodFramesPerSec
+	s.mu.Unlock()
+	if maxFramesPerSec <= 0 {
+		maxFramesPerSec = MaxHostCallFramesPerSecond
+	}
+	if maxFloodFramesPerSec <= 0 {
+		maxFloodFramesPerSec = MaxHostCallFloodFramesPerSecond
+	}
+	if maxFloodFramesPerSec < maxFramesPerSec {
+		maxFloodFramesPerSec = maxFramesPerSec
+	}
+	frameLimiter := newHostCallRateLimiter(maxFramesPerSec)
+	floodLimiter := newHostCallRateLimiter(maxFloodFramesPerSec)
 
 	sem := make(chan struct{}, maxInFlight)
 	var termOnce sync.Once
-	terminate := func(reason string) {
+	terminate := func(reason string, countFault bool) {
 		termOnce.Do(func() {
-			s.terminateBridgeHelper(proc, rw, reason)
+			s.terminateBridgeHelper(proc, rw, reason, countFault)
 		})
 	}
 
@@ -527,38 +626,77 @@ func (s *Supervisor) serveHostCalls(proc *helperProc, rw io.ReadWriteCloser) {
 		}
 		writeMu.Unlock()
 		if werr != nil {
-			terminate("host call response write failed: " + werr.Error())
+			// If the helper already exited, its real exit cause is logged by onHelperExit.
+			if proc != nil && waitForProcExit(proc, 100*time.Millisecond) {
+				_ = rw.Close()
+				return
+			}
+			terminate("host call response write failed: "+werr.Error(), true)
 		}
+	}
+
+	bridgePluginKey := ""
+	if proc != nil {
+		bridgePluginKey = proc.pluginKey
 	}
 
 	for {
 		raw, err := readFrame(rw)
 		if err != nil {
-			// If the helper already exited or the supervisor is shutting down,
-			// EOF is normal. Otherwise a broken frame ends the helper so a fresh
-			// one restarts with an intact bridge.
+			// When a helper dies (killed, OOM, crash, shutdown), the OS closes
+			// FD 4 slightly before cmd.Wait() closes proc.exited. Wait briefly
+			// on EOF/close so onHelperExit logs the real exit reason instead of
+			// falsely reporting "broken host call frame: EOF".
+			if proc != nil && isBridgeCloseErr(err) {
+				if waitForProcExit(proc, 150*time.Millisecond) {
+					return
+				}
+			} else if proc != nil && procHasExited(proc) {
+				return
+			}
 			s.mu.Lock()
 			stopping := s.closed || s.disabled
 			s.mu.Unlock()
-			if !stopping && !procHasExited(proc) {
-				terminate("broken host call frame: " + err.Error())
+			if !stopping {
+				if isBridgeCloseErr(err) {
+					terminate("helper closed host call bridge while still running", true)
+				} else {
+					terminate("broken host call frame: "+err.Error(), true)
+				}
 			}
 			return
 		}
 		var req hostCallReq
 		if err := json.Unmarshal(raw, &req); err != nil {
-			terminate("malformed host call JSON")
+			terminate("malformed host call JSON", true)
+			return
+		}
+		now := time.Now()
+		if !floodLimiter.Allow(bridgePluginKey, now) {
+			terminate(fmt.Sprintf("host call flood rate limit (%d/s) exceeded", maxFloodFramesPerSec), true)
 			return
 		}
 		select {
 		case sem <- struct{}{}:
 		default:
-			terminate(fmt.Sprintf("host call in-flight limit (%d) exceeded", maxInFlight))
+			terminate(fmt.Sprintf("host call in-flight limit (%d) exceeded", maxInFlight), true)
 			return
+		}
+		if !frameLimiter.Allow(bridgePluginKey, now) {
+			go func(callID uint64) {
+				defer func() { <-sem }()
+				send(hostCallResp{
+					CallID: callID,
+					OK:     false,
+					Code:   "rate_limited",
+					Error:  "plugin host call rate limit exceeded",
+				})
+			}(req.CallID)
+			continue
 		}
 		go func(r hostCallReq) {
 			defer func() { <-sem }()
-			resp := s.dispatchHostCall(r)
+			resp := s.dispatchHostCallFor(bridgePluginKey, r)
 			send(resp)
 		}(req)
 	}
@@ -576,6 +714,10 @@ func callHostHandlerSafe(ctx context.Context, handler HostCallHandler, op string
 }
 
 func (s *Supervisor) dispatchHostCall(req hostCallReq) hostCallResp {
+	return s.dispatchHostCallFor("", req)
+}
+
+func (s *Supervisor) dispatchHostCallFor(bridgePluginKey string, req hostCallReq) hostCallResp {
 	if req.InvokeID == "" || len(req.Op) == 0 || len(req.Op) > MaxHostCallOpBytes {
 		return hostCallResp{CallID: req.CallID, OK: false, Code: "invalid_request", Error: "invalid host call request"}
 	}
@@ -583,6 +725,11 @@ func (s *Supervisor) dispatchHostCall(req hostCallReq) hostCallResp {
 	inv, ok := s.activeInvokes[req.InvokeID]
 	s.invokesMu.RUnlock()
 	if !ok || inv == nil || inv.handler == nil {
+		return hostCallResp{CallID: req.CallID, OK: false, Code: "invalid_invoke", Error: "invocation is not active"}
+	}
+	// A per-plugin helper bridge may only invoke host calls belonging to its own plugin.
+	if bridgePluginKey != "" && inv.pluginKey != bridgePluginKey {
+		s.logf("[plugins] WARN: helper bridge for %s attempted to use invoke_id belonging to %s", bridgePluginKey, inv.pluginKey)
 		return hostCallResp{CallID: req.CallID, OK: false, Code: "invalid_invoke", Error: "invocation is not active"}
 	}
 	if inv.ctx.Err() != nil {
@@ -600,6 +747,9 @@ func (s *Supervisor) dispatchHostCall(req hostCallReq) hostCallResp {
 	}
 
 	data, err, panicVal, stack := callHostHandlerSafe(inv.ctx, inv.handler, req.Op, []byte(req.Payload))
+	if inv.ctx.Err() != nil && panicVal == nil {
+		return hostCallResp{CallID: req.CallID, OK: false, Code: "timeout", Error: "invocation ended"}
+	}
 	if panicVal != nil {
 		total := s.pluginPanics.Record(inv.pluginKey, now)
 		s.logf("[plugins] ERROR: host call %q (plugin %s, panic #%d) panicked: %v\n%s", req.Op, inv.pluginKey, total, panicVal, string(stack))
