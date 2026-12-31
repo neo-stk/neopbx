@@ -3990,7 +3990,8 @@
       "delivered": "已送達",
       "failed": "未送達",
       "queued": "等待傳送",
-      "sent": "已傳送"
+      "sent": "已傳送",
+      "unknown": "不確定是否已傳送"
     },
     "department_conversation": "部門全體成員",
     "digest_mail": "寄信通知我未讀的訊息",

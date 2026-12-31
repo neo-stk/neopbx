@@ -3990,7 +3990,8 @@
       "delivered": "Đã giao",
       "failed": "Chưa giao",
       "queued": "Đang chờ gửi",
-      "sent": "Đã gửi"
+      "sent": "Đã gửi",
+      "unknown": "Không rõ đã gửi hay chưa"
     },
     "department_conversation": "Mọi người trong phòng ban",
     "digest_mail": "Gửi email cho tôi về tin nhắn bị bỏ lỡ",

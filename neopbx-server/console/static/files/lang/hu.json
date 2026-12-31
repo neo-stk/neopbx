@@ -3990,7 +3990,8 @@
       "delivered": "Kézbesítve",
       "failed": "Nem kézbesítve",
       "queued": "Küldésre vár",
-      "sent": "Elküldve"
+      "sent": "Elküldve",
+      "unknown": "Nem tudni, hogy elment-e"
     },
     "department_conversation": "Mindenki a részlegben",
     "digest_mail": "E-mail küldése az elmulasztott üzenetekről",

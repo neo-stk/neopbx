@@ -3990,7 +3990,8 @@
       "delivered": "Diterima",
       "failed": "Tidak diterima",
       "queued": "Menunggu dikirim",
-      "sent": "Terkirim"
+      "sent": "Terkirim",
+      "unknown": "Tidak diketahui apakah terkirim"
     },
     "department_conversation": "Semua orang di departemen",
     "digest_mail": "Kirimi saya email tentang pesan yang terlewat",

@@ -3990,7 +3990,8 @@
       "delivered": "전달됨",
       "failed": "전달 안 됨",
       "queued": "전송 대기 중",
-      "sent": "보냄"
+      "sent": "보냄",
+      "unknown": "보내졌는지 알 수 없음"
     },
     "department_conversation": "부서 전체",
     "digest_mail": "놓친 메시지를 메일로 받기",

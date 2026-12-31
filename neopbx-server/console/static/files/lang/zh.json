@@ -3990,7 +3990,8 @@
       "delivered": "已送达",
       "failed": "未送达",
       "queued": "等待发送",
-      "sent": "已发送"
+      "sent": "已发送",
+      "unknown": "不确定是否已发送"
     },
     "department_conversation": "部门全体成员",
     "digest_mail": "邮件通知我未读的消息",

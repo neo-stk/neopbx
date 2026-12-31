@@ -3990,7 +3990,8 @@
       "delivered": "Livrat",
       "failed": "Nelivrat",
       "queued": "În așteptare pentru trimitere",
-      "sent": "Trimis"
+      "sent": "Trimis",
+      "unknown": "Nu se știe dacă a fost trimis"
     },
     "department_conversation": "Toți din departament",
     "digest_mail": "Trimite-mi e-mail despre mesajele ratate",

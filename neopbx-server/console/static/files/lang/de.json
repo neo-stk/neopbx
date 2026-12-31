@@ -3990,7 +3990,8 @@
       "delivered": "Zugestellt",
       "failed": "Nicht zugestellt",
       "queued": "Wartet auf den Versand",
-      "sent": "Gesendet"
+      "sent": "Gesendet",
+      "unknown": "Nicht bekannt, ob sie rausging"
     },
     "department_conversation": "Alle in der Abteilung",
     "digest_mail": "Mail mir verpasste Nachrichten",

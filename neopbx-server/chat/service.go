@@ -77,6 +77,9 @@ type Service struct {
 
 	mu       sync.Mutex
 	typingAt map[string]time.Time
+	// outcomes are what became of messages the database did not take yet
+	// (SendQueued), by message.
+	outcomes map[int64]outcome
 	// pushedAt and listedAt coalesce the pushes of new website chats
 	// (webPushes): the last push per account, and when each
 	// account last opened its conversation list.

@@ -3990,7 +3990,8 @@
       "delivered": "Levert",
       "failed": "Ikke levert",
       "queued": "Venter på utsending",
-      "sent": "Sendt"
+      "sent": "Sendt",
+      "unknown": "Det er ukjent om den ble sendt"
     },
     "department_conversation": "Alle i avdelingen",
     "digest_mail": "Send meg e-post om meldinger jeg gikk glipp av",

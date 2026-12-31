@@ -3990,7 +3990,8 @@
       "delivered": "Entregado",
       "failed": "No entregado",
       "queued": "En espera de envío",
-      "sent": "Enviado"
+      "sent": "Enviado",
+      "unknown": "No se sabe si salió"
     },
     "department_conversation": "Todos en el departamento",
     "digest_mail": "Enviarme un correo con los mensajes perdidos",

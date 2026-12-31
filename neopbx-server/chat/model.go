@@ -70,7 +70,17 @@ const (
 	DeliverySent      = "sent"
 	DeliveryDelivered = "delivered"
 	DeliveryFailed    = "failed"
+
+	// deliverySending is a queued message the outbox is handing over. It is
+	// stored before the provider hears of it, so nobody changes it any more
+	// and no second try starts after a crash. The API answers it as queued.
+	deliverySending = "sending"
 )
+
+// DeliveryUnknown is the delivery_error of a failed message that may have
+// gone out all the same: no answer said so, or the server stopped before it
+// came. It is not sent again.
+const DeliveryUnknown = "outcome_unknown"
 
 // The destination kinds an external conversation can wait for.
 var destinationKinds = []string{calling.KindExtension, "ring_group", "queue"}

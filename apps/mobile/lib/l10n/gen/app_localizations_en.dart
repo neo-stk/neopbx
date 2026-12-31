@@ -916,6 +916,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatDeliverySent => 'Sent';
 
   @override
+  String get chatDeliveryUnknown => 'Not known whether it went out';
+
+  @override
   String get chatDepartment => 'Department';
 
   @override
