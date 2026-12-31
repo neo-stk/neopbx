@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
+	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
@@ -157,7 +158,12 @@ const (
 	// AttentionFlowMessagesCapped: call flows whose texts, mails, posts or
 	// events went over a cap of the call flow settings in the last 24
 	// hours, so some were not sent (P99).
-	AttentionFlowMessagesCapped  = "call_flow_messages_capped"
+	AttentionFlowMessagesCapped = "call_flow_messages_capped"
+	// AttentionFlowNumbersInternal: published call flows with a step that
+	// takes its number from the caller and reaches internal numbers only, as
+	// nobody chose what it may reach (callflows.LimitedNumbers). It
+	// goes when a version with a choice is published. Details names.
+	AttentionFlowNumbersInternal = "call_flow_numbers_internal"
 	AttentionBackupFailed        = "backup_failed"
 	AttentionBackupOverdue       = "backup_overdue"
 	AttentionDiskFull            = "disk_full"
@@ -257,6 +263,10 @@ const (
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
+	// AttentionOutsideAtOnce: in the last 30 days more outside calls without
+	// a department were up at once than the server's limit lets through now
+	// (security.PeakWithoutDepartment). Details calls and limit.
+	AttentionOutsideAtOnce = "outside_calls_without_department"
 	// AttentionMusicUnreadable: Asterisk cannot read the default music on
 	// hold, so callers on hold and in queues hear nothing (#1885).
 	AttentionMusicUnreadable = "music_unreadable"
@@ -725,6 +735,13 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		if calls, limit, err := security.PeakWithoutDepartment(ctx, h.d.Store, now.AddDate(0, 0, -30)); err != nil {
+			routeutil.Internal(w, r, "home outside calls without a department", err)
+			return
+		} else if limit > 0 && calls > limit {
+			attention = append(attention, AttentionItem{Kind: AttentionOutsideAtOnce, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/settings/security#max-outbound-calls", Details: map[string]string{"calls": strconv.Itoa(calls), "limit": strconv.Itoa(limit)}})
+		}
 		if item, ok := h.musicAttention(); ok {
 			attention = append(attention, item)
 		}
@@ -1151,6 +1168,18 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		} else if ok {
 			attention = append(attention, item)
+		}
+	}
+
+	// 7b2. Call flows whose numbers from the caller stay inside (callflow.view)
+	if flowScope := g.Scope("callflow.view"); !flowScope.None() {
+		limited, err := callflows.LimitedNumbers(ctx, h.d.Store, flowScope)
+		if err != nil {
+			routeutil.Internal(w, r, "home call flow numbers", err)
+			return
+		}
+		if len(limited) > 0 {
+			attention = append(attention, flowNumbersAttention(limited))
 		}
 	}
 
@@ -1620,7 +1649,7 @@ func kindRank(kind string) int {
 	case AttentionTakeoverUnfinished, AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionSiteOwnLine, AttentionEmergencyCallerID, AttentionLineAddressesCut, AttentionNATAddress, AttentionBridgeWithoutLimit, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionAsteriskUpdate, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
+		AttentionRTPTooSmall, AttentionOutsideAtOnce, AttentionMusicUnreadable, AttentionSoundPacksMissing, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionAsteriskUpdate, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionAddressBlocked, AttentionClockWrong, AttentionPhonesAway:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -3225,12 +3254,29 @@ func (h *homeHandlers) flowMessagesAttention(ctx context.Context, scope access.S
 	if err := rows.Err(); err != nil || len(ids) == 0 {
 		return AttentionItem{}, false, err
 	}
+	return AttentionItem{Kind: AttentionFlowMessagesCapped, Severity: SeverityWarning, Count: len(ids), Href: flowsHref(ids),
+		Details: map[string]string{"names": joinTop(names, 3), "refused": strconv.Itoa(refused)}}, true, nil
+}
+
+// flowsHref is the page of the one call flow, or the list for several.
+func flowsHref(ids []int64) string {
 	href := "/admin/incoming-calls/call-flows"
 	if len(ids) == 1 {
 		href += "/" + idText(ids[0])
 	}
-	return AttentionItem{Kind: AttentionFlowMessagesCapped, Severity: SeverityWarning, Count: len(ids), Href: href,
-		Details: map[string]string{"names": joinTop(names, 3), "refused": strconv.Itoa(refused)}}, true, nil
+	return href
+}
+
+// flowNumbersAttention names the call flows of AttentionFlowNumbersInternal,
+// all of them: each one is for an admin to look at.
+func flowNumbersAttention(flows []callflows.Flow) AttentionItem {
+	var ids []int64
+	var names []string
+	for _, f := range flows {
+		ids, names = append(ids, f.ID), append(names, f.Name)
+	}
+	return AttentionItem{Kind: AttentionFlowNumbersInternal, Severity: SeverityWarning, Count: len(ids), Href: flowsHref(ids),
+		Details: map[string]string{"names": strings.Join(names, ", ")}}
 }
 
 // LiveChatFullFor is how long a live chat widget stays full before Admin

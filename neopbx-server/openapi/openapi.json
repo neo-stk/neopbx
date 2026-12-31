@@ -89024,6 +89024,7 @@
               "line_addresses_cut",
               "bridge_without_limit",
               "rtp_too_small",
+              "outside_calls_without_department",
               "music_unreadable",
               "sound_packs_missing",
               "call_records_not_written",
@@ -89037,6 +89038,7 @@
               "meeting_recordings_cut",
               "meeting_recordings_failed",
               "call_flow_messages_capped",
+              "call_flow_numbers_internal",
               "dial_code_emergency",
               "number_emergency",
               "phone_config_not_loaded",
@@ -92055,6 +92057,12 @@
           "number": {
             "type": "string"
           },
+          "reach": {
+            "enum": [
+              "internal",
+              "outside"
+            ]
+          },
           "when": {
             "enum": [
               "now",
@@ -92369,6 +92377,12 @@
           },
           "number": {
             "type": "string"
+          },
+          "reach": {
+            "enum": [
+              "internal",
+              "outside"
+            ]
           },
           "target": {
             "enum": [

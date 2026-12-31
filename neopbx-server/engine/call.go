@@ -405,6 +405,9 @@ type Call struct {
 	wakeDevices  map[string]Device
 	wokenAt      time.Time // when a sleeping device was last offered the call
 	declinedWake map[string]bool
+	// cameInWindow: the call came in while an emergency call was in the
+	// call-back window (callBackToNobody).
+	cameInWindow bool
 	// calledBackAt are the devices the call rings only because it may be
 	// the emergency service calling back, with the extension it is for
 	calledBackAt map[string]string

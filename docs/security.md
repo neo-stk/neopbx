@@ -591,7 +591,11 @@ There is one place for it (#461): `Call.DialTrunk` makes every trunk leg and ask
 `engine.Decide`). So the limits hold for a dialled call, a click to call, a blind transfer (for the
 person who transfers), a forward to an outside number or to "my mobile" (for the extension whose
 rule forwards), and a DID, inbound rule or menu key that points at an outside number (for its
-department, counted under `department:<id>`). A refused leg is not made (`engine.ErrLimited`): the
+department, counted under `department:<id>`; without a department, as from a line's default
+destination, all such calls count together under `server`, with the server's own limits; the first refusal at once and
+then one a day at most writes the event `security.outside_limited`, and Admin Home names the limit while the journal of the
+last 30 days shows more such calls at once than it). A call that may be the
+emergency service calling back counts for nobody. A refused leg is not made (`engine.ErrLimited`): the
 call ends `limited`, and "my mobile" stays silent while the desk phones ring. An admitted call is
 one of that extension's outside calls for the calls at once, gets its longest duration, and is
 journalled with `outside_for` and `outside_number`, which the minutes of the day are summed from.

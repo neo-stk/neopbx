@@ -41,6 +41,9 @@ const (
 	// EventRequestsLimited: an address or a phone sends more SIP requests
 	// than allowed; Data has address and user.
 	EventRequestsLimited events.Type = "security_requests_limited"
+	// EventOutsideLimited: the server's limit of outside calls at once
+	// refused a call without a department (limit), once a day at most.
+	EventOutsideLimited events.Type = "security_outside_limited"
 )
 
 // Options are what New needs.
