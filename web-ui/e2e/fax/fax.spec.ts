@@ -31,6 +31,10 @@ const PNG = Buffer.from(
 );
 
 test.describe('fax as the owner', () => {
+	// The page asks for a fax it hears of, and another file's test may have
+	// deleted that one already
+	test.use({ allowProblems: /^http 404: GET .*\/api\/faxes\/\d+$|status of 404/ });
+
 	test('lists the faxes of the boxes in reach with the shared list, and axe finds nothing', async ({
 		page
 	}) => {
