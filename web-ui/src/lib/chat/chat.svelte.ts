@@ -188,7 +188,9 @@ export class ChatState {
 		this.messages = [...this.messages, pending];
 		try {
 			const m = await sendMessage(c.id, { ...input, client_id });
-			if (this.selectedId === c.id) this.messages = upsertMessage(this.messages, m);
+			// A live event that came before this answer is newer: it may say already that it went out
+			if (this.selectedId === c.id && !this.messages.some((x) => x.id === m.id))
+				this.messages = upsertMessage(this.messages, m);
 			this.patch(c.id, { last_read_id: m.id, unread_count: 0, last_message_at: m.created_at });
 			return m;
 		} catch (err) {
