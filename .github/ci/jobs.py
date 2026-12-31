@@ -99,6 +99,7 @@ OWN = {
                     "web-ui/src/lib/caller/Sheet.svelte", "web-ui/src/lib/fax/printouts.svelte.ts",
                     "web-ui/src/lib/api/fax.ts", "web-ui/src/routes/(caller)/phone/fax/**"],
     "sbc": ["neopbx-server/sbc/**", "neopbx-server/sites/**", "neopbx-server/cmd/neopbx-sbc/**", "install/sbc/**"],
+    "pluginhost-arm64": ["neopbx-server/pluginhost/**"],
     "desktop-calls": ["apps/desktop/**"],
     # The phone app's unit, widget and golden tests: they read the server's
     # country plans, the contract's cases, the smart paste numbers, the
@@ -513,7 +514,7 @@ def job_parts(job, picked):
 # half of that after a quarter of an hour. The jobs of a lane take 30 to 40
 # minutes together.
 LANES = [
-    ["vm-image", "meetings", "checks"],
+    ["vm-image", "meetings", "checks", "pluginhost-arm64"],
     ["mobile-push-android", "install", "helm"],
     ["mobile-calling-android", "mobile-car-e2e-android", "asterisk", "sip-core-linux"],
     ["sip-core-android", "mobile-car-android", "mobile-telecom-android", "mobile-call-engine"],

@@ -384,6 +384,9 @@ check "the server reads its settings file" yes "$(server_unit | grep -x 'Environ
 check "the server writes only its data, the media folder, Asterisk's configuration and the received faxes" \
 	"ReadWritePaths=/var/lib/neopbx /var/lib/neopbx-media /etc/asterisk -/var/spool/asterisk/fax" \
 	"$(server_unit | grep '^ReadWritePaths=')"
+check "the server keeps a private runtime folder and allows the plugin helper sandbox" \
+	"RuntimeDirectory=neopbx RuntimeDirectoryMode=0700 SystemCallFilter=@system-service @sandbox" \
+	"$(server_unit | grep -E '^(RuntimeDirectory|RuntimeDirectoryMode|SystemCallFilter)=' | xargs)"
 check "Asterisk starts through the tarball's launcher" \
 	"ExecStart=/opt/neopbx/asterisk/sbin/asterisk -f -n -C /etc/asterisk/asterisk.conf" "$(asterisk_unit | grep '^ExecStart=')"
 check "Asterisk does not start without its configuration" "AssertPathExists=/etc/asterisk/asterisk.conf" \

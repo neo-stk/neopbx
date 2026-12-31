@@ -246,6 +246,8 @@
 //	NEOPBX_BACKUP_SCHEDULE       on                  Off makes no backup at the times the backup schedule names. The
 //	                                                 schedule and its next run still show, and backups by hand still
 //	                                                 work. For test servers that must answer the same at every hour.
+//	NEOPBX_PLUGINS               on                  Off stops the plugin helper process and keeps all plugins disabled,
+//	                                                 even when they have not been switched off via the plugins command.
 //	NEOPBX_INSTALL_KIND          auto                How the server is updated: binary (it replaces its own binary),
 //	                                                 native (neopbx.sh's root unit replaces it), docker (its manager
 //	                                                 pulls the image), appliance (the VM image's root unit installs

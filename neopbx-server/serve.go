@@ -53,6 +53,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/pluginhost"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
@@ -84,6 +85,7 @@ var flagVars = []struct {
 	{"log-level", "NEOPBX_LOG_LEVEL", "error, warn, info or debug", false},
 	{"web-ui-dir", "NEOPBX_WEB_UI_DIR", "a web app build on disk", false},
 	{"metrics", "NEOPBX_METRICS", "serve GET /metrics (on/off)", true},
+	{"plugins", "NEOPBX_PLUGINS", "run the isolated plugin helper process (on/off)", true},
 }
 
 // serveFlags defines the server's flags. values holds what each flag was
@@ -246,6 +248,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// The first start of a new version runs on a copy of the database until
 	// it is through (docs/updates.md)
 	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	first, err := beginFirstStart(ctx, cfg, exe, signals)
 	if err != nil {
@@ -292,6 +295,31 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
+
+	// A server without active plugins starts no helper process (LazyStart: true)
+	// and never blocks startup waiting for the helper. Only helper/plugin start
+	// failures count toward the three-failed-starts latch.
+	if !cfg.Plugins {
+		log.Printf("Plugins are off (NEOPBX_PLUGINS=off)")
+	} else if st, rerr := pluginhost.ReadState(cfg.DataDir); rerr != nil {
+		log.Printf("WARN: plugin state could not be read; keeping plugins off safely: %v", rerr)
+	} else if st.Disabled {
+		log.Printf("Plugins are switched off (%s); run `neopbx-server plugins enable` to turn them back on", st.Reason)
+	}
+	pluginHost, err := pluginhost.NewSupervisor(pluginhost.SupervisorOptions{
+		DataDir:       cfg.DataDir,
+		ConfigEnabled: cfg.Plugins,
+		LazyStart:     true,
+		Logf:          log.Printf,
+	})
+	if err != nil {
+		log.Printf("WARN: plugin supervisor could not initialize; continuing without plugins: %v", err)
+	} else {
+		defer pluginHost.Close()
+		if err := pluginHost.ListenControl(ctx); err != nil {
+			log.Printf("WARN: plugin control socket: %v", err)
+		}
+	}
 
 	if cfg.SessionLimitsAdjusted {
 		log.Printf("WARN: Raised short session limits to their minimums. Effective idle limit: %d seconds, maximum age: %d seconds. Check Sign-in settings.", cfg.SessionIdleSeconds, cfg.SessionMaxAgeSeconds)
@@ -654,7 +682,6 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		link.Stop()
 		return exitFailed
 	}
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 	// An update is through once the server answers: its database takes its
 	// place before the jobs start, which also delete
 	if err := finishFirstStart(ctx, first, ln.Addr(), db, signals, hooks.stop); err != nil {
@@ -665,6 +692,27 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 		httpSrv.Close()
 		link.Stop()
 		return exitFailed
+	}
+	// If an admin stopped the server while it was still starting, exit cleanly
+	// without counting a failed start.
+	select {
+	case sig := <-signals:
+		log.Printf("Stopping on %s", sig)
+		certManager.Stop()
+		phoneSrv.shutdown(context.Background())
+		web.shutdown(context.Background())
+		httpSrv.Close()
+		link.Stop()
+		return exitOK
+	case <-hooks.stop:
+		log.Printf("Stopping")
+		certManager.Stop()
+		phoneSrv.shutdown(context.Background())
+		web.shutdown(context.Background())
+		httpSrv.Close()
+		link.Stop()
+		return exitOK
+	default:
 	}
 	up = true
 	go first.keepSettled(ctx, dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir))

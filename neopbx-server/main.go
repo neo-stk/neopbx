@@ -19,6 +19,7 @@ package main
 import (
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/pluginhost"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
 	"io"
 	"os"
@@ -55,6 +56,9 @@ func main() {
 	// The local speech engine runs the same way, at a lower priority
 	// (speech/whisper).
 	whisper.MaybeLimitedExec()
+	// The isolated plugin helper runs from this binary with no server
+	// environment, database, or secrets (pluginhost).
+	pluginhost.MaybeHelperMain()
 	// And the part of a backup by root that works as the server's account
 	maybeBackupForRoot(runBackupForRoot)
 	if cliName(os.Args[0]) {
