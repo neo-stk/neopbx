@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android's engine, by its sums: .github/actions/flutter/update_sums.py writes this file. Everything
+     else Gradle downloads is not compared. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!io[.]flutter$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="io.flutter" name="arm64_v8a_debug" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="arm64_v8a_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="ffe5f405ed5ab50f7e6ff4632c6fd2bc59749fccc63f535064d130b9fe7f0cdb"/>
+         </artifact>
+         <artifact name="arm64_v8a_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="4e7c7f657340f9f9b18b1e5de153c859345a98ef4f5ff0f2f3f9e51267373fcf"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="arm64_v8a_profile" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="arm64_v8a_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="97c4612fa9605d14ea7bd58b86240aadc2be9c29d55ececfdfa03f7e8303cb1d"/>
+         </artifact>
+         <artifact name="arm64_v8a_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="ede136d5de446bb1dd58e65f2d479287c8409552b8df075c03c258b32b0debfc"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="arm64_v8a_release" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="arm64_v8a_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="9a26ea427295973fae6e318ca9ea87a5305d93e8a62798bc2cc5a5ced8bb3ba6"/>
+         </artifact>
+         <artifact name="arm64_v8a_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="781dbff52bfe2ddd3340ef9bbf3810b5a83ab5ae16e7c69fec951ae3c5590507"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="armeabi_v7a_debug" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="armeabi_v7a_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="4dc64344e88fcd64c545dfb23dd49dc5f0549a6347504c9e2e1302cc10032e1f"/>
+         </artifact>
+         <artifact name="armeabi_v7a_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="5277b109b7e787eb48ede4c794cb82c4c03a9a9fe8d48df958e35f32d80e8d81"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="armeabi_v7a_profile" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="armeabi_v7a_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="d42de6f56d18f0e2757ec2b57cc8b52ead15db082301604a52476bd8d62f7c3c"/>
+         </artifact>
+         <artifact name="armeabi_v7a_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="700b4e262ae7069563e0fbf3490ef8153a3dc2d10a4b456aed18ce66784a7679"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="armeabi_v7a_release" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="armeabi_v7a_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="5ce5386123ca237b63e43536059fd48db57b13a17de01209269353e14145c762"/>
+         </artifact>
+         <artifact name="armeabi_v7a_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="2aa35933f03a068de162a3b9fbcae88fa84681283d0db8cafcd716b970b0d962"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="flutter_embedding_debug" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="flutter_embedding_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="c3f2ef21034b21e6e88e899a51c59264b7174e6b9a927179fa86fbccab3b5988"/>
+         </artifact>
+         <artifact name="flutter_embedding_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="b70a7dd67209469a57a0a9978dfc3d32f9269ebc4165a9ec708ba34e81865aa5"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="flutter_embedding_profile" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="flutter_embedding_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="acb8297a7e301b086341ae7d4656ef882affa7b1f33326926dd33fc01262c002"/>
+         </artifact>
+         <artifact name="flutter_embedding_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="d0d6a2e0d0e47e334ba8a09b2c4811c80db8855b7c73824cf43599b11d223d83"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="flutter_embedding_release" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="flutter_embedding_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="94e4c57b26dea853819c2fe29db9eb6164b4dcaff9916c7f132f5f6e8b88567b"/>
+         </artifact>
+         <artifact name="flutter_embedding_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="db4124dd73655b620a6449ca0cbbd322d0236a8605d67fe94474cd59d6996900"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="x86_64_debug" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="x86_64_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="d1b7d2af4dc9c5aa15eda879e14f82bf3a99687d53f9c1a5118588efd5ea6424"/>
+         </artifact>
+         <artifact name="x86_64_debug-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="cba5addeacce0897f0953582f9a8ba47bc70c1e16433a825c9418ec9142fa533"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="x86_64_profile" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="x86_64_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="fe10f69c9b2fbc7dad462592a39f1f2507a3fd1de8233c1853c79a0bea062ee9"/>
+         </artifact>
+         <artifact name="x86_64_profile-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="91c5604a835cdc3dac74feab3e05cf760a873f4cbf7fcafc6235d59381a768e2"/>
+         </artifact>
+      </component>
+      <component group="io.flutter" name="x86_64_release" version="1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419">
+         <artifact name="x86_64_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.jar">
+            <sha256 value="7d4e3a898b862eabaaf1446c711cebc8ee5441663676dce9141d3ef62b5bda24"/>
+         </artifact>
+         <artifact name="x86_64_release-1.0.0-243fd893673d44defeb76ee3f6d310a5f386b419.pom">
+            <sha256 value="8710e1f6832e80fe0a42b9c2e3c998888861ff075e01d3aa49bd1f675bada13d"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
