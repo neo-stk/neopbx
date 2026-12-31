@@ -829,14 +829,31 @@ func (s *Service) Restart(ctx context.Context, when RestartWhen) error {
 	return nil
 }
 
+// How often ReadAgain asks again while Asterisk still does another reload, a
+// second apart.
+const readAgainTries = 60
+
+var readAgainWait = time.Second
+
 // ReadAgain has Asterisk read all of its configuration again, the custom/ folder
-// too, which an apply alone does not look at.
+// too, which an apply alone does not look at. Asterisk refuses it while it does
+// another reload, such as those of the apply right before.
 func (s *Service) ReadAgain(ctx context.Context) error {
 	if s.o.Control == nil {
 		return ErrNotRunning
 	}
-	_, err := s.o.Control.Command(ctx, "core reload")
-	return err
+	for range readAgainTries {
+		out, err := s.o.Control.Command(ctx, "core reload")
+		if err != nil || !strings.Contains(strings.ToLower(out), "already in progress") {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(readAgainWait):
+		}
+	}
+	return errors.New("core reload: another reload did not end")
 }
 
 // Port returns the port to Asterisk, for parts that set device, presence
