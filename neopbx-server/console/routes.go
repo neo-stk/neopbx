@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	identityservice "github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
@@ -91,6 +92,10 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	}
 	if err := themeSvc.Load(context.Background()); err != nil {
 		logging.Logf("themes", "ERROR: read theme packages: %v", err)
+	}
+	brandmail.SetProvider(themeSvc.MailTheme)
+	if d.Widgets != nil {
+		d.Widgets.SetTheme(themeSvc.WidgetTheme)
 	}
 	if d.Pictures == nil && d.Store != nil {
 		d.Pictures = pictures.New(d.Store, a.Now)

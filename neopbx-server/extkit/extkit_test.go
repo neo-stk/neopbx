@@ -410,6 +410,99 @@ func TestFetchPackageBlocksPrivateAddresses(t *testing.T) {
 	}
 }
 
+func TestMailAndWidgetTokenContrastRejected(t *testing.T) {
+	b, _, err := SlateCyanBundle()
+	if err != nil {
+		t.Fatalf("SlateCyanBundle: %v", err)
+	}
+	pals := b.Manifest.Theme.Palettes()
+
+	// Every single colour field in mail.light tested alone against the merged
+	// light palette, plus paired violations.
+	badMailLight := []struct {
+		name string
+		tok  MailTokens
+	}{
+		{"page_bg alone", MailTokens{PageBg: "#111111"}},
+		{"ink alone", MailTokens{Ink: "#e0e0e0"}},
+		{"muted alone", MailTokens{Muted: "#d0d0d0"}},
+		{"rule alone", MailTokens{Rule: "#fcfcfc"}},
+		{"accent alone low vs page_bg", MailTokens{Accent: "#d0e8f5"}},
+		{"accent alone low vs button_text", MailTokens{Accent: "#7e7e7e"}},
+		{"button_text alone", MailTokens{ButtonText: "#005a86"}},
+		{"paired ink on page_bg", MailTokens{PageBg: "#ffffff", Ink: "#cccccc"}},
+		{"paired muted on page_bg", MailTokens{PageBg: "#ffffff", Muted: "#d0d0d0"}},
+		{"paired button_text on accent", MailTokens{Accent: "#ffeb3b", ButtonText: "#ffffff"}},
+	}
+	for _, tc := range badMailLight {
+		if err := tc.tok.validate("mail.light", pals.Light); err == nil {
+			t.Errorf("mail.light %s: expected contrast error", tc.name)
+		}
+	}
+
+	// Every single colour field in mail.dark tested alone against the merged
+	// dark palette.
+	badMailDark := []struct {
+		name string
+		tok  MailTokens
+	}{
+		{"page_bg alone", MailTokens{PageBg: "#f5f5f5"}},
+		{"ink alone", MailTokens{Ink: "#22282d"}},
+		{"muted alone", MailTokens{Muted: "#2b3238"}},
+		{"rule alone", MailTokens{Rule: "#1a2024"}},
+		{"accent alone low vs page_bg", MailTokens{Accent: "#1f2a33"}},
+		{"accent alone low vs button_text", MailTokens{Accent: "#7e7e7e"}},
+		{"button_text alone", MailTokens{ButtonText: "#55c8fa"}},
+	}
+	for _, tc := range badMailDark {
+		if err := tc.tok.validate("mail.dark", pals.Dark); err == nil {
+			t.Errorf("mail.dark %s: expected contrast error", tc.name)
+		}
+	}
+
+	okMailLight := MailTokens{
+		PageBg: "#ffffff", Ink: "#171c20", Muted: "#46525c", Rule: "#d8dfe5",
+		Accent: "#006a9c", ButtonText: "#ffffff", Font: "'IBM Plex Sans', sans-serif", Radius: "4px",
+	}
+	if err := okMailLight.validate("mail.light", pals.Light); err != nil {
+		t.Fatalf("valid mail.light tokens rejected: %v", err)
+	}
+	okMailDark := MailTokens{
+		PageBg: "#181d21", Ink: "#e8edf1", Muted: "#a2b0bb", Rule: "#303840",
+		Accent: "#38bdf8", ButtonText: "#0f172a", Font: "'IBM Plex Sans', sans-serif", Radius: "4px",
+	}
+	if err := okMailDark.validate("mail.dark", pals.Dark); err != nil {
+		t.Fatalf("valid mail.dark tokens rejected: %v", err)
+	}
+
+	// Every single colour field in widget tested alone against the merged
+	// light/dark palettes, plus paired violations.
+	badWidget := []struct {
+		name string
+		tok  WidgetTokens
+	}{
+		{"accent alone", WidgetTokens{Accent: "#d0e8f5"}},
+		{"surface_light alone", WidgetTokens{SurfaceLight: "#111111"}},
+		{"surface_dark alone", WidgetTokens{SurfaceDark: "#f5f5f5"}},
+		{"text_light alone", WidgetTokens{TextLight: "#e0e0e0"}},
+		{"text_dark alone", WidgetTokens{TextDark: "#22282d"}},
+		{"paired light", WidgetTokens{SurfaceLight: "#ffffff", TextLight: "#c8c8c8"}},
+		{"paired dark", WidgetTokens{SurfaceDark: "#181d21", TextDark: "#2d353d"}},
+	}
+	for _, tc := range badWidget {
+		if err := tc.tok.validate(pals); err == nil {
+			t.Errorf("widget %s: expected contrast error", tc.name)
+		}
+	}
+	okWidget := WidgetTokens{
+		Accent: "#006a9c", SurfaceLight: "#ffffff", SurfaceDark: "#181d21",
+		TextLight: "#171c20", TextDark: "#e8edf1", Radius: "4px",
+	}
+	if err := okWidget.validate(pals); err != nil {
+		t.Fatalf("valid widget tokens rejected: %v", err)
+	}
+}
+
 func tamperZipEntry(t *testing.T, raw []byte, name string, data []byte) []byte {
 	t.Helper()
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))

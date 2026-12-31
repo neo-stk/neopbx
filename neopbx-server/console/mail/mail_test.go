@@ -90,6 +90,31 @@ func TestMailSettingsKeepThePasswordSealed(t *testing.T) {
 	})
 }
 
+func TestSendNowUsesInlineFuncPerMessage(t *testing.T) {
+	tr := &flaky{}
+	current := "logo-v1"
+	svc := mail.New(mail.Options{
+		Transport: tr,
+		InlineFunc: func() []mail.Inline {
+			return []mail.Inline{{ContentID: "logo@neopbx", ContentType: "image/png", Name: "logo.png", Data: []byte(current)}}
+		},
+	})
+	set := mail.Settings{Host: "mail.example", Port: 587, FromAddress: "pbx@example"}
+	if err := svc.SendNow(context.Background(), set, mail.Mail{To: "a@example", Subject: "First", Text: "Hi", HTML: "<p>Hi</p>"}); err != nil {
+		t.Fatal(err)
+	}
+	current = "logo-v2"
+	if err := svc.SendNow(context.Background(), set, mail.Mail{To: "a@example", Subject: "Second", Text: "Hi", HTML: "<p>Hi</p>"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.sent) != 2 || len(tr.sent[0].Inline) != 1 || len(tr.sent[1].Inline) != 1 {
+		t.Fatalf("unexpected sent inline counts: %+v", tr.sent)
+	}
+	if got := string(tr.sent[0].Inline[0].Data) + "," + string(tr.sent[1].Inline[0].Data); got != "logo-v1,logo-v2" {
+		t.Fatalf("inline logos seen=%q, want logo-v1,logo-v2", got)
+	}
+}
+
 func TestMailBuildHasBothPartsAndTheLogo(t *testing.T) {
 	raw, err := mail.Build(mail.Message{
 		From: stdmail.Address{Name: "Fernhill IT Telefonanlage", Address: "pbx@fernhill-it.example"}, To: "clara@fernhill-it.example",

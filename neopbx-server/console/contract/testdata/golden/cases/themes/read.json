@@ -99,7 +99,8 @@
         "assets": {
          "favicon": "assets/favicon.svg",
          "logo": "assets/logo-light.svg",
-         "logo_dark": "assets/logo-dark.svg"
+         "logo_dark": "assets/logo-dark.svg",
+         "mail_logo": "assets/mail-logo.png"
         },
         "caller": {
          "dark": {
@@ -171,6 +172,28 @@
           "box_bg": "#ffffff",
           "box_border": "#d6dde4",
           "box_radius": "6px"
+         }
+        },
+        "mail": {
+         "dark": {
+          "accent": "#38bdf8",
+          "button_text": "#0f172a",
+          "font": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "ink": "#e8edf1",
+          "muted": "#a2b0bb",
+          "page_bg": "#181d21",
+          "radius": "4px",
+          "rule": "#303840"
+         },
+         "light": {
+          "accent": "#006a9c",
+          "button_text": "#ffffff",
+          "font": "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif",
+          "ink": "#171c20",
+          "muted": "#46525c",
+          "page_bg": "#ffffff",
+          "radius": "4px",
+          "rule": "#d8dfe5"
          }
         },
         "tokens": {
@@ -264,13 +287,21 @@
            "#147a74"
           ]
          }
+        },
+        "widget": {
+         "accent": "#006a9c",
+         "radius": "4px",
+         "surface_dark": "#181d21",
+         "surface_light": "#ffffff",
+         "text_dark": "#e8edf1",
+         "text_light": "#171c20"
         }
        },
        "version": "1.0.0"
       },
       "name": "Slate Cyan",
       "package_id": "<id>",
-      "revision": "e82953951851",
+      "revision": "8302bdd01de7",
       "signed": false,
       "signer_key_id": "",
       "source_kind": "builtin",

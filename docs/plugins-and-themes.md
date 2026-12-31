@@ -72,7 +72,7 @@ Package rules enforced by `neopbx-server/extkit`:
 - `kind` is `theme` or `plugin`; `products` lists `any`, `neopbx`, or `neodesk`.
 - Archives are bounded to 10 MB compressed, 20 MB uncompressed, 2 MB per asset, and 128 files. Entry count and size limits are checked before reading archive payloads on every import path. Absolute paths, `..`, backslashes, symlinks, and duplicate entries are rejected.
 - JSON files (`manifest.json`, `signature.json`, directory envelopes, and directory indexes) reject duplicate keys at any nesting level and trailing tokens.
-- Both light and dark palettes must pass WCAG contrast checks (`4.5:1` for text, `3.0:1` for borders and chart colours). Chrome colour pairs (`rail_text` on `rail_bg`, `rail_active_text` on `rail_active_bg`, `topbar_text` on `topbar_bg`, and `search_ink` on `search_bg` when set) must also reach `4.5:1`.
+- Both light and dark palettes must pass WCAG contrast checks (`4.5:1` for text, `3.0:1` for borders and chart colours). Chrome colour pairs (`rail_text` on `rail_bg`, `rail_active_text` on `rail_active_bg`, `topbar_text` on `topbar_bg`, and `search_ink` on `search_bg` when set) must also reach `4.5:1`. Outgoing mail colour pairs (`ink` on `page_bg`, `muted` on `page_bg`, `button_text` on `accent`) and live-chat widget pairs (`text_light` on `surface_light`, `text_dark` on `surface_dark`) must also reach `4.5:1`.
 - Optional `chrome` fields (`rail_active_bar`, `topbar_line`, `search_bg`, `search_ink`, `search_line`) and `login` surface tokens (`backdrop`, `box_bg`, `box_border`, `box_radius`) style the navigation chrome and framed sign-in box using typed values.
 - Optional assets sit under `assets/` (PNG, JPEG, WebP, or sanitized SVG for logos; SVG or PNG for favicons; PNG or JPEG for mail logos; up to 6 `.woff2` font files under `assets/fonts/` with a `wOF2` header). SVGs containing scripts, event handlers, or external references are refused.
 - All validated package metadata, raw custom CSS, and assets live in SQLite or PostgreSQL (`theme_packages` and `theme_package_assets`), so full database backups carry installed themes automatically.
@@ -161,10 +161,15 @@ All routes are documented in `neopbx-server/openapi/openapi.json` and exposed th
 | `POST /api/packages/keys` | Owner + `theme.manage` + step-up | Add trusted publisher key |
 | `DELETE /api/packages/keys/{id}` | Owner + `theme.manage` + step-up | Remove trusted publisher key |
 
+## Outgoing emails and live-chat widgets
+
+When a theme package is active server-wide, outgoing emails rendered by `brandmail` automatically adopt the theme's light and dark palette, explicit `mail` overrides (`page_bg`, `ink`, `muted`, `rule`, `accent`, `button_text`, `font`, `radius`), app name, and optional inline PNG/JPEG `assets.mail_logo`. Invalid values fall back to NeoPBX's built-in defaults, and the inline logo width scales proportionally to a `32px` height.
+
+The live-chat widget's public configuration (`GET /widget/v1/w/{key}/config`) includes an optional `theme` object (`accent`, `surface_light`, `surface_dark`, `text_light`, `text_dark`, `radius`) resolved for the widget's department. When no theme package applies, `theme` is omitted and the widget keeps its built-in defaults. Explicit per-widget colours configured by an admin take precedence over the theme's default `accent`.
+
 ## Planned follow-up PRs
 
-- PR 2a: apply theme packages to outgoing emails (`brandmail`) and the live-chat widget (`widget`).
-- PR 2b: apply theme packages to the desktop app and browser extension.
+- PR 2b: apply theme packages to the desktop app, browser extension, and structural Web Caller layout mode.
 - PR 3: plugin runtime (migration `0150`, sandboxed in-process WebAssembly via Apache-2.0 `wazero` and external signed HTTPS plugins), KV storage, encrypted per-plugin secrets, event bus hooks, and custom plugin routes.
 - PR 4: NeoPBX phone hooks (call flow steps, caller lookup/journal providers, call control and dial guardrails) plus UI plugin surfaces.
 - PR 5: mobile app theme sync and declarative plugin cards.

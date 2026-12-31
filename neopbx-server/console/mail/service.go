@@ -49,19 +49,22 @@ type Options struct {
 	Transport Transport
 	// Inline are the images every HTML part may refer to (the logo).
 	Inline []Inline
+	// InlineFunc resolves inline images dynamically per message when set.
+	InlineFunc func() []Inline
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
 
 // Service is the server's mail service.
 type Service struct {
-	db        *store.DB
-	sealer    *auth.Sealer
-	transport Transport
-	inline    []Inline
-	now       func() time.Time
-	wake      chan struct{}
-	sink      bool
+	db         *store.DB
+	sealer     *auth.Sealer
+	transport  Transport
+	inline     []Inline
+	inlineFunc func() []Inline
+	now        func() time.Time
+	wake       chan struct{}
+	sink       bool
 
 	mu      sync.Mutex
 	sources map[string]AttachmentSource
@@ -118,7 +121,7 @@ func (s *Service) resolve(ctx context.Context, list []Attachment) ([]Attachment,
 
 // New builds the service. It sends nothing until Run.
 func New(o Options) *Service {
-	s := &Service{db: o.Store, sealer: o.Sealer, transport: o.Transport, inline: o.Inline, now: o.Now, wake: make(chan struct{}, 1)}
+	s := &Service{db: o.Store, sealer: o.Sealer, transport: o.Transport, inline: o.Inline, inlineFunc: o.InlineFunc, now: o.Now, wake: make(chan struct{}, 1)}
 	if s.transport == nil {
 		s.transport = &SMTP{}
 	}
@@ -208,8 +211,12 @@ func (s *Service) Wake() {
 
 // message is the Message of a mail with the settings' sender.
 func (s *Service) message(set Settings, m Mail) Message {
+	inline := s.inline
+	if s.inlineFunc != nil {
+		inline = s.inlineFunc()
+	}
 	return Message{Kind: m.Kind, From: mail.Address{Name: linktext.FreeName(set.FromName, ""), Address: set.FromAddress}, To: m.To, Lang: m.Lang,
-		Subject: m.Subject, Text: m.Text, HTML: m.HTML, Inline: s.inline, Attachments: m.Attachments}
+		Subject: m.Subject, Text: m.Text, HTML: m.HTML, Inline: inline, Attachments: m.Attachments}
 }
 
 // ErrNotConfigured is a send without SMTP settings.

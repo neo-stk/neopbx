@@ -11,15 +11,19 @@ import (
 	"io"
 	"io/fs"
 	"net/url"
+	"path"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/extkit"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
 
 // Service keeps resolved theme packages, department overrides, trusted keys,
@@ -35,15 +39,16 @@ type Service struct {
 }
 
 type snapshot struct {
-	revision      string
-	brandRev      string
-	activeID      int64
-	packages      map[int64]Record
-	sanitizedCSS  map[int64]string
-	assets        map[int64]map[string]AssetMeta
-	deptOverrides map[int64]DepartmentOverride
-	policy        Policy
-	keys          []extkit.TrustedKey
+	revision       string
+	brandRev       string
+	activeID       int64
+	activeMailLogo *mail.Inline
+	packages       map[int64]Record
+	sanitizedCSS   map[int64]string
+	assets         map[int64]map[string]AssetMeta
+	deptOverrides  map[int64]DepartmentOverride
+	policy         Policy
+	keys           []extkit.TrustedKey
 }
 
 // AssetMeta caches path and SHA-256 hash without holding raw binary blobs.
@@ -182,20 +187,36 @@ func (s *Service) Load(ctx context.Context) error {
 		}
 	}
 
+	var activeMailLogo *mail.Inline
+	if activeID > 0 {
+		if rec, ok := pkgs[activeID]; ok && rec.Manifest.Theme != nil && rec.Manifest.Theme.Assets.MailLogo != "" {
+			if a, found, err := GetAsset(ctx, s.db, activeID, rec.Manifest.Theme.Assets.MailLogo); err == nil && found &&
+				(a.ContentType == "image/png" || a.ContentType == "image/jpeg") && len(a.Data) > 0 {
+				activeMailLogo = &mail.Inline{
+					ContentID:   brandmail.LogoCID,
+					ContentType: a.ContentType,
+					Name:        path.Base(a.Path),
+					Data:        a.Data,
+				}
+			}
+		}
+	}
+
 	brandRev := ""
 	if s.brand != nil {
 		brandRev = s.brand.State().Revision
 	}
 	snap := snapshot{
-		revision:      rev,
-		brandRev:      brandRev,
-		activeID:      activeID,
-		packages:      pkgs,
-		sanitizedCSS:  sanitized,
-		assets:        assets,
-		deptOverrides: deptMap,
-		policy:        policy,
-		keys:          keys,
+		revision:       rev,
+		brandRev:       brandRev,
+		activeID:       activeID,
+		activeMailLogo: activeMailLogo,
+		packages:       pkgs,
+		sanitizedCSS:   sanitized,
+		assets:         assets,
+		deptOverrides:  deptMap,
+		policy:         policy,
+		keys:           keys,
 	}
 	s.mu.Lock()
 	s.cur = snap
@@ -515,6 +536,127 @@ func (s *Service) ResolveFor(deptID int64, safe bool) Resolved {
 		CSS:            css,
 		DepartmentUsed: scope == "department",
 	}
+}
+
+// MailTheme returns the active server-wide email theme overrides for brandmail.
+// Returns the zero Theme when no theme package is active.
+func (s *Service) MailTheme() brandmail.Theme {
+	if s == nil {
+		return brandmail.Theme{}
+	}
+	s.mu.RLock()
+	logo := s.cur.activeMailLogo
+	s.mu.RUnlock()
+
+	res := s.ResolveFor(0, false)
+	if res.Active.Source != "package" {
+		return brandmail.Theme{}
+	}
+	lp := res.Active.Palettes.Light
+	dp := res.Active.Palettes.Dark
+	out := brandmail.Theme{
+		AppName: res.Active.AppName,
+		Light: brandmail.Palette{
+			PageBg:     lp["bgPrimary"],
+			Ink:        lp["textPrimary"],
+			Muted:      lp["textSecondary"],
+			Rule:       lp["borderSecondary"],
+			Accent:     lp["accentBlue"],
+			ButtonText: extkit.PickMailButtonText(lp["accentBlue"]),
+		},
+		Dark: brandmail.Palette{
+			PageBg:     dp["bgPrimary"],
+			Ink:        dp["textPrimary"],
+			Muted:      dp["textSecondary"],
+			Rule:       dp["borderSecondary"],
+			Accent:     dp["accentBlue"],
+			ButtonText: extkit.PickMailButtonText(dp["accentBlue"]),
+		},
+		Logo: logo,
+	}
+	if res.Active.Tokens != nil {
+		out.Font = res.Active.Tokens.Light.Fonts.Sans
+		out.Radius = res.Active.Tokens.Light.Radius
+	}
+	if res.Active.Mail != nil {
+		overlayMail := func(dst *brandmail.Palette, src extkit.MailTokens) {
+			if src.PageBg != "" {
+				dst.PageBg = src.PageBg
+			}
+			if src.Ink != "" {
+				dst.Ink = src.Ink
+			}
+			if src.Muted != "" {
+				dst.Muted = src.Muted
+			}
+			if src.Rule != "" {
+				dst.Rule = src.Rule
+			}
+			if src.Accent != "" {
+				dst.Accent = src.Accent
+				if src.ButtonText == "" {
+					dst.ButtonText = extkit.PickMailButtonText(src.Accent)
+				}
+			}
+			if src.ButtonText != "" {
+				dst.ButtonText = src.ButtonText
+			}
+		}
+		overlayMail(&out.Light, res.Active.Mail.Light)
+		overlayMail(&out.Dark, res.Active.Mail.Dark)
+		if res.Active.Mail.Light.Font != "" {
+			out.Font = res.Active.Mail.Light.Font
+		}
+		if res.Active.Mail.Light.Radius != "" {
+			out.Radius = res.Active.Mail.Light.Radius
+		}
+	}
+	return out
+}
+
+// WidgetTheme returns the resolved live-chat widget theme overrides for deptID.
+// Returns nil when no theme package applies.
+func (s *Service) WidgetTheme(deptID int64) *widget.WidgetTheme {
+	if s == nil {
+		return nil
+	}
+	res := s.ResolveFor(deptID, false)
+	if res.Active.Source != "package" {
+		return nil
+	}
+	lp := res.Active.Palettes.Light
+	dp := res.Active.Palettes.Dark
+	out := &widget.WidgetTheme{
+		Accent:       lp["accentBlue"],
+		SurfaceLight: lp["bgPrimary"],
+		SurfaceDark:  dp["bgPrimary"],
+		TextLight:    lp["textPrimary"],
+		TextDark:     dp["textPrimary"],
+	}
+	if res.Active.Tokens != nil && res.Active.Tokens.Light.Radius != "" {
+		out.Radius = res.Active.Tokens.Light.Radius
+	}
+	if w := res.Active.Widget; w != nil {
+		if w.Accent != "" {
+			out.Accent = w.Accent
+		}
+		if w.SurfaceLight != "" {
+			out.SurfaceLight = w.SurfaceLight
+		}
+		if w.SurfaceDark != "" {
+			out.SurfaceDark = w.SurfaceDark
+		}
+		if w.TextLight != "" {
+			out.TextLight = w.TextLight
+		}
+		if w.TextDark != "" {
+			out.TextDark = w.TextDark
+		}
+		if w.Radius != "" {
+			out.Radius = w.Radius
+		}
+	}
+	return out
 }
 
 // PrimaryDepartmentID returns the department to resolve a signed-in user's
