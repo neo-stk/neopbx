@@ -12921,7 +12921,7 @@
     "live_queue_summary": "{waiting} várakozik, {free} szabad",
     "live_queue_summary_sla": "{waiting} várakozik, {free} szabad, SLA {percent}%",
     "live_queues_title": "Várósorok",
-    "live_recording": "Felvétel",
+    "live_recording": "Felvétel folyamatban",
     "live_resume": "Folytatás",
     "live_ring_group_summary": "Csengetési csoport, {free} szabad",
     "live_ringing_at": "csörög itt: {name}",

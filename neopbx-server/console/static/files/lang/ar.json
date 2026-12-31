@@ -12927,7 +12927,7 @@
     "live_queue_summary": "{waiting} في الانتظار، {free} متاح",
     "live_queue_summary_sla": "{waiting} في الانتظار، {free} متاح، SLA {percent}%",
     "live_queues_title": "قوائم الانتظار",
-    "live_recording": "تسجيل",
+    "live_recording": "جارٍ التسجيل",
     "live_resume": "استئناف",
     "live_ring_group_summary": "مجموعة رنين، {free} متاح",
     "live_ringing_at": "يرن لدى {name}",
