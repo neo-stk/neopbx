@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Takes faxes on their numbers",
     "unknown_number": "Unknown number"
   },
+  "file_picker": {
+    "choose": "Choose file",
+    "choose_several": "Choose files",
+    "none": "No file chosen",
+    "several": "Files: {count}"
+  },
   "forwarding": {
     "action_failed": "That did not work. Try again.",
     "actions": "Actions",

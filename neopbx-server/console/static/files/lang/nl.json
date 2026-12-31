@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Ontvangt faxen op de eigen nummers",
     "unknown_number": "Onbekend nummer"
   },
+  "file_picker": {
+    "choose": "Bestand kiezen",
+    "choose_several": "Bestanden kiezen",
+    "none": "Geen bestand gekozen",
+    "several": "Bestanden: {count}"
+  },
   "forwarding": {
     "action_failed": "Dat is niet gelukt. Probeer het opnieuw.",
     "actions": "Acties",

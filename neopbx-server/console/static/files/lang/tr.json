@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Kendi numaralarında faks alır",
     "unknown_number": "Bilinmeyen numara"
   },
+  "file_picker": {
+    "choose": "Dosya seç",
+    "choose_several": "Dosyaları seç",
+    "none": "Dosya seçilmedi",
+    "several": "Dosyalar: {count}"
+  },
   "forwarding": {
     "action_failed": "Olmadı. Yeniden deneyin.",
     "actions": "İşlemler",

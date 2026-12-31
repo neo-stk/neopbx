@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Recibe faxes en sus números",
     "unknown_number": "Número desconocido"
   },
+  "file_picker": {
+    "choose": "Elegir archivo",
+    "choose_several": "Elegir archivos",
+    "none": "Ningún archivo elegido",
+    "several": "Archivos: {count}"
+  },
   "forwarding": {
     "action_failed": "No ha funcionado. Inténtalo de nuevo.",
     "actions": "Acciones",

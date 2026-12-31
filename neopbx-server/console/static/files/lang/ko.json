@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "본인 번호로 팩스 받음",
     "unknown_number": "알 수 없는 번호"
   },
+  "file_picker": {
+    "choose": "파일 선택",
+    "choose_several": "파일 선택",
+    "none": "선택한 파일 없음",
+    "several": "파일: {count}"
+  },
   "forwarding": {
     "action_failed": "실패했습니다. 다시 시도하세요.",
     "actions": "작업",

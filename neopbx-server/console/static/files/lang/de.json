@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Nimmt Faxe auf den eigenen Nummern an",
     "unknown_number": "Unbekannte Nummer"
   },
+  "file_picker": {
+    "choose": "Datei auswählen",
+    "choose_several": "Dateien auswählen",
+    "none": "Keine Datei ausgewählt",
+    "several": "Dateien: {count}"
+  },
   "forwarding": {
     "action_failed": "Das hat nicht geklappt. Versuch es noch einmal.",
     "actions": "Aktionen",

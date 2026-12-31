@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Přijímá faxy na svých číslech",
     "unknown_number": "Neznámé číslo"
   },
+  "file_picker": {
+    "choose": "Vybrat soubor",
+    "choose_several": "Vybrat soubory",
+    "none": "Není vybrán žádný soubor",
+    "several": "Soubory: {count}"
+  },
   "forwarding": {
     "action_failed": "Nepovedlo se to. Zkuste to znovu.",
     "actions": "Akce",

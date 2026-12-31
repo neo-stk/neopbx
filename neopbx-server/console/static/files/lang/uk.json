@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Приймає факси на своїх номерах",
     "unknown_number": "Невідомий номер"
   },
+  "file_picker": {
+    "choose": "Вибрати файл",
+    "choose_several": "Вибрати файли",
+    "none": "Файл не вибрано",
+    "several": "Файли: {count}"
+  },
   "forwarding": {
     "action_failed": "Не вдалося. Спробуйте ще раз.",
     "actions": "Дії",

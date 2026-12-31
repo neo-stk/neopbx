@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Tar imot faks på numrene sine",
     "unknown_number": "Ukjent nummer"
   },
+  "file_picker": {
+    "choose": "Velg fil",
+    "choose_several": "Velg filer",
+    "none": "Ingen fil valgt",
+    "several": "Filer: {count}"
+  },
   "forwarding": {
     "action_failed": "Det gikk ikke. Prøv igjen.",
     "actions": "Handlinger",

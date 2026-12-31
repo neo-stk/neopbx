@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Faxot fogad a saját számain",
     "unknown_number": "Ismeretlen szám"
   },
+  "file_picker": {
+    "choose": "Fájl kiválasztása",
+    "choose_several": "Fájlok kiválasztása",
+    "none": "Nincs kiválasztva fájl",
+    "several": "Fájlok: {count}"
+  },
   "forwarding": {
     "action_failed": "Ez nem sikerült. Próbáld újra.",
     "actions": "Műveletek",

@@ -5497,6 +5497,12 @@
     "switch_person_label_other": "Przyjmuje faksy na swoich numerach",
     "unknown_number": "Nieznany numer"
   },
+  "file_picker": {
+    "choose": "Wybierz plik",
+    "choose_several": "Wybierz pliki",
+    "none": "Nie wybrano pliku",
+    "several": "Pliki: {count}"
+  },
   "forwarding": {
     "action_failed": "Nie udało się. Spróbuj ponownie.",
     "actions": "Działania",
