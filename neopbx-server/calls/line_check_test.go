@@ -179,8 +179,17 @@ func TestALineWithAnEndpointForTheLocationIsAskedOnce(t *testing.T) {
 	}
 	_, err = s.sys.Asterisk.CLI(ctx, "pjsip set logger on")
 	must(t, err)
-	// Asterisk's own first check comes within 10 seconds of the server's start
-	time.Sleep(11 * time.Second)
+	// Asterisk's own first check comes at some time after its start, and only then
+	// is the next one due after the line's 600 seconds
+	first := regexp.MustCompile(`(?m)^\S+\s+600\s+[1-9]`)
+	for {
+		tasks, err := s.sys.Asterisk.CLI(ctx, "pjsip show scheduled_tasks")
+		must(t, err)
+		if first.MatchString(tasks) {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 	began := time.Now()
 	providerAway(ctx, t, s.sys)
 	_, err = s.sys.Asterisk.CLI(ctx, "pjsip qualify "+astconf.TrunkEndpoint(calls.TrunkAddress))
