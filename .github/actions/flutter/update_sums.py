@@ -6,7 +6,8 @@
 writes, from Flutter's own servers as they are now:
 
 - sums.json beside this file: the SDK's archive for each system, with the sum Flutter's release list names
-  and the engine of that version. sdk.sh compares every download with it.
+  and the engine of that version. sdk.sh compares every download with it. Also Dart for Windows on ARM, which no
+  SDK of Flutter's contains; action.yml compares it. Flutter publishes no sum for that one, so it is today's.
 - apps/mobile/android/gradle/verification-metadata.xml: Android's engine (io.flutter), which Gradle downloads
   and compares itself. Flutter publishes no sums for it, so they are those of the files of today.
 
@@ -60,6 +61,7 @@ def pinned():
             sums = json.load(f)
         out.update({"version": sums["version"], "engine": sums["engine"]})
         out.update({"SDK " + system: a["sha256"] for system, a in sums["archives"].items()})
+        out.update({"Dart " + system: a["sha256"] for system, a in sums.get("dart", {}).items()})
         with open(METADATA, encoding="utf-8") as f:
             for name, sum in re.findall(r'<artifact name="([^"]+)">\s*<sha256 value="([^"]*)"', f.read()):
                 out["Android " + re.sub("-1[.]0[.]0-[0-9a-f]+", "", name)] = sum
@@ -81,6 +83,8 @@ def main():
             sums["archives"]["%s-%s" % (system, arch)] = {"archive": one["archive"], "sha256": one["sha256"]}
             revision = one["hash"]
     sums["engine"] = get("https://raw.githubusercontent.com/flutter/flutter/%s/bin/internal/engine.version" % revision).decode().strip()
+    dart = "flutter/%s/dart-sdk-windows-arm64.zip" % sums["engine"]
+    sums["dart"] = {"windows-arm64": {"archive": dart, "sha256": hashlib.sha256(get("%s/flutter_infra_release/%s" % (STORAGE, dart))).hexdigest()}}
     with open(os.path.join(HERE, "sums.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(sums, indent=2) + "\n")
 
@@ -121,7 +125,7 @@ def main():
         print("\nThe version is the same and its sums are not: a published release does not change. Don't take them "
               "before you know why.")
     print("\nRun this in another network too and compare the lines. The SDK's sums also stand in the files behind "
-          "\"Provenance\" on %s. Flutter publishes none for Android's engine." % ARCHIVE_PAGE)
+          "\"Provenance\" on %s. Flutter publishes none for Android's engine and Dart for Windows on ARM." % ARCHIVE_PAGE)
 
 
 if __name__ == "__main__":
