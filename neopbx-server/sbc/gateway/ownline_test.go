@@ -99,7 +99,7 @@ func (d *lineDevice) line(t *testing.T) *ownLine {
 
 func (o *ownLine) calls112(t *testing.T, rtp int) *ownCall {
 	t.Helper()
-	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112", false)
+	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,11 +226,11 @@ func TestACallWhosePhoneIsGoneGivesTheLineUp(t *testing.T) {
 	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		_, _ = rtp.WriteToUDP([]byte("sound"), first.b.phone.rtp.LocalAddr().(*net.UDPAddr))
 	}
-	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false); err != errLineBusy {
+	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", ""); err != errLineBusy {
 		t.Fatalf("a call whose phone talks loses the line: %v", err)
 	}
 	time.Sleep(400 * time.Millisecond) // the phone's battery is empty
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112", false)
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestTwoCallsWithOneCallID(t *testing.T) {
 	o := d.line(t)
 	o.line.Calls = 2
 	first := o.calls112(t, 9)
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false)
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -730,7 +730,7 @@ func TestAPhoneWithInstanceParamRegistersAndEndsCalls(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := o.begin("127.0.0.1:9", inv, "112", false)
+			c, err := o.begin("127.0.0.1:9", inv, "112", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -850,6 +850,28 @@ func (s *scripted) says(status int, lines ...string) {
 	_, _ = s.conn.WriteTo(sbc.ResponseWith(s.got[0], status, "Answer", append(lines, fmt.Sprintf("Contact: <sip:l@%s>", s.conn.LocalAddr())), nil), s.from)
 }
 
+// Whether a call waits for a silent device goes by what the device did before: one check
+// that falls into the time it stands still says nothing about it.
+func TestADeviceIsKnownByItsChecks(t *testing.T) {
+	var o ownLine
+	check := func(what string, answers, there bool) {
+		t.Helper()
+		if o.answersChecks() != answers || o.wasThere() != there {
+			t.Errorf("%s: answers checks %t, was there %t", what, o.answersChecks(), o.wasThere())
+		}
+	}
+	o.saw(sbc.LineState{State: sbc.LineSilent})
+	check("never answered", false, false)
+	o.saw(sbc.LineState{State: sbc.LineRefused})
+	check("refused the account", true, true)
+	o.saw(sbc.LineState{State: sbc.LineSilent})
+	check("silent once", true, true)
+	o.answered = o.answered.Add(-3 * lineCheck)
+	check("silent for minutes", true, false)
+	o.stop()
+	check("another device", false, false)
+}
+
 // A device whose first word comes after the gateway gave its call up has the INVITE all
 // the same, and would call the emergency services for nobody.
 func TestADeviceThatAnswersLateLosesTheCall(t *testing.T) {
@@ -887,6 +909,11 @@ func TestADeviceThatAnswersLateLosesTheCall(t *testing.T) {
 		"it tries": func(t *testing.T, s *scripted) {
 			silent(t, s)
 			time.Sleep(time.Second)
+			takenBack(t, s)
+		},
+		"it tries, long after": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			time.Sleep(hangUpFor + 2*time.Second) // longer than a CANCEL is sent again
 			takenBack(t, s)
 		},
 		"it takes the call": func(t *testing.T, s *scripted) {

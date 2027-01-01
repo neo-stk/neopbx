@@ -49,6 +49,11 @@ type adapter struct {
 	open   map[string]bool
 	over   map[string]bool // the calls it refused or ended, whose INVITE may come again
 	second int
+	// deaf is a device that answers no check.
+	deaf bool
+	// loses is a device that answers checks and no call, lost the Call-IDs of those.
+	loses bool
+	lost  map[string]bool
 	// stands is a device that stands still: what comes waits, as in its socket, until goesOn.
 	stands bool
 	queue  []queued
@@ -68,7 +73,7 @@ func (a *adapter) goesOn() {
 
 func newAdapter(t *testing.T) *adapter {
 	t.Helper()
-	a := &adapter{t: t, over: map[string]bool{}}
+	a := &adapter{t: t, over: map[string]bool{}, lost: map[string]bool{}}
 	for _, c := range []**net.UDPConn{&a.sip, &a.rtp} {
 		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 4)})
 		if err != nil {
@@ -152,6 +157,11 @@ func (a *adapter) run() {
 			continue
 		}
 		a.mu.Lock()
+		if a.loses && m.Method == "INVITE" {
+			a.lost[m.CallID()] = true
+			a.mu.Unlock()
+			continue
+		}
 		mute, tries, refuses, rings, password := a.mute, a.tries, a.refuses, a.rings, a.password
 		send := func(raw []byte) { a.sip.WriteToUDPAddrPort(raw, from) }
 		if a.one && m.Method == "INVITE" && a.over[m.CallID()] {
@@ -194,6 +204,11 @@ func (a *adapter) run() {
 		contact := fmt.Sprintf("Contact: <sip:line@%s>", a.sip.LocalAddr())
 		sdp := []byte(fmt.Sprintf("v=0\r\no=- 9 9 IN IP4 127.0.0.4\r\ns=-\r\nc=IN IP4 127.0.0.4\r\nt=0 0\r\nm=audio %d RTP/AVP 0\r\na=sendrecv\r\n", a.rtp.LocalAddr().(*net.UDPAddr).Port))
 		switch {
+		case m.Method == "OPTIONS" || m.Method == "REGISTER":
+			skip := false
+			if a.set(func() { skip = a.deaf }); !skip {
+				send(sbc.Response(m, 200, "OK"))
+			}
 		case m.Method != "INVITE":
 			send(sbc.Response(m, 200, "OK"))
 		case refuses != 0:
@@ -289,7 +304,11 @@ func (st *stack) giveLine(t *testing.T, o *office, a *adapter, password string, 
 		t.Fatal(err)
 	}
 	st.svc.Push(st.ctx, o.site.ID)
-	waitFor(t, "the line is checked", func() bool { return st.svc.LineStatus(o.site.ID).State == sbc.LineOK })
+	want := sbc.LineOK
+	if a.set(func() {}); a.deaf {
+		want = sbc.LineSilent
+	}
+	waitFor(t, "the line is checked", func() bool { return st.svc.LineStatus(o.site.ID).State == want })
 }
 
 // hears reads the phone's next answer to its call that is no 100.
@@ -481,9 +500,9 @@ func TestACallTheServerHasIsNotTheLines(t *testing.T) {
 }
 
 // A line that refuses the call or says nothing changes nothing about today's rule:
-// the call goes on waiting for the server, and hears 503 when that is over. So it
-// does although the last check said that the device is there, and one that does not
-// answer the check is called all the same.
+// the call goes on waiting for the server, and hears 503 when that is over. When the last
+// check said that the device is there and it says nothing, that is 5 seconds later. One
+// that does not answer the check is called all the same.
 func TestALineThatDoesNotTakeTheCallLeavesItToTheServer(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -505,11 +524,15 @@ func TestALineThatDoesNotTakeTheCallLeavesItToTheServer(t *testing.T) {
 				st.gets(t, "INVITE sos")
 				return
 			}
-			start := time.Now()
+			start, soon := time.Now(), 6*time.Second
+			if c.refuses == 0 {
+				soon += 5 * time.Second
+				time.Sleep(4 * time.Second)
+			}
 			if m := ph.hears("sos"); m.Status != 503 {
 				t.Fatalf("the phone hears %d", m.Status)
 			}
-			if took := time.Since(start); took > 6*time.Second {
+			if took := time.Since(start); took > soon {
 				t.Errorf("503 after %s", took)
 			}
 			if c.refuses == 0 {
@@ -1004,8 +1027,10 @@ func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
 			t.a.got("once the server has it", "CANCEL")
 			t.says(503)
 			began := time.Now()
+			time.Sleep(4 * time.Second)
 			t.a.got("in time", "INVITE 112")
-			if waited := time.Since(began); waited < 2*time.Second || waited > 5*time.Second {
+			// As long as the CANCEL is sent again: a device with one line is busy until then
+			if waited := time.Since(began); waited < 6*time.Second || waited > 10*time.Second {
 				t.Errorf("the line dials after %s", waited)
 			}
 		},
@@ -1014,9 +1039,8 @@ func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
 			time.Sleep(4500 * time.Millisecond) // longer than it is waited for, and than a try is
 			t.a.got("while it stands still")
 			t.a.goesOn()
-			// It has both. The first is taken back at its first word, and the line, busy until
-			// then, takes the call after it
-			t.a.got("once it goes on", "INVITE 112", "INVITE 112", "CANCEL", "INVITE 112")
+			// The first is taken back at its first word, and only then comes the second
+			t.a.got("once it goes on", "INVITE 112", "CANCEL", "INVITE 112")
 			rings(t)
 			talksOverTheLine(t.T, t.a, t.ph)
 		},
@@ -1029,11 +1053,21 @@ func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
 				t.Errorf("the phone hears it after %s", waited)
 			}
 			t.a.goesOn()
-			t.a.got("once it goes on, with nobody waiting", "INVITE 112", "INVITE 112", "CANCEL")
+			t.a.got("once it goes on, with nobody waiting", "INVITE 112", "CANCEL")
 			time.Sleep(300 * time.Millisecond)
 			if t.a.set(func() {}); len(t.a.open) != 0 {
 				t.Error("the device goes on with a call nobody is in")
 			}
+		},
+		"a device that answers no check stands still": func(t at) {
+			t.says(503)
+			time.Sleep(4500 * time.Millisecond)
+			t.a.goesOn()
+			// Nobody can tell that it stands still, so it was dialled again after 3 seconds. The
+			// first is taken back at its first word, and the line, busy until then, takes the next
+			t.a.got("once it goes on", "INVITE 112", "INVITE 112", "CANCEL", "INVITE 112")
+			rings(t)
+			talksOverTheLine(t.T, t.a, t.ph)
 		},
 		"the device never got the first try": func(t at) {
 			time.Sleep(500 * time.Millisecond) // the gateway sends the first one no more
@@ -1127,11 +1161,13 @@ func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
 			case "the device does not confirm the end":
 				a.clears = time.Minute
 			}
+			a.set(func() { a.deaf = name == "a device that answers no check stands still" })
 			st, o, w := lineOffice(t, a, "", 1)
 			ph := newPhone(t, o, o.mine)
 			st.signIn(t, ph)
 			st.away(t, o, w, "goodbye")
-			stands := name == "the device says its first word late" || name == "the device never says a word"
+			deaf := name == "a device that answers no check stands still"
+			stands := deaf || name == "the device says its first word late" || name == "the device never says a word"
 			lost := name == "the device never got the first try"
 			dialled := time.Now()
 			if stands || lost {
@@ -1161,8 +1197,130 @@ func TestTheLineDialsAgainWhenTheServerRefusesTheCallItTook(t *testing.T) {
 			}
 			says(100)
 			then(at{T: t, st: st, a: a, ph: ph, w: w, o: o, says: says, hangsUp: func() { ph.send(string(sbc.Cancel(mustParse(t, signed)))) }})
-			// Only a device that never confirms the end, or has not said a word, is dialled all the same
-			if a.set(func() {}); a.second > 0 && !stands && name != "the device does not confirm the end" {
+			// Only a device that never confirms the end, or never answers a check, is dialled all the same
+			if a.set(func() {}); a.second > 0 && !deaf && name != "the device does not confirm the end" {
+				t.Errorf("%d calls came while the device had one", a.second)
+			}
+		})
+	}
+}
+
+// The server is away, and nobody but the line can take the call. A device that answered the
+// last check and says nothing to the call gets it once more as soon as it is there again,
+// and never two at once.
+func TestASlowDeviceGetsTheWaitingCallOnceMore(t *testing.T) {
+	type at struct {
+		*testing.T
+		st *stack
+		a  *adapter
+		ph *phone
+		w  *wire
+		o  *office
+	}
+	talks := func(t at) {
+		t.Helper()
+		waitFor(t.T, "the device has the call", func() (has bool) {
+			t.a.set(func() { has = t.a.open[t.a.rung] })
+			return has
+		})
+		t.a.set(func() { t.a.ring() })
+		for _, want := range []int{180, 200} {
+			m := t.ph.hears("sos")
+			if m.Status != want {
+				t.Fatalf("the phone hears %d, want %d", m.Status, want)
+			}
+			if want == 200 {
+				t.ph.talks(m)
+				t.a.got("the call", "ACK")
+				t.ph.inCall("BYE", m)
+			}
+		}
+	}
+	const late = 6 * time.Second // longer than a try is waited for
+	for name, tc := range map[string]struct {
+		lost, deaf, loses bool
+		then              func(t at)
+	}{
+		"its first word comes late": {then: func(t at) {
+			time.Sleep(late)
+			t.a.goesOn()
+			t.a.got("once it goes on", "INVITE 112", "CANCEL", "INVITE 112")
+			talks(t)
+		}},
+		"it never got the first try": {lost: true, then: func(t at) {
+			time.Sleep(late)
+			t.a.set(func() { t.a.mute = false })
+			t.a.got("once it is there", "INVITE 112")
+			talks(t)
+		}},
+		"it stays away": {then: func(t at) {
+			began := time.Now()
+			time.Sleep(late)
+			if m := t.ph.hears("sos"); m.Status != 503 || time.Since(began) > 13*time.Second {
+				t.Errorf("the phone hears %d after %s", m.Status, time.Since(began))
+			}
+			t.a.goesOn()
+			t.a.got("once it goes on, with nobody waiting", "INVITE 112", "CANCEL")
+		}},
+		"it answers checks and no call": {loses: true, then: func(t at) {
+			time.Sleep(13 * time.Second) // two tries of 4 seconds, and time for a third
+			n := 0
+			if t.a.set(func() { n = len(t.a.lost) }); n != 2 {
+				t.Fatalf("the line dials %d times, want 2", n)
+			}
+			if m := t.ph.hears("sos"); m.Status != 503 {
+				t.Errorf("the phone hears %d", m.Status)
+			}
+		}},
+		"it never answered a check": {deaf: true, then: func(t at) {
+			began := time.Now()
+			if m := t.ph.hears("sos"); m.Status != 503 || time.Since(began) > late {
+				t.Errorf("the phone hears %d after %s", m.Status, time.Since(began))
+			}
+		}},
+		"the phone hangs up meanwhile": {then: func(t at) {
+			time.Sleep(late)
+			t.ph.send(string(sbc.Cancel(mustParse(t.T, invite(t.ph.sip.LocalAddr().String(), t.ph.user, "112", "sos", 1, sdp("127.0.0.3", t.ph.rtp.LocalAddr().(*net.UDPAddr).Port))))))
+			for _, want := range []int{200, 487} {
+				if m := t.ph.hears("sos"); m.Status != want {
+					t.Fatalf("the phone hears %d, want %d", m.Status, want)
+				}
+			}
+			t.a.goesOn()
+			t.a.got("after the phone hung up", "INVITE 112", "CANCEL")
+			time.Sleep(time.Second)
+			t.a.got("later")
+		}},
+		"the server is back and takes the call": {then: func(t at) {
+			time.Sleep(4500 * time.Millisecond)
+			t.st.again(t.T, t.w)
+			t.st.back(t.T, t.o, 15*time.Second)
+			m, from := t.st.asteriskRead(t.T)
+			if m.Method != "INVITE" || m.CallID() != "sos" {
+				t.Fatalf("Asterisk gets %s %s", m.Method, m.CallID())
+			}
+			t.st.asterisk.WriteToUDPAddrPort([]byte(reply(m, 180, "", "")), from)
+			if m := t.ph.hears("sos"); m.Status != 180 {
+				t.Fatalf("the phone hears %d", m.Status)
+			}
+			t.a.goesOn()
+			t.a.got("for a call the server has", "INVITE 112", "CANCEL")
+			time.Sleep(time.Second)
+			t.a.got("later")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAdapter(t)
+			a.set(func() { a.tries, a.one, a.deaf = true, true, tc.deaf })
+			st, o, w := lineOffice(t, a, "", 1)
+			ph := newPhone(t, o, o.mine)
+			st.signIn(t, ph)
+			st.away(t, o, w, "goodbye")
+			a.set(func() { a.stands, a.mute, a.loses = !tc.lost && !tc.loses, tc.lost, tc.loses })
+			ph.dial("sos")
+			tc.then(at{T: t, st: st, a: a, ph: ph, w: w, o: o})
+			if a.set(func() {}); a.second > 0 {
 				t.Errorf("%d calls came while the device had one", a.second)
 			}
 		})

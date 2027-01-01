@@ -383,9 +383,69 @@ func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) 
 	}
 }
 
-// lineFree is how long a call the server refused waits at most until the device has
-// confirmed the end of its first try, and then for a device that is still busy with it.
-const lineFree = 3 * time.Second
+const (
+	// lineFree is how long a device may be busy with a call that just ended, until the next
+	// one is given up there. It is also how long the first try is waited for when nobody
+	// knows whether the device answers questions.
+	lineFree = 3 * time.Second
+	// lineWakes is how long a call the server refused waits for a device that answered the
+	// last check and says nothing to the call: it may stand still, or its line may just be
+	// back. lineSlow is the same for a call while the server is away, after the 4 seconds
+	// of its try: a caller nobody can help should hear that soon, and take another phone.
+	lineWakes = 10 * time.Second
+	lineSlow  = 5 * time.Second
+	// lineOrder is how much later than the answer to a question a device's word to an
+	// INVITE that came before may be.
+	lineOrder = 200 * time.Millisecond
+)
+
+// ready waits until the device can get another try after t, whose call there was given up.
+// It never has two calls then. false when it says nothing for that long.
+func (s *lanSide) ready(t *lineTry, long time.Duration) bool {
+	dev := t.device()
+	if dev == nil {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), long)
+	defer cancel()
+	answers := make(chan struct{})
+	go func() {
+		if dev.d.answers(ctx) {
+			close(answers)
+		}
+	}()
+	select {
+	case <-dev.word:
+	case <-dev.done:
+		return true
+	case <-answers:
+		// It takes what comes in its order: with the INVITE it would have said a word before
+		select {
+		case <-dev.word:
+		case <-time.After(lineOrder):
+			return true
+		}
+	case <-ctx.Done():
+		return false
+	}
+	<-dev.done // which the CANCEL ends, after hangUpFor at the latest
+	return true
+}
+
+// readyBlind is ready for a device that never answered a check: whether it stands still
+// cannot be told, so it is not waited for longer than lineFree.
+func (s *lanSide) readyBlind(t *lineTry) {
+	dev := t.device()
+	if dev == nil {
+		return
+	}
+	select {
+	case <-dev.word:
+		<-dev.done
+	case <-dev.done:
+	case <-time.After(lineFree):
+	}
+}
 
 // divert has the site's own line try the emergency calls that wait, once the
 // server is away, and at any time the ones the server refused after it had taken them
@@ -397,12 +457,18 @@ func (s *lanSide) divert() {
 			continue
 		}
 		go func() {
-			select {
-			case <-w.before.over:
-			case <-time.After(lineFree):
+			free := true
+			if s.own.answersChecks() {
+				free = s.ready(w.before, lineWakes)
+			} else {
+				s.readyBlind(w.before)
 			}
-			if s.waiting.open(w) { // the phone may have hung up
+			switch {
+			case !s.waiting.open(w): // the phone hung up
+			case free:
 				s.tryLine(key, w)
+			default:
+				s.nobodyTook(w)
 			}
 		}()
 	}
@@ -413,7 +479,7 @@ func (s *lanSide) tryLine(key string, w *waitingCall) {
 	var c *ownCall
 	invite, err := sbc.ParseMessage(w.raw)
 	if err == nil {
-		c, err = s.own.begin(w.flow, invite, w.number, w.before != nil)
+		c, err = s.own.begin(w.flow, invite, w.number, w.why())
 	}
 	if err != nil {
 		if !errors.Is(err, errLineBusy) {
@@ -429,7 +495,7 @@ func (s *lanSide) tryLine(key string, w *waitingCall) {
 	if w.before == nil {
 		w.answer(sbc.Response(invite, 100, "Trying"))
 	}
-	t := &lineTry{giveUp: c.giveUp, moves: c.moves, over: make(chan struct{})}
+	t := &lineTry{giveUp: c.giveUp, moves: c.moves, device: c.device}
 	s.waiting.tries(key, t)
 	took := func() bool {
 		w := s.waiting.taken(t, c.own)
@@ -447,16 +513,30 @@ func (s *lanSide) tryLine(key string, w *waitingCall) {
 			s.nobodyTook(w)
 			return
 		}
+		if dev := t.device(); !busy && dev != nil && dev.silent() && s.own.wasThere() {
+			if key, c := s.waiting.wakes(t); c != nil {
+				s.g.deliver() // the server gets it as well, if it is there
+				go func() {
+					if s.ready(t, lineSlow) && s.waiting.still(key, c) {
+						s.tryLine(key, c)
+						return
+					}
+					s.waiting.unbegun(key, false)
+					s.g.deliver()
+					if !s.g.takes(true) {
+						s.unanswered(true)
+					}
+				}()
+				return
+			}
+		}
 		s.waiting.untried(t, busy)
 		s.g.deliver()
 		if !s.g.takes(true) {
 			s.unanswered(true)
 		}
 	}
-	go func() {
-		defer close(t.over)
-		c.run(took, gave)
-	}()
+	go c.run(took, gave)
 }
 
 // nobodyTook tells the phone that neither the server nor the line took its call.
