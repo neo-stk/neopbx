@@ -465,7 +465,10 @@ the next port on both ends. A gateway latches to the address a phone's audio act
 so a phone that sends from another port than its SDP names still hears.
 
 Once a phone has sent from the port its SDP names, packets from its other ports are not part of
-the call. Ports on the LAN come from `media_ports` (`20000-20999` by default).
+the call. The server's end takes sound for a call only from the port Asterisk named for it, from the first
+packet on: Asterisk sends from no other, so anything else is of an older call that had the same port. So the server
+and Asterisk must reach each other without a NAT that rewrites source ports, as in all our installs. Behind one, the
+sound from Asterisk to the phones at a site would be dropped. Ports on the LAN come from `media_ports` (`20000-20999` by default).
 
 ### Ports
 
