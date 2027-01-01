@@ -3863,6 +3863,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nếu cuộc gọi gặp sự cố, hãy lưu mục này ngay sau đó và gửi tệp cho người quản lý hệ thống điện thoại của bạn.';
 
   @override
+  String get settingsEcho => 'Khử tiếng vang';
+
+  @override
+  String get settingsEchoHint => 'Tắt khi bạn dùng tai nghe có micrô và người khác nói tiếng của bạn bị ngắt.';
+
+  @override
   String get settingsForwarding => 'Chuyển tiếp cuộc gọi';
 
   @override

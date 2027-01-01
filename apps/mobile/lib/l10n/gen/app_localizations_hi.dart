@@ -3857,6 +3857,12 @@ class AppLocalizationsHi extends AppLocalizations {
       'अगर कोई कॉल ठीक नहीं रही, तो उसके तुरंत बाद इसे सहेजें और फ़ाइल उस व्यक्ति को भेजें जो आपका फ़ोन सिस्टम चलाता है।';
 
   @override
+  String get settingsEcho => 'इको कम करना';
+
+  @override
+  String get settingsEchoHint => 'इसे बंद करें जब आप हेडसेट इस्तेमाल करते हैं और दूसरे कहते हैं कि आपकी आवाज़ कटती है।';
+
+  @override
   String get settingsForwarding => 'कॉल अग्रेषण';
 
   @override

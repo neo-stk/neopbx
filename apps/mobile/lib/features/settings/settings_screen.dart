@@ -624,6 +624,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             .updateSettings((s) => s.copyWith(noiseSuppressionDefault: !s.noiseSuppressionDefault)),
       ),
     );
+    // A phone's own echo cancellation can't be switched off
+    final echo = <Widget>[
+      if (isDesktopPlatform)
+        LineRow(
+          icon: NeoIcons.echo,
+          label: l10n.settingsEcho,
+          subtitle: l10n.settingsEchoHint,
+          switchValue: callSettings.echoCancellation,
+          onPressed: () => unawaited(
+            ref
+                .read(callSettingsProvider.notifier)
+                .updateSettings((s) => s.copyWith(echoCancellation: !s.echoCancellation)),
+          ),
+        ),
+    ];
     final paste = <Widget>[
       LineRow(
         icon: NeoIcons.paste,
@@ -651,6 +666,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ...ringing,
       ...callOptions,
       noise,
+      ...echo,
       ...paste,
       // A computer has no push: the app in the tray takes its calls (#1194).
       if (!isDesktopPlatform)
@@ -937,6 +953,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ringing: ringing,
           calls: callOptions,
           noise: noise,
+          echo: echo,
           paste: paste,
           setup: setup,
           notifications: notificationsItems,

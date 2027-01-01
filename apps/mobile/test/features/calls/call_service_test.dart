@@ -1385,6 +1385,7 @@ void main() {
                 mergeDelegate: config.mergeDelegate,
                 mayComeBack: config.mayComeBack,
                 mediaEngine: media,
+                audioCaptureConfig: config.audioCaptureConfig,
                 userAgentFactory: (uaCfg) {
                   uaStarts++;
                   final ua = _FakeSipUa(uaCfg)
@@ -4398,6 +4399,22 @@ void main() {
       pending[RingToneChoice.classic]!.complete('/tmp/neopbx-ring/classic.wav');
       await classic;
       expect(telecom.ringPreferences, (soundPath: null, vibrate: true), reason: 'the older write came in last');
+    });
+
+    test('echo cancellation switched off in a call works at once, and stays off for the next one (#785)', () async {
+      await sync([_system('fernhill')]);
+      uas['fernhill']!.simulateIncoming(number: '202', displayName: 'Lea');
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      expect(media.openedConfigs.map((c) => c.echoCancellation), [true]);
+      await service.applySettings(const CallSettings(echoCancellation: false));
+      await _pumpMicrotasks();
+      expect(media.openedConfigs.map((c) => c.echoCancellation), [true, false]);
+      expect(media.openedConfigs.last.noiseSuppression, isTrue);
+      await service.applySettings(const CallSettings(echoCancellation: false, vibration: false));
+      expect(media.openedConfigs, hasLength(2));
     });
 
     test('incoming call failures: remote hangup records missed call; answeredElsewhere & decline do not; callWaiting=false rejects with 486', () async {

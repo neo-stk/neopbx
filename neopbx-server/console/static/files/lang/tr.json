@@ -2235,6 +2235,8 @@
       "camera_own": "Kameranız",
       "controls": "Arama denetimleri",
       "duration": "Arama süresi",
+      "echo": "Yankı engelleme",
+      "echo_hint": "Kulaklıklı mikrofon kullanıyorsan ve başkaları sesinin kesildiğini söylüyorsa kapat.",
       "emergency_may_not_be_out": "Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.",
       "emergency_not_placed": "Acil arama yapılamadı. Başka bir telefon kullanın.",
       "ended_after": "Arama {time} sonra bitti",

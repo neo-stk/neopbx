@@ -3837,6 +3837,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'إذا حدثت مشكلة في مكالمة، فاحفظ هذا مباشرة بعدها وأرسل الملف إلى الشخص المسؤول عن نظام الهاتف لديكم.';
 
   @override
+  String get settingsEcho => 'إلغاء الصدى';
+
+  @override
+  String get settingsEchoHint => 'أوقفه عندما تستخدم سماعة رأس ويقول الآخرون إن صوتك يتقطع.';
+
+  @override
   String get settingsForwarding => 'التحويل';
 
   @override

@@ -2235,6 +2235,8 @@
       "camera_own": "Camera ta",
       "controls": "Comenzile apelului",
       "duration": "Durata apelului",
+      "echo": "Anularea ecoului",
+      "echo_hint": "Dezactiveaz-o când folosești căști cu microfon și ceilalți spun că ți se întrerupe vocea.",
       "emergency_may_not_be_out": "Apelul de urgență poate nu a plecat. Folosește alt telefon dacă poți. Se încearcă în continuare.",
       "emergency_not_placed": "Apelul de urgență nu a plecat. Folosește alt telefon.",
       "ended_after": "Apel încheiat după {time}",

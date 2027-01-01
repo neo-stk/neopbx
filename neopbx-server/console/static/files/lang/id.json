@@ -2235,6 +2235,8 @@
       "camera_own": "Kamera Anda",
       "controls": "Kontrol panggilan",
       "duration": "Durasi panggilan",
+      "echo": "Peredam gema",
+      "echo_hint": "Matikan jika Anda memakai headset dan orang lain berkata suara Anda terputus-putus.",
       "emergency_may_not_be_out": "Panggilan darurat mungkin belum keluar. Gunakan telepon lain jika bisa. Masih dicoba.",
       "emergency_not_placed": "Panggilan darurat tidak terkirim. Gunakan telepon lain.",
       "ended_after": "Panggilan berakhir setelah {time}",

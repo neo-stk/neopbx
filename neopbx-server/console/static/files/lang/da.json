@@ -2235,6 +2235,8 @@
       "camera_own": "Dit kamera",
       "controls": "Opkaldsknapper",
       "duration": "Opkaldets varighed",
+      "echo": "Ekkodæmpning",
+      "echo_hint": "Slå det fra, når du bruger headset, og andre siger, at du falder ud.",
       "emergency_may_not_be_out": "Nødopkaldet er måske ikke gået ud. Brug en anden telefon, hvis du kan. Prøver stadig.",
       "emergency_not_placed": "Nødopkaldet gik ikke igennem. Brug en anden telefon.",
       "ended_after": "Opkald afsluttet efter {time}",

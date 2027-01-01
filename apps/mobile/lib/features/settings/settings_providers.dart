@@ -115,6 +115,7 @@ class CallSettings {
     this.callWaiting = true,
     this.showInPhoneCallList = true,
     this.noiseSuppressionDefault = true,
+    this.echoCancellation = true,
     this.smartPaste = true,
     this.ringDevice,
   });
@@ -129,6 +130,7 @@ class CallSettings {
     noiseSuppressionDefault: json['noise_suppression_default'] is bool
         ? json['noise_suppression_default']! as bool
         : true,
+    echoCancellation: json['echo_cancellation'] is bool ? json['echo_cancellation']! as bool : true,
     smartPaste: json['smart_paste'] is bool ? json['smart_paste']! as bool : true,
     ringDevice: json['ring_device'] is String && (json['ring_device']! as String).isNotEmpty
         ? json['ring_device']! as String
@@ -141,6 +143,9 @@ class CallSettings {
   final bool callWaiting;
   final bool showInPhoneCallList;
   final bool noiseSuppressionDefault;
+
+  /// Off for a headset whose person cuts out for others (#785).
+  final bool echoCancellation;
   final bool smartPaste;
 
   /// The output a computer rings on (#1291); null is the system's own.
@@ -153,6 +158,7 @@ class CallSettings {
     bool? callWaiting,
     bool? showInPhoneCallList,
     bool? noiseSuppressionDefault,
+    bool? echoCancellation,
     bool? smartPaste,
     String? Function()? ringDevice,
   }) => CallSettings(
@@ -162,6 +168,7 @@ class CallSettings {
     callWaiting: callWaiting ?? this.callWaiting,
     showInPhoneCallList: showInPhoneCallList ?? this.showInPhoneCallList,
     noiseSuppressionDefault: noiseSuppressionDefault ?? this.noiseSuppressionDefault,
+    echoCancellation: echoCancellation ?? this.echoCancellation,
     smartPaste: smartPaste ?? this.smartPaste,
     ringDevice: ringDevice != null ? ringDevice() : this.ringDevice,
   );
@@ -173,6 +180,7 @@ class CallSettings {
     'call_waiting': callWaiting,
     'show_in_phone_call_list': showInPhoneCallList,
     'noise_suppression_default': noiseSuppressionDefault,
+    'echo_cancellation': echoCancellation,
     'smart_paste': smartPaste,
     'ring_device': ?ringDevice,
   };

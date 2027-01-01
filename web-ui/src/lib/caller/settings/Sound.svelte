@@ -1,13 +1,12 @@
 <!--
-  Settings, Sound: the speaker, the microphone with its level, the noise
-  suppression, the ring tone and where it rings, and a test of each.
+  Settings, Sound: the speaker, the microphone with its level, what the
+  browser does with its sound, the ring tone and where it rings, and a test of each.
 -->
 <script lang="ts">
 	import Btn from '#lib/caller/Btn.svelte';
 	import DeviceSelect from '#lib/caller/DeviceSelect.svelte';
 	import LevelMeter from '#lib/caller/LevelMeter.svelte';
-	import LineRow from '#lib/caller/LineRow.svelte';
-	import { ui } from '#lib/caller/ui.svelte.ts';
+	import MicSwitches from '#lib/caller/MicSwitches.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { browserMedia, RING_TONE_IDS } from '#lib/softphone/media.ts';
 	import { readPref } from '#lib/util/storage.ts';
@@ -57,12 +56,7 @@
 		unnamed="webcaller.settings.microphone_n"
 		onchange={(id) => void phone.phone.selectMicrophone(id)}
 	/>
-	<LineRow
-		label={t('caller.call.noise')}
-		checked={snap.noise_suppression}
-		onclick={() =>
-			void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
-	/>
+	<MicSwitches {snap} />
 {/if}
 <DeviceSelect
 	label={t('webcaller.settings.ring_tone')}

@@ -1142,6 +1142,8 @@
   "settingsDiagnosticsHint": "Kirjoittaa tiedoston ilman tunnisteita, puhelinnumeroita tai nimiä.",
   "settingsDiagnosticsSaved": "Diagnostiikka tallennettu polkuun {path}.",
   "settingsDiagnosticsSend": "Jos puhelu meni pieleen, tallenna tämä heti sen jälkeen ja lähetä tiedosto puhelinjärjestelmänne ylläpitäjälle.",
+  "settingsEcho": "Kaiunpoisto",
+  "settingsEchoHint": "Poista se käytöstä, kun käytät kuulokemikrofonia ja muut sanovat, että äänesi pätkii.",
   "settingsForwarding": "Soitonsiirto",
   "settingsForwardingTitle": "Tila ja soitonsiirto",
   "settingsGallery": "Komponenttigalleria",

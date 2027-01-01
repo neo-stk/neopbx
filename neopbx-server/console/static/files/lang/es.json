@@ -2235,6 +2235,8 @@
       "camera_own": "Tu cámara",
       "controls": "Controles de la llamada",
       "duration": "Duración de la llamada",
+      "echo": "Cancelación de eco",
+      "echo_hint": "Desactívala si usas auriculares con micrófono y los demás dicen que se te corta la voz.",
       "emergency_may_not_be_out": "Puede que la llamada de emergencia no haya salido. Usa otro teléfono si puedes. Se sigue intentando.",
       "emergency_not_placed": "La llamada de emergencia no ha salido. Usa otro teléfono.",
       "ended_after": "Llamada terminada tras {time}",

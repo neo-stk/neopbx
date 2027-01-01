@@ -1142,6 +1142,8 @@
   "settingsDiagnosticsHint": "يكتب ملفًا من دون رموز أو أرقام هواتف أو أسماء.",
   "settingsDiagnosticsSaved": "تم حفظ التشخيص في {path}.",
   "settingsDiagnosticsSend": "إذا حدثت مشكلة في مكالمة، فاحفظ هذا مباشرة بعدها وأرسل الملف إلى الشخص المسؤول عن نظام الهاتف لديكم.",
+  "settingsEcho": "إلغاء الصدى",
+  "settingsEchoHint": "أوقفه عندما تستخدم سماعة رأس ويقول الآخرون إن صوتك يتقطع.",
   "settingsForwarding": "التحويل",
   "settingsForwardingTitle": "الحالة والتحويل",
   "settingsGallery": "معرض المكونات",

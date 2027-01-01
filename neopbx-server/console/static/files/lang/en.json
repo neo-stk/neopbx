@@ -2235,6 +2235,8 @@
       "camera_own": "Your camera",
       "controls": "Call controls",
       "duration": "Call duration",
+      "echo": "Echo cancellation",
+      "echo_hint": "Switch it off when you use a headset and others say that you cut out.",
       "emergency_may_not_be_out": "The emergency call may not have gone out. Use another phone if you can. Still trying.",
       "emergency_not_placed": "The emergency call did not go out. Use another phone.",
       "ended_after": "Call ended after {time}",

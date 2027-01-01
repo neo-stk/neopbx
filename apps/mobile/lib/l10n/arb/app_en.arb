@@ -5577,6 +5577,14 @@
   "@settingsDiagnosticsSend": {
     "description": "Product key mobile.settings.diagnostics_send"
   },
+  "settingsEcho": "Echo cancellation",
+  "@settingsEcho": {
+    "description": "Product key caller.call.echo"
+  },
+  "settingsEchoHint": "Switch it off when you use a headset and others say that you cut out.",
+  "@settingsEchoHint": {
+    "description": "Product key caller.call.echo_hint"
+  },
   "settingsForwarding": "Forwarding",
   "@settingsForwarding": {
     "description": "Product key mobile.settings.forwarding"

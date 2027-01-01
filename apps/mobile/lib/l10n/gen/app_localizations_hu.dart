@@ -3876,6 +3876,12 @@ class AppLocalizationsHu extends AppLocalizations {
       'Ha egy hívás rosszul sikerült, mentse ezt el közvetlenül utána, és küldje el a fájlt a telefonrendszer üzemeltetőjének.';
 
   @override
+  String get settingsEcho => 'Visszhangszűrés';
+
+  @override
+  String get settingsEchoHint => 'Kapcsold ki, ha headsetet használsz, és mások szerint kihagy a hangod.';
+
+  @override
   String get settingsForwarding => 'Átirányítás';
 
   @override

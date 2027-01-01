@@ -283,6 +283,8 @@ export class Softphone {
 	private ringMuted = false;
 	/** The browser's noise suppression on the microphone (#671). */
 	private noise = true;
+	/** The browser's echo cancellation on the microphone (#785). */
+	private echo = true;
 	private microphones: AudioDevice[] = [];
 	private speakers: AudioDevice[] = [];
 	private listeners = new Set<(s: Snapshot) => void>();
@@ -361,6 +363,7 @@ export class Softphone {
 			speaker_id: this.speakerId,
 			ringer_id: this.ringerId,
 			noise_suppression: this.noise,
+			echo_cancellation: this.echo,
 			can_choose_speaker: this.deps.media.canChooseSpeaker(),
 			notice: this.notice,
 			emergency_notice: this.emergencyNotice,
@@ -929,7 +932,11 @@ export class Softphone {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId, this.noise, again);
+			const stream = await this.deps.media.microphone(
+				this.micId,
+				{ noiseSuppression: this.noise, echoCancellation: this.echo },
+				again
+			);
 			this.micStream = stream;
 			this.microphone = 'granted';
 			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
@@ -984,6 +991,18 @@ export class Softphone {
 	async setNoiseSuppression(on: boolean): Promise<void> {
 		if (on === this.noise) return;
 		this.noise = on;
+		this.emit();
+		await this.reopenMicrophone();
+	}
+
+	/**
+	 * Turns the browser's echo cancellation on or off, as the noise
+	 * suppression (#785): without an echo to cancel, as with a headset, it can
+	 * take the other side for one and cut the person's own speech. On by default.
+	 */
+	async setEchoCancellation(on: boolean): Promise<void> {
+		if (on === this.echo) return;
+		this.echo = on;
 		this.emit();
 		await this.reopenMicrophone();
 	}

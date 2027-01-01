@@ -160,6 +160,7 @@ class CallEngine {
   CallEngine(this._config)
       : _iceServers = List<IceServer>.from(_config.iceServers),
         _noiseSuppressionEnabled = _config.noiseSuppressionController.isEnabled,
+        _echoCancellationEnabled = _config.audioCaptureConfig.echoCancellation,
         _audioRoute = _config.audioRouteController.currentRoute,
         _lastNetwork = _config.connectivityMonitor.current {
     _state = _buildState();
@@ -188,6 +189,7 @@ class CallEngine {
   Object? _turnedTo;
   bool _muted = false;
   bool _noiseSuppressionEnabled;
+  bool _echoCancellationEnabled;
   AudioRoute _audioRoute;
   bool _audioActive = false;
 
@@ -1206,6 +1208,21 @@ class CallEngine {
     _ensureNotDisposed();
     _noiseSuppressionEnabled = enabled;
     await _config.noiseSuppressionController.setEnabled(enabled: enabled);
+    await _reopenMicrophone();
+  }
+
+  /// Switches the echo cancellation on or off, also for the calls that are
+  /// up. Without an echo, as with a headset, it can take the other side for
+  /// one and cut the person's own speech (#785).
+  Future<void> setEchoCancellation({required bool enabled}) async {
+    _ensureNotDisposed();
+    if (enabled == _echoCancellationEnabled) return;
+    _echoCancellationEnabled = enabled;
+    await _reopenMicrophone();
+  }
+
+  /// Opens the microphone in use again as it is set now, for every call.
+  Future<void> _reopenMicrophone() async {
     if (_micTrack != null) {
       final oldMic = _micTrack!;
       final LocalAudioTrack nextMic;
@@ -1222,7 +1239,10 @@ class CallEngine {
         return;
       }
       _micTrack = nextMic;
-      for (final call in _liveCalls()) {
+      for (final call in _liveCalls().toList()) {
+        if (!identical(_micTrack, nextMic)) {
+          break; // changed again: the later one goes to every call
+        }
         if (!call.isAside && call.peerConnection != null) {
           await call.peerConnection!.attachLocalTrack(nextMic);
         }
@@ -2559,19 +2579,35 @@ class CallEngine {
     }
   }
 
+  /// Opens the microphone as it is set. A setting changed while it opened
+  /// holds too: it is opened again then, and the one there is stays when that
+  /// fails.
   Future<LocalAudioTrack> _openRawMicrophone() async {
+    var (echo, noise) = (_echoCancellationEnabled, _noiseSuppressionEnabled);
+    var track = await _openMicrophoneOnce();
+    while (!_disposed && _started && (echo != _echoCancellationEnabled || noise != _noiseSuppressionEnabled)) {
+      (echo, noise) = (_echoCancellationEnabled, _noiseSuppressionEnabled);
+      final LocalAudioTrack next;
+      try {
+        next = await _openMicrophoneOnce();
+      } on Object {
+        break;
+      }
+      await track.dispose();
+      track = next;
+    }
+    track.enabled = !_muted;
+    return track;
+  }
+
+  Future<LocalAudioTrack> _openMicrophoneOnce() async {
     final capture = AudioCaptureConfig(
-      echoCancellation: _config.audioCaptureConfig.echoCancellation,
+      echoCancellation: _echoCancellationEnabled,
       noiseSuppression: _noiseSuppressionEnabled,
       autoGainControl: _config.audioCaptureConfig.autoGainControl,
     );
-    var track = await _config.mediaEngine.openMicrophone(capture);
-    track = await _config.noiseSuppressionController.applyToTrack(
-      track,
-      enabled: _noiseSuppressionEnabled,
-    );
-    track.enabled = !_muted;
-    return track;
+    final track = await _config.mediaEngine.openMicrophone(capture);
+    return _config.noiseSuppressionController.applyToTrack(track, enabled: capture.noiseSuppression);
   }
 
   Future<void> _ensureAudioActivated() async {

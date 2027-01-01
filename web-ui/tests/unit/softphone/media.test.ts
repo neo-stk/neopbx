@@ -115,15 +115,15 @@ describe('the microphone opened again during a call (#2580)', () => {
 		Object.defineProperty(navigator, 'mediaDevices', {
 			configurable: true,
 			value: {
-				getUserMedia: async (c: { audio: { noiseSuppression: unknown } }) => {
-					asked.push(c.audio.noiseSuppression);
+				getUserMedia: async (c: { audio: { noiseSuppression: unknown; echoCancellation: unknown } }) => {
+					asked.push([c.audio.noiseSuppression, c.audio.echoCancellation]);
 					if (refuse && asked.length === 1) throw Object.assign(new Error(refuse), { name: refuse });
 					return {};
 				}
 			}
 		});
 		try {
-			await browserMedia().microphone('', false, again);
+			await browserMedia().microphone('', { noiseSuppression: false, echoCancellation: true }, again);
 		} finally {
 			if (real) Object.defineProperty(navigator, 'mediaDevices', real);
 			else delete (navigator as { mediaDevices?: unknown }).mediaDevices;
@@ -132,11 +132,14 @@ describe('the microphone opened again during a call (#2580)', () => {
 
 	it('asks for the processing exactly, and plainly when the browser cannot', async () => {
 		await open(null, false);
-		expect(asked).toEqual([false]);
+		expect(asked).toEqual([[false, true]]);
 		await open(null, true);
-		expect(asked).toEqual([{ exact: false }]);
+		expect(asked).toEqual([[{ exact: false }, { exact: true }]]);
 		await open('OverconstrainedError', true);
-		expect(asked).toEqual([{ exact: false }, false]);
+		expect(asked).toEqual([
+			[{ exact: false }, { exact: true }],
+			[false, true]
+		]);
 	});
 
 	it('does not ask twice for a microphone the browser denies', async () => {

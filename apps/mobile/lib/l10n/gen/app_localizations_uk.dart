@@ -3864,6 +3864,12 @@ class AppLocalizationsUk extends AppLocalizations {
       'Якщо дзвінок пішов не так, збережіть це одразу після нього й надішліть файл тому, хто керує вашою телефонною системою.';
 
   @override
+  String get settingsEcho => 'Заглушення відлуння';
+
+  @override
+  String get settingsEchoHint => 'Вимкніть, якщо користуєтеся гарнітурою, а інші кажуть, що ваш голос зникає.';
+
+  @override
   String get settingsForwarding => 'Переадресація';
 
   @override

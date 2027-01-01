@@ -17,18 +17,24 @@ export interface AudioOutput {
 
 export type ToneKind = 'ring' | 'ringback' | 'test';
 
+/** What the browser does with the microphone's sound. */
+export interface Processing {
+	noiseSuppression: boolean;
+	echoCancellation: boolean;
+}
+
 export interface Media {
 	/** What the browser says about the microphone before anyone asks. */
 	permission(): Promise<MicrophoneState>;
 	/**
-	 * Opens the microphone, with the browser's noise suppression unless
-	 * turned off (#671). Rejects with a DOMException: NotAllowedError
+	 * Opens the microphone, with the browser's noise suppression (#671) and
+	 * echo cancellation (#785) as the person has them. Rejects with a DOMException: NotAllowedError
 	 * (denied), NotFoundError or NotReadableError (unavailable). again
 	 * says a call still sends the microphone opened before: Chromium
 	 * then gives a new capture the processing of the running one, unless
 	 * it is asked for exactly (#2580).
 	 */
-	microphone(deviceId: string, noiseSuppression?: boolean, again?: boolean): Promise<MediaStream>;
+	microphone(deviceId: string, processing?: Processing, again?: boolean): Promise<MediaStream>;
 	devices(): Promise<{ microphones: AudioDevice[]; speakers: AudioDevice[] }>;
 	/** Calls fn when devices come or go. Returns the unsubscribe. */
 	onDeviceChange(fn: () => void): () => void;
@@ -143,25 +149,29 @@ export function browserMedia(): Media {
 			}
 			return 'unknown';
 		},
-		async microphone(deviceId, noiseSuppression = true, again = false) {
-			const open = (suppress: ConstrainBoolean) =>
+		async microphone(
+			deviceId,
+			{ noiseSuppression, echoCancellation } = { noiseSuppression: true, echoCancellation: true },
+			again = false
+		) {
+			const open = (as: (on: boolean) => ConstrainBoolean) =>
 				navigator.mediaDevices.getUserMedia({
 					audio: {
 						...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-						echoCancellation: true,
-						noiseSuppression: suppress,
+						echoCancellation: as(echoCancellation),
+						noiseSuppression: as(noiseSuppression),
 						autoGainControl: true
 					},
 					video: false
 				});
-			if (!again) return open(noiseSuppression);
+			if (!again) return open((on) => on);
 			try {
-				return await open({ exact: noiseSuppression });
+				return await open((on) => ({ exact: on }));
 			} catch (err) {
 				// This microphone or browser cannot do it: as close as it can.
 				// A chosen microphone that is gone fails here the same way.
 				if ((err as { name?: string } | null)?.name !== 'OverconstrainedError') throw err;
-				return open(noiseSuppression);
+				return open((on) => on);
 			}
 		},
 		silence() {

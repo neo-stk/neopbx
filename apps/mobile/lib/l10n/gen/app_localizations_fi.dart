@@ -3871,6 +3871,13 @@ class AppLocalizationsFi extends AppLocalizations {
       'Jos puhelu meni pieleen, tallenna tämä heti sen jälkeen ja lähetä tiedosto puhelinjärjestelmänne ylläpitäjälle.';
 
   @override
+  String get settingsEcho => 'Kaiunpoisto';
+
+  @override
+  String get settingsEchoHint =>
+      'Poista se käytöstä, kun käytät kuulokemikrofonia ja muut sanovat, että äänesi pätkii.';
+
+  @override
   String get settingsForwarding => 'Soitonsiirto';
 
   @override

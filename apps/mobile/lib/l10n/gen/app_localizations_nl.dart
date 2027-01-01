@@ -3880,6 +3880,12 @@ class AppLocalizationsNl extends AppLocalizations {
       'Ging een gesprek mis, sla dit dan direct daarna op en stuur het bestand naar degene die jullie telefooncentrale beheert.';
 
   @override
+  String get settingsEcho => 'Echo-onderdrukking';
+
+  @override
+  String get settingsEchoHint => 'Zet dit uit als je een headset gebruikt en anderen zeggen dat je wegvalt.';
+
+  @override
   String get settingsForwarding => 'Doorschakelen';
 
   @override

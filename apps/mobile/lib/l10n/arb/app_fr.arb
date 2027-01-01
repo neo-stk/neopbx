@@ -1142,6 +1142,8 @@
   "settingsDiagnosticsHint": "Écrit un fichier sans jetons, numéros de téléphone ni noms.",
   "settingsDiagnosticsSaved": "Diagnostic enregistré dans {path}.",
   "settingsDiagnosticsSend": "Si un appel s'est mal passé, enregistrez ceci juste après et envoyez le fichier à la personne qui gère votre standard téléphonique.",
+  "settingsEcho": "Annulation d'écho",
+  "settingsEchoHint": "Désactivez-la si vous utilisez un casque et que les autres disent que votre voix est coupée.",
   "settingsForwarding": "Renvoi d’appel",
   "settingsForwardingTitle": "Statut et renvoi",
   "settingsGallery": "Galerie de composants",

@@ -42,6 +42,7 @@ abstract final class NeoIcons {
   static const move = Icons.devices_outlined;
   static const next = Icons.chevron_right;
   static const noise = Icons.graphic_eq;
+  static const echo = Icons.hearing_outlined;
   static const incoming = Icons.call_received;
   static const outgoing = Icons.call_made;
   static const missed = Icons.call_missed;

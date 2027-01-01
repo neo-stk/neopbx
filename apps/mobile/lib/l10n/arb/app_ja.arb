@@ -1142,6 +1142,8 @@
   "settingsDiagnosticsHint": "トークン、電話番号、名前を含まないファイルを作成します。",
   "settingsDiagnosticsSaved": "診断情報を {path} に保存しました。",
   "settingsDiagnosticsSend": "通話に問題があったときは、その直後にこれを保存し、電話システムの管理者にファイルを送ってください。",
+  "settingsEcho": "エコー除去",
+  "settingsEchoHint": "ヘッドセットを使っていて、声が途切れると言われる場合はオフにしてください。",
   "settingsForwarding": "着信転送",
   "settingsForwardingTitle": "ステータスと転送",
   "settingsGallery": "コンポーネントギャラリー",

@@ -1142,6 +1142,8 @@
   "settingsDiagnosticsHint": "Scrie un fișier fără tokenuri, numere de telefon sau nume.",
   "settingsDiagnosticsSaved": "Diagnoza a fost salvată în {path}.",
   "settingsDiagnosticsSend": "Dacă un apel nu a mers bine, salvează asta imediat după și trimite fișierul persoanei care administrează sistemul telefonic.",
+  "settingsEcho": "Anularea ecoului",
+  "settingsEchoHint": "Dezactiveaz-o când folosești căști cu microfon și ceilalți spun că ți se întrerupe vocea.",
   "settingsForwarding": "Redirecționare",
   "settingsForwardingTitle": "Stare și redirecționare",
   "settingsGallery": "Galeria de componente",

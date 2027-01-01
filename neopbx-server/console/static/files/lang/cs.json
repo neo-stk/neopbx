@@ -2235,6 +2235,8 @@
       "camera_own": "Vaše kamera",
       "controls": "Ovládání hovoru",
       "duration": "Délka hovoru",
+      "echo": "Potlačení ozvěny",
+      "echo_hint": "Vypněte ho, když používáte náhlavní soupravu a ostatní říkají, že vám vypadává hlas.",
       "emergency_may_not_be_out": "Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.",
       "emergency_not_placed": "Tísňové volání se neuskutečnilo. Použijte jiný telefon.",
       "ended_after": "Hovor skončil po {time}",

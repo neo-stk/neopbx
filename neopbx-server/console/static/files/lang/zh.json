@@ -2235,6 +2235,8 @@
       "camera_own": "你的摄像头",
       "controls": "通话控制",
       "duration": "通话时长",
+      "echo": "回声消除",
+      "echo_hint": "如果你使用耳机，而别人说你的声音断断续续，请将其关闭。",
       "emergency_may_not_be_out": "紧急呼叫可能没有拨出。如有可能，请使用另一部电话。仍在尝试。",
       "emergency_not_placed": "紧急电话没有拨出。请改用其他电话。",
       "ended_after": "通话已结束，时长 {time}",

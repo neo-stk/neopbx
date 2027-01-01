@@ -20,6 +20,7 @@
 	import ForwardRows from './ForwardRows.svelte';
 	import Keypad from './Keypad.svelte';
 	import LineRow from './LineRow.svelte';
+	import MicSwitches from './MicSwitches.svelte';
 	import { areaLinks, arrive, leavesCall, menuPlaces, placeCount } from './menu.svelte.ts';
 	import { mini } from './mini.svelte.ts';
 	import MoveCallSheet from './MoveCallSheet.svelte';
@@ -296,13 +297,7 @@
 				/>
 			{/each}
 		</Rows>
-		<LineRow
-			label={t('caller.call.noise')}
-			glyph="noise"
-			checked={snap.noise_suppression}
-			onclick={() =>
-				void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
-		/>
+		<MicSwitches {snap} glyphs />
 	{:else if kind === 'keypad'}
 		<output class="readout" aria-label={t('caller.dial.tones_sent')}>{ui.dtmf}</output>
 		<Keypad label={t('caller.dial.keys')} small pressed={ui.pressed} onkey={(k) => ui.tone(k)} />
