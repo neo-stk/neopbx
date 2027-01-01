@@ -88,6 +88,10 @@ KEEPER_WAIT=${KEEPER_WAIT:-60}
 KEEPER_ANSWER=${KEEPER_ANSWER:-15}
 # Set when an update or rollback put another server binary in place
 SERVER_CHANGED=false
+# How long a rollback waits for calls that started meanwhile to end
+CALLS_WAIT=120
+# What renew_keeper says the keeper runs: after a rollback it is not the new one
+KEEPER_BINARY="the new binary"
 # The firewall helper, only with --sip-firewall (decision P154b)
 FIREWALL_UNIT=neopbx-sip-firewall.service
 FIREWALL_SOCKET=/run/neopbx-sip-firewall/sock
@@ -1393,11 +1397,11 @@ renew_keeper() {
 		fi
 		systemctl disable "${slot_units[$other]}" >/dev/null 2>&1 || true
 		if [ "$n" != 0 ]; then
-			ok "The SIP keeper runs the new binary (${slot_units[$target]}); the one before (${slot_units[$other]}) ends once its $n connection(s) of signed-in apps and web callers are over"
+			ok "The SIP keeper runs $KEEPER_BINARY (${slot_units[$target]}); the one before (${slot_units[$other]}) ends once its $n connection(s) of signed-in apps and web callers are over"
 			return 0
 		fi
 	fi
-	ok "The SIP keeper runs the new binary (${slot_units[$target]})"
+	ok "The SIP keeper runs $KEEPER_BINARY (${slot_units[$target]})"
 }
 
 # ---- Meetings: LiveKit (#506) ----
@@ -4117,6 +4121,24 @@ asterisk_goes_back() {
 	[ -n "$1" ] && [ "$(state_get asterisk_changed_by)" = "$1" ] && [ -d "$(at "$OPT/asterisk").prev" ]
 }
 
+# no_calls_now FROM: a call can have started since rollback_calls_check, while
+# the servers changed places. It is waited for, CALLS_WAIT seconds at most; then
+# Asterisk keeps the build of FROM, with which the older server runs too.
+no_calls_now() {
+	local calls deadline=$((SECONDS + CALLS_WAIT)) said=false
+	active "$ASTERISK_UNIT" && [ "$FORCE" != true ] || return 0
+	while :; do
+		calls=$(active_calls) || calls=unknown
+		[ "$calls" != 0 ] || return 0
+		[ "$SECONDS" -lt "$deadline" ] || break
+		[ "$said" = true ] || say "    A call has started ($calls up). Asterisk goes back once it is over"
+		said=true
+		sleep 2
+	done
+	warn "Calls are up ($calls), so Asterisk keeps the build of $1; the server from before works with it. Install $1 again, or an update, to have both of one version."
+	return 1
+}
+
 # rollback_asterisk FROM TO: the Asterisk tree from before the update that
 # brought FROM back in place, as the binaries change places, so going
 # forward again (TO back to FROM) swaps the trees once more (#823)
@@ -4210,7 +4232,6 @@ undo_rollback() {
 		swap_binaries || die "The binary of $1 could not be put back.${ASIDE:+ The database from before the rollback lies in $ASIDE.}" "$(way_on)"
 		state_set server_version "$1"
 		state_set server_sha256 "$(sha256 "$(at "$OPT/bin/neopbx-server")")"
-		(rollback_asterisk "$2" "$1") || true
 	fi
 	[ "$WITH_DATABASE" != true ] || undo_restore ||
 		whole="Its newest database could not be put back; it lies in $ASIDE. To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
@@ -4405,9 +4426,6 @@ cmd_rollback() {
 		fi
 		state_set server_version "$before"
 		state_set server_sha256 "$(sha256 "$bin")"
-		# In a shell of its own: when that Asterisk does not come up, the
-		# server starts all the same
-		(rollback_asterisk "$now" "$before") || warn "Asterisk did not go back with the server. Update again to put the build of this release in: sudo bash $OPT/neopbx.sh update --download"
 	fi
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	local base
@@ -4426,21 +4444,43 @@ cmd_rollback() {
 		ok "The server runs $now again."
 		return
 	fi
+	# After the server, which writes Asterisk's configuration as it starts:
+	# an Asterisk that read the newer one owes a restart (#3544). In a shell of
+	# its own: the server runs also when that Asterisk does not come up
+	if asterisk_goes_back "$now" && no_calls_now "$now"; then
+		(rollback_asterisk "$now" "$before") || warn "Asterisk did not go back with the server. Update again to put the build of this release in: sudo bash $OPT/neopbx.sh update --download"
+		wait_link
+	fi
 	if [ "$one_slot" = true ]; then
 		keeper_first_slot
 	else
-		SERVER_CHANGED=true
+		SERVER_CHANGED=true KEEPER_BINARY="the binary from before the update"
 		renew_keeper
 	fi
 	ok "The server runs $before again."
+}
+
+# server_there and asterisk_there: the version of the binary and the build that
+# are in place. The notes can be behind them when the power went in an update,
+# until the next one puts them right (#3544).
+server_there() {
+	local out
+	out=$(binary_version "$(at "$OPT/bin/neopbx-server")" 2>/dev/null) || out=$(state_get server_version)
+	printf '%s\n' "$out"
+}
+
+asterisk_there() {
+	local ref
+	ref=$(tree_ref "$(at "$OPT/asterisk")")
+	printf '%s\n' "${ref:-$(state_get asterisk_ref)}"
 }
 
 cmd_status() {
 	need_root
 	need_installed
 	say "NeoPBX native manager $VERSION"
-	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(state_get server_version)  $OPT/bin/neopbx-server"
-	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(state_get asterisk_ref)  $OPT/asterisk"
+	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(server_there)  $OPT/bin/neopbx-server"
+	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(asterisk_there)  $OPT/asterisk"
 	local unit sock
 	for unit in "$KEEPER_UNIT" "$KEEPER_UNIT_B"; do
 		sock=$KEEPER_SOCK

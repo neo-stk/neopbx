@@ -679,6 +679,13 @@ check "the new binary goes in" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopb
 check "the one before stays as .prev" "$(sha256 "$work/s1")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server.prev")"
 check "the state names the new version" 0.0.9 "$(state_get server_version)"
 check "the state names the new binary" "$(sha256 "$work/s2")" "$(state_get server_sha256)"
+# The power went before the update noted it (#3544)
+state_set server_version 0.0.8
+check "status names the version in place, not the one in the notes" "0.0.9 1" \
+	"$(server_there) $(declare -f cmd_status | grep -c 'server_there')"
+state_set server_version 0.0.9
+# shellcheck disable=SC2329 # server_there runs the stub
+check "a binary that does not say it: the noted one" 0.0.9 "$(binary_version() { echo broken; return 1; }; server_there)"
 check "the binary is not writable by others" 755 "$(stat -c %a "$ROOT/opt/neopbx/bin/neopbx-server")"
 
 fake_tarball "$work/t1.tar.gz" 24.0.0-111111111111
@@ -706,6 +713,10 @@ check "a build that does not fit leaves the tree there and nothing half unpacked
 # Going back puts back the Asterisk tree of the update it leaves, and
 # going forward again swaps the trees once more (#823)
 buildinfo() { cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt" "$ROOT/opt/neopbx/asterisk.prev/share/neopbx/buildinfo.txt" | paste -sd' '; }
+was=$(state_get asterisk_ref)
+state_set asterisk_ref 24.0.0-111111111111
+check "status names the Asterisk build in place" 24.0.0-222222222222 "$(asterisk_there)"
+state_set asterisk_ref "$was"
 state_set asterisk_changed_by 0.0.9
 # shellcheck disable=SC2329 # the stubs run inside the functions
 ( systemctl() { :; }; wait_asterisk() { return 0; }; rollback_asterisk 0.0.9 0.0.8 ) >/dev/null
@@ -899,6 +910,34 @@ go_back() { # STUBS: rollback --with-database with these functions replaced
 		"${2:-cmd_rollback}" </dev/null
 	) 2>&1
 }
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+# shellcheck disable=SC2016 # go_back expands them
+with_asterisk='asterisk_goes_back() { return 0; }
+	rollback_calls_check() { :; }
+	active() { true; }
+	sleep() { :; }
+	systemctl() { case "$1" in show | is-active) ;; *) echo "$1" >>"$units" ;; esac; }
+	rollback_asterisk() { echo asterisk >>"$units"; }
+	renew_keeper() { echo "keeper: $KEEPER_BINARY" >>"$units"; }'
+out=$(go_back "$with_asterisk; active_calls() { echo 0; }")
+check "Asterisk goes back after the server from before wrote its configuration, and the keeper is not called new (#3544)" \
+	"stop reset-failed start asterisk keeper: the binary from before the update" "$(xargs <"$units")"
+# A call that starts while the servers change places is not cut
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+out=$(go_back "$with_asterisk; CALLS_WAIT=0; active_calls() { echo 1; }")
+check "a call that started meanwhile: Asterisk stays, and that is said" "stop reset-failed start keeper: the binary from before the update yes" \
+	"$(xargs <"$units") $(grep -q 'Calls are up (1), so Asterisk keeps the build of 0.0.9' <<<"$out" && echo yes || echo no)"
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+out=$(go_back "$with_asterisk; active_calls() { return 1; }; CALLS_WAIT=0")
+check "calls that cannot be counted count as calls up" "stop reset-failed start keeper: the binary from before the update" "$(xargs <"$units")"
+updated 0.0.8 0.0.9 "$SETTLED"
+: >"$units"
+: >"$work/asked"
+out=$(go_back "$with_asterisk; active_calls() { echo x >>$work/asked; [ \$(wc -l <$work/asked) -gt 2 ] && echo 0 || echo 1; }")
+check "a call that ends in time: Asterisk goes back after it" "stop reset-failed start asterisk keeper: the binary from before the update" "$(xargs <"$units")"
 updated 0.0.8 0.0.9 "$SETTLED"
 out=$(go_back "")
 check "the rollback puts both back, and the copy is used up" "0.0.8 0.0.9 old none" "$(now_is)"
