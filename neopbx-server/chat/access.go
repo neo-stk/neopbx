@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The permissions of external conversations, in the conversation's

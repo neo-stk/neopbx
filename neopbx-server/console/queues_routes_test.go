@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
-	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/queues/queuestore"
+	"github.com/neo-stk/neopbx/neopbx-server/supervisor"
 )
 
 // The routes of the call queues, through the whole pipeline.

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 // Item is one thing a menu says: a prompt of the catalogue, with the key

@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // ownerAccount is one of this machine's accounts, with its groups: Asterisk's

@@ -12,15 +12,15 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/csrf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/console/csrf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/console/jobs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/webui"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
 )
 
 type harness struct {

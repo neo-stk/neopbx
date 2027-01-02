@@ -3,7 +3,7 @@
 package contract_test
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Passkeys. The suite reaches the server at 127.0.0.1 over plain HTTP,

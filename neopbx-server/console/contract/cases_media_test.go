@@ -3,7 +3,7 @@
 package contract_test
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Media settings: every route but the ICE servers needs server.config.

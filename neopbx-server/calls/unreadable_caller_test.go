@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // A caller number the engine cannot read reaches the phone as anonymous,

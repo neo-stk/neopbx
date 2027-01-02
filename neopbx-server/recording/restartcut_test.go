@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // The server stops after the stop was asked for but before the service's

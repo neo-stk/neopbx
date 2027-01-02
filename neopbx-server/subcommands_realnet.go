@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/realnet"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/realnet"
 )
 
 // The real-network smoke test (package realnet, docs/real-network-test.md).

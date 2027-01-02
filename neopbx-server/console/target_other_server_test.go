@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	marks "github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	marks "github.com/neo-stk/neopbx/neopbx-server/backup/copies"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Admin home and the target say that another server with the same id uses it,

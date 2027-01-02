@@ -3,7 +3,7 @@ package calling
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // CallLimitsTotal adds up the call limits of the enabled trunks and bridges

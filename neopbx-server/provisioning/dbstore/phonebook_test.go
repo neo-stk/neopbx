@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/hotdesk"
+	"github.com/neo-stk/neopbx/neopbx-server/phonebook"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // A phone reads what its person may see in the phonebook, by department and

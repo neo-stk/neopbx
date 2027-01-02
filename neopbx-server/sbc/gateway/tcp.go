@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // SIP over TCP on the LAN (#637, docs/sbc.md): a phone's connection is a

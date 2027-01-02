@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/copies"
 )
 
 // ErrFilesAway: a recording is not deleted, because the folder of the

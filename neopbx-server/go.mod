@@ -1,4 +1,4 @@
-module github.com/neodeskapp/neopbx/neopbx-server
+module github.com/neo-stk/neopbx/neopbx-server
 
 go 1.26.0
 
@@ -18,7 +18,7 @@ require (
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/icholy/digest v1.2.0
 	github.com/jackc/pgx/v5 v5.10.0
-	github.com/neodeskapp/neopbx/relay v0.0.0
+	github.com/neo-stk/neopbx/relay v0.0.0
 	github.com/pion/dtls/v3 v3.1.16
 	github.com/pion/srtp/v3 v3.1.3
 	github.com/pion/transport/v5 v5.1.1
@@ -76,7 +76,7 @@ require (
 	modernc.org/memory v1.11.0 // indirect
 )
 
-replace github.com/neodeskapp/neopbx/relay => ../relay
+replace github.com/neo-stk/neopbx/relay => ../relay
 
 // dave-go with the option WithSendRetention (third_party/dave-go/NOTICE.md).
 replace github.com/thomas-vilte/dave-go => ./third_party/dave-go

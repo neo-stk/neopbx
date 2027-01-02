@@ -6,12 +6,12 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
-	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/discord"
+	"github.com/neo-stk/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neo-stk/neopbx/neopbx-server/discordcalls"
 )
 
 // FakeDiscordTokenFile holds the bot token the fake Discord takes.

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
 )
 
 // listenEvery is how long the ranges a player asks for on its way belong to

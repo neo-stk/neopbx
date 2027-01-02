@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
-	consolemedia "github.com/neodeskapp/neopbx/neopbx-server/console/media"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/copies"
+	consolemedia "github.com/neo-stk/neopbx/neopbx-server/console/media"
 )
 
 // filesMarkedKey remembers in server_config that the folder of the music has

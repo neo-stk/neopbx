@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 func strconvFormat(n int64) string { return strconv.FormatInt(n, 10) }

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/money"
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/money"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // BOM is the byte order mark a CSV starts with, so spreadsheets read it

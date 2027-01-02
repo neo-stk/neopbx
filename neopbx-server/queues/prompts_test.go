@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 // Every prompt the queue plays is in the catalogue in English and German,

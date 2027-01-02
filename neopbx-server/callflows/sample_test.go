@@ -1,6 +1,6 @@
 package callflows
 
-import "github.com/neodeskapp/neopbx/neopbx-server/calling"
+import "github.com/neo-stk/neopbx/neopbx-server/calling"
 
 // sampleFlow has one node of every component, connected so that every
 // port leads somewhere.

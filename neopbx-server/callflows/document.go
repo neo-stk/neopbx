@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // Kind is the destination kind of a call flow and its kind in the number

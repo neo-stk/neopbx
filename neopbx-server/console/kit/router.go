@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/console/middleware"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
 )
 
 // Middleware wraps a handler.
