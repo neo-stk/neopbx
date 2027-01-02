@@ -340,7 +340,7 @@ class ServerTeamRepository implements TeamRepository {
     if (conn == null) return const AgentQueuesStatus();
     final api = conn.api;
     try {
-      final list = await api.listMyQueues(limit: 100);
+      final list = await api.listMyQueues(limit: 200);
       final agent = await api.getMyAgent();
       return AgentQueuesStatus(
         queues: [

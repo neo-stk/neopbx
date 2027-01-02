@@ -526,6 +526,7 @@ class PushService {
     _handleSystems[provisionalCallId] = systemId;
     _lastGoodRead[provisionalCallId] = _clock();
     _calls.trackPushCall(systemId: systemId, provisionalTelecomId: provisionalCallId);
+    (await _apiFor(systemId))?.woken();
     await _resolveCall(systemId, provisionalCallId);
     _ensurePolling(systemId);
   }
@@ -619,6 +620,7 @@ class PushService {
     final (systemId, state) = target;
     final api = await _apiFor(systemId);
     if (api == null) return;
+    api.woken();
     List<PushItem> items;
     try {
       items = await api.pending(deviceId: state.deviceId, deviceCredential: state.credential, handle: payload.handle);

@@ -78,6 +78,99 @@ class _WatchedCaller implements ApiCaller {
   }
 }
 
+/// An [ApiCaller] that asks once for what several parts of the app want at the
+/// same time: a GET joins an equal one that is still on its way (#3486).
+///
+/// It never joins one that may be older than what the asker knows:
+/// [changed] (a live event, another network) and every write end the
+/// sharing, and so does [joinFor], since a request from before the device
+/// slept may never be answered.
+class SharedReadsCaller implements ApiCaller {
+  SharedReadsCaller(this._caller, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final ApiCaller _caller;
+  final DateTime Function() _clock;
+  final _reads = <String, ({DateTime until, Future<Object?> answer})>{};
+
+  /// How long after it was sent a request takes others along.
+  static const joinFor = Duration(seconds: 5);
+
+  /// How long the answer to one of [_kept] counts.
+  static const keptFor = Duration(seconds: 2);
+
+  /// What several pages load for themselves, one after the other, as the app
+  /// starts or comes back: who the person is, the colleagues, the phone book.
+  static const _kept = {
+    '/api/webcaller/me',
+    '/api/console/bootstrap',
+    '/api/emergency/numbers',
+    '/api/presence',
+    '/api/phonebook',
+  };
+
+  /// The calls that run: they change over SIP too, which [changed] does not
+  /// hear of.
+  static const _calls = '/api/me/calls';
+
+  /// Asks for the phone's sign-in data and changes nothing a page reads.
+  static const _signIn = '/api/app/sip-credentials';
+
+  /// Something may be different now: what is asked from here on is asked anew.
+  void changed() => _reads.clear();
+
+  @override
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) {
+    Future<Object?> send() => _caller.json(method, path, query: query, body: body, raw: raw, headers: headers);
+    if (path == _signIn) return send();
+    if (method != 'GET') return _write(send);
+    if (body != null || headers.isNotEmpty || path == _calls) return send();
+    final key = Uri(path: path, queryParameters: query).toString();
+    final now = _clock();
+    final running = _reads[key];
+    if (running != null) {
+      final left = running.until.difference(now);
+      // More than ever was given: the device's clock went back
+      if (left > Duration.zero && left <= joinFor) return running.answer;
+    }
+    final answer = send();
+    _reads[key] = (until: now.add(joinFor), answer: answer);
+    void over({required bool answered}) {
+      if (!identical(_reads[key]?.answer, answer)) return;
+      if (answered && _kept.contains(path)) {
+        _reads[key] = (until: _clock().add(keptFor), answer: answer);
+      } else {
+        _reads.remove(key);
+      }
+    }
+
+    unawaited(answer.then((_) => over(answered: true), onError: (Object _) => over(answered: false)));
+    return answer;
+  }
+
+  @override
+  Future<ApiResponse> raw(String method, String path, {Map<String, String>? query, ApiBody? body}) {
+    Future<ApiResponse> send() => _caller.raw(method, path, query: query, body: body);
+    return method == 'GET' ? send() : _write(send);
+  }
+
+  /// A read from before or during a write may show what was before it.
+  Future<T> _write<T>(Future<T> Function() send) async {
+    changed();
+    try {
+      return await send();
+    } finally {
+      changed();
+    }
+  }
+}
+
 /// Everything the app says to one phone system: the API with its session, and
 /// one shared live event socket.
 class ServerConnection {
@@ -104,10 +197,13 @@ class ServerConnection {
   final ApiCaller caller;
 
   /// [caller], and the live event socket hears of every read the server did
-  /// not answer, so that it is asked again when the socket is open.
-  late final ApiCaller reads = _WatchedCaller(caller, () => _liveSocket?.opens ?? 0, (opens) {
-    if (!_closed) liveEvents().unanswered(opens);
-  });
+  /// not answer, so that it is asked again when the socket is open. Equal
+  /// reads at the same time go out once.
+  late final SharedReadsCaller reads = SharedReadsCaller(
+    _WatchedCaller(caller, () => _liveSocket?.opens ?? 0, (opens) {
+      if (!_closed) liveEvents().unanswered(opens);
+    }),
+  );
   late final NeoPbxApi api = NeoPbxApi(reads);
   final void Function({bool force})? onClose;
   final void Function(ApiException error)? onSignedOut;
@@ -133,6 +229,7 @@ class ServerConnection {
 
   LiveEventSocket? _liveSocket;
   StreamSubscription<LiveConnection>? _liveStateSub;
+  StreamSubscription<LiveMessage>? _liveChangesSub;
   int _liveConsumers = 0;
   bool _closed = false;
 
@@ -149,6 +246,8 @@ class ServerConnection {
       onSessionRejected: onLiveSessionRejected,
     );
     if (!_closed) {
+      // The first to hear of a change, before anyone asks again because of it
+      _liveChangesSub = socket.messages.listen((_) => reads.changed());
       _liveStateSub = socket.states.listen((conn) {
         if (conn.status == LiveStatus.signedOut) {
           onSignedOut?.call(const ApiException(ApiFailure.refused, status: 401, code: 'session_ended'));
@@ -228,7 +327,9 @@ class ServerConnection {
   /// its own. One kept from the network before leads nowhere, and only a time
   /// limit would tell (#3336).
   void networkChanged() {
-    if (!_closed) _onNetworkChanged?.call();
+    if (_closed) return;
+    reads.changed();
+    _onNetworkChanged?.call();
   }
 
   /// Closes the connection's HTTP client, disposes the shared live event
@@ -238,6 +339,9 @@ class ServerConnection {
     _liveConsumers = 0;
     unawaited(_liveStateSub?.cancel());
     _liveStateSub = null;
+    unawaited(_liveChangesSub?.cancel());
+    _liveChangesSub = null;
+    reads.changed();
     final live = _liveSocket;
     _liveSocket = null;
     if (live != null) {

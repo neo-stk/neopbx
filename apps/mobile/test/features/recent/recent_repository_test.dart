@@ -601,6 +601,7 @@ void main() {
       expect(server.requests.where((r) => r.path == '/api/calls'), isEmpty);
 
       server.noExtension = false;
+      conn.reads.changed();
       final recovered = ServerRecentRepository(connection: conn);
       expect((await recovered.listCalls()).items, isNotEmpty);
     },

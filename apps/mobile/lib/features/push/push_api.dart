@@ -96,6 +96,10 @@ class PushRegistrationAnswer {
 
 /// The push routes of one phone system.
 abstract interface class PushServerApi {
+  /// The server woke this phone: something is new there, and what is read
+  /// because of it must not be an answer from before.
+  void woken();
+
   /// Saves [registration] for this install's calling device and answers the
   /// relay's server id and whether wakes to it go out.
   Future<PushRegistrationAnswer> register({
@@ -133,6 +137,9 @@ class ServerPushApi implements PushServerApi {
   final HttpClient _client;
 
   ServerAddress get _address => connection.address;
+
+  @override
+  void woken() => connection.reads.changed();
 
   Future<Object?> _withSipPassword(String method, String path, String sipPassword, {Object? body}) {
     final caller = connection.caller;

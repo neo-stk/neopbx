@@ -14,6 +14,8 @@ import '../../support/memory_install_key.dart';
 void main() {
   late List<int> requests;
   late List<int> sockets;
+  late List<String> paths;
+  late List<WebSocket> open;
   late ServerConnection connection;
 
   /// Holds the answers to requests, when set.
@@ -26,6 +28,8 @@ void main() {
     addTearDown(() => server.close(force: true));
     requests = [];
     sockets = [];
+    paths = [];
+    open = [];
     server.listen((request) async {
       final from = request.connectionInfo!.remotePort;
       if (WebSocketTransformer.isUpgradeRequest(request)) {
@@ -36,9 +40,11 @@ void main() {
           protocolSelector: request.headers['sec-websocket-protocol'] == null ? null : (_) => 'sip',
         );
         socket.listen((_) {});
+        open.add(socket);
         return;
       }
       requests.add(from);
+      paths.add(request.uri.path);
       await hold?.future;
       request.response
         ..headers.contentType = ContentType.json
@@ -107,6 +113,55 @@ void main() {
     connection.networkChanged();
     hold!.complete();
     await answer;
+  });
+
+  Future<void> until(bool Function() there) async {
+    final limit = DateTime.now().add(const Duration(seconds: 2));
+    while (!there() && DateTime.now().isBefore(limit)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  test('what calls need waits for no page, and on another network no page waits (#3486)', () async {
+    hold = Completer<void>();
+    final all = [for (var i = 0; i < 8; i++) connection.caller.json('GET', '/api/page/$i')];
+    await until(() => paths.length == 6);
+    const calls = ['/api/me/devices', '/api/me/calls', '/api/phonebook/lookup'];
+    all.addAll([for (final path in calls) connection.caller.json('GET', path)]);
+    await until(() => paths.length == 9);
+    expect(paths.skip(6), unorderedEquals(calls));
+    connection.networkChanged();
+    await until(() => paths.length == 11);
+    expect(paths.skip(9), unorderedEquals(['/api/page/6', '/api/page/7']));
+    hold!.complete();
+    await Future.wait(all);
+  });
+
+  test('a live event or another network ends the sharing of reads that run (#3486)', () async {
+    hold = Completer<void>();
+    final all = <Future<Object?>>[];
+    Future<void> read(int sent) async {
+      all.add(connection.reads.json('GET', '/api/presence'));
+      await until(() => paths.where((p) => p == '/api/presence').length == sent);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(paths.where((p) => p == '/api/presence'), hasLength(sent));
+    }
+
+    final event = Completer<void>();
+    final events = connection.liveEvents().messages.listen((_) => event.complete());
+    addTearDown(events.cancel);
+    connection.acquireLiveEvents();
+    await until(() => open.isNotEmpty);
+    await read(1);
+    await read(1);
+    open.single.add(jsonEncode({'type': 'presence.updated'}));
+    await event.future;
+    await read(2);
+    await read(2);
+    connection.networkChanged();
+    await read(3);
+    hold!.complete();
+    await Future.wait(all);
   });
 
   test('a closed connection stays closed when the network changes', () async {

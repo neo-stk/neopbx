@@ -502,7 +502,7 @@ class ServerChatRepository implements ChatRepository {
   @override
   Future<List<PresenceEntry>> listPresence() async {
     try {
-      return (await _api.listPresence(limit: 200)).items;
+      return (await _api.listPresence(limit: 200, offset: 0)).items;
     } on ApiException catch (e) {
       if (e.status == 403) return const [];
       rethrow;

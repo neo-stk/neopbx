@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,6 +9,39 @@ import 'app_session.dart';
 import 'dpop.dart';
 import 'http_api_caller.dart';
 import 'server_address.dart';
+
+/// Lets [atOnce] requests run at the same time; one more waits for its turn,
+/// but never longer than [wait]: requests that get no answer hold up no other.
+class RequestTurns {
+  RequestTurns({this.atOnce = 6, this.wait = const Duration(seconds: 3)});
+
+  final int atOnce;
+  final Duration wait;
+  final _waiting = Queue<Completer<void>>();
+  int _running = 0;
+
+  Future<T> run<T>(Future<T> Function() send) async {
+    if (_running >= atOnce) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future.timeout(wait, onTimeout: () => _waiting.remove(turn));
+    }
+    _running++;
+    try {
+      return await send();
+    } finally {
+      _running--;
+      if (_running < atOnce && _waiting.isNotEmpty) _waiting.removeFirst().complete();
+    }
+  }
+
+  /// All that wait go now.
+  void letGo() {
+    while (_waiting.isNotEmpty) {
+      _waiting.removeFirst().complete();
+    }
+  }
+}
 
 /// [ApiCaller] over HTTPS (or loopback HTTP in debug builds) using DPoP
 /// access tokens and rotating refresh tokens, never cookies or CSRF tokens.
@@ -32,6 +66,23 @@ class AppApiCaller implements ApiCaller {
   final int maxJsonBytes;
   final int maxRawBytes;
 
+  /// The turns of what the pages read. Each request at the same time opens a
+  /// connection of its own, and at the app's start their handshakes alone
+  /// filled a slow line for seconds, with the phone's own among them (#3486).
+  final _pages = RequestTurns();
+
+  /// What calls need waits for no page: the running calls are read after the
+  /// devices, and the phone book says who rings.
+  static bool _forCalls(String path) =>
+      path.startsWith('/api/app/') ||
+      path.startsWith('/api/media/') ||
+      path.startsWith('/api/emergency/') ||
+      path.startsWith('/api/me/calls') ||
+      path == '/api/me/devices' ||
+      path == '/api/phonebook/lookup' ||
+      path.startsWith('/api/calls/') ||
+      path.contains('/push');
+
   @override
   Future<Object?> json(
     String method,
@@ -42,7 +93,9 @@ class AppApiCaller implements ApiCaller {
     Map<String, String> headers = const {},
   }) async {
     final payload = body == null ? null : (raw ? body as ApiBody : ApiBody.json(body));
-    final response = await _sendAuthenticated(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
+    Future<ApiResponse> send() =>
+        _sendAuthenticated(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
+    final response = await (method == 'GET' && !_forCalls(path) ? _pages.run(send) : send());
     final error = readEnvelope(response);
     if (error != null) throw error;
     final decoded = response.body.isEmpty ? null : jsonDecode(response.text);
@@ -173,6 +226,7 @@ class AppApiCaller implements ApiCaller {
     final before = _client;
     _client = client;
     before.close();
+    _pages.letGo();
   }
 
   void close({bool force = false}) {
