@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // The refusals of a number, before anything is dialled, each with a

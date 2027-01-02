@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
 )
 
 // within runs f and stops the test binary when f does not come back in

@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/bridges"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
 )
 
 // testSecret stands in for the server secret.

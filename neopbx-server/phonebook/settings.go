@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The orders of a list (Settings.Sort).

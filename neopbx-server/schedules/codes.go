@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // The dial codes of a schedule with a code: a person whose role may

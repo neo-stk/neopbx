@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/forwarding"
 )
 
 // Bob forwards on no answer to Dave after 30 s. Bob's phone app sleeps;

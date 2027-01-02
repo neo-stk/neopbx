@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // A folder where a drive is mounted cannot be renamed, so a restore moves the

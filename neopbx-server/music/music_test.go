@@ -11,15 +11,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	consolemedia "github.com/neodeskapp/neopbx/neopbx-server/console/media"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	consolemedia "github.com/neo-stk/neopbx/neopbx-server/console/media"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 // toneWAV is seconds of a sine at hz, as a 16 kHz WAV upload.

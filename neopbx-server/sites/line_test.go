@@ -18,10 +18,10 @@ import (
 
 	"github.com/icholy/digest"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc/gateway"
 )
 
 // adapter stands for the device of a site's own emergency line, such as a mobile

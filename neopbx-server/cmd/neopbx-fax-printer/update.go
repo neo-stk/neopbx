@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
 )
 
 // The desktop app's update on Windows (P155, P155a), as steps of this

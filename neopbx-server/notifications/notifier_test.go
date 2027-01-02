@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/webpush"
+	"github.com/neo-stk/neopbx/neopbx-server/webpush"
 )
 
 // A fax that arrived goes to the browsers of the people the fax service

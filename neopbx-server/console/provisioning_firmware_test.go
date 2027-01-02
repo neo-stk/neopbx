@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // TestAnOldT46GIsToldWhichFirmwareItNeeds: a T46G whose firmware is older

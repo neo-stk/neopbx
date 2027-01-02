@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // originates counts the dials of a phone's endpoint.

@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/hotdesk"
+	"github.com/neo-stk/neopbx/neopbx-server/presence"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // A shared phone's files hold the keys and the name of whoever is logged in,

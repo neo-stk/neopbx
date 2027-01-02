@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // Whatever paper a printer names, a page takes a bounded number of sheets.

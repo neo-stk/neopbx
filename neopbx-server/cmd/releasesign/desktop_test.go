@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // The package scripts' names (apps/mobile/tool/package_*.sh) with the

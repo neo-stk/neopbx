@@ -13,7 +13,7 @@ import (
 
 	"modernc.org/sqlite"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/sqliteuri"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/sqliteuri"
 )
 
 // sqliteFile is the SQLite file a DB's connections open. A new connection

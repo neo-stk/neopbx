@@ -3,8 +3,8 @@ package voicemail
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/forwarding"
 )
 
 func (h *harness) statusOf(st *forwarding.Store, x extension) forwarding.Status {

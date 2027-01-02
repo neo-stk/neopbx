@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
 )
 
 // changeOf are the certificates of a change: from the first authority to the

@@ -18,7 +18,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
 )
 
 // Folder is the speech folder's name in the data folder.

@@ -616,8 +616,8 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: |
-          main=github.com/neodeskapp/neopbx/neopbx-server
-          devseed=github.com/neodeskapp/neopbx/neopbx-server/cmd/devseed
+          main=github.com/neo-stk/neopbx/neopbx-server
+          devseed=github.com/neo-stk/neopbx/neopbx-server/cmd/devseed
           tests=()
           case "$PART" in
             main) pkgs=$main tests=(-skip Restore) ;;

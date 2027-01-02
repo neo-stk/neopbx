@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
 )
 
 // testAuthorities reads the first n authorities of testdata/authorities.crt.

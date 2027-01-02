@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/signin"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The passkey routes count on the same limiters as the code routes of the

@@ -3,7 +3,7 @@ package engine
 import (
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Application is something a call can be in: ringing an extension, talking,

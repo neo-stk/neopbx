@@ -1,11 +1,11 @@
-module github.com/neodeskapp/neopbx/call-engine-asterisk-test
+module github.com/neo-stk/neopbx/call-engine-asterisk-test
 
 go 1.26.0
 
 require (
 	github.com/gobwas/ws v1.5.0
-	github.com/neodeskapp/neopbx/neopbx-server v0.0.0
-	github.com/neodeskapp/neopbx/relay v0.0.0
+	github.com/neo-stk/neopbx/neopbx-server v0.0.0
+	github.com/neo-stk/neopbx/relay v0.0.0
 )
 
 require (
@@ -26,6 +26,6 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 )
 
-replace github.com/neodeskapp/neopbx/neopbx-server => ../../../../../../neopbx-server
+replace github.com/neo-stk/neopbx/neopbx-server => ../../../../../../neopbx-server
 
-replace github.com/neodeskapp/neopbx/relay => ../../../../../../relay
+replace github.com/neo-stk/neopbx/relay => ../../../../../../relay

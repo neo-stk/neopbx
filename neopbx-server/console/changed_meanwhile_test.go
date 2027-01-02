@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A change sent with If-Match (the updated_at of the copy the page loaded)

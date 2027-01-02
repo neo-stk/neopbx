@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The server_config keys.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/discord"
+	"github.com/neo-stk/neopbx/neopbx-server/discord"
 )
 
 // lockedBuffer keeps log lines for a test to look at, also while other

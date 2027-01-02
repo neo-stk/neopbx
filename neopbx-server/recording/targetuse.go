@@ -3,8 +3,8 @@ package recording
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The codes that refuse deleting a backup target the recordings need
