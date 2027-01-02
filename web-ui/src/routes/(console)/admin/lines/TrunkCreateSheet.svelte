@@ -29,6 +29,7 @@
 	import { formatNumber, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import {
+		CALLER_ID_KEY,
 		CALLER_ID_MODES,
 		DTMF_MODES,
 		NUMBER_FORMATS,
@@ -393,11 +394,6 @@
 
 	const opt = (list: readonly string[], prefix: Record<string, string>) =>
 		list.map((x) => ({ value: x, label: t(prefix[x] ?? x) }));
-	const CALLER_ID_KEY: Record<string, string> = {
-		pai: 'trunks.cid_pai',
-		ppi: 'trunks.cid_ppi',
-		from: 'trunks.cid_from'
-	};
 	const FORMAT_KEY: Record<string, string> = {
 		e164: 'trunks.format_e164',
 		e164_no_plus: 'trunks.format_e164_no_plus',

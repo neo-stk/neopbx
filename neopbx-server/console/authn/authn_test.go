@@ -33,9 +33,10 @@ func service(t *testing.T) *Service {
 	return s
 }
 
-// A sign-in for an unknown account does the work of a password check, so
-// it takes as long as a wrong password and a username cannot be found by
-// timing. This test uses the full cost of 600,000 rounds.
+// A sign-in for an unknown account does the work of a password check, all of
+// it, so it takes as long as a wrong password and a username cannot be found
+// by timing. The rounds are counted: a busy machine changes how long they
+// take, never how many they are.
 func TestAnUnknownAccountTakesAsLongAsAWrongPassword(t *testing.T) {
 	s := service(t)
 	ctx := context.Background()
@@ -50,18 +51,14 @@ func TestAnUnknownAccountTakesAsLongAsAWrongPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	measure := func(user string) time.Duration {
-		start := time.Now()
-		for range 3 {
-			if _, err := s.CheckPassword(ctx, user, "a-wrong-one", "192.0.2.1"); !errors.Is(err, ErrCredentials) {
-				t.Fatalf("%s: %v", user, err)
-			}
+	for _, user := range []string{"olivia", "nobody"} {
+		before := auth.SpentRounds()
+		if _, err := s.CheckPassword(ctx, user, "a-wrong-one", "192.0.2.1"); !errors.Is(err, ErrCredentials) {
+			t.Fatalf("%s: %v", user, err)
 		}
-		return time.Since(start)
-	}
-	known, unknown := measure("olivia"), measure("nobody")
-	if unknown < known/2 {
-		t.Errorf("an unknown account answers in %v, a wrong password in %v", unknown, known)
+		if n := auth.SpentRounds() - before; n != auth.PasswordIterations {
+			t.Errorf("%s: the sign-in did %d rounds, want the %d of a password check", user, n, auth.PasswordIterations)
+		}
 	}
 }
 

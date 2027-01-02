@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Nicht zugestellt",
   "chatDeliveryQueued": "Wartet auf den Versand",
   "chatDeliverySent": "Gesendet",
+  "chatDeliveryUnknown": "Nicht bekannt, ob sie rausging",
   "chatDepartment": "Abteilung",
   "chatDepartmentConversation": "Alle in der Abteilung",
   "chatDraftPrefix": "Entwurf: {text}",

@@ -157,7 +157,7 @@ func TestLiveMonitorAndDiversionFollowCallRights(t *testing.T) {
 		t.Cleanup(service.Stop)
 		srv := newServerWith(t, db, nil, func(opts *Options) {
 			opts.PBX = service
-			opts.Supervisor = supervisor.New(db, nil, "en")
+			opts.Supervisor = supervisor.New(db, nil, nil)
 			opts.Supervisor.Monitor.Attach(service.Engine())
 		})
 		owner := srv.setup()

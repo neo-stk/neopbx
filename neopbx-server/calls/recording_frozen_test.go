@@ -28,6 +28,9 @@ type frozenStart struct {
 	once   *sync.Once
 	asked  chan string // the recording, once its start was given up
 	dead   *atomic.Bool
+	// stopping is when a server began to stop a recording, in nanoseconds, for the
+	// first time since it was zero
+	stopping *atomic.Int64
 }
 
 // StopRecording of a server that dies does not get to Asterisk.
@@ -35,6 +38,7 @@ func (p frozenStart) StopRecording(ctx context.Context, name string) error {
 	if p.dead.Load() {
 		return asterisk.NewError("stop recording", asterisk.ErrUnavailable, "the server is gone")
 	}
+	p.stopping.CompareAndSwap(0, time.Now().UnixNano())
 	return p.Port.StopRecording(ctx, name)
 }
 
@@ -57,12 +61,15 @@ type frozen struct {
 	rest  *ari.Client // also while no server runs
 	asked chan string
 	dead  atomic.Bool
+
+	stopping atomic.Int64
 }
 
 func (f *frozen) is(pbx *calls.PBX) { f.pbx, f.rest = pbx, pbx.ARI() }
 
 func (f *frozen) install(setup *calls.Setup) {
 	f.asked = make(chan string, 1)
+	f.stopping.Store(1) // only a server that starts has time to get there
 	var once sync.Once
 	run := setup.RunInEngine
 	setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
@@ -73,7 +80,7 @@ func (f *frozen) install(setup *calls.Setup) {
 		cfg.CommandTimeout = time.Second
 		cfg.Asterisk = frozenStart{cfg.Asterisk, func() {
 			must(f.t, f.pbx.Sandbox.Docker.PauseContainer(context.Background(), f.pbx.Asterisk.ID))
-		}, &once, f.asked, &f.dead}
+		}, &once, f.asked, &f.dead, &f.stopping}
 		return done
 	}
 }
@@ -99,7 +106,8 @@ func (f *frozen) file(ctx context.Context, name string) int {
 }
 
 // notRecorded watches Asterisk's folder while the people talk on: the recording
-// may begin once Asterisk goes on, and is gone within a moment.
+// may begin once Asterisk goes on, and is gone a moment after the server that runs
+// began to stop it. A server that starts takes as long as the machine needs to get there.
 func (f *frozen) notRecorded(ctx context.Context, name string) {
 	f.t.Helper()
 	var began, last time.Time
@@ -113,6 +121,12 @@ func (f *frozen) notRecorded(ctx context.Context, name string) {
 		}
 	}
 	f.t.Logf("%s: its file was there for %v, %d bytes at most", name, last.Sub(began), size)
+	if began.IsZero() {
+		began = last
+	} else if at := time.Unix(0, f.stopping.Load()); at.After(began) {
+		f.t.Logf("%s: the server began to stop it %v after it was seen", name, at.Sub(began))
+		began = at
+	}
 	if last.Sub(began) > 1500*time.Millisecond {
 		f.t.Errorf("Asterisk recorded for %v although the start was given up", last.Sub(began))
 	}
@@ -160,6 +174,7 @@ func TestACallIsNotRecordedAfterItsStartWasGivenUp(t *testing.T) {
 			}
 			if c.restart {
 				f.dead.Store(false)
+				f.stopping.Store(0)
 				f.pbx.StartEngine()
 			}
 			f.notRecorded(ctx, name)

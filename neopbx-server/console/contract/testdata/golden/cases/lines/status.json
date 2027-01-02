@@ -97,6 +97,7 @@
       "asterisk": "off",
       "calls_up": 0,
       "enabled": true,
+      "from_user_hint": null,
       "host": "sip.provider.example.com",
       "last_error": "",
       "last_error_at": null,

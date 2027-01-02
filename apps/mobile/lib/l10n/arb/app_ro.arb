@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Nelivrat",
   "chatDeliveryQueued": "În așteptare pentru trimitere",
   "chatDeliverySent": "Trimis",
+  "chatDeliveryUnknown": "Nu se știe dacă a fost trimis",
   "chatDepartment": "Departament",
   "chatDepartmentConversation": "Toți din departament",
   "chatDraftPrefix": "Ciornă: {text}",

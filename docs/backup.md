@@ -98,7 +98,9 @@ The rules:
   that database: the newest audit entry of the backup is in its audit log. When it is false, as on a new or another
   server, with a backup older than the audit log or with the safety backup of a restore, only tokens and accounts
   disabled after the backup are carried over: look through the accounts. When the database could not be read, the
-  server's log says so too. A table that cannot be read costs only what it says itself.
+  server's log says so too. A table that cannot be read costs only what it says itself, and
+  the entry and the page after the restore name what could not be compared (`not_compared`: API tokens, accounts,
+  passkeys). Without the audit log these are the accounts and the passkeys.
 - After a way back from an update with the Docker manager, `update.go_back_requested` has these details and `backup.restored` has none.
 - A disabled account's phones call emergency numbers only. When the desk of somebody who was deleted has a new
   person since the backup, link their account to the extension again after the restore.
@@ -316,7 +318,7 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 
 | Kind | Settings | Notes |
 |---|---|---|
-| `folder` | `path` | An absolute path the server may write to. Not the backup folder itself. |
+| `folder` | `path` | An absolute path the server may write to ([on a native install](#a-folder-on-a-native-install)). Not the backup folder itself. |
 | `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
 | `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
 
@@ -327,6 +329,12 @@ to public addresses, and to private ones inside the target's `allowed_networks`;
 addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `http` is taken only
 with allowed networks. A copy goes to a temporary name first (folder, SFTP) and appears under its
 own name once it is complete.
+
+**Test** opens the target as a copy does and counts the backups there. Then it writes the small file `.neopbx-test` next to them and
+deletes it again, with the folders it had to make for it. So it finds a missing right, a full disk, or a drive that is away and held
+backups before. Where the server may not delete, Test says what it could not check: on S3 it asks to delete the file first and writes
+nothing when that is refused. A folder or an SFTP server does not tell before, so one test file can stay there. Test says so, and
+writes no second one.
 
 Two targets at one place would share their files, so a second one is refused with 409
 `backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,
@@ -342,6 +350,26 @@ in `recordings/` ([recording.md](recording.md)), and the daily chat
 archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.
+
+### A folder on a native install
+
+systemd lets the server write only to its own folders. A drive that is mounted after the server started works without a setting, but only
+until the server's next start. So give it the target's folder, such as a mounted drive, once. Run
+`sudo systemctl edit neopbx-server`, add these lines and save:
+
+```ini
+[Service]
+ReadWritePaths=-/mnt/backup
+```
+
+Then run `sudo systemctl restart neopbx-server`. Only the server restarts: Asterisk runs on, and calls that are up go on, those of web
+callers and apps too. New calls take the failsafe until the server is back, a few seconds later. Updates keep the setting.
+
+- Keep the `-` before the path. Without it systemd does not start the server while the folder is missing, as when the drive is unplugged.
+- The drive may come and go while the server runs, also when it was away at the start. No restart is needed for it.
+- Mount the drive first and then give its top folder to the server: `sudo chown neopbx: /mnt/backup`. The empty folder below the drive
+  stays root's then, so the server cannot fill the system disk while the drive is away.
+- A folder below `/home`, `/root` or `/run/user` is out of the server's reach, also with this setting.
 
 ### Two servers with the same id
 

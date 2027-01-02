@@ -12,22 +12,22 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 332 |
-| done | 148 |
+| planned | 321 |
+| done | 155 |
 | deferred by owner | 27 |
-| not applicable | 11 |
+| not applicable | 15 |
 | total | 518 |
 
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
-| 0 | Foundation | 20 | 2 |
-| 1 | Core calling | 78 | 33 |
+| 0 | Foundation | 20 | 5 |
+| 1 | Core calling | 78 | 34 |
 | 2 | Web caller | 22 | 8 |
 | 3 | Groups and call centre | 73 | 33 |
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 4 |
 | 6 | Reports and logs | 29 | 22 |
-| 7 | Security and system | 40 | 11 |
+| 7 | Security and system | 36 | 14 |
 | 8 | Chat and messaging | 26 | 1 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 8 |
@@ -36,7 +36,7 @@ it names exist and pass.
 | 13 | Integration and switching | 8 | 4 |
 | 14 | Remote sites and operations | 14 | 3 |
 | 15 | Release readiness | 1 | 0 |
-| none | deferred or not applicable | 38 | |
+| none | deferred or not applicable | 42 | |
 
 ## Users and extensions (EXT)
 
@@ -455,7 +455,7 @@ it names exist and pass.
 | INT-08 | Google sign-in | deferred by owner | none |  | Sign-in through any OIDC provider is built instead. |
 | INT-09 | Google calendar presence | deferred by owner | none |  | Status can be set through the API instead. |
 | INT-10 | Google storage and speech | deferred by owner | none |  | S3-compatible storage and OpenAI-compatible speech endpoints are built instead. |
-| INT-11 | reCAPTCHA on sign-in | planned | 7 |  |  |
+| INT-11 | reCAPTCHA on sign-in | not applicable | none |  | reCAPTCHA sends every sign-in to Google. Lockout, address blocks, passkeys and the second factor protect the sign-in instead. |
 | INT-12 | Named CRM integrations | deferred by owner | none |  | Generic lookup providers with templates are built instead. |
 | INT-13 | CRM lookup and screen pop | done | 13 | `go:TestALateCallerNameReachesTheRingingPhones`<br>`go:TestACallerNameThatNeverComesLeavesTheCallAlone`<br>`go:TestASlowProviderNeverHoldsUpTheAnswer`<br>`go:TestTheNeoDeskTemplateFindsAPersonWithDevices`<br>`go:TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`<br>`web:shows the computers of a NeoDesk contact during the call`<br>`e2e:can name the other party of an own recent call`<br>`e2e:can search NeoDesk for contacts and their devices`<br>`e2e:a test with a number finds a NeoDesk person and links their computers`<br>`go:TestALookupProviderNeverHoldsACallUp`<br>`go:TestTheNeoDeskLinkFromEndToEnd`<br>`go:TestLiveChatAVisitorsAddressFindsTheirContact` | Lookup providers name callers on the phones, in the call log and in the web caller, with a link to the contact and NeoDesk computers (docs/lookup.md). |
 | INT-14 | CRM search | done | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards`<br>`go:TestTheSearchOffersOnlyTheProvidersOfOnesDepartments`<br>`e2e:a receptionist finds the contacts of the provider and calls them`<br>`web:found contacts stand under their provider, and one that failed says so` | The web caller's phonebook search and the search in its top bar show the contacts of the lookup providers for people with lookup.search and phonebook.view (docs/lookup.md). |
@@ -467,7 +467,7 @@ it names exist and pass.
 | INT-20 | Grafana and Power BI dashboards | planned | 13 |  |  |
 | INT-21 | Hotel module | deferred by owner | none |  | The hotel and PMS module is left out for now. |
 | INT-22 | PMS protocols | deferred by owner | none |  | The hotel and PMS module is left out for now. |
-| INT-23 | Amazon S3 storage | planned | 7 |  |  |
+| INT-23 | Amazon S3 storage | done | 7 | `go:TestS3Target`<br>`go:TestAnS3StorageThatStopsHoldsNobody`<br>`go:TestArchiveMovesRecordingsToABackupTarget` | S3-compatible targets hold backups and the recording archive. |
 | INT-24 | Outgoing webhooks | planned | 9 | `go:TestARecordingReadyReachesTheWebhooksOfItsDepartment`<br>`go:TestADeliveryIsSignedAndLogged`<br>`go:TestFailedDeliveriesAreRetriedWithBackoff`<br>`go:TestAWebhookIsPausedAfterRepeatedFailures`<br>`go:TestWebhookRoutes`<br>`web:a webhook says whether it runs, why the server paused it, or that it is off` | Webhooks with department scope, signed deliveries, retries, a delivery log and pausing (docs/webhooks.md); voicemail, fax and recording events come with their parts. |
 
 ## Reporting and logs (REP)
@@ -546,17 +546,17 @@ it names exist and pass.
 | SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone`<br>`e2e:after the password the passkey is the second step`<br>`e2e:removing a passkey asks first, then a step-up that the passkey answers alone`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |
 | SEC-06 | SSO | done | 0 | `go:TestProviderSignInMakesTheAccountWithMappedRolesAndUsesPKCE`<br>`go:TestAppProviderSignInWithPKCE`<br>`go:TestAProviderSignsAPersonOut`<br>`go:TestALogoutTokenThatProvesNothingEndsNothing`<br>`go:TestTheServerAsksTheProviderWhetherAPersonMaySignIn`<br>`go:TestTheDirectorySyncFollowsTheDirectory`<br>`go:TestTheDirectorySyncHoldsBack`<br>`e2e:signs a new person in through the provider and gives the mapped role`<br>`e2e:Sync now says what the directory gives` | Sign-in through any OIDC provider or an LDAP directory, with sign-out from the provider and a directory sync. |
 | SEC-07 | Password policy | planned | 7 | `go:TestThePasswordRulesApplyToNewPasswords`<br>`go:TestPasswordPolicyNamesEveryBrokenRule`<br>`go:TestWeakPasswordsAreFlaggedUntilThePasswordChanges`<br>`e2e:shows the password rules and the call limits of each department` | Password rules on every path that sets a local password, weak passwords flagged at sign-in; hints on the password pages open (#408). |
-| SEC-08 | Credential reset | planned | 7 |  |  |
+| SEC-08 | Credential reset | done | 7 | `go:TestPasswordLinksWorkOnce`<br>`go:TestForgotPasswordLinksOnlyToTheConsoleAddress`<br>`go:TestResetPasswordSetsANewOneAndEndsSessions`<br>`go:TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment` | One-time password links, new SIP passwords for one or many extensions, a new phone URL. |
 | SEC-09 | Certificates | planned | 1 |  |  |
 | SEC-10 | Secure SIP | planned | 1 | `go:TestApplyDeviceFollowsTheProfileOrHoldsTheDevice`<br>`go:TestDeviceHeldToEmergencyCallsStillReachesTheEmergencySink`<br>`go:TestTheTLSTransportTakesOnlyAEADSuites` | TLS for trunks and phones exists in core calling; TLS off, optional or required per device kind and trunk is built (docs/media.md), and a device that cannot meet it keeps emergency calls only. |
 | SEC-11 | SRTP | planned | 1 | `go:TestApplyDeviceFollowsTheProfileOrHoldsTheDevice`<br>`go:TestProfilesThatNoDeviceCouldFollowAreRefused` | SDES SRTP off, optional or required per device kind, trunk and device is built (docs/media.md); the three 3CX modes are open (#436). |
 | SEC-12 | Encrypted tunnel | done | 14 | `go:TestLinkOverQUICWithAPinnedCertificate`<br>`go:TestPairingCodesWorkOnceAndANewPairingCutsTheOldGatewayOff`<br>`go:TestTheStateFileIsPrivate`<br>`go:TestPairingNeedsHTTPSAndSaysWhatTheServerRefused` | The site tunnel is TLS 1.3 to a certificate pinned at pairing; the gateway's secret comes from a one-time code and is kept 0600 (docs/sbc.md). |
-| SEC-13 | Session tokens | planned | 0 |  |  |
+| SEC-13 | Session tokens | done | 0 | `go:TestIdleAbsoluteAndRememberedSessions`<br>`go:TestAppSessionRotationAndProof`<br>`go:TestDisablingEndsSessionsAndTokens`<br>`e2e:lists active sessions with This browser and signs out another session` | Browser sessions, app sessions and API tokens, each listed and ended one by one. |
 | SEC-14 | OAuth clients | planned | 9 |  |  |
 | SEC-15 | Firewall checker | planned | 7 |  |  |
 | SEC-16 | Backup encryption | planned | 7 | `go:TestRestoreRefusesAWrongPassphraseADamagedFileAndANewerVersion` | A passphrase encrypts the whole backup with age (#237). |
 | SEC-17 | Automatic security hotfixes | planned | 7 |  | The server looks for signed releases daily and mails new ones (docs/updates.md); installing them stays a person's choice, no automatic install. |
-| SEC-18 | Remote support access | planned | 7 |  |  |
+| SEC-18 | Remote support access | not applicable | none |  | It is the maker's way into a customer's system. An admin makes an account for the supporter and disables it afterwards. |
 
 ## System administration (SYS)
 
@@ -565,7 +565,7 @@ it names exist and pass.
 | SYS-01 | Dashboard | planned | 7 | `go:TestTheOverviewFollowsThePermissionsOfEachPart`<br>`e2e:the overview counts the calls up now and follows them` | The overview shows the link to Asterisk, calls now, registered devices and trunk states (calls.md); licence, updates, storage and backups come with their parts. |
 | SYS-02 | Troubleshooting tools | planned | 7 |  |  |
 | SYS-03 | Services control | planned | 7 |  |  |
-| SYS-04 | Telemetry | planned | 7 |  |  |
+| SYS-04 | Telemetry | not applicable | none |  | The server sends no usage data to anybody. |
 | SYS-05 | Backup now | planned | 7 | `go:TestABackupMadeInTheConsoleRestoresOnAnotherServer`<br>`e2e:makes a backup with a passphrase and says when it is ready` | Backup now in Settings › Backups, the API and the command line (#237); mail on failure; docs page on the website still to come. |
 | SYS-06 | Scheduled backup | planned | 7 | `go:TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest`<br>`go:TestScheduleNextRun` | Hourly, daily or weekly with retention by count and age (#237). |
 | SYS-07 | Backup targets | planned | 7 | `go:TestFolderTarget`<br>`go:TestSFTPTarget`<br>`go:TestS3Target` | Folder, SFTP and S3-compatible targets (#237); FTP and SMB are #253. |
@@ -580,7 +580,7 @@ it names exist and pass.
 | SYS-16 | Alerts | done | 7 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestAlertSettingsRefuseWhatDoesNotCheckAndSendATest`<br>`go:TestTheWatcherWritesEachChangeOfTheDiskOnce`<br>`web:saves the topics and the extra addresses, one per line, each once`<br>`e2e:a test notification goes to the seeded extra address`<br>`e2e:a topic switched on is saved and shows after a reload`<br>`go:TestTheWatcherWritesAWrongClockAndAFullRecordingStorageOnce`<br>`go:TestTheEndOfEachCertificateIsWrittenAtEachReminderOnce`<br>`go:TestAdminHomeNamesAnEndingAuthorityAndAFullRecordingStorage` | Mails for trunk down, Asterisk lost, disk, recording storage, clock, certificate, backup failed, attack, updates and the standby server, rate-limited per event, on System › Notifications (docs/system.md). |
 | SYS-17 | Email server | planned | 7 | `e2e:shows the seeded mail server and outbox, and a test mail arrives`<br>`go:TestMailQueueRetriesAndSurvivesARestart`<br>`go:TestMailSettingsKeepThePasswordAndSendATestMail` | SMTP settings, a queue with retries, the test mail and the security notices are built; the docs page is open. |
 | SYS-18 | Email templates | done | 7 | `go:TestATextMayUseOnlyTheVariablesOfItsDefault`<br>`go:TestAnOverrideWinsOnlyInItsLanguage`<br>`go:TestAChangedMailTextGoesOutInItsLanguageOnly`<br>`web:a variable the default does not have blocks the save; a good change sends only that text`<br>`e2e:a changed mail text shows in the preview, is saved and taken back` | Every mail's texts per language with their variables and a preview, on one layout (System › Mail texts, docs/system.md). |
-| SYS-19 | Language and time zone | planned | 0 |  |  |
+| SYS-19 | Language and time zone | done | 0 | `go:TestGeneralSettings`<br>`go:TestResolveFormats`<br>`e2e:shows the seeded values; a new time zone saves and stays after a reload` | The server's default language, time zone, date and number formats are on Settings, Server; each account can pick its own. |
 | SYS-20 | Prompt sets | done | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestADepartmentAQueueAndAnExtensionChooseTheirPromptSet`<br>`e2e:a department speaks with it until it is deleted` | Incoming calls, Announcements, Prompt sets (docs/prompts.md). |
 | SYS-21 | Music on hold settings | planned | 1 | `go:TestUploadedClassPlaysItsFilesInOrder`<br>`go:TestMusicOnHoldThroughTheAPI`<br>`go:TestHoldPlaysTheUploadedClassOfTheHoldingPhone`<br>`e2e:a class made with its order of play takes an uploaded file` | Classes from packs and uploads, shuffled or in order, the default class and a class per department are built (docs/media.md). |
 | SYS-22 | Parameters | done | 7 | `go:TestParametersNameTheSourceAndHideSecrets`<br>`go:TestTheAdvancedSettingsSearchAndNameTheSource`<br>`web:lists the settings with their source and sends the search to the server`<br>`e2e:the advanced settings find a setting and say where its value comes from` | Read-only list of every documented setting with its value, source and whether it needs a restart (System › Advanced); environment settings change in the env file. |
@@ -595,9 +595,9 @@ it names exist and pass.
 | SYS-31 | General options | planned | 7 |  | Limit call pickup: the pickup rule per department (presence.md). |
 | SYS-32 | Templates admin | planned | 7 |  |  |
 | SYS-33 | Licence page | planned | 7 |  | The running version is on System › Updates; there is no licence key (NA-01). |
-| SYS-34 | Configuration at install | planned | 7 |  |  |
+| SYS-34 | Configuration at install | done | 7 | `go:TestSetupRunsOnceEvenForTwoRequestsAtOnce`<br>`go:TestSetupAsksForTheCodeOfTheFile`<br>`go:TestSetupChecksThePasswordOnTheServer`<br>`go:TestHomeSetupGuideProgressesFromServerState` | The first run asks for the setup code, the company and the owner; a guide on Admin Home names the next steps. |
 | SYS-35 | Operating system updates | planned | 14 |  |  |
-| SYS-36 | Directory browser | planned | 7 |  |  |
+| SYS-36 | Directory browser | not applicable | none |  | 3CX browses the server's disk to pick folders. NeoPBX has fixed folders and targets that are typed in; browsing the disk from the console would be a risk. |
 
 ## APIs (API)
 
@@ -635,9 +635,9 @@ it names exist and pass.
 | HOST-09 | Session border controller remote settings | done | 14 | `go:TestSitePairsAGatewayThroughTheAPI`<br>`web:an edit sends the changed settings to the site`<br>`e2e:adds a site after a wrong port is named at its field`<br>`e2e:a pairing code comes with the line that installs and pairs the gateway` | The site's gateway settings (ports, plug and play, log level) are set in the console and reach a connected gateway at once (docs/sbc.md). |
 | HOST-10 | Tunnel | done | 14 | `go:TestLinkOverQUICWithAPinnedCertificate`<br>`go:TestLinkOverAWebSocket`<br>`go:TestTheGatewayFallsBackToTheWebSocketAndAnswers503WhileDown`<br>`go:TestBackoffGrowsWithAShareOfChance` | QUIC on UDP 443 with audio as datagrams, a WebSocket on the console's HTTPS port where UDP is blocked, reconnect with backoff (docs/sbc.md). |
 | HOST-11 | Split DNS and FQDN | planned | 14 |  |  |
-| HOST-12 | Port set | planned | 0 |  |  |
+| HOST-12 | Port set | done | 0 | `go:TestDefaults`<br>`go:TestAsteriskSettings`<br>`go:TestTheRTPRangeLeavesOutThePortBrowsersBlock` | Every port is a setting; docs/install.md lists them. |
 | HOST-13 | Multi-tenant hosting | planned | 14 |  |  |
-| HOST-14 | Embedded web server | planned | 1 |  |  |
+| HOST-14 | Embedded web server | done | 1 | `go:TestServeHTTPS`<br>`go:TestHTTPSRefusesTLSBelow12`<br>`go:TestRedirectToHTTPS` | The server itself serves the console, the API and provisioning over HTTPS, with its certificate from ACME or a file. |
 | HOST-15 | Separate media and AI servers | planned | 14 |  |  |
 
 ## Not applicable (NA)

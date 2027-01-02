@@ -5092,6 +5092,28 @@ void main() {
       expect(service.current?.takeFaxAllowed, isFalse);
     });
 
+    test('Take as fax is not offered on an emergency call', () async {
+      final api = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      final (phone, _, localUas, _) = await phoneIn('DE', {'fernhill': api});
+      await phone.call('9112');
+      await _pumpMicrotasks();
+      final session = localUas['fernhill']!.sessions.last;
+      Future<bool?> offered({required bool emergency}) async {
+        api.ownCalls = [
+          {...ownCall(id: 'srv-1', number: '9112', sipCallId: session.id), 'emergency': emergency},
+        ];
+        phone.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+        await _pumpMicrotasks();
+        return phone.current?.takeFaxAllowed;
+      }
+
+      await session.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(await offered(emergency: false), isTrue);
+      expect(await offered(emergency: true), isFalse);
+      expect(phone.current?.phase, CallPhase.active);
+    });
+
     test('Take as fax is not offered for a colleague', () async {
       final api = _FakeApiCaller()
         ..deviceId = 'dev-app-1'

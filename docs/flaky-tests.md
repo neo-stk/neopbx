@@ -15,7 +15,8 @@ server of its own: a test leaves things behind, and the tests of a file lean on 
 - Failed twice: the job is red.
 - A test that guards emergency calls, permissions, hidden numbers, the consent to a recording or
   whose certificates are trusted is listed also when it fails twice, and the log of its first
-  failure goes into a comment. The names that count are in `GUARDS`, `BROWSER_GUARDS` and
+  failure goes into a comment, unless more than five tests of the run failed twice: then the branch is
+  broken. The names that count are in `GUARDS`, `BROWSER_GUARDS` and
   `COMMAND_GUARDS` in `.github/ci/again.py`.
 - Code that does not compile and a run in which no test matched are red at once. When a test
   binary dies, every test it had not come to runs in the second try too.

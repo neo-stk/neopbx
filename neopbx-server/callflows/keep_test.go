@@ -187,8 +187,12 @@ func TestAMessageBecomesARecording(t *testing.T) {
 		h.trunk.HangUp()
 		h.settle()
 		h.kept()
-		if !h.ast.Did("delete-stored-recording " + track) {
-			t.Error("Asterisk's copy stays after the call")
+		// Asterisk is asked beside the loop
+		for end := time.Now().Add(20 * time.Second); !h.ast.Did("delete-stored-recording " + track); time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Error("Asterisk's copy stays after the call")
+				break
+			}
 		}
 		named := false
 		for _, s := range h.record("c1").Segments {
@@ -545,8 +549,9 @@ func TestAMessageNotSavedYetIsCalledNeitherKeptNorLost(t *testing.T) {
 	h.advance(6 * time.Second)
 	h.trunk.SendDTMF("#")
 	h.advance(12 * time.Second)
-	said := strings.Join(h.plays(), " ")
-	if strings.Contains(said, "2400") || strings.Contains(said, "1400") || !strings.HasSuffix(said, "1100") {
+	// Tone by tone: the name of a recording is random and can hold any digits
+	said := strings.FieldsFunc(strings.Join(h.plays(), " "), func(r rune) bool { return r == ' ' || r == '+' })
+	if slices.Contains(said, "2400") || slices.Contains(said, "1400") || len(said) == 0 || said[len(said)-1] != "1100" {
 		t.Errorf("the caller heard %q", said)
 	}
 	if got := h.mails(); len(got) != 1 {

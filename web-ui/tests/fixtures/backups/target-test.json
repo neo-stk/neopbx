@@ -5,6 +5,8 @@
 		"backups_count": 0,
 		"error_code": null,
 		"error": null,
-		"host_key": null
+		"host_key": null,
+		"warning_code": null,
+		"warning": null
 	}
 }

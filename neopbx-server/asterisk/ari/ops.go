@@ -408,8 +408,17 @@ func (c *Client) Continue(ctx context.Context, id asterisk.ChannelID, to asteris
 	return c.channelCall(ctx, "continue in dialplan", http.MethodPost, id, "continue", q)
 }
 
-// TransferProgress tells the phone that asked for a transfer how it goes.
+// inOrderVar is a value Asterisk reads in the call's own order; only such a
+// one will do in its place.
+const inOrderVar = "CHANNEL(pjsip,call-id)"
+
+// TransferProgress tells the phone that asked for a transfer how it goes. It
+// reads inOrderVar first, within the same ctx; without an answer the phone is
+// told nothing.
 func (c *Client) TransferProgress(ctx context.Context, id asterisk.ChannelID, state asterisk.TransferState) error {
+	if _, err := c.Variable(ctx, id, inOrderVar); err != nil {
+		return err
+	}
 	return c.channelCall(ctx, "transfer progress", http.MethodPost, id, "transfer_progress", url.Values{"states": {string(state)}})
 }
 

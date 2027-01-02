@@ -1069,3 +1069,278 @@ func TestTheBuilderLeavingACallOfThreeEndsItWhenATransferWouldBeRefused(t *testi
 	}
 	s.assertClean()
 }
+
+// A phone that cannot be told how its transfer went holds nobody up: the
+// target rings, an emergency call of someone else goes out at once, and the
+// phone's own call ends when the transfer was taken and goes on when it was
+// refused.
+func TestNobodyWaitsForThePhoneThatAskedForATransfer(t *testing.T) {
+	for _, tc := range []struct {
+		number string
+		taken  bool
+	}{{"203", true}, {"999", false}} {
+		t.Run(tc.number, func(t *testing.T) {
+			h := newRoutingHarness(t)
+			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+			h.a2.SetOnline(false)
+			c1 := h.device(h.user("carol", "203", "Carol Example"), "c1", noAnswer())
+			d1 := h.device(h.user("dave", "204", "Dave Example"), "d1", fake.Behaviour{})
+			h.a1.Dial("202")
+			h.advance(time.Second)
+
+			h.ast.Stall("transfer progress", 1)
+			h.b1.Transfer(tc.number)
+			d1.Dial("112")
+			// Not with settle, which waits for the phone's answer too
+			began := time.Now()
+			for !h.carrierA.Ringing() || tc.taken && !c1.Ringing() {
+				if time.Since(began) > transferTellTime/2 {
+					t.Fatalf("the calls wait for the phone: 112 rings %v, the target %v", h.carrierA.Ringing(), c1.Ringing())
+				}
+				time.Sleep(time.Millisecond)
+			}
+			if err := h.eng.Exec(t.Context(), func() {
+				for _, l := range h.eng.calls["c1"].legs {
+					if l.Device.ID == "b1" && l.Gone != tc.taken {
+						t.Errorf("before the phone is told its leg counts as gone: %v", l.Gone)
+					}
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			h.settle()
+			if took := time.Since(began); took > transferTellTime+time.Second {
+				t.Errorf("the phone was given up after %s, want %s", took, transferTellTime)
+			}
+			if got := h.b1.TransferStates(); len(got) != 0 {
+				t.Errorf("bob's phone was told %v", got)
+			}
+			if h.a1.TalksTo(h.b1) == tc.taken {
+				t.Errorf("alice and bob talk: %v", !tc.taken)
+			}
+			h.advance(time.Second)
+			if !d1.TalksTo(h.carrierA) {
+				t.Error("the emergency call is not connected")
+			}
+			d1.HangUp()
+			h.a1.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
+
+// tellsSlowly is an Asterisk that takes what a phone is told about its
+// transfer one at a time.
+type tellsSlowly struct {
+	asterisk.Port
+	told chan asterisk.TransferState
+}
+
+func (p tellsSlowly) TransferProgress(ctx context.Context, _ asterisk.ChannelID, state asterisk.TransferState) error {
+	select {
+	case p.told <- state:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// A phone is told about its transfers one after the other: a refusal that
+// waits does for the next one too, then the transfer that was taken, and
+// nothing after it.
+func TestAPhoneIsToldAboutItsTransfersInOrder(t *testing.T) {
+	told := make(chan asterisk.TransferState)
+	h := newHarness(t, func(c *Config) { c.Asterisk = tellsSlowly{c.Asterisk, told} })
+	ended := false
+	if err := h.eng.Exec(t.Context(), func() {
+		for range 4 {
+			h.eng.declineTransfer("p-1")
+		}
+		h.eng.tellTransfer("p-1", transferAnswer{state: asterisk.TransferAnswered, then: func() { ended = true }})
+		h.eng.declineTransfer("p-1")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []asterisk.TransferState{asterisk.TransferDeclined, asterisk.TransferDeclined, asterisk.TransferAnswered} {
+		if got := <-told; got != want {
+			t.Errorf("answer %d is %q, want %q", i+1, got, want)
+		}
+	}
+	h.settle()
+	if !ended || len(h.eng.transferAnswers) != 0 {
+		t.Errorf("after the last answer: ended %v, still to tell %v", ended, h.eng.transferAnswers)
+	}
+}
+
+// stallsAt is an Asterisk through which a phone cannot be told.
+type stallsAt struct {
+	asterisk.Port
+	asked chan asterisk.TransferState
+}
+
+func (p stallsAt) TransferProgress(ctx context.Context, _ asterisk.ChannelID, state asterisk.TransferState) error {
+	p.asked <- state
+	<-ctx.Done()
+	return &asterisk.Error{Op: "transfer progress", Kind: asterisk.ErrUnavailable, Err: ctx.Err()}
+}
+
+// A phone that could not be told is left alone for a while, and a transfer
+// that is taken meanwhile ends its call at once. That lasts until the pause
+// is over or the channel ends.
+func TestAPhoneThatCouldNotBeToldIsLeftAloneForAWhile(t *testing.T) {
+	for _, over := range []string{"pause", "channel"} {
+		t.Run("until the "+over+" ends", func(t *testing.T) {
+			asked := make(chan asterisk.TransferState, 100)
+			h := newHarness(t, func(c *Config) {
+				c.Asterisk = stallsAt{c.Asterisk, asked}
+				c.CommandTimeout = 100 * time.Millisecond
+			})
+			exec := func(fn func()) {
+				t.Helper()
+				if err := h.eng.Exec(t.Context(), fn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			refuse := func(n int) {
+				exec(func() {
+					for range n {
+						h.eng.declineTransfer("p-1")
+					}
+				})
+			}
+			ended := 0
+			accept := func() {
+				h.eng.tellTransfer("p-1", transferAnswer{state: asterisk.TransferAnswered, then: func() { ended++ }})
+			}
+
+			refuse(10)
+			exec(accept)
+			h.settle()
+			exec(func() {
+				if ended != 1 {
+					t.Error("the transfer that waited did not end its call")
+				}
+				if accept(); ended != 2 {
+					t.Error("the transfer taken in the pause did not end its call at once")
+				}
+			})
+			refuse(10)
+			h.settle()
+			if n := len(asked); n != 1 {
+				t.Fatalf("the phone was to be told %d times, want once", n)
+			}
+
+			if over == "pause" {
+				h.advance(transferTellPause)
+			} else {
+				exec(func() { h.eng.handle(asterisk.ChannelDestroyed{Channel: asterisk.Channel{ID: "p-1"}}) })
+			}
+			refuse(1)
+			h.settle()
+			if n := len(asked); n != 2 {
+				t.Errorf("the phone was to be told %d times after the %s ended, want once more", n, over)
+			}
+		})
+	}
+}
+
+// A transfer from an app has no phone to tell: the call leaves the phone at
+// once.
+func TestATransferFromAnAppTellsThePhoneNothing(t *testing.T) {
+	for _, how := range []string{"blind", "joined"} {
+		t.Run(how, func(t *testing.T) {
+			s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+			s.talking()
+			s.ast.Stall("transfer progress", 1)
+			var err error
+			if how == "blind" {
+				err = s.eng.Transfer(t.Context(), "c1", "bob", "203")
+			} else {
+				if err := s.eng.Hold(t.Context(), "c1", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				s.b1.Dial("203")
+				s.advance(2 * time.Second)
+				err = s.eng.JoinCalls(t.Context(), "c1", "c2", "bob")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.settle()
+			if n := s.b1.Calls(); n != 0 {
+				t.Errorf("bob's phone still has %d calls", n)
+			}
+			if slices.Contains(s.ast.Actions(), "stalled transfer progress") {
+				t.Error("a phone was to be told that did not ask")
+			}
+			s.advance(2 * time.Second)
+			if !s.a1.TalksTo(s.c1) {
+				t.Fatal("alice and carol do not talk")
+			}
+			s.a1.HangUp()
+			s.settle()
+			s.assertClean()
+		})
+	}
+}
+
+// The server is killed after a phone was told that its transfer worked and
+// before its call is ended: the next one finds a channel more in the call's
+// bridge than it knows. The call goes on and that channel is hung up, an
+// emergency call as any other.
+func TestATransferredPhoneIsLetGoAfterARestart(t *testing.T) {
+	for _, number := range []string{"203", "112"} {
+		for _, how := range []string{"blind", "attended"} {
+			t.Run(number+" "+how, func(t *testing.T) {
+				h := newRoutingHarness(t)
+				h.a2.SetOnline(false)
+				h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+				far := h.device(h.user("carol", "203", "Carol Example"), "c1", fake.Behaviour{AnswerAfter: 3 * time.Second})
+				if number == "112" {
+					far = h.carrierA
+					far.SetBehaviour(fake.Behaviour{AnswerAfter: 3 * time.Second})
+				}
+				h.a1.Dial("202")
+				h.advance(time.Second)
+				if how == "attended" {
+					h.b1.Dial(number)
+					h.advance(4 * time.Second)
+					h.ast.Stall("transfer progress", 1)
+					h.b1.AttendedTransfer()
+				} else {
+					h.ast.Stall("transfer progress", 1)
+					h.b1.Transfer(number)
+				}
+				began := time.Now()
+				for !(far.Ringing() || h.a1.TalksTo(far)) {
+					if time.Since(began) > transferTellTime/2 {
+						t.Fatal("the transfer was not carried out")
+					}
+					time.Sleep(time.Millisecond)
+				}
+				time.Sleep(200 * time.Millisecond) // the call's snapshot is written
+				h.stopEngine()
+				if h.b1.Calls() == 0 {
+					t.Fatal("bob's phone was let go before the restart")
+				}
+				h.startEngine()
+				h.ast.Disconnect()
+				h.ast.Reconnect()
+				h.advance(5 * time.Second)
+				if !h.a1.TalksTo(far) {
+					t.Fatalf("alice does not talk to %s after the restart: %v", number, h.ast.Leftovers())
+				}
+				// An attended one leaves the phone's second call too, which
+				// the orphan clean-up ends
+				h.advance(time.Minute)
+				if n := h.b1.Calls(); n != 0 || !h.a1.TalksTo(far) {
+					t.Errorf("a minute later bob's phone has %d calls, alice talks to %s: %v", n, number, h.a1.TalksTo(far))
+				}
+				h.a1.HangUp()
+				h.settle()
+				h.assertClean()
+			})
+		}
+	}
+}

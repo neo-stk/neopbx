@@ -1341,6 +1341,37 @@ describe('attentionCopy describes each condition', () => {
 		expect(c.actionLabel).toBe(action);
 	});
 
+	test.each([
+		[
+			'native',
+			'sudo bash /opt/neopbx/neopbx.sh update --download',
+			'On the server, run: sudo bash /opt/neopbx/neopbx.sh update --download'
+		],
+		[
+			'docker',
+			'sudo bash /opt/neopbx/neopbx-docker.sh update',
+			'Asterisk still runs from the old image. On the server, run: sudo bash /opt/neopbx/neopbx-docker.sh update'
+		],
+		[
+			'kubernetes',
+			'',
+			'Asterisk still runs from the old image. Upgrade the Helm release, then replace the pod.'
+		],
+		['', '', '']
+	])('a replaced Asterisk says how to update it (%s)', (install, command, how) => {
+		const c = attentionCopy({
+			kind: 'asterisk_update',
+			severity: 'warning',
+			count: 1,
+			href: '/admin/settings/network#phone-engine',
+			details: { build: 'neopbx level 15 24.0.0-0123456789ab', install, command }
+		});
+		expect(c.title).toBe('Asterisk needs an update');
+		expect(c.detail).toBe(
+			`This version of Asterisk can end calls when phones transfer. Update it at a quiet moment, because that ends the calls that are up. ${how}`.trim()
+		);
+	});
+
 	test('a full live chat widget says its name and how long, several say how many', () => {
 		const item = {
 			kind: 'live_chat_widget_full' as const,

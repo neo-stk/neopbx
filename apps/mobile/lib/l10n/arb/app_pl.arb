@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Nie dostarczono",
   "chatDeliveryQueued": "Czeka na wysłanie",
   "chatDeliverySent": "Wysłano",
+  "chatDeliveryUnknown": "Nie wiadomo, czy wysłano",
   "chatDepartment": "Dział",
   "chatDepartmentConversation": "Wszyscy w dziale",
   "chatDraftPrefix": "Szkic: {text}",

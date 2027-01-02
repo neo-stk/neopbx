@@ -87,8 +87,17 @@ type Step struct {
 	// sees: only its kind is told.
 	Hidden bool `json:"hidden"`
 	// Offline is set for an extension without a device online, when the
-	// person sees its presence.
+	// person sees its presence, for a ring group none of whose members has
+	// one, and for a queue without an agent on duty.
 	Offline bool `json:"offline"`
+	// During names office hours of an inbound rule or a menu that are not
+	// the ones the path is told for: the call takes this path only while
+	// they are open. nil when the path does not depend on them.
+	During *Schedule `json:"during"`
+	// Elsewhere is set when some calls do not take this path, and the path
+	// cannot tell which: a person's forwarding exceptions for some callers or
+	// times, or a break or holiday of office hours as in During.
+	Elsewhere bool `json:"elsewhere"`
 	// When and AfterSeconds say how the call gets here from the step
 	// before; "" for the first step.
 	When         string `json:"when"`
@@ -218,6 +227,10 @@ type Sources struct {
 	// Wakeable reports whether an extension has a sleeping phone app that
 	// push wakes on a call; nil means none.
 	Wakeable func(extensionID int64) bool
+	// OnDuty counts a queue's agents who are logged in and not on a break;
+	// ok is false while the phone engine does not say. nil or false counts
+	// the logins the store has.
+	OnDuty func(queueID string) (n int, ok bool)
 	// FaxDetect lists the numbers (E.164) that listen for fax machines.
 	FaxDetect map[string]bool
 	Now       time.Time
@@ -262,6 +275,9 @@ type builder struct {
 	queues map[int64]*queues.Queue
 	exts   map[int64]*calling.Extension
 	boxes  map[int64]*voicemail.Box
+	states map[int64]forwarding.State
+	// did is the number (E.164) whose path is built.
+	did string
 }
 
 // Paths answers the paths of the DIDs, in their order.
@@ -278,7 +294,8 @@ func PathsWith(ctx context.Context, s Sources, dids []calling.DID, o Overrides) 
 		s.Records = StoreRecords{Q: s.Q}
 	}
 	b := &builder{ctx: ctx, s: s, o: o, menus: map[int64]*ivr.Menu{}, groups: map[int64]*ringgroups.RingGroup{},
-		queues: map[int64]*queues.Queue{}, exts: map[int64]*calling.Extension{}, boxes: map[int64]*voicemail.Box{}}
+		queues: map[int64]*queues.Queue{}, exts: map[int64]*calling.Extension{}, boxes: map[int64]*voicemail.Box{},
+		states: map[int64]forwarding.State{}}
 	if o.Menu != nil {
 		b.menus[o.Menu.ID] = o.Menu
 	}
@@ -375,19 +392,9 @@ func (b *builder) path(d calling.DID) (Path, error) {
 		}
 	}
 	if id := ed.Hours.Schedule; id != "" && b.s.Q != nil {
-		p.Schedule = &Schedule{ID: id, Hidden: true}
-		sched, err := schedules.GetText(b.ctx, b.s.Q, id)
-		switch {
-		case errors.Is(err, schedules.ErrNotFound):
-		case err != nil:
+		var err error
+		if p.Schedule, err = b.schedule(id); err != nil {
 			return p, err
-		case b.may("officehours.view", sched.DepartmentID):
-			p.Schedule.Hidden, p.Schedule.Name, p.Schedule.State = false, sched.Name, string(engine.HoursOpen)
-			if b.s.Routing.Hours != nil {
-				if st, err := b.s.Routing.Hours.HoursState(b.ctx, id, b.s.Now); err == nil {
-					p.Schedule.State = string(st)
-				}
-			}
 		}
 	}
 	t, ok := b.s.Routing.Trunks[ed.TrunkID]
@@ -399,13 +406,10 @@ func (b *builder) path(d calling.DID) (Path, error) {
 		p.Open = []Step{{Kind: KindRefuse, Reason: reason}}
 		return p, nil
 	}
+	b.did = d.Number
 	tracks := map[engine.HoursState][]Step{}
 	for _, state := range []engine.HoursState{engine.HoursOpen, engine.HoursClosed, engine.HoursBreak, engine.HoursHoliday} {
-		hours := trackHours(ed.Hours.Schedule, state)
-		// The path of a caller no caller rule picks out: only rules for
-		// every caller apply.
-		ref, _ := b.s.Routing.InboundDestination(t, ed, true, func(pattern string) bool { return pattern == "*" }, hours)
-		steps, err := b.follow(ref, hours, 0)
+		steps, err := b.track(t, ed, state)
 		if err != nil {
 			return p, err
 		}
@@ -425,10 +429,86 @@ func (b *builder) path(d calling.DID) (Path, error) {
 	return p, nil
 }
 
-// trackHours answers office hours for one schedule: the number's own, or the
-// first schedule encountered when the number sets none. A destination on
-// another schedule is left open rather than varied with the number's.
-func trackHours(primary string, state engine.HoursState) func(engine.Hours) (engine.HoursState, engine.Ref) {
+// track is the path in one state of the office hours it is told for. Where it
+// also depends on other office hours, an inbound rule's or a menu's own, it is
+// the path while those are open, and its first step says so.
+func (b *builder) track(t engine.Trunk, did engine.DID, state engine.HoursState) ([]Step, error) {
+	build := func(others *otherHours) ([]Step, error) {
+		hours := others.track(did.Hours.Schedule, state)
+		// The path of a caller no caller rule picks out: only rules for
+		// every caller apply.
+		ref, _ := b.s.Routing.InboundDestination(t, did, true, func(pattern string) bool { return pattern == "*" }, hours)
+		return b.follow(ref, hours, 0)
+	}
+	open := &otherHours{}
+	steps, err := build(open)
+	if err != nil {
+		return nil, err
+	}
+	var during []string
+	for _, id := range open.met {
+		for _, other := range []engine.HoursState{engine.HoursClosed, engine.HoursBreak, engine.HoursHoliday} {
+			alt, err := build(&otherHours{schedule: id, state: other})
+			if err != nil {
+				return nil, err
+			}
+			if sameSteps(alt, steps) {
+				continue
+			}
+			if other == engine.HoursClosed {
+				during = append(during, id)
+				break
+			}
+			steps[0].Elsewhere = true
+		}
+	}
+	if len(during) > 0 {
+		if steps[0].During, err = b.schedule(during[0]); err != nil {
+			return nil, err
+		}
+		if len(during) > 1 {
+			// More than one: the line names none of them
+			steps[0].During = &Schedule{Hidden: true}
+		}
+	}
+	return steps, nil
+}
+
+// schedule names office hours as far as the person may see them, nil for ones
+// that are gone.
+func (b *builder) schedule(id string) (*Schedule, error) {
+	out := &Schedule{ID: id, Hidden: true}
+	if b.s.Q == nil {
+		return out, nil
+	}
+	sched, err := schedules.GetText(b.ctx, b.s.Q, id)
+	switch {
+	case errors.Is(err, schedules.ErrNotFound):
+	case err != nil:
+		return nil, err
+	case b.may("officehours.view", sched.DepartmentID):
+		out.Hidden, out.Name, out.State = false, sched.Name, string(engine.HoursOpen)
+		if b.s.Routing.Hours != nil {
+			if st, err := b.s.Routing.Hours.HoursState(b.ctx, id, b.s.Now); err == nil {
+				out.State = string(st)
+			}
+		}
+	}
+	return out, nil
+}
+
+// otherHours are office hours on a path beside the ones it is told for: all of
+// them open, but schedule in state. met lists the ones the path came across.
+type otherHours struct {
+	schedule string
+	state    engine.HoursState
+	met      []string
+}
+
+// track answers office hours for a path in one state of the schedule it is told
+// for: primary, the number's own, or the first one it comes across when the
+// number sets none.
+func (o *otherHours) track(primary string, state engine.HoursState) func(engine.Hours) (engine.HoursState, engine.Ref) {
 	return func(h engine.Hours) (engine.HoursState, engine.Ref) {
 		if h.Schedule == "" {
 			return engine.HoursOpen, engine.Ref{}
@@ -436,10 +516,16 @@ func trackHours(primary string, state engine.HoursState) func(engine.Hours) (eng
 		if primary == "" {
 			primary = h.Schedule
 		}
-		if h.Schedule != primary {
-			return engine.HoursOpen, engine.Ref{}
+		if h.Schedule == primary {
+			return state, h.For(state)
 		}
-		return state, h.For(state)
+		if !slices.Contains(o.met, h.Schedule) {
+			o.met = append(o.met, h.Schedule)
+		}
+		if h.Schedule == o.schedule {
+			return o.state, h.For(o.state)
+		}
+		return engine.HoursOpen, engine.Ref{}
 	}
 }
 
@@ -523,6 +609,11 @@ func (b *builder) follow(ref engine.Ref, hours func(engine.Hours) (engine.HoursS
 		if err != nil || !ok || !b.may("queue.view", dept) {
 			return steps, err
 		}
+		onDuty := b.onDuty(q)
+		steps[0].Offline = onDuty == 0
+		if q.SendsOn(onDuty) {
+			return append(steps, Step{Kind: string(q.NoAgents.Kind), ID: q.NoAgents.ID, When: WhenAtOnce}), nil
+		}
 		if q.MaxWait > 0 {
 			next := Step{Kind: KindEnd, When: WhenNoAnswer, AfterSeconds: int(q.MaxWait / time.Second)}
 			if !q.Timeout.IsZero() {
@@ -540,6 +631,38 @@ func (b *builder) follow(ref engine.Ref, hours func(engine.Hours) (engine.HoursS
 		}
 	}
 	return steps, nil
+}
+
+// onDuty counts the agents of a queue who take calls now.
+func (b *builder) onDuty(q *queues.Queue) int {
+	if b.s.OnDuty != nil {
+		if n, ok := b.s.OnDuty(q.ID); ok {
+			return n
+		}
+	}
+	n := 0
+	for _, a := range q.Agents {
+		if a.LoggedIn {
+			n++
+		}
+	}
+	return n
+}
+
+// state is an extension's status with its rules and exceptions.
+func (b *builder) state(id int64) (forwarding.State, error) {
+	if st, ok := b.states[id]; ok {
+		return st, nil
+	}
+	st := forwarding.DefaultState(idText(id))
+	if b.s.Statuses != nil {
+		var err error
+		if st, err = b.s.Statuses(b.ctx, idText(id)); err != nil {
+			return st, err
+		}
+	}
+	b.states[id] = st
+	return st, nil
 }
 
 func optionStep(o ivr.Option) Step {
@@ -572,7 +695,7 @@ func (b *builder) wakes(id int64) bool {
 	if b.s.Statuses == nil {
 		return true
 	}
-	st, err := b.s.Statuses(b.ctx, idText(id))
+	st, err := b.state(id)
 	return err != nil || st.Now(b.s.Now).Push
 }
 
@@ -601,11 +724,17 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 	if b.s.Sees != nil && !b.s.Sees(x.DepartmentID) {
 		return nil, nil
 	}
-	st := forwarding.DefaultState(idText(x.ID))
-	if b.s.Statuses != nil {
-		if st, err = b.s.Statuses(b.ctx, idText(x.ID)); err != nil {
-			return nil, err
-		}
+	st, err := b.state(x.ID)
+	if err != nil {
+		return nil, err
+	}
+	every, some := st.ExpectExceptions(b.s.Routing.Plan, b.did)
+	first.Elsewhere = some
+	if every != nil {
+		// It takes the call before any device rings
+		next := &Step{When: WhenAtOnce}
+		b.toTarget(next, &every.Destination, x)
+		return next, nil
 	}
 	reachable := online
 	if seen && !online {
@@ -619,27 +748,33 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 	if e.Rings {
 		next.When, next.AfterSeconds = WhenNoAnswer, int(e.RingTime/time.Second)
 	}
-	switch {
-	case e.Target == nil:
-		box, ok, err := b.box(x.ID)
-		if err != nil {
-			return nil, err
-		}
-		if ok && box.Enabled && box.TakeUnanswered {
-			next.Kind, next.ID, next.Name, next.Number = KindPersonalVoicemail, idText(box.ID), x.Name, x.Number
-		} else {
-			next.Kind = KindEnd
-		}
-	case e.Target.Kind == forwarding.KindBusy:
-		next.Kind = KindEnd
-	case e.Target.Kind == forwarding.KindMyMobile:
-		next.Kind, next.ID, next.Name = forwarding.KindMyMobile, idText(x.ID), x.Name
-	case e.Target.Kind == forwarding.KindExternal:
-		next.Kind, next.Number = forwarding.KindExternal, e.Target.ID
-	default:
-		next.Kind, next.ID = e.Target.Kind, e.Target.ID
+	if e.Target != nil {
+		b.toTarget(next, e.Target, x)
+		return next, nil
+	}
+	box, ok, err := b.box(x.ID)
+	if err != nil {
+		return nil, err
+	}
+	next.Kind = KindEnd
+	if ok && box.Enabled && box.TakeUnanswered {
+		next.Kind, next.ID, next.Name, next.Number = KindPersonalVoicemail, idText(box.ID), x.Name, x.Number
 	}
 	return next, nil
+}
+
+// toTarget points a step at where a person's rule or exception sends the call.
+func (b *builder) toTarget(next *Step, t *forwarding.Target, x *calling.Extension) {
+	switch t.Kind {
+	case forwarding.KindBusy:
+		next.Kind = KindEnd
+	case forwarding.KindMyMobile:
+		next.Kind, next.ID, next.Name = forwarding.KindMyMobile, idText(x.ID), x.Name
+	case forwarding.KindExternal:
+		next.Kind, next.Number = forwarding.KindExternal, t.ID
+	default:
+		next.Kind, next.ID = t.Kind, t.ID
+	}
 }
 
 func (b *builder) menu(id int64) (*ivr.Menu, bool, error) {
@@ -782,7 +917,7 @@ func (b *builder) name(paths []Path) error {
 			s.Number, s.Name = o.Number, o.Name
 			continue
 		}
-		*s = Step{Kind: s.Kind, Hidden: true, When: s.When, AfterSeconds: s.AfterSeconds}
+		*s = Step{Kind: s.Kind, Hidden: true, When: s.When, AfterSeconds: s.AfterSeconds, During: s.During}
 	}
 	for i := range paths {
 		for _, list := range []*[]Step{&paths[i].Open, &paths[i].Closed, &paths[i].Break, &paths[i].Holiday} {
@@ -797,6 +932,7 @@ func (b *builder) name(paths []Path) error {
 func sameSteps(a, b []Step) bool {
 	return slices.EqualFunc(a, b, func(x, y Step) bool {
 		return x.Kind == y.Kind && x.ID == y.ID && x.Number == y.Number && x.When == y.When &&
-			x.AfterSeconds == y.AfterSeconds && x.Reason == y.Reason
+			x.AfterSeconds == y.AfterSeconds && x.Reason == y.Reason && x.Elsewhere == y.Elsewhere &&
+			(x.During == nil) == (y.During == nil) && (x.During == nil || *x.During == *y.During)
 	})
 }
