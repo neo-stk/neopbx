@@ -1097,6 +1097,9 @@ class FakeChatRepository implements ChatRepository {
 
   /// What the next sends wait for, and a people search by its text.
   Future<void>? holdSend;
+
+  /// What [sendMessage] answers for the message it took, when that is not the message as it is by then.
+  ChatMessage Function(ChatMessage sent)? answerSend;
   final holdPeople = <String, Future<void>>{};
   ApiException? failUpload;
   Duration delay;
@@ -1549,7 +1552,7 @@ class FakeChatRepository implements ChatRepository {
         updatedAt: msg.createdAt,
       );
     }
-    return msg;
+    return answerSend?.call(msg) ?? msg;
   }
 
   @override

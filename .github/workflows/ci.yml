@@ -4267,6 +4267,15 @@ jobs:
           certutil -addstore -f Root "$(cygpath -w "$RUNNER_TEMP/trust/ca.pem")" > /dev/null
           $NATIVE/trusttest.sh after "$dir" "$cli"
 
+      # The example's own build hook would build the same engine once more, which takes twelve
+      # minutes when the cache has none. It takes this one as its stamp matches.
+      - name: The engine of that build for the example app
+        working-directory: apps/mobile/packages/sip_core
+        run: |
+          shared=.dart_tool/hooks_runner/shared
+          mkdir -p "example/$shared"
+          (cd "$shared" && tar -cf - sip_core/*/sipcore-windows-*/{prefix,stamp}) | tar -xf - -C "example/$shared"
+
       - name: The example app's call on Windows
         working-directory: apps/mobile/packages/sip_core/example
         run: |

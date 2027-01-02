@@ -65,7 +65,10 @@ int compareChatIds(String a, String b) {
 }
 
 /// Inserts or replaces [message] in [list] (oldest first) without duplicates.
+/// The answer to sending may come after the live event that says the message
+/// went out or failed: a copy that still waits does not replace that one.
 List<ChatMessage> upsertChatMessage(List<ChatMessage> list, ChatMessage message) {
+  if (message.delivery == 'queued' && list.any((m) => m.id == message.id && m.delivery != 'queued')) return list;
   final out = <ChatMessage>[
     for (final item in list)
       if (item.id != message.id) item,

@@ -126,10 +126,14 @@ func (s QualitySummary) Check() error {
 
 // How a report finds its leg: answered by the device, started no longer
 // ago than the call lasted plus QualityLookBack, with a talk time that
-// differs from the reported one by at most QualitySlack and a tenth.
+// differs from the reported one by at most QualitySlack and a tenth. A leg
+// that ended more than QualityLate before the reported call began is an
+// earlier call that sent no summary: the journal does not have the reported
+// one yet, and the device asks again.
 const (
 	QualityLookBack = time.Hour
 	QualitySlack    = 5 * time.Second
+	QualityLate     = 2 * time.Second
 )
 
 // SaveQuality stores a device's summary on its leg of a call. The leg is
@@ -174,6 +178,9 @@ func SaveQuality(ctx context.Context, db *store.DB, deviceID string, s QualitySu
 			end := now
 			if !ended.IsZero() {
 				end = ended.Time
+			}
+			if end.Before(now.Add(-reported - QualityLate)) {
+				continue
 			}
 			diff := end.Sub(answered.Time) - reported
 			if diff < 0 {

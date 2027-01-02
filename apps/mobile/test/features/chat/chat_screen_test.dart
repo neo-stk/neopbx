@@ -977,6 +977,38 @@ void main() {
     expect(find.text('Message during disconnect'), findsOneWidget);
   });
 
+  testWidgets('a text message that went out before the answer to sending came keeps saying so', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nordlicht Bäckerei'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take'));
+    await tester.pumpAndSettle();
+    // The provider takes it, and the live event says so, while the answer is under way
+    repo.answerSend = (sent) {
+      repo.emitLive(
+        LiveMessage('chat.message', fixedNow, {
+          'type': 'chat.message',
+          'chat': {'conversation_id': sent.conversationId, 'message_id': sent.id, 'message': sent.toJson()},
+        }),
+      );
+      return ChatMessage.fromJson({...sent.toJson(), 'delivery': 'queued'});
+    };
+    await tester.enterText(find.byType(TextField).last, 'It is ready');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('It is ready'), findsOneWidget);
+    expect(find.textContaining('Waiting to go out'), findsNothing);
+  });
+
   testWidgets('catches up on every message missed, also on more than the server gives at once', (tester) async {
     final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
     addTearDown(repo.dispose);

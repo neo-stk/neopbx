@@ -96,7 +96,9 @@ There is no audio, no address and no phone number in it.
 The server finds the leg the summary belongs to without trusting the device's clock: among the
 answered legs of that device that started in the last hour and have no summary yet, the one whose
 talk time is closest to `duration_ms`, within five seconds and a tenth of the duration. A leg the
-call journal still has open counts until now. An app installation sends summaries only for its
+call journal still has open counts until now. A leg that ended before the reported call can have
+begun (`duration_ms` and two seconds before the summary arrived) belongs to an earlier call that
+sent no summary and is left out. An app installation sends summaries only for its
 own device. A browser session or full API token can report for the person's own web device or
 an older app device without an app session. A scoped token, any other device and a summary that
 fits no leg get 404 `call_quality_no_call`. The journal writes a call a moment after it ended, so the
