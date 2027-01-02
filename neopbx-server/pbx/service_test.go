@@ -870,8 +870,11 @@ func TestStopLeavesAsteriskAlone(t *testing.T) {
 	if got := h.link.Actions(); len(got) != before {
 		t.Errorf("the stop sent %v", got[before:])
 	}
-	if got := h.control.got(); len(got) != commands {
-		t.Errorf("the stop used the control socket: %v", got[commands:])
+	// The server asks for the contacts again and again by itself until it has
+	// them, also in the moment before the stop. That only reads
+	got := slices.DeleteFunc(slices.Clone(h.control.got()[commands:]), func(c string) bool { return c == listContacts })
+	if len(got) != 0 {
+		t.Errorf("the stop used the control socket: %v", got)
 	}
 	h.svc.Stop() // twice is fine
 }

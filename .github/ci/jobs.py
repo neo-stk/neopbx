@@ -132,6 +132,7 @@ OWN = {
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/sipcore/**"],
     "sip-core-macos": ["apps/mobile/packages/sip_core/**"],
     "sip-core-windows": ["apps/mobile/packages/sip_core/**"],
+    "sip-core-windows-arm64": ["apps/mobile/packages/sip_core/**"],
     "sip-core-android": ["apps/mobile/packages/sip_core/**"],
     "sip-core-ios": ["apps/mobile/packages/sip_core/**"],
 }
@@ -518,6 +519,7 @@ LANES = [
     ["mobile-calling-android", "mobile-car-e2e-android", "asterisk", "sip-core-linux"],
     ["sip-core-android", "mobile-car-android", "mobile-telecom-android", "mobile-call-engine"],
     ["desktop-calls", "sip-core-windows"],
+    ["sip-core-windows-arm64"],
     # Two of the five macOS runners stay free for a release's packages
     ["mobile-ios", "mobile-car-ios", "mobile-telecom-ios"],
     ["desktop-app-macos", "sip-core-macos"],

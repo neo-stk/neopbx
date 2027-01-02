@@ -207,3 +207,60 @@ func TestCappedFlowMessagesShowUnderNeedsAttention(t *testing.T) {
 		}
 	})
 }
+
+// A published flow that takes its number from the caller shows under Needs
+// attention for the people who see its flows, and its page says it at the
+// step, until a version with a choice of what the step may reach is published.
+func TestFlowsWithNumbersFromTheCallerShowUnderNeedsAttention(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		setHealthyDisks(t)
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "gina", sales, "group_admin")
+		gina := s.login("gina", "gina-password", "192.0.2.185")
+		id := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Extension line"}).want(t, 201, "flow").data()["id"].(string)
+		const kind = "call_flow_numbers_internal"
+		save := func(reach string) {
+			t.Helper()
+			step := map[string]any{"target": "number", "number": "{{caller.number}}"}
+			if reach != "" {
+				step["reach"] = reach
+			}
+			doc := flowDoc(t, owner, id)
+			node := func(id, typ string, config map[string]any) map[string]any {
+				return map[string]any{"id": id, "type": typ, "label": "", "x": 0, "y": 0, "config": config}
+			}
+			doc["nodes"] = []any{node("start", "start", map[string]any{}), node("go", "transfer", step)}
+			doc["edges"] = []any{map[string]any{"from": "start", "port": "next", "to": "go"}}
+			owner.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": doc}).want(t, 200, "save")
+		}
+		publish := func() { owner.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}).want(t, 200, "publish") }
+		attention := func(c *client) (map[string]any, bool) {
+			item, ok := homeAttentionMap(t, c.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[kind]
+			return item, ok
+		}
+		save("")
+		publish()
+		item, ok := attention(owner)
+		if !ok || item["count"] != float64(1) || item["href"] != "/admin/incoming-calls/call-flows/"+id || item["severity"] != "warning" ||
+			item["details"].(map[string]any)["names"] != "Extension line" {
+			t.Fatalf("attention %v", item)
+		}
+		if _, ok := attention(gina); ok {
+			t.Error("a group admin of Sales sees the head office's flow")
+		}
+		found := owner.do("GET", "/api/call-flows/"+id, nil).want(t, 200, "flow").data()["findings"].([]any)
+		if len(found) != 1 || found[0].(map[string]any)["code"] != "number_reach_internal" || found[0].(map[string]any)["node_id"] != "go" {
+			t.Errorf("findings %v", found)
+		}
+		save("internal")
+		if _, ok := attention(owner); !ok {
+			t.Error("gone with a draft, while calls run the old version")
+		}
+		publish()
+		if item, ok := attention(owner); ok {
+			t.Errorf("attention after the choice: %v", item)
+		}
+	})
+}

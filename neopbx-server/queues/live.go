@@ -78,6 +78,17 @@ type LiveSummary struct {
 	ChatsOnly bool
 }
 
+// OnDuty counts the agents who are logged in and not on a break.
+func (s LiveSummary) OnDuty() int {
+	n := 0
+	for state, count := range s.Agents {
+		if state != AgentLoggedOut && state != AgentOnBreak {
+			n += count
+		}
+	}
+	return n
+}
+
 // LiveCaller is one caller waiting.
 type LiveCaller struct {
 	CallID      string

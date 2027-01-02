@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Nem kézbesítve",
   "chatDeliveryQueued": "Küldésre vár",
   "chatDeliverySent": "Elküldve",
+  "chatDeliveryUnknown": "Nem tudni, hogy elment-e",
   "chatDepartment": "Részleg",
   "chatDepartmentConversation": "Mindenki a részlegben",
   "chatDraftPrefix": "Piszkozat: {text}",

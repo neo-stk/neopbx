@@ -677,13 +677,18 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 		log.Printf("ERROR: end the sessions after the restore: %v", err)
 	}
 	actor := auditlog.Actor{ID: res.RequestedByID, Name: res.RequestedBy, Via: auditlog.ViaSystem}
-	kept, err := takeEnded(ctx, cfg, db, res)
+	kept, told, err := takeEnded(ctx, cfg, db, res)
 	if err != nil {
 		log.Printf("ERROR: keep what was revoked, disabled or deleted here as it was; look through the API tokens and accounts: %v", err)
 	}
 	details := map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}
-	if res.TakeOver == nil {
+	if told {
 		kept.audit(details)
+		if len(kept.notCompared) > 0 {
+			if err := backup.NoteNotCompared(cfg.DataDir, kept.notCompared); err != nil {
+				log.Printf("WARN: note what could not be compared with the database from before: %v", err)
+			}
+		}
 	}
 	if res.FromTarget != "" {
 		details["target"] = res.FromTarget

@@ -305,7 +305,8 @@ A provider's token without the groups claim means no groups, as an empty list do
   day (`account.roles_kept`). A new account gets the default.
 - The provider has sent the claim before, and this time it granted fewer scopes than the server asks for, or its
   token answer does not name the granted scopes. When the sign-in would change the person's roles or make a new
-  account, it is refused (`provider_refused`). An owner gets in.
+  account, it is refused (`provider_refused`). An owner gets in and keeps their roles; the audit log says so once a
+  day (`account.roles_kept`).
 
 A directory group matches a rule by its full DN (when the rule is written as a DN of several
 parts), by its CN, or by the group name a group search found. A provider group matches by its

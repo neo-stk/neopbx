@@ -67,6 +67,8 @@ async function setUp(baseURL: string): Promise<Made> {
 		name: LINE,
 		template_id: 'generic',
 		transport: 'udp',
+		// No call goes out over it, so other files see the lines for emergency calls as seeded
+		outbound: false,
 		settings: { mode: 'address', host: '192.0.2.30' }
 	});
 	const clara = await idOf(api, '/api/extensions', '200');

@@ -82,8 +82,11 @@ internet access can be given the files by hand: put the archive's four files int
 | `local.max_audio_seconds` | 3600 | Longer audio is not transcribed (`too_long`). |
 
 The queue holds at most 500 jobs and runs voicemail before recordings, so a caller's message is
-not stuck behind a long recording. Jobs that were waiting when the server stopped are queued again
-when it starts.
+not stuck behind a long recording. What was asked for stays pending in the database until it is made
+(`transcripts/pickup.go`): after a start, and every ten minutes, the server queues the pending jobs that
+are in no queue, such as those that waited when it stopped. They fill half of the queue at most, so a
+new message still finds room, and the next ones follow as it gets shorter. When the database does not
+answer, it tries again within a minute.
 
 ### Language
 

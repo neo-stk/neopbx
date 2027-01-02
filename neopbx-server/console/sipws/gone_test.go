@@ -291,7 +291,7 @@ func TestADeviceThatAnswersACheckTooLateIsBack(t *testing.T) {
 		defer calls.mu.Unlock()
 		return len(calls.back)
 	}
-	waitFor(t, func() bool { return back() == 1 })
+	waitFor(t, func() bool { return back() == 1 && r.ast.sockets() > 0 })
 	for i, s := range []struct {
 		name string
 		wait time.Duration // from the check to its answer

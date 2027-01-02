@@ -32,16 +32,25 @@ const (
 // "department:<id>".
 const DepartmentPrefix = "department:"
 
+// OutsideNobody is the one key for every outside call that goes out for no
+// extension and no department, such as one from a line's default destination.
+// The server's own limits hold for it.
+const OutsideNobody = "server"
+
 // outsideKey is who an outside call of u counts for: the extension, else
-// its department, else nobody.
-func outsideKey(u Extension) string {
+// its department, else OutsideNobody. It is "" for a call without either on
+// which the emergency service may be calling back, whatever department called
+// it (callBackToNobody): no limit holds it up.
+func (c *Call) outsideKey(u Extension) string {
 	switch {
 	case u.ID != "":
 		return u.ID
 	case u.DepartmentID != "":
 		return DepartmentPrefix + u.DepartmentID
+	case c.MayBeCallBack(), c.callBackToNobody():
+		return ""
 	}
-	return ""
+	return OutsideNobody
 }
 
 // legOutside is an outside leg that counts for itself in the call limits,
@@ -71,7 +80,7 @@ func (c *Call) admitLeg(u Extension, e164 string, self bool) (*legOutside, strin
 	if why := c.outsideRefusalWith(u, e164, nil, self); why != "" {
 		return nil, why
 	}
-	key := outsideKey(u)
+	key := c.outsideKey(u)
 	if !strings.HasPrefix(e164, "+") || key == "" {
 		return nil, ""
 	}
@@ -186,12 +195,13 @@ func (c *Call) ownOutsideLeft(l *Leg) {
 // why the guard refuses, or "". An emergency call, a call already
 // admitted for the same number (the next trunk after a failover) and a
 // call without a guard pass. A forward or a DID that sends a call out
-// for a department counts under "department:<id>".
+// for a department counts under "department:<id>", one for neither an
+// extension nor a department under OutsideNobody.
 func (c *Call) AdmitOutside(u Extension, e164 string) string {
 	if why := c.outsideRefusal(u, e164, nil); why != "" {
 		return why
 	}
-	key := outsideKey(u)
+	key := c.outsideKey(u)
 	if c.rec.Emergency || !strings.HasPrefix(e164, "+") || key == "" || (c.rec.OutsideFor == key && c.rec.OutsideNumber == e164) {
 		return ""
 	}
@@ -222,7 +232,7 @@ func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self b
 	if c.rec.Emergency || !strings.HasPrefix(e164, "+") {
 		return ""
 	}
-	key := outsideKey(u)
+	key := c.outsideKey(u)
 	if key == "" || !self && c.rec.OutsideFor == key && c.rec.OutsideNumber == e164 {
 		return ""
 	}

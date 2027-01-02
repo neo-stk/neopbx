@@ -921,6 +921,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get chatDeliverySent => 'Elküldve';
 
   @override
+  String get chatDeliveryUnknown => 'Nem tudni, hogy elment-e';
+
+  @override
   String get chatDepartment => 'Részleg';
 
   @override

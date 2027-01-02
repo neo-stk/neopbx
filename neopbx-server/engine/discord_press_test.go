@@ -248,11 +248,21 @@ func TestTheSoundOfARingingCall(t *testing.T) {
 		ch.Sounds.Ring = DiscordSoundRing
 		w.src.channels["dc1"] = ch
 		w.a1.Dial("859")
-		w.until("the bot to be asked for", func() bool { w.peer.mu.Lock(); defer w.peer.mu.Unlock(); return w.peer.opens == 1 })
-		w.settle()
+		// The bot joins beside the loop, in a time the clock of the test knows
+		// nothing about: the clock stands until the engine has it or knows that
+		// it failed
+		w.untilNow("the bot in the channel, or its failure", func() bool {
+			w.peer.mu.Lock()
+			asked := w.peer.opens == 1
+			w.peer.mu.Unlock()
+			rooms := -1
+			_ = w.eng.Exec(t.Context(), func() { rooms = len(w.eng.discords().bridges) })
+			return asked && (fails && rooms == 0 || !fails && len(h.heard()) > 0)
+		})
 		w.written()
+		// At once, after 6 seconds and after 12
 		w.advance(13 * time.Second)
-		if n := len(h.heard()); fails && n != 0 || !fails && n < 2 {
+		if n := len(h.heard()); fails && n != 0 || !fails && n != 3 {
 			t.Fatalf("fails %v: the channel heard %v", fails, h.heard())
 		}
 		if h.last().State != DiscordRingingState || w.a1.Hears() != "ringback" {

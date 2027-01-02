@@ -15,8 +15,8 @@ type Refusals struct {
 	// DepartmentLanguage is a department's language, "" for none; nil
 	// skips it.
 	DepartmentLanguage func(departmentID int64) string
-	// ServerLanguage is the server's default language.
-	ServerLanguage string
+	// ServerLanguage gives the server's default language, read for each prompt.
+	ServerLanguage func() string
 }
 
 var _ engine.Announcements = Refusals{}
@@ -33,7 +33,7 @@ func (r Refusals) Media(c *engine.Call, prompt string) []string {
 			dept = r.DepartmentLanguage(id)
 		}
 	}
-	p := Player{Library: r.Library, Languages: Languages(c.StringValue(engine.ValueLanguage), "", dept, r.ServerLanguage),
+	p := Player{Library: r.Library, Languages: Languages(c.StringValue(engine.ValueLanguage), "", dept, r.ServerLanguage()),
 		Department: c.Record().DepartmentID, Extension: c.Record().From.ExtensionID}
 	media, err := p.Media(Say(prompt, nil))
 	if err != nil {

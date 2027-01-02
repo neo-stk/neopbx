@@ -151,6 +151,43 @@ func TestNewestPicksTheChannelsNewestSignedRelease(t *testing.T) {
 	}
 }
 
+// GitHub's API refuses questions at its limits. The downloads of its page have none, and
+// what they bring is checked as always.
+func TestAReleaseIsFoundWhenTheAPIRefuses(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.1.0", "", false, updatertest.Script("1.1.0", "", 0))
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	src.Add("1.3.0-rc.1", "", true, updatertest.Script("1.3.0-rc.1", "", 0))
+	src.RefuseTheAPI()
+	ctx := t.Context()
+	for _, channel := range []string{updater.ChannelStable, updater.ChannelPrerelease} {
+		rel, err := src.Source().Newest(ctx, channel, "1.1.0")
+		if err != nil || rel == nil || rel.Version != "1.2.0" || rel.Tag != "v1.2.0" || !strings.HasSuffix(rel.PageURL, "/releases/tag/v1.2.0") {
+			t.Fatalf("%s: %+v, %v", channel, rel, err)
+		}
+		if at, ok := rel.Asset(updatertest.BinaryName()); !ok || !strings.HasSuffix(at, "/releases/download/v1.2.0/"+updatertest.BinaryName()) {
+			t.Errorf("the binary is at %q", at)
+		}
+	}
+	if rel, err := src.Source().Newest(ctx, updater.ChannelStable, "1.2.0"); err != nil || rel != nil {
+		t.Errorf("up to date: %+v, %v", rel, err)
+	}
+	// The page names no pre-release, so nobody can say there is none
+	if rel, err := src.Source().Newest(ctx, updater.ChannelPrerelease, "1.2.0"); !errors.Is(err, updater.ErrSource) || rel != nil || !strings.Contains(err.Error(), "HTTP 403: API rate limit exceeded") {
+		t.Errorf("pre-releases: %+v, %v", rel, err)
+	}
+	if rel, err := src.Source().Exact(ctx, "1.1.0"); err != nil || rel.Version != "1.1.0" {
+		t.Errorf("one version: %+v, %v", rel, err)
+	}
+	if _, err := src.Source().Exact(ctx, "1.0.0"); !errors.Is(err, updater.ErrSource) {
+		t.Errorf("a version there is none of: %v", err)
+	}
+	src.Replace("1.2.0", updater.ManifestName, []byte(`{"schema_version":1,"version":"1.2.0"}`))
+	if _, err := src.Source().Newest(ctx, updater.ChannelStable, "1.1.0"); !errors.Is(err, updater.ErrBadSignature) {
+		t.Errorf("a replaced manifest: %v, want ErrBadSignature", err)
+	}
+}
+
 func TestTheStableChannelTakesWhatTheSignedManifestCallsARelease(t *testing.T) {
 	src := updatertest.New(t)
 	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))

@@ -2134,12 +2134,13 @@ export class Softphone {
 		});
 	}
 
-	/** Sends keys as RFC 4733 telephone events. */
-	sendDTMF(id: string, keys: string): void {
+	/** Sends keys as RFC 4733 telephone events; false when the call is not up and takes none. */
+	sendDTMF(id: string, keys: string): boolean {
 		if (!/^[0-9*#A-D]+$/i.test(keys)) throw new Error('softphone: not a DTMF key');
 		const c = this.get(id);
-		if (c.state !== 'active' && c.state !== 'remote_held') return;
+		if (c.state !== 'active' && c.state !== 'remote_held') return false;
 		c.session.sendDTMF(keys.toUpperCase());
+		return true;
 	}
 
 	/** Hands the call to another number (blind transfer). */
