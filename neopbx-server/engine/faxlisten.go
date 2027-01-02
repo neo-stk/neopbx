@@ -567,8 +567,7 @@ type listenOnly struct {
 func (a *listenOnly) Name() string { return "fax_listen" }
 
 func (a *listenOnly) Enter(c *Call) {
-	ch := c.caller.Channel
-	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, ch) })
+	c.tone(c.caller, true)
 	if !c.Listening() {
 		a.over(c)
 	}
@@ -589,8 +588,7 @@ func (a *listenOnly) Timer(c *Call, name string) {}
 
 func (a *listenOnly) Leave(c *Call) {
 	if !c.caller.Gone && !c.caller.left {
-		ch := c.caller.Channel
-		c.Do("stop ringing caller", func(ctx context.Context, p asterisk.Port) error { return p.StopRing(ctx, ch) })
+		c.tone(c.caller, false)
 	}
 }
 

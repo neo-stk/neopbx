@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
@@ -253,7 +254,11 @@ func (c *Call) showEachOther() {
 // leg to the engine instead of carrying them out itself.
 func (c *Call) takeTransfers(l *Leg) {
 	id := l.Channel
-	c.Do("set transfer handling", func(ctx context.Context, p asterisk.Port) error {
+	c.e.soon(func(ctx context.Context, p asterisk.Port) error {
 		return p.SetVariable(ctx, id, asterisk.TransferHandlingVar, asterisk.TransferHandlingARI)
+	}, func(err error, _ bool) {
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			c.Logger().Warn("Asterisk command failed", "op", "set transfer handling", "err", err)
+		}
 	})
 }

@@ -245,6 +245,10 @@ channel. An outside call stays where it is until then (`OutboundDial.awaitsDial`
 it in between has its turn after the answer (`whenDialled`). So an emergency call whose dial gets no answer goes on to its
 next line after the command timeout, as if the loop had waited, and never rings on two.
 
+**The ringing tone goes out the same way** (`engine/tone.go`, #3221), and so does who handles a phone's transfers
+(`takeTransfers`). While Asterisk has not answered about a caller's tone it is asked nothing else about it. Its answer is
+followed by what holds then, so a tone that comes only once the caller is connected is stopped at once.
+
 ### What it needs
 
 ```go
