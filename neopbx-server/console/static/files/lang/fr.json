@@ -2305,6 +2305,7 @@
       "opened": "Porte ouverte"
     },
     "emergency_other": {
+      "elsewhere": "Un appel d'urgence est en cours sur un autre système téléphonique, cet appel doit donc attendre.",
       "stay": "Rester dans l'appel d'urgence",
       "take": "Prendre l'autre appel",
       "text": "Prendre un autre appel pendant l'appel d'urgence ? Les secours continuent de vous entendre."

@@ -2305,6 +2305,7 @@
       "opened": "Drzwi otwarte"
     },
     "emergency_other": {
+      "elsewhere": "Na innej centrali trwa połączenie alarmowe, więc to połączenie musi poczekać.",
       "stay": "Zostań w połączeniu alarmowym",
       "take": "Przejdź do innej rozmowy",
       "text": "Prowadzić inną rozmowę podczas połączenia alarmowego? Służby ratunkowe nadal Cię słyszą."

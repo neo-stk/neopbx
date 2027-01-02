@@ -283,6 +283,9 @@ export const MIC_WAIT_MS = 1_000;
 /** How long the quiet sign for a call that rings beside an emergency call lasts. */
 const WAITING_TONE_MS = 600;
 
+/** How long what the person pressed still counts when the emergency call ends before their answer. */
+const BESIDE_COUNTS_MS = 60_000;
+
 /** Take the other call, stay in the emergency call, or the emergency call was over before the person said so. */
 export type BesideAnswer = 'take' | 'stay' | 'over';
 
@@ -1503,6 +1506,14 @@ export class Softphone {
 		null;
 
 	/**
+	 * The desktop app, as the person's emergency call may be on another phone
+	 * system, whose calls this page doesn't know. `ask`: whether they may turn
+	 * to a call (null: one they dial). `emergencyDialled`: an emergency number
+	 * goes out, which waits for nobody. Null in a browser.
+	 */
+	elsewhere: { ask: (other: string | null) => Promise<boolean>; emergencyDialled: () => void } | null = null;
+
+	/**
 	 * The emergency call that is up beside `other`. One that still rings
 	 * counts too, as the service may play an announcement by then, but it
 	 * never stands in the way of dialling an emergency number again.
@@ -1518,7 +1529,27 @@ export class Softphone {
 	/** What the person says to another call beside their emergency call; without one there is nothing to ask. */
 	private async beside(other: string | null, dialsEmergency = false): Promise<BesideAnswer> {
 		const c = this.emergencyBeside(other, dialsEmergency);
-		return c ? ((await this.askBeside?.(c.id, other, dialsEmergency)) ?? 'stay') : 'take';
+		const agreed = other !== null && c !== null && this.calls.get(other)?.agreed === c.id;
+		const answer = c && !agreed ? ((await this.askBeside?.(c.id, other, dialsEmergency)) ?? 'stay') : 'take';
+		if (answer === 'stay' || !this.elsewhere) return answer;
+		if (dialsEmergency) {
+			this.elsewhere.emergencyDialled();
+			return answer;
+		}
+		return (await this.elsewhere.ask(other)) ? answer : 'stay';
+	}
+
+	/**
+	 * Whether a number the person dialled goes out, or a held call goes on:
+	 * they said so, or the emergency call was over before they did, soon
+	 * enough that they still expect it. An emergency number always goes out.
+	 */
+	private async goesOn(other: string | null, dialsEmergency = false): Promise<boolean> {
+		const asked = this.now();
+		const answer = await this.beside(other, dialsEmergency);
+		return (
+			answer === 'take' || (answer === 'over' && (dialsEmergency || this.now() - asked < BESIDE_COUNTS_MS))
+		);
 	}
 
 	private incoming(session: SipSession) {
@@ -1624,8 +1655,8 @@ export class Softphone {
 			}
 			throw new SoftphoneError(this.error === 'viewing_as' ? 'viewing_as' : 'network');
 		}
-		if ((await this.beside(null, emergencyNumber(target, this.emergencyList) !== null)) !== 'take')
-			throw new StayedInCall();
+		const dialsEmergency = emergencyNumber(target, this.emergencyList) !== null;
+		if (!(await this.goesOn(null, dialsEmergency))) throw new StayedInCall();
 		// The server says whether this is an emergency call while the
 		// microphone opens; a call that gets its microphone needs no answer
 		const asked = this.askEmergency(target);
@@ -1735,7 +1766,7 @@ export class Softphone {
 		// It rings on meanwhile, and may be over by then. When the emergency
 		// call is over first, nothing stands against the person's Answer
 		if (
-			this.emergencyBeside(id) &&
+			(this.emergencyBeside(id) || this.elsewhere) &&
 			((await this.beside(id)) === 'stay' || (c.state as CallState) !== 'ringing_in')
 		)
 			return;
@@ -2052,16 +2083,17 @@ export class Softphone {
 		this.emit();
 	}
 
-	/** Turning to this call needs a word from the person: an emergency call is up, and they gave none beside it yet. */
+	/** Turning to this call needs a word from the person: an emergency call is up, and they gave none beside it yet. Only the desktop app knows of one elsewhere. */
 	private asksFirst(c: Call): boolean {
-		const emergency = c.emergency ? null : this.emergencyBeside(c.id);
-		return emergency !== null && c.agreed !== emergency.id;
+		if (c.emergency) return false;
+		const emergency = this.emergencyBeside(c.id);
+		return (emergency !== null && c.agreed !== emergency.id) || this.elsewhere !== null;
 	}
 
 	private turnToOnceAsked(id: string): void {
-		void this.beside(id).then((answer) => {
+		void this.goesOn(id).then((yes) => {
 			const c = this.calls.get(id);
-			if (answer === 'take' && c && c.state !== 'ended') this.switchTo(id, true);
+			if (yes && c && c.state !== 'ended') this.switchTo(id, true);
 		});
 	}
 

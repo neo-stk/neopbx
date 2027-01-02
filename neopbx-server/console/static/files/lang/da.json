@@ -2305,6 +2305,7 @@
       "opened": "Døren er åbnet"
     },
     "emergency_other": {
+      "elsewhere": "Der er et nødopkald på et andet telefonsystem, så dette opkald må vente.",
       "stay": "Bliv i nødopkaldet",
       "take": "Tag det andet opkald",
       "text": "Vil du tage et andet opkald under nødopkaldet? Alarmcentralen kan stadig høre dig."

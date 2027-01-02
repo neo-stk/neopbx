@@ -2305,6 +2305,7 @@
       "opened": "Dörren öppnad"
     },
     "emergency_other": {
+      "elsewhere": "Ett nödsamtal pågår i ett annat telefonsystem, så det här samtalet får vänta.",
       "stay": "Stanna i nödsamtalet",
       "take": "Ta det andra samtalet",
       "text": "Vill du ta ett annat samtal under nödsamtalet? Larmcentralen fortsätter att höra dig."

@@ -21,6 +21,7 @@
 		const doc = element?.ownerDocument ?? document;
 		const mine = ui.question;
 		stay?.focus({ preventScroll: true });
+		mine?.shown?.();
 		// Before the page's own Escape, which would decline the call or hang up
 		const key = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || e.defaultPrevented) return;

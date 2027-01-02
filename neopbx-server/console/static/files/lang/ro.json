@@ -2305,6 +2305,7 @@
       "opened": "Ușă deschisă"
     },
     "emergency_other": {
+      "elsewhere": "Pe o altă centrală este în curs un apel de urgență, așa că acest apel trebuie să aștepte.",
       "stay": "Rămân în apelul de urgență",
       "take": "Preiau celălalt apel",
       "text": "Preiei alt apel în timpul apelului de urgență? Serviciul de urgență te aude în continuare."

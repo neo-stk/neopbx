@@ -1790,7 +1790,7 @@ describe('another call beside an emergency call', () => {
 		heard(s);
 	});
 
-	test('when the emergency call is over first, an answered call is answered, and nothing is dialled', async () => {
+	test('when the emergency call is over first, an answered call is answered', async () => {
 		const { s } = await inEmergencyCall();
 		const b = r.ua().ring('203');
 		const answering = phone.answer(b.id);
@@ -1799,15 +1799,105 @@ describe('another call beside an emergency call', () => {
 		answer('over');
 		await answering;
 		expect(b.did).toEqual(['answer']);
-		b.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+	});
 
-		const next = await phone.call('112');
+	test.each([
+		['a number', 59_000, true],
+		['a number', 60_000, false],
+		['Resume', 59_000, true],
+		['Resume', 60_000, false],
+		['an emergency number', 300_000, true]
+	])('and %s pressed %i ms before goes on: %s', async (what, after, goes) => {
+		await registered();
+		await phone.call('202');
+		const held = r.ua().sessions.at(-1)!;
+		held.emit('confirmed');
+		const first = phone.snapshot().current!;
+		asked = [];
+		phone.askBeside = (emergency, other, number) => {
+			asked.push({ emergency, other, number });
+			return new Promise((done) => (answer = done));
+		};
+		const id = await phone.call('112');
 		r.ua().sessions.at(-1)!.emit('confirmed');
-		const dialling = phone.call('202');
+		const before = r.ua().sessions.length;
+		const dialling = what === 'Resume' ? null : phone.call(what === 'a number' ? '203' : '110');
+		const done = dialling?.then(
+			() => true,
+			(e: unknown) => !(e instanceof StayedInCall)
+		);
+		if (!dialling) phone.switchTo(first);
 		await settle();
-		phone.hangup(next);
+		expect(asked).toHaveLength(1);
+		const later = r.deps.now!() + after;
+		r.deps.now = () => later;
+		phone.hangup(id);
 		answer('over');
-		await expect(dialling).rejects.toThrow(StayedInCall);
+		await settle();
+		if (what === 'Resume') expect(held.did.at(-1)).toBe(goes ? 'unhold' : 'hold');
+		else {
+			expect(await done).toBe(goes);
+			expect(r.ua().sessions.length > before).toBe(goes);
+		}
+	});
+
+	test('in the desktop app it asks for an emergency call on another phone system before each turn', async () => {
+		await registered();
+		let may = false;
+		const turns: (string | null)[] = [];
+		const emergencyDialled = vi.fn();
+		phone.elsewhere = {
+			ask: async (other) => {
+				turns.push(other);
+				return may;
+			},
+			emergencyDialled
+		};
+		await expect(phone.call('202')).rejects.toThrow(StayedInCall);
+		const b = r.ua().ring('203');
+		await phone.answer(b.id);
+		expect(b.did).toEqual([]);
+		expect(turns).toEqual([null, b.id]);
+
+		may = true;
+		await phone.answer(b.id);
+		b.emit('confirmed');
+		expect(b.did).toEqual(['answer']);
+		phone.hold(b.id);
+		may = false;
+		phone.resume(b.id);
+		await settle();
+		expect(b.did.at(-1)).toBe('hold');
+		may = true;
+		phone.resume(b.id);
+		await settle();
+		expect(b.did.at(-1)).toBe('unhold');
+
+		// An emergency number waits for nobody, also when the app never answers
+		turns.length = 0;
+		phone.elsewhere.ask = (other) => {
+			turns.push(other);
+			return new Promise(() => undefined);
+		};
+		expect(emergencyDialled).not.toHaveBeenCalled();
+		await phone.call('112');
+		expect(turns).toEqual([]);
+		expect(emergencyDialled).toHaveBeenCalledOnce();
+		phone.elsewhere.ask = async () => may;
+
+		// Said yes beside this page's own once: only the app is asked again
+		asked = [];
+		phone.askBeside = async (emergency, other, number) => {
+			asked.push({ emergency, other, number });
+			return 'take';
+		};
+		phone.resume(b.id);
+		await settle();
+		phone.hold(b.id);
+		phone.resume(b.id);
+		await settle();
+		expect(asked).toHaveLength(1);
+		expect(b.did.at(-1)).toBe('unhold');
 	});
 
 	test('a caller who gave up while the question was open is not answered', async () => {

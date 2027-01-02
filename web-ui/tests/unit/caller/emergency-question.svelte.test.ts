@@ -7,6 +7,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import CallHost from '../../../src/lib/caller/CallHost.svelte';
+import EmergencyOnly from '../../../src/lib/caller/EmergencyOnly.svelte';
 import MiniHost from '../../../src/lib/caller/MiniHost.svelte';
 import { mini } from '../../../src/lib/caller/mini.svelte.ts';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
@@ -205,4 +206,38 @@ test('on hold the other call has Resume, one that still rings only Hang up, and 
 	expect(beside('active', 'ringing_out').names).toEqual(['Hang up']);
 	cleanup();
 	expect(beside('held', 'held').names).toEqual(['Swap']);
+});
+
+test.each(['in the call bar', 'on the screen of a signed-out page'])(
+	'a question about a call on another phone system shows %s, and says so',
+	async (where) => {
+		const shown = vi.fn();
+		render(where === 'in the call bar' ? CallHost : EmergencyOnly);
+		const asked = ui.askBesideElsewhere('a', shown)!;
+		expect(shown).not.toHaveBeenCalled();
+		flushSync();
+		expect(question()).toHaveAccessibleDescription(text.text);
+		expect(shown).toHaveBeenCalledOnce();
+		expect(screen.getByRole('button', { name: 'Hang up' }).closest('[inert]')).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: text.take }));
+		expect(await asked.answer).toBe('take');
+
+		const again = ui.askBesideElsewhere('a', shown)!;
+		again.close();
+		expect(await again.answer).toBe('stay');
+		flushSync();
+		expect(question()).toBeNull();
+	}
+);
+
+test('without a screen it is shown by nobody, and an open one about an emergency number stays', async () => {
+	const shown = vi.fn();
+	const asked = ui.askBesideElsewhere('a', shown)!;
+	flushSync();
+	expect(shown).not.toHaveBeenCalled();
+	asked.close();
+	const number = ask(null, true);
+	expect(ui.askBesideElsewhere('a', shown)).toBeNull();
+	ui.question!.answer('take');
+	expect(await number).toBe('take');
 });

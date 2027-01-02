@@ -2305,6 +2305,7 @@
       "opened": "Puerta abierta"
     },
     "emergency_other": {
+      "elsewhere": "Hay una llamada de emergencia en otra centralita, así que esta llamada tiene que esperar.",
       "stay": "Seguir en la llamada de emergencia",
       "take": "Atender la otra llamada",
       "text": "¿Atender otra llamada durante la llamada de emergencia? El servicio de emergencias te sigue oyendo."

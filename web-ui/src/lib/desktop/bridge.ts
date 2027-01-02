@@ -14,6 +14,7 @@
  * bridge's functions; the app validates every value again.
  */
 
+import type { BesideAnswer } from '#lib/softphone/softphone.ts';
 import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 import { pictureUrl } from '#lib/state/avatars.svelte.ts';
 
@@ -134,6 +135,11 @@ export interface FaxPrintoutsBridge {
 	discardFaxPrintouts?(): Promise<number>;
 }
 
+/** The question to show beside this page's emergency call, about a call on another phone system */
+export interface BesideQuestion {
+	id: number;
+}
+
 export interface DesktopBridge extends FaxPrintoutsBridge {
 	readonly version: 1;
 	/** The computer's name, which names the app's device on the server (docs/own-devices.md). */
@@ -148,6 +154,18 @@ export interface DesktopBridge extends FaxPrintoutsBridge {
 	onStatusChange?(listener: (status: UserStatus) => void): () => void;
 	onSystemEvent?(listener: (event: SystemLifecycleEvent) => void): () => void;
 	getSystemQuiet?(): Promise<boolean>;
+	/**
+	 * Whether the page may turn to a call ('' for one it dials): 'stay' when the person stays in an emergency
+	 * call on another phone system, 'unasked' when they could not be asked. Not for an emergency number
+	 */
+	mayTakeCall?(callId: string): Promise<'go' | 'stay' | 'unasked'>;
+	/** The person dials an emergency number, which waits for nobody */
+	emergencyDialled?(): void;
+	getBesideQuestion?(): Promise<BesideQuestion | null>;
+	onBesideQuestion?(listener: (question: BesideQuestion | null) => void): () => void;
+	/** The person sees the question. Without this within a second it counts as not asked */
+	besideQuestionShown?(id: number): void;
+	answerBesideQuestion?(id: number, take: boolean): void;
 }
 
 /** The desktop app's bridge, or null in a browser or with a bridge of another shape. */
@@ -319,6 +337,11 @@ export interface DesktopHost {
 	onQuiet?(quiet: boolean): void;
 	/** A call the app asked for could not start */
 	failed?(err: unknown): void;
+	/** Asks beside this page's emergency call whether the person takes a call on another phone system; null when it can't */
+	askBeside?(
+		emergency: string,
+		shown: () => void
+	): { answer: Promise<BesideAnswer>; close: () => void } | null;
 }
 
 /**
@@ -444,8 +467,31 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 			.catch(() => undefined);
 	}
 
+	let shown: { id: number; close: () => void } | null = null;
+	const showBeside = (q: BesideQuestion | null) => {
+		if (stopped || q?.id === shown?.id) return;
+		shown?.close();
+		shown = null;
+		const emergency = lastSnap?.calls.find(emergencyUp);
+		if (!q) return;
+		// Over by now, which the report says
+		if (!emergency) return report(true);
+		// Nowhere to show it: the app hears nothing, and takes it as not asked
+		const asked = host.askBeside?.(emergency.id, () => bridge.besideQuestionShown?.(q.id));
+		if (!asked) return;
+		shown = { id: q.id, close: asked.close };
+		// When the emergency call is over first, the report says so
+		void asked.answer.then((a) => {
+			if (a !== 'over') bridge.answerBesideQuestion?.(q.id, a === 'take');
+		});
+	};
+	if (typeof bridge.onBesideQuestion === 'function') track(bridge.onBesideQuestion(showBeside));
+	if (typeof bridge.getBesideQuestion === 'function')
+		void bridge.getBesideQuestion().then(showBeside, () => undefined);
+
 	return () => {
 		stopped = true;
+		shown?.close();
 		for (const off of stops.splice(0)) off();
 	};
 }

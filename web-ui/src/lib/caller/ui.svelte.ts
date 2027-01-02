@@ -76,6 +76,8 @@ interface Question {
 	other: string | null;
 	emergencyNumber: boolean;
 	answer: (a: BesideAnswer) => void;
+	/** The person sees it now */
+	shown?: () => void;
 }
 
 class CallerUi {
@@ -263,6 +265,22 @@ class CallerUi {
 				}
 			};
 		});
+	}
+
+	/**
+	 * The same question for a call on another phone system, which the desktop
+	 * app asks about. `shown` once a screen has it. Null when the page's own
+	 * question about an emergency number is open. `close` ends it from there.
+	 */
+	askBesideElsewhere(
+		emergency: string,
+		shown: () => void
+	): { answer: Promise<BesideAnswer>; close: () => void } | null {
+		if (this.question?.emergencyNumber) return null;
+		const answer = this.askBeside(emergency, null, false);
+		const mine = this.question;
+		if (mine) mine.shown = shown;
+		return { answer, close: () => mine?.answer('stay') };
 	}
 
 	tone(key: string): void {

@@ -52,6 +52,7 @@
 		connectDesktop,
 		desktopBridge,
 		isDialable,
+		safeCallId,
 		type DesktopStateExtras,
 		type RecentNumber
 	} from '#lib/desktop/bridge.ts';
@@ -256,8 +257,22 @@
 					void counts.load();
 				}
 			},
-			failed: (err) => ui.say(err instanceof StayedInCall ? '' : t('webcaller.call_failed'))
+			failed: (err) => ui.say(err instanceof StayedInCall ? '' : t('webcaller.call_failed')),
+			askBeside: (emergency, shown) => ui.askBesideElsewhere(emergency, shown)
 		});
+		// An emergency call on another phone system, which only the app knows of
+		const mayTake = bridge.mayTakeCall;
+		phone.phone.elsewhere = mayTake
+			? {
+					ask: async (other) => {
+						const id = other === null ? '' : safeCallId(other);
+						const said = await mayTake(id).catch(() => 'unasked');
+						if (said === 'unasked') ui.say(t('caller.emergency_other.elsewhere'));
+						return said === 'go';
+					},
+					emergencyDialled: () => bridge.emergencyDialled?.()
+				}
+			: null;
 		// Printouts of the app's fax printer open the fax sender (lib/fax/printouts.svelte.ts)
 		const stopPrintouts = callerPrintouts.start(bridge);
 		stopDesktopLists = () => {
@@ -268,6 +283,7 @@
 		return () => {
 			stopDesktopLists();
 			stopBridge();
+			phone.phone.elsewhere = null;
 			desktopSystems.clear();
 		};
 	}
