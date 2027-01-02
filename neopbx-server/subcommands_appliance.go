@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // The VM image's paths (docs/vm-image.md): the native install's, and root's

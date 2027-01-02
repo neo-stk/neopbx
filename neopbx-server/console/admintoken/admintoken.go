@@ -37,15 +37,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
+	"github.com/neo-stk/neopbx/neopbx-server/console/linktext"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Prefix starts every token.

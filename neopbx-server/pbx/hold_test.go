@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
 )
 
 // While a connection test holds a trunk, the engine keeps using it and the

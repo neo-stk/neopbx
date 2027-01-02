@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // ErrPromptSet refuses a prompt set that does not exist, that is another

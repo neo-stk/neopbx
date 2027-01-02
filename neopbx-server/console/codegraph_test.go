@@ -59,7 +59,7 @@ type heldKey struct {
 	re *regexp.Regexp
 }
 
-const modulePath = "github.com/neodeskapp/neopbx/neopbx-server"
+const modulePath = "github.com/neo-stk/neopbx/neopbx-server"
 
 type listedPackage struct {
 	ImportPath string

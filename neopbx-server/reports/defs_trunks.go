@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // billedMinutes is the minutes of a call counted per started minute.

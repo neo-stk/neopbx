@@ -3,13 +3,13 @@ package calling
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 // personWithExtension makes an account with extension 201.

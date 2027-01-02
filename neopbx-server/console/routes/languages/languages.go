@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
 )
 
 type handlers struct{ d *kit.Deps }

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
 )
 
 // After a takeover the old active server becomes the standby of the new one

@@ -3,7 +3,7 @@ package fax
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // Part is the pbx.Part of fax: it writes the dialplan helpers and, with

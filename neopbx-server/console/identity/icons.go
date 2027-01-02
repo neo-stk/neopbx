@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"image"
 	_ "image/png" // DecodeConfig reads PNG
 	"io"
@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 	_ "golang.org/x/image/webp" // and WebP
 )
 

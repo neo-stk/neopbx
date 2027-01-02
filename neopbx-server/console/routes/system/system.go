@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
-	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/openapi"
 )
 
 // MetricsPath is where the server serves its metrics.

@@ -28,15 +28,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech/openai"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
-	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/recording/storage"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech/openai"
+	"github.com/neo-stk/neopbx/neopbx-server/speech/whisper"
+	"github.com/neo-stk/neopbx/neopbx-server/voicemail"
 )
 
 // MaxQueue is how many jobs wait at most; more are refused (a recording

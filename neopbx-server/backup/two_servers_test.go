@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target/targettest"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target/targettest"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
 )
 
 // The schedules of two servers with one id sign alike, so neither removes an

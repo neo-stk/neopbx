@@ -22,8 +22,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
-	"github.com/neodeskapp/neopbx/neopbx-server/httplogin"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/httplogin"
 )
 
 // The operations the client asks for (RFC 8011).

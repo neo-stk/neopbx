@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // MemoryInbox is an Inbox in memory, for tests: it keeps what it got and

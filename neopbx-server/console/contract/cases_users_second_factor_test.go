@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+import "github.com/neo-stk/neopbx/neopbx-server/console/contract"
 
 // The authenticator app from its start to a used-up recovery code (#2612):
 // the owner makes an account for the signed-out role's turn, which signs in

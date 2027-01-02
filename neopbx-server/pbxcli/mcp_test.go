@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clientaddr"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clientaddr"
 )
 
 // A tool's request comes from the same client as the request that carries it.

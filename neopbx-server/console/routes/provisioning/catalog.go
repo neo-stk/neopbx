@@ -7,8 +7,8 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // vendorView is a vendor as the API answers it.

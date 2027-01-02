@@ -3,7 +3,7 @@ package ivr
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 func TestThePromptSpeakerLeavesOutWhatNoPackHasAndKeepsRecordings(t *testing.T) {

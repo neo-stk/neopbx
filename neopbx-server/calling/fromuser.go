@@ -3,8 +3,8 @@ package calling
 import (
 	"cmp"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/providers"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/providers"
 )
 
 // FromUserHint says that the provider of a line set up by hand asks for a From
