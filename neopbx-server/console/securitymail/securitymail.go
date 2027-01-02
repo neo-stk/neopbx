@@ -442,7 +442,7 @@ func rtl(code string) bool {
 // New is the sender of a console.
 func New(d *kit.Deps) *Sender {
 	return &Sender{Mail: d.Mail, I18n: d.I18n, Zone: serverzone.Location(), Console: d.ConsoleURL,
-		DefaultLanguage: func() string { return d.Config.DefaultLanguage }}
+		DefaultLanguage: d.DefaultLanguage}
 }
 
 // Wake makes the queue send what the last commit added.

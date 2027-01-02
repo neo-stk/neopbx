@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 )
 
 // A person's own calls by extension are those since they got it: after the
@@ -335,6 +336,39 @@ func TestHasNowFollowsThePersonWhoHadTheExtension(t *testing.T) {
 		}
 		if got := f.s.Directory().HasNow(idText(first), hers); !slices.Equal(got, []string{idText(second)}) {
 			t.Errorf("after her old extension was deleted she has %v, want %d", got, second)
+		}
+	})
+}
+
+// An outbound call placed by one extension and transferred to another still names the
+// outside party by the receiver's phonebooks.
+func TestNameByBookNamesTransferredOutboundCall(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		ben := f.account("ben", f.main)
+		v := phonebook.Viewer{AccountID: ben, Grants: &access.Grants{AccountID: ben, Owner: true}}
+		owner, err := phonebook.Place(f.ctx, db, v, phonebook.ScopePersonal, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.tx(func(tx *store.Tx) error {
+			_, err := phonebook.Create(f.ctx, tx, owner, phonebook.Entry{
+				FirstName: "Clara", LastName: "Example",
+				Numbers: []phonebook.Number{{Number: "+493023125099"}},
+			}, time.Now().UTC())
+			return err
+		})
+		calls := []Call{{
+			ID: "c1", Direction: "outbound",
+			FromExtensionID: "101", FromNumber: "201",
+			ToNumber: "+493023125099", ToName: "Old Name",
+			OwnExtensionID: "102", Anonymous: true,
+		}}
+		if err := NameByBook(f.ctx, db, v, calls); err != nil {
+			t.Fatal(err)
+		}
+		if calls[0].ToName != "Clara Example" {
+			t.Errorf("ToName = %q, want %q", calls[0].ToName, "Clara Example")
 		}
 	})
 }

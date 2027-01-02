@@ -381,3 +381,62 @@ func TestALineThatAnswersAsItIsLeftForAnother(t *testing.T) {
 	wantTalk(t, h, h.carrierA, "as it was left")
 	h.overAndClean()
 }
+
+// A line's own provider answers a check while the line says nothing, and Asterisk gives
+// no answer to the hang-up that would re-dial it. When the line then refuses the call,
+// the call moves straight to the next line instead of re-dialling the refused line from
+// a stale o.sooner. When the hang-up succeeds, the check-winning line is still dialled.
+func TestAFailedDropSilentHangupDoesNotLeaveAStaleSoonerLine(t *testing.T) {
+	t.Run("hangup fails", func(t *testing.T) {
+		h, _, _ := checkedHarness(t)
+		onlyLines(h, "1", "2")
+		port := &lineHooks{Port: h.ast}
+		h.stopEngine()
+		h.cfg.Asterisk = port
+		h.cfg.LineAnswers = func(_ context.Context, at string, _ bool) (bool, error) { return at == "trk-1", nil }
+		h.startEngine()
+		h.settle()
+		h.carrierA.SetNumber("112", saysNothing)
+		h.carrierB.SetNumber("112", saysNothing)
+		h.a1.Dial("112")
+		h.advance(2 * serverSilence)
+		wantDials(t, h, "1 2 1")
+		failed := false
+		port.set(&port.hangup, func(context.Context) error {
+			failed = true
+			return errNoAnswer
+		})
+		h.advance(serverSilence + quietAgain + ownFirst + time.Second)
+		if !failed {
+			t.Fatal("dropSilent hangup was not attempted")
+		}
+		wantDials(t, h, "1 2 1")
+		port.set(&port.hangup, nil)
+		h.carrierA.SetNumber("112", refuses)
+		h.carrierB.SetNumber("112", answers)
+		h.carrierA.Refuse(asterisk.CauseCongestion)
+		h.advance(2 * time.Second)
+		wantDials(t, h, "1 2 1 2")
+		wantTalk(t, h, h.carrierB, "after line 1 refused")
+		h.overAndClean()
+	})
+
+	t.Run("ordinary hangup succeeds", func(t *testing.T) {
+		h, _, _ := checkedHarness(t)
+		onlyLines(h, "1", "2")
+		h.stopEngine()
+		h.cfg.LineAnswers = func(_ context.Context, at string, _ bool) (bool, error) { return at == "trk-1", nil }
+		h.startEngine()
+		h.settle()
+		h.carrierA.SetNumber("112", saysNothing)
+		h.carrierB.SetNumber("112", saysNothing)
+		h.a1.Dial("112")
+		h.advance(2 * serverSilence)
+		wantDials(t, h, "1 2 1")
+		h.carrierA.SetNumber("112", answers)
+		h.advance(serverSilence + quietAgain + ownFirst + 2*time.Second)
+		wantDials(t, h, "1 2 1 1")
+		wantTalk(t, h, h.carrierA, "after re-dialling on check")
+		h.overAndClean()
+	})
+}

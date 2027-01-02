@@ -1,8 +1,8 @@
 <!--
   Backup targets (/api/backup-targets): a folder on the server, an SFTP
   server or S3-compatible storage. A row says where the copies go and how
-  the last copy went. Add target and Edit open TargetSheet; Test connects
-  and counts the backups there. An SFTP server whose host key is not
+  the last copy went. Add target and Edit open TargetSheet; Test connects,
+  counts the backups there and has the server write a small file. An SFTP server whose host key is not
   trusted yet shows its fingerprint, and Trust this key saves it. Restore
   from here… lists the target's backups and restores one. A target that
   another server with the same id uses says so, and This server goes on
@@ -91,6 +91,7 @@
 						count: r.backups_count
 					})
 				);
+				if (r.warning) toast.warning(r.warning);
 				return;
 			}
 			if (r.host_key) {

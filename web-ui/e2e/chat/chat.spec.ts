@@ -157,8 +157,9 @@ test.describe('Chat', () => {
 			)
 				.json()
 				.then((b) => b.data as { webhook_path: string });
-			// A number of the reserved Berlin range that no seeded contact has
-			const from = '+493023125' + String(850 + (Date.now() % 100));
+			// A number of the reserved Berlin range that no seeded contact has, outside
+			// the +49 30 23125 8 that call-rules.spec.ts blocks for a moment
+			const from = '+493023125' + String(900 + (Date.now() % 50));
 			// The list, the thread and the composer write it as a number
 			const shown = from.replace(/^\+49(30)(23125)(\d{3})$/, '+49 $1 $2 $3');
 			const hook = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });

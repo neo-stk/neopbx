@@ -2009,16 +2009,17 @@ func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, [
 	return h.Legs, h.Segments, ok, err
 }
 
-// openFor is how long ago a call may have begun that CloseInterrupted closed
-// already when OpenHistories reads.
+// openFor is how long ago a call may have begun that OpenHistories reads.
 const openFor = 24 * time.Hour
 
 // OpenHistories gives back the calls a stopped server left open, for the
 // engine's adoption (engine.JournalHistories). CloseInterrupted may have closed
-// them meanwhile.
+// them meanwhile. Only calls of the last day (openFor) are in it, so the answer
+// comes from the index on started_at however many calls there are (#3595); the
+// engine reads one that was up longer by its id (History).
 func (j *Journal) OpenHistories(ctx context.Context) (all map[string]engine.CallHistory, err error) {
 	err = j.db.InSnapshot(ctx, func(tx *store.Tx) error {
-		all, err = readHistories(ctx, tx, `SELECT id FROM calls WHERE ended_at IS NULL UNION SELECT id FROM calls WHERE started_at >= ? AND outcome = ?`,
+		all, err = readHistories(ctx, tx, `SELECT id FROM calls WHERE started_at >= ? AND (ended_at IS NULL OR outcome = ?)`,
 			store.TimeValue(j.since.Add(-openFor)), string(engine.OutcomeInterrupted))
 		return err
 	})

@@ -312,6 +312,10 @@ func TestALineFollowsItsProvidersIPVersion(t *testing.T) {
 	}
 	look()
 	look()
+	// The file changes before its apply is counted, and one more may wait: after this none does
+	if _, err := h.svc.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	applies := h.svc.applies.Load()
 	gone.Store(1)
 	for range 4 {

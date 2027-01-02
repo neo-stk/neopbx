@@ -590,7 +590,8 @@ func TestTheCallBackSaysWhichExtensionItCameInFor(t *testing.T) {
 		t.Errorf("the call came in for %q, and for %q at the new holder", calledFor("alice2"), calledFor("alice"))
 	}
 	close(names.release)
-	waitFor(h, "the name", func() bool { return h.a2.ConnectedLine() != "" })
+	// The phones get it one after the other
+	waitFor(h, "the name", func() bool { return h.a2.ConnectedLine() != "" && n1.ConnectedLine() != "" })
 	if got := n1.ConnectedLine(); got != `"For 201: Clara Fernhill" <04066969123>` {
 		t.Errorf("n1 shows %q", got)
 	}

@@ -8,6 +8,7 @@ import {
 	conversationSub,
 	conversationTitle,
 	dayBreaks,
+	deliveryKey,
 	newestId,
 	noticeMinutesValue,
 	prependPage,
@@ -213,4 +214,14 @@ describe('the supervisor notice of an SMS number', () => {
 		expect(noticeMinutesValue('1440')).toBe(1440);
 		for (const bad of ['', '1441', '-1', '1.5', 'ten', '15m']) expect(noticeMinutesValue(bad)).toBeNull();
 	});
+});
+
+test('a message that may have gone out does not say "Not delivered"', () => {
+	expect(deliveryKey(msg('1', { delivery: 'failed', delivery_error: 'seven: code 202' }))).toBe(
+		'chat.delivery.failed'
+	);
+	expect(deliveryKey(msg('1', { delivery: 'failed', delivery_error: 'outcome_unknown' }))).toBe(
+		'chat.delivery.unknown'
+	);
+	expect(deliveryKey(msg('1'))).toBe('');
 });

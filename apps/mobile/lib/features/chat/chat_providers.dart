@@ -347,7 +347,7 @@ void _onNotificationAction(Ref ref, _ChatCoordinator coordinator, ChatNotificati
     case ChatNotificationActionKind.reply:
       // One after the other, so they arrive as they were written
       coordinator.replies = coordinator.replies.then((_) => _replyFromNotification(ref, action)).catchError((Object _) {
-        // Android keeps it for the next start of the app
+        // The phone keeps it for the next start of the app
       });
     case ChatNotificationActionKind.read:
       unawaited(_readFromNotification(ref, action));

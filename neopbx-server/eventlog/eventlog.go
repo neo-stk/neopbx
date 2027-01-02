@@ -82,7 +82,10 @@ const (
 	CodeAddressBlocked      = "security.address_blocked"
 	// CodeRequestsLimited: an address or a phone sends more SIP requests
 	// than allowed (details: address, user).
-	CodeRequestsLimited      = "security.requests_limited"
+	CodeRequestsLimited = "security.requests_limited"
+	// CodeOutsideLimited: a call limit refused an outside call without a
+	// department (details: limit), once a day at most.
+	CodeOutsideLimited       = "security.outside_limited"
 	CodeScheduledReportFails = "reports.schedule_failed"
 	// CodeReportRecipientsFail: a scheduled report went out, but not to
 	// everybody.
@@ -156,6 +159,7 @@ var Codes = map[string][2]string{
 	CodeBackupFailed:           {LevelError, SourceBackup},
 	CodeAddressBlocked:         {LevelWarning, SourceSecurity},
 	CodeRequestsLimited:        {LevelWarning, SourceSecurity},
+	CodeOutsideLimited:         {LevelWarning, SourceSecurity},
 	CodeScheduledReportFails:   {LevelWarning, SourceReports},
 	CodeReportRecipientsFail:   {LevelWarning, SourceReports},
 	CodeUpdateAvailable:        {LevelInfo, SourceUpdates},

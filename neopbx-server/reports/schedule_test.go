@@ -112,6 +112,66 @@ func TestDueSchedulesRunOnceAndMoveOn(t *testing.T) {
 	})
 }
 
+// A report whose time comes while the database does not answer is not lost:
+// it runs a few minutes later, for the same days or hours.
+func TestADueReportComesLaterWhenTheDatabaseDidNotAnswer(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		due := time.Date(2026, 12, 9, 7, 0, 30, 0, time.UTC)
+		now := due
+		if _, err := db.Exec(ctx, `INSERT INTO accounts (id, username, email, status, created_at, updated_at) VALUES (5, 'clara', 'clara@fernhill.example', 'active', ?, ?)`,
+			store.TimeValue(now), store.TimeValue(now)); err != nil {
+			t.Fatal(err)
+		}
+		ids := map[string]int64{}
+		for _, f := range []string{Daily, Hourly} {
+			s := Schedule{Name: f, ReportID: "calls_by_direction", Frequency: f, Hour: 7, Enabled: true, DepartmentID: 1,
+				Recipients: []Recipient{{AccountID: 5}}, TimeZone: "UTC"}
+			if err := db.InTx(ctx, func(tx *store.Tx) error {
+				var err error
+				ids[f], err = SaveSchedule(ctx, tx, s, 5, now.Add(-time.Hour), time.UTC)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename := func(from, to string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, `ALTER TABLE `+from+` RENAME TO `+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sc := &Scheduler{DB: db, Now: func() time.Time { return now }}
+		step := func(want int) {
+			t.Helper()
+			if n, err := sc.RunDue(ctx); err != nil || n != want {
+				t.Fatalf("%s: ran %d (%v), want %d", now.Format("15:04:05"), n, err, want)
+			}
+		}
+		rename("memberships", "memberships_away")
+		step(2)
+		rename("memberships_away", "memberships")
+		now = due.Add(30 * time.Second)
+		step(0)
+		now = due.Add(6 * time.Minute)
+		step(2)
+		step(0)
+		for f, want := range map[string]struct{ from, next time.Time }{
+			Daily:  {time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 10, 7, 0, 0, 0, time.UTC)},
+			Hourly: {time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC), time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)},
+		} {
+			runs, total, err := ListRuns(ctx, db, ids[f], 10, 0)
+			// The owner holds no report permission here: that is what the run found
+			if err != nil || total != 1 || runs[0].Error != "owner_no_permission" || !runs[0].PeriodFrom.Time.Equal(want.from) {
+				t.Errorf("%s: %d runs, %+v (%v), want one from %v", f, total, runs, err, want.from)
+			}
+			if got, err := GetSchedule(ctx, db, ids[f]); err != nil || got.NextRunAt == nil || !got.NextRunAt.Time.Equal(want.next) {
+				t.Errorf("%s: next run %v (%v), want %v", f, got.NextRunAt, err, want.next)
+			}
+		}
+	})
+}
+
 // An hourly schedule is a mail an hour to each recipient, so it takes fewer
 // recipients and a department only a few of them.
 func TestHourlySchedulesAreHeldShorter(t *testing.T) {

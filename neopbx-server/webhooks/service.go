@@ -300,7 +300,7 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, g *access.Grants, id
 		return old, ErrScoresNotAllowed
 	}
 	reset := ""
-	if in.Enabled && !old.Enabled {
+	if in.Enabled && (!old.Enabled || in.URL != old.URL || !slices.Equal(in.AllowedNetworks, old.AllowedNetworks)) {
 		reset = `, failures = 0, failing_since = NULL, disabled_reason = ''`
 	}
 	if _, err := tx.Exec(ctx, `UPDATE webhooks SET name = ?, url = ?, events = ?, department_id = ?, allowed_networks = ?, enabled = ?,
@@ -431,9 +431,9 @@ func (s *Service) Step(ctx context.Context, sem chan struct{}, wg *sync.WaitGrou
 		}
 		return
 	}
-	for _, id := range due {
+	for _, c := range due {
 		if sem == nil {
-			s.attempt(ctx, id)
+			s.attempt(ctx, c)
 			continue
 		}
 		select {
@@ -442,11 +442,11 @@ func (s *Service) Step(ctx context.Context, sem chan struct{}, wg *sync.WaitGrou
 			return
 		}
 		wg.Add(1)
-		go func(id int64) {
+		go func(c claim) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			s.attempt(ctx, id)
-		}(id)
+			s.attempt(ctx, c)
+		}(c)
 	}
 	if len(due) == 20 {
 		s.poke()
@@ -530,8 +530,21 @@ func (s *Service) fanOut(ctx context.Context) (int, error) {
 	return len(ids), nil
 }
 
+// claim is a delivery one attempt holds, by the lock it wrote. The attempt
+// changes the delivery only as long as that lock stands: not one that was
+// cancelled meanwhile, sent again by hand, or taken over by a later attempt.
+type claim struct {
+	id   int64
+	lock time.Time
+}
+
+// held is the condition of a claim in an UPDATE or SELECT, with its values.
+func (c claim) held() (string, []any) {
+	return ` WHERE id = ? AND status = 'pending' AND locked_until = ?`, []any{c.id, store.TimeValue(c.lock)}
+}
+
 // claimDue locks up to n due deliveries.
-func (s *Service) claimDue(ctx context.Context, n int) ([]int64, error) {
+func (s *Service) claimDue(ctx context.Context, n int) ([]claim, error) {
 	now := s.o.Now()
 	rows, err := s.o.DB.Query(ctx, `SELECT id FROM webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= ?
 		AND (locked_until IS NULL OR locked_until < ?) ORDER BY next_attempt_at, id LIMIT ?`, store.TimeValue(now), store.TimeValue(now), n)
@@ -548,15 +561,16 @@ func (s *Service) claimDue(ctx context.Context, n int) ([]int64, error) {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	var out []int64
+	lock := now.Add(lockFor)
+	var out []claim
 	for _, id := range ids {
 		res, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET locked_until = ? WHERE id = ? AND status = 'pending'
-			AND (locked_until IS NULL OR locked_until < ?)`, store.TimeValue(now.Add(lockFor)), id, store.TimeValue(now))
+			AND (locked_until IS NULL OR locked_until < ?)`, store.TimeValue(lock), id, store.TimeValue(now))
 		if err != nil {
 			return nil, err
 		}
 		if c, _ := res.RowsAffected(); c == 1 {
-			out = append(out, id)
+			out = append(out, claim{id: id, lock: lock})
 		}
 	}
 	return out, nil
@@ -579,15 +593,21 @@ type attemptResult struct {
 	scoreDept int64
 }
 
-// attempt makes one attempt of a locked delivery and records it.
-func (s *Service) attempt(ctx context.Context, id int64) {
+// attempt makes one attempt of a delivery and records it.
+func (s *Service) attempt(ctx context.Context, c claim) {
+	id := c.id
+	held, args := c.held()
 	var webhookID, eventID int64
 	var attempts int
-	if err := s.o.DB.QueryRow(ctx, `SELECT webhook_id, event_id, attempts FROM webhook_deliveries WHERE id = ?`, id).
-		Scan(&webhookID, &eventID, &attempts); err != nil {
+	if err := s.o.DB.QueryRow(ctx, `SELECT webhook_id FROM webhook_deliveries WHERE id = ?`, id).Scan(&webhookID); err != nil {
 		return
 	}
 	w, err := Get(ctx, s.o.DB, webhookID)
+	// After the webhook was read: a change of its address cancels what waits,
+	// so what is still held goes to the address it was meant for
+	if err := s.o.DB.QueryRow(ctx, `SELECT event_id, attempts FROM webhook_deliveries`+held, args...).Scan(&eventID, &attempts); err != nil {
+		return
+	}
 	var a attemptResult
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -619,7 +639,7 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 		default:
 			ev, dept, wait := s.withScore(ctx, w, e.ev, attempts)
 			if wait {
-				s.holdBack(ctx, id)
+				s.holdBack(ctx, c)
 				return
 			}
 			a = s.send(ctx, w, id, ev)
@@ -631,12 +651,11 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 	}
 	if ctx.Err() != nil && !a.ok {
 		// shutting down: leave it for the next start
-		_, _ = s.o.DB.Exec(context.WithoutCancel(ctx), `UPDATE webhook_deliveries SET locked_until = NULL WHERE id = ?`, id)
+		_, _ = s.o.DB.Exec(context.WithoutCancel(ctx), `UPDATE webhook_deliveries SET locked_until = NULL`+held, args...)
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
-	s.record(ctx, id, attempts+1, a, false)
-	if w.ID != "" {
+	if s.record(ctx, c, attempts+1, a, false) && w.ID != "" {
 		s.countOutcome(ctx, w, a)
 	}
 }
@@ -749,8 +768,9 @@ func retryAfter(v string, now time.Time) time.Duration {
 	return 0
 }
 
-// record writes an attempt's outcome. test deliveries are tried once.
-func (s *Service) record(ctx context.Context, id int64, attempts int, a attemptResult, test bool) {
+// record writes an attempt's outcome and reports whether the attempt still
+// held the delivery. test deliveries are tried once.
+func (s *Service) record(ctx context.Context, c claim, attempts int, a attemptResult, test bool) bool {
 	now := s.o.Now()
 	status := StatusPending
 	next := now
@@ -772,12 +792,17 @@ func (s *Service) record(ctx context.Context, id int64, attempts int, a attemptR
 	if a.respHeader == nil {
 		a.respHeader = map[string]string{}
 	}
-	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = ?, attempts = ?, next_attempt_at = ?, locked_until = NULL,
+	held, args := c.held()
+	res, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = ?, attempts = ?, next_attempt_at = ?, locked_until = NULL,
 		request_headers = ?, request_body = ?, response_status = ?, response_headers = ?, response_body = ?, error = ?, duration_ms = ?,
-		sentiment_department_id = ?, updated_at = ? WHERE id = ?`, status, attempts, store.TimeValue(next), jsonText(a.reqHeaders), a.body, a.status,
-		jsonText(a.respHeader), cleantext.Cut(a.respBody, ExcerptBytes), cleantext.Cut(a.err, 500), a.duration.Milliseconds(), a.scoreDept, store.TimeValue(now), id); err != nil {
-		logging.Logf("webhooks", "ERROR: record delivery %d: %v", id, err)
+		sentiment_department_id = ?, updated_at = ?`+held, append([]any{status, attempts, store.TimeValue(next), jsonText(a.reqHeaders), a.body, a.status,
+		jsonText(a.respHeader), cleantext.Cut(a.respBody, ExcerptBytes), cleantext.Cut(a.err, 500), a.duration.Milliseconds(), a.scoreDept, store.TimeValue(now)}, args...)...)
+	if err != nil {
+		logging.Logf("webhooks", "ERROR: record delivery %d: %v", c.id, err)
+		return false
 	}
+	n, _ := res.RowsAffected()
+	return n == 1
 }
 
 // countOutcome keeps a webhook's run of failures and pauses it when the
@@ -786,32 +811,42 @@ func (s *Service) countOutcome(ctx context.Context, w Webhook, a attemptResult) 
 	now := store.TimeValue(s.o.Now())
 	id := w.id()
 	if a.ok {
-		_, _ = s.o.DB.Exec(ctx, `UPDATE webhooks SET failures = 0, failing_since = NULL, last_success_at = ? WHERE id = ?`, now, id)
+		_, _ = s.o.DB.Exec(ctx, `UPDATE webhooks SET failures = 0, failing_since = NULL, last_success_at = ? WHERE id = ? AND url = ?`,
+			now, id, w.URL)
 		return
 	}
-	_, _ = s.o.DB.Exec(ctx, `UPDATE webhooks SET failures = failures + 1, last_failure_at = ?,
-		failing_since = COALESCE(failing_since, ?) WHERE id = ?`, now, now, id)
+	res, err := s.o.DB.Exec(ctx, `UPDATE webhooks SET failures = failures + 1, last_failure_at = ?,
+		failing_since = COALESCE(failing_since, ?) WHERE id = ? AND enabled = 1 AND url = ?`,
+		now, now, id, w.URL)
+	if err != nil {
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return
+	}
 	if a.gone {
-		s.pause(ctx, id, PausedGone)
+		s.pause(ctx, w, PausedGone)
 		return
 	}
 	cur, err := Get(ctx, s.o.DB, id)
-	if err != nil || !cur.Enabled || cur.FailingSince == nil {
+	if err != nil || !cur.Enabled || cur.FailingSince == nil || cur.URL != w.URL {
 		return
 	}
 	if cur.Failures >= DisableAfterFailures && s.o.Now().Sub(cur.FailingSince.Time) >= DisableAfterTime {
-		s.pause(ctx, id, PausedFailures)
+		s.pause(ctx, w, PausedFailures)
 	}
 }
 
 // pause switches a webhook off because it kept failing or its receiver is
 // gone, cancels what waits for it, writes the audit entry and tells the
 // other webhooks.
-func (s *Service) pause(ctx context.Context, id int64, reason string) {
+func (s *Service) pause(ctx context.Context, target Webhook, reason string) {
+	id := target.id()
 	var w Webhook
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-		res, err := tx.Exec(ctx, `UPDATE webhooks SET enabled = 0, disabled_reason = ?, updated_at = ? WHERE id = ? AND enabled = 1`,
-			reason, store.TimeValue(s.o.Now()), id)
+		res, err := tx.Exec(ctx, `UPDATE webhooks SET enabled = 0, disabled_reason = ?, updated_at = ?
+			WHERE id = ? AND enabled = 1 AND url = ?`,
+			reason, store.TimeValue(s.o.Now()), id, target.URL)
 		if err != nil {
 			return err
 		}
@@ -888,10 +923,11 @@ func (s *Service) Test(ctx context.Context, g *access.Grants, webhookID int64, b
 	if err != nil {
 		return Delivery{}, err
 	}
-	now := store.TimeValue(s.o.Now())
+	at := s.o.Now()
+	now, lock := store.TimeValue(at), at.Add(lockFor)
 	id, err := s.o.DB.Insert(ctx, `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, status, test, next_attempt_at,
 		locked_until, created_at, updated_at) VALUES (?, ?, ?, 'pending', 1, ?, ?, ?, ?)`,
-		webhookID, eventID, TypeWebhookTest, now, store.TimeValue(s.o.Now().Add(lockFor)), now, now)
+		webhookID, eventID, TypeWebhookTest, now, store.TimeValue(lock), now, now)
 	if err != nil {
 		return Delivery{}, err
 	}
@@ -900,7 +936,7 @@ func (s *Service) Test(ctx context.Context, g *access.Grants, webhookID int64, b
 		return Delivery{}, err
 	}
 	a := s.send(ctx, w, id, e.ev)
-	s.record(context.WithoutCancel(ctx), id, 1, a, true)
+	s.record(context.WithoutCancel(ctx), claim{id, lock}, 1, a, true)
 	return GetDelivery(ctx, s.o.DB, g, webhookID, id)
 }
 

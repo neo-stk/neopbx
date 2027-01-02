@@ -296,3 +296,158 @@ func TestAPathCountsASleepingAppOnlyWhenItsStatusWakesIt(t *testing.T) {
 		}
 	}
 }
+
+// pathOf is the path of one number to a destination, on a line that takes calls.
+func pathOf(t *testing.T, s Sources, did engine.DID, rules ...engine.InboundRule) Path {
+	t.Helper()
+	did.Number, did.TrunkID = "+493023125100", "1"
+	for i := range rules {
+		rules[i].DID = did.Number
+	}
+	s.Routing = &engine.Routing{Trunks: map[string]engine.Trunk{"1": {ID: "1", Enabled: true, Inbound: true}},
+		DIDs: map[string]engine.DID{did.Number: did}, Inbound: rules}
+	s.Now = time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	paths, err := Paths(context.Background(), s, []calling.DID{{ID: 1, Number: did.Number, TrunkID: 1, DepartmentID: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return paths[0]
+}
+
+// A queue with nobody on duty says so and sends callers where it does then;
+// without such a destination they wait as ever (#817).
+func TestAQueueWithNobodyOnDutySendsCallersOnAtOnce(t *testing.T) {
+	agent := func(in bool) []queuestore.Agent { return []queuestore.Agent{{ExtensionID: 1, LoggedIn: in}} }
+	rec := records{queues: map[int64]queuestore.Queue{
+		1: {ID: 1, DepartmentID: 1, Strategy: "ring_all", MaxWaitSeconds: 60, Agents: agent(true),
+			TimeoutDestination: &calling.Destination{Kind: "voicemail", ID: "8"}, NoAgentsDestination: &calling.Destination{Kind: "voicemail", ID: "9"}},
+		2: {ID: 2, DepartmentID: 1, Strategy: "ring_all", MaxWaitSeconds: 60, Agents: agent(false)},
+	}}
+	live := func(n int, ok bool) func(string) (int, bool) { return func(string) (int, bool) { return n, ok } }
+	for name, tc := range map[string]struct {
+		queue   string
+		onDuty  func(string) (int, bool)
+		offline bool
+		when    string
+		id      string
+	}{
+		"somebody is on duty":              {"1", live(1, true), false, WhenNoAnswer, "8"},
+		"everybody is on a break":          {"1", live(0, true), true, WhenAtOnce, "9"},
+		"the engine is off, one logged in": {"1", live(0, false), false, WhenNoAnswer, "8"},
+		"nobody, and no place for it":      {"2", nil, true, WhenNoAnswer, ""},
+	} {
+		s := Sources{Records: rec, OnDuty: tc.onDuty}
+		steps := pathOf(t, s, engine.DID{Destination: engine.Ref{Kind: "queue", ID: tc.queue}}).Open
+		if len(steps) != 2 || steps[0].Offline != tc.offline || steps[1].When != tc.when || steps[1].ID != tc.id {
+			t.Errorf("%s: %+v", name, steps)
+		}
+	}
+	// Who does not see the queue learns nothing of its agents
+	s := Sources{Records: rec, OnDuty: live(0, true), Grants: access.TestGrants(map[int64][]string{1: {"number.view"}})}
+	if steps := pathOf(t, s, engine.DID{Destination: engine.Ref{Kind: "queue", ID: "1"}}).Open; len(steps) != 1 || steps[0].Offline {
+		t.Errorf("without queue.view: %+v", steps)
+	}
+}
+
+// A rule or a menu with office hours of its own: the line is the path while they
+// are open, and says that it is (#817, #809). Hours that change nothing are not
+// mentioned.
+func TestAPathNamesTheOtherOfficeHoursItDependsOn(t *testing.T) {
+	menu := func(h calling.OfficeHours) records {
+		return records{menus: map[int64]ivr.Menu{1: {ID: 1, DepartmentID: 1, TimeoutSeconds: 8, OfficeHours: h}}}
+	}
+	voicemail := func(id string) engine.Ref { return engine.Ref{Kind: "voicemail", ID: id} }
+	dest := &calling.Destination{Kind: "voicemail", ID: "9"}
+	rule := func(h engine.Hours) engine.InboundRule {
+		return engine.InboundRule{ID: "r", Pattern: "*", Destination: voicemail("7"), Hours: h}
+	}
+	toMenu := engine.Ref{Kind: ivr.Kind, ID: "1"}
+	for name, tc := range map[string]struct {
+		rec       records
+		did       engine.DID
+		rules     []engine.InboundRule
+		during    string
+		elsewhere bool
+	}{
+		"a rule on another schedule":         {records{}, engine.DID{Destination: voicemail("8"), Hours: engine.Hours{Schedule: "1"}}, []engine.InboundRule{rule(engine.Hours{Schedule: "2"})}, "2", false},
+		"a rule on the number's schedule":    {records{}, engine.DID{Destination: voicemail("8"), Hours: engine.Hours{Schedule: "1"}}, []engine.InboundRule{rule(engine.Hours{Schedule: "1"})}, "", false},
+		"a rule to where calls go anyway":    {records{}, engine.DID{Destination: voicemail("7"), Hours: engine.Hours{Schedule: "1"}}, []engine.InboundRule{rule(engine.Hours{Schedule: "2"})}, "", false},
+		"a rule, and a number without hours": {records{}, engine.DID{Destination: voicemail("8")}, []engine.InboundRule{rule(engine.Hours{Schedule: "2"})}, "", false},
+		"a menu on another schedule":         {menu(calling.OfficeHours{ScheduleID: "2", ClosedDestination: dest}), engine.DID{Destination: toMenu, Hours: engine.Hours{Schedule: "1"}}, nil, "2", false},
+		"a menu that only its breaks change": {menu(calling.OfficeHours{ScheduleID: "2", BreakDestination: dest}), engine.DID{Destination: toMenu, Hours: engine.Hours{Schedule: "1"}}, nil, "", true},
+		"a menu whose hours lead nowhere":    {menu(calling.OfficeHours{ScheduleID: "2"}), engine.DID{Destination: toMenu, Hours: engine.Hours{Schedule: "1"}}, nil, "", false},
+	} {
+		p := pathOf(t, Sources{Records: tc.rec}, tc.did, tc.rules...)
+		got := ""
+		if d := p.Open[0].During; d != nil {
+			got = d.ID
+		}
+		if got != tc.during || p.Open[0].Elsewhere != tc.elsewhere {
+			t.Errorf("%s: during %q, elsewhere %v; want %q %v", name, got, p.Open[0].Elsewhere, tc.during, tc.elsewhere)
+		}
+	}
+	// Two at once: the line names neither
+	p := pathOf(t, Sources{Records: menu(calling.OfficeHours{ScheduleID: "3", ClosedDestination: dest})},
+		engine.DID{Destination: voicemail("8"), Hours: engine.Hours{Schedule: "1"}},
+		engine.InboundRule{ID: "r", Pattern: "*", Destination: toMenu, Hours: engine.Hours{Schedule: "2"}})
+	if d := p.Open[0].During; d == nil || !d.Hidden || d.ID != "" {
+		t.Errorf("two other office hours: %+v", d)
+	}
+}
+
+// Forwarding exceptions (#809): one that takes every call is the path, others make
+// the line say that some calls go elsewhere, and those that cannot touch a call
+// from outside to this number change nothing.
+func TestAPathCountsForwardingExceptions(t *testing.T) {
+	rec := records{exts: map[int64]calling.Extension{1: {ID: 1, DepartmentID: 1, Number: "201", Name: "Jonas Weber"}},
+		boxes: map[int64]voicemail.Box{1: {ID: 11, Enabled: true, TakeUnanswered: true}}}
+	x := func(change func(*forwarding.Exception)) forwarding.Exception {
+		e := forwarding.Exception{Destination: forwarding.Target{Kind: "voicemail", ID: "9"}}
+		change(&e)
+		return e
+	}
+	always := x(func(*forwarding.Exception) {})
+	caller := x(func(e *forwarding.Exception) { e.CallerPattern = "+4940*" })
+	for name, tc := range map[string]struct {
+		list      []forwarding.Exception
+		elsewhere bool
+		at        string // where the call goes, "9" for the exception's place
+	}{
+		"none":                      {nil, false, "11"},
+		"every call":                {[]forwarding.Exception{always}, false, "9"},
+		"some callers":              {[]forwarding.Exception{caller}, true, "11"},
+		"some callers, then all":    {[]forwarding.Exception{caller, always}, true, "9"},
+		"some hours":                {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.Hours.From, e.Hours.To = "12:00", "13:00" })}, true, "11"},
+		"holidays left out":         {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.Hours.SkipHolidays = true })}, true, "11"},
+		"by office hours":           {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.Hours.When = forwarding.WhenBreak })}, true, "11"},
+		"this number":               {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.DID = "+493023125100" })}, false, "9"},
+		"another number":            {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.DID = "+493023125101" })}, false, "11"},
+		"a colleague's calls alone": {[]forwarding.Exception{x(func(e *forwarding.Exception) { e.CallerPattern = "202" })}, false, "11"},
+	} {
+		s := Sources{Records: rec, Statuses: func(_ context.Context, id string) (forwarding.State, error) {
+			st := forwarding.DefaultState(id)
+			st.Exceptions = tc.list
+			return st, nil
+		}}
+		did := engine.DID{Destination: engine.Ref{Kind: calling.KindExtension, ID: "1"}}
+		steps := pathOf(t, s, did).Open
+		if len(steps) != 2 || steps[0].Elsewhere != tc.elsewhere || steps[1].ID != tc.at || (steps[1].When == WhenAtOnce) != (tc.at == "9") {
+			t.Errorf("%s: %+v", name, steps)
+		}
+		// Whose status the reader may not see: nothing of it
+		s.Sees = func(int64) bool { return false }
+		if steps := pathOf(t, s, did).Open; len(steps) != 1 || steps[0].Elsewhere {
+			t.Errorf("%s, unseen: %+v", name, steps)
+		}
+	}
+	// A forward of all calls comes before the exceptions
+	s := Sources{Records: rec, Statuses: func(_ context.Context, id string) (forwarding.State, error) {
+		st := forwarding.DefaultState(id)
+		st.Exceptions = []forwarding.Exception{caller, always}
+		st.Forwards = map[string]forwarding.CallForward{forwarding.CaseAll: {Enabled: true, Target: forwarding.Target{Kind: "extension", ID: "3"}}}
+		return st, nil
+	}}
+	if steps := pathOf(t, s, engine.DID{Destination: engine.Ref{Kind: calling.KindExtension, ID: "1"}}).Open; steps[0].Elsewhere || steps[1].ID != "3" {
+		t.Errorf("with a forward of all calls: %+v", steps)
+	}
+}

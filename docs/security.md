@@ -466,8 +466,8 @@ address: with less, an office takes very long to come back after an outage
 
 | Who | Counts against |
 |---|---|
-| A call to an emergency number | nothing, whoever sends it and whatever they sent before |
-| A request inside a call that is up, or a call's start sent again | nothing |
+| A new call to an emergency number | nothing, whoever sends it and whatever they sent before |
+| A request inside a call that is up, or a call's start sent again | nothing here; what is sent inside a call has an allowance of its own (below) |
 | A line's provider or another NeoPBX of a bridge (its addresses, host names looked up) | nothing |
 | A phone that registered, known by its address, port and user for two hours after each registration | its own limit only |
 | Anyone else | the limit per phone (a SIP user at an address) and the limit per address (IPv6 as its /64) |
@@ -476,6 +476,26 @@ address: with less, an office takes very long to come back after an outage
 So one broken phone in an office uses up its own limit and no other phone's: what is left out for
 its sake does not count against the address. When a flood under many names uses up the whole
 address, the phones there that registered go on calling.
+
+What is sent inside a call counts for that call, whoever sends it, lines and other servers too, and
+never for an address:
+
+| Inside a call | A second | At once |
+|---|---|---|
+| REFER (a phone's transfer) | 2 | 10 |
+| INVITE and UPDATE: hold and resume, a change of the media, session timers | 5 | 30 |
+| Everything else, such as INFO: key presses over SIP, asking for a new picture | 20 | 150 |
+| All but REFER in calls to an emergency number, beside that and for all of them on the server together | 100 | 300 |
+
+ACK, BYE, CANCEL and PRACK never count, so a call can always be set up and ended. What is over the
+allowance is left out before Asterisk handles it, the call goes on, and Asterisk's log names the
+sender. Texts (MESSAGE) do not count here either: they have a limit of their own, which answers with
+503 ([bridges.md](bridges.md)). A request that has to come again with the password counts twice.
+These numbers are fixed. The last row needs a limit per phone or per address: without one Asterisk
+has no list of the emergency numbers, and such a call has the allowance of any other.
+
+A request that names a call that is not there gets 481 (Call/Transaction Does Not Exist). ACK, CANCEL,
+REGISTER and NOTIFY are left to Asterisk, and so is a request sent again because its answer was lost.
 
 A fifth of an address's limit is set aside for its phones that start again or come back on a new
 port: only a REGISTER of a SIP user that registered from that address (IPv6: its /64) within the last
@@ -571,7 +591,11 @@ There is one place for it (#461): `Call.DialTrunk` makes every trunk leg and ask
 `engine.Decide`). So the limits hold for a dialled call, a click to call, a blind transfer (for the
 person who transfers), a forward to an outside number or to "my mobile" (for the extension whose
 rule forwards), and a DID, inbound rule or menu key that points at an outside number (for its
-department, counted under `department:<id>`). A refused leg is not made (`engine.ErrLimited`): the
+department, counted under `department:<id>`; without a department, as from a line's default
+destination, all such calls count together under `server`, with the server's own limits; the first refusal at once and
+then one a day at most writes the event `security.outside_limited`, and Admin Home names the limit while the journal of the
+last 30 days shows more such calls at once than it). A call that may be the
+emergency service calling back counts for nobody. A refused leg is not made (`engine.ErrLimited`): the
 call ends `limited`, and "my mobile" stays silent while the desk phones ring. An admitted call is
 one of that extension's outside calls for the calls at once, gets its longest duration, and is
 journalled with `outside_for` and `outside_number`, which the minutes of the day are summed from.

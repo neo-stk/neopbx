@@ -383,45 +383,87 @@ func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) 
 	}
 }
 
+// lineFree is how long a call the server refused waits at most until the device has
+// confirmed the end of its first try, and then for a device that is still busy with it.
+const lineFree = 3 * time.Second
+
 // divert has the site's own line try the emergency calls that wait, once the
-// server is away.
+// server is away, and at any time the ones the server refused after it had taken them
+// from the line.
 func (s *lanSide) divert() {
-	if !s.g.serverAway() {
-		return
-	}
-	for key, w := range s.waiting.divert() {
-		var c *ownCall
-		invite, err := sbc.ParseMessage(w.raw)
-		if err == nil {
-			c, err = s.own.begin(w.flow, invite, w.number)
-		}
-		if err != nil {
-			if !errors.Is(err, errLineBusy) {
-				s.g.log().Errorf("an emergency call cannot go out over the site's own line: %v", err)
-			}
-			s.waiting.unbegun(key, errors.Is(err, errLineBusy))
+	for key, w := range s.waiting.divert(s.g.serverAway()) {
+		if w.before == nil {
+			s.tryLine(key, w)
 			continue
 		}
+		go func() {
+			select {
+			case <-w.before.over:
+			case <-time.After(lineFree):
+			}
+			if s.waiting.open(w) { // the phone may have hung up
+				s.tryLine(key, w)
+			}
+		}()
+	}
+}
+
+// tryLine has the site's own line dial a call.
+func (s *lanSide) tryLine(key string, w *waitingCall) {
+	var c *ownCall
+	invite, err := sbc.ParseMessage(w.raw)
+	if err == nil {
+		c, err = s.own.begin(w.flow, invite, w.number, w.before != nil)
+	}
+	if err != nil {
+		if !errors.Is(err, errLineBusy) {
+			s.g.log().Errorf("an emergency call cannot go out over the site's own line: %v", err)
+		}
+		if w.before != nil {
+			s.nobodyTook(w)
+			return
+		}
+		s.waiting.unbegun(key, errors.Is(err, errLineBusy))
+		return
+	}
+	if w.before == nil {
 		w.answer(sbc.Response(invite, 100, "Trying"))
-		t := &lineTry{giveUp: c.giveUp, moves: c.moves}
-		s.waiting.tries(key, t)
-		go c.run(func() bool {
-			w := s.waiting.taken(t, c.own)
-			if w == nil {
-				return false
-			}
-			if msg, err := sbc.ParseMessage(w.cancel); err == nil {
-				s.mediaNow().Learn(w.flow, msg)
-			}
-			s.g.deliver() // the CANCEL, if the server may have the call
-			return true
-		}, func(busy bool) {
-			s.waiting.untried(t, busy)
-			s.g.deliver()
-			if !s.g.takes(true) {
-				s.unanswered(true)
-			}
-		})
+	}
+	t := &lineTry{giveUp: c.giveUp, moves: c.moves, over: make(chan struct{})}
+	s.waiting.tries(key, t)
+	took := func() bool {
+		w := s.waiting.taken(t, c.own)
+		if w == nil {
+			return false
+		}
+		if msg, err := sbc.ParseMessage(w.cancel); err == nil {
+			s.mediaNow().Learn(w.flow, msg)
+		}
+		s.g.deliver() // the CANCEL, if the server may have the call
+		return true
+	}
+	gave := func(busy bool) {
+		if w.before != nil && !s.g.serverAway() {
+			s.nobodyTook(w)
+			return
+		}
+		s.waiting.untried(t, busy)
+		s.g.deliver()
+		if !s.g.takes(true) {
+			s.unanswered(true)
+		}
+	}
+	go func() {
+		defer close(t.over)
+		c.run(took, gave)
+	}()
+}
+
+// nobodyTook tells the phone that neither the server nor the line took its call.
+func (s *lanSide) nobodyTook(w *waitingCall) {
+	if raw := s.waiting.lost(w); raw != nil {
+		s.g.log().Errorf("an emergency call from %s was refused by the server, and the site's own line did not take it either", w.flow)
+		w.answer(raw)
 	}
 }
 
@@ -462,6 +504,7 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 	msg, err := sbc.ParseMessage(raw)
 	if err == nil {
 		if s.waiting.answered(flow, msg) {
+			s.divert() // when it was the server's refusal of a call the line had begun
 			return
 		}
 		m.Rewrite(flow, msg)

@@ -272,6 +272,8 @@ test.describe('Sheets that name a prompt set the person does not see', () => {
 					await check(`/api/ivr-menus/${menu}`, `Menu ${id}`, 'Save the menu');
 
 					expect(asked.length > 0).toBe(sees);
+					// The page goes before its account does: its live connection would be refused
+					await page.goto('about:blank');
 				} finally {
 					for (const path of undo) await write(owner, 'DELETE', path).catch(() => undefined);
 					await owner.ctx.dispose();
