@@ -127,6 +127,13 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 		Strategy: string(queues.RingAll), RingSeconds: 2, MaxWaitSeconds: 2,
 		TimeoutDestination: extRef(bobID),
 	}
+	// Nobody is logged in here, and it has a place for that.
+	qEmpty := queuestore.Queue{
+		ID: 2, DepartmentID: 1, Number: "701", Name: "Night desk",
+		Strategy: string(queues.RingAll), RingSeconds: 2, MaxWaitSeconds: 60,
+		Agents:              []queuestore.Agent{{ExtensionID: 1}},
+		NoAgentsDestination: extRef(bobID),
+	}
 	qManager := queues.New(queues.Options{RetryPause: time.Second})
 
 	fwdSrc := forwarding.NewMemorySource()
@@ -134,6 +141,13 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 	rules(fwdSrc, carolID, forwarding.DND, func(p *forwarding.Profile) {
 		p.Forward.NoAnswer.External = &forwarding.Target{Kind: calling.KindExtension, ID: bobID}
 	})
+
+	// An exception of Carol's sends every call to one number to Alice, whatever
+	// her status says.
+	carolState, err := fwdSrc.State(context.Background(), carolID)
+	must(t, err)
+	carolState.Exceptions = []forwarding.Exception{{DID: carriersim.RegistrationDID(20), Destination: forwarding.Target{Kind: calling.KindExtension, ID: aliceID}}}
+	fwdSrc.Set(carolState)
 
 	now := time.Now().UTC()
 	hours := scheduleHours{
@@ -174,7 +188,7 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 	records := pathRecords{
 		menus:  menus,
 		groups: map[int64]ringgroups.RingGroup{1: rgOffline},
-		queues: map[int64]queuestore.Queue{1: qTimeout},
+		queues: map[int64]queuestore.Queue{1: qTimeout, 2: qEmpty},
 		exts: map[int64]calling.Extension{
 			1: {ID: 1, Number: "201", Name: "Alice Example"},
 			2: {ID: 2, Number: "202", Name: "Bob Example"},
@@ -257,6 +271,14 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 			did(reg(17), calls.TrunkRegistration, dave, engine.Hours{})
 			// A ring group with no member online.
 			did(reg(18), calls.TrunkRegistration, ref(ringgroups.KindRingGroup, "1"), engine.Hours{})
+			// A queue without an agent on duty.
+			did(reg(19), calls.TrunkRegistration, ref(queues.Kind, "2"), engine.Hours{})
+			// Carol's exception for this number.
+			did(reg(20), calls.TrunkRegistration, carol, engine.Hours{})
+			// A rule for every caller with office hours of its own, closed now,
+			// on a number that follows other ones.
+			did(reg(21), calls.TrunkRegistration, alice, engine.Hours{Schedule: "manual-close", Closed: bob})
+			r.Inbound = append(r.Inbound, engine.InboundRule{ID: "r4", DID: reg(21), Pattern: "*", Destination: alice, Hours: engine.Hours{Schedule: "office"}})
 			// A fax number.
 			did(carriersim.AddressDID(5), calls.TrunkAddress, ref(string(engine.DestinationFax), "1"), engine.Hours{})
 			return r
@@ -300,7 +322,7 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 				if err := qManager.Attach(ctx, eng); err != nil {
 					t.Fatal(err)
 				}
-				if err := qManager.Load(ctx, queues.Snapshot{Queues: []queues.Queue{queuestore.Engine(qTimeout)}}); err != nil {
+				if err := qManager.Load(ctx, queues.Snapshot{Queues: []queues.Queue{queuestore.Engine(qTimeout), queuestore.Engine(qEmpty)}}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -322,6 +344,11 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 					return 0, true
 				}
 				return 1, true
+			},
+			OnDuty: func(id string) (int, bool) {
+				live, err := qManager.Summaries(context.Background())
+				q, ok := live[id]
+				return q.OnDuty(), err == nil && ok
 			},
 		}
 	}
@@ -545,7 +572,29 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 		t.Errorf("offline ring group waited %v instead of going at once", took)
 	}
 
-	// 9. A fax number receives an incoming fax.
+	// 9. A queue without an agent on duty: the caller goes on at once.
+	emptyPath := fullPath(reg(19)).Open
+	if len(emptyPath) != 2 || !emptyPath[0].Offline || emptyPath[1].When != incoming.WhenAtOnce || emptyPath[1].ID != bobID {
+		t.Fatalf("queue without agents path %+v", emptyPath)
+	}
+	answerAt(reg(19), emptyPath[1], nil)
+
+	// 10. An exception that takes every call to a number comes before her status.
+	excPath := fullPath(reg(20)).Open
+	if len(excPath) != 2 || excPath[0].Elsewhere || excPath[1].When != incoming.WhenAtOnce || excPath[1].ID != aliceID {
+		t.Fatalf("exception path %+v", excPath)
+	}
+	answerAt(reg(20), excPath[1], nil)
+
+	// 11. A rule with office hours of its own: the line says it holds only while they
+	// are open. They are closed, so the call goes by the number's own.
+	rulePath := activeTrack(fullPath(reg(21)), "manual-close")
+	if len(rulePath) == 0 || rulePath[0].ID != aliceID || rulePath[0].During == nil || rulePath[0].During.ID != "office" {
+		t.Fatalf("rule with its own office hours path %+v", rulePath)
+	}
+	answerAt(reg(21), incoming.Step{Kind: calling.KindExtension, ID: bobID}, nil)
+
+	// 12. A fax number receives an incoming fax.
 	faxPath := fullPath(carriersim.AddressDID(5)).Open
 	if len(faxPath) != 1 || faxPath[0].Kind != string(engine.DestinationFax) {
 		t.Fatalf("fax path %+v", faxPath)

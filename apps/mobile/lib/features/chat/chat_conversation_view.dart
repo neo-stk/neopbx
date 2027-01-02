@@ -873,8 +873,14 @@ class _MessageTile extends StatelessWidget {
     final l10n = context.l10n;
     final c = context.neo;
     final time = formatTimeOfDay(message.createdAt);
-    final delivery = isMine ? deliveryLabel(message.delivery, l10n) : '';
-    final deliveryFailed = isMine && message.delivery == 'failed';
+    final deliveryUnknown = message.delivery == 'failed' && message.deliveryError == 'outcome_unknown';
+    // It may have gone out: who reads "Not delivered" would send it a second time
+    final delivery = !isMine
+        ? ''
+        : deliveryUnknown
+        ? l10n.chatDeliveryUnknown
+        : deliveryLabel(message.delivery, l10n);
+    final deliveryFailed = isMine && message.delivery == 'failed' && !deliveryUnknown;
 
     return Padding(
       padding: EdgeInsets.only(top: showAuthor ? NeoSpace.s3 : NeoSpace.s2),

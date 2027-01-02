@@ -225,6 +225,17 @@ export const TrunkStatus = v.object({
 	server_since: v.nullable(v.string()),
 	/** With several companies: no answer came for a name of its servers */
 	names_unanswered: v.boolean(),
+	/** A line set up by hand whose provider asks for a From user it does not have, with what to enter; null for none */
+	from_user_hint: v.nullable(
+		v.object({
+			provider: v.string(),
+			value: v.string(),
+			/** The header to choose for the number shown (pai, ppi) on a line that has it in From, else '' */
+			caller_id_mode: v.string(),
+			/** The customer chooses the same field in the provider's portal too */
+			portal: v.boolean()
+		})
+	),
 	/** The provider's address the line uses */
 	host: v.string(),
 	port: v.number(),

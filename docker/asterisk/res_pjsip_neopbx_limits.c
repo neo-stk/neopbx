@@ -20,7 +20,8 @@
  *
  * What always passes, in this order: an address of [exempt] (the lines' providers),
  * a call to an emergency number of [emergency], and a request inside a call
- * that is there. A phone that registered has an allowance of its own, by its address, port
+ * that is there. Each call has an allowance for those, whoever sends them (over_call). A phone
+ * that registered has an allowance of its own, by its address, port
  * and user, so nobody else at its address can use it up.
  *
  * At an address where a user registered within the last day, a part of the address's limit is
@@ -89,6 +90,20 @@
  * BLOCKED_WRONG_MS after the last. It is what source_get() gives a new source at a rate of 1 */
 #define BLOCKED_WRONG BURST_SECONDS
 #define BLOCKED_WRONG_MS (600 * 1000LL)
+/*! \brief What may be sent inside one call a second, and at once. A phone sends one REFER for a
+ * transfer. INVITE and UPDATE are hold, resume, a change of the media and session timers, one
+ * after the other, and Asterisk makes many events of each. The rest is INFO above all, a key press
+ * or the wish for a new picture: a number that a phone dials so, key by key, has room many times */
+#define CALL_REFER_RATE 2
+#define CALL_REFER_ROOM 10
+#define CALL_MEDIA_RATE 5
+#define CALL_MEDIA_ROOM 30
+#define CALL_REST_RATE 20
+#define CALL_REST_ROOM 150
+/*! \brief What calls to emergency numbers have beside that, all of them together: more than any
+ * phone sends */
+#define CALL_EMERGENCY_RATE 100
+#define CALL_EMERGENCY_ROOM 300
 /*! \brief How many codes before an emergency number from there are read */
 #define BLOCKED_CODES 3
 
@@ -109,6 +124,12 @@ enum source_kind {
 	SOURCE_BLOCKED_PHONE,
 	/*! The wrong passwords for one phone there */
 	SOURCE_BLOCKED_WRONG,
+	/*! One call, by the tag Asterisk gave it: its REFERs, its INVITEs and UPDATEs, and the rest */
+	SOURCE_CALL_REFER,
+	SOURCE_CALL_MEDIA,
+	SOURCE_CALL_REST,
+	/*! All calls to emergency numbers together, for what is over the allowance of one of them */
+	SOURCE_CALL_EMERGENCY,
 };
 
 /*! \brief What a source is found by; compared as bytes, so it is cleared before use */
@@ -132,6 +153,8 @@ struct source {
 	int64_t told;
 	/*! Requests left out since the last report */
 	unsigned int dropped;
+	/*! Who sent what was left out inside a call, for the log */
+	struct source_key sender;
 };
 
 struct network {
@@ -530,8 +553,8 @@ static unsigned int key_hash(const struct source_key *key)
 	return h % HASH_SIZE;
 }
 
-/*! \brief Finds a source, with rate also makes it, full; limits_lock is held */
-static struct source *source_get(const struct source_key *key, int rate, int64_t now)
+/*! \brief Finds a source, with rate also makes it, full, while there are fewer than most; limits_lock is held */
+static struct source *source_find(const struct source_key *key, int rate, int64_t now, int most)
 {
 	unsigned int slot = key_hash(key);
 	struct source *src;
@@ -543,7 +566,7 @@ static struct source *source_get(const struct source_key *key, int rate, int64_t
 	}
 	/* With no room the request passes: an address nobody counts is better
 	 * than a phone nobody serves */
-	if (!rate || source_count >= MAX_SOURCES || !(src = ast_calloc(1, sizeof(*src)))) {
+	if (!rate || source_count >= most || !(src = ast_calloc(1, sizeof(*src)))) {
 		return NULL;
 	}
 	src->key = *key;
@@ -553,6 +576,11 @@ static struct source *source_get(const struct source_key *key, int rate, int64_t
 	sources[slot] = src;
 	source_count++;
 	return src;
+}
+
+static struct source *source_get(const struct source_key *key, int rate, int64_t now)
+{
+	return source_find(key, rate, now, MAX_SOURCES);
 }
 
 /*! \brief Whether the source may send one more; limits_lock is held */
@@ -837,11 +865,15 @@ static int is_call_method(const pjsip_method *method)
 /*! \brief Whether the request belongs to a call or a call's start that is there */
 static int in_call(pjsip_rx_data *rdata)
 {
+	static const pj_str_t no_tag = { "", 0 };
 	pjsip_method *method = &rdata->msg_info.msg->line.req.method;
+	pj_str_t *to = &rdata->msg_info.to->tag;
 	pj_str_t key;
 
-	if (rdata->msg_info.to->tag.slen && pjsip_ua_find_dialog(&rdata->msg_info.cid->id,
-			&rdata->msg_info.to->tag, &rdata->msg_info.from->tag, PJ_FALSE)) {
+	/* A phone that was called may send something before Asterisk has read its answer, which
+	 * brings the phone's tag: its call has none until then */
+	if (to->slen && (pjsip_ua_find_dialog(&rdata->msg_info.cid->id, to, &rdata->msg_info.from->tag, PJ_FALSE)
+		|| pjsip_ua_find_dialog(&rdata->msg_info.cid->id, to, &no_tag, PJ_FALSE))) {
 		return 1;
 	}
 	/* The INVITE sent again, and its CANCEL and ACK */
@@ -852,6 +884,118 @@ static int in_call(pjsip_rx_data *rdata)
 		return 0;
 	}
 	return pjsip_tsx_layer_find_tsx(&key, PJ_FALSE) != NULL;
+}
+
+/*! \brief Takes one from an allowance of a call, or of the emergency calls; limits_lock is held */
+static struct source *call_take(const struct source_key *key, int rate, int room, int64_t now, int *is_over)
+{
+	/* There are never more of these than calls, so they have room beside the addresses */
+	struct source *src = source_find(key, rate, now, 2 * MAX_SOURCES);
+
+	*is_over = 0;
+	if (src) {
+		src->left = MIN(src->left + (now - src->at) * rate / 1000.0, (double) room);
+		src->at = now;
+		if (src->left >= 1) {
+			src->left--;
+		} else {
+			*is_over = 1;
+		}
+	}
+	return src;
+}
+
+/*!
+ * \brief Whether a request inside a call is over what that call may have; key is the limit then
+ *
+ * Asterisk makes an event of each, so each call has a limit. This holds for lines too, and never
+ * for an address, where many calls may come from. What ends, sets up or confirms a call never
+ * counts: BYE, CANCEL, ACK and PRACK. Nor does a text (MESSAGE): res_pjsip_messaging has a limit
+ * for those, and answers what is over it.
+ */
+static int over_call(pjsip_rx_data *rdata, const unsigned char *addr, unsigned short port, const pj_str_t *user,
+	int64_t now, struct source_key *key)
+{
+	const pjsip_method *method = &rdata->msg_info.msg->line.req.method;
+	enum source_kind kind;
+	int rate;
+	int room;
+	struct source *src;
+	int is_over;
+	int i;
+
+	if (method->id == PJSIP_ACK_METHOD || method->id == PJSIP_BYE_METHOD || method->id == PJSIP_CANCEL_METHOD
+		|| !pj_strcmp2(&method->name, "PRACK") || !pj_strcmp2(&method->name, "MESSAGE")) {
+		return 0;
+	} else if (method->id == PJSIP_INVITE_METHOD || !pj_strcmp2(&method->name, "UPDATE")) {
+		kind = SOURCE_CALL_MEDIA;
+		rate = CALL_MEDIA_RATE;
+		room = CALL_MEDIA_ROOM;
+	} else if (!pj_strcmp2(&method->name, "REFER")) {
+		kind = SOURCE_CALL_REFER;
+		rate = CALL_REFER_RATE;
+		room = CALL_REFER_ROOM;
+	} else {
+		/* Whatever its name */
+		kind = SOURCE_CALL_REST;
+		rate = CALL_REST_RATE;
+		room = CALL_REST_ROOM;
+	}
+	/* Only a call that is there has an allowance */
+	if (!rdata->msg_info.to->tag.slen || !in_call(rdata)) {
+		return 0;
+	}
+	memset(key, 0, sizeof(*key));
+	key->kind = kind;
+	/* PJSIP finds the call whatever the case of its tag */
+	for (i = 0; i < MIN(rdata->msg_info.to->tag.slen, (pj_ssize_t) sizeof(key->user) - 1); i++) {
+		key->user[i] = pj_tolower(rdata->msg_info.to->tag.ptr[i]);
+	}
+
+	ast_mutex_lock(&limits_lock);
+	src = call_take(key, rate, room, now, &is_over);
+	if (is_over && kind != SOURCE_CALL_REFER && settings && is_emergency(settings, rdata->msg_info.to->uri)) {
+		struct source_key all;
+
+		/* There is one for the whole server */
+		memset(&all, 0, sizeof(all));
+		all.kind = SOURCE_CALL_EMERGENCY;
+		call_take(&all, CALL_EMERGENCY_RATE, CALL_EMERGENCY_ROOM, now, &is_over);
+	}
+	if (is_over) {
+		key_fill(&src->sender, SOURCE_KNOWN, addr, port, user);
+	}
+	ast_mutex_unlock(&limits_lock);
+	return is_over;
+}
+
+/*!
+ * \brief Whether a request names a call that is not there
+ *
+ * Those get 481. Asterisk and this module look at the Call-ID too. What PJSIP takes or ignores
+ * without a call is left to it, and so is a request that is sent again because its answer was lost.
+ */
+static int names_no_call(pjsip_rx_data *rdata)
+{
+	pjsip_method *method = &rdata->msg_info.msg->line.req.method;
+	pj_str_t key;
+
+	if (!rdata->msg_info.to->tag.slen || method->id == PJSIP_ACK_METHOD || method->id == PJSIP_CANCEL_METHOD
+		|| method->id == PJSIP_REGISTER_METHOD || !pj_strcmp2(&method->name, "NOTIFY") || in_call(rdata)) {
+		return 0;
+	}
+	return pjsip_tsx_create_key(rdata->tp_info.pool, &key, PJSIP_ROLE_UAS, method, rdata) != PJ_SUCCESS
+		|| !pjsip_tsx_layer_find_tsx(&key, PJ_FALSE);
+}
+
+/*! \brief Lets a request within the limits go on to Asterisk, or answers one that names no call */
+static pj_bool_t let_in(pjsip_rx_data *rdata)
+{
+	if (!names_no_call(rdata)) {
+		return PJ_FALSE;
+	}
+	pjsip_endpt_respond_stateless(ast_sip_get_pjsip_endpoint(), rdata, PJSIP_SC_CALL_TSX_DOES_NOT_EXIST, NULL, NULL, NULL);
+	return PJ_TRUE;
 }
 
 /*! \brief Answers over TCP, TLS and WebSocket, where a phone does not send again by itself */
@@ -1104,9 +1248,14 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	}
 	uri_user(rdata->msg_info.from->uri, &user);
 
+	if (over_call(rdata, addr, port, &user, now, &key)) {
+		leave_out(rdata, &key, now);
+		return PJ_TRUE;
+	}
+
 	ast_mutex_lock(&limits_lock);
 	if (settings && ranges_hold(settings->blocked.networks, addr) && !ranges_hold(settings->blocked.except, addr)) {
-		int emergency = method->id == PJSIP_INVITE_METHOD
+		int emergency = method->id == PJSIP_INVITE_METHOD && !rdata->msg_info.to->tag.slen
 			&& is_only_emergency(&settings->blocked, rdata->msg_info.msg->line.req.uri);
 
 		ast_mutex_unlock(&limits_lock);
@@ -1114,9 +1263,9 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	}
 	if (!settings || (!settings->address_rate && !settings->phone_rate)
 		|| networks_hold(&settings->exempt, addr)
-		|| (call_method && is_emergency(settings, rdata->msg_info.msg->line.req.uri))) {
+		|| (call_method && !rdata->msg_info.to->tag.slen && is_emergency(settings, rdata->msg_info.msg->line.req.uri))) {
 		ast_mutex_unlock(&limits_lock);
-		return PJ_FALSE;
+		return let_in(rdata);
 	}
 
 	key_fill(&key, SOURCE_KNOWN, addr, port, &user);
@@ -1177,7 +1326,7 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	}
 	if (!over) {
 		ast_mutex_unlock(&limits_lock);
-		return PJ_FALSE;
+		return let_in(rdata);
 	}
 	key = over->key;
 	ast_mutex_unlock(&limits_lock);
@@ -1234,6 +1383,7 @@ struct report {
 	struct source_key key;
 	unsigned int dropped;
 	int log;
+	int in_call;
 };
 
 /*! \brief Forgets sources that are full again, and takes what was left out into reports; limits_lock is held */
@@ -1252,7 +1402,8 @@ static int sweep(struct report *reports, int64_t now)
 
 		while ((src = *at)) {
 			if (src->dropped && count < MAX_REPORTS) {
-				reports[count].key = src->key;
+				reports[count].in_call = src->key.kind >= SOURCE_CALL_REFER;
+				reports[count].key = reports[count].in_call ? src->sender : src->key;
 				reports[count].dropped = src->dropped;
 				reports[count++].log = !src->told || now - src->told > TOLD_MS;
 				src->told = now;
@@ -1303,8 +1454,12 @@ static void *sweep_run(void *data)
 				}
 			}
 			if (reports[i].log) {
-				ast_log(LOG_WARNING, "More SIP requests than allowed from %s%s%s; the rest is left out\n",
-					address, *user ? ", user " : "", user);
+				ast_log(LOG_WARNING, "More SIP requests %sthan allowed from %s%s%s; the rest is left out\n",
+					reports[i].in_call ? "inside a call " : "", address, *user ? ", user " : "", user);
+			}
+			if (reports[i].in_call) {
+				/* Its call goes on: nobody to block */
+				continue;
 			}
 			manager_event(EVENT_FLAG_SECURITY, "NeoPBXRequestLimit",
 				"Address: %s\r\n"

@@ -54,6 +54,10 @@ type Target interface {
 	Get(ctx context.Context, name string, w io.Writer) error
 	// Delete removes a backup file from the target.
 	Delete(ctx context.Context, name string) error
+	// Try writes a small file and deletes it again. ErrNotTried and ErrStays
+	// say what the target's rights leave open; any other error is a target that
+	// takes no copy.
+	Try(ctx context.Context) error
 	// Close ends the target's connection, if it has one.
 	Close() error
 }

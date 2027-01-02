@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Tidak diterima",
   "chatDeliveryQueued": "Menunggu dikirim",
   "chatDeliverySent": "Terkirim",
+  "chatDeliveryUnknown": "Tidak diketahui apakah terkirim",
   "chatDepartment": "Departemen",
   "chatDepartmentConversation": "Semua orang di departemen",
   "chatDraftPrefix": "Draf: {text}",

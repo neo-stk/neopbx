@@ -364,6 +364,9 @@ func TestALineThatStandsStillEndsNothing(t *testing.T) {
 	}
 	stand(8*time.Second, "phone-2")
 	c := <-got
+	for c.m.CallID() == "phone-1" && c.m.Method == "INVITE" {
+		c = <-got // sent again before its answer came
+	}
 	if c.m.CallID() != "phone-2" || c.m.Method != "INVITE" {
 		t.Fatalf("Asterisk got %s of %s", c.m.Method, c.m.CallID())
 	}

@@ -184,7 +184,7 @@ func (s *Server) provesItself() bool {
 		return false
 	}
 	nonce := hex.EncodeToString(raw[:])
-	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil},
+	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/app/proof?nonce=%s", s.port, nonce))
 	if err != nil {

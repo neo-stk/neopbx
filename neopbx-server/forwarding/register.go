@@ -121,15 +121,28 @@ func (o *options) external(c *engine.Call, ref engine.Ref) (engine.Application, 
 	if !numbering.ValidE164(ref.ID) {
 		return nil, errors.New("forwarding: an external number must be E.164")
 	}
-	by, ok := c.Value(keyForwardedBy).(engine.Extension)
-	if !ok {
-		by = engine.Extension{DepartmentID: c.Record().DepartmentID, OutboundCalls: engine.OutboundAll}
-	}
-	d, why := decideOutside(c, by, ref.ID)
+	d, why := decideOutside(c, SentBy(c), ref.ID)
 	if why != "" {
 		return refusedFor(why), nil
 	}
 	return engine.NewForwardDial(d), nil
+}
+
+// SentBy is who a call to an outside number goes out for: the extension
+// whose rule forwarded it last, else the call's department.
+func SentBy(c *engine.Call) engine.Extension {
+	if by, ok := c.Value(keyForwardedBy).(engine.Extension); ok {
+		return by
+	}
+	return engine.Extension{DepartmentID: c.Record().DepartmentID, OutboundCalls: engine.OutboundAll}
+}
+
+// OutsideNumber says what the call would dial now if it went on to an outside
+// number (the destination external_number): the number that goes out in E.164,
+// or why the rules refuse it. It changes nothing and counts nothing.
+func OutsideNumber(c *engine.Call, e164 string) (number, why string) {
+	d, why := routeOutside(c, SentBy(c), e164)
+	return d.Number, why
 }
 
 // decideOutside works out how a forward reaches an outside number (E.164):
@@ -140,6 +153,14 @@ func (o *options) external(c *engine.Call, ref engine.Ref) (engine.Application, 
 // never makes an emergency call. It returns the reason when the number
 // may not be called: a decision kind, "emergency" or "no_routing".
 func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Decision, string) {
+	d, why := routeOutside(c, by, e164)
+	if routing, err := c.Routing(); why == "" && err == nil {
+		c.ShowCaller(routing, &d, by)
+	}
+	return d, why
+}
+
+func routeOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Decision, string) {
 	routing, err := c.Routing()
 	if err != nil || routing == nil || routing.Plan == nil {
 		return engine.Decision{}, "no_routing"
@@ -172,7 +193,6 @@ func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Dec
 			}
 		}
 	}
-	c.ShowCaller(routing, &d, by)
 	return d, ""
 }
 

@@ -303,8 +303,20 @@ wrapped with `channel.Permanent` is not tried again. The chat keeps the conversa
 assignment and opt-outs; an adapter knows none of that.
 
 The outbox sends queued messages at once and every 30 seconds, up to five tries per message, then
-marks it failed with the provider's word. An incoming message whose provider id the number
-already received (a webhook the provider sent again because it got no answer in time) is skipped.
+marks it failed with the provider's word. A message that has to wait holds the later ones of its
+conversation, so they arrive in order.
+
+Nobody gets a text twice. The outbox reads each message again right before it hands it over and
+stores that it does (`delivery` is `sending` in the table, the API says `queued`). From then on the
+message can no longer be changed, and by its author no longer deleted. When it is not known whether
+it went out, the message fails with `delivery_error` `outcome_unknown` and is not sent again: the
+provider gave no answer in time or an unclear one (`channel.Unknown`), or the server stopped before
+the answer came. The chat then says "Not known whether it went out". An answer that the database does
+not take is stored in the next pass. As it stops, the server waits up to five seconds for the answer
+to the message on its way.
+
+An incoming message whose provider id the number already received (a webhook the provider sent again
+because it got no answer in time) is skipped.
 
 A new channel (WhatsApp, Facebook Messenger and RCS are deferred by the owner) adds a package that
 implements `Channel`, registers it in `console/routes/chat` next to SMS, and calls
@@ -322,7 +334,7 @@ owner tests it with an account later.
 
 | | |
 |---|---|
-| Sending | `POST https://gateway.seven.io/api/sms` with `X-Api-Key`, the form fields `to`, `text`, `from`; `success` `"100"` is accepted, every other code a refusal (refused numbers, unsubscribed recipients and bad keys are permanent) |
+| Sending | `POST https://gateway.seven.io/api/sms` with `X-Api-Key`, the form fields `to`, `text`, `from`; `success` `"100"` is accepted, every other code a refusal (refused numbers, unsubscribed recipients, bad keys and `402`, the same text to the same number within three minutes, are permanent). `600`, an HTTP 5xx other than 503, an unreadable answer and none after the request was sent leave open whether the text went out |
 | Incoming | webhook `sms_mo`: `data.sender`, `data.system` (the number it was sent to), `data.text`, `data.id` |
 | Delivery | webhook `dlr`: `data.msg_id`, `data.status` (`DELIVERED`; `NOTDELIVERED`, `EXPIRED`, `REJECTED`, `FAILED`; the rest leaves it at sent) |
 | Signature | `X-Signature` is the hex HMAC-SHA256 with the signing key of `X-Timestamp`, `X-Nonce`, the method, the full address and the hex MD5 of the body, one per line; at most 30 seconds old, each nonce once (`chat_webhook_nonces`) |

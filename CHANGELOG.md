@@ -5,6 +5,174 @@
 
 ---
 
+## [1.5.0] — 2026-12-31
+
+NeoPBX 1.5.0 has a new web caller, stricter rights for admins, and emergency calls that find a working line faster. It
+closes security problems, so please update soon, and read
+[Upgrading from 1.4.0](https://github.com/neo-stk/neopbx/blob/v1.5.0/CHANGELOG.md#upgrading-from-140) first.
+
+### Added
+- The web caller is new: one menu, one field for names and numbers, and one page per person with their numbers and what
+  happened with them. A running call is a bar above the page and opens large on a click (#3331).
+- A remote site can have a line of its own for emergency calls, such as an analogue adapter or the office's router. The
+  gateway uses it while it can't reach the server (#2868).
+- Snom, Mitel and AudioCodes desk phones load NeoPBX's phonebook by themselves, as Yealink and Grandstream phones do
+  (#2664).
+- The do not disturb button of Yealink, Grandstream, Snom and ALE desk phones sets the person's status (#2624).
+- Phone and desktop app: a forwarding exception offers the office hours, queues, ring groups, menus, call flows and fax
+  boxes, as the console does. The status by office hours is there too (#2681).
+- Admin home says when Asterisk needs an update, with the command for this kind of install.
+- Admin home says when the malware check of chat files fails, and what is left to do after a failed takeover (#3393, #3408).
+- API: `GET /api/me/history` answers one's own calls, voicemail, faxes and messages with a number or an extension.
+- The steps **Put the call through** and **Call someone** have a setting **May reach** when their number is filled in
+  during the call (#3616).
+
+### Changed
+**Emergency calls**
+- A line whose provider sends nothing back at all is left after 4 seconds, 8 over TCP and TLS, and has its turn again
+  later. The server checks such lines meanwhile and dials one that is back at once (#3262, #3422, #3432).
+- A call no line takes ends with the announcement: with the usual ring time after about seven minutes, and the two more that
+  the line that rang last still gets, since the emergency service may answer late (#3437, #3503).
+- Phone and desktop app: an emergency call that waits for the connection is on the screen at once, with the time left and
+  the advice to use another phone (#3219).
+- The web caller neither transfers nor parks a call with the emergency service.
+- A call with the emergency service can no longer be taken as a fax (#3578).
+
+**Rights and signing in**
+- Only an owner changes the mail server, the console address, the certificate's host name, and where sign-ins go.
+- Managers and group admins have the rights of the roles below them in their departments. A role in a department is given
+  only by somebody who holds its rights there.
+- An account's API tokens end when it gets its first system role and when it becomes an owner.
+- Phones of a disabled account can call emergency numbers only. They still ring.
+- An admin signed in as somebody sees neither their voicemail messages nor their chats, and places no calls for them
+  (#3206). Only click to call still rings the person's own phone for an emergency number; the web caller has no phone then.
+- After a restore on the same server, API tokens you revoked, accounts you disabled and passkeys you removed since the
+  backup stay that way. Going back to the version before an update does the same and signs everybody out.
+- The console asks for your password before a backup with a passphrase, a change of a backup target and a new API token.
+- With several companies on one server, a Discord server belongs to the companies it was set up for.
+
+**Calls**
+- An outside call goes on to the next line after 4 seconds, 8 over TCP and TLS, when a provider sends nothing back at all.
+  It took 32 (#3222, #3390).
+- What a phone may send inside a call has a limit of its own, far above what phones send.
+- An agent who hands a queue call on gets the next waiting caller at once, and their wrap-up starts then (#3426).
+- A dial code without digits after it may start another one, such as `*21` beside `*21*` and a number (#3305).
+- Outside calls without a department count together against the server's call limits, three at once by default (#3616).
+
+**Standby server**
+- It takes only backups its passphrase opens, checks everything before the hook runs, and tries a failed takeover again.
+  The old active server can become the new standby with the data folder it has (#3388, #3393).
+- After a takeover the old server signs its lines out once it is the standby (#3418).
+
+**Apps**
+- Desktop app: documents and pictures from a chat open with a click.
+- iPhone: only the phone systems you are signed in to ring, and a reply on the locked phone asks for Face ID or the code.
+
+### Fixed
+**Calls**
+- Web caller in Firefox: the sound is there right after the answer, no longer a second later, a call put on hold right
+  away keeps its sound, and the camera can be turned on (#3582, #3583, #3584).
+- Somebody who changed their network during a call while muted is heard again when they turn the microphone back on. This
+  comes with this version's Asterisk (#3314).
+- Calls at remote sites keep their sound when the server restarts, crashes or is updated: they are silent for a few seconds,
+  not until somebody hangs up. The gateways need no update for it (#3480).
+- Calls stay up when several phones transfer at the same moment. This comes with this version's Asterisk.
+- When the emergency service calls back, the call rings also when the line is at its limit of calls or takes no incoming
+  calls (#3508).
+- Emergency calls survive more moments of a restart of the server or Asterisk (#3274, #3279, #3334).
+- A call is recorded as answered when somebody hangs up right as it is answered (#3420).
+- Somebody outside who is added to a call is no longer called over two lines at once (#3411).
+- Queues: a callback booked while the introduction plays is offered to the agents, levels by time are asked again after each
+  round, announcements follow a change of the settings, and an agent who moves a call to their mobile stays busy
+  (#3426, #3430).
+- Yearly holidays keep their dates in leap years and after them (#3426).
+
+**Phone and desktop app**
+- The app stops ringing when the caller hangs up, also when its network changed meanwhile, and rings at once after its line
+  stood still (#3346, #3299).
+- The number typed is called as typed, whoever else matches it. A number with an emergency number beside it is never
+  dialled as one (#3416, #3427).
+- With two callers or two phone systems, Hang up ends the call you are in, and the conversation comes back when nobody takes
+  the second call (#3427, #3439).
+- Desktop app: a call keeps its sound when the computer changes its network, and Quit never cuts an emergency call
+  (#3344, #3428).
+- iPhone: the speaker chosen for a call stays after a hold, and a new call beside a held one starts off the speaker (#3436,
+  #3439).
+- Android: a reply typed in a chat notification goes out also when the app was closed (#3436).
+- Every chat message missed while offline is loaded, and one the server refused stays as not sent (#3436).
+- Setting up a phone from an invitation goes on after you leave the screen, and a locked keyring is named before a setup
+  code is spent (#3421, #3436).
+- A fax scan with a missing page is refused instead of sent (#3436).
+
+**Console**
+- When two people edit the same number, office hours, queue, line or phone keys, a save keeps what the other one changed.
+- An admin of one department can add queues, groups, numbers, mailboxes and menus there.
+- The page of a person without an extension offers to add one (#3594).
+- Searches find names with a capital umlaut in any case, and search fields keep what you type while the list loads.
+- A changed time zone counts for mails, call limits and queue counters at once.
+- With more than 500 extensions the console offers all of them as queue agent, destination and supervisor.
+- An agent who signed out stays signed out when somebody edits the queue.
+- Call flows: Publish is offered only when calls would run something new, and copied steps stay when the list of steps is
+  hidden.
+- Website chat: many visitors can open one at the same time, and a visitor whose chat is gone is offered a new one.
+
+**Meetings, voicemail and fax**
+- The participant limit of a meeting holds when a whole lobby is admitted, and the speaker view shows who spoke last.
+- A temporary voicemail greeting plays again when it is switched on after its end. A message that doesn't fit into its mail
+  stays in the box.
+- A mail to the fax mailbox is tried again for an hour when something on the server fails (#2566).
+
+**Desk phones**
+- Yealink: paging groups, a voicemail number and a phone book you removed in NeoPBX go from the phone too (#3352).
+- Nobody whose account is disabled stands as signed in at a shared desk phone (#3509).
+- A desk phone replaced by another one gets its firmware with the first file (#3352).
+
+**Server**
+- Installed without Docker: an update on a full disk no longer leaves the server stopped, and calls work again after a power
+  cut in the middle of an update of Asterisk (#3355).
+- Docker: calls, those to 112 included, are no longer refused from about 55 to 100 calls at once (#3495).
+- Docker: `rollback` works with PostgreSQL and with a backup folder of your own (#3355).
+- With many calls in the call log, the server knows the calls that are up right after a restart (#3595).
+- A server that runs for weeks no longer uses more and more memory for connections to its SIP keepers (#3611).
+- An update that runs out of time while the new version starts goes back to the old one, and a failed download says why
+  (#3367, #3448).
+- Backups: a copy ends when the target stops answering, and a full disk is named as such (#3367, #3418).
+- A webhook, a vCard, a caller's name and a mail no longer fail for a moment's trouble somewhere else (#3349).
+
+### Upgrading from 1.4.0
+- **Asterisk has to be updated too, please don't put it off:** calls stay up more reliably with this version's build. With
+  Docker and Kubernetes it comes with the update; when the update says that calls are up and Asterisk keeps running, run it
+  again at a quiet moment. A native install that you update from the console keeps the old one until you run
+  `sudo bash /opt/neopbx/neopbx.sh update --download` at a quiet moment, because calls end then.
+- **Native install with PostgreSQL:** the update keeps no copy of the database, and 1.4.0 can't open one that 1.5.0 has used.
+  Make a backup first if you want to be able to go back.
+- **Call flows that call a number the caller enters** reach internal numbers only until you allow outside numbers at the
+  step. Admin home names them. Outside calls without a department now have the server's call limits: raise **Outside
+  calls at once per extension** if you forward more than three that way.
+- **Docker with many calls at once:** the higher limit counts once Asterisk has started again. When the update says that
+  calls are up and Asterisk keeps running, run it again at a quiet moment. The ports for sound are enough for about 229
+  calls; `NEOPBX_RTP_PORT_END` makes the range larger.
+- **Remote sites:** calls there go on over a restart of the server, as elsewhere, but not over one of Asterisk. Restarting a
+  gateway still takes their sound until somebody holds and resumes the call, so do that when nobody there is calling.
+- **Standby server:** look at the active server's backup schedule before the update. Without a passphrase, set one there and
+  enter it on the standby. After the update look at **Newest checked backup** there: while it is empty, the standby can't
+  take over. If you changed the SIP or TLS port, restart Asterisk under **Settings**, **Network** once a standby has taken
+  over: until then phones can't sign in there, and no call goes out, 112 included. 1.4.0 has this too.
+- **Several companies on one server:** look through the channels under **Messaging**, **Discord** once.
+- **API tokens:** a token with chosen permissions reads and writes chats only with one of the two chat permissions.
+- **Snom phones:** where **Phones load the phonebook** is on, NeoPBX's list replaces the phone's own directory, and entries
+  typed in at the phone are deleted. Turn it off before the update to keep them.
+- **Grandstream desk phones:** the phone's own star codes and call features are off from its next fetch. A call forward set
+  in the phone's own menu may stop. Set it in NeoPBX.
+- **Yealink phones:** paging groups typed in at the phone are cleared at its next fetch. Enter them in NeoPBX.
+- **Remote sites:** run the gateway's install line again after the update to use a line of its own for emergency calls.
+- **Meetings:** if you set another folder than `meetings` for recordings, move the files there or change the setting back
+  before the update.
+- **Queue reports:** talk time ends when an agent hands a call on, so it can be shorter for transferred calls.
+- **Filters in the web caller:** Incoming, Outgoing and "favourites only" are gone.
+
+---
+
 ## [1.4.0] — 2026-12-29
 
 NeoPBX 1.4.0 keeps emergency calls up in more moments of a restart, brings Discord into call flows, and has a new call flow

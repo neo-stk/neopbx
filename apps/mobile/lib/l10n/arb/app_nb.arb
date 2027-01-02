@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Ikke levert",
   "chatDeliveryQueued": "Venter på utsending",
   "chatDeliverySent": "Sendt",
+  "chatDeliveryUnknown": "Det er ukjent om den ble sendt",
   "chatDepartment": "Avdeling",
   "chatDepartmentConversation": "Alle i avdelingen",
   "chatDraftPrefix": "Utkast: {text}",

@@ -322,34 +322,46 @@ func (s *Service) Refresh(ctx context.Context) error {
 	}
 	devices := make(map[string]bool)
 	if st.Mode != Off && st.ServerID != "" {
-		now := store.TimeValue(s.now())
-		rows, err := s.db.Query(ctx, `SELECT p.device_id`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
-			WHERE `+deviceActive+` AND t.platform IN ('ios_voip', 'android')`, now, now)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
+		// A device that is switched on between the two reads is in neither: it is
+		// off for the first one and on for the second. It would be woken by no call
+		// until the next reload, so both are read again.
+		for range 3 {
+			if err := s.readWakeable(ctx, devices); err != nil {
 				return err
 			}
-			devices[strconv.FormatInt(id, 10)] = true
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		_ = rows.Close()
-		kept, err := s.keptRegistrations(ctx)
-		if err != nil {
-			return err
-		}
-		for id := range kept {
-			devices[strconv.FormatInt(id, 10)] = true
+			kept, on, err := s.keptRegistrations(ctx)
+			if err != nil {
+				return err
+			}
+			for id := range kept {
+				devices[strconv.FormatInt(id, 10)] = true
+			}
+			if !slices.ContainsFunc(on, func(id int64) bool { return !devices[strconv.FormatInt(id, 10)] }) {
+				break
+			}
 		}
 	}
 	s.wakeable.Store(&devices)
 	return nil
+}
+
+// readWakeable adds the devices that are on and have a call token to devices.
+func (s *Service) readWakeable(ctx context.Context, devices map[string]bool) error {
+	now := store.TimeValue(s.now())
+	rows, err := s.db.Query(ctx, `SELECT p.device_id`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
+		WHERE `+deviceActive+` AND t.platform IN ('ios_voip', 'android')`, now, now)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		devices[strconv.FormatInt(id, 10)] = true
+	}
+	return rows.Err()
 }
 
 // TriggerRefresh requests an immediate reload of the wakeable device snapshot
@@ -516,25 +528,42 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 	now := store.TimeValue(s.now())
 	query := `SELECT p.device_id, p.session_id, p.app_session_id, t.platform, t.sealed_token, t.token_hash` + deviceJoins + `JOIN mobile_push_tokens t ON t.device_id = p.device_id WHERE ` + deviceActive +
 		` AND ` + cond + ` AND ` + column + ` IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `) ORDER BY p.device_id, t.platform`
-	rows, err := s.db.Query(ctx, query, append([]any{now, now}, ids...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []token
-	for rows.Next() {
-		var t token
-		if err := rows.Scan(&t.device, &t.session, &t.appSession, &t.platform, &t.sealed, &t.hash); err != nil {
+	read := func() ([]token, error) {
+		rows, err := s.db.Query(ctx, query, append([]any{now, now}, ids...)...)
+		if err != nil {
 			return nil, err
 		}
-		out = append(out, t)
+		defer rows.Close()
+		var out []token
+		for rows.Next() {
+			var t token
+			if err := rows.Scan(&t.device, &t.session, &t.appSession, &t.platform, &t.sealed, &t.hash); err != nil {
+				return nil, err
+			}
+			out = append(out, t)
+		}
+		return out, rows.Err()
 	}
-	if err := rows.Err(); err != nil || kind != protocol.IncomingCall && kind != protocol.EndedElsewhere || column != "p.device_id" {
+	out, err := read()
+	if err != nil || kind != protocol.IncomingCall && kind != protocol.EndedElsewhere || column != "p.device_id" {
 		return out, err
 	}
-	_ = rows.Close()
-	kept, err := s.keptTokens(ctx, ids, kind)
-	return append(out, kept...), err
+	for again := 0; ; again++ {
+		kept, on, err := s.keptTokens(ctx, ids, kind)
+		if err != nil {
+			return out, err
+		}
+		// One that was switched on between the two reads is in neither (Refresh)
+		missed := slices.ContainsFunc(on, func(id int64) bool {
+			return !slices.ContainsFunc(out, func(t token) bool { return t.device == id })
+		})
+		if !missed || again == 2 {
+			return append(out, kept...), nil
+		}
+		if out, err = read(); err != nil {
+			return out, err
+		}
+	}
 }
 
 func (s *Service) discardToken(ctx context.Context, t token) error {

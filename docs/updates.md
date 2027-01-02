@@ -296,7 +296,8 @@ need one for a quiet hour.
 ## The daily check
 
 With `NEOPBX_UPDATE_CHECK` on (saved `updates.check`), the server looks for a release five minutes
-after its start and then once a day. A new version goes to the event log once
+after its start and then once a day, or again after an hour when the look failed. When GitHub refuses the
+question, the server takes the newest full release from the download address of the release page. A new version goes to the event log once
 (`update.available`), and the system notifications mail it when the topic "Updates" is on
 ([system.md](system.md)).
 

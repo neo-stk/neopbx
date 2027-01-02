@@ -1,9 +1,11 @@
 package forwarding
 
 import (
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Expectation is what the extension's status does with a call from the
@@ -49,4 +51,40 @@ func (s State) Expect(u engine.Extension, online bool, now time.Time, def time.D
 	}
 	e.Target = s.rule(prof, e.Condition, External)
 	return e
+}
+
+// ExpectExceptions answers what the exceptions do with calls from the outside
+// world to a DID, before any device rings, as the ringer reads them. every is
+// the one that takes all of them at any time; nil when none does. some reports
+// that others take calls of some callers or at some times, which a number's path
+// cannot tell. A forward of all calls comes before the exceptions, so with one
+// neither counts.
+func (s State) ExpectExceptions(plan *numbering.Plan, did string) (every *Exception, some bool) {
+	if _, on := s.forward(CaseAll); on {
+		return nil, false
+	}
+	for i, x := range s.Exceptions {
+		switch {
+		case !x.forNumber(did) || !x.fromOutside(plan):
+		case (x.CallerPattern == "" || x.CallerPattern == "*") && x.Hours.always():
+			return &s.Exceptions[i], some
+		default:
+			some = true
+		}
+	}
+	return nil, some
+}
+
+// fromOutside reports whether the caller pattern can match a call from the
+// outside world, whose number is in E.164 or withheld. One that names an
+// extension cannot.
+func (x Exception) fromOutside(plan *numbering.Plan) bool {
+	p := x.CallerPattern
+	return p == "" || p == numbering.Anonymous || strings.HasPrefix(p, "*") || strings.HasPrefix(p, "+") ||
+		plan != nil && strings.HasPrefix(plan.PatternE164(p), "+")
+}
+
+// always reports whether the hours hold at any time.
+func (h Hours) always() bool {
+	return h.When == "" && len(h.Days) == 0 && h.From == "" && h.To == "" && !h.SkipHolidays
 }
