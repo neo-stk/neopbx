@@ -13,6 +13,7 @@ import 'core/logging/app_log.dart';
 import 'core/platform/desktop_platform.dart';
 import 'core/storage/stores.dart';
 import 'features/car/car_wiring.dart';
+import 'features/chat/chat_providers.dart';
 import 'features/desktop/desktop_providers.dart';
 import 'features/desktop/fax_printer/fax_popup_session.dart';
 import 'features/desktop/fax_printer/fax_process.dart';
@@ -92,6 +93,7 @@ ProviderContainer createAppContainer() {
     ],
   );
   container.read(pushServiceProvider);
+  if (!isDesktopPlatform) keepChatWithoutScreen(container);
   // Listened, not read: a provider nobody listens to is paused, and the car
   // must follow the app all the time.
   container.listen(carServiceProvider, (_, _) {});

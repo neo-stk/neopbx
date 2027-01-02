@@ -52,6 +52,16 @@
 {{- else if .SyslogOff}}
     <syslog_server perm="R"></syslog_server>
 {{- end}}
+{{- if .WritesPhonebook}}
+    <!-- The phonebook (extdir_name, extdir_url, extdir_interval) -->
+{{- with .Phonebook}}
+    <extdir_name idx="1" perm="R">{{x .Name}}</extdir_name>
+    <extdir_url idx="1" perm="R">{{x .URL}}</extdir_url>
+    <extdir_interval idx="1" perm="R">{{$.PhonebookSeconds}}</extdir_interval>
+{{- else}}
+    <extdir_url idx="1" perm="R"></extdir_url>
+{{- end}}
+{{- end}}
 {{- if .QuickTransfer}}
     <!-- An extension key pressed during a call transfers it (quick_transfer: blind, attended) -->
     <quick_transfer perm="RW">{{x .QuickTransfer}}</quick_transfer>

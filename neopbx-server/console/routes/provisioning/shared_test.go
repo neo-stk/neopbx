@@ -51,7 +51,7 @@ func TestAPhoneIsToldThatItsExtensionChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 		devices := map[string]string{}
-		for i, model := range []string{"yealink-t54w", "grandstream-grp2614", "snom-d385"} {
+		for i, model := range []string{"yealink-t54w", "grandstream-grp2614", "snom-d385", "snom-d120"} {
 			var device int64
 			if err := db.InTx(ctx, func(tx *store.Tx) error {
 				ext, err := calls.CreateExtension(ctx, tx, calling.Extension{Number: strconv.Itoa(201 + i), DepartmentID: main, Name: model, Enabled: true})
@@ -88,7 +88,7 @@ func TestAPhoneIsToldThatItsExtensionChanged(t *testing.T) {
 		fetched(time.Now().Add(time.Hour))
 		expect("files from after the change")
 		fetched(time.Now().Add(-time.Hour))
-		expect("files from before it", devices["yealink-t54w"], devices["grandstream-grp2614"])
+		expect("files from before it", devices["yealink-t54w"], devices["grandstream-grp2614"], devices["snom-d385"])
 		if err := db.SetConfig(ctx, keySettings, `{"phonebook":false}`); err != nil {
 			t.Fatal(err)
 		}

@@ -38,6 +38,27 @@ void main() {
       expect(classifyDesktopLink('TEL:030 23125 417'), const PhoneLink(number: '03023125417', scheme: 'tel'));
     });
 
+    test('a # in a phone link belongs to the number, raw or escaped', () {
+      for (final link in ['tel:#31#112', 'tel:%2331%23112']) {
+        expect(
+          classifyDesktopLink(link),
+          const PhoneLink(number: '#31#112', scheme: 'tel'),
+          reason: link,
+        );
+      }
+      expect(classifyDesktopLink('tel:*31#112'), const PhoneLink(number: '*31#112', scheme: 'tel'));
+      expect(
+        classifyDesktopLink('tel:#31#%2B49-30-23125417'),
+        const PhoneLink(number: '#31#+493023125417', scheme: 'tel'),
+      );
+      expect(
+        classifyDesktopLink('sip:#31#202@pbx.fernhill.example'),
+        const PhoneLink(number: '#31#202', scheme: 'sip'),
+      );
+      // Text after it is a fragment
+      expect(classifyDesktopLink('tel:03023125417#contact'), const PhoneLink(number: '03023125417', scheme: 'tel'));
+    });
+
     test('a phone link without a number, or something else, asks for nothing', () {
       expect(classifyDesktopLink('tel:'), isNull);
       expect(classifyDesktopLink('sip:alice@pbx.fernhill.example'), isNull);

@@ -3,6 +3,8 @@
  * to dial, or a name to search for. Pure functions, unit tested.
  */
 
+import { withoutTrunkZero } from '#lib/caller/smartpaste.ts';
+
 /** The keys of the dial pad with the letters printed on them. */
 export const KEYPAD: readonly { key: string; letters: string }[] = [
 	{ key: '1', letters: '' },
@@ -37,12 +39,12 @@ export function isNumberLike(text: string): boolean {
 /**
  * The number in a text people pasted: "+49 (30) 231 25-000" gives
  * "+493023125000", "tel:+49-30-23125000" the same. A "(0)" after the
- * country code goes, as people write it in Germany. Returns null for a
- * text that is no number.
+ * country code goes, as people write it in Germany, but not that of a
+ * landline in Italy. Returns null for a text that is no number.
  */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim().replace(/^tel:/i, '');
-	t = t.replace(/^(\+\d{1,3})\s*\(0\)/, '$1');
+	t = withoutTrunkZero(t);
 	if (!isNumberLike(t)) return null;
 	const plus = t.startsWith('+');
 	const digits = t.replace(/[^0-9*#]/g, '');

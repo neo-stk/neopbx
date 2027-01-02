@@ -47,6 +47,12 @@ describe('the settings', () => {
 		expect(new Config(folder, sealer()).load().faxBackground).toBe(false);
 	});
 
+	it('remember across restarts that the fax printer was used', () => {
+		const folder = dir();
+		new Config(folder, sealer()).save({ ...DEFAULTS, faxUsed: true });
+		expect(new Config(folder, sealer()).load().faxUsed).toBe(true);
+	});
+
 	it('keep every system address sealed by the system’s key store', () => {
 		const d = dir();
 		const c = new Config(d, sealer());

@@ -29,7 +29,7 @@ func (c *Call) ShowCaller(r *Routing, d *Decision, by Extension) {
 	// The first leg is the caller's own, not one this server dialled that
 	// became the first (a call moved out, a takeover)
 	l := c.caller
-	if l == nil || len(c.legs) == 0 || l != c.legs[0] || l.Role != RoleCaller || c.rec.Direction != DirectionInbound || c.rec.Anonymous ||
+	if l == nil || !c.startedBy(l) || l.Role != RoleCaller || c.rec.Direction != DirectionInbound || c.rec.Anonymous ||
 		l.anonymous || !numbering.SubscriberNumber(l.e164) {
 		return
 	}

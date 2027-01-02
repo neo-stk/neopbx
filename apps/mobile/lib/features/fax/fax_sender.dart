@@ -321,6 +321,8 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
           FaxScanProblem.failed => context.l10n.faxRefuseFailed,
         },
       );
+    } on Object {
+      if (mounted) setState(() => _problem = context.l10n.faxRefuseFailed);
     }
   }
 

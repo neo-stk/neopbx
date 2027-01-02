@@ -1087,6 +1087,17 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failList;
   ApiException? failMessages;
   ApiException? failSend;
+  ApiException? failEdit;
+
+  /// For tests: a read after an id gives the last messages again.
+  bool repeatsMessages = false;
+
+  /// How often messages after an id were read.
+  int newerReads = 0;
+
+  /// What the next sends wait for, and a people search by its text.
+  Future<void>? holdSend;
+  final holdPeople = <String, Future<void>>{};
   ApiException? failUpload;
   Duration delay;
 
@@ -1436,7 +1447,11 @@ class FakeChatRepository implements ChatRepository {
     if (failMessages != null) throw failMessages!;
     final all = _messages[id] ?? const <ChatMessage>[];
     if (afterId != null && afterId.isNotEmpty) {
-      final newer = all.where((m) => compareChatIds(m.id, afterId) > 0).take(limit).toList();
+      newerReads++;
+      if (repeatsMessages && newerReads > 5) throw StateError('asked forever');
+      final newer = repeatsMessages
+          ? all.sublist(max(0, all.length - limit))
+          : all.where((m) => compareChatIds(m.id, afterId) > 0).take(limit).toList();
       return ChatMessagePage(items: newer, total: all.length, limit: limit, offset: 0, hasMore: false);
     }
     final end = max(0, all.length - offset);
@@ -1454,6 +1469,7 @@ class FakeChatRepository implements ChatRepository {
     String? clientId,
   }) async {
     await _pause();
+    await holdSend;
     if (failSend != null) throw failSend!;
     final conv = await getConversation(id);
     final now = DateTime.now().toUtc();
@@ -1539,6 +1555,7 @@ class FakeChatRepository implements ChatRepository {
   @override
   Future<ChatMessage> editMessage(String messageId, String body) async {
     await _pause();
+    if (failEdit != null) throw failEdit!;
     for (final entry in _messages.entries) {
       final idx = entry.value.indexWhere((m) => m.id == messageId);
       if (idx < 0) continue;
@@ -1961,6 +1978,7 @@ class FakeChatRepository implements ChatRepository {
   Future<List<ChatPersonResult>> listPeople({String? search, int limit = 100}) async {
     await _pause();
     final q = (search ?? '').trim().toLowerCase();
+    await holdPeople[q];
     if (q.isEmpty) return List.unmodifiable(_people.take(limit));
     return List.unmodifiable(
       _people

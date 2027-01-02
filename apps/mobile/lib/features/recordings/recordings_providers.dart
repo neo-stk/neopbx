@@ -56,31 +56,42 @@ class RecordingsController extends AsyncNotifier<RecordingsState> {
     return RecordingsState(items: page.items, total: page.total);
   }
 
+  /// Another phone system since [repo] was asked: its list has begun anew.
+  bool _stale(RecordingsRepository repo) => !ref.mounted || !identical(repo, ref.read(recordingsRepositoryProvider));
+
   Future<void> refresh() async {
+    final repo = ref.read(recordingsRepositoryProvider);
     try {
       final shown = state.value?.items.length ?? 0;
-      final page = await ref.read(recordingsRepositoryProvider).list(limit: shown.clamp(pageSize, 500));
-      if (ref.mounted) state = AsyncData(RecordingsState(items: page.items, total: page.total));
+      final page = await repo.list(limit: shown.clamp(pageSize, 500));
+      if (!_stale(repo)) state = AsyncData(RecordingsState(items: page.items, total: page.total));
     } on Object catch (e, stack) {
-      if (ref.mounted && !state.hasValue) state = AsyncError(e, stack);
+      if (!_stale(repo) && !state.hasValue) state = AsyncError(e, stack);
     }
   }
 
   Future<void> loadMore() async {
     final now = state.value;
     if (now == null || now.loadingMore || !now.hasMore) return;
+    final repo = ref.read(recordingsRepositoryProvider);
     state = AsyncData(RecordingsState(items: now.items, total: now.total, loadingMore: true));
-    var items = now.items;
-    var total = now.total;
+    ({List<RecordingEntry> items, int total})? page;
     try {
-      final page = await ref.read(recordingsRepositoryProvider).list(limit: pageSize, offset: now.items.length);
-      final known = {for (final r in now.items) r.id};
-      items = [...now.items, ...page.items.where((r) => known.add(r.id))];
-      total = page.items.isEmpty ? items.length : page.total;
+      page = await repo.list(limit: pageSize, offset: now.items.length);
     } on Object {
       // The next scroll or tap asks again.
     }
-    if (ref.mounted) state = AsyncData(RecordingsState(items: items, total: total));
+    if (_stale(repo)) return;
+    // Without a recording deleted meanwhile
+    final latest = state.value ?? now;
+    final known = {for (final r in latest.items) r.id};
+    final items = [...latest.items, ...?page?.items.where((r) => known.add(r.id))];
+    final total = page == null
+        ? latest.total
+        : page.items.isEmpty
+        ? items.length
+        : page.total;
+    state = AsyncData(RecordingsState(items: items, total: total));
   }
 
   /// Deletes [entry]. It leaves the list only once the server says it is

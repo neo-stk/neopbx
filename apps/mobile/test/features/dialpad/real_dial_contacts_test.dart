@@ -319,7 +319,11 @@ void main() {
       ],
     );
 
-    final repo = RealDialContactsRepository(connection: connection, deviceContacts: deviceContacts);
+    final repo = RealDialContactsRepository(
+      connection: connection,
+      deviceContacts: deviceContacts,
+      country: () async => 'DE',
+    );
 
     // Colleague match + recent rank boost + live presence.
     final lea = await repo.candidates('202');
@@ -373,6 +377,39 @@ void main() {
     final leaIdle = await repo.candidates('202');
     expect(leaIdle.first.presence, PresenceKind.available);
     expect(server.recordedRequests.length, requestCount);
+  });
+
+  test("a colleague's extension is never merged with an outside number that ends the same", () async {
+    final server = _FakeDialServer();
+    final connection = await server.start();
+    addTearDown(server.close);
+    final repo = RealDialContactsRepository(
+      connection: connection,
+      deviceContacts: FakeDeviceContacts(
+        permission: ContactsPermission.granted,
+        contacts: const [
+          DeviceContact(
+            id: 'out',
+            name: 'Taxi Letzebuerg',
+            numbers: [DeviceContactNumber(number: '+352 202')],
+          ),
+          DeviceContact(
+            id: 'in',
+            name: 'Lea at work',
+            numbers: [DeviceContactNumber(number: '202')],
+          ),
+        ],
+      ),
+      country: () async => 'LU',
+    );
+    Future<List<String>> names(String typed) async => [
+      for (final c in rankMatches(typed, await repo.candidates(typed), country: 'LU')) c.name,
+    ];
+    final typed = await names('202');
+    expect(typed.first, 'Lea Brandt');
+    expect(typed, contains('Taxi Letzebuerg'));
+    expect(typed, isNot(contains('Lea at work')), reason: 'the extension itself, saved as a contact');
+    expect((await names('+352 202')).first, 'Taxi Letzebuerg');
   });
 
   test('skips device contacts when permission is not granted and tolerates 403 on company phonebook', () async {
@@ -480,7 +517,12 @@ void main() {
           ),
       ],
     );
-    final repo = RealDialContactsRepository(connection: connection, deviceContacts: deviceContacts, maxPerSource: 5000);
+    final repo = RealDialContactsRepository(
+      connection: connection,
+      deviceContacts: deviceContacts,
+      country: () async => 'DE',
+      maxPerSource: 5000,
+    );
     // Warm up load and index once, then measure per-keypress candidate + rank lookup.
     await repo.candidates('2');
 
@@ -506,7 +548,7 @@ void main() {
         ),
     ];
 
-    final index = ContactSearchIndex(contacts);
+    final index = ContactSearchIndex(contacts, country: 'DE');
     expect(index.length, 5000);
     index.search('2');
 
@@ -515,7 +557,7 @@ void main() {
     for (final q in queries) {
       final hits = index.search(q);
       expect(hits, isNotEmpty, reason: 'query "$q" should match');
-      final repoHits = rankMatches(q, await repo.candidates(q));
+      final repoHits = rankMatches(q, await repo.candidates(q), country: 'DE');
       expect(repoHits, isNotEmpty, reason: 'repository query "$q" should match');
     }
     sw.stop();

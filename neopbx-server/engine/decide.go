@@ -109,11 +109,12 @@ type TrunkChoice struct {
 	// waited marks a hop of an emergency call that has its turn again after the short
 	// first round, with its whole ring time (OutboundDial.owe); silent says that it was
 	// dialled in that round and said nothing, not that Asterisk refused it, and turn is
-	// its place in the route. rang says that it rang when it was left. byAddress dials the server's address, which Asterisk does
-	// not refuse for a check without an answer, and atLast says that this is the call's
-	// last resort for the hop.
-	waited, silent, rang, byAddress, atLast bool
-	turn                                    int
+	// its place in the route. rang says that it rang when it was left. byAddress dials the
+	// server's address, which Asterisk does not refuse for a check without an answer, and
+	// atLast says that this is the call's last resort for the hop. sooner marks one that
+	// goes before others for a check that was answered (isSooner).
+	waited, silent, rang, byAddress, atLast, sooner bool
+	turn                                            int
 }
 
 // Decision is what happens to a number one extension dials.

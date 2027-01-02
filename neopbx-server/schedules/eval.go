@@ -132,13 +132,22 @@ func runOf(date, endDate string, yearly bool) (r run, ok bool) {
 }
 
 // in is the run that starts in a year: a yearly one has the same months
-// and days every year.
+// and days every year, however many days lie between them. In a year
+// without 29 February a run that starts on it starts on 1 March, and one
+// that ends on it ends on 28 February.
 func (r run) in(year int) run {
 	if !r.yearly {
 		return r
 	}
 	s := time.Date(year, r.start.Month(), r.start.Day(), 0, 0, 0, 0, time.UTC)
-	return run{start: s, end: s.Add(r.end.Sub(r.start))}
+	if r.end.Equal(r.start) {
+		return run{start: s, end: s}
+	}
+	e := time.Date(year+r.end.Year()-r.start.Year(), r.end.Month(), r.end.Day(), 0, 0, 0, 0, time.UTC)
+	if e.Month() != r.end.Month() {
+		e = e.AddDate(0, 0, -1)
+	}
+	return run{start: s, end: e}
 }
 
 // covers reports whether a run has a day (midnight UTC of the local date).

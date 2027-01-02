@@ -621,12 +621,28 @@ whose provider answers has its turn after the ringing line's ring time. In the e
 after 4 seconds, 8 over TCP and TLS, and every 5 seconds from then on (`checkResting`, `quietAgain`), and so is its own
 provider: Asterisk repeats a call only after up to 16 seconds. One whose provider answers is dialled at once
 (`isSooner`), after Asterisk said that nothing came back from the ringing line and has hung it up. That line has the next
-turn, with its whole ring time (`waitsAgain`).
+turn, with its whole ring time (`waitsAgain`). While Asterisk cannot say it, the line keeps the call.
 
 - A line that answered anything, also with `100 Trying`, keeps its ring time.
-- A hop goes before others twice in a call at most (`soonerMost`): a provider may answer checks and no calls.
-- What this saves is not lost for the lines behind it: refused hops are checked until each line would have had its time
-  one after the other (`wholeRounds.until`).
+- A line whose own provider answers a check keeps the call for 5 seconds more (`aliveFor`): it is there, and may only be
+  slow with the call. An answer of another provider waits half a second for that one (`ownFirst`).
+- A hop goes before others once in a call, since a provider may answer checks and no calls. When it says nothing either,
+  it is left after the time of the short round, and has its own turn later.
+- What this saves is not lost for the lines behind it: from the first time on, refused hops are checked until each hop
+  of the route would have had its ring time (`wholeRounds.until`).
+
+While the call waits with no line ringing (`waitsForRoute`), the resting hops are checked every 5 seconds too (`waits`).
+
+**The call has an end** (`overdue`), also when providers answer checks and take no call. Its time is what the rounds over
+the route take when every hop is left each time (`mostTime`): each round is one hop shorter, the last hop rings for the
+outbound ring time, and 8 seconds for each hop come on top for the short first round. It is 14 ring times at most, seven
+minutes by default, and never less than one whole turn for each hop. After it no hop is dialled in turn any more, and
+each resting hop has its try by address. Then a line still rings for the outbound ring time (`ringsLast`), since an emergency
+service may answer late, and each hop of a long route rang only for the ring time per line until then. It is the line
+that rings as the time is over: it goes on, or is dialled once more when a resting hop came in between. When none rings, it is
+the hop that rang last. At the end the caller hears the announcement. A server that takes the call over gives it the
+time anew. When the last line rang for the outbound ring time before the time was over and nobody answered, the resting
+hops have their try by address too before the call ends.
 
 The snapshot keeps all of it among the hops the dial left: `waited` for one that has its turn to come, `refused` for one
 that rests. A server that does not know the first goes back to it as to any hop it left. A server that takes the call

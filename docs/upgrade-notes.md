@@ -3,6 +3,48 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Call flows that call a number the caller enters
+
+A call flow's steps **Put the call through** and **Call someone** have a new setting for numbers that are filled in during the call:
+**May reach**. Published flows work as before, except where the number comes from the caller, for example an extension they
+enter: such a step now reaches internal numbers only. With an outside number the call goes to the flow's fallback, or the
+caller hears that the service is not available.
+
+Look before the update which of your flows do this: steps with a number such as `{{digits}}`. After the update Admin
+Home names them under **Needs attention**. To allow outside numbers, open the step, set **May reach** to **Outside numbers
+too** and publish the flow. A number from the caller then goes to countries whose number plan NeoPBX has: Austria, Belgium,
+Czechia, Denmark, France, Germany, Ireland, Italy, Liechtenstein, Luxembourg, the Netherlands, Poland, Spain, Switzerland,
+the United Kingdom, the United States and Canada. For any other country, name it under **Allowed countries** in **Limits of
+outside calls**. That list holds for every outside call: once it has an entry, no call goes to a country it doesn't name,
+except your own. Premium, shared-cost and personal numbers stay closed to callers, and so do the satellite and service codes
+such as +870 and +979.
+
+A number that a web request or a lookup returns works as before, and the step shows a warning until you
+choose what it may reach. **Internal numbers only** is the safe choice. Calling the caller's own number back needs no change.
+
+## Outside calls without a department have a limit
+
+Outside calls that belong to no department, such as a line's default destination that points at an outside number, now count
+together against the server's call limits. With the default that is **three at once for all of them**, and three hours each.
+One more is refused, and the event log says so once a day at most. If you forward more calls than that this way, raise
+**Outside calls at once per extension** under **Settings**, **Sign-in and security**, **Limits of outside calls**. The same number holds for each
+extension. Or enter the number the calls come in on,
+such as the main number, with a department: then its calls count for that department and have its places. After the update
+Admin Home says when more were up at once in the last 30 days than the limit lets through.
+
+## Snom, Mitel and AudioCodes phones load the phonebook
+
+Where **Phones load the phonebook** is on in the provisioning settings, these phones load it too from their next fetch, as
+Yealink and Grandstream phones do. On a Snom phone the list replaces the phone's own directory: entries that somebody typed
+in at the phone are deleted. To keep them, turn the setting off before the update, or give that phone a phone book address of
+its own under **More settings**.
+
+## Grandstream phones leave their own call features to NeoPBX
+
+On Grandstream desk phones the phone's own star codes and local call features are off from the phone's next fetch, so its do
+not disturb button can set the person's status. A call forward that somebody set in the phone's own menu may stop then. Set
+it in NeoPBX instead: **Settings**, **Forwarding**, or the dial codes.
+
 ## Web callers and apps are heard after a change of the network
 
 Somebody who changes their network during a call while muted, for example from Wi-Fi to mobile data, is heard again when

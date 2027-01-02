@@ -477,7 +477,8 @@ class FaxPopupSession {
     for (final fax in recent) {
       if (fax.incoming || fax.remoteNumber.isEmpty) continue;
       final key = faxNumberKey(fax.remoteNumber);
-      if (fax.remoteName.toLowerCase().contains(query.toLowerCase()) || (digits.isNotEmpty && key.contains(digits))) {
+      if (fax.remoteName.toLowerCase().contains(query.toLowerCase()) ||
+          (digits.isNotEmpty && (key.contains(digits) || faxNumberMatches(fax.remoteNumber, query)))) {
         matches.putIfAbsent(key, () => [fax.remoteName, fax.remoteNumber]);
       }
     }
@@ -509,7 +510,8 @@ class FaxPopupSession {
       _document = joined;
       _item = controller.heldPrintout;
       _error = null;
-    } else {
+    } else if (_another) {
+      // Still there, so the pages were too many; one cancelled meanwhile leaves nothing to say
       _error = _l10n.faxRefuseTooManyPages('${_limits?.maxPages ?? 200}');
     }
     _render();

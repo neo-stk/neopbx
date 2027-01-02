@@ -31,7 +31,7 @@ func TestTheBackupStatusShowsTheLatestRestore(t *testing.T) {
 		at := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)
 		restored := backup.RestoredBackup{ID: "neopbx-20261214-023000-scheduled-1a2b3c", CreatedAt: at.Add(-24 * time.Hour),
 			SkippedPostgresLines: map[string]int{"CREATE": 12, "COMMENT": 3}, AdjustedPostgresSequences: []string{"calls_id_seq"}}
-		put("last.json", backup.Result{Backup: restored, RestoredAt: at, RequestedBy: "olivia"})
+		put("last.json", backup.Result{Backup: restored, RestoredAt: at, RequestedBy: "olivia", NotCompared: []string{"passkeys"}})
 		put("attempt.json", backup.Attempt{BackupID: restored.ID, At: at, Outcome: "restored", SkippedPostgresLines: restored.SkippedPostgresLines})
 		last := func() map[string]any {
 			return owner.do("GET", "/api/backups/status", nil).want(t, 200, "status").data()["last_restore"].(map[string]any)
@@ -40,6 +40,9 @@ func TestTheBackupStatusShowsTheLatestRestore(t *testing.T) {
 		skipped, _ := lr["skipped_postgres_lines"].(map[string]any)
 		if lr["outcome"] != "restored" || lr["error"] != nil || skipped["CREATE"] != float64(12) || skipped["COMMENT"] != float64(3) {
 			t.Errorf("a restore that went through: %v", lr)
+		}
+		if parts, _ := lr["not_compared"].([]any); len(parts) != 1 || parts[0] != "passkeys" {
+			t.Errorf("what could not be compared: %v", lr["not_compared"])
 		}
 		put("attempt.json", backup.Attempt{BackupID: restored.ID, At: at.Add(time.Hour), Outcome: "rolled_back", Code: "restore_failed", RequestedBy: "olivia"})
 		lr = last()

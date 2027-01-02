@@ -273,7 +273,6 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.registrationRefused => l10n.callErrorRegistrationRefused,
     CallNoticeKind.network => l10n.callErrorNetwork,
     CallNoticeKind.moveRinging => l10n.callMoveRinging(notice.deviceName ?? ''),
-    CallNoticeKind.moveDone => l10n.callMoveDone(notice.deviceName ?? ''),
     CallNoticeKind.moveFailed => notice.detail ?? l10n.callMoveFailed,
     CallNoticeKind.moveBusy => l10n.callMoveFailedBusy(notice.deviceName ?? ''),
     CallNoticeKind.moveDeclined => l10n.callMoveFailedDeclined(notice.deviceName ?? ''),
@@ -317,6 +316,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
       _boundService = source;
       source.onRequestPermission = _showPermissionReason;
     }
+    if (source is MobileCallService) source.mobileName = context.l10n.callMoveMobile;
     ref.listen(callNoticesProvider, (_, next) {
       final notice = next.value;
       if (notice != null) _handleNotice(notice);

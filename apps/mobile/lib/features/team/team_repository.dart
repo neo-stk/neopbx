@@ -110,7 +110,7 @@ class ServerTeamRepository implements TeamRepository {
       for (final p in presence)
         () {
           final displayName = p.name.trim().isNotEmpty ? p.name.trim() : p.number;
-          final extra = _extraNumbersFor(displayName, p.number, phonebookByName, country);
+          final extra = _extraNumbersFor(displayName, p.number, phonebookByName);
           return TeamColleague(
             extensionId: p.extensionId,
             number: p.number,
@@ -321,13 +321,12 @@ class ServerTeamRepository implements TeamRepository {
     String name,
     String extension,
     Map<String, List<TeamNumber>> phonebookByName,
-    String? country,
   ) {
     final matches = phonebookByName[name.trim().toLowerCase()];
     if (matches == null || matches.isEmpty) return const [];
     return [
       for (final m in matches)
-        if (!sameNumber(m.number, extension, country: country)) m,
+        if (dialDigits(m.number) != extension) m,
     ];
   }
 

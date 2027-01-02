@@ -230,8 +230,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
 
   Future<void> _submit() async {
     final text = _inputCtrl.text;
-    await ref.read(chatThreadProvider(widget.conversationId).notifier).submitText(text);
-    _inputCtrl.clear();
+    final id = widget.conversationId;
+    final done = await ref.read(chatThreadProvider(id).notifier).submitText(text);
+    if (done && mounted && widget.conversationId == id) _inputCtrl.clear();
   }
 
   @override
@@ -385,7 +386,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
             Padding(
               padding: const EdgeInsets.fromLTRB(NeoSpace.s4, NeoSpace.s2, NeoSpace.s4, 0),
               child: _InlineBanner(
-                text: _bannerNotice ?? thread.actionError!,
+                text: _bannerNotice ?? (thread.actionError!.isEmpty ? l10n.chatActionFailed : thread.actionError!),
                 isError: _bannerNotice != null ? _bannerIsError : true,
                 onOpenSettings: _bannerNotice != null && _bannerCameraOff
                     ? () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings())
@@ -872,8 +873,14 @@ class _MessageTile extends StatelessWidget {
     final l10n = context.l10n;
     final c = context.neo;
     final time = formatTimeOfDay(message.createdAt);
-    final delivery = isMine ? deliveryLabel(message.delivery, l10n) : '';
-    final deliveryFailed = isMine && message.delivery == 'failed';
+    final deliveryUnknown = message.delivery == 'failed' && message.deliveryError == 'outcome_unknown';
+    // It may have gone out: who reads "Not delivered" would send it a second time
+    final delivery = !isMine
+        ? ''
+        : deliveryUnknown
+        ? l10n.chatDeliveryUnknown
+        : deliveryLabel(message.delivery, l10n);
+    final deliveryFailed = isMine && message.delivery == 'failed' && !deliveryUnknown;
 
     return Padding(
       padding: EdgeInsets.only(top: showAuthor ? NeoSpace.s3 : NeoSpace.s2),

@@ -34,7 +34,13 @@ enum StripSection { recent, team, contacts, chat, voicemail, fax, settings, call
 
 @immutable
 class StripState {
-  const StripState({this.expanded = false, this.section = StripSection.recent, this.query = '', this.popup = false});
+  const StripState({
+    this.expanded = false,
+    this.section = StripSection.recent,
+    this.query = '',
+    this.pasted = false,
+    this.popup = false,
+  });
 
   /// The column is open beside the strip.
   final bool expanded;
@@ -43,14 +49,19 @@ class StripState {
   /// What the person types in the column's field.
   final String query;
 
+  /// [query] came from the clipboard, at least in part: a number in it is
+  /// read out of the text, where a typed one is called as typed.
+  final bool pasted;
+
   /// The window is the small incoming-call window: a call rings while the
   /// app was in the tray.
   final bool popup;
 
-  StripState copyWith({bool? expanded, StripSection? section, String? query, bool? popup}) => StripState(
+  StripState copyWith({bool? expanded, StripSection? section, String? query, bool? pasted, bool? popup}) => StripState(
     expanded: expanded ?? this.expanded,
     section: section ?? this.section,
     query: query ?? this.query,
+    pasted: (query ?? this.query).isNotEmpty && (pasted ?? this.pasted),
     popup: popup ?? this.popup,
   );
 
@@ -60,10 +71,11 @@ class StripState {
       other.expanded == expanded &&
       other.section == section &&
       other.query == query &&
+      other.pasted == pasted &&
       other.popup == popup;
 
   @override
-  int get hashCode => Object.hash(expanded, section, query, popup);
+  int get hashCode => Object.hash(expanded, section, query, pasted, popup);
 }
 
 /// How long the column stays open after the last call ended.
@@ -131,11 +143,28 @@ class StripController extends Notifier<StripState> {
     state = StripState(expanded: true, section: _inCall ? StripSection.call : StripSection.recent, popup: state.popup);
   }
 
-  /// Typing opens the column and searches.
+  /// Typing opens the column and searches. More than one new character at
+  /// once was pasted.
   void type(String query) {
+    final added = _added(state.query, query);
+    final pasted = added > 1 || (state.pasted && added < query.length);
     _fold?.cancel();
     final section = state.section == StripSection.settings ? StripSection.recent : state.section;
-    state = state.copyWith(expanded: true, query: query, section: section);
+    state = state.copyWith(expanded: true, query: query, pasted: pasted, section: section);
+  }
+
+  /// How many characters of [now] are new against [before], in one piece.
+  static int _added(String before, String now) {
+    final most = before.length < now.length ? before.length : now.length;
+    var start = 0;
+    while (start < most && before[start] == now[start]) {
+      start++;
+    }
+    var end = 0;
+    while (end < most - start && before[before.length - 1 - end] == now[now.length - 1 - end]) {
+      end++;
+    }
+    return now.length - start - end;
   }
 
   /// The small incoming-call window, and back.
@@ -232,12 +261,17 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
   final ringing = next?.phase == CallPhase.incoming;
   final popped = ref.read(stripProvider).popup;
   if (ringing && !popped && prev?.phase != CallPhase.incoming) {
-    if (await window.visible()) return;
+    if (await window.visible() || !ref.mounted) return;
+    // Over by now, or the window is up for a call that rang meanwhile
+    if (ref.read(currentCallProvider).value == null || ref.read(stripProvider).popup) return;
     strip.setPopup(true);
     await window.popup(width: popupSize.width.round(), height: popupSize.height.round());
   } else if (!ringing && popped) {
     // Read first: from here on the window's place is written down again
     final place = await windowPlace(window, ref.read(preferencesProvider));
+    if (!ref.mounted || !ref.read(stripProvider).popup) return;
+    // Another call rings by now: the window stays for it
+    if (ref.read(currentCallProvider).value?.phase == CallPhase.incoming) return;
     strip.setPopup(false);
     // A window that does not dock gets its frame and place back; a docked
     // one takes its edge again when it shows.
@@ -245,7 +279,8 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
       await window.undock();
       if (place != null) await window.setFrame(place);
     }
-    if (next != null) {
+    if (!ref.mounted) return;
+    if (ref.read(currentCallProvider).value != null) {
       await window.show();
       strip.show(StripSection.call);
     } else {

@@ -141,6 +141,44 @@ describe('Backup and updates lists', () => {
 		).toHaveLength(1);
 	});
 
+	test('names what a restore could not compare with the server from before, and only then warns', async () => {
+		const restored = (not_compared: string[]) => ({
+			...backupStatus,
+			data: {
+				...backupStatus.data,
+				last_restore: {
+					backup_id: 'b1',
+					backup_created_at: '2026-12-29T02:00:00.000Z',
+					restored_at: '2026-12-30T07:00:00.000Z',
+					safety_backup_id: null,
+					restart_pending: false,
+					restored_env_file: null,
+					requested_by: 'olivia',
+					backup_product_version: '1.5.0',
+					outcome: 'restored',
+					error_code: null,
+					error: null,
+					skipped_postgres_lines: {},
+					adjusted_postgres_sequences: [],
+					not_compared
+				}
+			}
+		});
+		serve({ status: restored(['api_tokens', 'accounts', 'passkeys']) });
+		const { unmount } = render(BackupPage);
+		expect(
+			await screen.findByText(
+				/Could not be compared with the data from before: API tokens, Accounts,? and Passkeys\./
+			)
+		).toBeInTheDocument();
+		unmount();
+		server = fakeServer();
+		serve({ status: restored([]) });
+		render(BackupPage);
+		expect(await screen.findByText(en.backups.restored_title)).toBeInTheDocument();
+		expect(screen.queryByText(/Could not be compared/)).toBeNull();
+	});
+
 	test('says so when there is none, and offers no buttons without backup.run', async () => {
 		session.isOwner = false;
 		session.permissions = ['backup.view'];

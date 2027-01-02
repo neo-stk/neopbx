@@ -3,6 +3,9 @@
 # script needs. Some Windows images come without unzip, and the setup then
 # fails at once ("unzip: command not found").
 #
+# The SDK's archive is compared with the SHA-256 in sums.json before anything of
+# it is unpacked (sdk.sh); update_sums.py writes the sums for a new version.
+#
 # The SDK (about 2 GB) and the pub cache come through ./.github/actions/cache,
 # so only runs on main save them and pull requests restore main's (#1687).
 # The action's own cache would save a copy in every pull request's scope.
@@ -11,6 +14,9 @@
 #     with:
 #       flutter-version-file: apps/mobile/pubspec.yaml
 #       cache: true
+#
+# A release takes neither cache: they hold what a run on main left there after
+# its builds, not only what was compared.
 name: Flutter
 description: subosito/flutter-action with unzip on runners that lack it
 inputs:
@@ -39,13 +45,15 @@ runs:
         RETRY: ${{ github.action_path }}/../../retry.sh
       run: command -v unzip >/dev/null || "$RETRY" 3 300 choco install unzip -y --no-progress
 
-    # Only the version, the paths and the keys; installs nothing
+    # Only the version, the paths and the keys; installs nothing. Flutter has no
+    # archive for Windows on ARM: it takes the one for x64, with Dart's changed below.
     - id: flutter
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
+        architecture: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' && 'x64' || runner.arch }}
         dry-run: 'true'
 
     # The paths go into the job's environment: the cache's save at the end
@@ -62,44 +70,105 @@ runs:
           echo "NEOPBX_PUB_CACHE_PATH=$PUB"
         } >>"$GITHUB_ENV"
 
+    # The archive's system and processor: Windows on ARM takes the one for x64
+    - name: The SDK's pinned sum
+      id: pin
+      shell: bash
+      env:
+        VERSION: ${{ steps.flutter.outputs.VERSION }}
+        ARCH: ${{ steps.flutter.outputs.ARCHITECTURE }}
+      run: |
+        system="$(tr '[:upper:]' '[:lower:]' <<<"$RUNNER_OS")-$ARCH"
+        sum="$(bash "$GITHUB_ACTION_PATH/sdk.sh" sum "$VERSION" "$system")"
+        { echo "system=$system"; echo "sum=$sum"; } >>"$GITHUB_OUTPUT"
+
+    # Named after the sum: only an SDK that was compared with it lies there.
+    # The runner's own processor stands before it, so that no name begins
+    # with another job's: GitHub takes such a cache when it finds no other.
+    # Windows on ARM keeps none: its SDK is changed after the comparison.
+    #
     # actions/cache itself, not ./.github/actions/cache: nested one composite
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Flutter from the cache
-      if: (inputs.cache == 'true') && github.ref == 'refs/heads/main'
+      if: (inputs.cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
-        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.sum }}
 
     - name: Flutter from the cache (restore only)
-      if: (inputs.cache == 'true') && github.ref != 'refs/heads/main'
+      if: (inputs.cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
-        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.sum }}
 
     # The action's rule: the pub cache goes with the SDK's unless set apart
     # actions/cache itself, not ./.github/actions/cache: nested one composite
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Dart's packages from the cache
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref == 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
     - name: Dart's packages from the cache (restore only)
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref != 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && !(runner.os == 'Windows' && runner.arch == 'ARM64') && github.ref != 'refs/heads/main'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
-    # Downloads the SDK only when the cache did not bring it
+    - name: Flutter's SDK, compared with its pinned sum
+      shell: bash
+      env:
+        VERSION: ${{ steps.flutter.outputs.VERSION }}
+        SYSTEM: ${{ steps.pin.outputs.system }}
+      run: bash "$GITHUB_ACTION_PATH/sdk.sh" get "$VERSION" "$SYSTEM" "$NEOPBX_FLUTTER_CACHE_PATH"
+
+    # Finds the SDK there and only sets the paths
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
+        architecture: ${{ runner.os == 'Windows' && runner.arch == 'ARM64' && 'x64' || runner.arch }}
+
+    # The SDK for x64 brings Dart for x64, which builds nothing for ARM. Dart for
+    # ARM is compared with its own sum, then Flutter's tool is built with it.
+    - name: Dart for Windows on ARM, compared with its pinned sum
+      if: runner.os == 'Windows' && runner.arch == 'ARM64'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $pins = Get-Content "$env:GITHUB_ACTION_PATH/sums.json" -Raw | ConvertFrom-Json
+        $dart = $pins.dart.'windows-arm64'
+        if ($dart.sha256 -notmatch '^[0-9a-f]{64}$' -or $dart.archive -cne "flutter/$($pins.engine)/dart-sdk-windows-arm64.zip") {
+          Write-Error "sums.json names no Dart for Windows on ARM that belongs to the engine $($pins.engine). update_sums.py beside it writes it."
+        }
+        $root = "$env:NEOPBX_FLUTTER_CACHE_PATH/flutter"
+        $cache = "$root/bin/cache"
+        $zip = "$env:RUNNER_TEMP/dart-sdk-windows-arm64.zip"
+        curl.exe -fsSL --connect-timeout 15 --retry 5 --retry-all-errors -o $zip "https://storage.googleapis.com/flutter_infra_release/$($dart.archive)"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+        if ($got -cne $dart.sha256) { Write-Error "$($dart.archive) has the SHA-256 $got, not $($dart.sha256). Nothing of it was unpacked." }
+        if (Test-Path "$cache/dart-sdk") { Remove-Item -Recurse -Force "$cache/dart-sdk" }
+        7z x -y "-o$cache" $zip -bd | Out-Null
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Remove-Item -Force $zip
+        Set-Content "$cache/engine-dart-sdk.stamp" $pins.engine -Encoding Ascii
+        Remove-Item -Force "$cache/flutter_tools.stamp", "$cache/flutter_tools.snapshot" -ErrorAction SilentlyContinue
+        $version = & "$root/bin/dart.bat" --version 2>&1 | Out-String
+        Write-Host $version
+        if ($version -notmatch 'windows_arm64') { Write-Error "This Dart isn't for ARM: $version" }
+        & "$root/bin/flutter.bat" precache --windows
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # A later version of that action could fetch one of its own
+    - name: Flutter on the path is the compared one
+      shell: bash
+      run: '[ "$(command -v flutter)" -ef "$NEOPBX_FLUTTER_CACHE_PATH/flutter/bin/flutter" ] || { echo "::error::flutter is $(command -v flutter), not the compared SDK"; exit 1; }'

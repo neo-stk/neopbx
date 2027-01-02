@@ -12,6 +12,7 @@
 	import Menu from '#lib/ui/Menu.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
+	import FilePicker from '#lib/ui/FilePicker.svelte';
 	import Btn from './Btn.svelte';
 	import { bookChanged } from './contacts.svelte.ts';
 	import IconBtn from './IconBtn.svelte';
@@ -126,8 +127,7 @@
 	onclose={() => (importOpen = false)}
 >
 	<p class="copy">{t('webcaller.contacts.import_hint')}</p>
-	<input
-		type="file"
+	<FilePicker
 		accept=".csv,.vcf,text/csv,text/vcard"
 		aria-label={t('webcaller.contacts.import_file')}
 		onchange={(e) => {
@@ -148,12 +148,6 @@
 	.copy {
 		margin: 0;
 		color: var(--np-ink-2);
-	}
-	input {
-		width: 100%;
-		padding: 4px;
-		color: var(--np-ink);
-		font: inherit;
 	}
 	.err {
 		margin: 0;

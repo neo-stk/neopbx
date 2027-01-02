@@ -158,7 +158,13 @@ number are not offered a callback.
 - A queue never follows an agent's forward rules (busy, always, no answer).
 - Agent states: `available`, `ringing`, `busy` (on any call, or talking on their mobile),
   `wrap_up`, `on_break`, `logged_out`.
-- After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`.
+- After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`. An agent who
+  hands the call on (a transfer, a parked call) has their wrap-up from then, and the talk time counts up
+  to then; if the call comes back to them, they have another wrap-up after it.
+- An agent who becomes free, also because a call they handed on goes on without them, gets the next
+  waiting caller at once.
+- A queue call the agent moves to another device or to their mobile stays theirs: they are `busy` on it
+  until it ends.
 
 ### Office hours
 

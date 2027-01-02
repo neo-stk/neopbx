@@ -67,8 +67,17 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 	} else {
 		rel, err = a.Source.Exact(ctx, version)
 	}
+	// What stops the update before it changes anything; the page says it
+	failed := func(to string, err error) (Result, error) {
+		res := Result{From: a.Version, To: to, Outcome: OutcomeFailed, At: now().UTC(), Error: err.Error(), Reason: reasonOf(err)}
+		_ = WriteResult(a.DataDir, res)
+		return res, err
+	}
 	if err != nil {
-		return Result{}, err
+		if version == "" {
+			return Result{}, err
+		}
+		return failed(version, err)
 	}
 	if c, ok := Compare(rel.Version, a.Version); ok && c <= 0 {
 		return Result{}, fmt.Errorf("%w: %s, running %s", ErrNotNewer, rel.Version, a.Version)
@@ -105,7 +114,7 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 	defer os.RemoveAll(stage)
 	staged, err := a.Source.Download(ctx, rel, stage, a.GOOS, a.GOARCH)
 	if err != nil {
-		return Result{}, err
+		return failed(rel.Version, err)
 	}
 	res := Result{From: a.Version, To: rel.Version, At: now().UTC()}
 	prev, err := Swap(p, staged)

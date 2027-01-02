@@ -605,6 +605,9 @@ static int first_hop(char **hostp, const sipcore_account *a)
 }
 
 
+static void account_free(struct account_ref *ref, bool destroy);
+
+
 static int do_account_add(void *arg)
 {
 	struct account_args *x = arg;
@@ -712,6 +715,12 @@ static int do_account_add(void *arg)
 	ua = NULL;
 	if (a->register_seconds > 0)
 		err = ua_register(ref->ua);
+	if (err) {
+		/* An account that was refused is not there: it can be added
+		 * again, corrected. */
+		account_free(ref, true);
+		ref = NULL;
+	}
  out:
 	/* Not in the list yet: ref->ua and ua are still both held. */
 	if (ref && ua) {
@@ -902,6 +911,36 @@ static void dtmf_destructor(void *arg)
 }
 
 
+/* The keys pressed first of those the call still has to send. */
+static struct dtmf_job *dtmf_first(const char *call)
+{
+	struct le *le;
+
+	for (le = g.dtmfs.head; le; le = le->next) {
+		struct dtmf_job *j = le->data;
+		if (0 == str_cmp(j->call, call))
+			return j;
+	}
+	return NULL;
+}
+
+
+static void dtmf_step(void *arg);
+
+
+/* j is done; the keys pressed meanwhile follow after the pause. */
+static void dtmf_done(struct dtmf_job *j)
+{
+	struct dtmf_job *next;
+
+	list_unlink(&j->le);
+	next = dtmf_first(j->call);
+	if (next)
+		tmr_start(&next->tmr, 60, dtmf_step, next);
+	mem_deref(j);
+}
+
+
 /* Each key is held for 100 ms, then 60 ms of pause, as a desk phone does. */
 static void dtmf_step(void *arg)
 {
@@ -909,7 +948,7 @@ static void dtmf_step(void *arg)
 	struct call *call = find_call(j->call);
 
 	if (!call) {
-		mem_deref(j);
+		dtmf_done(j);
 		return;
 	}
 	if (j->down) {
@@ -921,7 +960,7 @@ static void dtmf_step(void *arg)
 			event_for_call(&e, SIPCORE_EVENT_DTMF_SENT, call);
 			str_ncpy(e.text, j->keys, sizeof(e.text));
 			push(&e);
-			mem_deref(j);
+			dtmf_done(j);
 			return;
 		}
 		tmr_start(&j->tmr, 60, dtmf_step, j);
@@ -948,8 +987,10 @@ static int do_dtmf(void *arg)
 		mem_deref(j);
 		return ENOMEM;
 	}
+	/* One key at a time: these wait for those still being sent. */
+	if (!dtmf_first(x->call))
+		tmr_start(&j->tmr, 0, dtmf_step, j);
 	list_append(&g.dtmfs, &j->le, j);
-	tmr_start(&j->tmr, 0, dtmf_step, j);
 	return 0;
 }
 

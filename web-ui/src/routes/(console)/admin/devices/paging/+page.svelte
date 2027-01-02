@@ -41,6 +41,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import IntercomDialog from './IntercomDialog.svelte';
 	import PagingGroupSheet from './PagingGroupSheet.svelte';
 
@@ -104,21 +105,10 @@
 	});
 	const departmentName = $derived(new Map(departments.map((d) => [d.id, d.name])));
 
-	let searchInput = $state(untrack(() => q));
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const value = searchInput.trim();
-		if (value === untrack(() => q)) return;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => show(value, 1), 250);
-		return () => clearTimeout(searchTimer);
-	});
-	$effect(() => {
-		const value = q;
-		untrack(() => {
-			if (value !== searchInput.trim()) searchInput = value;
-		});
-	});
+	const typed = searchWord(
+		() => q,
+		(word) => show(word, 1)
+	);
 
 	function show(search: string, p: number) {
 		const parts: string[] = [];
@@ -228,7 +218,7 @@
 		<section class="section" aria-labelledby="paging-groups-title">
 			<h2 id="paging-groups-title" class="sr-only">{t('server.nav.paging')}</h2>
 			<Toolbar class="paging-group-filters">
-				{#snippet search()}<SearchField label={t('paging.search')} bind:value={searchInput} />{/snippet}
+				{#snippet search()}<SearchField label={t('paging.search')} bind:value={typed.text} />{/snippet}
 			</Toolbar>
 			{#if !loading && !loadError && (q || total > PAGE_SIZE)}
 				<div class="list-count" aria-live="polite">

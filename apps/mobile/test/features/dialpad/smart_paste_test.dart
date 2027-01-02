@@ -28,7 +28,10 @@ void main() {
     final container = await pumpApp(
       tester,
       dialClipboard: clipboard,
-      overrides: [callStarterProvider.overrideWithValue(calls)],
+      overrides: [
+        callStarterProvider.overrideWithValue(calls),
+        systemCountryProvider.overrideWith((ref) async => 'DE'),
+      ],
     );
 
     expect(find.text('Call 030 23125 417'), findsOneWidget);

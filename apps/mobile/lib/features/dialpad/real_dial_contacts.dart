@@ -260,8 +260,16 @@ class RealDialContactsRepository implements DialContactsRepository {
     final statusByExtensionId = <String, String>{};
     var hasDeviceContacts = false;
 
+    // An extension is only itself: without a national prefix, as in
+    // Luxembourg, +352 2412 would else be the extension 2412.
+    final extensions = {for (final p in colleagues) p.number};
+    String keyOf(String number) {
+      final digits = dialDigits(number);
+      return extensions.contains(digits) ? 'extension $digits' : canonicalNumber(number, country: country);
+    }
+
     void addIfAbsent(DialContact contact) {
-      final key = canonicalNumber(contact.number, country: country);
+      final key = keyOf(contact.number);
       if (key.isEmpty || byKey.containsKey(key)) return;
       if (contact.source == DialSource.device) hasDeviceContacts = true;
       final entry = _MergedEntry(contact: contact, canonicalKey: key);
@@ -343,7 +351,7 @@ class RealDialContactsRepository implements DialContactsRepository {
           : (call.fromNumber.isNotEmpty ? call.fromNumber : (extNumberById[call.fromExtensionId] ?? ''));
       final dialable = normalizePastedNumber(rawNumber);
       if (dialable.isEmpty) continue;
-      final key = canonicalNumber(dialable, country: country);
+      final key = keyOf(dialable);
       if (key.isEmpty) continue;
 
       final rawName = (outgoing ? call.toName : call.fromName).trim();

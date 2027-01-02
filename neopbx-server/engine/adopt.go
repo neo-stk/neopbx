@@ -199,6 +199,10 @@ type adoptSnapshot struct {
 	// Bridges are other bridges the legs are in, such as a conference
 	// room's: a takeover that waits keeps them from the orphan clean-up.
 	Bridges []string `json:"bridges,omitempty"`
+	// Leaving are channels that may still be in the call's bridge though they
+	// are no part of it any more: a phone is told first that its transfer
+	// worked (letGoOf). A takeover hangs them up.
+	Leaving []string `json:"leaving,omitempty"`
 	// Comps is what the companions that go on across a restart need
 	// (CompanionTakeover), by name.
 	Comps map[string]json.RawMessage `json:"comps,omitempty"`
@@ -325,6 +329,8 @@ type adoptFlags struct {
 	// extension (#2900).
 	CalledBackAt map[string]string `json:"called_back_at,omitempty"`
 	CalledFor    map[string]string `json:"called_for,omitempty"`
+	// CameInWindow is Call.cameInWindow.
+	CameInWindow bool `json:"came_in_window,omitempty"`
 }
 
 type adoptLeg struct {
@@ -336,10 +342,12 @@ type adoptLeg struct {
 	Trunk     string  `json:"trunk,omitempty"`
 	Number    string  `json:"number,omitempty"`
 	E164      string  `json:"e164,omitempty"`
-	Anonymous bool    `json:"anonymous,omitempty"`
-	Exposed   bool    `json:"exposed,omitempty"` // Call.hide
-	Emergency bool    `json:"emergency,omitempty"`
-	CallBack  bool    `json:"call_back,omitempty"`
+	// Joined: the call started with another leg (Leg.joined)
+	Joined    bool `json:"joined,omitempty"`
+	Anonymous bool `json:"anonymous,omitempty"`
+	Exposed   bool `json:"exposed,omitempty"` // Call.hide
+	Emergency bool `json:"emergency,omitempty"`
+	CallBack  bool `json:"call_back,omitempty"`
 	// Placed: a phone the server rang that was in no bridge yet (Leg.placed)
 	Placed    bool           `json:"placed,omitempty"`
 	OnTrunk   bool           `json:"on_trunk,omitempty"`
@@ -491,7 +499,7 @@ func (c *Call) keepForAdoption() {
 		V: adoptVersion, Call: c.ID, State: state, Head: adoptRecord(head), Seg: c.segment, Seq: c.seq, Holds: c.holds,
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, FromBlocked: c.fromBlocked, NameShown: c.nameShown,
 			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered,
-			CalledBackAt: c.calledBackAt, CalledFor: c.calledFor},
+			CalledBackAt: c.calledBackAt, CalledFor: c.calledFor, CameInWindow: c.cameInWindow},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
 		Recording: c.StringValue(ValueRecording), LineNames: c.lineNames,
 	}
@@ -549,6 +557,11 @@ func (c *Call) keepForAdoption() {
 			}
 		}
 	}
+	for _, l := range c.legs {
+		if l.leaving && !l.left && !l.Destroyed {
+			s.Leaving = append(s.Leaving, string(l.Channel))
+		}
+	}
 	for _, l := range legs {
 		if l.bridge != "" && l.bridge != c.bridge && l.bridge != c.holdBridge && !slices.Contains(s.Bridges, string(l.bridge)) {
 			s.Bridges = append(s.Bridges, string(l.bridge))
@@ -565,7 +578,7 @@ func (c *Call) keepForAdoption() {
 		}
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
-			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
+			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
@@ -1795,7 +1808,14 @@ func (s adoptSnapshot) afterLineCut() adoptSnapshot {
 
 // adoptCall rebuilds one call from its snapshot; it returns why it could
 // not, "" once the call is the engine's.
-func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
+func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) (why string) {
+	defer func() {
+		if why == "" {
+			for _, id := range s.Leaving {
+				e.hangUpLeaving(asterisk.ChannelID(id))
+			}
+		}
+	}()
 	if _, taken := e.calls[s.Call]; taken {
 		return "the call id is taken"
 	}
@@ -1835,7 +1855,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				return whyLineLeft
 			}
 		}
-		got := slices.Clone(br.Channels)
+		got := slices.DeleteFunc(slices.Clone(br.Channels), func(id asterisk.ChannelID) bool { return slices.Contains(s.Leaving, string(id)) })
 		slices.Sort(want)
 		slices.Sort(got)
 		if !slices.Equal(want, got) {
@@ -1887,9 +1907,19 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	c := &Call{ID: s.Call, e: e, adopted: true, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, fromBlocked: s.Flags.FromBlocked, nameShown: s.Flags.NameShown,
-		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, calledBackAt: s.Flags.CalledBackAt, calledFor: s.Flags.CalledFor, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
+		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, calledBackAt: s.Flags.CalledBackAt, calledFor: s.Flags.CalledFor, cameInWindow: s.Flags.CameInWindow, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
+	} else if s.Bridge != "" && s.State == adoptApp && !s.Head.Emergency {
+		// The bridge of a talk before the caller was handed on is empty.
+		// Asterisk does not list it for the application, so no clean-up
+		// would find it
+		ctx, cancel := e.command()
+		err := e.port.DestroyBridge(ctx, asterisk.BridgeID(s.Bridge))
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy the empty bridge of a call taken over", "bridge", s.Bridge, "err", err)
+		}
 	}
 	c.rec, c.segment = e.adoptRecordOf(s, legs)
 	if s.Recording != "" {
@@ -2086,6 +2116,16 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.publish(LiveCallChanged)
 	c.save()
 	return ""
+}
+
+// hangUpLeaving hangs up a channel a snapshot names as leaving, beside the
+// loop, until Asterisk answered.
+func (e *Engine) hangUpLeaving(id asterisk.ChannelID) {
+	e.beside(func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) }, func(err error) {
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.after(giveUpLast, func() { e.hangUpLeaving(id) })
+		}
+	})
 }
 
 // takeCompanions gives the call its companions with what the former engine's had to
@@ -2328,7 +2368,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
-		e164: sl.E164, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
+		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }

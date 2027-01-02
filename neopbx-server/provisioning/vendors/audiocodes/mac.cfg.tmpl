@@ -42,6 +42,8 @@ system/ntp/gmt_offset={{.GMTOffset}}
 {{- if .Language}}
 personal_settings/language={{.Language}}
 {{- end}}
+provisioning/corporate_directory_uri={{v .PhonebookURL}}
+lync/corporate_directory/enabled={{if .PhonebookURL}}1{{else}}0{{end}}
 {{- if .VLAN}}
 network/lan/vlan/mode=Manual
 network/lan/vlan/id={{.VLAN}}

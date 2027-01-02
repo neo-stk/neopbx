@@ -82,6 +82,7 @@ String _target(CodeConfig code) {
     case OS.windows:
       return switch (arch) {
         Architecture.x64 => 'windows-x64',
+        Architecture.arm64 => 'windows-arm64',
         _ => throw UnsupportedError('sip_core: no Windows build for $arch'),
       };
     default:

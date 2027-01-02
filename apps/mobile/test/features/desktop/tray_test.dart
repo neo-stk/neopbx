@@ -6,10 +6,12 @@ import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
@@ -442,6 +444,9 @@ void main() {
           trayViewProvider.overrideWithValue(shown ?? view),
           callStarterProvider.overrideWithValue(calls),
           waitingHangupsProvider.overrideWithValue(hangups ?? const _NoHangups()),
+          emergencyUpProvider.overrideWithValue((_) => false),
+          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+          secretStoreProvider.overrideWithValue(MemorySecretStore()),
           if (updates != null) updatesProvider.overrideWith(() => updates),
         ],
       );

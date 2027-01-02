@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
@@ -21,6 +23,7 @@ import 'package:neopbx/l10n/gen/app_localizations_en.dart';
 
 import '../../support/harness.dart';
 import '../../support/settings.dart';
+import '../../support/slow_log.dart';
 
 /// Closing the window while the tray is there (P87): the first close says
 /// once, in one sentence, that the app keeps running so calls still ring;
@@ -82,6 +85,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
   WidgetTester tester, {
   Map<String, String> prefs = const {},
   bool printout = false,
+  bool Function()? emergency,
 }) async {
   final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), const [
     _screen,
@@ -97,6 +101,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
       systemTrayProvider.overrideWithValue(tray),
+      if (emergency != null) emergencyUpProvider.overrideWithValue((_) => emergency()),
       if (printout) faxPrinterProvider.overrideWith(_HeldPage.new),
       desktopLinksProvider.overrideWithValue(const _Links()),
       // The icon is drawn from an image, which needs real time: not here.
@@ -116,9 +121,11 @@ void main() {
     window.close();
     await _settle(tester);
     expect(find.text(l10n.desktopFaxQuitDiscard), findsOneWidget);
+    expect(window.closing, isFalse, reason: 'a new start shows the question');
     await tester.tap(find.text(l10n.desktopFaxQuitBack));
     await _settle(tester);
     expect(window.events, isNot(contains('quit')));
+    expect(window.closing, isFalse, reason: 'the app stays');
     tray.click(TrayAction.quit);
     await _settle(tester);
     final native = tester.binding.handleRequestAppExit();
@@ -128,8 +135,47 @@ void main() {
     await _settle(tester);
     expect(find.text(l10n.desktopFaxQuitDiscard), findsNothing);
     expect(await native, AppExitResponse.exit);
+    expect(window.closing, isTrue, reason: 'a new start waits for the end');
     expect(window.events.where((event) => event == 'quit'), hasLength(1));
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+  }, variant: _desktop);
+
+  testWidgets('Quit never ends the app during an emergency call, also one dialled while the app closes', (
+    tester,
+  ) async {
+    // Looked at as Quit begins, and again once the app could end
+    final up = [true, false, true];
+    final (container, window, _) = await _pump(tester, emergency: () => up.isNotEmpty && up.removeAt(0));
+    final quit = container.read(desktopQuitProvider);
+    for (var i = 0; i < 2; i++) {
+      window.events.clear();
+      final native = tester.binding.handleRequestAppExit();
+      await _settle(tester);
+      expect(await native, AppExitResponse.cancel);
+      expect(window.events, ['show'], reason: 'the call is there to hang up');
+      expect(window.closing, isFalse);
+    }
+    expect(up, isEmpty);
+    final over = quit();
+    await _settle(tester);
+    expect(await over, isTrue);
+  }, variant: _desktop);
+
+  testWidgets('an emergency call dialled while the log is written keeps the app', (tester) async {
+    var up = false;
+    final (_, window, tray) = await _pump(tester, emergency: () => up);
+    appLog = SlowLog(() => up = true);
+    addTearDown(() => appLog = null);
+    tray.click(TrayAction.quit);
+    await _settle(tester);
+    expect(window.events, ['show']);
+    expect(window.closing, isFalse);
+    // Over, and Quit asked again
+    appLog = SlowLog(() => up = false);
+    up = false;
+    tray.click(TrayAction.quit);
+    await _settle(tester);
+    expect(window.events, ['show', 'quit']);
   }, variant: _desktop);
 
   testWidgets('the first close asks once; Keep running hides the window now and at every close after', (tester) async {

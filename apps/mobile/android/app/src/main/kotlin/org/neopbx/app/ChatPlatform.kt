@@ -245,7 +245,10 @@ class ChatPlatform(context: Context) {
                 } else {
                     data.data?.let(uris::add)
                 }
-                callback?.success(uris.mapNotNull(::copyUriToCache))
+                Thread {
+                    val files = uris.mapNotNull(::copyUriToCache)
+                    mainHandler.post { callback?.success(files) }
+                }.start()
                 return true
             }
 
@@ -303,14 +306,16 @@ class ChatPlatform(context: Context) {
                     callback?.success(false)
                     return true
                 }
-                try {
-                    appContext.contentResolver.openOutputStream(destUri)?.use { out ->
-                        saveSource.inputStream().use { input -> input.copyTo(out) }
+                Thread {
+                    val saved = try {
+                        appContext.contentResolver.openOutputStream(destUri)?.use { out ->
+                            saveSource.inputStream().use { input -> input.copyTo(out) }
+                        } != null
+                    } catch (_: Exception) {
+                        false
                     }
-                    callback?.success(true)
-                } catch (_: Exception) {
-                    callback?.success(false)
-                }
+                    mainHandler.post { callback?.success(saved) }
+                }.start()
                 return true
             }
         }
@@ -405,7 +410,14 @@ class ChatPlatform(context: Context) {
         }
     }
 
-    private fun copyUriToCache(uri: Uri): Map<String, Any>? {
+    /** Copies a picked file into the private cache, off the main thread; null when it cannot be read */
+    private fun copyUriToCache(uri: Uri): Map<String, Any>? = try {
+        copyToCache(uri)
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun copyToCache(uri: Uri): Map<String, Any>? {
         val resolver = appContext.contentResolver
         var name = "file"
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

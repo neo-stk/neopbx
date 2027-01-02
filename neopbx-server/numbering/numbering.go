@@ -650,6 +650,63 @@ func SubscriberNumber(e164 string) bool {
 	return true
 }
 
+// serviceCodes are the calling codes of the ITU-T that are no country:
+// satellite, shared cost, personal and premium numbers and networks.
+var serviceCodes = []string{"+808", "+870", "+878", "+881", "+882", "+883", "+888", "+979"}
+
+// KnownCountry reports whether a number in E.164 is of a country with a number
+// plan here, so that SpecialRate knows its ranges. The other countries that
+// share North America's +1 are none.
+func KnownCountry(e164 string) bool {
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err == nil && p.Domestic(e164) &&
+			!slices.ContainsFunc(p.RefusedByDefault, func(r Range) bool { return r.Callers && InRange(r.Prefix, e164) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// SpecialRate reports whether a number in E.164 costs more than an ordinary
+// call by the number plans here: a premium range (one a new
+// server refuses, also of another country), a shared-cost or personal number,
+// a short service number, or a calling code of no country (serviceCodes). A
+// range refused for its price alone (Range.Callers) holds ordinary people's
+// numbers and is none.
+func SpecialRate(e164 string) bool {
+	if slices.ContainsFunc(serviceCodes, func(code string) bool { return strings.HasPrefix(e164, code) }) {
+		return true
+	}
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil {
+			continue
+		}
+		if p.Domestic(e164) {
+			nsn := strings.TrimPrefix(e164, "+"+p.CountryCode)
+			class := p.Class(e164)
+			if class == ClassSharedCost || class == ClassPersonal || p.ShortNumber(nsn) || p.ShortNumber(p.NationalPrefix+nsn) ||
+				slices.ContainsFunc(p.NotDialled, func(n ShortNumber) bool { return len(nsn) == n.Digits && strings.HasPrefix(nsn, n.Prefix) }) {
+				return true
+			}
+		}
+		var ranges, allowed []string
+		for _, r := range slices.Concat(p.RefusedByDefault, p.NoCallers) {
+			if !r.Callers {
+				ranges = append(ranges, r.Prefix)
+			}
+		}
+		for _, r := range p.AllowedByDefault {
+			allowed = append(allowed, r.Prefix)
+		}
+		if p.Refuses(ranges, allowed, e164) {
+			return true
+		}
+	}
+	return false
+}
+
 // EmergencyForms maps every form in which a phone, an app, a link or a
 // redial can carry an emergency number of the plan to the number itself.
 // For each number N of the plan (Germany: 112) these are:

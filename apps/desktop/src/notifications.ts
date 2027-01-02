@@ -6,6 +6,24 @@
 import type { RingingCall } from './bridge.ts';
 import { shouldSilenceSound } from './dnd.ts';
 import { formatDisplayNumber } from './numbers.ts';
+import type { IncomingAlertItem } from './pages/app-api.ts';
+
+/** The ringing calls of all phone systems in the order they began, the newest last. */
+export class RingingOrder {
+	private readonly calls = new Map<string, IncomingAlertItem>();
+
+	update(items: IncomingAlertItem[]): IncomingAlertItem[] {
+		const live = new Set<string>();
+		for (const item of items) {
+			const key = `${item.system_id}:${item.call_id}`;
+			live.add(key);
+			// A new name or picture leaves a call its place
+			this.calls.set(key, item);
+		}
+		for (const key of this.calls.keys()) if (!live.has(key)) this.calls.delete(key);
+		return [...this.calls.values()];
+	}
+}
 
 export interface NotificationTexts {
 	incomingTitle: string;

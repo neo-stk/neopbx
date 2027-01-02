@@ -51,6 +51,11 @@ public final class TelecomRuntime {
     backgroundEngineStarter.pluginRegistrantCallback = registerPlugins
   }
 
+  /// Runs Dart without a screen when it does not run yet, as a VoIP push does.
+  public func ensureDartRunning() {
+    manager.ensureDartRunning()
+  }
+
   /// Forwards the standard APNs alert device token received in AppDelegate.
   public func didRegisterForRemoteNotifications(deviceToken: Data) {
     manager.didUpdateAlertToken(hexEncodedToken(deviceToken))

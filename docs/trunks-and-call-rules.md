@@ -52,12 +52,17 @@ Asterisk before it saves it (`trunk_invalid`).
 
 A line's page shows its state at the top with **Test connection**, which says what failed in
 plain words ([lines.md](lines.md#test-connection)). One form below changes the connection (the
-template's fields or the server, port, transport, user name, From domain and second server of a
+template's fields or the server, port, transport, user name, From domain, From user, where the caller ID goes and second server of a
 line set up by hand, with SIP over IPv6 on the internet protocol, and a new password; empty keeps the old one), the outgoing number, the calls at once, which calls it carries
 and where calls to numbers nobody has go, with one Save that sends only what changed. Then come the
 numbers on the line, the departments that may use it with their limits (a sheet), and what
 happened to it lately. The switch in the head turns it on and off after asking; Delete is at the
 end. The template stays; its numbers are DIDs.
+
+A line set up by hand whose server belongs to a provider with a template, and whose template asks for a
+user in From, says so at the top while it has none, with what to enter (`from_user_hint` of
+`GET /api/trunks/{id}/status`, `providers.FromUserFor`). Such a provider may refuse its calls. It is only
+a hint, for who may read the line's sign-in name: nothing changes by itself.
 
 ## Numbers
 

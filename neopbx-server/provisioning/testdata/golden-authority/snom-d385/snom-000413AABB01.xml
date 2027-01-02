@@ -24,6 +24,8 @@
     <vlan_qos perm="R">5</vlan_qos>
     <lldp_enable perm="R">on</lldp_enable>
     <syslog_server perm="R"></syslog_server>
+    <!-- The phonebook (extdir_name, extdir_url, extdir_interval) -->
+    <extdir_url idx="1" perm="R"></extdir_url>
     <!-- Pages and intercom calls answer by themselves, not during a call; packets from anywhere but the
          registrar are ignored (answer_after_policy, filter_registrar) -->
     <answer_after_policy perm="R">not_busy</answer_after_policy>

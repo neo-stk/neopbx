@@ -624,3 +624,47 @@ func TestADisabledAccountIsLoggedInAtNoSharedPhone(t *testing.T) {
 		t.Errorf("Bob is not logged in at her shared phone: %q", got)
 	}
 }
+
+// After an update from 1.4.0 an account that was already disabled may still be
+// named in hotdesk_devices: GetDevice and ListDevices must show nobody logged
+// in, and Login must refuse a disabled account.
+func TestADisabledAccountIsHiddenFromSharedPhoneQueriesAndCannotLogIn(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.share(f.desk, "")
+		f.allow(f.alice, "8264")
+		stamp := store.TimeValue(time.Now())
+		person, err := db.Insert(f.ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('alice', ?, ?)`, stamp, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.tx(func(tx *store.Tx) error {
+			if _, err := tx.Exec(f.ctx, `UPDATE extensions SET account_id = ? WHERE id = ?`, person, f.alice); err != nil {
+				return err
+			}
+			_, err := f.s.Login(f.ctx, tx, f.desk, f.alice)
+			return err
+		})
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE accounts SET status = 'disabled' WHERE id = ?`, person)
+			return err
+		})
+		got, err := GetDevice(f.ctx, db, f.desk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.ExtensionID != nil || got.Extension != "" || got.ExtensionName != "" || got.LoggedInAt != nil {
+			t.Errorf("GetDevice still shows disabled account logged in: %+v", got)
+		}
+		list, _, err := ListDevices(f.ctx, db, access.Scope{All: true}, 10, 0)
+		if err != nil || len(list) != 1 {
+			t.Fatalf("ListDevices: %+v %v", list, err)
+		}
+		if list[0].ExtensionID != nil || list[0].Extension != "" || list[0].ExtensionName != "" || list[0].LoggedInAt != nil {
+			t.Errorf("ListDevices still shows disabled account logged in: %+v", list[0])
+		}
+		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, f.desk, f.alice); return err }); !errors.Is(err, ErrNotAllowed) {
+			t.Errorf("Login for a disabled account: %v, want ErrNotAllowed", err)
+		}
+	})
+}

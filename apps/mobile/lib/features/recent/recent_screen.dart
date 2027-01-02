@@ -206,7 +206,7 @@ class _RecentListPane extends ConsumerWidget {
     final l10n = context.l10n;
     final tag = Localizations.localeOf(context).toLanguageTag();
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     final map = <DateTime, List<RecentCallItem>>{};
     for (final item in items) {
       final key = DateTime(item.startedAt.year, item.startedAt.month, item.startedAt.day);

@@ -116,6 +116,7 @@
 #   sip-core-macos          apps/mobile/packages/sip_core,
 #                           not on a merge to main
 #   sip-core-windows        apps/mobile/packages/sip_core
+#   sip-core-windows-arm64  apps/mobile/packages/sip_core
 #   sip-core-android        apps/mobile/packages/sip_core
 #   sip-core-ios            apps/mobile/packages/sip_core,
 #                           not on a merge to main
@@ -3851,6 +3852,28 @@ jobs:
         working-directory: apps/mobile
         run: flutter build ios --simulator --debug --no-codesign
 
+      - name: The app's own Swift, tested on the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          sim_id=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for runtime in sorted(data, reverse=True):
+              if 'SimRuntime.iOS' in runtime:
+                  for d in data[runtime]:
+                      if 'iPhone' in d.get('name', ''):
+                          print(d['udid'])
+                          sys.exit(0)
+          sys.exit(1)
+          ")
+          xcodebuild test -workspace Runner.xcworkspace -scheme Runner -configuration Debug \
+            -destination "platform=iOS Simulator,id=$sim_id" -parallel-testing-enabled NO \
+            -only-testing RunnerTests CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/swift.log" 2>&1 || rc=$?
+          grep -E "Test run|✘|✔|error:" "$RUNNER_TEMP/swift.log" || tail -60 "$RUNNER_TEMP/swift.log"
+          # A run that found no test is not green
+          grep -qE "Test run with [1-9][0-9]* tests? .*passed" "$RUNNER_TEMP/swift.log"
+          exit "${rc:-0}"
+
       # CarPlay is off in the normal build (no scene, no Siri keys, no CarPlay or
       # Intents framework) and builds with NEOPBX_ENABLE_CARPLAY=1 (docs/mobile-car.md).
       - name: iOS simulator build with CarPlay on, none of it in the normal build
@@ -4250,6 +4273,95 @@ jobs:
           flutter pub get
           flutter test integration_test -d windows
 
+  sip-core-windows-arm64:
+    needs: [changes, static]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-windows-arm64')
+    concurrency:
+      group: ci-${{ github.run_id }}-${{ fromJSON(needs.changes.outputs.lanes)['sip-core-windows-arm64'] }}
+      queue: max
+    name: sip core on Windows (arm64)
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    env:
+      NATIVE: apps/mobile/packages/sip_core/native
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: windows-arm64
+
+      - name: Dart through FFI, the engine built by the build hook
+        working-directory: apps/mobile/packages/sip_core
+        run: |
+          dart pub get
+          dart test --reporter expanded
+
+      - name: Self-test, with the command line tool of that build
+        env:
+          # The echo canceller's alignment, shown when a test fails
+          SIPCORE_AEC_DEBUG: '1'
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-windows-arm64/prefix/bin/sipcore-cli.exe' | head -1)
+          [ -n "$cli" ] || { echo "sipcore-cli.exe for windows-arm64 not found"; find apps/mobile/packages/sip_core/.dart_tool -maxdepth 6; exit 1; }
+          bin=$(dirname "$cli")
+          for f in "$bin/sipcore.dll" "$bin/sipcore-cli.exe" "$bin/sipcore-patches-test.exe"; do
+            off=$(od -An -tu4 -j 60 -N 4 "$f" | tr -d ' \r\n')
+            mach=$(od -An -tx2 -j "$((off + 4))" -N 2 "$f" | tr -d ' \r\n')
+            echo "$f: PE machine 0x$mach"
+            [ "$mach" = "aa64" ] || { echo "expected PE machine 0xaa64 for $f, got 0x$mach"; exit 1; }
+          done
+          "$bin/sipcore-patches-test.exe" mwi
+          "$bin/sipcore-patches-test.exe" hears
+          $NATIVE/selftest.sh "$cli"
+          "$cli" --devices
+          # What the app gets: sipcore.dll alone, OpenSSL linked in.
+          ls -l "$bin"
+
+      # See the Linux job; the machine's Root store is the store.
+      - name: TLS with the system's certificate store
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-windows-arm64/prefix/bin/sipcore-cli.exe' | head -1)
+          $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"
+          dir=$(cygpath -m "$RUNNER_TEMP/trust")
+          $NATIVE/trusttest.sh before "$dir" "$cli"
+          certutil -addstore -f Root "$(cygpath -w "$RUNNER_TEMP/trust/ca.pem")" > /dev/null
+          $NATIVE/trusttest.sh after "$dir" "$cli"
+
+      - name: The example app's call on Windows (arm64)
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          # Reuse the engine Dart's test just built instead of compiling
+          # OpenSSL and the C libraries a second time in the same job.
+          built=../.dart_tool/hooks_runner/shared/sip_core/build/sipcore-windows-arm64
+          dest=.dart_tool/hooks_runner/shared/sip_core/build/sipcore-windows-arm64
+          if [ ! -f "$dest/stamp" ] && [ -f "$built/stamp" ]; then
+            mkdir -p "$dest"
+            cp -a "$built/prefix" "$built/stamp" "$dest/"
+          fi
+          flutter pub get
+          flutter test integration_test -d windows
+          found=0
+          while IFS= read -r f; do
+            off=$(od -An -tu4 -j 60 -N 4 "$f" | tr -d ' \r\n')
+            mach=$(od -An -tx2 -j "$((off + 4))" -N 2 "$f" | tr -d ' \r\n')
+            echo "$f: PE machine 0x$mach"
+            [ "$mach" = "aa64" ] || { echo "expected PE machine 0xaa64 for $f, got 0x$mach"; exit 1; }
+            found=$((found + 1))
+          done < <(find build/windows -type f \( -name 'sip_core_example.exe' -o -name 'sipcore.dll' \))
+          [ "$found" -ge 2 ] || { echo "expected sip_core_example.exe and sipcore.dll under build/windows, found $found"; find build/windows -maxdepth 5; exit 1; }
+
   sip-core-android:
     needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-android')
@@ -4403,7 +4515,7 @@ jobs:
           name: sip-core-ios
 
   passed:
-    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
+    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-windows-arm64, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

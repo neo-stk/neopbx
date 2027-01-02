@@ -28,7 +28,7 @@ import me from '../../fixtures/accounts/me.json';
 import stepUp from '../../fixtures/accounts/step-up.json';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/incoming-calls/voicemail') } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 
 type Strings = Parameters<typeof setStrings>[2];
 const vm = en.voicemail;

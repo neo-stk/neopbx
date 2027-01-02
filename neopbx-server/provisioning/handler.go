@@ -140,7 +140,8 @@ type PhoneRequest struct {
 }
 
 // RequestOf reads a phone's request on the routes
-// GET /provisioning/{id}/{token}/{file} and GET /provisioning/mac/{file}.
+// GET /provisioning/{id}/{token}/{file}, the same with POST for the phonebook,
+// and GET /provisioning/mac/{file}.
 // address and secure come from the server's view of the client, which
 // counts a trusted proxy. On the phones' own listeners (PhoneOnly) they
 // are the socket's address and the connection's TLS instead: phones reach
@@ -300,6 +301,9 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
+	// A phone needs none of the console's cookies, and one it sent back would
+	// have its POST taken for a browser's
+	h.Del("Set-Cookie")
 	switch o.status {
 	case http.StatusOK:
 		h.Set("Content-Type", o.ctype)

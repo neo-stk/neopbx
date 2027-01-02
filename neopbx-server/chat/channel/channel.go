@@ -88,7 +88,10 @@ type Channel interface {
 	// Ready reports whether the channel is set up and can send.
 	Ready(ctx context.Context) bool
 	// Send hands a message to the provider and answers its id. An error
-	// wrapped with Permanent will not succeed on a retry.
+	// wrapped with Permanent will not succeed on a retry. One wrapped with
+	// Unknown leaves open whether the provider took the message, so it is
+	// not tried again: nobody gets a text twice. Every other error says that
+	// the provider did not take it.
 	Send(ctx context.Context, m Outbound) (providerID string, err error)
 }
 
@@ -131,6 +134,27 @@ func Permanent(err error) error {
 func IsPermanent(err error) bool {
 	var p permanent
 	return errors.As(err, &p)
+}
+
+// unknown marks an error after which the message may have gone out.
+type unknown struct{ err error }
+
+func (u unknown) Error() string { return u.err.Error() }
+func (u unknown) Unwrap() error { return u.err }
+
+// Unknown wraps err so IsUnknown reports it: the message was handed over
+// and no answer says what became of it.
+func Unknown(err error) error {
+	if err == nil {
+		return nil
+	}
+	return unknown{err}
+}
+
+// IsUnknown reports whether err was wrapped with Unknown.
+func IsUnknown(err error) bool {
+	var u unknown
+	return errors.As(err, &u)
 }
 
 // Registry holds the channels of a server by name.
