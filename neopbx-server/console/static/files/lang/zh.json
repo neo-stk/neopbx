@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "请求的格式不是聊天小部件发送的格式。",
     "widget_body_too_large": "请求过大。",
     "widget_busy": "所有线路都忙。请稍后再试。",
+    "widget_call_over": "此通话已结束。",
     "widget_calls_off": "现在无法通话。",
     "widget_challenge_failed": "安全检查失败。请刷新页面后重试。",
     "widget_challenge_invalid": "聊天前的检查只能是工作量证明或关闭。",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "拨给 {extension}",
-      "nat_media_warning": "与你的本地网络之外通话时，仍可能通告私有音频地址。"
+      "nat_media_warning": "与你的本地网络之外通话时，仍可能通告私有音频地址。",
+      "website_visitor": "网站：{name}"
     },
     "provisioning": {
       "shared_idle": "共用工位 {number}",

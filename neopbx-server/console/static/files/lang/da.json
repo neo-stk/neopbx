@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "Forespørgslen har ikke den form, chatwidgetten sender.",
     "widget_body_too_large": "Forespørgslen er for stor.",
     "widget_busy": "Alle linjer er optaget. Prøv igen om et øjeblik.",
+    "widget_call_over": "Dette opkald er slut.",
     "widget_calls_off": "Opkald er ikke muligt lige nu.",
     "widget_challenge_failed": "Sikkerhedskontrollen mislykkedes. Genindlæs siden, og prøv igen.",
     "widget_challenge_invalid": "Kontrollen før en chat er enten arbejdsbeviset eller slået fra.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Til {extension}",
-      "nat_media_warning": "Opkald uden for dine lokale netværk kan stadig annoncere en privat lydadresse."
+      "nat_media_warning": "Opkald uden for dine lokale netværk kan stadig annoncere en privat lydadresse.",
+      "website_visitor": "Hjemmeside: {name}"
     },
     "provisioning": {
       "shared_idle": "Delt plads {number}",

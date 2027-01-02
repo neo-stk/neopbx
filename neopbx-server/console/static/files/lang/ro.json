@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "Cererea nu are forma pe care o trimite widgetul de chat.",
     "widget_body_too_large": "Cererea este prea mare.",
     "widget_busy": "Toate liniile sunt ocupate. Încercați din nou peste câteva momente.",
+    "widget_call_over": "Acest apel s-a încheiat.",
     "widget_calls_off": "Apelurile nu sunt disponibile acum.",
     "widget_challenge_failed": "Verificarea de securitate a eșuat. Reîncărcați pagina și încercați din nou.",
     "widget_challenge_invalid": "Verificarea dinaintea chatului este dovada de lucru sau este oprită.",
@@ -11409,7 +11410,8 @@
     },
     "pbx": {
       "called_for": "Pentru {extension}",
-      "nat_media_warning": "Apelurile din afara rețelelor tale locale pot anunța în continuare o adresă audio privată."
+      "nat_media_warning": "Apelurile din afara rețelelor tale locale pot anunța în continuare o adresă audio privată.",
+      "website_visitor": "Site web: {name}"
     },
     "provisioning": {
       "shared_idle": "Birou partajat {number}",

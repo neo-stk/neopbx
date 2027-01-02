@@ -69449,7 +69449,7 @@
           "live_chat"
         ],
         "summary": "Call from the browser",
-        "description": "A one-time grant for one audio call to the widget's call destination, through the guest socket /ws/widget-sip. Refused while the widget offers no call (widget_calls_off), when every guest slot is taken (widget_busy) or over the visitor's limit. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
+        "description": "A one-time grant for one audio call to the widget's call destination, through the guest socket /ws/widget-sip. Refused while the widget offers no call (widget_calls_off), when every guest slot is taken (widget_busy) or over the visitor's limit. When the socket closes, the call stays up for ten seconds; back asks for a new grant for it. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
         "security": [],
         "parameters": [
           {
@@ -69475,6 +69475,10 @@
                 "properties": {
                   "token": {
                     "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean",
+                    "description": "Asks for a new grant for the call the visitor is in, after a reload of the page or a change of the network; 409 widget_call_over without one."
                   }
                 }
               }
@@ -69489,6 +69493,10 @@
                 "properties": {
                   "token": {
                     "type": "string"
+                  },
+                  "back": {
+                    "type": "boolean",
+                    "description": "Asks for a new grant for the call the visitor is in, after a reload of the page or a change of the network; 409 widget_call_over without one."
                   }
                 }
               }

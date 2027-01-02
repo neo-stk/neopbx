@@ -73,6 +73,7 @@ var (
 	ErrSessionEnded       = conflict("widget_session_ended")
 	ErrOffline            = conflict("widget_offline")
 	ErrCallsOff           = conflict("widget_calls_off")
+	ErrCallOver           = conflict("widget_call_over")
 	ErrTranscriptOff      = conflict("widget_transcript_off")
 	ErrRatingsOff         = conflict("widget_ratings_off")
 	ErrChallengeFailed    = &Problem{Status: http.StatusForbidden, Code: "widget_challenge_failed"}
@@ -103,7 +104,7 @@ var (
 
 // Refusals lists every refusal of the package, for the check that each
 // has a text in the language files.
-var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrFilesOff, ErrFilesDayFull, ErrFilesDiskFull, ErrFilesTooSlow, ErrBodyInvalid, ErrBodyTooLarge}
+var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrCallOver, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrFilesOff, ErrFilesDayFull, ErrFilesDiskFull, ErrFilesTooSlow, ErrBodyInvalid, ErrBodyTooLarge}
 
 // The refusals of the public routes' bodies.
 var (

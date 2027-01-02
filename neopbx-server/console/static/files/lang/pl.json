@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "Żądanie nie ma postaci, jaką wysyła widżet czatu.",
     "widget_body_too_large": "Żądanie jest za duże.",
     "widget_busy": "Wszystkie linie są zajęte. Spróbuj ponownie za chwilę.",
+    "widget_call_over": "To połączenie zostało zakończone.",
     "widget_calls_off": "Połączenia są teraz niedostępne.",
     "widget_challenge_failed": "Kontrola bezpieczeństwa nie powiodła się. Odśwież stronę i spróbuj ponownie.",
     "widget_challenge_invalid": "Sprawdzenie przed czatem to dowód pracy albo jest wyłączone.",
@@ -11410,7 +11411,8 @@
     },
     "pbx": {
       "called_for": "Na numer {extension}",
-      "nat_media_warning": "Połączenia poza Twoimi sieciami lokalnymi mogą nadal ogłaszać prywatny adres audio."
+      "nat_media_warning": "Połączenia poza Twoimi sieciami lokalnymi mogą nadal ogłaszać prywatny adres audio.",
+      "website_visitor": "Strona WWW: {name}"
     },
     "provisioning": {
       "shared_idle": "Wspólne biurko {number}",

@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "リクエストがチャットウィジェットの送る形式ではありません。",
     "widget_body_too_large": "リクエストが大きすぎます。",
     "widget_busy": "すべての回線が使用中です。しばらくしてからもう一度お試しください。",
+    "widget_call_over": "この通話は終了しました。",
     "widget_calls_off": "現在、通話はご利用いただけません。",
     "widget_challenge_failed": "セキュリティ確認に失敗しました。ページを再読み込みして、もう一度お試しください。",
     "widget_challenge_invalid": "チャット前の確認は、作業証明かオフのどちらかです。",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "{extension} 宛て",
-      "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。"
+      "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。",
+      "website_visitor": "ウェブサイト: {name}"
     },
     "provisioning": {
       "shared_idle": "共用デスク {number}",

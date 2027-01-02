@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "İstek, sohbet aracının gönderdiği biçimde değil.",
     "widget_body_too_large": "İstek çok büyük.",
     "widget_busy": "Tüm hatlar meşgul. Birazdan tekrar deneyin.",
+    "widget_call_over": "Bu çağrı sona erdi.",
     "widget_calls_off": "Aramalar şu anda kullanılamıyor.",
     "widget_challenge_failed": "Güvenlik denetimi başarısız oldu. Sayfayı yeniden yükleyip tekrar deneyin.",
     "widget_challenge_invalid": "Sohbet öncesi denetim ya iş kanıtıdır ya da kapalıdır.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "{extension} için",
-      "nat_media_warning": "Yerel ağlarınızın dışındaki aramalar hâlâ özel bir ses adresi bildirebilir."
+      "nat_media_warning": "Yerel ağlarınızın dışındaki aramalar hâlâ özel bir ses adresi bildirebilir.",
+      "website_visitor": "Web sitesi: {name}"
     },
     "provisioning": {
       "shared_idle": "Ortak masa {number}",

@@ -212,7 +212,7 @@ AREAS = {
                 "routes/(console)/admin/messaging", "routes/(caller)/phone/chat", "lib/api/chat.ts",
                 "lib/api/livechat.ts", "lib/api/discord.ts", "lib/api/webhooks.ts"],
         "words": ["discord"],
-        "calls": ["discord"],
+        "calls": ["website_number", "discord"],
         "browser": ["chat", "livechat", "discord", "integrations"],
         "contract": ["chat", "chat-archive", "live-chat", "discord", "webhooks", "apps"],
     },

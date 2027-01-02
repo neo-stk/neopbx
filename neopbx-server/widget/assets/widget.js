@@ -334,6 +334,14 @@
 			if (e.key === 'Escape') toggle(false);
 		});
 		if (this.token) toggle(true);
+		// A call goes on in the page that is loaded next.
+		var key = this.tokenKey + ':call', kept = JSON.parse(store(key) || '{}');
+		store(key, null);
+		window.addEventListener('pagehide', function () {
+			var c = self.saveCall && self.saveCall();
+			if (c) store(key, JSON.stringify({ at: Date.now(), call: c }));
+		});
+		if (this.token && Date.now() - kept.at < 10000) this.call(kept.call);
 	};
 
 	// open shows what fits: the running chat, the pre-chat form, or the
@@ -929,8 +937,9 @@
 		});
 	};
 
-	// call loads the call script and calls the widget's destination.
-	Widget.prototype.call = function () {
+	// call loads the call script and calls the widget's destination, or goes
+	// on with the call of the page before (saved).
+	Widget.prototype.call = function (saved) {
 		var self = this;
 		if (this.inCall) return;
 		this.inCall = true;
@@ -941,7 +950,7 @@
 		var bar = this.callBar;
 		bar.textContent = '';
 		bar.hidden = false;
-		var state = el('span', 'st', this.t('calling'));
+		var state = el('span', 'st', saved ? this.t('reconnecting') : this.t('calling'));
 		state.setAttribute('role', 'status');
 		var mute = el('button', 'se', this.t('mute'));
 		mute.type = 'button';
@@ -954,35 +963,42 @@
 		bar.appendChild(hang);
 		// Until the call script runs there is nothing to hang up or mute:
 		// both are remembered here.
-		var ctl = null, over = false, muted = false;
+		var ctl = null, over = false, muted = !!(saved && saved.muted);
+		if (muted) press(true);
 		function done(key) {
 			if (over) return;
 			over = true;
 			state.textContent = self.t(key);
 			self.inCall = false;
 			self.hangup = null;
+			self.saveCall = null;
 			mute.remove();
 			hang.remove();
 			if (self.callButton) self.callButton.disabled = false;
 		}
+		function back() { return self.post('call', { token: self.token, back: true }); }
+		function press(on) {
+			mute.setAttribute('aria-pressed', String(on));
+			mute.textContent = on ? self.t('unmute') : self.t('mute');
+		}
 		this.hangup = function () { if (ctl) ctl.hangup(); else done('call_ended'); };
+		this.saveCall = function () { return ctl ? ctl.save() : saved; };
 		hang.addEventListener('click', function () { self.hangup(); });
 		mute.addEventListener('click', function () {
 			var on = mute.getAttribute('aria-pressed') !== 'true';
-			mute.setAttribute('aria-pressed', String(on));
-			mute.textContent = on ? self.t('unmute') : self.t('mute');
+			press(on);
 			muted = on;
 			if (ctl) ctl.mute(on);
 		});
 		this.loadCall().then(function (lib) {
 			if (over) return;
-			return self.post('call', { token: self.token }).then(function (g) {
+			return (saved ? Promise.resolve(null) : self.post('call', { token: self.token })).then(function (g) {
 				if (over) return;
 				ctl = lib.start({
-					base: self.base, grant: g, name: '',
+					base: self.base, grant: g, saved: saved, back: back,
 					onstate: function (s) {
-						if (s === 'ringing') state.textContent = self.t('call_ringing');
-						else if (s === 'connected') state.textContent = self.t('call_connected');
+						var say = { ringing: self.t('call_ringing'), connected: self.t('call_connected'), reconnecting: self.t('reconnecting') }[s];
+						if (say) state.textContent = say;
 						else if (s === 'ended') done('call_ended');
 						else if (s === 'mic_denied') done('mic_denied');
 						else if (s === 'failed') done('call_failed');

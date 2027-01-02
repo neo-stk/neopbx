@@ -252,7 +252,9 @@ type Server struct {
 	pipeline http.Handler
 	// webCaller is the web caller's socket, nil without a store.
 	webCaller *sipws.Proxy
-	chat      *chat.Service
+	// guests is the website visitors' SIP socket, nil without a store.
+	guests *sipws.Guests
+	chat   *chat.Service
 	// security refuses blocked addresses; nil without a store.
 	security *security.Service
 	trust    httpx.TrustProxy
@@ -687,7 +689,7 @@ func New(o Options) (*Server, error) {
 			owndevices.Register(d, auth, s.webCaller, chatSvc)
 		}
 		if o.Widgets != nil {
-			sipws.RegisterGuests(s.webCaller, guestGrants{o.Widgets}, "")
+			s.guests = sipws.RegisterGuests(s.webCaller, guestGrants{o.Widgets}, "")
 		}
 	}
 	s.pipeline = s.buildPipeline(o, protector)
@@ -742,6 +744,9 @@ func (s *Server) Phones() *provisioning.Service { return s.phones }
 
 // WebCaller is the web caller's SIP socket, nil without a store.
 func (s *Server) WebCaller() *sipws.Proxy { return s.webCaller }
+
+// Guests is the SIP socket of website visitors, nil without a store.
+func (s *Server) Guests() *sipws.Guests { return s.guests }
 
 // Sockets is the websocket registry, which the start closes on stop.
 func (s *Server) Sockets() *ws.Registry { return s.sockets }

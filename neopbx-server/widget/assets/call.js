@@ -8,6 +8,18 @@
 	// OPTIONS, a refresh), and ends with BYE or CANCEL. No registration, no
 	// credentials: the grant opened the socket, and the server lets
 	// nothing else through.
+	//
+	// The server keeps the call for a few seconds when the socket is gone.
+	// o.back() gets a new grant for the same call. After a change of the
+	// network this script goes on with it and offers its sound anew. After
+	// the page was loaded again the new page starts with o.saved, which
+	// save() gave the old one. It has new keys, and Asterisk keeps those of a
+	// call that has its sound: so it calls anew on the grant, and the
+	// server puts it in the old one's place. A call that still rings waits
+	// for its answer.
+
+	// How long to try to get back, in milliseconds: as long as the server waits.
+	var AWAY = 10000;
 
 	function rand(n) {
 		var a = new Uint8Array(n), s = '', abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -53,12 +65,16 @@
 	}
 
 	function start(o) {
-		var g = o.grant, host = new URL(o.base).hostname, user = g.user;
-		var callID = rand(20), tag = rand(10), branch = 'z9hG4bK' + rand(12), via = rand(10) + '.invalid';
+		var was = o.saved, g = o.grant || was.grant, host = new URL(o.base).hostname, user = g.user;
+		var callID = was ? was.callID : rand(20), tag = was ? was.tag : rand(10), branch = was ? was.branch : 'z9hG4bK' + rand(12), via = was ? was.via : rand(10) + '.invalid';
 		var from = '<sip:' + user + '@' + host + '>;tag=' + tag;
 		var target = 'sip:' + g.target + '@' + host;
-		var toHeader = '<' + target + '>';
-		var remote = target, cseq = 1, state = 'new', ws = null, pc = null, mic = null, audio = null, done = false, muted = false, answered = false;
+		var toHeader = was ? was.to : '<' + target + '>';
+		var remote = was ? was.remote : target, cseq = was ? was.cseq : 1, state = 'new', ws = null, pc = null, mic = null, audio = null, done = false, muted = !!(was && was.muted), answered = !!(was && was.answered);
+		// invited: the INVITE is out. renew: the sound needs a new offer.
+		// offer: that offer while it waits for its answer. lost: since when
+		// the socket is gone.
+		var invited = !!was, renew = !!was, offer = null, lost = 0, pause = 0, wait = 0, stuck = null;
 
 		function emit(s) {
 			if (state === s) return;
@@ -83,14 +99,45 @@
 			var lines = ['SIP/2.0 ' + code + ' ' + reason];
 			(req.headers.via || []).forEach(function (v) { lines.push('Via: ' + v); });
 			lines.push('From: ' + h(req, 'from'), 'To: ' + h(req, 'to'), 'Call-ID: ' + h(req, 'call-id'), 'CSeq: ' + h(req, 'cseq'));
-			if (sdp) lines.push('Contact: <sip:' + user + '@' + via + ';transport=ws>', 'Content-Type: application/sdp');
+			if (sdp) lines.push(contact(), 'Content-Type: application/sdp');
 			lines.push('Content-Length: ' + (sdp ? bytes(sdp) : 0));
 			send(lines.join('\r\n') + '\r\n\r\n' + (sdp || ''));
+		}
+
+		function contact() {
+			return 'Contact: <sip:' + user + '@' + via + ';transport=ws>';
+		}
+
+		// invite calls; the number is the same for every guest.
+		function invite() {
+			invited = true;
+			request('INVITE', target, 1, [contact(), 'Allow: INVITE, ACK, CANCEL, BYE, OPTIONS, UPDATE'], pc.localDescription.sdp, branch);
+		}
+
+		// anew takes the call over from the page before.
+		function anew() {
+			callID = rand(20);
+			tag = rand(10);
+			branch = 'z9hG4bK' + rand(12);
+			from = '<sip:' + user + '@' + host + '>;tag=' + tag;
+			toHeader = '<' + target + '>';
+			remote = target;
+			cseq = 1;
+			answered = renew = false;
+			was = null;
+			pc.createOffer().then(function (d) {
+				return pc.setLocalDescription(d);
+			}).then(gathered).then(function () {
+				if (!done) invite();
+			}).catch(function () { finish('failed'); });
 		}
 
 		function finish(s) {
 			if (done) return;
 			done = true;
+			clearTimeout(stuck);
+			window.removeEventListener('offline', moved);
+			window.removeEventListener('online', moved);
 			if (mic) mic.getTracks().forEach(function (t) { t.stop(); });
 			if (pc) pc.close();
 			if (audio) audio.srcObject = null;
@@ -102,27 +149,89 @@
 			if (mic) mic.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
 		}
 
+		// gathered waits for the browser's addresses in the offer. A new offer
+		// has none at first, though the state is still that of the last one.
 		function gathered() {
 			return new Promise(function (resolve) {
-				if (pc.iceGatheringState === 'complete') return resolve();
+				function look() {
+					if (pc.iceGatheringState !== 'complete' || !/a=candidate/.test(pc.localDescription.sdp)) return;
+					clearTimeout(t);
+					resolve();
+				}
 				var t = setTimeout(resolve, 2000);
-				pc.addEventListener('icegatheringstatechange', function () {
-					if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); }
-				});
+				pc.addEventListener('icegatheringstatechange', look);
+				look();
 			});
 		}
 
 		function answerSDP(sdp) {
-			if (!sdp || pc.signalingState !== 'have-local-offer') return Promise.resolve();
+			if (!sdp || renew || pc.signalingState !== 'have-local-offer') return Promise.resolve();
 			return pc.setRemoteDescription({ type: 'answer', sdp: sdp });
+		}
+
+		// again offers the sound anew inside the call: over the network the
+		// browser has now, or from a page that was loaded again.
+		function again() {
+			if (done || offer || !answered || !ws || ws.readyState !== 1) return;
+			var mine = offer = { cseq: ++cseq, branch: 'z9hG4bK' + rand(12), uri: remote };
+			renew = false;
+			was = null;
+			emit('reconnecting');
+			pc.createOffer({ iceRestart: true }).then(function (d) {
+				return pc.setLocalDescription(d);
+			}).then(gathered).then(function () {
+				if (done || offer !== mine) return;
+				request('INVITE', mine.uri, mine.cseq, [contact()], pc.localDescription.sdp, mine.branch);
+				// No answer: the socket is gone, though the browser has not
+				// noticed yet.
+				clearTimeout(stuck);
+				stuck = setTimeout(function () { if (offer === mine) drop(); }, 4000);
+			}).catch(function () { if (offer === mine) giveUp(); });
+		}
+
+		// giveUp ends a call whose sound does not come back.
+		function giveUp() {
+			request('BYE', remote, ++cseq);
+			finish('failed');
+		}
+
+		// answerAgain reads the answer to an offer inside the call.
+		function answerAgain(msg) {
+			if (msg.status < 200) return;
+			var mine = offer;
+			if (msg.status < 300) request('ACK', remote, mine.cseq);
+			else request('ACK', mine.uri, mine.cseq, null, null, mine.branch);
+			clearTimeout(stuck);
+			if (msg.status === 491) {
+				// Both sides asked at once: a moment later once more.
+				setTimeout(function () { offer = null; pc.setLocalDescription({ type: 'rollback' }).then(again); }, 500 + Math.random() * 1500);
+				return;
+			}
+			offer = null;
+			if (msg.status >= 300) return msg.status === 481 ? finish('ended') : giveUp();
+			pc.setRemoteDescription({ type: 'answer', sdp: msg.body }).then(function () {
+				if (renew) again();
+				else emit('connected');
+			}, giveUp);
 		}
 
 		function onMessage(text) {
 			if (typeof text !== 'string' || !text.trim()) return;
 			var msg = parse(text);
+			if (h(msg, 'call-id') && h(msg, 'call-id') !== callID) {
+				// The dialog of the page before, which ends.
+				if (msg.method && msg.method !== 'ACK') reply(msg, 200, 'OK');
+				return;
+			}
 			if (msg.status) {
 				var method = h(msg, 'cseq').split(' ')[1];
 				if (method !== 'INVITE') return;
+				var num = +h(msg, 'cseq').split(' ')[0];
+				if (num !== 1) {
+					if (offer && num === offer.cseq) answerAgain(msg);
+					else if (msg.status >= 200 && msg.status < 300) request('ACK', remote, num);
+					return;
+				}
 				if (msg.status < 200) {
 					if (msg.status === 180 || msg.status === 183) emit('ringing');
 					answerSDP(msg.body);
@@ -137,6 +246,8 @@
 						request('BYE', remote, ++cseq);
 						return;
 					}
+					if (renew) return again();
+					if (offer || state === 'connected') return;
 					answerSDP(msg.body).then(function () { emit('connected'); }, function () {
 						request('BYE', remote, ++cseq);
 						finish('failed');
@@ -153,6 +264,7 @@
 			} else if (msg.method === 'OPTIONS' || msg.method === 'UPDATE') {
 				reply(msg, 200, 'OK');
 			} else if (msg.method === 'INVITE') {
+				if (offer) return reply(msg, 491, 'Request Pending');
 				// A refresh inside the call, with or without a new offer.
 				var p = msg.body ? pc.setRemoteDescription({ type: 'offer', sdp: msg.body }).then(function () {
 					return pc.createAnswer();
@@ -163,6 +275,68 @@
 			} else if (msg.method) {
 				reply(msg, 405, 'Method Not Allowed');
 			}
+		}
+
+		// connect opens the socket of a grant.
+		function connect(grant) {
+			var sock = ws = new WebSocket(o.base.replace(/^http/, 'ws') + grant.socket_path + '?grant=' + encodeURIComponent(grant.token), 'sip');
+			sock.onmessage = function (e) { if (sock === ws) onMessage(e.data); };
+			sock.onclose = function () { if (sock === ws) drop(); };
+			sock.onopen = function () {
+				if (done) return sock.close();
+				if (sock !== ws) return;
+				lost = pause = 0;
+				if (invited) return !answered ? emit('ringing') : was ? anew() : again();
+				emit('calling');
+				invite();
+			};
+		}
+
+		// drop goes on without the socket: back into the call, or its end.
+		function drop() {
+			var old = ws;
+			ws = null;
+			wait = 0;
+			if (old) old.close();
+			if (done) return;
+			if (!invited || !o.back) return finish(state === 'connected' ? 'ended' : 'failed');
+			clearTimeout(stuck);
+			offer = null;
+			renew = true;
+			if (!lost) lost = Date.now();
+			emit('reconnecting');
+			// The offer that got no answer must not stand in the way of the
+			// next one.
+			var clear = answered && pc.signalingState === 'have-local-offer' ? pc.setLocalDescription({ type: 'rollback' }) : Promise.resolve();
+			clear.then(o.back).then(function (grant) {
+				if (done) return;
+				if (!ws) connect(grant);
+			}, function (err) {
+				if (done) return;
+				// The server says that the call is over, or time is up.
+				if (err && err.status || Date.now() - lost > AWAY) return finish('ended');
+				// Longer each time: a server that has enough gets some rest.
+				pause = pause * 2 || 500;
+				wait = setTimeout(function () { if (!done && !ws) drop(); }, pause);
+			});
+		}
+
+		// The browser lost its network or has one again: the socket of the
+		// one before is dead, whatever it says.
+		function moved() {
+			clearTimeout(wait);
+			if (invited && !done && (ws || wait)) drop();
+		}
+
+		function watch() {
+			var sick = null;
+			pc.addEventListener('connectionstatechange', function () {
+				clearTimeout(sick);
+				var s = pc.connectionState;
+				if (s === 'failed' || s === 'disconnected') sick = setTimeout(function () { if (ws) again(); }, s === 'failed' ? 0 : 2000);
+			});
+			window.addEventListener('offline', moved);
+			window.addEventListener('online', moved);
 		}
 
 		navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(function (stream) {
@@ -182,20 +356,12 @@
 				if (played && played.catch) played.catch(function () { /* autoplay held back until the next click */ });
 			});
 			if (o.onpeer) o.onpeer(pc, audio);
-			return pc.createOffer({ offerToReceiveAudio: true }).then(function (offer) {
-				return pc.setLocalDescription(offer);
+			watch();
+			if (was) return drop();
+			return pc.createOffer({ offerToReceiveAudio: true }).then(function (d) {
+				return pc.setLocalDescription(d);
 			}).then(gathered).then(function () {
-				if (done) return;
-				var url = o.base.replace(/^http/, 'ws') + g.socket_path + '?grant=' + encodeURIComponent(g.token);
-				ws = new WebSocket(url, 'sip');
-				ws.onmessage = function (e) { onMessage(e.data); };
-				ws.onclose = function () { finish(state === 'connected' ? 'ended' : 'failed'); };
-				ws.onopen = function () {
-					if (done) return ws.close();
-					emit('calling');
-					request('INVITE', target, 1, ['Contact: <sip:' + user + '@' + via + ';transport=ws>', 'Allow: INVITE, ACK, CANCEL, BYE, OPTIONS, UPDATE'],
-						pc.localDescription.sdp, branch);
-				};
+				if (!done) connect(g);
 			});
 		}, function () {
 			finish('mic_denied');
@@ -214,7 +380,14 @@
 				muted = on;
 				hush();
 			},
-			state: function () { return state; }
+			state: function () { return state; },
+			// save is what a page that is loaded next needs for the call, or
+			// null.
+			save: function () {
+				if (done || !invited) return null;
+				return { grant: { user: user, target: g.target, socket_path: g.socket_path }, callID: callID, tag: tag, branch: branch, via: via,
+					to: toHeader, remote: remote, cseq: cseq, answered: answered, muted: muted };
+			}
 		};
 	}
 

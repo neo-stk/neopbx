@@ -762,7 +762,7 @@ describe('a call that is still being set up', () => {
 			'/poll': () => new Promise<Reply>(() => {}),
 			'/call': () => new Promise<Reply>((done) => (grant = done))
 		});
-		const ctl = { hangup: vi.fn(), mute: vi.fn() };
+		const ctl = { hangup: vi.fn(), mute: vi.fn(), save: () => null };
 		const start = vi.fn(() => ctl);
 		vi.stubGlobal('NeoPBXWidgetCall', { start });
 		const { root } = await mounted();
@@ -792,6 +792,49 @@ describe('a call that is still being set up', () => {
 		grant();
 		await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
 		expect(ctl.mute).toHaveBeenLastCalledWith(true);
+	});
+});
+
+describe('a call when the page is loaded again', () => {
+	const ok = (data: unknown): Reply => ({ body: { success: true, data } });
+	const call = { callID: 'c1', muted: true };
+
+	// load opens the page of a visitor in a chat; the page before left its call.
+	async function load(age: number) {
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		sessionStorage.setItem('neopbx-widget:k1:call', JSON.stringify({ at: Date.now() - age, call }));
+		const calls = server({
+			'/config': () => ({ body: config({ call_online: true }) }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': () => new Promise<Reply>(() => {}),
+			'/call': () => ok({ token: 'g2' })
+		});
+		const ctl = { hangup: vi.fn(), mute: vi.fn(), save: () => call };
+		const start = vi.fn((_: { saved: unknown; back: () => Promise<unknown> }) => ctl);
+		vi.stubGlobal('NeoPBXWidgetCall', { start });
+		const { root } = await mounted();
+		return { calls, ctl, start, bar: () => root().querySelector('.cb')?.textContent ?? '' };
+	}
+
+	test('goes on with a new grant for the same call, muted as before', async () => {
+		const { calls, ctl, start, bar } = await load(2000);
+		await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+		expect(bar()).toContain(en.reconnecting);
+		expect(start.mock.calls[0]![0].saved).toEqual(call);
+		expect(ctl.mute).toHaveBeenLastCalledWith(true);
+		expect(calls.some((c) => c.path.endsWith('/call'))).toBe(false);
+		await expect(start.mock.calls[0]![0].back()).resolves.toEqual({ token: 'g2' });
+		expect(calls.find((c) => c.path.endsWith('/call'))!.body).toEqual({ token: 'npv_t', back: true });
+		// A copy of the tab finds nothing; the next page does
+		expect(sessionStorage.getItem('neopbx-widget:k1:call')).toBeNull();
+		window.dispatchEvent(new Event('pagehide'));
+		expect(JSON.parse(sessionStorage.getItem('neopbx-widget:k1:call')!).call).toEqual(call);
+	});
+
+	test('does not call when the call is long over', async () => {
+		const { start } = await load(60_000);
+		await new Promise((done) => setTimeout(done, 50));
+		expect(start).not.toHaveBeenCalled();
 	});
 });
 
@@ -835,7 +878,7 @@ describe('the call script', () => {
 			class {
 				iceGatheringState = 'gathering';
 				signalingState = 'have-local-offer';
-				localDescription = { sdp: 'v=0\r\n' };
+				localDescription = { sdp: 'v=0\r\na=candidate:1\r\n' };
 				addTrack() {}
 				close() {}
 				addEventListener(name: string, fn: () => void) {

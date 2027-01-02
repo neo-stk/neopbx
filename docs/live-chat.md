@@ -103,7 +103,7 @@ internet:
 | `POST w/{key}/files` | A file of the visitor for their next message ([Files](#files)) |
 | `POST w/{key}/end`, `rating`, `transcript` | End the chat, rate it, have it mailed |
 | `POST w/{key}/offline` | A message of the offline form, with the answer to a challenge |
-| `POST w/{key}/call` | A grant for a call (below) |
+| `POST w/{key}/call` | A grant for a call, or with `back` for the call the visitor is in (below) |
 
 What they hold to:
 
@@ -409,18 +409,44 @@ A visitor's call is audio only and can reach exactly one destination, the widget
    what one outgoing call needs: an INVITE to `call`, and ACK, BYE, CANCEL, UPDATE and PRACK inside
    that call, with `From` naming its slot and no credentials. It ends with the call, 30 seconds
    after it opened without an INVITE, and at the widget's longest call plus two minutes of ringing.
+   A socket that closes during the call leaves it up for ten seconds ([below](#when-the-page-goes-away)).
 3. The socket passes SIP to Asterisk's WebSocket transport on the loopback address. A guest
    endpoint (`gst-w<widget>-<n>`) has no password and no aor, takes only loopback addresses, and
    enters the dialplan context `neopbx-guests`, which knows only the extension `call`.
 4. The call engine asks the widget service for the slot's grant, once. Without one the call is
    refused. With one it sends the call to the grant's destination, names the caller with the
    visitor's name, and ends it after the longest call. The number the browser dialled chooses
-   nothing.
+   nothing. Visitors choose their name, so every phone, the live board and the call log show where
+   the call comes from: `Website: Pia Winter`, in the server's language. Phones show `website` in
+   place of a number: without one Asterisk calls them "anonymous", and a phone may refuse such a
+   caller. Whoever dials `website` back gets a 404.
 
 A grant needs a visitor session, which the pre-chat form opens with the visitor's first message
 (the form asks for a message every time). So the visitor presses Call in the running chat, right
 after that first message or later (elevation from chat to call). The agent sees the call as an
 inbound call from the visitor's name.
+
+### When the page goes away
+
+A visitor may reload the page, go to another page of the site or change the network. The server keeps
+their call for ten seconds (`sipws.GuestAwayFor`): the connection to Asterisk stays, and what
+Asterisk says meanwhile waits.
+
+- The widget asks for a new one-time token with the visitor's own (`POST w/{key}/call` with `back`,
+  409 `widget_call_over` when there is no such call). It opens the socket of the same call. This does
+  not count towards the calls per hour. The token of the first socket is never used again, because it
+  was part of an address.
+- After a change of the network the script offers its sound anew inside the call.
+- A page that is loaded finds what it needs in `sessionStorage`, where the page before left it as it
+  went (`pagehide`), and only within ten seconds. When the call still rings, the page waits for the
+  answer. When it is up, the page calls once more, because it has new keys and Asterisk keeps those
+  of a call that has its sound. The engine puts the new channel in the old one's place
+  (`engine.guestBack`), while they talk and while they wait in a queue. Anywhere else, such as in a
+  voicemail box, the call ends.
+- When nobody comes back, the server hangs up (`engine.HangUpGuest`). So a phone stops ringing, a queue
+  gives the place away and an agent is not left with nobody. A browser that is gone without a word is
+  noticed after two pings, ten seconds at most.
+- A visitor who presses Call us while their old call waits for them gives that one up.
 
 ### The offer of a call
 
@@ -457,8 +483,15 @@ command line on purpose.
 cd neopbx-server
 go test ./widget/ ./chat/ ./engine/ ./console/sipws/ ./asterisk/astconf/
 go test ./console/ -run 'TestLiveChat|TestEveryCodeHasAText'
+go test -tags calls ./calls/attack/ -run TestAVisitorsLineReachesNoNumber
+go test -tags browsercalls ./calls/browsercalls/ -calls.grep 'visitor|nobody on duty|agent hangs up'
 cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget tests/unit/home
 ```
+
+- `web-ui/e2e/calls/visitor.spec.ts` with `calls/browsercalls/visitor_test.go`: a visitor's call from
+  the widget on a website of its own through the real Asterisk ([web-caller.md](web-caller.md#browser-call-tests)).
+- `calls/attack/visitor_test.go`: a visitor's endpoint on Asterisk's own transport, past the guest
+  socket: every number but `call` is unknown, and no call reaches the provider.
 
 - `chat/web_test.go`: who a visitor's conversation is offered to and who reads it, by department;
   answers back through the channel, closes and deletes, a visitor's end, and `Staffed`.

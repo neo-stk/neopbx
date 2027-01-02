@@ -92,6 +92,158 @@ func TestGuestCallReachesOnlyItsDestination(t *testing.T) {
 	h.assertClean()
 }
 
+// A guest whose browser is gone rings nobody and keeps nobody in a call.
+func TestHangUpGuest(t *testing.T) {
+	src := newGuests()
+	h := newHarness(t, func(c *Config) { c.Guests = src })
+	desk := h.user("desk", "301", "Support desk")
+	d1 := h.device(desk, "d1", fake.Behaviour{})
+	visitor := h.ast.AddPhone("gst-w1-1", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+	hangUp := func(id string, want bool) {
+		t.Helper()
+		up, err := h.eng.HangUpGuest(context.Background(), id)
+		if err != nil || up != want {
+			t.Fatalf("hang up %q: %v %v", id, up, err)
+		}
+		h.settle()
+	}
+	for _, answered := range []bool{false, true} {
+		src.claimed = map[string]bool{}
+		src.grants["gst-w1-1"] = Guest{ID: "gst-w1-1/a", Name: "Pia Winter", Destination: Ref{Kind: DestinationExtension, ID: desk.ID}}
+		visitor.DialFrom("neopbx-guests", GuestTarget, "guest")
+		h.settle()
+		if answered {
+			d1.Answer()
+			h.settle()
+		}
+		hangUp("", false)
+		hangUp("gst-w1-1/b", false)
+		if d1.Calls() != 1 {
+			t.Fatal("another call's end ended this one")
+		}
+		hangUp("gst-w1-1/a", true)
+		if d1.Calls() != 0 || visitor.Calls() != 0 {
+			t.Errorf("answered %v: the call goes on without its guest", answered)
+		}
+		hangUp("gst-w1-1/a", false)
+	}
+	h.assertClean()
+}
+
+// A guest whose page was loaded again calls anew and is back in their call:
+// while they talk, and while they wait with music. Where only their old
+// channel hears what plays, the new one is refused and the call stays.
+func TestAGuestComesBackIntoTheirCall(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		dest  DestinationKind
+		stage func(h *harness, desk *fake.Phone)
+		back  bool
+	}{
+		{"talking", DestinationExtension, func(h *harness, desk *fake.Phone) { desk.Answer(); h.settle() }, true},
+		{"waiting with music", "wait", func(*harness, *fake.Phone) {}, true},
+		{"an announcement", "wait", func(h *harness, _ *fake.Phone) { h.advance(1100 * time.Millisecond) }, false},
+		{"ringing", DestinationExtension, func(*harness, *fake.Phone) {}, false},
+		{"music before the answer", "early", func(*harness, *fake.Phone) {}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := newGuests()
+			dests := NewDestinations(30 * time.Second)
+			dests.Register("wait", ResolverFunc(func(*Call, Ref) (Application, error) { return waitThenAnnounce{}, nil }))
+			dests.Register("early", ResolverFunc(func(*Call, Ref) (Application, error) { return earlyMusic{}, nil }))
+			h := newHarness(t, func(c *Config) { c.Guests, c.Destinations = src, dests })
+			desk := h.user("desk", "301", "Support desk")
+			d1 := h.device(desk, "d1", fake.Behaviour{})
+			before := h.ast.AddPhone("gst-w1-1", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+			after := h.ast.AddPhone("gst-w1-2", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+			own := Guest{ID: "a", Name: "Pia Winter", Destination: Ref{Kind: tc.dest, ID: desk.ID}}
+			src.grants["gst-w1-1"] = own
+			own.Back = true
+			src.grants["gst-w1-2"] = own
+			before.DialFrom("neopbx-guests", GuestTarget, "guest")
+			h.settle()
+			tc.stage(h, d1)
+			answers, legs := h.ast.Count("answer "), len(h.call("c1").Legs)
+			after.DialFrom("neopbx-guests", GuestTarget, "guest")
+			h.settle()
+			if got := after.Calls() == 1; got != tc.back {
+				t.Fatalf("the new page is in the call: %v", got)
+			}
+			if got := before.Calls() == 1; got == tc.back {
+				t.Fatalf("the old page is in the call: %v", got)
+			}
+			// One that is refused is refused at once, not taken into the call first
+			if !tc.back && (h.ast.Count("answer ") != answers || len(h.call("c1").Legs) != legs) {
+				t.Errorf("the new page was answered, or is in the record of the call: %+v", h.call("c1").Legs)
+			}
+			if tc.dest == DestinationExtension && tc.back && !after.TalksTo(d1) {
+				t.Error("the guest does not talk to the desk")
+			}
+			if len(src.endedIDs()) != 0 {
+				t.Error("the call ended")
+			}
+			if up, err := h.eng.HangUpGuest(context.Background(), "a"); !up || err != nil {
+				t.Fatalf("hang up: %v %v", up, err)
+			}
+			h.settle()
+			if after.Calls()+before.Calls()+d1.Calls() != 0 {
+				t.Error("somebody is left in the call")
+			}
+			if rec := h.call("c1"); rec.Outcome == "" || rec.EndedBy != EndedByCaller {
+				t.Errorf("record %+v", rec)
+			}
+			h.advance(5 * time.Second)
+			h.assertClean()
+		})
+	}
+}
+
+// earlyMusic lets the caller hear music in a bridge without answering them.
+type earlyMusic struct{}
+
+func (earlyMusic) Name() string                               { return "early" }
+func (earlyMusic) Event(c *Call, leg *Leg, ev asterisk.Event) {}
+func (earlyMusic) Leave(c *Call)                              {}
+func (earlyMusic) Timer(c *Call, name string)                 {}
+func (earlyMusic) Enter(c *Call) {
+	id := asterisk.BridgeID(c.ID + "-early")
+	c.e.bridges[id] = c
+	_ = c.Do("early music", func(ctx context.Context, p asterisk.Port) error {
+		if _, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeHolding}); err != nil {
+			return err
+		}
+		return p.AddToBridge(ctx, id, c.caller.Channel, asterisk.BridgeOptions{Role: "participant"})
+	})
+	c.holdBridge, c.holdBridgeAlive = id, true
+}
+
+// A visitor chooses their name, a colleague's or a number too. What the phones,
+// the call log and the live board show says that they are on the website.
+func TestAGuestIsShownAsAWebsiteVisitor(t *testing.T) {
+	src := newGuests()
+	h := newHarness(t, func(c *Config) {
+		c.Guests, c.GuestText = src, func(name string) string { return "Website: " + name }
+	})
+	desk := h.user("desk", "301", "Support desk")
+	d1 := h.device(desk, "d1", fake.Behaviour{})
+	src.grants["gst-w1-1"] = Guest{ID: "a", Name: "301", Destination: Ref{Kind: DestinationExtension, ID: desk.ID}}
+	visitor := h.ast.AddPhone("gst-w1-1", asterisk.Party{Name: "Website"}, fake.Behaviour{})
+	visitor.DialFrom("neopbx-guests", GuestTarget, "guest")
+	h.settle()
+	if got := d1.ShownCaller(); got.Name != "Website: 301" || got.Number != "website" {
+		t.Errorf("the phone shows %+v", got)
+	}
+	if from := h.call("c1").From; from.Name != "Website: 301" || from.Number != "" || from.Extension != "" {
+		t.Errorf("the call log has %+v", from)
+	}
+	if live := h.liveCalls(); len(live) != 1 || live[0].From.Name != "Website: 301" {
+		t.Errorf("the live board has %+v", live)
+	}
+	visitor.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // What else a guest endpoint might send is refused before any routing.
 func TestGuestCallsWithoutAGrantAreRefused(t *testing.T) {
 	src := newGuests()

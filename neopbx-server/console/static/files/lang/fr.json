@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "La demande n'a pas la forme qu'envoie le widget de chat.",
     "widget_body_too_large": "La demande est trop volumineuse.",
     "widget_busy": "Toutes les lignes sont occupées. Réessayez dans un instant.",
+    "widget_call_over": "Cet appel est terminé.",
     "widget_calls_off": "Les appels ne sont pas disponibles pour le moment.",
     "widget_challenge_failed": "La vérification de sécurité a échoué. Rechargez la page et réessayez.",
     "widget_challenge_invalid": "La vérification avant le chat est soit la preuve de travail, soit désactivée.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Pour le {extension}",
-      "nat_media_warning": "Les appels hors de vos réseaux locaux peuvent encore annoncer une adresse audio privée."
+      "nat_media_warning": "Les appels hors de vos réseaux locaux peuvent encore annoncer une adresse audio privée.",
+      "website_visitor": "Site web : {name}"
     },
     "provisioning": {
       "shared_idle": "Poste partagé {number}",

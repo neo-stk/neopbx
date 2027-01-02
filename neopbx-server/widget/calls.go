@@ -30,6 +30,10 @@ import (
 //     answers the grant's destination once, and sends the call there.
 //  4. When the call ends the engine tells GuestEnded; the grant ends, the
 //     socket closes and the slot is free again.
+//  5. A visitor whose page or network is gone may come back into the call
+//     for a few seconds (sipws.GuestAwayFor). The widget asks for a new
+//     one-time token with the visitor's own (CallBack); it opens the socket
+//     of the same grant again. Else the server hangs the call up.
 
 // GuestTarget is the one extension a guest dials.
 const GuestTarget = engine.GuestTarget
@@ -53,7 +57,12 @@ type Grant struct {
 
 // grant is a call grant while it lives.
 type grant struct {
+	// id names the call for the engine: a slot has one call after another.
+	id string
+	// hash is the token that opens the socket, once; "" when it was used.
+	// issued is when it was made.
 	hash         string
+	issued       time.Time
 	slot         string
 	widgetID     int64
 	sessionID    int64
@@ -63,11 +72,15 @@ type grant struct {
 	dest         calling.Destination
 	name         string
 	maxDuration  time.Duration
-	created      time.Time
 	opened       bool
 	claimed      bool
-	done         chan struct{}
-	once         sync.Once
+	// away is true while the call is up and its page is gone, returned once
+	// it is back: a page that was loaded again calls anew, into the same
+	// call.
+	away     bool
+	returned bool
+	done     chan struct{}
+	once     sync.Once
 }
 
 func (g *grant) finish() { g.once.Do(func() { close(g.done) }) }
@@ -94,15 +107,30 @@ func (t *callTable) remove(g *grant) {
 	}
 }
 
-// sweep drops grants nobody opened within ttl. Called with mu held.
+// sweep drops tokens nobody used within ttl, and with them the grants whose
+// socket never opened. Called with mu held.
 func (t *callTable) sweep(now time.Time, ttl time.Duration) {
 	for slot, g := range t.bySlot {
-		if !g.opened && now.Sub(g.created) > ttl {
+		if g.hash == "" || now.Sub(g.issued) <= ttl {
+			continue
+		}
+		delete(t.byHash, g.hash)
+		g.hash = ""
+		if !g.opened {
 			g.finish()
 			delete(t.bySlot, slot)
-			delete(t.byHash, g.hash)
 		}
 	}
+}
+
+// ofSession is the session's grant, or nil. Called with mu held.
+func (t *callTable) ofSession(sid int64) *grant {
+	for _, g := range t.bySlot {
+		if g.sessionID == sid {
+			return g
+		}
+	}
+	return nil
 }
 
 func (t *callTable) endSession(sid int64) {
@@ -157,7 +185,8 @@ func guestName(w Widget, x Session) string {
 
 // StartCall gives a visitor a grant for one call to the widget's call
 // destination. A session has one grant at a time: a new one takes the place
-// of one whose socket never opened, as after a hang-up before the call.
+// of one whose socket never opened, as after a hang-up before the call, and
+// of one whose page is gone.
 func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor) (Grant, error) {
 	if !s.CallOnline(ctx, w) {
 		return Grant{}, ErrCallsOff
@@ -171,16 +200,10 @@ func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor)
 	now := s.now()
 	s.calls.mu.Lock()
 	s.calls.sweep(now, s.o.GrantTTL)
-	var unused *grant
-	for _, g := range s.calls.bySlot {
-		if g.sessionID != sid {
-			continue
-		}
-		if g.opened {
-			s.calls.mu.Unlock()
-			return Grant{}, ErrBusy
-		}
-		unused = g
+	unused := s.calls.ofSession(sid)
+	if unused != nil && unused.opened && !unused.away {
+		s.calls.mu.Unlock()
+		return Grant{}, ErrBusy
 	}
 	slot := ""
 	for n := 1; n <= w.Limits.CallsAtOnce; n++ {
@@ -204,23 +227,59 @@ func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor)
 	}
 	token := newToken()
 	addrKey, _ := BlockAddress(v.Address)
-	g := &grant{hash: HashToken(token), slot: slot, widgetID: wid, sessionID: sid, departmentID: dept,
+	hash := HashToken(token)
+	g := &grant{id: slot + "/" + hash, hash: hash, issued: now, slot: slot, widgetID: wid, sessionID: sid, departmentID: dept,
 		addressKey: addrKey, origins: append([]string(nil), w.AllowedOrigins...), dest: *w.CallDestination, name: guestName(w, x),
-		maxDuration: time.Duration(w.Limits.MaxCallSeconds) * time.Second, created: now, done: make(chan struct{})}
+		maxDuration: time.Duration(w.Limits.MaxCallSeconds) * time.Second, done: make(chan struct{})}
 	s.calls.bySlot[slot] = g
 	s.calls.byHash[g.hash] = g
 	s.calls.mu.Unlock()
 	if _, err := s.addMessage(ctx, s.o.DB, sid, DirectionSystem, "", "", CodeCallStarted, nil, 0); err == nil {
 		s.notify(sid)
 	}
+	return s.grantFor(token, slot, now), nil
+}
+
+func (s *Service) grantFor(token, slot string, now time.Time) Grant {
 	return Grant{Token: token, User: slot, Target: engine.GuestTarget, SocketPath: GuestSocketPath,
-		ExpiresAt: httpx.TimeOf(now.Add(s.o.GrantTTL))}, nil
+		ExpiresAt: httpx.TimeOf(now.Add(s.o.GrantTTL))}
+}
+
+// CallBack gives a visitor whose page or network was gone a new token for
+// the socket of the call they are in. Without such a call it answers
+// ErrCallOver. It starts no call, so the limit of calls does not count it.
+func (s *Service) CallBack(x Session) (Grant, error) {
+	sid, _ := ParseID(x.ID)
+	now := s.now()
+	s.calls.mu.Lock()
+	defer s.calls.mu.Unlock()
+	s.calls.sweep(now, s.o.GrantTTL)
+	g := s.calls.ofSession(sid)
+	if g == nil || !g.opened {
+		return Grant{}, ErrCallOver
+	}
+	token := newToken()
+	delete(s.calls.byHash, g.hash)
+	g.hash, g.issued = HashToken(token), now
+	s.calls.byHash[g.hash] = g
+	return s.grantFor(token, g.slot, now), nil
 }
 
 // GuestCall is an opened grant, held by the guest socket.
 type GuestCall struct {
 	g *grant
 	s *Service
+}
+
+// ID names the call: a second socket with the same one is the visitor who
+// came back.
+func (c *GuestCall) ID() string { return c.g.id }
+
+// Away says whether the visitor's page is gone while the call goes on.
+func (c *GuestCall) Away(away bool) {
+	c.s.calls.mu.Lock()
+	defer c.s.calls.mu.Unlock()
+	c.g.away = away
 }
 
 // SIPUser is the slot's SIP user: the only From the socket lets through.
@@ -232,7 +291,7 @@ func (c *GuestCall) Ended() <-chan struct{} { return c.g.done }
 // Longest is the longest the call may last.
 func (c *GuestCall) Longest() time.Duration { return c.g.maxDuration }
 
-// Release frees the slot; the socket calls it when it closes.
+// Release frees the slot; the socket calls it when the call is over for it.
 func (c *GuestCall) Release() { c.s.calls.remove(c.g) }
 
 // OpenGrant takes a grant's token for the guest socket, once. The page's
@@ -247,7 +306,7 @@ func (s *Service) OpenGrant(ctx context.Context, token, origin, address string) 
 	s.calls.mu.Lock()
 	s.calls.sweep(now, s.o.GrantTTL)
 	g := s.calls.byHash[hash]
-	if g == nil || g.opened {
+	if g == nil {
 		s.calls.mu.Unlock()
 		return nil, ErrSessionNotFound
 	}
@@ -279,34 +338,39 @@ func (s *Service) OpenGrant(ctx context.Context, token, origin, address string) 
 	defer s.calls.mu.Unlock()
 	s.calls.sweep(s.now(), s.o.GrantTTL)
 	g = s.calls.byHash[hash]
-	if g == nil || g.opened {
+	if g == nil {
 		return nil, ErrSessionNotFound
 	}
-	g.opened = true
+	delete(s.calls.byHash, hash)
+	g.returned = g.claimed
+	g.hash, g.opened, g.away = "", true, false
 	return &GuestCall{g: g, s: s}, nil
 }
 
 // ClaimGuest answers the call engine for a guest endpoint: the grant's
-// destination, once, and only while its socket is open.
+// destination, once, and only while its socket is open. A visitor who came
+// back gets their own call, once each time.
 func (s *Service) ClaimGuest(_ context.Context, resource string) (engine.Guest, bool) {
 	s.calls.mu.Lock()
 	defer s.calls.mu.Unlock()
 	g := s.calls.bySlot[resource]
-	if g == nil || !g.opened || g.claimed {
+	if g == nil || !g.opened || g.claimed && !g.returned {
 		return engine.Guest{}, false
 	}
-	g.claimed = true
-	return engine.Guest{ID: g.slot, Name: g.name, DepartmentID: strconv.FormatInt(g.departmentID, 10),
+	back := g.claimed
+	g.claimed, g.returned = true, false
+	return engine.Guest{ID: g.id, Back: back, Name: g.name, DepartmentID: strconv.FormatInt(g.departmentID, 10),
 		Destination: engine.Ref{Kind: engine.DestinationKind(g.dest.Kind), ID: g.dest.ID}, MaxDuration: g.maxDuration}, true
 }
 
-// GuestEnded ends the grant of a slot whose call ended. It runs in the
-// engine's loop and does not block.
+// GuestEnded ends the grant of a call that ended, not the one the slot
+// has by then. It runs in the engine's loop and does not block.
 func (s *Service) GuestEnded(id string) {
+	slot, _, _ := strings.Cut(id, "/")
 	s.calls.mu.Lock()
-	g := s.calls.bySlot[id]
+	g := s.calls.bySlot[slot]
 	s.calls.mu.Unlock()
-	if g != nil {
+	if g != nil && g.id == id {
 		go s.calls.remove(g)
 	}
 }

@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "La richiesta non ha la forma che invia il widget di chat.",
     "widget_body_too_large": "La richiesta è troppo grande.",
     "widget_busy": "Tutte le linee sono occupate. Riprova tra un momento.",
+    "widget_call_over": "Questa chiamata è terminata.",
     "widget_calls_off": "Le chiamate non sono disponibili al momento.",
     "widget_challenge_failed": "Il controllo di sicurezza non è riuscito. Ricarica la pagina e riprova.",
     "widget_challenge_invalid": "Il controllo prima della chat è la prova di lavoro oppure è disattivato.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Per {extension}",
-      "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato."
+      "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato.",
+      "website_visitor": "Sito web: {name}"
     },
     "provisioning": {
       "shared_idle": "Postazione condivisa {number}",

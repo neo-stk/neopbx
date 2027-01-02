@@ -259,6 +259,9 @@ type AcceptOptions struct {
 	MaxPayload int64
 	// Subprotocols are the subprotocols it speaks, in order of preference.
 	Subprotocols []string
+	// Heartbeat pings this socket more often than the others; 0 is
+	// PingInterval.
+	Heartbeat time.Duration
 }
 
 // Accept answers the handshake. ok is false when the handshake failed or
@@ -283,6 +286,9 @@ func (u *Upgrade) Accept(opts AcceptOptions) (*Conn, bool) {
 	interval := u.reg.opts.Heartbeat
 	if interval <= 0 {
 		interval = PingInterval
+	}
+	if opts.Heartbeat > 0 {
+		interval = min(interval, opts.Heartbeat)
 	}
 	subject := opts.Subject
 	if subject == "" {

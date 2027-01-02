@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "الطلب ليس بالشكل الذي ترسله أداة الدردشة.",
     "widget_body_too_large": "الطلب كبير جدًا.",
     "widget_busy": "جميع الخطوط مشغولة. حاول مرة أخرى بعد قليل.",
+    "widget_call_over": "انتهت هذه المكالمة.",
     "widget_calls_off": "المكالمات غير متاحة الآن.",
     "widget_challenge_failed": "فشل التحقق الأمني. أعد تحميل الصفحة وحاول مرة أخرى.",
     "widget_challenge_invalid": "التحقق قبل الدردشة إما إثبات العمل أو متوقف.",
@@ -11411,7 +11412,8 @@
     },
     "pbx": {
       "called_for": "للداخلي {extension}",
-      "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص."
+      "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص.",
+      "website_visitor": "الموقع: {name}"
     },
     "provisioning": {
       "shared_idle": "مكتب مشترك {number}",

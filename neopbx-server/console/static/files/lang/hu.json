@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "A kérés nem olyan formájú, amilyet a csevegőmodul küld.",
     "widget_body_too_large": "A kérés túl nagy.",
     "widget_busy": "Minden vonal foglalt. Próbálja újra egy kicsit később.",
+    "widget_call_over": "Ez a hívás véget ért.",
     "widget_calls_off": "Hívás most nem lehetséges.",
     "widget_challenge_failed": "A biztonsági ellenőrzés nem sikerült. Töltse újra az oldalt, és próbálja újra.",
     "widget_challenge_invalid": "A csevegés előtti ellenőrzés vagy a munkabizonyíték, vagy ki van kapcsolva.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Ide: {extension}",
-      "nat_media_warning": "A helyi hálózatokon kívüli hívások továbbra is privát hangcímet hirdethetnek."
+      "nat_media_warning": "A helyi hálózatokon kívüli hívások továbbra is privát hangcímet hirdethetnek.",
+      "website_visitor": "Weboldal: {name}"
     },
     "provisioning": {
       "shared_idle": "Megosztott asztal {number}",

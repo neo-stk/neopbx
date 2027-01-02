@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "Het verzoek heeft niet de vorm die de chatwidget stuurt.",
     "widget_body_too_large": "Het verzoek is te groot.",
     "widget_busy": "Alle lijnen zijn bezet. Probeer het zo nog eens.",
+    "widget_call_over": "Dit gesprek is afgelopen.",
     "widget_calls_off": "Bellen is nu niet mogelijk.",
     "widget_challenge_failed": "De beveiligingscontrole is mislukt. Laad de pagina opnieuw en probeer het nog eens.",
     "widget_challenge_invalid": "De controle vóór een chat is het rekenbewijs of staat uit.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Voor {extension}",
-      "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen."
+      "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen.",
+      "website_visitor": "Website: {name}"
     },
     "provisioning": {
       "shared_idle": "Flexplek {number}",

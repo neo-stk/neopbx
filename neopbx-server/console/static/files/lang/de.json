@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "Die Anfrage hat nicht die Form, die das Chat-Widget sendet.",
     "widget_body_too_large": "Die Anfrage ist zu groß.",
     "widget_busy": "Alle Leitungen sind belegt. Versuch es gleich noch einmal.",
+    "widget_call_over": "Dieser Anruf ist beendet.",
     "widget_calls_off": "Anrufe sind gerade nicht möglich.",
     "widget_challenge_failed": "Die Sicherheitsprüfung ist fehlgeschlagen. Lade die Seite neu und versuch es noch einmal.",
     "widget_challenge_invalid": "Die Prüfung vor dem Chat ist entweder der Rechennachweis oder aus.",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "Für {extension}",
-      "nat_media_warning": "Bei Anrufen außerhalb deiner lokalen Netze kann Asterisk weiterhin eine private Audio-Adresse ankündigen."
+      "nat_media_warning": "Bei Anrufen außerhalb deiner lokalen Netze kann Asterisk weiterhin eine private Audio-Adresse ankündigen.",
+      "website_visitor": "Website: {name}"
     },
     "provisioning": {
       "shared_idle": "Hotdesk {number}",

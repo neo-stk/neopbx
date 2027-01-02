@@ -1475,6 +1475,7 @@
     "widget_body_invalid": "請求的格式不是聊天小工具送出的格式。",
     "widget_body_too_large": "請求過大。",
     "widget_busy": "所有線路都忙線中。請稍後再試。",
+    "widget_call_over": "此通話已結束。",
     "widget_calls_off": "現在無法通話。",
     "widget_challenge_failed": "安全檢查失敗。請重新載入頁面後再試一次。",
     "widget_challenge_invalid": "聊天前的檢查只能是工作量證明或關閉。",
@@ -11408,7 +11409,8 @@
     },
     "pbx": {
       "called_for": "撥給 {extension}",
-      "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。"
+      "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。",
+      "website_visitor": "網站：{name}"
     },
     "provisioning": {
       "shared_idle": "共用座位 {number}",
