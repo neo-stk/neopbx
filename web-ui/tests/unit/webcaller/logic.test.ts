@@ -274,6 +274,8 @@ const sip = (number: string): CallSnapshot => ({
 	answered_at: 1,
 	ended_at: null,
 	end: null,
+	muted: false,
+	emergency: false,
 	remote_hold: false,
 	transferring: false,
 	quality: null,

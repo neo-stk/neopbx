@@ -19,6 +19,8 @@
 		ringing: RingingView | null;
 		/** The name of the call on hold behind this one */
 		parkedName?: string;
+		/** Only who it is and Hang up, while a question stands under it */
+		brief?: boolean;
 		/** The far end can't hear the person (microphone.ts) */
 		microphone?: { off: boolean; missing: boolean; busy: boolean; turnOn: () => void } | null;
 		on: {
@@ -30,7 +32,7 @@
 		};
 	}
 
-	let { call, ringing, parkedName = '', microphone = null, on }: Props = $props();
+	let { call, ringing, parkedName = '', brief = false, microphone = null, on }: Props = $props();
 
 	const clock = (s: number) => formatClock(s, { pad: true });
 	const state = $derived.by(() => {
@@ -64,7 +66,7 @@
 	</div>
 {:else if call}
 	<div
-		class={['np-mini', microphone?.off && 'unheard']}
+		class={['np-mini', brief ? 'brief' : microphone?.off && 'unheard']}
 		role="group"
 		aria-label={t('caller.call.label', { name: call.name })}
 	>
@@ -74,9 +76,13 @@
 			>
 		</div>
 		<!-- In the window empty first and filled when it applies, so a screen reader announces it -->
-		{#if microphone}<p class="mic" role="status">{microphone.off ? t('caller.call.mic_off') : ''}</p>{/if}
+		{#if microphone && !brief}<p class="mic" role="status">
+				{microphone.off ? t('caller.call.mic_off') : ''}
+			</p>{/if}
 		<div class="actions">
-			{#if microphone?.missing}
+			{#if brief}
+				<!-- Mute and Hold come back with the answer -->
+			{:else if microphone?.missing}
 				<button type="button" class="mic-on" disabled={microphone.busy} onclick={microphone.turnOn}
 					>{t('caller.call.mic_turn_on')}</button
 				>
@@ -111,7 +117,7 @@
 				>{/if}
 			<button
 				type="button"
-				class={['hangup', microphone?.missing && 'small']}
+				class={['hangup', (brief || microphone?.missing) && 'small']}
 				aria-label={t('caller.call.hangup')}
 				onclick={on.hangup}><Glyph name="end" /><span>{t('caller.call.hangup')}</span></button
 			>
@@ -176,6 +182,21 @@
 	}
 	.hangup.small > span {
 		display: none;
+	}
+	.brief {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--np-space-3);
+		height: auto;
+		min-height: 0;
+		padding: 4px var(--np-space-3) 0;
+	}
+	.brief .copy {
+		flex: 1;
+	}
+	.brief .hangup {
+		height: 32px;
 	}
 	.np-mini.empty {
 		place-items: center;

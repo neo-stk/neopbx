@@ -22,6 +22,7 @@ import { connectionInfo } from './diagnostics.ts';
 import { CLOSE_RESTART_HELD } from './keptsocket.ts';
 import {
 	SoftphoneError,
+	StayedInCall,
 	type AudioDevice,
 	type CallSnapshot,
 	type CallState,
@@ -159,6 +160,24 @@ interface Call {
 	transportAt: number;
 	qualityAt: number | null;
 	tracker: QualityTracker;
+	/** The far end plays its own sound while it rings: no ringback from here. */
+	early: boolean;
+	/** It still rings out while the person is in another call: it gets no microphone. */
+	aside: boolean;
+	/** Its sound is off while the person is in another call. */
+	quiet: boolean;
+	/** The person's mute of this emergency call. It counts for this one alone, and theirs of other calls never for it. */
+	muted: boolean;
+	/** On hold because the person turned to another call, not by their own Hold. */
+	putAside: boolean;
+	/** The person took it beside their emergency call: both have microphone and sound. */
+	beside: boolean;
+	/** The emergency call beside which the person said that they take this one: that one doesn't ask again. */
+	agreed: string;
+	/** It rings beside an emergency call and gave its quiet sign. */
+	waits: boolean;
+	/** The person asked for this call here: it answers by itself and does not ring. */
+	answers: boolean;
 	/**
 	 * The silent track an emergency call sends while it has no
 	 * microphone (P84): stopped once the microphone joins or the call
@@ -261,6 +280,12 @@ const HANDED_OVER_MS = 5_000;
 /** How long an emergency call waits for the microphone before it goes out silent (P84a) */
 export const MIC_WAIT_MS = 1_000;
 
+/** How long the quiet sign for a call that rings beside an emergency call lasts. */
+const WAITING_TONE_MS = 600;
+
+/** Take the other call, stay in the emergency call, or the emergency call was over before the person said so. */
+export type BesideAnswer = 'take' | 'stay' | 'over';
+
 /** Whether a call goes on when the person's session ends (#2598). */
 const outlives = (c: Call) => c.emergency || c.callBack;
 
@@ -344,12 +369,13 @@ export class Softphone {
 	}
 
 	snapshot(): Snapshot {
+		const current = this.current ? this.calls.get(this.current) : undefined;
 		return {
 			registration: this.registration,
 			reconnecting_since: this.reconnectingSince,
 			error: this.error,
 			microphone: this.microphone,
-			muted: this.muted,
+			muted: current ? this.mutedIn(current) : this.muted,
 			extension: this.creds?.extension ?? null,
 			display_name: this.creds?.display_name ?? null,
 			device_id: this.creds?.device_id ?? null,
@@ -381,13 +407,16 @@ export class Softphone {
 			answered_at: c.answeredAt,
 			ended_at: c.endedAt,
 			end: c.end,
+			muted: this.mutedIn(c),
+			emergency: c.emergency,
 			remote_hold: c.remoteHold,
 			transferring: c.transferring,
 			quality: c.quality,
 			recovering_since: c.recoveringSince,
 			// Until the far end can hear the person: the microphone is on
 			// the call, and the call is neither muted nor on hold
-			microphone_off: c.silence !== null || (c.startedSilent && (this.muted || c.localHold || c.remoteHold)),
+			microphone_off:
+				c.silence !== null || (c.startedSilent && (this.mutedIn(c) || c.localHold || c.remoteHold)),
 			microphone_missing: c.silence !== null,
 			camera: c.camTrack !== null,
 			far_video: c.farVideo !== null
@@ -395,6 +424,7 @@ export class Softphone {
 	}
 
 	private emit() {
+		this.onlyCurrentIsHeard();
 		const s = this.snapshot();
 		for (const fn of this.listeners) fn(s);
 	}
@@ -501,6 +531,25 @@ export class Softphone {
 	/** Whether a call is up here that outlives the session: an emergency call the person placed, or one that may be the emergency service calling back. */
 	emergencyCallUp(): boolean {
 		return this.liveCalls().some(outlives);
+	}
+
+	/** Notes that a call is with the emergency service though its number did not say so here (#3167): the server knows. */
+	setEmergency(id: string): void {
+		const c = this.calls.get(id);
+		if (!c || c.emergency || c.state === 'ended') return;
+		c.emergency = true;
+		c.muted = this.muted && c.id === this.current;
+		c.session.setMuted(c.muted);
+		// It went on hold for another call before anybody knew
+		const current = this.current ? this.calls.get(this.current) : undefined;
+		if (c.localHold && c.putAside) this.takeOffHold(c);
+		this.syncMic(c);
+		// It takes the first place, and the call the person is in goes on beside it
+		if (!c.localHold && current && current !== c && !current.emergency) {
+			current.beside = current.state !== 'ended' && !current.localHold;
+			this.current = c.id;
+		}
+		this.emit();
 	}
 
 	/** Notes whether a call may be the emergency service calling back: the server knows. */
@@ -853,7 +902,7 @@ export class Softphone {
 		for (const c of this.calls.values()) {
 			if (c.state !== 'ringing_in') continue;
 			if (muted) this.stopTone(c);
-			else if (!c.tone) c.tone = this.deps.media.tone('ring', this.ringerId);
+			else this.ringTone(c);
 		}
 	}
 
@@ -969,7 +1018,7 @@ export class Softphone {
 		const t = stream.getAudioTracks()[0];
 		if (!t) return null;
 		const own = t.clone();
-		own.enabled = !this.muted && !c?.localHold && !c?.remoteHold;
+		own.enabled = !(c ? this.mutedIn(c) : this.muted) && !c?.localHold && !c?.remoteHold && !c?.aside;
 		return own;
 	}
 
@@ -1095,12 +1144,27 @@ export class Softphone {
 		this.emit();
 	}
 
-	setMuted(muted: boolean): void {
+	/**
+	 * Turns the microphone off or on in a call, the current one unless told
+	 * otherwise. An emergency call has a mute of its own; the others share one.
+	 */
+	setMuted(muted: boolean, id = this.current): void {
+		const c = id ? this.calls.get(id) : undefined;
+		if (c?.emergency && c.state !== 'ended') {
+			c.muted = muted;
+			c.session.setMuted(muted);
+			this.emit();
+			return;
+		}
 		this.muted = muted;
 		for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = !muted;
 		// The SIP library too, or a resume turns the microphone on again
-		for (const c of this.liveCalls()) c.session.setMuted(muted);
+		for (const c of this.liveCalls()) if (!c.emergency) c.session.setMuted(muted);
 		this.emit();
+	}
+
+	private mutedIn(c: Call): boolean {
+		return c.emergency ? c.muted : this.muted;
 	}
 
 	// ---- Calls ----------------------------------------------------------
@@ -1144,6 +1208,15 @@ export class Softphone {
 			transportAt: 0,
 			qualityAt: null,
 			tracker: new QualityTracker(),
+			early: false,
+			aside: false,
+			quiet: false,
+			muted: false,
+			putAside: false,
+			beside: false,
+			agreed: '',
+			waits: false,
+			answers: false,
 			silence: null,
 			startedSilent: false,
 			micTrack: null,
@@ -1170,9 +1243,7 @@ export class Softphone {
 		session.on('progress', (early) => {
 			if (c.state !== 'dialing' && c.state !== 'ringing_out') return;
 			c.state = 'ringing_out';
-			if (!early && !c.tone && this.current === c.id)
-				c.tone = this.deps.media.tone('ringback', this.speakerId);
-			if (early) this.stopTone(c);
+			c.early ||= early;
 			this.emit();
 		});
 		session.on('accepted', () => {
@@ -1188,14 +1259,11 @@ export class Softphone {
 			c.pairId = null;
 			c.pairResponses = null;
 			c.pairBytes = null;
-			// Meanwhile the person went back to another call: only one is heard.
-			// An emergency service is never the one that waits
-			if (outlives(c)) {
-				this.holdOthers(c.id);
-				this.current = c.id;
-			}
-			if (!c.localHold && this.liveCalls().some((o) => o.id !== c.id && !o.localHold && talks(o)))
-				this.holdNow(c);
+			// Meanwhile the person went back to another call, or dials one: only
+			// one is heard. An emergency service never waits
+			const other = (o: Call) => o.id !== c.id && !o.localHold && (talks(o) || o.id === this.current);
+			const waits = !c.emergency && !c.beside && this.current !== c.id && this.liveCalls().some(other);
+			if (waits && !c.localHold) this.putAside(c);
 			else if (!c.recovery) c.state = this.talkingState(c);
 			this.startStats();
 			this.emit();
@@ -1337,14 +1405,120 @@ export class Softphone {
 		}, ENDED_KEEP_MS);
 	}
 
-	/** Holds every other live call before one becomes the current. */
+	/** Holds every other live call before one becomes the current, but never an emergency call. */
 	private holdOthers(except: string | null) {
+		// Back in an emergency call, a call taken beside it goes on
+		const toEmergency = except !== null && !!this.calls.get(except)?.emergency;
 		for (const o of this.liveCalls()) {
-			if (o.id === except || o.localHold) continue;
-			if (talks(o)) this.holdNow(o);
-			// It rings on, but not over the other call
-			else if (o.state !== 'ringing_in') this.stopTone(o);
+			if (o.id === except || o.localHold || o.emergency || (toEmergency && o.beside)) continue;
+			if (talks(o)) this.putAside(o);
 		}
+	}
+
+	private putAside(c: Call) {
+		this.holdNow(c);
+		c.putAside = true;
+		c.beside = false;
+	}
+
+	/**
+	 * The person turns to a call. Beside an emergency call that one stays the
+	 * current, with its Mute and Hang up, and the other is heard beside it,
+	 * also when they had muted themselves in a call before.
+	 */
+	private turnTo(c: Call) {
+		const emergency = c.emergency ? null : this.emergencyBeside(c.id);
+		if (!emergency) {
+			c.beside = false;
+			this.current = c.id;
+			return;
+		}
+		c.beside = true;
+		c.agreed = emergency.id;
+		if (!this.muted) return;
+		this.muted = false;
+		for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = true;
+		for (const o of this.liveCalls()) if (!o.emergency) o.session.setMuted(false);
+		if (!c.localHold) this.syncMic(c);
+	}
+
+	/**
+	 * Only the current call is heard and hears the person. An emergency call
+	 * always is and does, and so does a call the person took beside it.
+	 * Another one that is up is on hold; one that
+	 * still rings out can't be, so its sound (an announcement, the far end's
+	 * ringback) and its microphone go off here.
+	 */
+	private onlyCurrentIsHeard() {
+		const live = this.liveCalls();
+		const inCall = live.some((c) => c.id === this.current);
+		const emergency = live.some((c) => c.emergency);
+		for (const c of live) {
+			if (!emergency) c.beside = false;
+			const other = inCall && c.id !== this.current && !c.emergency;
+			const aside = other && !c.beside && c.direction === 'outgoing' && c.answeredAt === null;
+			const quiet = aside || (other && c.localHold);
+			if (quiet !== c.quiet) c.output.mute((c.quiet = quiet));
+			if (aside !== c.aside) {
+				c.aside = aside;
+				if (!aside) this.syncMic(c);
+			}
+			// Each time: turning the microphone on again turns it on in every call
+			if (aside && c.micTrack) c.micTrack.enabled = false;
+			if (c.state === 'ringing_in') this.ringTone(c);
+			if (c.state !== 'ringing_out') continue;
+			if (aside || c.early) this.stopTone(c);
+			else if (c.id === this.current || c.emergency || c.beside)
+				c.tone ??= this.deps.media.tone('ringback', this.speakerId);
+		}
+	}
+
+	/** An incoming call rings, but beside an emergency call it gives one quiet sign and no more. */
+	private ringTone(c: Call) {
+		if (this.liveCalls().some((o) => o.emergency && o.id !== c.id)) {
+			if (c.waits) return;
+			this.stopTone(c);
+			c.waits = true;
+			if (this.ringMuted) return;
+			const tone = this.deps.media.tone('waiting', this.speakerId);
+			c.tone = tone;
+			setTimeout(() => {
+				if (c.tone === tone) this.stopTone(c);
+			}, WAITING_TONE_MS);
+			return;
+		}
+		if (c.waits) this.stopTone(c);
+		c.waits = false;
+		if (this.ringMuted || c.answers) this.stopTone(c);
+		else c.tone ??= this.deps.media.tone('ring', this.ringerId);
+	}
+
+	/**
+	 * Asks the person whether they take another call beside their emergency
+	 * call: `other`, or one they dial (null). `emergencyNumber`: that one is
+	 * an emergency number.
+	 */
+	askBeside:
+		((emergency: string, other: string | null, emergencyNumber: boolean) => Promise<BesideAnswer>) | null =
+		null;
+
+	/**
+	 * The emergency call that is up beside `other`. One that still rings
+	 * counts too, as the service may play an announcement by then, but it
+	 * never stands in the way of dialling an emergency number again.
+	 */
+	private emergencyBeside(other: string | null, dialsEmergency = false): Call | null {
+		return (
+			this.liveCalls().find(
+				(c) => c.emergency && c.id !== other && !c.localHold && (c.answeredAt !== null || !dialsEmergency)
+			) ?? null
+		);
+	}
+
+	/** What the person says to another call beside their emergency call; without one there is nothing to ask. */
+	private async beside(other: string | null, dialsEmergency = false): Promise<BesideAnswer> {
+		const c = this.emergencyBeside(other, dialsEmergency);
+		return c ? ((await this.askBeside?.(c.id, other, dialsEmergency)) ?? 'stay') : 'take';
 	}
 
 	private incoming(session: SipSession) {
@@ -1358,12 +1532,19 @@ export class Softphone {
 			this.takes.delete(take);
 			if (until >= this.now()) {
 				// This device asked for the call: it answers by itself.
+				c.answers = true;
 				this.emit();
-				void this.answer(c.id).catch(() => undefined);
+				void this.answer(c.id).then(
+					() => {
+						// The person stays in their emergency call: this one waits like any other
+						c.answers = false;
+						this.emit();
+					},
+					() => undefined
+				);
 				return;
 			}
 		}
-		if (!this.ringMuted) c.tone = this.deps.media.tone('ring', this.ringerId);
 		this.emit();
 	}
 
@@ -1443,6 +1624,8 @@ export class Softphone {
 			}
 			throw new SoftphoneError(this.error === 'viewing_as' ? 'viewing_as' : 'network');
 		}
+		if ((await this.beside(null, emergencyNumber(target, this.emergencyList) !== null)) !== 'take')
+			throw new StayedInCall();
 		// The server says whether this is an emergency call while the
 		// microphone opens; a call that gets its microphone needs no answer
 		const asked = this.askEmergency(target);
@@ -1489,6 +1672,11 @@ export class Softphone {
 		const c = this.add(session, 'dialing');
 		c.emergency = isEmergency;
 		c.micTrack = own;
+		// A mute from the call before does not count for the emergency service
+		if (isEmergency && this.muted) {
+			session.setMuted(false);
+			if (own) own.enabled = true;
+		}
 		c.silence = silence;
 		c.startedSilent = silence !== null;
 		if (late) {
@@ -1497,7 +1685,7 @@ export class Softphone {
 			void late.then((s) => this.putMicrophone(c, s)).catch(() => undefined);
 		}
 		if (!c.remote.number) c.remote.number = target;
-		this.current = c.id;
+		this.turnTo(c);
 		this.emit();
 		return c.id;
 	}
@@ -1540,10 +1728,17 @@ export class Softphone {
 		await this.putMicrophone(c, stream);
 	}
 
-	/** Answers a ringing call; the current call goes on hold. */
+	/** Answers a ringing call; the current call goes on hold. Beside an emergency call, which stays up, it asks first. */
 	async answer(id: string): Promise<void> {
 		const c = this.get(id);
 		if (c.state !== 'ringing_in') return;
+		// It rings on meanwhile, and may be over by then. When the emergency
+		// call is over first, nothing stands against the person's Answer
+		if (
+			this.emergencyBeside(id) &&
+			((await this.beside(id)) === 'stay' || (c.state as CallState) !== 'ringing_in')
+		)
+			return;
 		let stream: MediaStream;
 		try {
 			stream = await this.openMicrophone();
@@ -1561,7 +1756,7 @@ export class Softphone {
 		this.stopTone(c);
 		this.holdOthers(c.id);
 		c.state = 'connecting';
-		this.current = c.id;
+		this.turnTo(c);
 		const own = this.ownTrack(stream);
 		c.micTrack = own;
 		const media = own ? this.deps.media.streamOf(own) : stream;
@@ -1676,6 +1871,7 @@ export class Softphone {
 		if (c.localHold || !['active', 'remote_held', 'recovering'].includes(c.state) || c.answeredAt === null)
 			return;
 		this.holdNow(c);
+		c.beside = false;
 		this.emit();
 	}
 
@@ -1689,18 +1885,27 @@ export class Softphone {
 		if (c.state !== 'recovering') c.state = 'held';
 	}
 
-	resume(id: string): void {
+	/** Talks in a held call again; the others go on hold. `asked`: the person said already that they take it beside an emergency call. */
+	resume(id: string, asked = false): void {
 		const c = this.get(id);
 		if (!c.localHold) return;
+		if (!asked && this.asksFirst(c)) {
+			this.turnToOnceAsked(id);
+			return;
+		}
 		this.holdOthers(c.id);
-		c.localHold = false;
+		this.takeOffHold(c);
+		this.turnTo(c);
+		this.emit();
+	}
+
+	private takeOffHold(c: Call) {
+		c.localHold = c.putAside = false;
 		// Transport gets a fresh window after local hold ends.
 		c.transportAt = this.now();
 		if (this.canSignal(c)) c.session.unhold();
 		else this.wait(c, 'resume');
 		if (!c.recovery) c.state = this.talkingState(c);
-		this.current = c.id;
-		this.emit();
 	}
 
 	// ---- Actions that wait for the socket (#2356) -------------------------
@@ -1751,7 +1956,7 @@ export class Softphone {
 		if (!c.micTrack) return;
 		const waits = this.pending.get(c.id)?.kind;
 		if (waits === 'hold' || waits === 'resume' || c.localHold) c.micTrack.enabled = false;
-		else if (!c.remoteHold && !this.muted) c.micTrack.enabled = true;
+		else if (!c.remoteHold && !this.mutedIn(c)) c.micTrack.enabled = true;
 	}
 
 	/** What waited goes out now where it can. */
@@ -1807,7 +2012,7 @@ export class Softphone {
 		if (c.state === 'ended') return;
 		this.log('action_not_sent', { call: c.id, action: p.kind });
 		if (p.kind === 'hold') {
-			c.localHold = false;
+			c.localHold = c.putAside = false;
 			if (c.state === 'held') c.state = this.talkingState(c);
 			this.syncMic(c);
 		} else if (p.kind === 'resume') {
@@ -1829,15 +2034,35 @@ export class Softphone {
 		this.say('action_not_sent');
 	}
 
-	/** Makes another call the current one: the others go on hold. */
-	switchTo(id: string): void {
+	/** Turns to another call: the others go on hold, and beside an emergency call it asks first (turnTo). */
+	switchTo(id: string, asked = false): void {
 		const c = this.get(id);
-		if (c.localHold) this.resume(id);
-		else {
-			this.holdOthers(c.id);
-			this.current = c.id;
-			this.emit();
+		if (c.localHold) {
+			this.resume(id, asked);
+			return;
 		}
+		// An emergency call that is up, and a call taken beside one, are heard already
+		if (c.beside) return;
+		if (!asked && this.asksFirst(c)) {
+			this.turnToOnceAsked(id);
+			return;
+		}
+		this.holdOthers(c.id);
+		this.turnTo(c);
+		this.emit();
+	}
+
+	/** Turning to this call needs a word from the person: an emergency call is up, and they gave none beside it yet. */
+	private asksFirst(c: Call): boolean {
+		const emergency = c.emergency ? null : this.emergencyBeside(c.id);
+		return emergency !== null && c.agreed !== emergency.id;
+	}
+
+	private turnToOnceAsked(id: string): void {
+		void this.beside(id).then((answer) => {
+			const c = this.calls.get(id);
+			if (answer === 'take' && c && c.state !== 'ended') this.switchTo(id, true);
+		});
 	}
 
 	/** Sends keys as RFC 4733 telephone events; false when the call is not up and takes none. */

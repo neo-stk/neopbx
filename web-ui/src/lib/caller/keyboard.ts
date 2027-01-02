@@ -57,9 +57,12 @@ export interface KeyInput {
 	ctrl: boolean;
 	meta: boolean;
 	alt: boolean;
+	/** Something took the key already, such as a sheet that closed on Escape */
+	handled?: boolean;
 }
 
 export function keyAction(e: KeyInput, s: KeyState): KeyAction {
+	if (e.handled) return { do: 'none' };
 	if ((e.ctrl || e.meta) && !e.alt && e.key.toLowerCase() === 'k')
 		return s.desktop ? { do: 'search' } : { do: 'none' };
 	if (e.ctrl || e.meta || e.alt || s.layer) return { do: 'none' };

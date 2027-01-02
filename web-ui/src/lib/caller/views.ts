@@ -22,7 +22,6 @@ export interface ViewContext {
 	now: number;
 	/** The name the phonebook or the directory knows, '' for none */
 	nameOf: (call: CallSnapshot) => string;
-	muted: boolean;
 	heldSince: Record<string, number>;
 	recoveringSince: Record<string, number>;
 	recordingSince: Record<string, number>;
@@ -53,7 +52,7 @@ export function callView(c: CallSnapshot, x: ViewContext): CallView {
 		stateWord: talking ? '' : t(CALL_LABEL[c.state].key),
 		held,
 		heldSeconds: held ? (secondsSince(x.now, x.heldSince[c.id]) ?? 0) : null,
-		muted: x.muted,
+		muted: c.muted,
 		reconnectingSeconds:
 			c.state === 'recovering'
 				? (secondsSince(x.now, c.recovering_since ?? x.recoveringSince[c.id]) ?? 0)

@@ -164,6 +164,7 @@ class Caller {
 				for (const c of phone.snapshot.calls) {
 					const engine = c.state === 'ended' ? null : own.engineCallOf(c);
 					if (engine) phone.phone.setCallBack(c.id, engine.outlives_session === true);
+					if (engine?.emergency) phone.phone.setEmergency(c.id);
 				}
 			})
 		);
@@ -674,7 +675,8 @@ class Caller {
 		const b = engineCallFor(second, live, device);
 		if (!a || !b) throw new ApiError('', 404, { code: 'call_not_found' });
 		await mergeCalls(a, b);
-		this.phone?.phone.resume(first.id);
+		// Joined on the person's click, so nobody waits, an emergency service neither
+		this.phone?.phone.resume(first.id, true);
 		this.conferences = { ...this.conferences, [first.id]: { engineId: a, parties: [] } };
 		await this.readConferences();
 	}

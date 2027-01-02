@@ -1,7 +1,8 @@
 /**
  * Calls with the emergency service. The person stays on such a call:
  * nothing here hands it on, joins it with somebody by a transfer or parks
- * it, and no single click elsewhere puts it on hold. A call back from the
+ * it, and only their own Hold puts it on hold. Another call beside it asks
+ * first (Softphone.askBeside). A call back from the
  * service is a call like any other here (may_be_callback, docs/forwarding.md).
  */
 

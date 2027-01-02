@@ -14,7 +14,7 @@
  * bridge's functions; the app validates every value again.
  */
 
-import type { Snapshot } from '#lib/softphone/types.ts';
+import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 import { pictureUrl } from '#lib/state/avatars.svelte.ts';
 
 export const USER_STATUSES = ['available', 'away', 'dnd', 'custom_1', 'custom_2'] as const;
@@ -87,6 +87,11 @@ export interface DesktopState {
 	ringing: RingingCall[];
 	/** Live calls that are not ringing or ended, newest last */
 	active_calls?: RingingCall[];
+	/**
+	 * An emergency call is up here: it still rings, or somebody has answered it. The app doesn't put this page's
+	 * call on hold then for a call on another phone system, and asks the person first
+	 */
+	emergency_call?: 'ringing' | 'talking';
 	user_status?: UserStatus;
 	status_names?: StatusNames;
 	missed_calls?: number;
@@ -254,6 +259,9 @@ export function desktopState(
 		ringing,
 		active_calls
 	};
+	const emergency = s.calls.filter((c) => emergencyUp(c));
+	if (emergency.length)
+		out.emergency_call = emergency.some((c) => c.answered_at !== null) ? 'talking' : 'ringing';
 	if (extras) {
 		if (isUserStatus(extras.user_status)) out.user_status = extras.user_status;
 		if (extras.status_names) {
@@ -273,6 +281,9 @@ export function desktopState(
 	}
 	return out;
 }
+
+/** An emergency call that is not on the person's own hold */
+const emergencyUp = (c: CallSnapshot): boolean => c.emergency && c.state !== 'ended' && c.state !== 'held';
 
 /** Two states are the same report: the page reports only changes. */
 export function sameState(a: DesktopState | null, b: DesktopState): boolean {
@@ -322,10 +333,10 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 	let lastSnap: Snapshot | null = null;
 	let last: DesktopState | null = null;
 
-	function report() {
+	function report(again = false) {
 		if (stopped || !lastSnap) return;
 		const next = desktopState(lastSnap, host.nameOf, host.extras?.());
-		if (sameState(last, next)) return;
+		if (!again && sameState(last, next)) return;
 		last = next;
 		bridge.reportState(next);
 	}
@@ -343,7 +354,7 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 			report();
 		})
 	);
-	if (typeof host.subscribeExtras === 'function') track(host.subscribeExtras(report));
+	if (typeof host.subscribeExtras === 'function') track(host.subscribeExtras(() => report()));
 
 	track(
 		bridge.onDial((req) => {
@@ -378,6 +389,12 @@ export function connectDesktop(bridge: DesktopBridge, host: DesktopHost): () => 
 			}
 			if (a.action === 'hold') {
 				if (!host.hold) return;
+				// Nothing but the person's own Hold holds an emergency call. The report tells the app that there is one
+				const up = lastSnap?.calls.filter(emergencyUp) ?? [];
+				if (up.length && (a.call_id === '' || up.some((c) => safeCallId(c.id) === a.call_id))) {
+					report(true);
+					return;
+				}
 				if (a.call_id === '') {
 					if (last?.in_call) host.hold('');
 					return;

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ENDED_KEEP_MS, Softphone, endReason } from '#lib/softphone/softphone.ts';
-import { SoftphoneError } from '#lib/softphone/types.ts';
-import { CREDS, FakePC, rig, type FakeTrack, type Rig } from './fakes.ts';
+import { ENDED_KEEP_MS, Softphone, endReason, type BesideAnswer } from '#lib/softphone/softphone.ts';
+import { SoftphoneError, StayedInCall } from '#lib/softphone/types.ts';
+import { CREDS, FakePC, rig, type FakeOutput, type FakeSession, type FakeTrack, type Rig } from './fakes.ts';
 
 /** Lets the softphone's promises run. */
 async function settle() {
@@ -605,6 +605,7 @@ describe('calls', () => {
 		const id = await placed;
 		expect(callOf(id)).toMatchObject({ microphone_off: true });
 		expect(signal!.aborted).toBe(true);
+		phone.askBeside = async () => 'take';
 		const refused = phone.call('9112').catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(1010);
 		expect(((await refused) as SoftphoneError).code).toBe('microphone_denied');
@@ -1650,5 +1651,356 @@ describe('the camera (#396)', () => {
 		expect(r.media.outputs[0]!.played).toEqual([]);
 		s.emit('video', null);
 		expect(phone.snapshot().calls[0]!.far_video).toBe(false);
+	});
+});
+
+describe('only the current call is heard', () => {
+	/** A call that is up, and a second one that rings out with the far end's own sound */
+	async function besideOneThatRings(early = true) {
+		await registered();
+		const first = await phone.call('202');
+		const a = r.ua().sessions[0]!;
+		a.emit('progress', false);
+		a.emit('confirmed');
+		const second = await phone.call('203');
+		const b = r.ua().sessions[1]!;
+		b.emit('track', {} as MediaStream);
+		b.emit('progress', early);
+		const mic = () => r.media.opened[0]!.stream.tracks[0]!.clones;
+		return { first, second, a, b, mic };
+	}
+
+	test("a second call's announcement stops, and it hears nothing, once the person is back in the first", async () => {
+		const { first, second, b, mic } = await besideOneThatRings();
+		const [one, two] = r.media.outputs as [FakeOutput, FakeOutput];
+		expect([two.muted, mic()[1]!.enabled]).toEqual([false, true]);
+		phone.switchTo(first);
+		expect([one.muted, two.muted]).toEqual([false, true]);
+		expect([mic()[0]!.enabled, mic()[1]!.enabled]).toEqual([true, false]);
+		// Muted and on again: only the call the person is in gets the microphone
+		phone.setMuted(true);
+		mic()[1]!.enabled = true;
+		phone.setMuted(false);
+		expect(mic()[1]!.enabled).toBe(false);
+		// Answered meanwhile it waits on hold, still without a sound
+		b.emit('confirmed');
+		expect(phone.snapshot()).toMatchObject({ current: first });
+		expect([one.muted, two.muted, mic()[1]!.enabled]).toEqual([false, true, false]);
+		phone.switchTo(second);
+		expect([one.muted, two.muted]).toEqual([true, false]);
+	});
+
+	test('it is heard again when the first call ends, and rings here when the far end sends no sound', async () => {
+		const { first, a, mic } = await besideOneThatRings();
+		phone.switchTo(first);
+		a.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect([r.media.outputs[1]!.muted, mic()[1]!.enabled]).toEqual([false, true]);
+		expect(r.media.playing('ringback')).toBe(0);
+
+		r = rig();
+		const silent = await besideOneThatRings(false);
+		expect(r.media.playing('ringback')).toBe(1);
+		phone.switchTo(silent.first);
+		expect(r.media.playing('ringback')).toBe(0);
+		silent.a.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(r.media.playing('ringback')).toBe(1);
+	});
+
+	test('a call that answers while the person already dials another one waits on hold', async () => {
+		await registered();
+		await phone.call('202');
+		const second = await phone.call('112');
+		const [a, b] = r.ua().sessions as [FakeSession, FakeSession];
+		b.emit('progress', true);
+		a.emit('confirmed');
+		expect(phone.snapshot().current).toBe(second);
+		expect(a.did).toEqual(['hold']);
+		expect(r.media.outputs.map((o) => o.muted)).toEqual([true, false]);
+		expect(r.media.opened[0]!.stream.tracks[0]!.clones[1]!.enabled).toBe(true);
+	});
+});
+
+describe('another call beside an emergency call', () => {
+	let asked: { emergency: string; other: string | null; number: boolean }[];
+	let answer: (a: BesideAnswer) => void;
+	const mic = (i: number) => r.media.opened[0]!.stream.tracks[0]!.clones[i]!;
+
+	async function inEmergencyCall(up = true) {
+		await registered();
+		asked = [];
+		phone.askBeside = (emergency, other, number) => {
+			asked.push({ emergency, other, number });
+			return new Promise((done) => (answer = done));
+		};
+		const id = await phone.call('112');
+		const s = r.ua().sessions.at(-1)!;
+		s.emit('progress', true);
+		if (up) s.emit('confirmed');
+		return { id, s };
+	}
+	/** What stays true of the emergency call whatever the person does with others */
+	const heard = (s: FakeSession, i = 0) => {
+		expect(s.did).not.toContain('hold');
+		expect([r.media.outputs[i]!.muted, mic(i).enabled]).toEqual([false, true]);
+	};
+
+	test('dialling asks first; staying dials nothing, and after the yes both calls have microphone and sound', async () => {
+		const { id, s } = await inEmergencyCall();
+		const stays = phone.call('202');
+		await settle();
+		expect(asked).toEqual([{ emergency: id, other: null, number: false }]);
+		answer('stay');
+		await expect(stays).rejects.toThrow(StayedInCall);
+		expect(r.ua().sessions).toHaveLength(1);
+		const goes = phone.call('202');
+		await settle();
+		answer('take');
+		const other = await goes;
+		const b = r.ua().sessions[1]!;
+		heard(s);
+		b.emit('confirmed');
+		// The emergency call keeps the first place, with its Mute and Hang up
+		expect(phone.snapshot()).toMatchObject({ current: id, calls: [{ id }, { id: other }] });
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'active']);
+		expect(b.did).not.toContain('hold');
+		expect([r.media.outputs[1]!.muted, mic(1).enabled]).toEqual([false, true]);
+		heard(s);
+	});
+
+	test('answering asks first, the other call rings on until then, and the emergency call is never held', async () => {
+		const { id, s } = await inEmergencyCall();
+		const b = r.ua().ring('203');
+		const answering = phone.answer(b.id);
+		await settle();
+		expect(asked).toEqual([{ emergency: id, other: b.id, number: false }]);
+		answer('stay');
+		await answering;
+		expect(b.did).toEqual([]);
+		expect(phone.snapshot()).toMatchObject({
+			current: id,
+			calls: [{ state: 'active' }, { state: 'ringing_in' }]
+		});
+		const again = phone.answer(b.id);
+		await settle();
+		answer('take');
+		await again;
+		b.emit('confirmed');
+		expect(b.did).toEqual(['answer']);
+		expect([phone.snapshot().current, r.media.outputs[1]!.muted, mic(1).enabled]).toEqual([id, false, true]);
+		heard(s);
+	});
+
+	test('when the emergency call is over first, an answered call is answered, and nothing is dialled', async () => {
+		const { s } = await inEmergencyCall();
+		const b = r.ua().ring('203');
+		const answering = phone.answer(b.id);
+		await settle();
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		answer('over');
+		await answering;
+		expect(b.did).toEqual(['answer']);
+		b.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+
+		const next = await phone.call('112');
+		r.ua().sessions.at(-1)!.emit('confirmed');
+		const dialling = phone.call('202');
+		await settle();
+		phone.hangup(next);
+		answer('over');
+		await expect(dialling).rejects.toThrow(StayedInCall);
+	});
+
+	test('a caller who gave up while the question was open is not answered', async () => {
+		await inEmergencyCall();
+		const b = r.ua().ring('203');
+		const answering = phone.answer(b.id);
+		await settle();
+		b.emit('ended', { by: 'remote', status: 0, cause: 'canceled' });
+		answer('take');
+		await answering;
+		expect(b.did).toEqual([]);
+	});
+
+	test('the other call goes on hold and comes back by itself, and after one yes nobody is asked again', async () => {
+		const { id, s } = await inEmergencyCall();
+		const dialling = phone.call('202');
+		await settle();
+		answer('take');
+		const other = await dialling;
+		const b = r.ua().sessions[1]!;
+		// It is heard while it rings: the person asked for both
+		b.emit('progress', true);
+		expect([r.media.outputs[1]!.muted, mic(1).enabled]).toEqual([false, true]);
+		b.emit('confirmed');
+		phone.hold(other);
+		expect(b.did).toEqual(['hold']);
+		expect(r.media.outputs[1]!.muted).toBe(true);
+		phone.resume(other);
+		expect([b.did, phone.snapshot().current]).toEqual([['hold', 'unhold'], id]);
+		phone.hold(other);
+		phone.switchTo(other);
+		expect(b.did).toHaveLength(4);
+		// Its own Hold and back leaves the other one up, and nobody is asked
+		phone.hold(id);
+		phone.resume(id);
+		expect(b.did).toHaveLength(4);
+		expect(s.did).toEqual(['hold', 'unhold']);
+		expect(asked).toHaveLength(1);
+		// Over, the other call takes the first place
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().current).toBe(other);
+		expect([r.media.outputs[1]!.muted, mic(1).enabled]).toEqual([false, true]);
+		// The yes was for that emergency call, not for the next one
+		const next = await phone.call('112');
+		r.ua().sessions[2]!.emit('confirmed');
+		phone.resume(other);
+		await settle();
+		expect(asked.slice(1)).toEqual([{ emergency: next, other, number: false }]);
+		answer('stay');
+		await settle();
+		expect(phone.snapshot().calls[1]!.state).toBe('held');
+	});
+
+	test('a third call holds the one beside, never the emergency call', async () => {
+		const { id, s } = await inEmergencyCall();
+		phone.askBeside = async () => 'take';
+		await phone.call('202');
+		const b = r.ua().sessions[1]!;
+		b.emit('confirmed');
+		await phone.call('203');
+		r.ua().sessions[2]!.emit('confirmed');
+		expect(b.did).toEqual(['hold']);
+		expect(phone.snapshot()).toMatchObject({ current: id });
+		expect(r.media.outputs.map((o) => o.muted)).toEqual([false, true, false]);
+		heard(s);
+	});
+
+	test('its own Hold is one click, and on hold it asks nothing', async () => {
+		const { id, s } = await inEmergencyCall();
+		phone.hold(id);
+		expect(s.did).toEqual(['hold']);
+		await phone.call('202');
+		expect(asked).toEqual([]);
+	});
+
+	test('nobody there to ask, the person stays', async () => {
+		await inEmergencyCall();
+		phone.askBeside = null;
+		await expect(phone.call('202')).rejects.toThrow(StayedInCall);
+	});
+
+	test('while it still rings the question comes too, but not for another emergency number, and neither is held', async () => {
+		const { s } = await inEmergencyCall(false);
+		const other = phone.call('202');
+		await settle();
+		expect(asked).toHaveLength(1);
+		answer('stay');
+		await expect(other).rejects.toThrow(StayedInCall);
+		await phone.call('110');
+		expect(asked).toHaveLength(1);
+		const b = r.ua().sessions[1]!;
+		heard(s);
+		b.emit('confirmed');
+		s.emit('confirmed');
+		heard(s);
+		heard(b, 1);
+		// Answered, it asks for an emergency number too, and says that it is one
+		const third = phone.call('110');
+		await settle();
+		expect(asked.at(-1)).toMatchObject({ other: null, number: true });
+		answer('stay');
+		await expect(third).rejects.toThrow(StayedInCall);
+	});
+
+	test('a mute of another call never mutes the emergency call, and its own mute is its own', async () => {
+		await registered();
+		await phone.call('202');
+		r.ua().sessions[0]!.emit('confirmed');
+		phone.setMuted(true);
+		// Muted in the call before, heard by the emergency service
+		const id = await phone.call('112');
+		const s = r.ua().sessions[1]!;
+		s.emit('confirmed');
+		expect([mic(1).enabled, s.mutes.at(-1), phone.snapshot().muted]).toEqual([true, false, false]);
+		phone.setMuted(true);
+		expect([s.mutes.at(-1), phone.snapshot().muted]).toEqual([true, true]);
+		phone.setMuted(false);
+		// Taken beside it, the first call is heard again, though the person had muted themselves there
+		const first = phone.snapshot().calls[0]!.id;
+		phone.askBeside = async () => 'take';
+		phone.resume(first);
+		await settle();
+		expect([mic(0).enabled, mic(1).enabled]).toEqual([true, true]);
+		// Mute is the emergency call's now, and leaves the other one alone
+		phone.setMuted(true);
+		expect([mic(0).enabled, r.ua().sessions[0]!.mutes.at(-1), s.mutes.at(-1)]).toEqual([true, false, true]);
+		const shown = () => phone.snapshot().calls.map((c) => c.muted);
+		expect(shown()).toEqual([false, true]);
+		phone.setMuted(false);
+		// And the other call's leaves the emergency call alone
+		phone.setMuted(true, first);
+		expect([mic(1).enabled, r.ua().sessions[0]!.mutes.at(-1), s.mutes.at(-1)]).toEqual([true, true, false]);
+		expect(shown()).toEqual([true, false]);
+		phone.setMuted(false, first);
+		// With the emergency call on its own hold, the mute is the other call's, and never the emergency call's
+		phone.hold(id);
+		phone.hold(first);
+		phone.switchTo(first);
+		phone.setMuted(true);
+		expect([r.ua().sessions[0]!.mutes.at(-1), s.mutes.at(-1)]).toEqual([true, false]);
+	});
+
+	test('a call that rings beside it gives one quiet sign, and rings once the emergency call is over', async () => {
+		vi.useFakeTimers();
+		const { s } = await inEmergencyCall();
+		r.ua().ring('203');
+		expect([r.media.playing('ring'), r.media.playing('waiting')]).toEqual([0, 1]);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect([r.media.playing('ring'), r.media.playing('waiting')]).toEqual([0, 0]);
+		expect(r.media.tones.filter((t) => t.kind === 'waiting')).toHaveLength(1);
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(r.media.playing('ring')).toBe(1);
+	});
+
+	test('one that only the server knows as an emergency call counts from then on, and comes off the hold it was put on', async () => {
+		await registered();
+		const id = await phone.call('9112');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		await phone.call('202');
+		expect(s.did).toEqual(['hold']);
+		phone.setEmergency(id);
+		expect(s.did).toEqual(['hold', 'unhold']);
+		heard({ did: [] } as unknown as FakeSession);
+		// It takes the first place, and the call the person was in goes on beside it
+		const b = r.ua().sessions[1]!;
+		b.emit('confirmed');
+		expect([phone.snapshot().current, b.did, r.media.outputs[1]!.muted]).toEqual([id, [], false]);
+		await expect(phone.call('203')).rejects.toThrow(StayedInCall);
+		// The person's own Hold stays
+		phone.askBeside = async () => 'take';
+		const own = await phone.call('9110');
+		const t = r.ua().sessions[2]!;
+		t.emit('confirmed');
+		phone.hold(own);
+		phone.setEmergency(own);
+		expect(t.did).toEqual(['hold']);
+	});
+
+	test('the person’s own Hold stays after one that was put aside could not be held', async () => {
+		vi.useFakeTimers();
+		await registered();
+		const id = await phone.call('9112');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		r.ua().ring('203');
+		r.ua().emit('disconnected', 4012);
+		await phone.answer(phone.snapshot().calls[1]!.id);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(phone.snapshot().calls[0]!.state).toBe('active');
+		r.ua().up();
+		phone.hold(id);
+		phone.setEmergency(id);
+		expect(s.did).toEqual(['hold']);
 	});
 });

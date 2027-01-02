@@ -76,7 +76,7 @@
 	import ViewingAs from '#lib/shell/ViewingAs.svelte';
 	import { viewedName, viewingTitle } from '#lib/shell/viewing-as.ts';
 	import { EMERGENCY_NOTICE_KEY, ERROR_KEY, NO_RETRY } from '#lib/softphone/labels.ts';
-	import type { CallSnapshot } from '#lib/softphone/types.ts';
+	import { StayedInCall, type CallSnapshot } from '#lib/softphone/types.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { emergencyHere } from '#lib/state/keep-page.ts';
 	import {
@@ -256,7 +256,7 @@
 					void counts.load();
 				}
 			},
-			failed: () => ui.say(t('webcaller.call_failed'))
+			failed: (err) => ui.say(err instanceof StayedInCall ? '' : t('webcaller.call_failed'))
 		});
 		// Printouts of the app's fax printer open the fax sender (lib/fax/printouts.svelte.ts)
 		const stopPrintouts = callerPrintouts.start(bridge);
@@ -311,7 +311,10 @@
 					ui.startFirstRun();
 				}
 				offCounts = counts.follow();
-				if (caller.phone) offFollow = caller.phone.phone.subscribe((s) => ui.follow(s));
+				if (caller.phone) {
+					caller.phone.phone.askBeside = (emergency, other, number) => ui.askBeside(emergency, other, number);
+					offFollow = caller.phone.phone.subscribe((s) => ui.follow(s));
+				}
 				offDesktop = startDesktop();
 				mini.detect();
 				// The browser call tests (e2e/calls) read the softphone of the app as
@@ -553,7 +556,7 @@
 		const onButton = !!target?.closest('button, a, [role="option"]') && !target?.closest('.np-key');
 		const dialing = !ui.firstRun && !ui.micPrompt && (!onPhone || place === 'dial');
 		const a = keyAction(
-			{ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey },
+			{ key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, handled: e.defaultPrevented },
 			{
 				desktop: !onPhone,
 				layer: openLayers() > 0,

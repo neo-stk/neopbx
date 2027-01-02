@@ -218,13 +218,19 @@ export interface Chosen {
 
 /**
  * Where a chosen hit stands among `hits`, -1 when it is gone: answers that
- * come later sort in before it. A person in several sources is one hit, of
- * the one that fits best by then, so the number names them too.
+ * come later sort in before it. Somebody in several sources is one hit, of
+ * the one that fits best by then, so a hit with the same number is them when
+ * it has the same name, or when the number had none. Another name is another
+ * person who shares the number.
  */
 export function placeOfHit(chosen: Hit, hits: readonly Hit[]): number {
 	const same = hits.findIndex((h) => h.key === chosen.key);
 	const digits = matchDigits(chosen.number);
-	return same >= 0 || !digits ? same : hits.findIndex((h) => matchDigits(h.number) === digits);
+	if (same >= 0 || !digits) return same;
+	const name = chosen.name.trim().toLowerCase();
+	return hits.findIndex(
+		(h) => matchDigits(h.number) === digits && (!name || h.name.trim().toLowerCase() === name)
+	);
 }
 
 export type EnterDoes = { do: 'call'; number: string } | { do: 'open'; hit: Hit } | { do: 'none' };

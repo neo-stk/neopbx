@@ -12,10 +12,12 @@ export interface AudioOutput {
 	play(stream: MediaStream): void;
 	/** Moves the output to another speaker ('' for the default). */
 	setSink(deviceId: string): Promise<void>;
+	/** Plays on without a sound, or aloud again. */
+	mute(on: boolean): void;
 	stop(): void;
 }
 
-export type ToneKind = 'ring' | 'ringback' | 'test';
+export type ToneKind = 'ring' | 'ringback' | 'waiting' | 'test';
 
 export interface Media {
 	/** What the browser says about the microphone before anyone asks. */
@@ -80,6 +82,7 @@ export function microphoneProblem(err: unknown): MicrophoneProblem | null {
 export const TONES: Record<ToneKind, { hz: number[]; cadence_ms: number[] }> = {
 	ringback: { hz: [425], cadence_ms: [1000, 4000] },
 	ring: { hz: [784, 1047], cadence_ms: [400, 200, 400, 2000] },
+	waiting: { hz: [425], cadence_ms: [200, 200, 200, 60_000] },
 	test: { hz: [1000], cadence_ms: [600, 400] }
 };
 
@@ -238,6 +241,9 @@ export function browserMedia(): Media {
 				async setSink(id) {
 					if (el.setSinkId) await el.setSinkId(id);
 				},
+				mute(on) {
+					el.muted = on;
+				},
 				stop() {
 					el.pause();
 					el.srcObject = null;
@@ -263,7 +269,7 @@ export function browserMedia(): Media {
 			el.srcObject = dest.stream;
 			if (deviceId && el.setSinkId) void el.setSinkId(deviceId).catch(() => undefined);
 			void el.play().catch(() => undefined);
-			const level = 0.2 / spec.hz.length;
+			const level = (kind === 'waiting' ? 0.05 : 0.2) / spec.hz.length;
 			let step = 0;
 			let timer: ReturnType<typeof setTimeout> | null = null;
 			const next = () => {

@@ -2304,6 +2304,11 @@
       "open": "Otevřít dveře",
       "opened": "Dveře otevřeny"
     },
+    "emergency_other": {
+      "stay": "Zůstat v tísňovém volání",
+      "take": "Přijmout další hovor",
+      "text": "Přijmout další hovor během tísňového volání? Tísňová linka vás bude dál slyšet."
+    },
     "fax": {
       "add_files": "Přidat PDF nebo obrázky",
       "add_more": "Přidat další",

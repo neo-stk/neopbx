@@ -2304,6 +2304,11 @@
       "open": "Apri la porta",
       "opened": "Porta aperta"
     },
+    "emergency_other": {
+      "stay": "Resta nella chiamata di emergenza",
+      "take": "Passa anche all'altra chiamata",
+      "text": "Vuoi parlare in un'altra chiamata durante la chiamata di emergenza? Il servizio di emergenza continua a sentirti."
+    },
     "fax": {
       "add_files": "Aggiungi un PDF o immagini",
       "add_more": "Aggiungi altri",

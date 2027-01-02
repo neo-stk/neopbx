@@ -582,7 +582,7 @@ test('at a blocked address the call back rings, and signing out leaves it with a
 
 // Nobody is connected with the emergency service by a transfer: on a call
 // with Ben, 112 is asked first from the Transfer sheet; Ben's row then has
-// Swap, no Transfer, and nothing else calls or hands on while it is up.
+// Resume and Hang up, no Transfer, and nothing else calls or hands on while it is up.
 test('the emergency service asked first from the Transfer sheet is handed to nobody', async ({ page }) => {
 	await openApp(page);
 	const { id } = await dialFromField(page, '202', 'b1');
@@ -595,7 +595,7 @@ test('the emergency service asked first from the Transfer sheet is handed to nob
 	const incoming = await operator.waitCall();
 	await incoming.do('answer');
 	const waits = page.locator('.np-call-row');
-	await expect(waits.getByRole('button', { name: 'Swap' })).toBeVisible();
+	await expect(waits.getByRole('button', { name: 'Resume' })).toBeVisible();
 	await expect.poll(() => newestCallId(page)).not.toBe(id);
 	const help = await newestCallId(page);
 	await expectCallState(page, help, 'active');

@@ -12,7 +12,7 @@ import type { PhonebookEntry } from '../../../src/lib/api/phonebook.ts';
 import type { PresenceEntry } from '../../../src/lib/api/presence.ts';
 import { pickStep, stepByLength } from '../../../src/lib/caller/fit.ts';
 import { HANGUP_CONFIRM_MS, keyAction, type KeyState } from '../../../src/lib/caller/keyboard.ts';
-import { enterDoes, findHits, namedNumber, t9 } from '../../../src/lib/caller/find.ts';
+import { enterDoes, findHits, namedNumber, placeOfHit, t9, type Hit } from '../../../src/lib/caller/find.ts';
 import { miniKind } from '../../../src/lib/caller/mini.ts';
 import { initials, presenceOf, statusMark } from '../../../src/lib/caller/people.ts';
 import { qualityLevel, weakReason } from '../../../src/lib/caller/quality.ts';
@@ -197,6 +197,12 @@ describe('the keyboard map', () => {
 		expect(key('Escape', { layer: true, inCall: true })).toEqual({ do: 'none' });
 		expect(key('m', { layer: true, inCall: true })).toEqual({ do: 'none' });
 	});
+
+	test('the Escape that closed a sheet neither declines the call that rings nor counts for hanging up', () => {
+		const e = { key: 'Escape', ctrl: false, meta: false, alt: false, handled: true };
+		expect(keyAction(e, { ...idle, ringing: true })).toEqual({ do: 'none' });
+		expect(keyAction(e, { ...idle, inCall: true, escapeAt: 9_000 })).toEqual({ do: 'none' });
+	});
 });
 
 describe('what the field finds', () => {
@@ -290,6 +296,18 @@ describe('what the field finds', () => {
 			contacts: [contact('a', ['+493023125234']), contact('b', ['+493023125777']), contact('c', [])]
 		});
 		expect(hits.map((h) => h.name)).toEqual(['Praxis Dr. Albrecht', 'Praxis b']);
+	});
+
+	test('a chosen hit is found again by its entry, else by its number under the same name', () => {
+		const hit = (key: string, name: string, number = '+493023125701') => ({ key, name, number }) as Hit;
+		const chosen = hit('p7', 'Haas');
+		expect(placeOfHit(chosen, [hit('p8', 'Haas'), hit('p7', 'Haas')])).toBe(1);
+		// The phonebook names a recent call, or finds the same person
+		expect(placeOfHit(hit('r1', ''), [hit('p7', 'Haas')])).toBe(0);
+		expect(placeOfHit(hit('r1', 'haas'), [hit('p7', 'Haas', '+49 30 23125701')])).toBe(0);
+		// Two people behind one number are two people
+		expect(placeOfHit(chosen, [hit('p8', 'Mira Novak')])).toBe(-1);
+		expect(placeOfHit(chosen, [hit('p9', 'Haas', '+493023125702')])).toBe(-1);
 	});
 
 	test('Enter calls a number, or the Call that was chosen; on a name it opens the person', () => {
@@ -463,6 +481,8 @@ describe('call views', () => {
 		answered_at: 1_000,
 		ended_at: null,
 		end: null,
+		muted: false,
+		emergency: false,
 		remote_hold: false,
 		transferring: false,
 		quality: null,
@@ -476,7 +496,6 @@ describe('call views', () => {
 	const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({
 		now: 98_000,
 		nameOf: () => 'Nordlicht Bäckerei',
-		muted: false,
 		heldSince: {},
 		recoveringSince: {},
 		recordingSince: {},

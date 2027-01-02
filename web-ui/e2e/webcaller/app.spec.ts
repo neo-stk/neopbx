@@ -1150,6 +1150,77 @@ test.describe('on a desktop', () => {
 		}
 	});
 
+	test('another call beside an emergency call asks first, rings on until then, and never puts it on hold', async ({
+		page
+	}) => {
+		await openDemo(page, 'idle');
+		type Line = {
+			neopbxDemo: { play(s: string, p: unknown): Promise<void> };
+			neopbxWebCaller: {
+				phone: { call(n: string): Promise<string> };
+				snapshot: { calls: { remote: { number: string }; state: string }[] };
+			};
+		};
+		const states = () =>
+			page.evaluate(() =>
+				(window as unknown as Line).neopbxWebCaller.snapshot.calls
+					.filter((c) => c.state !== 'ended')
+					.map((c) => (c.remote.number === '112' ? '112 ' : 'other ') + c.state)
+			);
+		await page.evaluate(() => (window as unknown as Line).neopbxWebCaller.phone.call('112'));
+		// The demo line dials, rings and answers first
+		await expect.poll(states, { timeout: 20_000 }).toEqual(['112 active']);
+		await page.evaluate(() => {
+			const w = window as unknown as Line;
+			return w.neopbxDemo.play('incoming', w.neopbxWebCaller.phone);
+		});
+		const answer = page
+			.getByRole('group', { name: 'Second call' })
+			.getByRole('button', { name: 'Answer', exact: true });
+		const question = page.getByRole('alertdialog', { name: 'Emergency call' });
+		const stay = question.getByRole('button', { name: 'Stay in the emergency call' });
+		const take = question.getByRole('button', { name: 'Take the other call' });
+		// Enter and Escape both stay, and Escape does not decline the call
+		for (const k of ['Enter', 'Escape']) {
+			await answer.click();
+			await expect(stay).toBeFocused();
+			if (k === 'Enter') {
+				await expectNoAxeViolations(page);
+				// Nothing lies over the emergency call's Hang up
+				await page.getByRole('button', { name: 'Hang up' }).click({ trial: true });
+			}
+			await page.keyboard.press(k);
+			await expect(question).toHaveCount(0);
+			expect(await states()).toEqual(['112 active', 'other ringing_in']);
+		}
+		await answer.click();
+		await take.click();
+		await expect.poll(states).toEqual(['112 active', 'other active']);
+		// The emergency call keeps the bar with its Mute and Hang up; the other one has its own under it
+		const bar = page.getByRole('region', { name: 'Call with 112' });
+		const row = page.getByRole('group', { name: 'Call with Nordlicht Bäckerei' });
+		await row.getByRole('button', { name: 'Mute' }).click();
+		await expect(row.getByRole('button', { name: 'Mute' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(bar.getByRole('button', { name: 'Mute' })).toHaveAttribute('aria-pressed', 'false');
+		await expectNoAxeViolations(page);
+		await row.getByRole('button', { name: 'Hold' }).click();
+		await expect.poll(states).toEqual(['112 active', 'other held']);
+		// They said yes to it already
+		await row.getByRole('button', { name: 'Resume' }).click();
+		await expect.poll(states).toEqual(['112 active', 'other active']);
+		await expect(question).toHaveCount(0);
+		await row.getByRole('button', { name: 'Hold' }).click();
+		// Its own Hold is one click
+		await bar.getByRole('button', { name: 'Hold', exact: true }).click();
+		await expect.poll(states).toEqual(['112 held', 'other held']);
+		await expect(question).toHaveCount(0);
+		await bar.getByRole('button', { name: 'Resume' }).click();
+		await expect.poll(states).toEqual(['112 active', 'other held']);
+		await row.getByRole('button', { name: 'Hang up' }).click();
+		await expect.poll(states).toEqual(['112 active']);
+		expect((await demoSessions(page))?.[0]?.did.filter((d) => d === 'hold')).toHaveLength(1);
+	});
+
 	test('incoming call offers Send to voicemail and Reply with a message', async ({ page }) => {
 		// Reply with a message: preset + custom reply + Send and decline
 		await openDemo(page, 'incoming');

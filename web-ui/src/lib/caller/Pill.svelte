@@ -12,13 +12,15 @@
 		tone: 'lime' | 'red' | 'plain';
 		glyph: GlyphName;
 		disabled?: boolean;
+		/** For an action that stays on: whether it is */
+		pressed?: boolean;
 		onclick: () => void;
 	}
 
-	let { label, tone, glyph, disabled = false, onclick }: Props = $props();
+	let { label, tone, glyph, disabled = false, pressed, onclick }: Props = $props();
 </script>
 
-<button type="button" class={['np-pill', tone]} {disabled} {onclick}>
+<button type="button" class={['np-pill', tone]} aria-pressed={pressed} {disabled} {onclick}>
 	<Glyph name={glyph} /><span>{label}</span>
 </button>
 
@@ -59,6 +61,10 @@
 		background: var(--np-face);
 		color: var(--np-ink);
 	}
+	.plain[aria-pressed='true'] {
+		background: var(--np-ink);
+		color: var(--np-inverse);
+	}
 	.red:active {
 		background: var(--np-red-pressed);
 	}
@@ -70,7 +76,7 @@
 		.lime:hover {
 			background: var(--np-lime-hover);
 		}
-		.plain:hover:not(:disabled) {
+		.plain:hover:not(:disabled, [aria-pressed='true']) {
 			background: var(--np-face-hover);
 		}
 		.red:hover {

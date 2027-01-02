@@ -2304,6 +2304,11 @@
       "open": "Mở cửa",
       "opened": "Đã mở cửa"
     },
+    "emergency_other": {
+      "stay": "Ở lại cuộc gọi khẩn cấp",
+      "take": "Nhận cuộc gọi khác",
+      "text": "Nhận cuộc gọi khác trong khi đang gọi khẩn cấp? Dịch vụ khẩn cấp vẫn nghe thấy bạn."
+    },
     "fax": {
       "add_files": "Thêm PDF hoặc ảnh",
       "add_more": "Thêm nữa",

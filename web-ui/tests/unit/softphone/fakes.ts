@@ -300,6 +300,10 @@ export class FakeOutput implements AudioOutput {
 	async setSink(id: string) {
 		this.sinks.push(id);
 	}
+	muted = false;
+	mute(on: boolean) {
+		this.muted = on;
+	}
 	stop() {
 		this.stopped = true;
 	}

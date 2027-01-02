@@ -45,7 +45,6 @@
 				call={callView(current, {
 					now: secondNow(),
 					nameOf: (c) => c.remote.name,
-					muted: snap?.muted ?? false,
 					heldSince: ui.heldSince,
 					recoveringSince: ui.recoveringSince,
 					recordingSince: {}
@@ -57,7 +56,7 @@
 					busy: micBusy
 				}}
 				on={{
-					mute: () => ui.toggleMute(),
+					mute: () => ui.toggleMute(current),
 					hold: () => ui.toggleHold(current),
 					hangup: () => ui.hangup(current),
 					keypad: none,

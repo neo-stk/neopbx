@@ -132,6 +132,9 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 /** Why a microphone the browser allows still could not open. */
 export type MicrophoneProblem = 'missing' | 'busy';
 
+/** The person stays in their emergency call: nothing was dialled, answered or switched (Softphone.askBeside). */
+export class StayedInCall extends Error {}
+
 export class SoftphoneError extends Error {
 	readonly code: ErrorCode;
 	/** For microphone_unavailable: no microphone, or another program holds it. */
@@ -238,6 +241,10 @@ export interface CallSnapshot {
 	/** When it ended, null before. */
 	ended_at: number | null;
 	end: EndReason | null;
+	/** The person muted themselves in this call. */
+	muted: boolean;
+	/** It is with the emergency service, by its number or as the server says. */
+	emergency: boolean;
 	/** The far end holds the call. */
 	remote_hold: boolean;
 	/** A transfer is under way. */

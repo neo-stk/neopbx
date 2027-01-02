@@ -21,6 +21,7 @@
 	import CallBar from './CallBar.svelte';
 	import CallRow from './CallRow.svelte';
 	import { findChatPeer } from './chat-peer.ts';
+	import EmergencyQuestion from './EmergencyQuestion.svelte';
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
@@ -76,7 +77,6 @@
 	const ctx = $derived<ViewContext>({
 		now: up.length ? secondNow() : Date.now(),
 		nameOf,
-		muted: snap?.muted ?? false,
 		heldSince: ui.heldSince,
 		recoveringSince: ui.recoveringSince,
 		recordingSince: ui.recordingSince
@@ -200,6 +200,8 @@
 		!isEmergency(o) &&
 		((ui.consult.consult === current.id && ui.consult.original === o.id) ||
 			(ui.consult.original === current.id && ui.consult.consult === o.id));
+	/** The emergency call keeps its place in the bar; the call beside it has its actions in its row */
+	const besideEmergency = $derived(!!current && isEmergency(current) && current.state !== 'held');
 	const JOINABLE = new Set(['active', 'held', 'remote_held']);
 	const canJoin = (o: CallSnapshot) =>
 		features.join &&
@@ -335,7 +337,7 @@
 			note={moveNote}
 			{microphone}
 			on={{
-				mute: () => ui.toggleMute(),
+				mute: () => ui.toggleMute(current),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),
 				transfer: (a) => ui.openSheet('transfer', a),
@@ -345,6 +347,7 @@
 			}}
 		/>
 	{/if}
+	{#if ui.question}{#key ui.question}<EmergencyQuestion />{/key}{/if}
 	{#if ring && ringView && !ringLarge}
 		<CallRow
 			label={current
@@ -358,7 +361,9 @@
 			<Pill
 				tone="lime"
 				glyph="call"
-				label={current ? t('caller.call.hold_and_answer') : t('webcaller.incoming.answer')}
+				label={current && !isEmergency(current)
+					? t('caller.call.hold_and_answer')
+					: t('webcaller.incoming.answer')}
 				onclick={() => void ui.answer(ring)}
 			/>
 			<Pill
@@ -392,7 +397,24 @@
 					label={t('caller.call.transfer')}
 					onclick={() => void ui.completeTransfer()}
 				/>{/if}
-			<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
+			{#if besideEmergency && !isEmergency(other)}
+				{#if other.state === 'active' || other.state === 'remote_held'}<Pill
+						tone="plain"
+						glyph={other.muted ? 'mic_off' : 'mic'}
+						label={t('caller.call.mute')}
+						pressed={other.muted}
+						onclick={() => ui.toggleMute(other)}
+					/>{/if}
+				{#if other.state !== 'dialing' && other.state !== 'ringing_out'}<Pill
+						tone="plain"
+						glyph={other.state === 'held' ? 'play' : 'pause'}
+						label={t(other.state === 'held' ? 'caller.call.resume' : 'caller.call.hold')}
+						onclick={() => ui.toggleHold(other)}
+					/>{/if}
+				<Pill tone="plain" glyph="end" label={t('caller.call.hangup')} onclick={() => ui.hangup(other)} />
+			{:else}
+				<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
+			{/if}
 			{#if canJoin(other) && current}<Pill
 					tone="plain"
 					glyph="merge"
@@ -468,7 +490,7 @@
 			{video}
 			{door}
 			on={{
-				mute: () => ui.toggleMute(),
+				mute: () => ui.toggleMute(current),
 				camera: () => void toggleCamera(),
 				hold: () => ui.toggleHold(current),
 				keypad: (a) => ui.openSheet('keypad', a),
