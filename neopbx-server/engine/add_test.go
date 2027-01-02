@@ -484,6 +484,46 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 	h.assertClean()
 }
 
+// Whoever brings a colleague into their call with the emergency service may
+// leave: the two others stay connected, whichever call was joined to which,
+// and the call goes on as an emergency call.
+func TestTheEmergencyServiceStaysWithTheColleagueWhenTheCallerLeaves(t *testing.T) {
+	for _, order := range [][2]string{{"c2", "c1"}, {"c1", "c2"}} {
+		t.Run(order[0]+" with "+order[1], func(t *testing.T) {
+			h := newRoutingHarness(t)
+			h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+			h.a1.Dial("202")
+			h.advance(2 * time.Second)
+			h.a1.Hold()
+			h.a1.Dial("112")
+			h.advance(2 * time.Second)
+			if err := h.eng.Merge(t.Context(), order[0], order[1], "alice"); err != nil {
+				t.Fatal(err)
+			}
+			if order[0] == "c1" {
+				// Her phone held that one, and takes it back as the web caller does
+				h.a1.Resume()
+			}
+			h.settle()
+			if !h.a1.TalksTo(h.carrierA) || !h.a1.TalksTo(h.b1) || !h.b1.TalksTo(h.carrierA) {
+				t.Fatal("the three are not in one call")
+			}
+			h.a1.HangUp()
+			h.advance(time.Minute)
+			if !h.b1.TalksTo(h.carrierA) || h.b1.Calls() != 1 || h.carrierA.Calls() != 1 {
+				t.Fatalf("after alice left: bob talks to the service %v, calls %d and %d", h.b1.TalksTo(h.carrierA), h.b1.Calls(), h.carrierA.Calls())
+			}
+			if calls, err := h.eng.Calls(t.Context()); err != nil || len(calls) != 1 || !calls[0].Emergency {
+				t.Errorf("the call that is left: %+v %v", calls, err)
+			}
+			h.b1.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
+
 // Carol acts for bob and may not listen in on his call: she cannot put
 // herself on it, by her extension, her mobile or direct number however it is written,
 // or a call of her own she merges with it. Others she adds (#2671).

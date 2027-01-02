@@ -87,7 +87,7 @@
 					aria-label={t('caller.call.mute')}
 					aria-pressed={call.muted}
 					aria-describedby="np-mini-tip-{call.id}-mute"
-					disabled={call.reconnectingSeconds !== null}
+					disabled={call.reconnectingSeconds !== null || !call.talking}
 					onclick={on.mute}
 					><Glyph name={call.muted ? 'mic_off' : 'mic'} /><KeyTip
 						id="np-mini-tip-{call.id}-mute"
@@ -101,7 +101,7 @@
 					aria-label={t('caller.call.hold')}
 					aria-pressed={call.held}
 					aria-describedby="np-mini-tip-{call.id}-hold"
-					disabled={call.reconnectingSeconds !== null}
+					disabled={call.reconnectingSeconds !== null || !(call.talking || call.held)}
 					onclick={on.hold}
 					><Glyph name="pause" /><KeyTip
 						id="np-mini-tip-{call.id}-hold"

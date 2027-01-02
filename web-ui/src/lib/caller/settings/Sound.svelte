@@ -55,7 +55,7 @@
 		devices={snap.microphones}
 		value={snap.microphone_id}
 		unnamed="webcaller.settings.microphone_n"
-		onchange={(id) => void phone.phone.selectMicrophone(id)}
+		onchange={(id) => void phone.phone.selectMicrophone(id).catch((err) => ui.say(ui.errorText(err)))}
 	/>
 	<LineRow
 		label={t('caller.call.noise')}

@@ -141,7 +141,13 @@
 				ids={['phone-calls', 'phone-recordings', 'phone-transcripts', 'phone-queues']}
 			/>{/snippet}
 	</ListTabs>
-	{#if (!caller.profile && !caller.profileFailed) || recent.state === 'loading'}
+	{#if caller.profileFailed && !caller.profile}
+		<ListState
+			state="error"
+			message={t('forwarding.load_failed')}
+			onretry={() => void caller.loadProfile()}
+		/>
+	{:else if !caller.profile || recent.state === 'loading'}
 		<ListState state="loading" />
 	{:else if recent.state === 'error'}
 		<ListState state="error" message={recent.error} onretry={() => void recent.reload()} />

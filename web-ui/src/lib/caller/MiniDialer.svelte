@@ -15,6 +15,15 @@
 
 	let number = $state('');
 	const ready = $derived(caller.phone?.snapshot.registration === 'registered');
+	const message = $derived(
+		ui.micPrompt
+			? t(
+					caller.phone?.snapshot.microphone === 'unavailable'
+						? 'softphone.error.microphone_unavailable'
+						: 'softphone.error.microphone_denied'
+				)
+			: ui.notice || (!number ? ui.failure : '')
+	);
 
 	function type(key: string) {
 		number = (number + key).slice(0, 32);
@@ -62,7 +71,7 @@
 		>{number ? formatPhone(number) : ''}<span class="placeholder">{number ? '' : t('caller.dial.empty')}</span
 		></output
 	>
-	{#if ui.failure && !number}<p class="failed" role="status">{ui.failure}</p>{/if}
+	{#if message}<p class="failed" role="status">{message}</p>{/if}
 	<Keypad
 		label={t('caller.dial.keys')}
 		dense

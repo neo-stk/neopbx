@@ -38,6 +38,7 @@
 	let search = $state('');
 	let people = $state.raw<ChatPersonResult[]>([]);
 	let loadingPeople = $state(false);
+	let peopleError = $state(false);
 	let pickedId = $state<string | null>(null);
 	let groupTitle = $state('');
 	let groupIds = $state.raw<string[]>([]);
@@ -66,6 +67,7 @@
 		smsTo = '';
 		smsBody = '';
 		error = '';
+		peopleError = false;
 		busy = false;
 		if (can('chat.view')) {
 			void listSMSNumbers()
@@ -83,6 +85,7 @@
 		const q = search.trim();
 		const my = ++gen;
 		loadingPeople = true;
+		peopleError = false;
 		const timer = setTimeout(
 			() => {
 				void listPeople(q)
@@ -94,6 +97,7 @@
 					.catch(() => {
 						if (my !== gen) return;
 						people = [];
+						peopleError = true;
 						loadingPeople = false;
 					});
 			},
@@ -163,6 +167,8 @@
 			/>
 			{#if loadingPeople}
 				<p class="quiet">{t('chat.loading_people')}</p>
+			{:else if peopleError}
+				<p class="err" role="alert">{t('chat.people_failed')}</p>
 			{:else if people.length === 0}
 				<p class="quiet">{search.trim() ? t('chat.no_people_found') : t('chat.no_people')}</p>
 			{:else}

@@ -115,6 +115,7 @@ function tellArrived(f: Fax): void {
 		});
 		n.onclick = () => {
 			window.focus();
+			ui.selected = null;
 			callerFax.open(f);
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			void goto(link('/phone/fax'));

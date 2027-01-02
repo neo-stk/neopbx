@@ -893,6 +893,81 @@ describe('calls', () => {
 		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'held']);
 	});
 
+	test('switching back while a second outgoing call still rings stops ringback and holds it on answer', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const b = await phone.call('203');
+		const sb = r.ua().sessions[1]!;
+		sb.emit('progress', false);
+		expect(r.media.playing('ringback')).toBe(1);
+
+		phone.switchTo(a);
+		expect(r.media.playing('ringback')).toBe(0);
+		expect(phone.snapshot().current).toBe(a);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'ringing_out']);
+
+		// Progress after switching away does not restart ringback over the active call
+		sb.emit('progress', false);
+		expect(r.media.playing('ringback')).toBe(0);
+
+		// When the second call answers while the first is active, it goes on hold instead of both talking
+		sb.emit('confirmed');
+		expect(sb.did).toContain('hold');
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['active', 'held']);
+		expect(phone.snapshot().current).toBe(a);
+
+		// Ending the active call while another call is still remote-held or ringing moves current to it
+		sa.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().current).toBe(b);
+	});
+
+	test('an emergency service that answers while the person is back at another call is not put on hold', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const help = await phone.call('112');
+		const sh = r.ua().sessions[1]!;
+		sh.emit('progress', false);
+		phone.switchTo(a);
+		sh.emit('confirmed');
+		expect(sh.did).not.toContain('hold');
+		expect(sa.did.at(-1)).toBe('hold');
+		expect(phone.snapshot().current).toBe(help);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['held', 'active']);
+	});
+
+	test('ending the current call while a second outgoing call still rings moves current to it', async () => {
+		await registered();
+		const a = await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		const b = await phone.call('203');
+		const sb = r.ua().sessions[1]!;
+		sb.emit('progress', false);
+		phone.switchTo(a);
+		sa.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().current).toBe(b);
+	});
+
+	test('a recovering call is held when another call becomes current, so both never end up active', async () => {
+		await registered();
+		await phone.call('202');
+		const sa = r.ua().sessions[0]!;
+		sa.emit('confirmed');
+		r.ua().emit('disconnected', 1006);
+		expect(phone.snapshot().calls[0]!.state).toBe('recovering');
+		r.ua().up();
+		// While A is still renegotiating, B is answered
+		const sb = r.ua().ring('203', 'Cleo');
+		await phone.answer(sb.id);
+		sb.emit('confirmed');
+		sa.emit('renegotiated', true);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['held', 'active']);
+	});
+
 	test('the far end holding shows, and our hold wins over it', async () => {
 		await registered();
 		const id = await phone.call('202');
@@ -1240,8 +1315,57 @@ describe('calls', () => {
 		r.media.next = 'NotFoundError';
 		await expect(phone.selectMicrophone('mic-2')).rejects.toBeInstanceOf(SoftphoneError);
 		expect(old.readyState).toBe('live');
+		expect(phone.snapshot().microphone_id).toBe('');
 		phone.setMuted(true);
 		expect(old.enabled).toBe(false);
+	});
+
+	test('an unplugged chosen microphone falls back to the default on the next call and Ask again', async () => {
+		await registered();
+		await phone.selectMicrophone('mic-usb');
+		expect(phone.snapshot().microphone_id).toBe('mic-usb');
+
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = async (id: string, noise?: boolean, again?: boolean) => {
+			if (id === 'mic-usb') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+			return real(id, noise, again);
+		};
+
+		const id = await phone.call('202');
+		expect(id).toBeTruthy();
+		expect(phone.snapshot().microphone_id).toBe('');
+		expect(phone.snapshot().microphone).toBe('granted');
+		phone.hangup(id);
+
+		// Also recovers through requestMicrophone (Ask again) if chosen mic is gone
+		await phone.selectMicrophone('mic-usb');
+		expect(await phone.requestMicrophone()).toBe('granted');
+		expect(phone.snapshot().microphone_id).toBe('');
+	});
+
+	test('unplugging the microphone mid-call reopens the default microphone onto the active call', async () => {
+		await registered();
+		await phone.selectMicrophone('mic-2');
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		const usbTrack = r.media.opened[0]!.stream.tracks[0]!;
+
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = async (id: string, noise?: boolean, again?: boolean) => {
+			if (id === 'mic-2') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+			return real(id, noise, again);
+		};
+		r.media.devices = async () => ({
+			microphones: [{ id: 'mic-builtin', label: 'Built-in' }],
+			speakers: [{ id: 'spk-2', label: 'Headset' }]
+		});
+
+		usbTrack.unplug();
+		await settle();
+		expect(phone.snapshot().microphone_id).toBe('');
+		expect(r.media.opened.at(-1)?.deviceId).toBe('');
+		expect(s.tracks.at(-1)).toBe(r.media.opened.at(-1)!.stream.tracks[0]!.clones[0]);
 	});
 
 	test('another speaker moves every call', async () => {

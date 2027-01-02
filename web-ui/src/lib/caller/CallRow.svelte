@@ -20,6 +20,8 @@
 		/** How an action goes, or why it failed */
 		status?: string;
 		error?: boolean;
+		/** The actions stand beside the name, not at the end, below the running call's Hang up */
+		apart?: boolean;
 		/** Opens the call large */
 		onopen?: () => void;
 		children: Snippet;
@@ -33,6 +35,7 @@
 		glyph,
 		status = '',
 		error = false,
+		apart = false,
 		onopen,
 		children
 	}: Props = $props();
@@ -47,7 +50,7 @@
 	</span>
 {/snippet}
 
-<div class="np-call-row" role="group" aria-label={label}>
+<div class={['np-call-row', apart && 'apart']} role="group" aria-label={label}>
 	{#if onopen}
 		<button type="button" class="who" onclick={onopen}>{@render who()}</button>
 	{:else}
@@ -80,6 +83,9 @@
 		color: var(--np-ink);
 		font: inherit;
 		text-align: start;
+	}
+	.apart .who {
+		flex: 0 1 auto;
 	}
 	button.who {
 		border-radius: var(--np-radius-m);

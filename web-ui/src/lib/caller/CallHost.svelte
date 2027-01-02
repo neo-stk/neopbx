@@ -32,6 +32,7 @@
 	import { placeOf } from './places.ts';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
+	import { CALL_LABEL } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { openDoor } from '#lib/api/doors.ts';
 	import type { OwnCall } from '#lib/api/owndevices.ts';
@@ -63,7 +64,7 @@
 	const current = $derived(
 		phone?.currentCall && up.some((c) => c.id === phone.currentCall?.id) ? phone.currentCall : (up[0] ?? null)
 	);
-	const other = $derived(up.find((c) => c.id !== current?.id) ?? null);
+	const others = $derived(up.filter((c) => c.id !== current?.id));
 	/** The others of a call of three or more this browser joined (#975) */
 	const conference = $derived.by(() => {
 		const c = current ? caller.conferences[current.id] : undefined;
@@ -90,12 +91,12 @@
 	const moveNote = $derived(movedTo ? null : moveStatus(currentMove, (id) => caller.deviceName(id)));
 	const moveBusy = $derived(currentMove?.take === false && currentMove.state === 'ringing');
 
+	const currentFar = $derived(current ? named(current).remote : null);
+
 	// A call the phone system knows as a fax (kind fax, call.fax) is drawn as one:
 	// the box, the direction, the page; Take as fax is for answered voice calls from outside
 	const fromOutside = $derived(
-		!!current &&
-			!!current.remote.number &&
-			!caller.colleagues.some((x) => sameNumber(x.number, current.remote.number))
+		!!currentFar?.number && !caller.colleagues.some((x) => sameNumber(x.number, currentFar.number))
 	);
 	const ownCall = $derived(current ? caller.ownCallOf(current) : null);
 
@@ -192,15 +193,22 @@
 		keypad: true
 	});
 
-	const transferring = $derived(
+	const canCompleteTransfer = (o: CallSnapshot) =>
 		!!ui.consult &&
-			!!current &&
-			!!other &&
-			!isEmergency(current) &&
-			!isEmergency(other) &&
-			ui.consult.consult === current.id &&
-			ui.consult.original === other.id
-	);
+		!!current &&
+		!isEmergency(current) &&
+		!isEmergency(o) &&
+		((ui.consult.consult === current.id && ui.consult.original === o.id) ||
+			(ui.consult.original === current.id && ui.consult.consult === o.id));
+	const JOINABLE = new Set(['active', 'held', 'remote_held']);
+	const canJoin = (o: CallSnapshot) =>
+		features.join &&
+		!!current &&
+		!movedTo &&
+		!faxView &&
+		JOINABLE.has(current.state) &&
+		JOINABLE.has(o.state) &&
+		caller.ownCallOf(o)?.kind !== 'fax';
 
 	const canVoicemail = $derived(caller.demoIncoming || Boolean(caller.profile?.features.voicemail));
 
@@ -235,15 +243,17 @@
 
 	/** Nobody knows the number: their page opens with the contact to fill in */
 	function addContact(call: CallSnapshot) {
+		const far = named(call).remote;
+		const label = caller.nameOf(far.number, far.name === far.number ? '' : far.name);
 		ui.large = false;
-		ui.open(numberParty(call.remote.number, caller.nameOf(call.remote.number, call.remote.name)), true);
+		ui.open(numberParty(far.number, label), true);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link('/phone/recent'));
 	}
 
 	/** The page of the other side, over whatever list is shown; the settings and a phone's keypad have none */
 	const canOpenPerson = $derived(
-		!!current?.remote.number && !conference && !movedTo && !isEmergency(current)
+		!!current && !!currentFar?.number && !conference && !movedTo && !isEmergency(current)
 	);
 	function openPerson() {
 		if (!current) return;
@@ -320,7 +330,7 @@
 		<CallBar
 			call={view}
 			{features}
-			two={!!other}
+			two={others.length > 0}
 			phone={onPhone}
 			note={moveNote}
 			{microphone}
@@ -365,29 +375,32 @@
 				/>{/if}
 		</CallRow>
 	{/if}
-	{#if other}
+	{#each others as other (other.id)}
 		{@const held = parkedView(named(other), ctx)}
 		<CallRow
 			label={t('caller.call.label', { name: held.name })}
 			title={held.name}
-			detail={t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })}
+			detail={other.state === 'held'
+				? t('caller.call.on_hold', { time: formatClock(held.heldSeconds, { pad: true }) })
+				: t(CALL_LABEL[other.state].key)}
 			number={other.remote.number}
+			apart={(!!current && isEmergency(current)) || isEmergency(other)}
 		>
-			{#if transferring}<Pill
+			{#if canCompleteTransfer(other)}<Pill
 					tone="plain"
 					glyph="transfer"
 					label={t('caller.call.transfer')}
 					onclick={() => void ui.completeTransfer()}
 				/>{/if}
 			<Pill tone="plain" glyph="swap" label={t('caller.call.swap')} onclick={() => ui.swap(other)} />
-			{#if features.join && current}<Pill
+			{#if canJoin(other) && current}<Pill
 					tone="plain"
 					glyph="merge"
 					label={t('caller.call.join')}
 					onclick={() => void ui.join(other, current)}
 				/>{/if}
 		</CallRow>
-	{/if}
+	{/each}
 	{#each elsewhere as oc (oc.id)}
 		{@const device = oc.device_name || oc.device_id}
 		{@const mv = caller.own.moves[oc.id] ?? null}
@@ -446,9 +459,9 @@
 			call={view}
 			{features}
 			here={onPhone ? 'phone' : 'computer'}
-			two={!!other}
+			two={others.length > 0}
 			onshrink={() => (ui.large = false)}
-			contact={contactOf(caller.names[current.remote.number])}
+			contact={currentFar ? contactOf(caller.names[currentFar.number]) : null}
 			{moveBusy}
 			{moveNote}
 			{microphone}
@@ -471,7 +484,10 @@
 				takeFax: () => void takeFax(),
 				openDoor: () => door && void open(door.call),
 				addContact:
-					!conference && !faxView && isUnknown(caller.names[current.remote.number], current.remote.number)
+					!conference &&
+					!faxView &&
+					currentFar &&
+					isUnknown(caller.names[currentFar.number], currentFar.number)
 						? () => addContact(current)
 						: undefined
 			}}

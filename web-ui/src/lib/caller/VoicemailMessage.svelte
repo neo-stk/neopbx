@@ -45,6 +45,8 @@
 		markMessage(message.id, true)
 			.then((m) => {
 				voicemail.replace(m);
+				if (ui.selected?.kind === 'voicemail' && ui.selected.message.id === m.id)
+					ui.selected = { kind: 'voicemail', message: m };
 				void counts.load();
 			})
 			.catch(() => undefined);

@@ -19,11 +19,24 @@ export class FakeTrack {
 	enabled = true;
 	readyState: 'live' | 'ended' = 'live';
 	readonly label: string;
+	private endedListeners: (() => void)[] = [];
 	constructor(label = 'mic') {
 		this.label = label;
 	}
 	stop() {
 		this.readyState = 'ended';
+	}
+	/** Simulates the hardware disappearing: ends the track and fires the browser's ended event. */
+	unplug() {
+		if (this.readyState === 'ended') return;
+		this.readyState = 'ended';
+		for (const fn of [...this.endedListeners]) fn();
+	}
+	addEventListener(type: string, fn: () => void) {
+		if (type === 'ended') this.endedListeners.push(fn);
+	}
+	removeEventListener(type: string, fn: () => void) {
+		if (type === 'ended') this.endedListeners = this.endedListeners.filter((f) => f !== fn);
 	}
 	clones: FakeTrack[] = [];
 	clone() {

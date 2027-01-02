@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
+	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { keyAction } from './keyboard.ts';
 	import { microphoneView } from './microphone.ts';
 	import MiniCall from './MiniCall.svelte';
@@ -14,7 +15,7 @@
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
-	import { callView, faxCallView, parkedView, ringingView } from './views.ts';
+	import { callView, conferenceName, faxCallView, parkedView, ringingView, withFarParty } from './views.ts';
 
 	let { win }: { win: Window } = $props();
 
@@ -26,6 +27,12 @@
 		phone?.currentCall && up.some((c) => c.id === phone.currentCall?.id) ? phone.currentCall : (up[0] ?? null)
 	);
 	const other = $derived(up.find((c) => c.id !== current?.id) ?? null);
+	const named = (c: CallSnapshot) =>
+		withFarParty(c, caller.own.calls, snap?.device_id ?? null, caller.profile?.extension?.number ?? null);
+	const conference = $derived.by(() => {
+		const c = current ? caller.conferences[current.id] : undefined;
+		return c?.parties.length ? c : undefined;
+	});
 	const nameOf = (c: { remote: { number: string; name: string } }) =>
 		caller.nameOf(c.remote.number, c.remote.name);
 	const ctx = $derived({
@@ -83,16 +90,24 @@
 	<!-- In the taller pop-out phone the call keeps its own height, in the middle -->
 	<div class={['call', mini.dialer && 'popout']}>
 		<MiniCall
-			call={current ? { ...callView(current, ctx), fax: faxView } : null}
+			call={current
+				? {
+						...callView(named(current), ctx),
+						fax: faxView,
+						...(conference
+							? { name: conferenceName(conference.parties, (n, f) => caller.nameOf(n, f)), meta: '' }
+							: {})
+					}
+				: null}
 			ringing={ringing[0]
-				? ringingView(ringing[0], nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
+				? ringingView(named(ringing[0]), nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
 				: null}
 			microphone={current && {
 				...microphoneView(current),
 				busy: ui.micBusy,
 				turnOn: () => void ui.turnOnMicrophone(current.id)
 			}}
-			parkedName={other ? parkedView(other, ctx).name : ''}
+			parkedName={other ? parkedView(named(other), ctx).name : ''}
 			on={{
 				mute: () => ui.toggleMute(),
 				hold: () => current && ui.toggleHold(current),

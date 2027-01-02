@@ -264,6 +264,10 @@ export const MIC_WAIT_MS = 1_000;
 /** Whether a call goes on when the person's session ends (#2598). */
 const outlives = (c: Call) => c.emergency || c.callBack;
 
+/** Whether the person hears a call: also one that finds its way again after a network change */
+const talks = (c: Call) =>
+	c.state === 'active' || c.state === 'remote_held' || (c.state === 'recovering' && c.answeredAt !== null);
+
 export class Softphone {
 	private deps: SoftphoneDeps;
 	private ua: SipUA | null = null;
@@ -918,21 +922,36 @@ export class Softphone {
 	 */
 	private micOpening: Promise<MediaStream> | null = null;
 
-	private openMicrophone(again = false): Promise<MediaStream> {
+	private openMicrophone(again = false, fallback = true): Promise<MediaStream> {
 		if (this.micStream && this.micStream.getAudioTracks().some((t) => t.readyState === 'live'))
 			return Promise.resolve(this.micStream);
-		this.micOpening ??= this.openMicrophoneOnce(again).finally(() => (this.micOpening = null));
+		this.micOpening ??= this.openMicrophoneOnce(again, fallback).finally(() => (this.micOpening = null));
 		return this.micOpening;
 	}
 
-	private async openMicrophoneOnce(again: boolean): Promise<MediaStream> {
+	private async openMicrophoneOnce(again: boolean, fallback: boolean): Promise<MediaStream> {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId, this.noise, again);
+			let stream: MediaStream;
+			try {
+				stream = await this.deps.media.microphone(this.micId, this.noise, again);
+			} catch (err) {
+				if (!fallback || !this.micId || microphoneProblem(err) !== 'missing') throw err;
+				// The chosen microphone is gone (e.g. an unplugged USB headset): fall back to the default
+				stream = await this.deps.media.microphone('', this.noise, again);
+				this.micId = '';
+			}
 			this.micStream = stream;
 			this.microphone = 'granted';
-			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
+			for (const t of stream.getAudioTracks()) {
+				t.enabled = !this.muted;
+				t.addEventListener?.('ended', () => {
+					if (this.micStream !== stream || this.liveCalls().length === 0) return;
+					if (this.micId) this.micId = '';
+					void this.reopenMicrophone(true).catch(() => undefined);
+				});
+			}
 			this.emit();
 			void this.loadDevices();
 			return stream;
@@ -955,8 +974,9 @@ export class Softphone {
 	}
 
 	private releaseMicrophone() {
-		for (const t of this.micStream?.getTracks() ?? []) t.stop();
+		const old = this.micStream;
 		this.micStream = null;
+		for (const t of old?.getTracks() ?? []) t.stop();
 	}
 
 	private async loadDevices() {
@@ -972,9 +992,16 @@ export class Softphone {
 
 	/** Takes another microphone, also during calls. */
 	async selectMicrophone(id: string): Promise<void> {
+		const prev = this.micId;
 		this.micId = id;
 		this.emit();
-		await this.reopenMicrophone();
+		try {
+			await this.reopenMicrophone(false);
+		} catch (err) {
+			this.micId = prev;
+			this.emit();
+			throw err;
+		}
 	}
 
 	/**
@@ -989,7 +1016,7 @@ export class Softphone {
 	}
 
 	/** Opens the microphone again as chosen, in place of the one the calls send. */
-	private async reopenMicrophone(): Promise<void> {
+	private async reopenMicrophone(fallback = true): Promise<void> {
 		// A request under way opens the microphone chosen before: let it
 		// settle, then open this one in place of it
 		if (this.micOpening) await this.micOpening.catch(() => undefined);
@@ -1000,10 +1027,10 @@ export class Softphone {
 		this.micStream = null;
 		let stream: MediaStream;
 		try {
-			stream = await this.openMicrophone(true);
+			stream = await this.openMicrophone(true, fallback);
 		} catch (err) {
 			// The calls still send the old microphone: keep it, so mute reaches it.
-			if (old) {
+			if (old && old.getAudioTracks().some((t) => t.readyState === 'live')) {
 				this.micStream = old;
 				this.microphone = 'granted';
 				this.emit();
@@ -1143,7 +1170,8 @@ export class Softphone {
 		session.on('progress', (early) => {
 			if (c.state !== 'dialing' && c.state !== 'ringing_out') return;
 			c.state = 'ringing_out';
-			if (!early && !c.tone) c.tone = this.deps.media.tone('ringback', this.speakerId);
+			if (!early && !c.tone && this.current === c.id)
+				c.tone = this.deps.media.tone('ringback', this.speakerId);
 			if (early) this.stopTone(c);
 			this.emit();
 		});
@@ -1160,7 +1188,15 @@ export class Softphone {
 			c.pairId = null;
 			c.pairResponses = null;
 			c.pairBytes = null;
-			if (!c.recovery) c.state = this.talkingState(c);
+			// Meanwhile the person went back to another call: only one is heard.
+			// An emergency service is never the one that waits
+			if (outlives(c)) {
+				this.holdOthers(c.id);
+				this.current = c.id;
+			}
+			if (!c.localHold && this.liveCalls().some((o) => o.id !== c.id && !o.localHold && talks(o)))
+				this.holdNow(c);
+			else if (!c.recovery) c.state = this.talkingState(c);
 			this.startStats();
 			this.emit();
 		});
@@ -1281,7 +1317,10 @@ export class Softphone {
 		c.silence = null;
 		this.sendSummary(c);
 		if (this.current === c.id) {
-			const next = this.liveCalls().find((o) => o.state === 'held' || o.state === 'active');
+			const live = this.liveCalls();
+			const next =
+				live.find((o) => o.state === 'active' || o.state === 'held' || o.state === 'remote_held') ??
+				live.find((o) => o.state !== 'ringing_in');
 			this.current = next?.id ?? null;
 		}
 		if (this.liveCalls().length === 0) {
@@ -1302,7 +1341,9 @@ export class Softphone {
 	private holdOthers(except: string | null) {
 		for (const o of this.liveCalls()) {
 			if (o.id === except || o.localHold) continue;
-			if (o.state === 'active' || o.state === 'remote_held') this.holdNow(o);
+			if (talks(o)) this.holdNow(o);
+			// It rings on, but not over the other call
+			else if (o.state !== 'ringing_in') this.stopTone(o);
 		}
 	}
 

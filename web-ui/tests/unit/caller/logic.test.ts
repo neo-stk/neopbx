@@ -148,6 +148,8 @@ describe('the keyboard map', () => {
 		expect(key('Enter')).toEqual({ do: 'none' });
 		expect(key('Enter', { hasNumber: true })).toEqual({ do: 'enter' });
 		expect(key('Enter', { hasNumber: true, onButton: true })).toEqual({ do: 'none' });
+		expect(key(' ', { hasNumber: true })).toEqual({ do: 'letter', key: ' ' });
+		expect(key(' ', { hasNumber: true, onButton: true })).toEqual({ do: 'none' });
 	});
 
 	test('letters search on the desktop only; nothing reaches the pad while a field has the focus', () => {

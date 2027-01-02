@@ -67,6 +67,7 @@ afterEach(() => {
 	cleanup();
 	caller.phone = null;
 	caller.profile = null;
+	caller.names = {};
 	caller.own = { calls: [], elsewhere: [], moves: {}, failed: false };
 });
 
@@ -199,4 +200,99 @@ test('a call on another device can be taken here, and says why when that failed'
 		)
 	);
 	take.mockRestore();
+});
+
+test('an unanswered second call behind the active call shows its real state instead of On hold', () => {
+	const first = call({ id: 'c1', state: 'active', remote: { number: '202', name: 'Lea Brandt' } });
+	const second = call({
+		id: 'c2',
+		state: 'ringing_out',
+		direction: 'outgoing',
+		answered_at: null,
+		remote: { number: '203', name: 'Mira Novak' }
+	});
+	phone([first, second]);
+	render(CallHost);
+	const row = screen.getByRole('group', { name: 'Call with Mira Novak' });
+	expect(row).toHaveTextContent(en.softphone.call.ringing_out);
+	expect(row).not.toHaveTextContent('On hold');
+});
+
+test('Transfer survives swapping back, a 3rd call stays visible, and only calls that are up can be joined', () => {
+	caller.profile = { extension: { id: '1', number: '200' }, features: { merge: true } } as never;
+	const a = call({ id: 'c1', state: 'active', remote: { number: '202', name: 'Lea Brandt' } });
+	const b = call({ id: 'c2', state: 'held', remote: { number: '203', name: 'Mira Novak' } });
+	const c = call({ id: 'c3', state: 'held', remote: { number: '204', name: 'Jonas Weber' } });
+	ui.consult = { original: 'c1', consult: 'c2' };
+	phone([a, b, c]);
+	const { unmount } = render(CallHost);
+	// Swapped back to original (c1 active, c2 held): Transfer still shows on c2, and c3 is not hidden
+	const rowB = screen.getByRole('group', { name: 'Call with Mira Novak' });
+	expect(within(rowB).getByRole('button', { name: 'Transfer' })).toBeVisible();
+	expect(within(rowB).getByRole('button', { name: 'Join' })).toBeVisible();
+	expect(screen.getByRole('group', { name: 'Call with Jonas Weber' })).toBeVisible();
+	unmount();
+	ui.consult = null;
+
+	// The person joins their own emergency call with another one (docs/transfers.md), as the server does
+	const emg = call({ id: 'ce', state: 'active', direction: 'outgoing', remote: { number: '112', name: '' } });
+	const ringingOut = call({
+		id: 'cr',
+		state: 'ringing_out',
+		direction: 'outgoing',
+		answered_at: null,
+		remote: { number: '205', name: 'Ben Kohl' }
+	});
+	const { actions } = phone([emg, b]);
+	Object.assign(actions, { emergencyNumberOf: (n: string) => (n === '112' ? '112' : null) });
+	const u2 = render(CallHost);
+	expect(
+		within(screen.getByRole('group', { name: 'Call with Mira Novak' })).getByRole('button', { name: 'Join' })
+	).toBeVisible();
+	u2.unmount();
+
+	phone([a, ringingOut]);
+	render(CallHost);
+	expect(
+		within(screen.getByRole('group', { name: 'Call with Ben Kohl' })).queryByRole('button', { name: 'Join' })
+	).toBeNull();
+});
+
+test('Add to contacts on a moved call uses the far party number instead of own extension', async () => {
+	caller.profile = { extension: { id: '1', number: '200' }, features: {} } as never;
+	caller.names = {
+		'+493023125888': {
+			number: '+493023125888',
+			source: '',
+			name: '',
+			company: '',
+			kind: '',
+			entry_id: null,
+			extension_id: null,
+			contact: null
+		}
+	};
+	caller.own = {
+		calls: [
+			{
+				id: 'oc1',
+				device_id: 'd1',
+				state: 'talking',
+				remote: { number: '+493023125888', extension: '', name: '+493023125888' },
+				move: { to_device_id: 'd1', from_device_id: 'd2', state: 'moved' }
+			}
+		],
+		elsewhere: [],
+		moves: {},
+		failed: false
+	} as never;
+	phone([call({ id: 'c1', state: 'active', remote: { number: '200', name: '200' } })]);
+	ui.large = true;
+	render(CallHost);
+	await fireEvent.click(screen.getByRole('button', { name: en.caller.recent.add_contact }));
+	expect(ui.selected).toMatchObject({
+		kind: 'party',
+		editing: true,
+		party: { number: '+493023125888', name: '' }
+	});
 });

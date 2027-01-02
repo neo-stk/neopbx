@@ -8,6 +8,7 @@
 	import { formatClock, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import type { Message } from '#lib/api/voicemail.ts';
+	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { emergencyUp } from './emergency-call.ts';
 	import { canCall } from './handover.ts';
 	import ListState from './ListState.svelte';
@@ -19,7 +20,19 @@
 	import { voicemail, type VoicemailFilter } from './voicemail.svelte.ts';
 	import { whenText } from './when.ts';
 
-	onMount(() => void voicemail.load());
+	onMount(() => {
+		void voicemail.load();
+		let soon: ReturnType<typeof setTimeout> | null = null;
+		const stop = onConsoleEvents((ev) => {
+			if (!ev.type.startsWith('voicemail.') && ev.type !== 'resync') return;
+			if (soon) clearTimeout(soon);
+			soon = setTimeout(() => void voicemail.load(), 400);
+		});
+		return () => {
+			stop();
+			if (soon) clearTimeout(soon);
+		};
+	});
 
 	const selectedId = $derived(ui.selected?.kind === 'voicemail' ? ui.selected.message.id : null);
 

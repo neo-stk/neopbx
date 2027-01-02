@@ -24,6 +24,8 @@
 	</div>
 {:else if caller.profile}
 	<p>{t('forwarding.no_extension')}</p>
+{:else if caller.profileFailed}
+	<ListState state="error" message={t('forwarding.load_failed')} onretry={() => void caller.loadProfile()} />
 {:else}
 	<ListState state="loading" />
 {/if}

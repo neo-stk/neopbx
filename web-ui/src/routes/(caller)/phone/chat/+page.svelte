@@ -57,7 +57,7 @@
 					{#key chat.selectedId}<CallerChatThread />{/key}
 				</div>
 			{/if}
-			{#if person}<PersonSide />{/if}
+			{#if person}<PersonSide back />{/if}
 		{/snippet}
 	</Split>
 {/if}

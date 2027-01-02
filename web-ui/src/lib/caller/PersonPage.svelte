@@ -44,7 +44,7 @@
 	import { canCall, onTheLine, takesCall, transferable } from './handover.ts';
 	import IconBtn from './IconBtn.svelte';
 	import { leavesCall } from './menu.svelte.ts';
-	import { colleagueOf, type Party } from './party.ts';
+	import { colleagueOf, numberParty, type Party } from './party.ts';
 	import { presenceOf } from './people.ts';
 	import { recent } from './recent.svelte.ts';
 	import PersonHistory from './PersonHistory.svelte';
@@ -59,12 +59,14 @@
 		editing?: boolean;
 		/** Back to the list, where the page took its place */
 		onback: () => void;
+		/** Show Back even beside a list, when this page covers another view such as a chat or fax */
+		back?: boolean;
 		top?: Snippet;
 		/** The voicemail message `top` shows: left out of what happened */
 		without?: string;
 	}
 
-	let { party, editing = false, onback, top, without = '' }: Props = $props();
+	let { party, editing = false, onback, back = false, top, without = '' }: Props = $props();
 
 	const colleague = $derived(colleagueOf(party, caller.colleagues));
 	const own = $derived(!!colleague && colleague.extension_id === caller.profile?.extension?.id);
@@ -204,6 +206,8 @@
 		callerFax.compose({ number, name: title });
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link('/phone/fax'));
+		// Last: the page has no person any more after it
+		ui.selected = null;
 	}
 
 	/* The favourites of the team */
@@ -244,19 +248,25 @@
 		ui.say(t('webcaller.contacts.added_at', { name: c.name || c.company, provider: c.provider_name }));
 		caller.contactAdded(c, party.number);
 		bookChanged();
+		if (!party.number && !colleague) {
+			const number = c.numbers[0] ?? '';
+			const label = c.name || c.company;
+			ui.selected =
+				number || label ? { kind: 'party', party: { ...numberParty(number, label), contact: c } } : null;
+		}
 	}
 	function deleted() {
 		if (entry) caller.contactGone(entry.id);
 		entry = null;
 		filling = false;
 		bookChanged();
-		if (party.entry) ui.selected = null;
+		if (party.entry || (!party.number && !colleague)) ui.selected = null;
 	}
 </script>
 
 <article class="np-person" aria-label={title}>
 	<header>
-		{#if !viewport.panes}
+		{#if !viewport.panes || back}
 			<div class="back"><IconBtn label={t('caller.back')} glyph="back" onclick={onback} /></div>
 		{/if}
 		<h2>{title}</h2>

@@ -83,7 +83,7 @@ export function keyAction(e: KeyInput, s: KeyState): KeyAction {
 	if (!s.dialing) return { do: 'none' };
 	if (/^[0-9+*#]$/.test(e.key)) return { do: 'digit', key: e.key };
 	if (s.desktop && /^\p{L}$/u.test(e.key)) return { do: 'letter', key: e.key };
-	if (s.desktop && e.key === ' ' && s.hasNumber) return { do: 'letter', key: ' ' };
+	if (s.desktop && e.key === ' ' && s.hasNumber && !s.onButton) return { do: 'letter', key: ' ' };
 	if (e.key === 'Backspace') return { do: 'erase' };
 	if (e.key === 'Enter' && s.hasNumber && !s.onButton) return { do: 'enter' };
 	return { do: 'none' };

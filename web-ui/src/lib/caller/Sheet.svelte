@@ -105,8 +105,6 @@
 			const key = (e: KeyboardEvent) => trapTab(el, e);
 			back.addEventListener('pointerdown', down);
 			el.addEventListener('keydown', key);
-			if (mode === 'popover') measure(el, anchor);
-			focusStart(el);
 			const resize = () => mode === 'popover' && measure(el, anchor);
 			window.addEventListener('resize', resize);
 			// A sheet that changes its size while open, such as the fax sender
@@ -122,6 +120,22 @@
 				closed();
 			};
 		});
+	});
+
+	$effect(() => {
+		const el = element;
+		const m = mode;
+		const a = anchor;
+		void kind;
+		if (!open || !el) return;
+		if (m === 'popover') untrack(() => measure(el, a));
+	});
+
+	$effect(() => {
+		const el = element;
+		void kind;
+		if (!open || !el) return;
+		untrack(() => focusStart(el));
 	});
 </script>
 

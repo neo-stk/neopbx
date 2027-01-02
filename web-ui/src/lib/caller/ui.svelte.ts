@@ -557,7 +557,8 @@ class CallerUi {
 			this.replyTarget = null;
 		}
 		const c = this.consult;
-		if (c && !up.some((x) => x.id === c.consult)) this.consult = null;
+		if (c && (!up.some((x) => x.id === c.consult) || !up.some((x) => x.id === c.original)))
+			this.consult = null;
 		const ended = Object.keys(this.recordingSince).filter((id) => !up.some((x) => x.id === id));
 		if (ended.length) this.recordingSince = without(this.recordingSince, ...ended);
 	}

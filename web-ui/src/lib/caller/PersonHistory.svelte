@@ -20,6 +20,7 @@
 	import ListState from './ListState.svelte';
 	import PlayBar from './PlayBar.svelte';
 	import { recent } from './recent.svelte.ts';
+	import { ui } from './ui.svelte.ts';
 	import VoicemailMessage from './VoicemailMessage.svelte';
 	import { whenText } from './when.ts';
 
@@ -207,7 +208,7 @@
 			<li class={[openId === id && 'open']}>
 				{#if href(e)}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="event" href={href(e)}>{@render line(e)}</a>
+					<a class="event" href={href(e)} onclick={() => (ui.selected = null)}>{@render line(e)}</a>
 				{:else if opens(e)}
 					<button type="button" class="event" aria-expanded={openId === id} onclick={() => void toggle(e)}
 						>{@render line(e)}</button

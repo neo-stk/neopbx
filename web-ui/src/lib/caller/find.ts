@@ -216,6 +216,17 @@ export interface Chosen {
 	call: boolean;
 }
 
+/**
+ * Where a chosen hit stands among `hits`, -1 when it is gone: answers that
+ * come later sort in before it. A person in several sources is one hit, of
+ * the one that fits best by then, so the number names them too.
+ */
+export function placeOfHit(chosen: Hit, hits: readonly Hit[]): number {
+	const same = hits.findIndex((h) => h.key === chosen.key);
+	const digits = matchDigits(chosen.number);
+	return same >= 0 || !digits ? same : hits.findIndex((h) => matchDigits(h.number) === digits);
+}
+
 export type EnterDoes = { do: 'call'; number: string } | { do: 'open'; hit: Hit } | { do: 'none' };
 
 /**

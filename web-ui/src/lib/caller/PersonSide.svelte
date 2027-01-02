@@ -3,11 +3,13 @@
 	import PersonPage from './PersonPage.svelte';
 	import { ui } from './ui.svelte.ts';
 
+	let { back = false }: { back?: boolean } = $props();
+
 	const s = $derived(ui.selected?.kind === 'party' ? ui.selected : null);
 </script>
 
 {#if s}
 	{#key s}
-		<PersonPage party={s.party} editing={s.editing ?? false} onback={() => (ui.selected = null)} />
+		<PersonPage party={s.party} editing={s.editing ?? false} {back} onback={() => (ui.selected = null)} />
 	{/key}
 {/if}
