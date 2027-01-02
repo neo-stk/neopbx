@@ -56,6 +56,25 @@ type MoveGuard interface {
 	BeforeMove(c *Call, from, to *Leg, change PartyChange) bool
 }
 
+// LegFollower is an optional part of a Companion that belongs to one leg, such
+// as a meeting's room. When that leg moves into another call (an attended
+// transfer, a merge), before it is bridged there, the companion Follow answers
+// joins that call; nil for a leg it does not follow.
+type LegFollower interface {
+	Follow(from, to *Call, leg *Leg) Companion
+}
+
+// followLeg has the companions of from go with a leg into c.
+func (c *Call) followLeg(from *Call, leg *Leg) {
+	for _, companion := range slices.Clone(from.companions) {
+		if f, is := companion.(LegFollower); is {
+			if next := f.Follow(from, c, leg); next != nil {
+				c.Attach(next)
+			}
+		}
+	}
+}
+
 // PartyChange is what BeforePartyChange is told about a change of parties.
 type PartyChange struct {
 	// Emergency: the call is an emergency call or goes to an emergency

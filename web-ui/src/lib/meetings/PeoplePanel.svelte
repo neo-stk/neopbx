@@ -107,7 +107,7 @@
 							name="pan_tool"
 						/><span class="sr-only">{t('meet.hand_raised')}</span>{/if}</span
 				>
-				<span class="role">{t(ROLE_KEY[p.role])}</span>
+				<span class="role">{t(p.recording_unheard ? 'meet.recording_unheard' : ROLE_KEY[p.role])}</span>
 				{#if session.organises}
 					<MenuButton kebab label={t('meet.actions_for', { name: p.name })}>
 						{#if p.state === 'admitted'}

@@ -355,6 +355,7 @@ type adoptLeg struct {
 	TrunkDept string         `json:"trunk_dept,omitempty"`
 	Seat      string         `json:"seat,omitempty"`
 	Held      bool           `json:"held,omitempty"`
+	Endpoint  bool           `json:"endpoint,omitempty"` // Leg.endpoint
 	State     LegState       `json:"state"`
 	Result    LegResult      `json:"result,omitempty"`
 	Cause     asterisk.Cause `json:"cause,omitempty"`
@@ -579,7 +580,7 @@ func (c *Call) keepForAdoption() {
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Joined: !c.startedBy(l), Anonymous: l.anonymous, Exposed: l.exposed, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
-			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: legState, Result: l.Result, Cause: l.Cause,
+			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, Endpoint: l.endpoint, State: legState, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 			Waits: l.unmade && c.waitsForApp(l.Device.ID), HangupAt: hangupAt,
 		})
@@ -2369,7 +2370,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, joined: sl.Joined, anonymous: sl.Anonymous, exposed: sl.Exposed, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
+		seat: sl.Seat, held: sl.Held, endpoint: sl.Endpoint, index: sl.Index, hangupLost: !sl.HangupAt.IsZero(), hangupAt: sl.HangupAt,
 	}
 }
 

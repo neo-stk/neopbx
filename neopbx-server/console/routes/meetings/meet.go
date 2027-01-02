@@ -154,10 +154,11 @@ func (h *handlers) state(r *http.Request, m *meetings.Meeting, p *meetings.Parti
 	st := State{Title: m.Title, Kind: m.Kind, Profile: m.Profile, Lobby: m.Lobby, Locked: m.Locked, Live: m.Live(), Rights: m.Rights}
 	if p.State == meetings.StateAdmitted {
 		st.Number, st.URL = m.Number, h.d.ConsoleURL(h.base(r), "/meet/"+m.Link)
-		list, err := meetings.Recordings(r.Context(), h.d.Store, m.RowID())
-		if err == nil && len(list) > 0 && (list[0].State == meetings.RecordingStarting || list[0].State == meetings.RecordingRecording) {
-			st.Recording = true
-		}
+	}
+	// Whoever waits in the lobby sees it too, before they are in the meeting
+	list, err := meetings.Recordings(r.Context(), h.d.Store, m.RowID())
+	if err == nil && len(list) > 0 && (list[0].State == meetings.RecordingStarting || list[0].State == meetings.RecordingRecording) {
+		st.Recording = true
 	}
 	set := h.svc.Settings()
 	if p.Organises() && p.State == meetings.StateAdmitted {
@@ -224,6 +225,7 @@ func (h *handlers) meetParticipants(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "list participants", err)
 		return
 	}
+	h.svc.MarkUnheard(list)
 	if !p.Organises() {
 		// Everybody sees who is in the meeting; only organisers see the
 		// lobby and who left.

@@ -220,7 +220,7 @@ AREAS = {
         "server": ["meetings", "meetingsfence", "console/routes/meetings"],
         "web": ["lib/meetings", "routes/(meeting)", "routes/(console)/meetings", "lib/api/meetings.ts"],
         "words": ["meetings", "guests", "guest"],
-        "calls": ["meeting_room"],
+        "calls": ["meeting_room", "meeting_notice"],
         "browser": ["meetings"],
         "contract": ["meetings"],
     },

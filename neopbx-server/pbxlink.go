@@ -312,8 +312,15 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 				logging.Logf("pbx", "WARN: could not write the outdated Asterisk to the event log: %v", err)
 			}
 		},
-		Pickup:     engine.Pickup{Code: presence.PickupCode, Allowed: pres.MayPickUp, AllowedAll: pres.MayPickUpAll},
-		Companions: rec.Companions,
+		Pickup: engine.Pickup{Code: presence.PickupCode, Allowed: pres.MayPickUp, AllowedAll: pres.MayPickUpAll},
+		Companions: func(c *engine.Call) []engine.Companion {
+			comps := rec.Companions(c)
+			if dialIn != nil {
+				// A caller in a meeting hears when it is recorded
+				comps = append(comps, dialIn.Companions(c)...)
+			}
+			return comps
+		},
 		// The recording's dial codes during a call need the digits.
 		BridgeDTMF: true,
 		// Parking, conference rooms and hot desking, the guests of the

@@ -59704,7 +59704,7 @@
           "meetings"
         ],
         "summary": "Act on a meeting",
-        "description": "admit_all admits the lobby in the order people came, as many as the participant limit takes; when some have to wait on, the answer is 409 `meeting_full`. lock and unlock take new participants or not, end closes the room for everybody (an ad hoc meeting for good), start_recording and stop_recording run the SFU's egress. Writes `meeting.lobby_admitted_all`, `meeting.locked`, `meeting.unlocked`, `meeting.ended`, `meeting.recording_started` or `meeting.recording_stopped`. 400 `meeting_action_invalid`; 403 `meeting_not_organiser`; 409 `meeting_full`, `meeting_not_live`, `meeting_recording_off`, `meeting_recording_running`, `meeting_recording_not_running`, `meeting_recording_no_room` (the drive with the recordings is away and the server's own disk is too full for one that waits for it); 503 `meetings_off`, `meetings_sfu_unavailable`.",
+        "description": "admit_all admits the lobby in the order people came, as many as the participant limit takes; when some have to wait on, the answer is 409 `meeting_full`. lock and unlock take new participants or not, end closes the room for everybody (an ad hoc meeting for good), start_recording and stop_recording run the SFU's egress. Writes `meeting.lobby_admitted_all`, `meeting.locked`, `meeting.unlocked`, `meeting.ended`, `meeting.recording_started` or `meeting.recording_stopped`. 400 `meeting_action_invalid`; 403 `meeting_not_organiser`; 409 `meeting_full`, `meeting_not_live`, `meeting_recording_off`, `meeting_recording_running`, `meeting_recording_not_running`, `meeting_recording_no_room` (the drive with the recordings is away and the server's own disk is too full for one that waits for it), `meeting_recording_callers_untold` (a caller by phone could neither be told of the recording nor be kept out of it); 503 `meetings_off`, `meetings_sfu_unavailable`.",
         "security": [
           {
             "session": []
@@ -100389,6 +100389,7 @@
           "phone_number",
           "hand_raised",
           "in_room",
+          "recording_unheard",
           "created_at",
           "admitted_at",
           "left_at"
@@ -100444,6 +100445,10 @@
           "in_room": {
             "type": "boolean",
             "description": "The SFU reports the participant in the room now."
+          },
+          "recording_unheard": {
+            "type": "boolean",
+            "description": "A caller by phone who stays muted, as they have not heard yet that the meeting is recorded: they have the call on hold, or the announcement could not be played."
           },
           "created_at": {
             "type": "string",
@@ -100504,6 +100509,7 @@
           "ends_at",
           "role",
           "available",
+          "recording",
           "viewer_name"
         ],
         "additionalProperties": false,
@@ -100579,6 +100585,10 @@
           "available": {
             "type": "boolean",
             "description": "The server runs meetings (NEOPBX_MEETINGS)."
+          },
+          "recording": {
+            "type": "boolean",
+            "description": "A recording runs: whoever joins now is recorded."
           },
           "viewer_name": {
             "type": "string",
@@ -100747,6 +100757,7 @@
               "disk_full",
               "not_writable",
               "drive_away",
+              "callers_untold",
               "unknown"
             ],
             "description": "Why the last recording of the running meeting ended by itself, for who runs the meeting; empty otherwise and once a new one runs."

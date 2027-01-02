@@ -21,6 +21,7 @@ func (c *Call) DialEndpoint(endpoint, number string, shown asterisk.Party, timeo
 	c.seq++
 	now := c.e.now()
 	l := &Leg{
+		endpoint:  true,
 		Channel:   asterisk.ChannelID(fmt.Sprintf("%s-%d", c.ID, c.seq)),
 		Role:      RoleCallee,
 		Number:    number,
@@ -53,6 +54,10 @@ func (c *Call) DialEndpoint(endpoint, number string, shown asterisk.Party, timeo
 	return l, nil
 }
 
+// ToEndpoint reports a leg to an endpoint that is no device and no line
+// (DialEndpoint), such as a meeting's room.
+func (l *Leg) ToEndpoint() bool { return l.endpoint }
+
 // EndpointCall asks the engine for a call that starts with a leg to an
 // endpoint and, once that leg answers, dials Number from there with every
 // rule an extension's own call has: its outbound rules, barring, caller
@@ -66,6 +71,8 @@ type EndpointCall struct {
 	Name     string
 	// Variables are set on the first leg before it is dialled.
 	Variables map[string]string
+	// Values are the call's from its start (Call.Value), for its companions.
+	Values map[string]any
 }
 
 type endpointFirst struct {
@@ -149,6 +156,9 @@ func (e *Engine) callFromEndpoint(req EndpointCall) (string, error) {
 	// The meeting places this call, not the person: it goes out with the
 	// number shown, whatever the person's setting says (P161a (4)).
 	c.handedOn = true
+	for k, v := range req.Values {
+		c.SetValue(k, v)
+	}
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app

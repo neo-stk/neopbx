@@ -187,6 +187,7 @@
  "meeting.wrong_passcode": "Dieser Kenncode ist nicht korrekt.",
  "meeting.waiting": "Bitte warten Sie. Der Organisator lässt Sie gleich herein.",
  "meeting.joining": "Sie werden jetzt mit dem Meeting verbunden.",
+ "meeting.recorded": "Dieses Meeting wird aufgezeichnet.",
  "meeting.refused": "Sie können diesem Meeting jetzt nicht beitreten.",
  "meeting.unavailable": "Videomeetings sind nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
  "meeting.goodbye": "Auf Wiederhören.",

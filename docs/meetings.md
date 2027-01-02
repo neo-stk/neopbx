@@ -468,6 +468,35 @@ The prompts are the group `meeting` of the catalogue (`meeting.welcome`, `meetin
 
 ## Recording
 
+**Everybody knows that a meeting is recorded** (#3545). A browser shows it before joining, in the
+lobby and in the meeting, and says so when a recording starts; one that starts between opening the
+page and pressing Join stops the join once, so the person reads it first. A caller by phone hears
+it (`meeting.recorded`, in the language of the meeting's department), whether they dialled in, were
+called from the meeting or joined by their own phone (`meetings/notice.go`):
+
+- Who comes in while a recording runs hears it before they are put into the room.
+- Before a recording starts, the engine mutes the meeting's callers in Asterisk, and only then is
+  Egress asked. Each hears the notice and speaks again once it has played to its end.
+- Whoever has the call on hold, or cannot be played the notice in three tries, stays muted for as long
+  as the recording runs, and hears it as soon as they can. The people list says so
+  (`recording_unheard` of a participant). So the recording holds nobody who was not told.
+- When Asterisk does not carry out the mute, no recording starts (409
+  `meeting_recording_callers_untold`), and one that runs ends (`recording_problem` `callers_untold`). The
+  call goes on.
+- The person a caller hands the call on to is a new person: they are muted and told as well. The room hears
+  nothing of the call from before they join until they are muted. The notice goes along when the
+  room moves into another call, as after an attended transfer.
+- A call with the emergency service or a help line on it is left alone: nobody in it is muted,
+  hears a notice or is hung up on, and whoever was muted before can be heard again. The recording ends
+  instead, and none starts while they are in the room. One leg cannot be left out of it, because
+  Egress records the whole room. Its file can hold the first moment of that call, until Egress has stopped.
+- It goes on over a restart of the server. No recording starts while a caller is in the room whom a server
+  from before this put there, as this one cannot tell them.
+- After a step back to a server from before this, a caller who was muted at that moment stays muted:
+  they have to call again.
+
+A sound pack without the notice plays `recording.started`.
+
 `start_recording` asks Egress for a room composite of the current session into an MP4 file
 `meeting-<id>-<recording>-<time>.mp4` in the recordings folder; the egress events move the row
 from `starting` to `recording` to `done` (with size and length) or `failed`. Only one recording
@@ -504,7 +533,8 @@ Admin home counts both for a week (`meeting_recordings_lost`, `meeting_recording
 
 When Egress ends a recording with an error, or never reports back, the server tells the room, and who runs the meeting
 reads that it is not recorded any more and why (`recording_problem` of `GET /api/meet/{link}/me`, empty for everybody
-else, #2962). It is also said when the server ended the recording for its disk. The row's error is `not_writable`,
+else, #2962). It is also said when the server ended the recording for its disk, or because a caller
+could not be told of it (`callers_untold`). The row's error is `not_writable`,
 `disk_full` or `drive_away` when Egress's message and the server's own look at the folder and the disk say so, else
 Egress's message, which the server's log has in any case. Admin home counts these for a week
 (`meeting_recordings_failed`) with the reason of the last one. A recording that Egress did not take, which the person is
@@ -586,6 +616,10 @@ E2E_MEET=1 NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/meetings/r
   and is bridged into the room with the participant header, three wrong passcodes end the call,
   another company's meeting is not found, the lobby holds a caller until admitted, dial-out with the
   organiser's rules (an emergency number refused).
+- `meetings/notice_test.go`: a caller is muted before Egress is asked and speaks after the notice; who comes
+  in, is called or gets the call handed on hears it first; on hold, without a prompt and without a mute; late and failed answers of the store.
+- `meetings/notice_emergency_test.go`: an emergency joins a recorded call or the call is handed on to one, and the notice
+  goes with the room into another call.
 - `console/meetings_routes_test.go`: the routes through the whole pipeline, department isolation,
   the events listener, and the `/sfu` socket against a stand-in for LiveKit.
 - `e2e/meetings/room.spec.ts` (CI job "meetings through the SFU"): a seeded server with meetings on

@@ -169,6 +169,7 @@ function participant(over: Partial<Participant> = {}): Participant {
 		phone_number: '',
 		hand_raised: false,
 		in_room: false,
+		recording_unheard: false,
 		created_at: now,
 		admitted_at: now,
 		left_at: null,
@@ -192,6 +193,7 @@ const info: Public = {
 	ends_at: null,
 	role: 'participant',
 	available: true,
+	recording: false,
 	viewer_name: ''
 };
 
@@ -467,6 +469,22 @@ describe('a meeting session', () => {
 			expect(s.phase).not.toBe('live');
 			expect(f.calls).toEqual(['leave']);
 		}
+	});
+
+	test('says that a recording began since the page opened before anybody joins', async () => {
+		let recording = false;
+		const { d, calls } = deps({ info: async () => ({ ...info, recording }) });
+		const s = new MeetingSession('abc', d);
+		await s.load();
+		recording = true;
+		await s.join('Kai', '', { mic: true, camera: true });
+		expect(calls).toEqual([]);
+		expect(s.phase).toBe('prejoin');
+		expect(s.info?.recording).toBe(true);
+		// They know now
+		await s.join('Kai', '', { mic: true, camera: true });
+		expect(calls).toEqual(['join Kai']);
+		s.dispose();
 	});
 
 	test('does not enter after Leave in the lobby', async () => {

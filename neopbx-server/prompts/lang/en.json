@@ -187,6 +187,7 @@
  "meeting.wrong_passcode": "That passcode is not correct.",
  "meeting.waiting": "Please wait. The organiser will let you in shortly.",
  "meeting.joining": "You are now joining the meeting.",
+ "meeting.recorded": "This meeting is being recorded.",
  "meeting.refused": "You cannot join this meeting now.",
  "meeting.unavailable": "Video meetings are not available. Please try again later.",
  "meeting.goodbye": "Goodbye.",

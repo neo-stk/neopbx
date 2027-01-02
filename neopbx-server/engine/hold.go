@@ -43,6 +43,11 @@ func (c *Call) holdingLeg() *Leg {
 	return nil
 }
 
+// Holding returns the party that has the call on hold, nil when nobody does.
+// A companion that plays something to one party asks it first: whoever holds
+// the call hears nothing of it.
+func (c *Call) Holding() *Leg { return c.holdingLeg() }
+
 // holdChanged opens a hold segment when the call went on hold and a talk
 // segment when it came off.
 func (c *Call) holdChanged() {

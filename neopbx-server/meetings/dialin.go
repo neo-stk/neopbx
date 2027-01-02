@@ -7,6 +7,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
@@ -79,10 +81,21 @@ type DialIn struct {
 	// DigitTimeout and InputTimeout are how long dial-in waits for the next
 	// key and for the first one; zero means 4 and 10 seconds.
 	DigitTimeout, InputTimeout time.Duration
+	// Room names what Asterisk dials for a room, for tests; nil is LiveKit SIP.
+	Room func(room string) string
+
+	mu sync.Mutex
+	// rooms are the calls into meetings' rooms by participant (notice.go).
+	rooms map[string]*roomSeat
+	// asks numbers what the calls are told of recordings (roomCall.order).
+	asks atomic.Int64
 }
 
 // Endpoint is what Asterisk dials to put a call into a room.
 func (d *DialIn) Endpoint(room string) string {
+	if d.Room != nil {
+		return d.Room(room)
+	}
 	return "PJSIP/" + astconf.MeetingsEndpoint + "/sip:" + room + "@" + net.JoinHostPort("127.0.0.1", strconv.Itoa(d.Service.settings.SIPPort))
 }
 
@@ -103,6 +116,7 @@ const (
 	stepPasscode
 	stepWaiting
 	stepJoining
+	stepRecorded
 	stepInRoom
 	stepGoodbye
 )
@@ -120,6 +134,8 @@ type dialInApp struct {
 	part       *Participant
 	room       string
 	leg        *engine.Leg
+	// recording is the recording the caller was told of before the room.
+	recording string
 	// preset is the person whose own phone the meeting called (#939): no
 	// number and no passcode are asked.
 	preset *PhoneJoin
@@ -261,6 +277,13 @@ func (a *dialInApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		case stepGoodbye:
 			c.End(engine.OutcomeNoAnswer, engine.EndedBySystem, asterisk.CauseNormal)
 		case stepJoining:
+			a.recorded(c)
+		case stepRecorded:
+			// Heard to the end, unless Asterisk could not play it: then the
+			// call's companion sees to it (notice.go)
+			if ev.Playback.State == asterisk.PlaybackFailed {
+				a.recording = ""
+			}
 			a.bridge(c)
 		}
 	case asterisk.ChannelDTMF:
@@ -397,7 +420,7 @@ func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Partic
 		}
 		a.step = stepJoining
 		if !a.say(c, PromptJoining) {
-			a.bridge(c)
+			a.recorded(c)
 		}
 	}, func() {
 		// The caller hung up while they were added.
@@ -408,9 +431,40 @@ func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Partic
 	})
 }
 
+// recorded tells the caller that the meeting is being recorded, when it is,
+// before they are in it.
+func (a *dialInApp) recorded(c *engine.Call) {
+	a.step = stepRecorded
+	svc, meeting := a.d.Service, a.meeting.id
+	background(c, func(ctx context.Context) any {
+		rec, err := svc.recordingNow(ctx, meeting)
+		if err != nil {
+			return "" // the call's companion asks again (notice.go)
+		}
+		return rec
+	}, func(c *engine.Call, v any) {
+		a.recording, _ = v.(string)
+		if a.recording != "" {
+			if media := a.d.recordedNotice(a.languages, a.department); len(media) > 0 {
+				if id, err := c.Play(c.Caller(), media...); err == nil {
+					a.playback = id
+					return
+				}
+			}
+			a.recording = ""
+		}
+		a.bridge(c)
+	})
+}
+
 // bridge dials the room through LiveKit SIP and connects the caller to it.
 func (a *dialInApp) bridge(c *engine.Call) {
 	a.step = stepInRoom
+	room := a.d.room(a.meeting, a.part.ID, a.languages)
+	if a.recording != "" {
+		room.Recording, room.Heard = a.recording, map[asterisk.ChannelID]string{c.Caller().Channel: a.recording}
+	}
+	c.SetValue(valueRoom, room)
 	vars := map[string]string{"PJSIP_HEADER(add," + SIPHeaderParticipant + ")": a.part.ID}
 	leg, err := c.DialEndpoint(a.d.Endpoint(a.room), "meeting", asterisk.Party{Name: a.part.Name, Number: a.part.PhoneNumber}, 30*time.Second, vars)
 	if err != nil {
@@ -466,7 +520,7 @@ func (a *dialInApp) Timer(c *engine.Call, name string) {
 				a.stopPlayback(c)
 				a.step = stepJoining
 				if !a.say(c, PromptJoining) {
-					a.bridge(c)
+					a.recorded(c)
 				}
 			case StateWaiting:
 				if a.playback == "" {
@@ -619,7 +673,7 @@ func (s *Service) DialOut(ctx context.Context, m *Meeting, actor auditlog.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := dialer.DialOut(ctx, ext, number, RoomName(m.id, m.session), p); err != nil {
+	if _, err := dialer.DialOut(ctx, ext, number, m, p); err != nil {
 		// The entry above records the attempt; this one says the dialler
 		// did not start the call, so the log does not count it as placed.
 		_ = s.db.InTx(ctx, func(tx *store.Tx) error {
@@ -664,12 +718,17 @@ func (d *DialIn) engine() *engine.Engine {
 
 // DialOut places the call: the room's leg first, then the number with the
 // extension's rules.
-func (d *DialIn) DialOut(ctx context.Context, extensionID, number, room string, p *Participant) (string, error) {
+func (d *DialIn) DialOut(ctx context.Context, extensionID, number string, m *Meeting, p *Participant) (string, error) {
 	e := d.engine()
 	if e == nil {
 		return "", ErrDialOutOff
 	}
-	return e.CallFromEndpoint(ctx, engine.EndpointCall{ExtensionID: extensionID, Number: number, Endpoint: d.Endpoint(room), Name: "meeting",
+	var languages []string
+	if d.Languages != nil {
+		languages = d.Languages(ctx, m.department)
+	}
+	return e.CallFromEndpoint(ctx, engine.EndpointCall{ExtensionID: extensionID, Number: number, Endpoint: d.Endpoint(RoomName(m.id, m.session)), Name: "meeting",
+		Values:    map[string]any{valueRoom: d.room(m, p.ID, languages)},
 		Variables: map[string]string{"PJSIP_HEADER(add," + SIPHeaderParticipant + ")": p.ID}})
 }
 
