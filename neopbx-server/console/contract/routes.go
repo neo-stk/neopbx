@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
+	"github.com/neo-stk/neopbx/neopbx-server/openapi"
 )
 
 // Route is one operation of openapi.json. The OpenAPI file is the route

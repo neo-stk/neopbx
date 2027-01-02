@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
 )
 
 // Source gives the engine's applications the groups and settings. The

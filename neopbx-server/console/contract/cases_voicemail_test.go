@@ -8,7 +8,7 @@ import (
 	"math"
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // tone is a second of a 600 Hz tone as a 16-bit 8 kHz WAV file, made here

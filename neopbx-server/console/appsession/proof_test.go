@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/apptest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/apptest"
 )
 
 func TestDPoPChecksTargetTimeTokenAndReplay(t *testing.T) {

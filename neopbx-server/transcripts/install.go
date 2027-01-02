@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech/whisper"
 )
 
 // InstallState is the state of the last install of the local engine.

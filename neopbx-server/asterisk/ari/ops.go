@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 func ch(id asterisk.ChannelID) string { return "channels/" + seg(string(id)) }

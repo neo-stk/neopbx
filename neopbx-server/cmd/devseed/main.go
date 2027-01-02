@@ -32,8 +32,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // MarkerKey is the server_config row that makes a database a test

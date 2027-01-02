@@ -5,7 +5,7 @@ package contract_test
 import (
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 func init() {

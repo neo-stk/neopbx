@@ -23,9 +23,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 func pngOf(t *testing.T, w, h int) []byte {

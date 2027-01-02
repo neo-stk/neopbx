@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/sysadmin"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/sysadmin"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater/updatertest"
 )
 
 // trustTestKey makes the routes trust the test release key.

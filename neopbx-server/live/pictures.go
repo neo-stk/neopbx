@@ -1,6 +1,6 @@
 package live
 
-import "github.com/neodeskapp/neopbx/neopbx-server/events"
+import "github.com/neo-stk/neopbx/neopbx-server/events"
 
 // TypePicturesChanged says a profile picture was set, changed or removed.
 // It names nobody: an app reads GET /api/users/avatars again, which lists

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // GroupAvailability answers ring groups whether a member takes ring group

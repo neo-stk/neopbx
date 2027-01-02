@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/forwarding"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/refresh"
 )
 
 // Store reads and writes ring groups, paging groups and the intercom

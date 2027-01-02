@@ -8,8 +8,8 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // ErrNoAccount is Load's error for an account that does not exist.

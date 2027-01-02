@@ -35,16 +35,16 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/linktext"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"net"
 	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // SettingsKey is the server_config row of the SMTP settings.

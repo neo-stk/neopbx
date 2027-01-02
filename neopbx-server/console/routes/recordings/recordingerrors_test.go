@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
 )
 
 // A transfer, park or stop that the recording refuses answers its own

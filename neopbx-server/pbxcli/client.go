@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
+	"github.com/neo-stk/neopbx/neopbx-server/humanize"
 )
 
 // TokenPrefix starts every NeoPBX API token.

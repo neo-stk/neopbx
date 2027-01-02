@@ -3,8 +3,8 @@ package live
 import (
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
 )
 
 // MissedCalls is the updated unseen missed-call state for one account

@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // outsideCaller is the caller of a call from a line as everything in

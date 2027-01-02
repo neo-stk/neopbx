@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // A call goes on in Asterisk and at the gateway while the server starts anew. Only the
