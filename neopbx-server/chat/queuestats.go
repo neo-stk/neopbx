@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
 )
 
 // A queue's chat numbers (#523) stand beside its call numbers in the live

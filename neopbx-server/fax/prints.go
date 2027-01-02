@@ -11,15 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/found"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/paper"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // Printing faxes (docs/fax.md, Printing). A fax comes out once: its row in

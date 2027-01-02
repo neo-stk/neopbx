@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"io"
 	stdmail "net/mail"
 	"os"
@@ -18,11 +18,11 @@ import (
 	"mime"
 	"mime/multipart"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail/mailtest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 func sealer(t *testing.T) *auth.Sealer {

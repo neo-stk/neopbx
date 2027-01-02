@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/housekeeping"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 var errDown = errors.New("the target does not answer")

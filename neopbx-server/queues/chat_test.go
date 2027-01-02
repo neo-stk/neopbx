@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // The chat side reads an agent on a call, in wrap-up, and the counters

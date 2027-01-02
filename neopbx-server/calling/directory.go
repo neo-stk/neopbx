@@ -11,16 +11,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	"github.com/neodeskapp/neopbx/neopbx-server/providers"
-	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/refresh"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/providers"
+	"github.com/neo-stk/neopbx/neopbx-server/schedules"
 )
 
 // Directory is the engine's directory and routing data, read from the

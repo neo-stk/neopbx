@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 // A desk phone on SIP over TLS has a certificate of its own that nobody

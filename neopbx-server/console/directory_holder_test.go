@@ -3,18 +3,18 @@ package console
 import (
 	"context"
 	"encoding/json"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"image/color"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys/passkeytest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeldap"
 )
 
 // A directory account belongs to a directory entry. When an admin gives

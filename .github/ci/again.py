@@ -40,7 +40,7 @@ import threading
 import time
 import uuid
 
-MODULE = "github.com/neodeskapp/neopbx/neopbx-server"
+MODULE = "github.com/neo-stk/neopbx/neopbx-server"
 # The names and packages of the tests whose first failure is always listed
 # with its log
 GUARDS = re.compile(

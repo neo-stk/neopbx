@@ -1,6 +1,6 @@
 package chat
 
-import "github.com/neodeskapp/neopbx/neopbx-server/backup"
+import "github.com/neo-stk/neopbx/neopbx-server/backup"
 
 // TargetUseCode refuses deleting the backup target the chat archive writes
 // to (#2296).

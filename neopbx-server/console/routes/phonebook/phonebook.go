@@ -17,17 +17,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	lookuproutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/lookup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	lookuproutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/lookup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/exportfile"
+	"github.com/neo-stk/neopbx/neopbx-server/lookup"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/phonebook"
 )
 
 type handlers struct {

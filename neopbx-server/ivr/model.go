@@ -10,9 +10,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/announcements"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 )
 
 // Kind is the destination kind of a menu, and its kind in the number

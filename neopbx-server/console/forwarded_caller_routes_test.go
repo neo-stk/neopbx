@@ -3,7 +3,7 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // What a forwarded call shows (#3188): the server's setting, the extension's

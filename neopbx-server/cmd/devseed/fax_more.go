@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/fax"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // envFaxMore asks the fax step for more faxes: a second box for Ben Schulz

@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // anyNumber matches every dialled string that starts with a digit, "*", "#",

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // ErrInvalid is the same refusal for invalid, expired or unknown app credentials.

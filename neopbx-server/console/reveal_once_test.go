@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	callingroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	callingroutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt (decision P91, #1315):

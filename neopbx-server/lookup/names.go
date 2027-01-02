@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/phonebook"
 )
 
 // EngineNames is the call engine's CallerNames (engine.CallerNames): the

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/diskspace"
+	"github.com/neo-stk/neopbx/neopbx-server/diskspace"
 )
 
 // CopySpareBytes is what the copy of the database leaves free: the new

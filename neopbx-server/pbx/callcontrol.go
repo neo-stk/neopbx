@@ -3,7 +3,7 @@ package pbx
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // Hold puts a live call on hold for an extension's party (engine.Hold).

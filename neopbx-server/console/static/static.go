@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/embedfs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/embedfs"
 )
 
 // files holds at least files/.gitkeep, so the folder embeds while lang/

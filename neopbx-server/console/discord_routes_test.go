@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
-	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/discord"
+	"github.com/neo-stk/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neo-stk/neopbx/neopbx-server/discordcalls"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // discordServer is a console with the Discord service against a fake

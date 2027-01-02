@@ -5,7 +5,7 @@ package attack_test
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
 )
 
 // TestAWebCallerLoginWorksOnlyThroughTheServer takes the SIP user and

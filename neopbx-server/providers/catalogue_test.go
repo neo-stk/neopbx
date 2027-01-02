@@ -1,7 +1,7 @@
 package providers
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
 	"os"
 	"path/filepath"
 	"strings"

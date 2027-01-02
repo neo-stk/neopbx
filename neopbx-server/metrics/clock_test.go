@@ -6,7 +6,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
+	"github.com/neo-stk/neopbx/neopbx-server/timesync"
 )
 
 // The operating system vouches for the clock without an offset: a 0 in its
