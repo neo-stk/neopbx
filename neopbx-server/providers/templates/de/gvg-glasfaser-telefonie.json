@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "gvg-glasfaser-telefonie",
+  "country": "DE",
+  "provider": "GVG Glasfaser",
+  "product": "Telefonie (nordischnet, teranet)",
+  "aliases": [
+    "nordischnet",
+    "teranet"
+  ],
+  "sources": [
+    {
+      "url": "https://www.nordischnet.de/service/downloads/ia",
+      "read_date": "2026-12-30"
+    },
+    {
+      "url": "https://www.teranet.de/service/downloads/ia",
+      "read_date": "2026-12-30"
+    }
+  ],
+  "variants": [
+    {
+      "id": "registration",
+      "mode": "register",
+      "login_per_number": true,
+      "registrar": {
+        "host": "sip.2prov.net"
+      },
+      "transports": [
+        {
+          "protocol": "udp"
+        }
+      ],
+      "auth": {
+        "username": {
+          "input": "primary_number",
+          "format": "subscriber"
+        },
+        "auth_username": {
+          "input": "login"
+        }
+      },
+      "media": {
+        "dtmf": "auto"
+      },
+      "quirks": [
+        "Each number is set up on its own and registers without its area code, such as 23125000; the user name and password are in the access data.",
+        "GVG names no transport; sip.2prov.net publishes no NAPTR or SRV records (DNS, 2026-12-30), so SIP goes over UDP (RFC 3263).",
+        "DTMF goes in RTP or in band. The guide prefers IPv6 to IPv4 and has the FRITZ!Box put the area code before numbers dialled without one.",
+        "nordischnet gives no support for customers' own devices."
+      ],
+      "fields": [
+        {
+          "id": "login",
+          "label_key": "providers.fields.sip_login",
+          "required": true,
+          "per_number": true
+        },
+        {
+          "id": "password",
+          "label_key": "providers.fields.sip_password",
+          "required": true,
+          "per_number": true
+        },
+        {
+          "id": "numbers",
+          "label_key": "providers.fields.numbers",
+          "required": true
+        }
+      ],
+      "citations": {
+        "/auth": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/login_per_number": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/media": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/mode": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/quirks": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/registrar": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ],
+        "/transports": [
+          "https://www.nordischnet.de/service/downloads/ia",
+          "https://www.teranet.de/service/downloads/ia"
+        ]
+      },
+      "unknown": [
+        "/caller_id",
+        "/clir",
+        "/dial_formats",
+        "/emergency",
+        "/inbound",
+        "/keep_alive",
+        "/media/codecs",
+        "/media/g722",
+        "/media/opus",
+        "/media/t38",
+        "/registrar/dns",
+        "/registration",
+        "/session_timers",
+        "/transports/0/srtp"
+      ]
+    }
+  ]
+}

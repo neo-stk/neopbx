@@ -931,7 +931,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		}
 		var ppiTrunks []Trunk
 		for _, t := range cfg.Trunks {
-			if t.SendPPI {
+			if t.SendPPI || t.LineInFrom {
 				ppiTrunks = append(ppiTrunks, t)
 			}
 		}
@@ -972,10 +972,10 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			// refused (DIALEDTIME is empty after an unanswered Dial)
 			w.dialplan(" same => n,Set(NPBX_START=${EPOCH})")
 			if ppi {
-				// The emergency caller ID in P-Preferred-Identity on the
-				// trunks whose provider reads it there, as the engine
-				// sends it (P42a): the trunk's own extension of
-				// FailsafePPIContext adds it to the new channel
+				// The emergency caller ID where the trunk's provider
+				// reads it beside From, as the engine sends it (P42a):
+				// the trunk's own extension of FailsafePPIContext sets
+				// it on the new channel
 				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
 				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
 			} else {
@@ -1033,7 +1033,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n,Goto(next)")
 		if ppi {
 			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
-				"from P-Preferred-Identity, the header with the emergency caller ID.")
+				"beside From, the headers with the emergency caller ID.")
 			w.dialplan("exten => _[a-z]!,1,Return()")
 			for _, t := range ppiTrunks {
 				endpoints := []string{TrunkEndpoint(t.ID)}
@@ -1042,6 +1042,17 @@ func renderFailsafe(w *confWriter, cfg Config) {
 					endpoints = append(endpoints, SecondEndpoint(t.ID))
 				}
 				for _, ep := range endpoints {
+					if t.LineInFrom {
+						// The line in From, also without a number to show
+						w.dialplan(fmt.Sprintf("exten => %s,1,Set(CONNECTEDLINE(pres,i)=allowed)", ep))
+						w.dialplan(fmt.Sprintf(" same => n,Set(CONNECTEDLINE(num,i)=%s)", t.LineUser()))
+						w.dialplan(fmt.Sprintf(" same => n,Set(CONNECTEDLINE(name,i)=${%s})", ppiVar))
+						w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = ""]?done)`, ppiVar))
+						w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Asserted-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
+						w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
+						w.dialplan(" same => n(done),Return()")
+						continue
+					}
 					w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" = ""]?done)`, ep, ppiVar))
 					w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
 					w.dialplan(" same => n(done),Return()")
@@ -1101,7 +1112,11 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(" same => n(held),Log(NOTICE,The failsafe rings the fallback number for this caller already, or for its most callers without a number, and refused ${CHANNEL})")
 			w.dialplan(" same => n,Hangup(17)")
 		}
-		renderFailsafeLoop(w, ring, fb.Mark, doors)
+		var line Trunk
+		if i := slices.IndexFunc(cfg.Trunks, func(t Trunk) bool { return t.ID == fb.TrunkID }); i >= 0 {
+			line = cfg.Trunks[i]
+		}
+		renderFailsafeLoop(w, ring, fb.Mark, doors, line)
 	}
 	if doors {
 		renderFailsafeDoor(w)
@@ -1187,7 +1202,7 @@ const (
 // Nothing here is on the way of a device's call or an emergency number.
 //
 // Everything a caller sends goes into an expression as digits.
-func renderFailsafeLoop(w *confWriter, ring int, mark string, doors bool) {
+func renderFailsafeLoop(w *confWriter, ring int, mark string, doors bool, line Trunk) {
 	entry := fmt.Sprintf("%s/${%s}", fallbackFamily, loopKeyVar)
 	w.section(FailsafeLoopContext, "Whether an inbound call is one the failsafe sent to its fallback number and",
 		"got back (loop), or may be one (held), and the mark of the calls it sends out.")
@@ -1219,6 +1234,21 @@ func renderFailsafeLoop(w *confWriter, ring int, mark string, doors bool) {
 	if doors {
 		// Dial takes one handler, so this one does the doors' too
 		w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", FailsafeDoorContext))
+	}
+	if line.LineInFrom {
+		// Its provider takes only the line in From. The caller's number, unless
+		// they hide it, goes where the provider reads the number shown
+		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${CHANNEL(endpoint)}" != "%s"]?done)`, TrunkEndpoint(line.ID)))
+		w.dialplan(` same => n,Set(NPBX_SHOWN=${IF($["${CONNECTEDLINE(num-pres):0:7}" = "allowed"]?${FILTER(0-9+,${CONNECTEDLINE(num)})})})`)
+		w.dialplan(" same => n,Set(CONNECTEDLINE(pres,i)=allowed)")
+		w.dialplan(fmt.Sprintf(" same => n,Set(CONNECTEDLINE(num,i)=%s)", line.LineUser()))
+		w.dialplan(" same => n,Set(CONNECTEDLINE(name,i)=${NPBX_SHOWN})")
+		w.dialplan(` same => n,GotoIf($["${NPBX_SHOWN}" = ""]?done)`)
+		for _, header := range []string{"P-Asserted-Identity", "P-Preferred-Identity"} {
+			w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,%s)=<sip:${NPBX_SHOWN}@%s>)", header, line.ppiDomain()))
+		}
+		w.dialplan(" same => n(done),Return()")
+		return
 	}
 	w.dialplan(" same => n,Return()")
 }

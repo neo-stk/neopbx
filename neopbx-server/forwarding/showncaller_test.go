@@ -123,16 +123,16 @@ func TestWhatAForwardedCallShows(t *testing.T) {
 func TestAForwardedCallNamesTheLineInFromWhereItsProviderAsksForIt(t *testing.T) {
 	h := newHarness(t, func(r *engine.Routing) {
 		tr := r.Trunks["1"]
-		tr.ForeignNumbers, tr.NetworkHeader, tr.ForeignFrom, r.ForwardedCaller = true, "pai", "fernhill", true
+		tr.ForeignNumbers, tr.NetworkHeader, tr.LineUser, r.ForwardedCaller = true, "pai", "fernhill", true
 		r.Trunks["1"] = tr
 	})
 	fwd := h.ast.AddPhone("fwd-1", asterisk.Party{}, fake.Behaviour{})
 	h.state("alice", func(st *forwarding.State) { callForward(st, forwarding.CaseAll, to("external_number", itsMobile)) })
 	user, headers, foreign := shownOn(h, fwd, asterisk.Party{Number: "04066969123"})
-	if user != "fernhill" || !foreign {
+	if user != "fernhill" || foreign {
 		t.Errorf("From names %q, on the endpoint for others' numbers %v", user, foreign)
 	}
-	if got := fwd.Dials()[0].Variables["CONNECTEDLINE(name)"]; got != shownCaller {
+	if got := h.carrier.Dials()[0].Variables["CONNECTEDLINE(name)"]; got != shownCaller {
 		t.Errorf("the display name is %q", got)
 	}
 	for _, k := range []string{"P-Asserted-Identity", "P-Preferred-Identity"} {

@@ -81,6 +81,10 @@ func (t Template) ToTrunk(in Inputs) (astconf.Trunk, []string, error) {
 		// A login written as a national number ("030...") needs the
 		// country's number plan
 		values[nationalNumber] = plan.Format(numbers[0], numbering.FormatNational)
+		values[localNumber], _ = plan.Subscriber(numbers[0])
+	}
+	if values[localNumber] == "" && v.Auth.uses(formatSubscriber) {
+		return astconf.Trunk{}, nil, fmt.Errorf("the main number needs an area code of %s", t.Country)
 	}
 	server := v.Registrar
 	if v.Mode == "address" {
@@ -292,6 +296,26 @@ func isIP(value string) bool {
 // the account values.
 const nationalNumber = "primary_number national"
 
+// localNumber is the key of the primary number without its area code, empty
+// for a number that has none.
+const localNumber = "primary_number subscriber"
+
+// formatSubscriber is the binding format of a number without its area code.
+const formatSubscriber = "subscriber"
+
+// numberBindings are the bindings that can write the primary number.
+func (a *Auth) numberBindings() []*Binding {
+	if a == nil {
+		return nil
+	}
+	return []*Binding{a.Username, a.AuthUsername, a.FromUser, a.ContactUser, a.SavedContactUser, a.ServerUser}
+}
+
+// uses reports whether a binding writes the primary number in format.
+func (a *Auth) uses(format string) bool {
+	return slices.ContainsFunc(a.numberBindings(), func(b *Binding) bool { return b != nil && b.Format == format })
+}
+
 func (b *Binding) resolve(values map[string]string) string {
 	if b == nil {
 		return ""
@@ -307,6 +331,8 @@ func (b *Binding) resolve(values map[string]string) string {
 		return "00" + strings.TrimPrefix(value, "+")
 	case "national":
 		return values[nationalNumber]
+	case formatSubscriber:
+		return values[localNumber]
 	default:
 		return value
 	}

@@ -140,7 +140,7 @@
         },
         "format": {
           "type": "string",
-          "enum": ["e164", "e164_no_plus", "international_00", "national"]
+          "enum": ["e164", "e164_no_plus", "international_00", "national", "subscriber"]
         }
       },
       "required": [],

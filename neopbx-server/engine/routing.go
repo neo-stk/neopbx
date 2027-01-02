@@ -92,13 +92,15 @@ type Trunk struct {
 	// ForeignNumbers: the provider lets a call show a number that is not the
 	// line's (CLIP no screening), so a forwarded call may show its caller's
 	// (Call.ShowCaller, #3188). False for a line that signs its calls with a
-	// fixed user in From, unless ForeignFrom is set, and for a bridge.
+	// fixed user in From, unless LineUser is set, and for a bridge.
 	// ForeignDiversion: such a call also names the line's number in Diversion.
 	ForeignNumbers, ForeignDiversion bool
-	// ForeignFrom is the user such a call names in From where the provider
-	// takes only the line's own there: the number shown then goes in the
-	// display name and both identity headers. "" puts it in From itself.
-	ForeignFrom string
+	// LineUser is the user every call names in From where the provider takes
+	// only the line's own there: the number shown then goes in the display name
+	// and both identity headers. "" puts it in From itself. LineUserHides: a
+	// hidden call names that user too, not "anonymous".
+	LineUser      string
+	LineUserHides bool
 	// HidesOnPrivacy says the line's template names "Privacy: id" as the
 	// provider's way to hide a number. Only then does a hidden call carry
 	// the real number in P-Preferred-Identity, marked private; a line

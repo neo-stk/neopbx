@@ -556,6 +556,10 @@ func renderTrunks(cfg Config) *confWriter {
 	trunks := append([]Trunk(nil), cfg.Trunks...)
 	sort.Slice(trunks, func(i, j int) bool { return trunks[i].ID < trunks[j].ID })
 	for _, t := range trunks {
+		if t.LineInFrom {
+			// Each call brings its own From and identity headers
+			t.FromUser, t.SendPAI = "", false
+		}
 		name := TrunkEndpoint(t.ID)
 		hasAuth := t.Password != ""
 
@@ -661,11 +665,9 @@ func renderTrunks(cfg Config) *confWriter {
 			renderSecondEndpoint(w, cfg, t)
 		}
 		if t.hasForeignEndpoint() {
-			out := t
-			out.FromUser = ""
-			renderOutEndpoint(w, cfg, out, out, ForeignEndpoint(t.ID, false), name, false)
+			renderOutEndpoint(w, cfg, t, t, ForeignEndpoint(t.ID, false), name, false)
 			if t.Second != nil {
-				renderOutEndpoint(w, cfg, out, out.atSecond(), ForeignEndpoint(t.ID, true), SecondEndpoint(t.ID), false)
+				renderOutEndpoint(w, cfg, t, t.atSecond(), ForeignEndpoint(t.ID, true), SecondEndpoint(t.ID), false)
 			}
 		}
 

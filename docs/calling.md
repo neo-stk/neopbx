@@ -270,11 +270,21 @@ provider's template names it. Asterisk writes From and P-Asserted-Identity from 
 that header gets a second endpoint without `send_pai`, `fwd-<id>` (`fwd-<id>-2` for the second server), and
 the engine adds the header.
 
-easybell takes only the line's own SIP user in From. The customer chooses in the customer portal where it
-reads the number shown: From's display name (the default there), P-Preferred-Identity or
-P-Asserted-Identity. On a line whose template says `foreign_numbers.display`, From therefore keeps the
-line's user (its `from_user`, else its user name) and the caller's number goes in all three. These calls
-take `fwd-<id>` too, without `from_user`, because Asterisk drops the display name with it.
+easybell takes only the line's own SIP user in From and refuses a call with any other. The customer
+chooses in the customer portal where it reads the number shown: From's display name (the default there),
+P-Preferred-Identity or P-Asserted-Identity. On a line whose template says `foreign_numbers.display`,
+**every** call therefore names the line's user in From (its `from_user`, else the name it signs in with, also
+where it registers as its number) and has the
+number shown in all three: the extension's or the line's own on an ordinary call, the caller's on a
+forwarded one, the emergency caller ID on an emergency call (`engine.Trunk.LineUser`, #3220). The line's
+endpoints have neither `from_user`, with which Asterisk drops the display name, nor `send_pai`, and no
+`fwd-<id>`; the engine sets the headers, and with the server down the failsafe does
+([asterisk-config.md](asterisk-config.md)). easybell finds the emergency centre by the address of the
+customer's account, not by the number shown.
+
+A hidden call on such a line goes out as it did before: no number in the display name or
+P-Preferred-Identity, and P-Asserted-Identity with `Privacy: id` where the template has that header. From
+names the line's user only where the template sets `from_user`, else `anonymous`.
 
 The call log keeps the number shown as `caller_id_presented`. A line without a
 number of its own to name there goes out as before.

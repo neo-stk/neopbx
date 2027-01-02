@@ -43,7 +43,7 @@ the recommended transport is offered and whether a citation names a source.
 | `auth` | Bindings for `username`, `auth_username`, `from_user`, `from_domain`, `contact_user`, `client_domain` and `server_user`. `saved_contact_user` is the contact user of lines saved before the variant took its registration user from the main number (easybell's `separate-auth`, migration 0106): such a line keeps the registration user it was saved with and this contact. The client domain goes in the REGISTER identity and the server user goes in the REGISTER Request-URI. `client_port` sets an explicit port in the REGISTER identity. `realm` is the documented digest realm. |
 | `caller_id` | Entries identify the `header` (`from`, `pai` or `ppi`), its accepted number `formats`, optional `purpose` (display, network or either) and optional `use` (required, preferred or accepted). |
 | `clir` | Outbound caller ID suppression. `privacy` is the Privacy header value. `anonymous_from` says whether the From URI is anonymous. `notes` carries conditions in plain words. |
-| `foreign_numbers` | What the provider says about numbers that are not the line's (CLIP no screening). `always` when every line has it without ordering, `diversion` when a forwarded call names the line's number in Diversion, `display` when From must keep the line's own user and the provider reads the number from From's display name, P-Preferred-Identity or P-Asserted-Identity (easybell). A new line of an `always` template has its switch on ([calling.md](calling.md#what-a-forwarded-call-shows)). |
+| `foreign_numbers` | What the provider says about numbers that are not the line's (CLIP no screening). `always` when every line has it without ordering, `diversion` when a forwarded call names the line's number in Diversion, `display` when From must keep the line's own user on every call and the provider reads the number from From's display name, P-Preferred-Identity or P-Asserted-Identity (easybell). A new line of an `always` template has its switch on ([calling.md](calling.md#what-a-forwarded-call-shows)). |
 | `inbound` | Where the provider delivers the called number. Set `source` to `request_uri`, `to` or `header`. Set `header` to the SIP header name when using that source. `format` describes its number format. |
 | `dial_formats` | Accepted number formats for regular outbound destinations. List emergency or service short codes separately. |
 | `emergency` | Published `numbers`, whether location or registration is required, and `notes` about location, callback identity or dialing. |
@@ -65,9 +65,12 @@ and any transport override. The primary number is the first entered number. Its
 binding can set `format` to `e164` (leading `+`), `e164_no_plus` (country code
 without `+`), `international_00` (international access prefix `00`) or
 `national` (with the national prefix, `030...`, by the number plan of the
-template's country; the loader refuses it for a country without one). Other
+template's country; the loader refuses it for a country without one) or
+`subscriber` (without the area code, `23125000`; only for a country whose area
+codes are in `numbering/areas`, Germany so far, and a line whose main number has
+none, such as a mobile number, is refused). Other
 number format fields also accept `national` (including the national prefix)
-and `subscriber` (local number without the area code).
+and `subscriber`.
 
 ## Add a product
 
@@ -130,7 +133,7 @@ the providers package's tests fail when it is not what the templates say.
 
 ### Germany
 
-79 products of 58 providers.
+81 products of 60 providers.
 
 | Provider | Product | Template | How it connects | Also found as |
 |---|---|---|---|---|
@@ -164,6 +167,7 @@ the providers package's tests fail when it is not what the templates say.
 | fonial | SIP-Trunking | [`fonial-trunking`](../neopbx-server/providers/templates/de/fonial-trunking.json) | `registration` registers over UDP |  |
 | Glasfaser Direkt | Telefonie (Glasfaser) | [`glasfaser-direkt-telefonie`](../neopbx-server/providers/templates/de/glasfaser-direkt-telefonie.json) | `registration` registers over UDP, TCP |  |
 | Greenfiber | SIP Trunk (ProNet and private lines) | [`greenfiber-sip-trunk`](../neopbx-server/providers/templates/de/greenfiber-sip-trunk.json) | `registration` registers over UDP | GREENFIBER Internet & Dienste |
+| GVG Glasfaser | Telefonie (nordischnet, teranet) | [`gvg-glasfaser-telefonie`](../neopbx-server/providers/templates/de/gvg-glasfaser-telefonie.json) | `registration` registers over UDP, one login per number | nordischnet, teranet |
 | htp | Business FleX SIP-Trunk pure | [`htp-business-flex-pure`](../neopbx-server/providers/templates/de/htp-business-flex-pure.json) | `encrypted` registers over TLS with SRTP; `registration` registers over UDP, TCP | htp Hannover |
 | htp | Business FleX SIP-Trunk smart | [`htp-business-flex-smart`](../neopbx-server/providers/templates/de/htp-business-flex-smart.json) | `encrypted` registers over TLS with SRTP; `registration` registers over UDP, TCP | htp Hannover |
 | htp | SIP-Trunk (with htp's access device) | [`htp-sip-trunk`](../neopbx-server/providers/templates/de/htp-sip-trunk.json) | `registration` registers over UDP | htp Hannover |
@@ -176,6 +180,7 @@ the providers package's tests fail when it is not what the templates say.
 | M-net | SIP-Trunk Basic | [`mnet-sip-trunk-basic`](../neopbx-server/providers/templates/de/mnet-sip-trunk-basic.json) | `registration` registers over UDP, TCP, TLS with SRTP |  |
 | M-net | SIP-Trunk Premium | [`mnet-sip-trunk-premium`](../neopbx-server/providers/templates/de/mnet-sip-trunk-premium.json) | `registration` registers over UDP, TCP, TLS with SRTP |  |
 | MAINGAU Energie | Glasfaser Telefonie | [`maingau-glasfaser`](../neopbx-server/providers/templates/de/maingau-glasfaser.json) | `registration` registers over UDP with SRTP |  |
+| Netcom Kassel | Telefonie | [`netcom-kassel-telefonie`](../neopbx-server/providers/templates/de/netcom-kassel-telefonie.json) | `registration` registers over UDP, one login per number |  |
 | NFON | SIP Trunk Flexx | [`nfon-sip-trunk`](../neopbx-server/providers/templates/de/nfon-sip-trunk.json) | `registration` registers over UDP, TCP; `fixed-ip` by address over UDP | Deutsche Telefon Standard, DTS, Cloudya |
 | Northern Access | SIP-Trunk and SIP user | [`northern-access-sip-trunk`](../neopbx-server/providers/templates/de/northern-access-sip-trunk.json) | `registration` registers over UDP, TCP, TLS |  |
 | outbox | OFFICEConnect SIP trunk and SIP account | [`outbox-officeconnect`](../neopbx-server/providers/templates/de/outbox-officeconnect.json) | `registration` registers over UDP | siplogin, outbox AG |
@@ -320,7 +325,6 @@ the providers package's tests fail when it is not what the templates say.
 | T-M-Net, MDCC, KEVAG Telekom, komro, SWU TeleNet | Their interface descriptions under § 74 TKG name SIP and its standards but no registrar or login mapping; the hosts in circulation come from PBX makers. |
 | NetCom BW (also the former TK Lindau lines) | The SIP trunk specification and the guides for an own router on netcom-bw.de refuse automated reading (HTTP 403, also in a browser); not reviewed. |
 | LEONET own network (outside LEO REGIO) | LEONET's guide takes the registrar from the customer letter and names no transport. LEO REGIO lines have template `leonet-leo-regio`. [FRITZ!Box guide](https://leonet.de/wp-content/uploads/2024/04/LEONET_Installationsanleitung_AVM_FritzBox.pdf) |
-| GVG Glasfaser (nordischnet, teranet), Netcom Kassel | Their guides register the number without its area code, such as 12345678, with a separate user name (on sip.2prov.net and netcomcity.de). The template format cannot write a number without its area code yet. [GVG FRITZ!Box guide](https://www.nordischnet.de/service/downloads/ia), [Netcom Kassel guide](https://www.netcom-kassel.de/dokumente/Allgemeine_Informationen/Einrichtung_Telefondienst_Netcom.pdf) |
 | Stadtwerke Freudenstadt | The guide names registrar.inf.komdsl.de and the proxy proxy.inf.dsl.de, which does not resolve in public DNS (DNS, 2026-12-10). [Router guide](https://www.stadtwerke-freudenstadt.de/media/site/e9021ca4ce-1639664227/routerinstallation-fritzbox7490.pdf) |
 | SachsenEnergie (SachsenNet DSL), Stadtwerke Lünen, Stadtwerke Buxtehude, TKRZ | Their guides for an own router take the registrar and proxy from the customer's letter. |
 | Stadtwerke Bamberg (baMbit, BürgerNet), Stadtwerke Kaltenkirchen (KakiConnect) | Their guides cover routers they provision themselves; no SIP settings are published. |
