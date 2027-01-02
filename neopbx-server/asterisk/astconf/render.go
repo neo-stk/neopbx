@@ -180,6 +180,9 @@ func renderAsterisk(cfg Config) *confWriter {
 	w.set("astctl", orDefault(cfg.System.ControlSocket, "asterisk.ctl"))
 	w.section("options")
 	w.set("documentation_language", "en_US")
+	if cfg.System.MaxFiles > 0 {
+		w.setInt("maxfiles", cfg.System.MaxFiles)
+	}
 	// No dialplan functions that run shell commands or read files from
 	// outside the configuration folder through ARI.
 	w.setBool("live_dangerously", false)

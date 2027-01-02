@@ -11,8 +11,8 @@ import (
 // prompts), in the queue's language, then the server's, then English.
 type PromptPlayer struct {
 	Library *prompts.Library
-	// Language is the server's default language.
-	Language string
+	// Language gives the server's default language, read for each prompt.
+	Language func() string
 }
 
 // Play plays the prompts as one playback, in the language the caller
@@ -20,7 +20,7 @@ type PromptPlayer struct {
 // queue's (language), else the server's. A number value becomes a number
 // the language says; Key becomes the prompt's "key".
 func (p PromptPlayer) Play(c *engine.Call, leg *engine.Leg, language string, list ...Prompt) (asterisk.PlaybackID, error) {
-	player := prompts.Player{Library: p.Library, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), language, "", p.Language)}
+	player := prompts.Player{Library: p.Library, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), language, "", p.Language())}
 	// An agent's login codes belong to no queue: they speak as the agent's
 	// own phone does
 	player.Department, player.Extension = c.DepartmentID(), c.Record().From.ExtensionID

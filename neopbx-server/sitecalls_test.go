@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
+	"github.com/neodeskapp/neopbx/neopbx-server/reports"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
@@ -65,22 +66,37 @@ func TestACallOverASitesOwnLineIsWrittenDownOnce(t *testing.T) {
 			}
 		}
 		type row struct {
-			number, outcome, ext string
-			emergency            int
+			direction, number, outcome, ext string
+			emergency                       int
 		}
 		read := func(id string) (r row) {
 			t.Helper()
-			if err := db.QueryRow(ctx, `SELECT to_number, outcome, from_number, emergency FROM calls WHERE id = ?`,
-				"site"+strconv.FormatInt(site, 10)+"-"+id).Scan(&r.number, &r.outcome, &r.ext, &r.emergency); err != nil {
+			if err := db.QueryRow(ctx, `SELECT direction, to_number, outcome, from_number, emergency FROM calls WHERE id = ?`,
+				"site"+strconv.FormatInt(site, 10)+"-"+id).Scan(&r.direction, &r.number, &r.outcome, &r.ext, &r.emergency); err != nil {
 				t.Fatal(err)
 			}
 			return r
 		}
-		if r := read("aa11"); r != (row{"112", "answered", "201", 1}) {
+		if r := read("aa11"); r != (row{"emergency", "112", "answered", "201", 1}) {
 			t.Errorf("the call log says %+v", r)
 		}
-		if r := read("bb22"); r != (row{"110", "trunks_failed", "", 1}) {
+		if r := read("bb22"); r != (row{"emergency", "110", "trunks_failed", "", 1}) {
 			t.Errorf("the call log says %+v", r)
+		}
+		def, _ := reports.Get("calls_by_direction")
+		day := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+		res, err := reports.Run(ctx, db, def, reports.Params{
+			FromDay: day.AddDate(0, 0, -1), ToDay: day, Location: time.UTC,
+		}, access.Scope{All: true}, 10, 0, now.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts := map[string]int64{}
+		for _, r := range res.Rows {
+			counts[r["direction"].(string)] = r["calls"].(int64)
+		}
+		if counts["emergency"] != 2 || counts["outbound"] != 0 {
+			t.Errorf("calls_by_direction says %+v", counts)
 		}
 		var n int
 		var details string

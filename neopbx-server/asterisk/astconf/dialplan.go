@@ -951,7 +951,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(fmt.Sprintf(" same => n,Set(_%s=1)", LineStaysVar))
 			// A call that comes in from now on may be the call back. The
 			// call waits for no disk: the database gets the time at its end
-			w.dialplan(fmt.Sprintf(" same => n,Set(GLOBAL(%s)=${EPOCH})", failsafeEmergencyVar))
+			w.dialplan(fmt.Sprintf(" same => n,Set(GLOBAL(%s)=${EPOCH})", FailsafeEmergencyVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CHANNEL(hangup_handler_push)=%s,s,1)", FailsafeEmergencyEndContext))
 			first := "n"
 			if doors {
@@ -994,8 +994,8 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			"An emergency call of the failsafe is over: when, for the inbound failsafe. The",
 			"database keeps it when Asterisk restarts.",
 		)
-		w.dialplan(fmt.Sprintf("exten => s,1,Set(GLOBAL(%s)=${EPOCH})", failsafeEmergencyVar))
-		w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${EPOCH})", failsafeEmergencyKey))
+		w.dialplan(fmt.Sprintf("exten => s,1,Set(GLOBAL(%s)=${EPOCH})", FailsafeEmergencyVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${EPOCH})", FailsafeEmergencyKey))
 		w.dialplan(" same => n,Return()")
 		w.section(FailsafeEmergencyNextContext,
 			"The next trunk of an emergency call after one that did not answer, in",
@@ -1136,8 +1136,8 @@ const FailsafeEmergencyEndContext = "neopbx-failsafe-emergency-end"
 // When the failsafe last had an emergency call up: the global variable from
 // its start on, and the entry in Asterisk's database from its end on.
 const (
-	failsafeEmergencyVar = "NPBX_FS_EMERGENCY_AT"
-	failsafeEmergencyKey = fallbackFamily + "/emergency"
+	FailsafeEmergencyVar = "NPBX_FS_EMERGENCY_AT"
+	FailsafeEmergencyKey = fallbackFamily + "/emergency"
 )
 
 // mayBeCallBack is the expression that is true for CallBackSeconds after an
@@ -1145,7 +1145,7 @@ const (
 // clock set back) counts too, as in the engine.
 func mayBeCallBack() string {
 	var is []string
-	for _, at := range []string{EmergencyAtVar, "DB(" + EmergencyAtFamily + "/" + EmergencyAtKey + ")", failsafeEmergencyVar, "DB(" + failsafeEmergencyKey + ")"} {
+	for _, at := range []string{EmergencyAtVar, "DB(" + EmergencyAtFamily + "/" + EmergencyAtKey + ")", FailsafeEmergencyVar, "DB(" + FailsafeEmergencyKey + ")"} {
 		is = append(is, fmt.Sprintf("${EPOCH} - 0${FILTER(0-9,${%s})} <= %d", at, CallBackSeconds))
 	}
 	return strings.Join(is, " | ")
@@ -1165,7 +1165,7 @@ const (
 	// fallbackFamily holds the calls up to the outside number in
 	// Asterisk's database: from<end of the caller's number>, or out1 to
 	// out<fallbackHops> for callers without one. The value starts with the
-	// ten digits of EPOCH when the call started. failsafeEmergencyKey is
+	// ten digits of EPOCH when the call started. FailsafeEmergencyKey is
 	// in it too.
 	fallbackFamily = "neopbx-failsafe"
 	loopCallerVar  = "NPBX_FS_FROM"

@@ -723,6 +723,9 @@ type Result struct {
 	FromTarget    string         `json:"from_target,omitempty"`
 	Unsigned      bool           `json:"unsigned,omitempty"`
 	TakeOver      *TakeOverNote  `json:"take_over,omitempty"`
+	// NotCompared are PartTokens, PartAccounts and PartPasskeys where nothing
+	// tells what of them had ended on this server (NoteNotCompared).
+	NotCompared []string `json:"not_compared,omitempty"`
 }
 
 // Attempt is how the latest restore a start or the local command tried
@@ -1038,6 +1041,21 @@ func TakeResult(dataDir string) (*Result, error) {
 		return nil, err
 	}
 	return &res, nil
+}
+
+// NoteNotCompared adds to the last restore's result what the start could not
+// compare with the database from before.
+func NoteNotCompared(dataDir string, parts []string) error {
+	res := readResult(dataDir, lastFile)
+	if res == nil {
+		return errors.New("the restore left no result")
+	}
+	res.NotCompared = parts
+	raw, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(restoreDir(dataDir), lastFile), raw)
 }
 
 // LastResult is the last restore the server applied, nil for none.

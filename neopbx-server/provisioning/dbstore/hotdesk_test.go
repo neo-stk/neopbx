@@ -142,6 +142,19 @@ func TestASharedPhoneHoldsItsPersonAndNothingOfThemAfterwards(t *testing.T) {
 		holds("preview", seen, false, "Bob at work", "+493023125123", "Mia Lorenz 201", homePassword)
 		holds("preview", seen, true, "linekey.2.value = *77*")
 
+		// Disabled while logged in (or already disabled before an update), Alice's keys go too
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE accounts SET status = 'disabled' WHERE username = 'user201'`)
+			return err
+		})
+		file = render()
+		holds("disabled account", file, false, ofAlice...)
+		holds("disabled account", file, true, append(always, "shared_idle-en-290", "Reception")...)
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE accounts SET status = 'active' WHERE username = 'user201'`)
+			return err
+		})
+
 		// Turned off while logged in, Alice's keys go too
 		f.tx(func(tx *store.Tx) error {
 			_, err := tx.Exec(f.ctx, `UPDATE extensions SET enabled = 0 WHERE number = '201'`)

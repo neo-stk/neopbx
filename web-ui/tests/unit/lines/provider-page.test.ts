@@ -7,6 +7,7 @@ import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '#lib/state/session.svelte.ts';
 import ProviderPage from '../../../src/routes/(console)/admin/lines/providers/[id]/+page.svelte';
 import recorded from '../../fixtures/calling/trunk.json';
+import status from '../../fixtures/calling/trunk-status.json';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 
 vi.mock('$app/state', () => ({
@@ -66,4 +67,33 @@ test('a new second server keeps the main server somebody else corrected', async 
 		['sip.example.net', second.host, `"${theirs.updated_at}"`]
 	]);
 	expect(await screen.findByDisplayValue('sip.example.net')).toBeInTheDocument();
+});
+
+test('a line whose provider asks for a From user says what to enter, and the page has the field', async () => {
+	const byHand = {
+		...line,
+		settings: { ...settings, mode: 'register', from_user: '', caller_id_mode: 'from' }
+	};
+	server.reply('GET /api/trunks/1', ok(byHand));
+	server.reply(
+		'GET /api/trunks/1/status',
+		ok({
+			...status.data,
+			from_user_hint: { provider: 'easybell', value: 'K12345678', caller_id_mode: 'pai', portal: true }
+		})
+	);
+	server.reply('PATCH /api/trunks/1', ok(byHand));
+	render(ProviderPage);
+	const hint = await screen.findByText(/easybell asks for a From user/);
+	expect(hint).toHaveTextContent('Enter K12345678 there.');
+	expect(hint).toHaveTextContent(`“Caller ID in” to ${en.trunks.cid_pai}`);
+	expect(hint).toHaveTextContent('customer portal');
+	await fireEvent.input(screen.getByLabelText(new RegExp(`^${en.trunks.from_user}`)), {
+		target: { value: 'K12345678' }
+	});
+	await fireEvent.change(screen.getByLabelText(en.trunks.caller_id_mode), { target: { value: 'pai' } });
+	await fireEvent.click(await screen.findByRole('button', { name: en.lines.save }));
+	const patches = () => server.sent.filter((s) => s.method === 'PATCH');
+	await waitFor(() => expect(patches()).toHaveLength(1));
+	expect(patches()[0]!.body!.settings).toMatchObject({ from_user: 'K12345678', caller_id_mode: 'pai' });
 });

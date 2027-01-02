@@ -66,7 +66,7 @@ folder the group Asterisk runs with and the setgid bit, so new files get that gr
 
 | File | What it holds | Who reads it | A change takes |
 |---|---|---|---|
-| `asterisk.conf` | folders, the user Asterisk runs as, no shell from the remote console | Asterisk at start | restart |
+| `asterisk.conf` | folders, the user Asterisk runs as, how many files it may have open, no shell from the remote console | Asterisk at start | restart |
 | `modules.conf` | autoload off and the exact module list; the modules the files need are `require` | Asterisk at start | restart |
 | `logger.conf` | log format; the console channel (Asterisk's output), and with `System.LogFiles` also `messages.log` and `security.log` (see below) | `logger` | reload |
 | `pjsip.conf` | global PJSIP settings and the includes below | `res_pjsip.so` | reload |

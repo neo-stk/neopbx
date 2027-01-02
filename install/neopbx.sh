@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.4.1-dev.56"
+VERSION="1.5.1-dev.8"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,13 +28,13 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.4.1-dev.56"
-PIN_COMMIT="88a2d3907bc27e8eac190d1fd8f2365645ff2f66"
-PIN_SERVER_AMD64="sha256:5035147f1d922b1d6748c29cc4d55b5f5eeecaed95c17cda26089f0aebafcf56"
-PIN_SERVER_ARM64="sha256:88d9c1e3eae5114ccd8e93f2d64a087873b128afdb449358ca0474a8e8cd64b7"
-PIN_ASTERISK_REF="24.0.0-97e897fb324e"
-PIN_ASTERISK_AMD64="sha256:df8546c4bb5e67be56aed855598a6d90bfddf17f599514dff949ea7a4fd3e0ab"
-PIN_ASTERISK_ARM64="sha256:a2376e24c4fb93b989fe80848e51470a6dc9266b63260d3dc284105b83b87267"
+PIN_VERSION="1.5.1-dev.8"
+PIN_COMMIT="021484a56d07ed1174732f2dca5ab0425948c1b4"
+PIN_SERVER_AMD64="sha256:80e48d429dd1cac1f473f804943676ecf6d9bf648cfde583ddb2fb27f332b649"
+PIN_SERVER_ARM64="sha256:60f5f8ebc16de9efbc8fed391d5fcbb7bb777b22d0e7323a513ff89cc7bffc35"
+PIN_ASTERISK_REF="24.0.0-d1e379b13d57"
+PIN_ASTERISK_AMD64="sha256:4a58e82ec293f9573f67cb557f44c9c4412dbf2066ad2032ff1571d51e68f94f"
+PIN_ASTERISK_ARM64="sha256:b8d03f9391aaee888e25b9417eb18a27f1627092f4f1ca0ecebb6dc3d6d9a7b4"
 # ---- End of the pinned build ----
 
 REGISTRY=ghcr.io
@@ -2795,6 +2795,10 @@ wait_link() {
 		health=$(api /api/health 2>/dev/null || true)
 		grep -q '"asterisk":"connected"' <<<"$health" && {
 			ok "The server is connected to Asterisk"
+			return
+		}
+		grep -q '"asterisk":"off"' <<<"$health" && {
+			ok "Asterisk is off on this server"
 			return
 		}
 		sleep 1

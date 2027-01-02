@@ -396,6 +396,15 @@
 					"name": "number",
 					"options": null,
 					"required": false
+				},
+				{
+					"default": "internal",
+					"kind": "choice",
+					"max": null,
+					"min": null,
+					"name": "reach",
+					"options": ["internal", "outside"],
+					"required": false
 				}
 			],
 			"ports": [
@@ -1112,6 +1121,15 @@
 					"name": "when",
 					"options": ["now", "after_call"],
 					"required": true
+				},
+				{
+					"default": "internal",
+					"kind": "choice",
+					"max": null,
+					"min": null,
+					"name": "reach",
+					"options": ["internal", "outside"],
+					"required": false
 				}
 			],
 			"ports": [

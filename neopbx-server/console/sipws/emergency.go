@@ -88,6 +88,9 @@ func (p *Proxy) askEngine(ctx context.Context, deviceID string) (d engine.Emerge
 // keep reports whether a socket that is about to be closed for good stays
 // for an emergency call.
 func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
+	// Read before the engine is asked: its answer is from after this time, and one
+	// without the call counts only once it had its time after a start
+	asked := p.now()
 	d, ok, answered := p.askEngine(ctx, dev.ID)
 	if answered && d.OnCall {
 		l.hadCall.Store(true)
@@ -99,7 +102,7 @@ func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
 			return true
 		}
 	}
-	if l.kept.Load() == keptSignedOut && why == keptSignedOut && !d.OnCall && !l.hadCall.Load() && p.now().Sub(p.started) < endingStart {
+	if l.kept.Load() == keptSignedOut && why == keptSignedOut && !d.OnCall && !l.hadCall.Load() && asked.Sub(p.started) < endingStart {
 		// The page of an emergency call came back after a start of the server,
 		// before the engine took the call over (mayReturn)
 		return true

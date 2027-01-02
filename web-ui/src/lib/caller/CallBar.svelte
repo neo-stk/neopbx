@@ -87,7 +87,7 @@
 						>{clock(call.seconds ?? 0)}</span
 					>{/if}
 				{#if call.recordingSeconds !== null}<span class="rec"
-						><span class="dot" aria-hidden="true"></span>{t('caller.call.record')}</span
+						><span class="dot" aria-hidden="true"></span>{t('mobile.voicemail.recording')}</span
 					>{/if}
 				{#if call.quality === 'weak' && talking}<QualityBars level={call.quality} /><span class="weak"
 						>{call.weakText}</span

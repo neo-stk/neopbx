@@ -342,11 +342,18 @@ func (s *Service) CheckLineTest(ctx context.Context, q store.Querier, site Site,
 	if err != nil {
 		return "", err
 	}
+	forms, codes, outside, err := calling.SiteNumbers(ctx, q, site.Country)
+	if err != nil {
+		return "", err
+	}
 	number = strings.NewReplacer(" ", "", "-", "", "/", "", "(", "", ")", "").Replace(number)
 	if !testNumber(number) || numbering.EmergencyAnywhere(number) {
 		return "", ErrLineTestNumber
 	}
 	if _, emergency := plan.Emergency(number); emergency {
+		return "", ErrLineTestNumber
+	}
+	if _, emergency := numbering.EmergencyReadingFrom(forms, codes, outside)(number); emergency {
 		return "", ErrLineTestNumber
 	}
 	if _, err := s.testable(site.ID); err != nil {

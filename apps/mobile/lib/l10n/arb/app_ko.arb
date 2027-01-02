@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "전달 안 됨",
   "chatDeliveryQueued": "전송 대기 중",
   "chatDeliverySent": "보냄",
+  "chatDeliveryUnknown": "보내졌는지 알 수 없음",
   "chatDepartment": "부서",
   "chatDepartmentConversation": "부서 전체",
   "chatDraftPrefix": "임시 보관: {text}",

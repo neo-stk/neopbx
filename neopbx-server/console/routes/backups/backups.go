@@ -372,6 +372,9 @@ type lastRestore struct {
 	// sequences it moved past restored IDs.
 	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines"`
 	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences"`
+	// NotCompared are api_tokens, accounts and passkeys where nothing tells
+	// what of them had ended on the server before.
+	NotCompared []string `json:"not_compared"`
 }
 
 // lastRestoreOf is the latest restore: the one that waits for the
@@ -381,13 +384,13 @@ func lastRestoreOf(r *http.Request, dataDir string) *lastRestore {
 	if p, _ := backup.Pending(dataDir); p != nil {
 		return &lastRestore{BackupID: p.Backup.ID, BackupCreatedAt: httpx.TimeOf(p.Backup.CreatedAt),
 			SafetyBackupID: optional(p.SafetyBackup), RestartPending: true, RequestedBy: p.RequestedBy, BackupProductVersion: p.Backup.ProductVersion,
-			Outcome: "pending", SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+			Outcome: "pending", SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: []string{}}
 	}
 	res := backup.LastResult(dataDir)
 	if a := backup.LastAttempt(dataDir); a != nil && a.Outcome != "restored" && (res == nil || !a.At.Before(res.RestoredAt)) {
 		return &lastRestore{BackupID: a.BackupID, BackupCreatedAt: httpx.TimeOf(a.BackupCreatedAt), RequestedBy: a.RequestedBy,
 			Outcome: a.Outcome, ErrorCode: optional(a.Code), Error: optional(kit.T(r, "api_errors."+a.Code, nil)),
-			SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+			SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: []string{}}
 	}
 	if res == nil {
 		return nil
@@ -395,7 +398,7 @@ func lastRestoreOf(r *http.Request, dataDir string) *lastRestore {
 	out := &lastRestore{BackupID: res.Backup.ID, BackupCreatedAt: httpx.TimeOf(res.Backup.CreatedAt),
 		RestoredAt: routeutil.TimeOrNil(res.RestoredAt), SafetyBackupID: optional(res.SafetyBackup), RequestedBy: res.RequestedBy,
 		BackupProductVersion: res.Backup.ProductVersion, Outcome: "restored",
-		SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+		SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}, NotCompared: append([]string{}, res.NotCompared...)}
 	maps.Copy(out.SkippedPostgresLines, res.Backup.SkippedPostgresLines)
 	out.AdjustedPostgresSequences = append(out.AdjustedPostgresSequences, res.Backup.AdjustedPostgresSequences...)
 	if _, err := os.Stat(filepath.Join(dataDir, backup.RestoredEnvFile)); err == nil {
@@ -1171,10 +1174,12 @@ type testAnswer struct {
 	ErrorCode    *string  `json:"error_code"`
 	Error        *string  `json:"error"`
 	HostKey      *hostKey `json:"host_key"`
+	WarningCode  *string  `json:"warning_code"`
+	Warning      *string  `json:"warning"`
 }
 
-// testTarget answers POST /api/backup-targets/{id}/test: connect and
-// list. A refused host key comes back with the key the server showed, so
+// testTarget answers POST /api/backup-targets/{id}/test: connect, list, and
+// write a small file that is deleted again. A refused host key comes back with the key the server showed, so
 // the admin can compare and trust it.
 func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.targetID(w, r)
@@ -1187,8 +1192,16 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
-	objs, err := h.svc.TestTarget(ctx, id)
+	objs, limits, err := h.svc.TestTarget(ctx, id)
 	out := testAnswer{OK: err == nil, BackupsCount: len(objs)}
+	if limits != nil {
+		code := "backup_target_no_delete"
+		if errors.Is(limits, target.ErrNotTried) {
+			code = "backup_target_not_tried"
+		}
+		msg := kit.T(r, "api_errors."+code, kit.Vars{"file": target.TestFile})
+		out.WarningCode, out.Warning = &code, &msg
+	}
 	if err != nil {
 		code := "backup_target_failed"
 		var hk *target.HostKeyError
@@ -1196,9 +1209,13 @@ func (h *handlers) testTarget(w http.ResponseWriter, r *http.Request) {
 			code = "backup_target_host_key"
 			out.HostKey = &hostKey{Presented: hk.Presented, Fingerprint: hk.Fingerprint}
 		}
+		var refused *backup.WriteError
+		if errors.As(err, &refused) {
+			code = "backup_target_write_failed"
+		}
 		out.ErrorCode = &code
 		msg := kit.T(r, "api_errors."+code, nil)
-		if code == "backup_target_failed" {
+		if code != "backup_target_host_key" {
 			msg = fmt.Sprintf("%s %s", msg, err.Error())
 		}
 		out.Error = &msg

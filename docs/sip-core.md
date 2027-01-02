@@ -83,7 +83,7 @@ target takes some minutes and is kept in the hooks' folder (`.dart_tool/hooks_ru
 By hand, for one target:
 
 ```sh
-native/build.sh linux-x64 /tmp/sipcore              # also macos-arm64, windows-x64, android-arm64-v8a, ios-sim-arm64 …
+native/build.sh linux-x64 /tmp/sipcore              # also macos-arm64, windows-x64, windows-arm64, android-arm64-v8a, ios-sim-arm64 …
 native/selftest.sh /tmp/sipcore/prefix/bin/sipcore-cli
 /tmp/sipcore/prefix/bin/sipcore-cli --devices
 ```
@@ -116,6 +116,6 @@ native/selftest.sh /tmp/sipcore/prefix/bin/sipcore-cli
   and takes it over; and checks that a call into a stuck engine (`testStall`) leaves the calling
   isolate running and that calls keep their order.
 
-CI runs them in the jobs "sip core on Linux", "… on macOS", "… on Windows", "… on Android" (the
+CI runs them in the jobs "sip core on Linux", "… on macOS", "… on Windows" (x64 and arm64), "… on Android" (the
 example app built for arm, arm64 and x86_64, the call in the emulator) and "… on iOS" (built for
 devices; the self-test and the example app's call in the simulator).

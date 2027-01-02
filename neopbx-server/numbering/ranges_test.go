@@ -51,3 +51,30 @@ func TestDefaultRangesAndTheirExceptions(t *testing.T) {
 		}
 	}
 }
+
+func TestSpecialRateNamesNumbersThatCostMore(t *testing.T) {
+	for number, want := range map[string]bool{
+		"+49900012345": true, "+491800123456": true, "+49700123456": true, "+4911833": true, "+881000000000": true, "+979000000000": true, "+80800000000": true,
+		"+878000000000000": true, "+870000000000": true, "+882000000000": true, "+883000000000": true, "+88800000000": true,
+		"+15005550123": true, "+15255550123": true, "+15385550123": true, "+16005550123": true, "+17005550123": true, "+15305550123": false,
+		"+46701740605": false,
+		"+43810123456": true, "+447000000000": true, "+33899123": true, "+333639": true, "+19005550123": true,
+		"+493023125000": false, "+491713920000": false, "+49800123456": false, "+4932123125000": false,
+		"+431012345": false, "+12125550123": false, "+18765550123": false, "+18009765501": false,
+	} {
+		if got := SpecialRate(number); got != want {
+			t.Errorf("%s: %v, want %v", number, got, want)
+		}
+	}
+}
+
+func TestKnownCountryNamesCountriesWithANumberPlan(t *testing.T) {
+	for number, want := range map[string]bool{
+		"+493023125000": true, "+12125550123": true, "+18009765501": true, "+390612345678": true,
+		"+46701740605": false, "+18765550123": false, "+979000000000": false,
+	} {
+		if got := KnownCountry(number); got != want {
+			t.Errorf("%s: %v, want %v", number, got, want)
+		}
+	}
+}

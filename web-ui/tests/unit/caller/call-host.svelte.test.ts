@@ -9,6 +9,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import CallHost from '../../../src/lib/caller/CallHost.svelte';
+import { callerFax } from '../../../src/lib/caller/fax.svelte.ts';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import { viewport } from '../../../src/lib/caller/viewport.svelte.ts';
 import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
@@ -152,6 +153,28 @@ test('the name leads to the page of the other side; an emergency call has no pag
 	expect(ui.large).toBe(true);
 	expect(ui.selected).toBeNull();
 	expect(screen.queryByRole('button', { name: 'Transfer' })).toBeNull();
+});
+
+test('an emergency call is not offered as a fax', () => {
+	const from = (number: string) => {
+		caller.own = {
+			calls: [{ id: 'o1', device_id: 'd1', state: 'talking', remote: { number, extension: '', name: '' } }],
+			elsewhere: []
+		} as never;
+		const { actions } = phone([call({ direction: 'outgoing', remote: { number, name: '' } })]);
+		Object.assign(actions, { emergencyNumberOf: (n: string) => (n === '112' ? '112' : null) });
+	};
+	ui.large = true;
+	const own = vi.spyOn(callerFax, 'hasOwnBox', 'get').mockReturnValue(true);
+	from('+493023125417');
+	const { unmount } = render(CallHost);
+	expect(screen.getByRole('button', { name: 'Take as fax' })).toBeVisible();
+	unmount();
+	from('112');
+	render(CallHost);
+	expect(screen.getByRole('button', { name: 'Hang up' })).toBeVisible();
+	expect(screen.queryByRole('button', { name: 'Take as fax' })).toBeNull();
+	own.mockRestore();
 });
 
 test('a call on another device can be taken here, and says why when that failed', async () => {
