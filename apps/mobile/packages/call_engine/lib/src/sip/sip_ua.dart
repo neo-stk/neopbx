@@ -294,6 +294,10 @@ abstract interface class SipUserAgent {
   /// phone stays registered while it is not (#2311).
   bool get isConnected;
 
+  /// Asterisk checked this phone (OPTIONS), as it does once a minute: the phone is
+  /// awake for it.
+  set onChecked(void Function()? handler);
+
   /// The app rests, connected only to ring: no keep-alive besides the socket's
   /// own pings.
   set resting(bool on);

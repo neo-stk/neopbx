@@ -55,9 +55,10 @@ person's own devices ([own-devices.md](own-devices.md)), so it appears in
 desk phones; renaming it via `PATCH /api/me/devices/{id}` renames the app session too,
 and removing it from either `/api/me/devices/{id}` or `/api/me/app-sessions/{session_id}`
 removes both together. The returned `device_id` goes in the `device` query member of the
-SIP upgrade. Reconnect live events with a new access token when the socket closes at
-access expiry. An accepted SIP socket can stay open through token rotation so an ongoing
-call can continue.
+SIP upgrade. A live events socket stays open as long as the session's newest access token
+lasts, also when it was opened with an older one. Reconnect with a new access token when it
+closes at access expiry. An accepted SIP socket stays open as long as the session, so an
+ongoing call can continue.
 
 The `npr_` refresh token remains usable for 90 days since the last rotation, up to 365
 days after sign-in. Send it in the JSON body of `POST /api/app/refresh` as `refresh_token`.

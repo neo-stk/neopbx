@@ -96,6 +96,7 @@ class ServerConnection {
     this.onLiveSessionRejected,
     this._openSip,
     this._authHeaders,
+    this._renewAccess,
     this._onNetworkChanged,
   });
 
@@ -126,6 +127,7 @@ class ServerConnection {
 
   final Future<WebSocket> Function({required String deviceId, String path})? _openSip;
   final Future<Map<String, String>> Function(String method, String path)? _authHeaders;
+  final Future<void> Function(Duration ahead)? _renewAccess;
   final void Function()? _onNetworkChanged;
 
   /// Opens `/ws/console-events` with this connection's session.
@@ -203,6 +205,12 @@ class ServerConnection {
       throw StateError('this connection does not hold an app session');
     }
     return provider(method, path);
+  }
+
+  /// Renews the app session's access token when it ends within [ahead]. The server
+  /// keeps the live connection as long as the newest token lasts.
+  Future<void> renewAccess(Duration ahead) async {
+    if (!_closed) await _renewAccess?.call(ahead);
   }
 
   /// Attempts to rotate the app session after a socket receives HTTP 401 or
@@ -433,6 +441,7 @@ class HttpConnectionFactory implements ConnectionFactory {
       liveReplacedBackoff: liveReplacedBackoff,
       openSip: openSip,
       authHeaders: socketAuthHeaders,
+      renewAccess: manager.renewAhead,
       onNetworkChanged: () => caller.useClient(_client()),
       onClose: caller.close,
     );

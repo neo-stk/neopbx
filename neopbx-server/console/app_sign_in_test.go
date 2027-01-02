@@ -808,6 +808,47 @@ func TestAppLiveEventsRequiresInstallProof(t *testing.T) {
 	})
 }
 
+// An app that renews its access token keeps its live socket, one that does not
+// loses it when the token ends, and one that was signed out at once (#3425).
+func TestAnAppsLiveSocketLastsAsLongAsItsNewestAccessToken(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ls := newLiveServer(t, db)
+		ls.setup()
+		app := newPhoneApp(ls.server)
+		open := func(p appsession.Pair) *sock {
+			t.Helper()
+			target := "http" + strings.TrimPrefix(ls.url, "ws")
+			s, status := ls.dialWithHeaders(ls.url, http.Header{"Authorization": {"DPoP " + p.AccessToken}, "DPoP": {app.dpop("GET", target, p.AccessToken)}})
+			if s == nil {
+				t.Fatalf("refused with %d", status)
+			}
+			return s
+		}
+		stays := func(s *sock, why string) {
+			t.Helper()
+			for end := time.Now().Add(4 * livePushCheckEvery); time.Now().Before(end); {
+				if _, closed, reason := next(t, s, livePushCheckEvery); closed {
+					t.Fatalf("%s: closed (%s)", why, reason)
+				}
+			}
+		}
+		p := passwordTokens(t, app.password("olivia", ownerPassword))
+		s := open(p)
+		for range 3 {
+			ls.clock.Add(appsession.AccessLifetime - time.Minute)
+			p = phoneTokens(t, app.refresh(p.RefreshToken).want(t, 200, "renewed").data())
+			stays(s, "renewed a minute before the end")
+		}
+		ls.clock.Add(appsession.AccessLifetime)
+		waitClosed(t, s, "after the newest token ended")
+
+		p = phoneTokens(t, app.refresh(p.RefreshToken).want(t, 200, "renewed after the end").data())
+		s = open(p)
+		app.request("DELETE", "/api/me/app-sessions/"+p.SessionID, p.AccessToken, "", nil).want(t, 200, "signed out")
+		waitClosed(t, s, "after the sign-out")
+	})
+}
+
 func TestAppAssociationsShareSettingsUntilAChange(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		server := newServer(t, db, nil)

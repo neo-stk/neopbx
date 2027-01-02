@@ -42,6 +42,8 @@ type Fax struct {
 	MaxAttempts    int         `json:"max_attempts"`
 	NextAttemptAt  *httpx.Time `json:"next_attempt_at"`
 	Error          string      `json:"error"`
+	// SentBy is the account that sent the fax, 0 for one received.
+	SentBy int64 `json:"-"`
 }
 
 // PublishFax puts a fax event on the bus for whoever may read the fax

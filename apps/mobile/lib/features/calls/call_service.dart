@@ -908,6 +908,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void setScreenShown(bool shown) {
     if (_disposed || _screenShown == shown) return;
     _screenShown = shown;
+    _tellShown();
     if (shown) {
       _syncRest();
       _idleTimer?.cancel();
@@ -928,6 +929,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// Asterisk checks a phone once a minute: a renewal that fails has a second try.
+  static const accessRenewAhead = Duration(seconds: 150);
+
   /// The phone systems the app stays connected to while it is closed, since no push
   /// reaches it from there.
   set keptWithoutPush(Set<String> systems) {
@@ -937,17 +941,32 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   Set<String> _keptWithoutPush = const {};
 
-  /// Off the screen and without a call, an app kept connected to ring only has to
+  /// A car shows the app on its own display: colleagues, calls and rooms are seen
+  /// there while the phone's screen is off.
+  set shownInCar(bool on) {
+    _shownInCar = on;
+    _tellShown();
+    _syncRest();
+  }
+
+  bool _shownInCar = false;
+
+  void _tellShown() {
+    for (final slot in _slots.values) {
+      slot.connection.liveEvents().shown = _screenShown || _shownInCar;
+    }
+  }
+
+  /// Off every screen and without a call, an app kept connected to ring only has to
   /// be reachable: those servers then wake the phone less often (#3235).
   void _syncRest() {
     if (_disposed) return;
-    final idle = _idle;
+    final idle = _idle && !_shownInCar;
     for (final slot in _slots.values) {
       final rests = idle && _keptWithoutPush.contains(slot.system.id);
       if (rests == slot.rests) continue;
       slot.rests = rests;
       slot.connection.liveEvents().rest(rests);
-      slot.engine.resting = rests;
     }
   }
 
@@ -1631,6 +1650,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     final engine = _engineBuilder(system.id, config);
     slot = _SystemSlot(system: system, connection: connection, engine: engine);
     _slots[system.id] = slot;
+    // The connection's live events decide for both: cut too often, both are pinged as
+    // usual again, and the engine keeps its connection alive itself (#3235)
+    connection.liveEvents()
+      ..onRest = ((rests) => engine.resting = rests)
+      ..shown = _screenShown || _shownInCar;
+    engine.onChecked = () {
+      // Its live connection lasts as long as its newest access token. Renewed at a check
+      // of Asterisk's, that wakes the phone no further time (#3425)
+      if (slot.rests) unawaited(connection.renewAccess(accessRenewAhead).catchError((Object _) {}));
+    };
     _syncRest();
 
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));

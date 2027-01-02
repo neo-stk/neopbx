@@ -49,6 +49,9 @@ func (s *Service) Notify(ctx context.Context, event string, f Fax) {
 		Direction: f.Direction, Status: f.Status, Event: event, Stage: f.Stage, Page: f.Page, PagesDone: f.PagesDone,
 		Pages: f.Pages, RateBPS: f.RateBPS, PageElapsedMS: f.PageElapsedMS, PageEstimateMS: f.PageEstimateMS, LeftMS: f.LeftMS,
 		T38: f.T38, Attempts: f.Attempts, MaxAttempts: f.MaxAttempts, Error: f.Error}
+	if f.SentBy != nil {
+		lf.SentBy = *f.SentBy
+	}
 	if !f.NextAttemptAt.IsZero() {
 		next := f.NextAttemptAt
 		lf.NextAttemptAt = &next

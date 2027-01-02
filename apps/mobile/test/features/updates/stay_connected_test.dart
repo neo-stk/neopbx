@@ -8,6 +8,7 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_service.dart';
+import 'package:neopbx/features/car/car_wiring.dart' show carConnectedProvider;
 import 'package:neopbx/features/push/push_providers.dart';
 import 'package:neopbx/features/push/push_service.dart';
 import 'package:neopbx/features/updates/app_updates.dart';
@@ -49,6 +50,8 @@ class _Keeper implements ConnectionKeeper {
 class _Calls extends Fake implements MobileCallService {
   @override
   Set<String> keptWithoutPush = {};
+  @override
+  bool shownInCar = false;
 
   final registrations = StreamController<void>.broadcast(sync: true);
   @override
@@ -183,6 +186,17 @@ void main() {
       ..changes.add(null);
     expect(keeper.said.last, 'Ready for calls');
     expect(calls.keptWithoutPush, {'b'});
+  });
+
+  testWidgets('a car that shows the app keeps it from resting (#3425)', (tester) async {
+    final c = await start(tester);
+    expect(calls.shownInCar, isFalse);
+    c.read(carConnectedProvider.notifier).set(true);
+    await tester.pump();
+    expect(calls.shownInCar, isTrue);
+    c.read(carConnectedProvider.notifier).set(false);
+    await tester.pump();
+    expect(calls.shownInCar, isFalse);
   });
 
   testWidgets('the switch ends it, also at the next start', (tester) async {

@@ -50,6 +50,12 @@ ring, and `"on":false` once it no longer does ([mobile.md](mobile.md#without-pus
 sockets of the app's session until one of them takes it back or the last one that said it ends. The server
 drops everything else a client sends, and closes the socket with 1009 for a message over 256 bytes.
 
+An app that rests gets only what reaches its person at once (`console/livepush/rest.go`, #3425): their own
+calls and moves, `chat.message`, `chat.conversation` and their own `chat.read`, the `voicemail.*` of their
+own and shared boxes, `fax.changed` of their boxes and of the faxes they sent, except the `progress` of one
+received, `calls.missed_seen` and `emergency.changed`. When it left anything out, the server says `{"type":"resync","held":true}` as soon as
+the rest ends, and the app loads its lists again.
+
 ## Frames
 
 The server sends at most one frame per 250 ms to each socket. A frame is one of:

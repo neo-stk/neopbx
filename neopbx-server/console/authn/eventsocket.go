@@ -116,10 +116,7 @@ func (s *Service) checkConsoleSocket(ctx context.Context, cs *ConsoleSocket, ope
 		return SocketRefusedAddress, false
 	}
 	if cs.App != nil {
-		if !s.now().Before(cs.App.AccessExpiresAt.Time) {
-			return SocketRefusedSignedOut, false
-		}
-		active, err := s.apps.Active(ctx, *cs.App)
+		active, err := s.apps.AccessActive(ctx, *cs.App)
 		if err != nil {
 			return SocketRefusedNoAnswer, false
 		}

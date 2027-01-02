@@ -493,6 +493,39 @@ void main() {
     expect(server.accessTokensSeen.single, stored.accessToken);
   });
 
+  test('renews ahead only when the access token ends within the time asked for (#3425)', () async {
+    var now = DateTime.utc(2026, 12, 7, 15, 0);
+    final server = await _AppSessionServer.start(() => now);
+    addTearDown(server.close);
+    final keys = MemoryInstallKeyStore();
+    await keys.ensureKey('key-1');
+    var stored = server.initialCredentials();
+    final conn = HttpConnectionFactory(client: HttpClient.new).connectApp(
+      systemId: 'sys-1',
+      address: server.address,
+      session: stored,
+      keyStore: keys,
+      readStored: () async => stored,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
+      onRevoked: (_, _) async {},
+      lock: MemorySessionRefreshLock(),
+      clock: () => now,
+    );
+    addTearDown(() => conn.close(force: true));
+    const ahead = Duration(seconds: 150);
+    now = now.add(const Duration(minutes: 7, seconds: 29));
+    await conn.renewAccess(ahead);
+    expect(server.refreshHits, 0);
+    now = now.add(const Duration(seconds: 1));
+    await conn.renewAccess(ahead);
+    await conn.renewAccess(ahead);
+    expect(server.refreshHits, 1);
+    expect(stored.accessToken, server.currentAccess);
+  });
+
   test('a store that refuses the new pair keeps it in memory: no refresh sends the spent token (#1157)', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
     final server = await _AppSessionServer.start(() => now);

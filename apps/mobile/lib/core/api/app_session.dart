@@ -1118,6 +1118,12 @@ class AppSessionManager {
     return _session;
   }
 
+  /// Renews the access token when it ends within [ahead].
+  Future<void> renewAhead(Duration ahead) async {
+    if (_revoked || serverNow.isBefore(_session.accessExpiresAt.subtract(ahead))) return;
+    await refresh(failedAccessToken: _session.accessToken);
+  }
+
   /// Builds `Authorization: DPoP ...` and a fresh `DPoP` proof header for
   /// [method] and [path] on [address], rotating proactively when near expiry.
   Future<(Map<String, String> headers, AppSessionCredentials session, DateTime sentAt)> buildAuthHeaders(

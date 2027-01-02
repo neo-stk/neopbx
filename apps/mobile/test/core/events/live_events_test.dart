@@ -236,6 +236,31 @@ void main() {
       ]);
     });
 
+    test('loads what the server held back once somebody opens the app, a call alone does not', () async {
+      final got = <String>[];
+      live.messages.listen((m) => got.add(m.type));
+      await _until(() => live.state.status == LiveStatus.open);
+      live
+        ..shown = false
+        ..rest(true);
+      const held = '{"type":"batch","events":[{"type":"resync","held":true},{"type":"chat.message"}]}';
+      live.rest(false);
+      sockets.opened.last.add(held);
+      await _until(() => got.isNotEmpty);
+      expect(got, ['chat.message'], reason: 'a call ended the rest, nobody sees the lists');
+      live.shown = true;
+      await _until(() => got.length == 2);
+      expect(got.last, LiveMessage.resync);
+      live.shown = false;
+      live.shown = true;
+      sockets.opened.last.add(held);
+      await _until(() => got.length == 4);
+      expect(got.sublist(2), [LiveMessage.resync, 'chat.message']);
+      live.shown = false;
+      sockets.opened.last.add('{"type":"resync"}');
+      await _until(() => got.length == 5);
+    });
+
     test('that no longer does while its socket is made anew says so on the new one', () async {
       await _until(() => live.state.status == LiveStatus.open);
       live.rest(true);
@@ -248,6 +273,8 @@ void main() {
     });
 
     test('whose quiet SIP connection is cut twice keeps the usual pings too', () async {
+      final rests = <bool>[];
+      live.onRest = rests.add;
       await _until(() => live.state.status == LiveStatus.open);
       live.rest(true);
       Future<void> sip(int code) async {
@@ -266,8 +293,10 @@ void main() {
       await sip(1006);
       await sip(1006);
       expect(said.single, [true]);
+      expect(rests, [true]);
       await sip(1006);
       expect(said.single, [true, false]);
+      expect(rests, [true, false], reason: 'the engine keeps its connection alive itself again');
     });
 
     test('whose quiet sockets are cut twice keeps the usual pings until its next rest', () async {
