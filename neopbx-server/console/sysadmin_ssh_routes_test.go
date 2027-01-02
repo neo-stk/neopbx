@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 func publicSSHKey(t *testing.T, comment string) (line, fingerprint string) {

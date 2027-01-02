@@ -1,11 +1,11 @@
 package console
 
 import (
-	callingroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/calling"
+	callingroutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/calling"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // deskDevice makes an extension in a department with one device of a kind

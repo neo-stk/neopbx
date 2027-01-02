@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // MissedCallsSummary is the unseen missed-call state for one signed-in

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
+	"github.com/neo-stk/neopbx/neopbx-server/sipkeep"
 )
 
 // keeperRenewal gives the SIP keeper (package sipkeep) the binary an

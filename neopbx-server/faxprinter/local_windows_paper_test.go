@@ -25,9 +25,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp/ipptest"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp/ipptest"
 )
 
 const pdfDriver = "Microsoft Print to PDF"

@@ -27,7 +27,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
+	"github.com/neo-stk/neopbx/neopbx-server/humanize"
 )
 
 // Language is one language the console can be in.

@@ -5,7 +5,7 @@ package contract_test
 import (
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // keysRevision is made of the keys with the ids of their extensions.

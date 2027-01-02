@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/cleantext"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // Service is the provisioning engine as the server runs it.

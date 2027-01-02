@@ -41,7 +41,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // PingInterval is how often an accepted socket is pinged.

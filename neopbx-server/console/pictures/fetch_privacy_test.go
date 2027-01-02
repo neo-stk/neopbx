@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
 )
 
 func TestPictureFetchErrorOmitsClaimPathAndQuery(t *testing.T) {

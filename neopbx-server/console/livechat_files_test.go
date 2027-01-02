@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/livechat"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/widget"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/livechat"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/widget"
 )
 
 // A visitor's files in the live chat (#616): the public upload route, the

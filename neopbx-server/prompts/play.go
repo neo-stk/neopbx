@@ -3,8 +3,8 @@ package prompts
 import (
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // Player is how the call engine's applications speak: it resolves prompts

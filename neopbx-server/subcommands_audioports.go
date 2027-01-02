@@ -7,8 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // The audio ports against the call limits (decision P96, #1815): the

@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // astdbFaxResults reads and removes the sent faxes' results Asterisk keeps

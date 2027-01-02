@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // CallerNames names the outside party of a call: the phonebooks and the

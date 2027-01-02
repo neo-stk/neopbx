@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/copies"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
 )
 
 // The copy of a recording counts only as the file the server archived (#2926).

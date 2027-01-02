@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // PhonebookFile is the name of the phonebook in a phone's own folder

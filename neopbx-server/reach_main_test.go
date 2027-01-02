@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // The reach rule of multi-company mode (engine.Routing.Reaches) knows

@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 func TestMain(m *testing.M) { os.Exit(contract.Main(m)) }

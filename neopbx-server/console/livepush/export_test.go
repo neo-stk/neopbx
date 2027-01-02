@@ -1,6 +1,6 @@
 package livepush
 
-import "github.com/neodeskapp/neopbx/neopbx-server/console/access"
+import "github.com/neo-stk/neopbx/neopbx-server/console/access"
 
 // AddForTest adds a socket that sends with send and holds these grants
 // and this extension.

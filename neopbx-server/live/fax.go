@@ -1,8 +1,8 @@
 package live
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
 )
 
 // TypeFax is a change of a fax: it arrived or was queued, its sending

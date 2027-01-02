@@ -23,13 +23,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
+	"github.com/neo-stk/neopbx/neopbx-server/humanize"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/embedfs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/embedfs"
 )
 
 func main() {

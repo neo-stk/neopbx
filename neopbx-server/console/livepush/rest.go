@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
 )
 
 // A phone app without push stays connected to ring, and each message wakes a

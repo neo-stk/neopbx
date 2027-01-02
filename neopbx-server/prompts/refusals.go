@@ -3,7 +3,7 @@ package prompts
 import (
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // Refusals is the engine's Announcements: the prompts a refused call plays

@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
 )
 
 // maxPaper is the largest document the app hands over to print.
