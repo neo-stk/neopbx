@@ -65,6 +65,8 @@
     <user_active idx="6" perm="R">off</user_active>
     <user_active idx="7" perm="R">off</user_active>
     <user_active idx="8" perm="R">off</user_active>
+    <!-- 0: the unit ends no call by itself (pa1_call_timeout, 300 seconds by default, answered or not) -->
+    <pa1_call_timeout perm="R">0</pa1_call_timeout>
   </phone-settings>
   <!-- Function keys: idx from 0 on the phone, expansion modules from the model's first index -->
   <functionKeys>

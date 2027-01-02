@@ -341,7 +341,8 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 		"(route),Set(NPBX_HOP=1)",
 		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
 		`GotoIf($["${NPBX_TRUNK}" = ""]?none)`,
-		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `2}" = ""]?:30)})`,
+		`Set(NPBX_LAST=${IF($["${` + EmergencyTrunkVar + `2}" = ""]?1:0)})`,
+		`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?600:30)})`,
 		"Set(CALLERID(num)=${" + EmergencyCallerIDVar + "${NPBX_HOP}})",
 		"Set(CALLERID(num-pres)=allowed)",
 		"Set(NPBX_START=${EPOCH})",
@@ -366,9 +367,9 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 // the Dial began) is left, one that refused or failed is not, whatever its
 // status; the next hop of the route rings for the ring time while another
 // hop or a hop left follows; once the route is through the hops left are
-// dialled again in their order, the last one without a ring time, and a
-// round over them leaves the ones that only rang for the next round; with
-// none left NPBX_TRUNK is empty and the call ends.
+// dialled again in their order, and a round over them leaves the ones that
+// only rang for the next round; with none left, or once the last one rang
+// out its ten minutes (#3476), NPBX_TRUNK is empty and the call ends.
 func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
 	got := extensionsOf(t, sampleConfig())
 	next := strings.Join(sectionOf(t, got, FailsafeEmergencyNextContext), "\n")
@@ -378,7 +379,8 @@ func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
 		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
 		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
 		`GotoIf($["${NPBX_TRUNK}" = ""]?again)`,
-		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?:30)})`,
+		`Set(NPBX_LAST=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?1:0)})`,
+		`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?600:30)})`,
 		"Return()",
 		`(again),GotoIf($["${NPBX_AGAIN}" != ""]?shift)`,
 		`GotoIf($["${NPBX_LEFT}" = ""]?end)`,
@@ -387,11 +389,13 @@ func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
 		"Set(NPBX_PASS=1)",
 		"(shift),Set(NPBX_HOP=${SHIFT(NPBX_AGAIN)})",
 		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
-		`Set(NPBX_RING=${IF($["${NPBX_AGAIN}" = ""]?:30)})`,
+		`Set(NPBX_LAST=${IF($["${NPBX_AGAIN}" = ""]?1:0)})`,
+		`Set(NPBX_RING=${IF($["${NPBX_LAST}" = "1"]?600:30)})`,
 		"Return()",
 		"(end),Set(NPBX_TRUNK=)",
 		"Return()",
-		"(left),Set(PUSH(NPBX_LEFT)=${NPBX_HOP})",
+		`(left),GotoIf($["${NPBX_LAST}" = "1"]?end)`,
+		"Set(PUSH(NPBX_LEFT)=${NPBX_HOP})",
 		"Goto(next)",
 	}
 	at := 0
@@ -405,13 +409,13 @@ func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
 }
 
 // A hop of the failsafe's emergency route rings for the emergency ring
-// time when another hop follows, the last one without a limit (#2264);
+// time when another hop follows, the last one for ten minutes (#2264, #3476);
 // the time is the configuration's, and Validate refuses one out of range.
 func TestFailsafeEmergencyRingTime(t *testing.T) {
 	cfg := sampleConfig()
 	cfg.Emergency.RingSeconds = 45
 	got := extensionsOf(t, cfg)
-	if !strings.Contains(got, `" = ""]?:45)})`) || strings.Contains(got, `" = ""]?:30)})`) {
+	if !strings.Contains(got, `" = "1"]?600:45)})`) || strings.Contains(got, `?600:30)})`) {
 		t.Errorf("the ring time of 45 s is not in the emergency route:\n%s", got)
 	}
 	for _, bad := range []int{MinEmergencyRingSeconds - 1, MaxEmergencyRingSeconds + 1, -5} {

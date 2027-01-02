@@ -53,6 +53,7 @@
     "local_time.summer_time",
     "local_time.time_zone",
     "local_time.time_zone_name",
+    "phone_setting.ringback_timeout",
     "remote_phonebook.data.X.name",
     "remote_phonebook.data.X.url",
     "sip.notify_reboot_enable",

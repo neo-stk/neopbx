@@ -174,6 +174,9 @@ type snomData struct {
 	PhonebookSeconds int
 	// QuickTransfer is quick_transfer, "" to leave it out
 	QuickTransfer string
+	// EndsCalls: the unit ends every call after a time of its own (pa1_call_timeout), and people
+	// dial on it. The PA1+ has that too and keeps it: it ends a page somebody forgot
+	EndsCalls bool
 	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
 	PA1Dial string
 	// Authorities are the certificates tag's, AuthorityURL the C620's and
@@ -253,6 +256,7 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 		warn("Snom documents no setting for the lowest TLS version; the phone negotiates")
 	}
 	d.WebServerLogin = m.Vars["web_login"] == "webserver"
+	d.EndsCalls = m.Vars["ends_calls"] == "yes"
 	slots, err := placeKeys(p, m)
 	if err != nil {
 		return nil, err

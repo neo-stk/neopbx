@@ -94,6 +94,10 @@
 {{- range .UnusedAccounts}}
     <user_active idx="{{.}}" perm="R">off</user_active>
 {{- end}}
+{{- if .EndsCalls}}
+    <!-- 0: the unit ends no call by itself (pa1_call_timeout, 300 seconds by default, answered or not) -->
+    <pa1_call_timeout perm="R">0</pa1_call_timeout>
+{{- end}}
 {{- if .PA1Dial}}
     <!-- The PA1+'s small button dials this number -->
     <pa1_nr_to_dial perm="RW">{{x .PA1Dial}}</pa1_nr_to_dial>

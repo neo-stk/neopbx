@@ -24,6 +24,7 @@ type lineDevice struct {
 	busy bool
 	mute bool          // it answers nothing
 	wait time.Duration // from 100 Trying to the answer
+	ring int           // what it says meanwhile: 180, 183, or 183 with sound as -183
 }
 
 func newLineDevice(t *testing.T) *lineDevice {
@@ -47,7 +48,7 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			status, sdp := 200, []byte(nil)
 			d.mu.Lock()
-			mute, wait := d.mute, d.wait
+			mute, wait, ring := d.mute, d.wait, d.ring
 			switch m.Method {
 			case "INVITE":
 				if status, sdp = 486, nil; !d.busy {
@@ -57,6 +58,8 @@ func newLineDevice(t *testing.T) *lineDevice {
 			case "BYE":
 				d.got = append(d.got, "BYE")
 				time.AfterFunc(200*time.Millisecond, func() { d.mu.Lock(); d.busy = false; d.mu.Unlock() })
+			case "CANCEL":
+				d.got = append(d.got, "CANCEL")
 			}
 			d.mu.Unlock()
 			if mute {
@@ -67,6 +70,12 @@ func newLineDevice(t *testing.T) *lineDevice {
 			}
 			if m.Method == "INVITE" && wait > 0 {
 				conn.WriteToUDPAddrPort(sbc.Response(m, 100, "Trying"), from)
+				switch {
+				case ring > 0:
+					conn.WriteToUDPAddrPort(sbc.Response(m, ring, "Progress"), from)
+				case ring < 0:
+					conn.WriteToUDPAddrPort(sbc.ResponseWith(m, -ring, "Progress", nil, sdp), from)
+				}
 				time.AfterFunc(wait, say)
 				continue
 			}
@@ -604,6 +613,44 @@ func TestTheLineIsFreeAfterAHangUp(t *testing.T) {
 			if got := d.heard(); strings.Count(got, "112") < 2 {
 				t.Errorf("the device got %s", got)
 			}
+		})
+	}
+}
+
+// A call nobody answers ends, although the phone goes on waiting: the line has only one
+// call, and somebody else may need it (#3476). One that was answered in time goes on.
+func TestACallNobodyAnswersGivesTheLineUp(t *testing.T) {
+	d := newLineDevice(t)
+	d.set(func() { d.wait, d.ring = time.Hour, 180 })
+	o := d.line(t)
+	o.rings = 500 * time.Millisecond
+	p := newAPhone(t, o.opens(t))
+	p.sends("INVITE", "first", 1, to112)
+	eventually(t, "the call rings on without end", func() bool { return p.said("first") == "100 180 480" })
+	eventually(t, "the device was not told", func() bool { return strings.Contains(d.heard(), "CANCEL") })
+	d.set(func() { d.wait, d.busy = 100*time.Millisecond, false })
+	p.sends("INVITE", "again", 1, to112)
+	eventually(t, "the next call does not get the line", func() bool { return p.said("again") == "100 180 200" })
+	time.Sleep(time.Second)
+	if got := p.said("again"); got != "100 180 200" {
+		t.Errorf("an answered call hears %s", got)
+	}
+}
+
+// A line that sends sound before the answer keeps the call: that may be the
+// announcement of the emergency centre's queue, and who calls again is its last.
+// Without sound a 183 is ringing like any other.
+func TestACallWithSoundBeforeTheAnswerGoesOn(t *testing.T) {
+	for ring, want := range map[int]string{-183: "100 183 200", 183: "100 183 480"} {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+			d := newLineDevice(t)
+			d.set(func() { d.wait, d.ring = 2*time.Second, ring })
+			o := d.line(t)
+			o.rings = 500 * time.Millisecond
+			p := newAPhone(t, o.opens(t))
+			p.sends("INVITE", "call", 1, to112)
+			eventually(t, "the phone does not hear "+want, func() bool { return p.said("call") == want })
 		})
 	}
 }

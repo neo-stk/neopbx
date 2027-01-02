@@ -20,6 +20,8 @@ SET FORCE_SIP_USERNAME {{q .User}}
 SET FORCE_SIP_EXTENSION {{q .User}}
 SET FORCE_SIP_PASSWORD {{q .Password}}
 SET REGISTERWAIT {{q .RegisterSeconds}}
+## How long the phone waits after 100 Trying (30 to 180 seconds, 60 by default)
+SET WAIT_FOR_INVITE_RESPONSE_TIMEOUT "180"
 SET MEDIAENCRYPTION {{q .MediaEncryption}}
 SET TLS_VERSION "1"
 {{- if .Authority}}

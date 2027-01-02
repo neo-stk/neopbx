@@ -19,6 +19,9 @@
 {{- else}}
   <Upgrade_Enable ua="na">No</Upgrade_Enable>
 {{- end}}
+  <!-- How long a call may go unanswered, in seconds (SIP Timer Values, 240 by default): the server ends it, not
+       the adapter, which would give up an emergency call that goes from line to line -->
+  <INVITE_Expires ua="na">3600</INVITE_Expires>
 {{- range .Lines}}
   <!-- Port {{.N}} -->
   <Line_Enable_{{.N}}_ ua="na">Yes</Line_Enable_{{.N}}_>

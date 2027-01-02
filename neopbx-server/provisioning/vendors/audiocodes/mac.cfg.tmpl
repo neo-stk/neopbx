@@ -4,6 +4,9 @@ voip/signalling/sip/proxy_port={{.Port}}
 voip/signalling/sip/use_proxy_ip_port_for_registrar=1
 voip/signalling/sip/transport_protocol={{.Transport}}
 voip/signalling/sip/proxy_timeout={{.Expires}}
+{{- /* An outgoing call nobody answers ("Dialing Parameters", 1 to 300 seconds, 60 by default): the longest the phone
+       has. Up to then the server ends the call. */}}
+voip/dialing/unanswered_call_timeout=300
 voip/media/srtp/mode={{.SRTP}}
 {{- range $i, $c := .Codecs}}
 voip/codec/codec_info/{{$i}}/enabled=1
