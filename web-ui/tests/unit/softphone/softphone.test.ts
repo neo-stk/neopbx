@@ -947,10 +947,10 @@ describe('calls', () => {
 		await registered();
 		const id = await phone.call('202');
 		const s = r.ua().sessions[0]!;
-		phone.sendDTMF(id, '1');
+		expect(phone.sendDTMF(id, '1')).toBe(false);
 		expect(s.dtmf).toEqual([]);
 		s.emit('confirmed');
-		phone.sendDTMF(id, '12#a');
+		expect(phone.sendDTMF(id, '12#a')).toBe(true);
 		expect(s.dtmf).toEqual(['12#A']);
 		expect(() => phone.sendDTMF(id, '1;2')).toThrow();
 	});

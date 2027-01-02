@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -1193,10 +1194,17 @@ func (s *Service) Status(ctx context.Context, st channel.Status) error {
 		}
 		rows.Close()
 		for _, h := range hits {
-			// A delivered message stays delivered when a late "sent" comes.
-			if _, err := tx.Exec(ctx, `UPDATE chat_messages SET delivery = ?, delivery_error = ? WHERE id = ? AND delivery <> 'delivered'`,
-				state, cut(st.Reason, 200), h.id); err != nil {
+			// Reports may come late and out of order: a delivered message stays
+			// delivered, and a failed one is not sent again by a late "sent".
+			res, err := tx.Exec(ctx, `UPDATE chat_messages SET delivery = ?, delivery_error = ? WHERE id = ? AND delivery <> 'delivered'
+				AND NOT (delivery = 'failed' AND ? = 'sent')`, state, cut(st.Reason, 200), h.id, state)
+			if err != nil {
 				return err
+			}
+			if n, err := res.RowsAffected(); err != nil {
+				return err
+			} else if n == 0 {
+				continue
 			}
 			c, err := getConversationRow(ctx, tx, h.conv)
 			if err != nil {
@@ -1221,13 +1229,26 @@ func (s *Service) Status(ctx context.Context, st channel.Status) error {
 // channel before it marks it failed.
 const MaxAttempts = 5
 
+// stopGrace is how long the server waits, once it stops, for the provider's
+// answer to the message that is on its way.
+const stopGrace = 5 * time.Second
+
 // RunOutbox sends the queued messages of external conversations through
 // their channels until ctx ends: at once after Wake, and every interval.
 func (s *Service) RunOutbox(ctx context.Context, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
+	started := false
 	for {
-		if _, err := s.SendQueued(ctx); err != nil && ctx.Err() == nil {
+		var err error
+		if !started {
+			err = s.giveUpHalfSent(ctx)
+			started = err == nil
+		}
+		if err == nil {
+			_, err = s.SendQueued(ctx)
+		}
+		if err != nil && ctx.Err() == nil {
 			logging.Logf("chat", "ERROR: the outbox: %v", err)
 		}
 		select {
@@ -1239,110 +1260,255 @@ func (s *Service) RunOutbox(ctx context.Context, interval time.Duration) {
 	}
 }
 
+// giveUpHalfSent ends the messages the server was handing over when it last
+// stopped. Whether they went out is not known, so they are not sent again.
+func (s *Service) giveUpHalfSent(ctx context.Context) error {
+	res, err := s.o.DB.Exec(ctx, `UPDATE chat_messages SET delivery = ?, delivery_error = ? WHERE delivery = ?`,
+		DeliveryFailed, DeliveryUnknown, deliverySending)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n > 0 {
+		logging.Logf("chat", "WARN: the server stopped while %d messages were going out: whether they did is not known", n)
+	}
+	return nil
+}
+
 // SendQueued hands every queued message to its channel once and answers
-// how many went out.
+// how many went out. A message that has to wait holds the later ones of its
+// conversation, so they arrive in order.
 func (s *Service) SendQueued(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''),
-		COALESCE(m.author_id, 0), COALESCE(c.department_id, 0), COALESCE(m.flow_department_id, 0), COALESCE(m.flow_id, 0)
-		FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id LEFT JOIN chat_contacts ct ON ct.id = c.contact_id
-		WHERE m.delivery = 'queued' AND m.direction = 'out' AND m.deleted_at IS NULL ORDER BY m.id LIMIT 50`)
+	if err := s.saveOutcomes(); err != nil {
+		return 0, err
+	}
+	rows, err := s.o.DB.Query(ctx, `SELECT id, conversation_id, delivery FROM chat_messages
+		WHERE direction = 'out' AND (delivery = ? AND deleted_at IS NULL OR delivery = ?) ORDER BY id LIMIT 1000`, DeliveryQueued, deliverySending)
 	if err != nil {
 		return 0, err
 	}
-	type job struct {
-		id, conv, account, department    int64
-		flowDepartment, flowID           int64
-		body, author, ch, from, to, name string
-		attempts                         int
+	type waiting struct {
+		id, conv int64
+		delivery string
 	}
-	var jobs []job
+	var list []waiting
 	for rows.Next() {
-		var j job
-		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department, &j.flowDepartment, &j.flowID); err != nil {
+		var w waiting
+		if err := rows.Scan(&w.id, &w.conv, &w.delivery); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		jobs = append(jobs, j)
+		list = append(list, w)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	sent := 0
-	for _, j := range jobs {
-		ch, ok := s.o.Channels.Get(j.ch)
-		var pid string
-		var serr error
-		if !ok || !ch.Ready(ctx) {
-			serr = channel.Permanent(errors.New("channel_off"))
-		} else if j.ch == ChannelSMS {
-			// A STOP that came after the message was queued holds too.
-			serr = mayText(ctx, s.o.DB, j.from, j.to)
-			j.to = smsRecipient(j.to)
-			if serr == nil && j.flowDepartment != 0 {
-				if j.flowID != 0 {
-					err := s.o.DB.QueryRow(ctx, `SELECT department_id FROM call_flows WHERE id = ?`, j.flowID).Scan(&j.flowDepartment)
-					if err != nil && !errors.Is(err, sql.ErrNoRows) {
-						return sent, err
-					}
-				}
-				number, err := smsNumberOf(ctx, s.o.DB, j.from)
-				if err != nil {
-					serr = err
-				} else if !number.Enabled {
-					serr = ErrChannelOff
-				} else {
-					j.department = handlingDepartment(ctx, s.o.DB, number)
-				}
-			}
-			if serr == nil {
-				serr = checkTextNumber(ctx, s.o.DB, smsSender{account: j.account, flowDepartment: j.flowDepartment}, j.department, j.to)
-			}
-			if problem, refused := AsProblem(serr); refused {
-				serr = channel.Permanent(errors.New(problem.Code))
-			} else if serr != nil {
-				return sent, serr
-			}
+	held := map[int64]bool{}
+	for _, w := range list {
+		if held[w.conv] {
+			continue
 		}
-		if serr == nil {
-			pid, serr = ch.Send(ctx, channel.Outbound{MessageID: j.id, Channel: j.ch, ConversationID: j.conv, AuthorName: j.author, From: j.from,
-				To: channel.Identity{Channel: j.ch, Address: j.to, Name: j.name}, Text: j.body})
+		if ctx.Err() != nil {
+			return sent, ctx.Err()
 		}
-		var state, reason string
-		attempts := j.attempts + 1
-		switch {
-		case serr == nil:
-			state = DeliverySent
+		if w.delivery == deliverySending {
+			held[w.conv] = true
+			continue
+		}
+		o, err := s.handOver(ctx, w.id)
+		if o.delivery == DeliverySent {
 			sent++
-		case channel.IsPermanent(serr) || attempts >= MaxAttempts:
-			state, reason = DeliveryFailed, serr.Error()
-		default:
-			state, reason = DeliveryQueued, serr.Error()
-			logging.Logf("chat", "WARN: message %d did not go out (try %d of %d): %v", j.id, attempts, MaxAttempts, serr)
 		}
-		var evs []event
-		err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE chat_messages SET delivery = ?, delivery_error = ?, provider_id = ?, attempts = ? WHERE id = ? AND delivery = 'queued'`,
-				state, cut(reason, 200), pid, attempts, j.id); err != nil {
-				return err
-			}
-			c, err := getConversationRow(ctx, tx, j.conv)
-			if err != nil {
-				return err
-			}
-			m, err := s.loadMessage(ctx, tx, j.id)
-			if err != nil {
-				return err
-			}
-			evs = append(evs, messageEvent(c, m))
-			return nil
-		})
 		if err != nil {
 			return sent, err
 		}
-		s.publish(ctx, evs)
+		held[w.conv] = o.delivery == DeliveryQueued
 	}
 	return sent, nil
+}
+
+// outcome is what became of a message the outbox took up; delivery is empty
+// for one that was deleted meanwhile.
+type outcome struct {
+	delivery, reason, providerID string
+	// tried says that a try counts which the claim has not counted
+	tried bool
+}
+
+// outboxJob is a queued message as it is right now.
+type outboxJob struct {
+	id, conv, account, department    int64
+	flowDepartment, flowID           int64
+	body, author, ch, from, to, name string
+	attempts                         int
+}
+
+// handOver gives one queued message to its channel. It is read, checked and
+// claimed anew here, not with the list: whoever wrote it may change or
+// delete it until the claim.
+func (s *Service) handOver(ctx context.Context, id int64) (outcome, error) {
+	for {
+		var j outboxJob
+		err := s.o.DB.QueryRow(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''),
+			COALESCE(m.author_id, 0), COALESCE(c.department_id, 0), COALESCE(m.flow_department_id, 0), COALESCE(m.flow_id, 0)
+			FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id LEFT JOIN chat_contacts ct ON ct.id = c.contact_id
+			WHERE m.id = ? AND m.delivery = 'queued' AND m.deleted_at IS NULL`, id).
+			Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department, &j.flowDepartment, &j.flowID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return outcome{}, nil
+		}
+		if err != nil {
+			return outcome{}, err
+		}
+		ch, refused, err := s.mayGoOut(ctx, &j)
+		if err != nil {
+			return outcome{}, err
+		}
+		if refused != "" {
+			o := outcome{delivery: DeliveryFailed, reason: refused, tried: true}
+			return o, s.saveOutcome(id, o)
+		}
+		res, err := s.o.DB.Exec(ctx, `UPDATE chat_messages SET delivery = ?, attempts = attempts + 1
+			WHERE id = ? AND delivery = 'queued' AND deleted_at IS NULL AND body = ?`, deliverySending, id, j.body)
+		if err != nil {
+			return outcome{}, err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return outcome{}, err
+		} else if n == 0 {
+			continue
+		}
+		o := s.send(ctx, ch, j)
+		return o, s.saveOutcome(id, o)
+	}
+}
+
+// send hands a claimed message to its channel. The server's stop does not
+// cut it off at once: the answer says whether it went out.
+func (s *Service) send(ctx context.Context, ch channel.Channel, j outboxJob) outcome {
+	sendCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(stopGrace, cancel) })()
+	pid, err := ch.Send(sendCtx, channel.Outbound{MessageID: j.id, Channel: j.ch, ConversationID: j.conv, AuthorName: j.author, From: j.from,
+		To: channel.Identity{Channel: j.ch, Address: j.to, Name: j.name}, Text: j.body})
+	attempts := j.attempts + 1
+	switch {
+	case err == nil:
+		return outcome{delivery: DeliverySent, providerID: pid}
+	case channel.IsUnknown(err):
+		logging.Logf("chat", "WARN: whether message %d went out is not known, it is not sent again: %v", j.id, err)
+		return outcome{delivery: DeliveryFailed, reason: DeliveryUnknown}
+	case channel.IsPermanent(err) || attempts >= MaxAttempts:
+		return outcome{delivery: DeliveryFailed, reason: err.Error()}
+	}
+	logging.Logf("chat", "WARN: message %d did not go out (try %d of %d): %v", j.id, attempts, MaxAttempts, err)
+	return outcome{delivery: DeliveryQueued, reason: err.Error()}
+}
+
+// mayGoOut answers the channel of a message, or why it may not go out. A
+// STOP that came after the message was queued holds too.
+func (s *Service) mayGoOut(ctx context.Context, j *outboxJob) (ch channel.Channel, refused string, err error) {
+	ch, ok := s.o.Channels.Get(j.ch)
+	if !ok || !ch.Ready(ctx) {
+		return nil, "channel_off", nil
+	}
+	if j.ch != ChannelSMS {
+		return ch, "", nil
+	}
+	if err = mayText(ctx, s.o.DB, j.from, j.to); err == nil {
+		j.to = smsRecipient(j.to)
+		err = s.mayTextNow(ctx, j)
+	}
+	if problem, ok := AsProblem(err); ok {
+		return nil, problem.Code, nil
+	}
+	return ch, "", err
+}
+
+// mayTextNow checks who sends a text and where it goes, by the rules that
+// hold now. A flow's text goes by its flow's department and its number's.
+func (s *Service) mayTextNow(ctx context.Context, j *outboxJob) error {
+	if j.flowDepartment != 0 {
+		if j.flowID != 0 {
+			err := s.o.DB.QueryRow(ctx, `SELECT department_id FROM call_flows WHERE id = ?`, j.flowID).Scan(&j.flowDepartment)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+		}
+		number, err := smsNumberOf(ctx, s.o.DB, j.from)
+		if err != nil {
+			return err
+		}
+		if !number.Enabled {
+			return ErrChannelOff
+		}
+		j.department = handlingDepartment(ctx, s.o.DB, number)
+	}
+	return checkTextNumber(ctx, s.o.DB, smsSender{account: j.account, flowDepartment: j.flowDepartment}, j.department, j.to)
+}
+
+// saveOutcome stores what became of a message and says so live. What the
+// database does not take now waits in memory for the next pass; the message
+// stays claimed until then, so it is not sent again.
+func (s *Service) saveOutcome(id int64, o outcome) error {
+	ctx, cancel := context.WithTimeout(context.Background(), stopGrace)
+	defer cancel()
+	tried := 0
+	if o.tried {
+		tried = 1
+	}
+	var evs []event
+	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		evs = nil
+		res, err := tx.Exec(ctx, `UPDATE chat_messages SET delivery = ?, delivery_error = ?, provider_id = ?, attempts = attempts + ? WHERE id = ? AND delivery IN (?, ?)`,
+			o.delivery, cut(o.reason, 200), o.providerID, tried, id, DeliveryQueued, deliverySending)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			// Its conversation was deleted meanwhile
+			return err
+		}
+		m, err := s.loadMessage(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		c, err := getConversationRow(ctx, tx, mustID(m.ConversationID))
+		if err != nil {
+			return err
+		}
+		evs = append(evs, messageEvent(c, m))
+		return nil
+	})
+	s.mu.Lock()
+	if err != nil {
+		if s.outcomes == nil {
+			s.outcomes = map[int64]outcome{}
+		}
+		s.outcomes[id] = o
+	} else {
+		delete(s.outcomes, id)
+	}
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.publish(ctx, evs)
+	return nil
+}
+
+// saveOutcomes stores what the database did not take before.
+func (s *Service) saveOutcomes() error {
+	s.mu.Lock()
+	left := maps.Clone(s.outcomes)
+	s.mu.Unlock()
+	for id, o := range left {
+		if err := s.saveOutcome(id, o); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CloseIdle closes external conversations without a message for the

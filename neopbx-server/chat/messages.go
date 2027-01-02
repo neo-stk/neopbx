@@ -66,6 +66,10 @@ func systemOf(code, vars string) *SystemLine {
 // be changed.
 func (s *Service) fill(ctx context.Context, q store.Querier, r messageRow, editMinutes int) (Message, error) {
 	m := r.Message
+	sending := m.Delivery == deliverySending
+	if sending {
+		m.Delivery = DeliveryQueued
+	}
 	m.Attachments, m.Mentions = []File{}, []Mention{}
 	if m.Deleted {
 		m.Body, m.System = "", nil
@@ -110,7 +114,7 @@ func (s *Service) fill(ctx context.Context, q store.Querier, r messageRow, editM
 	}
 	// Only a person's own message, and on a channel only while it waits to
 	// go out, can still be changed.
-	if m.Author.Kind == AuthorAccount && (m.Direction == "" || m.Delivery == DeliveryQueued) {
+	if m.Author.Kind == AuthorAccount && (m.Direction == "" || m.Delivery == DeliveryQueued && !sending) {
 		until := httpx.TimeOf(m.CreatedAt.Time.Add(time.Duration(editMinutes) * time.Minute))
 		m.EditableUntil = &until
 	}
@@ -494,8 +498,15 @@ func (s *Service) Edit(ctx context.Context, v Viewer, act auditlog.Actor, mid in
 		if text == "" && files == 0 {
 			return ErrBodyEmpty
 		}
-		if _, err := tx.Exec(ctx, `UPDATE chat_messages SET body = ?, edited_at = ? WHERE id = ?`, text, store.TimeValue(now), mid); err != nil {
+		// The outbox may have taken it up since it was read above
+		res, err := tx.Exec(ctx, `UPDATE chat_messages SET body = ?, edited_at = ? WHERE id = ? AND delivery = ?`, text, store.TimeValue(now), mid, r.Delivery)
+		if err != nil {
 			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return ErrNotEditable
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM chat_mentions WHERE message_id = ?`, mid); err != nil {
 			return err
@@ -566,9 +577,15 @@ func (s *Service) DeleteMessage(ctx context.Context, v Viewer, act auditlog.Acto
 		if delivery == DeliveryQueued {
 			delivery = DeliveryFailed
 		}
-		if _, err := tx.Exec(ctx, `UPDATE chat_messages SET body = '', deleted_at = ?, deleted_by = ?, delivery = ? WHERE id = ?`,
-			store.TimeValue(s.now()), v.AccountID, delivery, mid); err != nil {
+		res, err := tx.Exec(ctx, `UPDATE chat_messages SET body = '', deleted_at = ?, deleted_by = ?, delivery = ? WHERE id = ? AND delivery = ?`,
+			store.TimeValue(s.now()), v.AccountID, delivery, mid, r.Delivery)
+		if err != nil {
 			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 {
+			return ErrNotEditable
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM chat_mentions WHERE message_id = ?`, mid); err != nil {
 			return err

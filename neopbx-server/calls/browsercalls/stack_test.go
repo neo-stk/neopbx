@@ -165,7 +165,7 @@ func outsideLine(trunks []string) engine.OutboundRule {
 
 func TestWebCallerInChromium(t *testing.T) {
 	st := startStack(t, setup())
-	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, *grepFlag, *repeatFlag, "chromium", "autoplay")
+	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, *grepFlag, *repeatFlag, "chromium", "autoplay", "firefox")
 
 	// The same browser on a network of its own, where Asterisk is out of
 	// reach and only a TURN relay standing in both networks gets the audio

@@ -3,7 +3,9 @@
 package calls_test
 
 import (
+	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -262,10 +264,27 @@ func TestACallWithADoorStationThatOutlivesTheServerPassesNoKeys(t *testing.T) {
 	must(t, err)
 	must(t, second.Answer(ctx))
 	must(t, out.Hears(ctx, alice.Tone()))
+	// Asterisk ends the caller's call. What it tells Alice's phone doesn't show
+	// that: 500 or, when it notices a moment later, 200
+	listening, stop := context.WithTimeout(ctx, 4*time.Second)
+	defer stop()
+	var ears sync.WaitGroup
+	ears.Go(func() {
+		if out.Hears(listening, station.Tone()) == nil {
+			t.Error("the caller from outside hears the station with the server down")
+		}
+	})
+	ears.Go(func() {
+		if bell.Hears(listening, outside.Tone()) == nil {
+			t.Error("the station hears the caller from outside with the server down")
+		}
+	})
 	must(t, second.AttendedTransfer(ctx, in))
-	if status, err := second.WaitTransferResult(ctx); err != nil || status < 300 {
-		t.Errorf("putting a caller from outside through to the station ended with %d, %v, want a refusal", status, err)
-	}
+	status, err := second.WaitTransferResult(ctx)
+	must(t, err)
+	t.Logf("the transfer ended with %d", status)
+	ears.Wait()
+	must(t, out.WaitEnded(ctx))
 	if got := bell.DTMF(); got != "" {
 		t.Errorf("the station got %q with the server down", got)
 	}
@@ -485,6 +504,8 @@ func TestKeysInARoomNeverReachADoorStation(t *testing.T) {
 			}
 			must(t, door.Hangup(ctx))
 			b = join("b1")
+			// An answered call may not be in the room yet
+			must(t, b.Hears(ctx, alice.Tone()))
 			if passes {
 				must(t, a.SendDTMF(ctx, "6"))
 				must(t, b.WaitDTMF(ctx, "6"))

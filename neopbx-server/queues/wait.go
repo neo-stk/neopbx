@@ -92,7 +92,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 		q.stats.Full++
 		a.turnAway(c, q.cfg.Full, "full", PromptFull)
 		return
-	case !q.cfg.NoAgents.IsZero() && m.loggedIn(q) == 0:
+	case q.cfg.SendsOn(m.loggedIn(q)):
 		q.stats.NoAgents++
 		a.turnAway(c, q.cfg.NoAgents, "no_agents", PromptNoAgents)
 		return

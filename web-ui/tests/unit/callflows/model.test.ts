@@ -21,6 +21,7 @@ import {
 } from '../../../src/lib/api/callflows.ts';
 import {
 	addNode,
+	asksReach,
 	connect,
 	defaultsOf,
 	exportName,
@@ -32,7 +33,8 @@ import {
 	portsOf,
 	pruneEdges,
 	targetOf,
-	updateNode
+	updateNode,
+	withReach
 } from '../../../src/lib/callflows/model.ts';
 
 const catalogue = v.parse(Catalogue, catalogueJSON);
@@ -182,5 +184,30 @@ describe('import and export', () => {
 			'call-flow-870-order-line-bestell-hotline.json'
 		);
 		expect(exportName('871', '***')).toBe('call-flow-871.json');
+	});
+});
+
+describe('what a step may reach', () => {
+	test('is asked for only where the number is filled in during the call', () => {
+		const to = (number: string) => ({ target: 'number', number });
+		expect(asksReach('transfer', to('{{pin}}'))).toBe(true);
+		expect(asksReach('transfer', to('201'))).toBe(false);
+		expect(asksReach('transfer', { target: 'destination', number: '{{pin}}' })).toBe(false);
+		expect(asksReach('make_call', { number: '{{ caller.number }}' })).toBe(false);
+		expect(asksReach('make_call', { number: '0{{pin}}' })).toBe(true);
+		expect(asksReach('send_sms', { number: '{{pin}}' })).toBe(false);
+	});
+
+	test('starts with internal numbers, stays as chosen, and goes with the number', () => {
+		const typed = (before: Record<string, unknown>, number: string) =>
+			withReach('transfer', before, { ...before, number });
+		const step = defaultsOf(comp('transfer'));
+		expect(step).not.toHaveProperty('reach');
+		const fresh = typed({ ...step, target: 'number' }, '{{pin}}');
+		expect(fresh.reach).toBe('internal');
+		expect(typed({ ...fresh, reach: 'outside' }, '0{{pin}}').reach).toBe('outside');
+		expect(typed(fresh, '201')).not.toHaveProperty('reach');
+		// A step from before the setting has none until somebody chooses
+		expect(typed({ target: 'number', number: '{{pin}}' }, '0{{pin}}')).not.toHaveProperty('reach');
 	});
 });

@@ -122,10 +122,26 @@ export function nextText(s: IncomingStep, t: Translate): string {
 	return text;
 }
 
+/** What a path depends on: other office hours, or something it cannot tell; one remark, so the line stays short */
+function dependsOn(s: IncomingStep, t: Translate): string | false {
+	if (s.elsewhere) return t('incoming.mark_elsewhere');
+	if (!s.during) return false;
+	return s.during.name ? t('incoming.mark_during', { name: s.during.name }) : t('incoming.mark_at_times');
+}
+
+/** What the line has to say about its first step: nobody there, and what the path depends on */
+function marks(s: IncomingStep, t: Translate): string {
+	return joinParts([
+		s.offline && t(s.kind === 'queue' ? 'incoming.mark_no_agents' : 'incoming.mark_offline'),
+		dependsOn(s, t)
+	]);
+}
+
 function firstNode(s: IncomingStep, t: Translate): PathNode {
-	if (s.kind === 'refuse') return { text: stepText(s, t), tone: s.reason === 'line_off' ? 'danger' : 'warn' };
-	if (s.offline) return { text: t('incoming.step_offline', { step: stepText(s, t) }), tone: 'warn' };
-	return { text: stepText(s, t), tone: 'main' };
+	const said = marks(s, t);
+	const text = said ? t('incoming.step_marked', { step: stepText(s, t), marks: said }) : stepText(s, t);
+	if (s.kind === 'refuse') return { text, tone: s.reason === 'line_off' ? 'danger' : 'warn' };
+	return { text, tone: s.offline ? 'warn' : 'main' };
 }
 
 /** One line of a path: the first step, a menu's keys, and the step after it */

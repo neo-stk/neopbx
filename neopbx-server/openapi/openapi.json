@@ -18445,7 +18445,7 @@
         "operationId": "testBackupTarget",
         "tags": ["backups"],
         "summary": "Test a backup target",
-        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
+        "description": "Connects, lists the backups there, and writes a small file (`.neopbx-test`) that it deletes again. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -28399,7 +28399,7 @@
           "calls"
         ],
         "summary": "Take a call as a fax",
-        "description": "For a person who answered a call and hears a fax machine: the other party's fax is received into the person's own fax box (their box of the kind user, which the server makes for every person with an extension) and the person's side of the call ends. Only the person on the call does it, for their own call; there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds. 409 fax_own_box_missing when the person has no fax box of their own, call_party_not_found when they take no part in the call, call_not_answered, call_has_three_parties, call_not_faxable when the other party is another extension's device, call_is_fax when the call is a fax already.",
+        "description": "For a person who answered a call and hears a fax machine: the other party's fax is received into the person's own fax box (their box of the kind user, which the server makes for every person with an extension) and the person's side of the call ends. Only the person on the call does it, for their own call; there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds. 409 fax_own_box_missing when the person has no fax box of their own, call_party_not_found when they take no part in the call, call_not_answered, call_has_three_parties, call_not_faxable when the other party is another extension's device, call_is_emergency on an emergency call, call_is_fax when the call is a fax already.",
         "security": [
           {
             "session": []
@@ -76292,7 +76292,7 @@
               "manage_sign_in": { "type": "boolean", "description": "With edit_account, how the person signs in: a password link, an app invitation, the mail address, the sign-in source and turning off the second factor. For somebody whose extension opens a door, or who holds door.edit there, it also takes door.edit in the door's department (403 account_opens_door)." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
               "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: manage_sign_in, and account.edit in every department." },
-              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
+              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department. For a person without an extension, whether the reader may give them one (POST /api/extensions)." },
               "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
               "edit_status": { "type": "boolean", "description": "The extension's status: one's own, or status.edit or extension.edit in its department." },
               "edit_forwarding": { "type": "boolean", "description": "The extension's forwarding, exceptions and status schedule: one's own, or forwarding.edit or extension.edit in its department." },
@@ -79711,7 +79711,8 @@
                   "error_code",
                   "error",
                   "skipped_postgres_lines",
-                  "adjusted_postgres_sequences"
+                  "adjusted_postgres_sequences",
+                  "not_compared"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -79752,6 +79753,11 @@
                     "type": "array",
                     "items": {"type": "string"},
                     "description": "The sequences the restore moved past restored IDs."
+                  },
+                  "not_compared": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": ["api_tokens", "accounts", "passkeys"]},
+                    "description": "What could not be compared with the database from before, because it could not be read: tokens revoked, accounts disabled or deleted and passkeys removed there may work again."
                   }
                 }
               }
@@ -79907,14 +79913,14 @@
       },
       "BackupTargetTest": {
         "type": "object",
-        "required": ["ok", "backups_count", "error_code", "error", "host_key"],
+        "required": ["ok", "backups_count", "error_code", "error", "host_key", "warning_code", "warning"],
         "additionalProperties": false,
         "properties": {
           "ok": { "type": "boolean" },
           "backups_count": { "type": "integer" },
           "error_code": {
             "type": ["string", "null"],
-            "description": "backup_target_failed or backup_target_host_key."
+            "description": "backup_target_failed, backup_target_host_key, or backup_target_write_failed when the target answers and takes no file."
           },
           "error": { "type": ["string", "null"] },
           "host_key": {
@@ -79930,7 +79936,12 @@
                 }
               }
             ]
-          }
+          },
+          "warning_code": {
+            "type": ["string", "null"],
+            "description": "What the target's rights left open while `ok` is true: backup_target_not_tried (the server may not delete there, so it wrote no file) or backup_target_no_delete (it could write the file and not delete it)."
+          },
+          "warning": { "type": ["string", "null"] }
         }
       },
       "PhoneVendor": {
@@ -82913,7 +82924,8 @@
           "transport",
           "registers",
           "same_provider",
-          "names_unanswered"
+          "names_unanswered",
+          "from_user_hint"
         ],
         "additionalProperties": false,
         "properties": {
@@ -82984,6 +82996,22 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
+          "from_user_hint": {
+            "type": ["object", "null"],
+            "required": ["provider", "value", "caller_id_mode", "portal"],
+            "additionalProperties": false,
+            "properties": {
+              "provider": { "type": "string", "description": "The provider the line's server name belongs to." },
+              "value": { "type": "string", "description": "What to enter as from_user." },
+              "caller_id_mode": {
+                "type": "string",
+                "enum": ["", "pai", "ppi"],
+                "description": "What to choose as caller_id_mode on a line that has from there, so that calls still show their number; empty on any other line, and where no header is known for the provider."
+              },
+              "portal": { "type": "boolean", "description": "Whether the customer has to choose the same field in the provider's customer portal." }
+            },
+            "description": "Set for a line set up by hand whose provider asks for a user in From the line does not have. Null otherwise, and for an account that may not read the line's sign-in name."
           },
           "names_unanswered": {
             "type": "boolean",
@@ -83327,6 +83355,8 @@
           "name",
           "hidden",
           "offline",
+          "during",
+          "elsewhere",
           "when",
           "after_seconds",
           "reason",
@@ -83355,7 +83385,18 @@
           },
           "offline": {
             "type": "boolean",
-            "description": "An extension without a device online, when the person sees its presence."
+            "description": "An extension without a device online, when the person sees its presence; a ring group none of whose members has one; a queue without an agent on duty (logged in and not on a break)."
+          },
+          "during": {
+            "anyOf": [
+              { "$ref": "#/components/schemas/IncomingSchedule" },
+              { "type": "null" }
+            ],
+            "description": "Office hours of an inbound rule or a menu that are not the ones the path is told for: calls take this path only while they are open. Without a name (hidden) when the person may not see them, or when there are several. Null when the path does not depend on any."
+          },
+          "elsewhere": {
+            "type": "boolean",
+            "description": "Some calls do not take this path, and it cannot tell which: a person's forwarding exceptions for some callers or times, or a break or holiday of office hours as in during."
           },
           "when": {
             "type": "string",
@@ -89032,6 +89073,7 @@
               "line_addresses_cut",
               "bridge_without_limit",
               "rtp_too_small",
+              "outside_calls_without_department",
               "music_unreadable",
               "sound_packs_missing",
               "call_records_not_written",
@@ -89045,12 +89087,14 @@
               "meeting_recordings_cut",
               "meeting_recordings_failed",
               "call_flow_messages_capped",
+              "call_flow_numbers_internal",
               "dial_code_emergency",
               "number_emergency",
               "phone_config_not_loaded",
               "site_emergency_line",
               "site_own_line",
               "asterisk_outdated",
+              "asterisk_update",
               "opus_missing",
               "sip_requests_limited",
               "address_blocked",
@@ -92062,6 +92106,12 @@
           "number": {
             "type": "string"
           },
+          "reach": {
+            "enum": [
+              "internal",
+              "outside"
+            ]
+          },
           "when": {
             "enum": [
               "now",
@@ -92376,6 +92426,12 @@
           },
           "number": {
             "type": "string"
+          },
+          "reach": {
+            "enum": [
+              "internal",
+              "outside"
+            ]
           },
           "target": {
             "enum": [

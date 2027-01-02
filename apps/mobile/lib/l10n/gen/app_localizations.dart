@@ -1771,6 +1771,12 @@ abstract class AppLocalizations {
   /// **'Sent'**
   String get chatDeliverySent;
 
+  /// Product key chat.delivery.unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Not known whether it went out'**
+  String get chatDeliveryUnknown;
+
   /// Product key mobile.chat.department
   ///
   /// In en, this message translates to:

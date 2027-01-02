@@ -47,13 +47,19 @@ export function noticeMinutesValue(text: string): number | null {
 	return n === 0 || (n >= NOTICE_BOUNDS[0] && n <= NOTICE_BOUNDS[1]) ? n : null;
 }
 
-/** The keys of a message's delivery to a contact. */
-export const DELIVERY_KEY: Readonly<Record<string, string>> = {
+const DELIVERY_KEY: Readonly<Record<string, string>> = {
 	queued: 'chat.delivery.queued',
 	sent: 'chat.delivery.sent',
 	delivered: 'chat.delivery.delivered',
 	failed: 'chat.delivery.failed'
 };
+
+/** The key of a message's delivery to a contact, '' for a message among colleagues. */
+export function deliveryKey(m: Pick<ChatMessage, 'delivery' | 'delivery_error'>): string {
+	// It may have gone out: who reads "Not delivered" would send it a second time
+	if (m.delivery === 'failed' && m.delivery_error === 'outcome_unknown') return 'chat.delivery.unknown';
+	return DELIVERY_KEY[m.delivery] ?? '';
+}
 
 /** The keys and tones of a conversation's state with a contact. */
 export const STATE_KEY: Readonly<Record<string, string>> = {

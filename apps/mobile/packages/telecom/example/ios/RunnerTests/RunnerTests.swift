@@ -293,6 +293,17 @@ struct RunnerTests {
     )
   }
 
+  // A reply in a notification of the closed app needs Dart (#3540); a second
+  // engine beside the app's would register its phone twice.
+  @Test func dartStartsWithoutAScreenOnlyWhenItDoesNotRun() async throws {
+    let h = makeHarness()
+    h.manager.ensureDartRunning()
+    #expect(h.bgEngine.startedCount == 1)
+    _ = h.manager.attachEventSink { _ in }
+    h.manager.ensureDartRunning()
+    #expect(h.bgEngine.startedCount == 1)
+  }
+
   // The call's tones play only on the session CallKit activated (#796).
   @Test func callTonesWaitForTheActivatedSessionAndStopWithIt() async throws {
     let h = makeHarness()

@@ -20,6 +20,8 @@ const step = (s: Partial<IncomingStep>): IncomingStep => ({
 	name: '',
 	hidden: false,
 	offline: false,
+	during: null,
+	elsewhere: false,
 	when: '',
 	after_seconds: 0,
 	reason: '',
@@ -145,6 +147,26 @@ describe('the lines of a path', () => {
 		);
 	});
 
+	test('the first step says what the path depends on, in a few words', () => {
+		const text = (x: Parameters<typeof step>[0]) => rows(path({ open: [step(x)] }), t)[0]!.first;
+		const queue = { kind: 'queue', id: '2', name: 'Support', number: '700' };
+		const hours = (name: string) => ({ id: '3', name, state: 'open', hidden: !name });
+		expect(text({ ...queue, offline: true })).toEqual({ text: 'Support 700 (nobody on duty)', tone: 'warn' });
+		expect(text({ ...queue, during: hours('Summer hours') })).toEqual({
+			text: 'Support 700 (only during Summer hours)',
+			tone: 'main'
+		});
+		expect(text({ ...queue, during: hours('') }).text).toBe('Support 700 (only at some times)');
+		expect(text({ ...clara, offline: true, elsewhere: true }).text).toBe(
+			'Clara Fernhill 200 (offline, not every call)'
+		);
+		// Both at once: the one that is true for either
+		expect(text({ ...queue, during: hours('Summer hours'), elsewhere: true }).text).toBe(
+			'Support 700 (not every call)'
+		);
+		expect(text(queue).text).toBe('Support 700');
+	});
+
 	test('link each part to the page where it is changed', () => {
 		expect(editHref('ivr_menu', '4')).toBe('/admin/incoming-calls/menus/4');
 		expect(editHref('extension', '1')).toBe('/admin/people/extensions/1');
@@ -164,6 +186,20 @@ describe('live events', () => {
 		expect(relevantEvent(ev('idle'), paths)).toBe(true);
 		expect(relevantEvent(ev('offline'), paths)).toBe(false);
 		expect(relevantEvent(ev('idle', '99'), paths)).toBe(false);
+	});
+
+	test('a queue on a path reloads it when its first agent comes or the last one leaves', () => {
+		const queue = step({ kind: 'queue', id: '5', offline: true });
+		const ev = (agents?: Record<string, number>, id = '5') => ({
+			type: 'queue.changed',
+			queue: { id, agents }
+		});
+		const on = [path({ open: [queue] })];
+		expect(relevantEvent(ev({ available: 1, logged_out: 2 }), on)).toBe(true);
+		expect(relevantEvent(ev({ available: 0, on_break: 1, logged_out: 2 }), on)).toBe(false);
+		expect(relevantEvent(ev({ available: 1 }, '6'), on)).toBe(false);
+		expect(relevantEvent(ev(), on)).toBe(false);
+		expect(relevantEvent(ev({ busy: 1 }), [path({ open: [{ ...queue, offline: false }] })])).toBe(false);
 	});
 
 	test("a status of a person on a path, a number's line and resync reload; other events do not", () => {

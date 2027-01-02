@@ -222,6 +222,9 @@ type Runtime struct {
 	// DryCalls only traces the calls make_call would place; the debugger
 	// sets it.
 	DryCalls bool
+	// Guard gives the limits of outside calls for a run whose calls don't meet
+	// them (DryCalls); nil asks the engine's routing.
+	Guard func() engine.CallGuard
 	// RecordingPrefix is the folder of recordings below Asterisk's
 	// recording folder; "" is "callflows".
 	RecordingPrefix string
@@ -455,6 +458,8 @@ type resumeState struct {
 	vars  map[string]expr.Value
 	loops map[string]int
 	path  []string
+	// origins says where the values of vars come from (reach.go).
+	origins origins
 }
 
 // valueStack keeps the flows that ran another one, the last on top, each
@@ -478,11 +483,14 @@ type frame struct {
 	// back holds the values the other flow went back with; nil while it
 	// runs.
 	back map[string]expr.Value
+	// gave says where the values of back come from.
+	gave origins
 }
 
 type inputs struct {
-	flow string
-	vars map[string]expr.Value
+	flow    string
+	vars    map[string]expr.Value
+	origins origins
 }
 
 func stackOf(c *engine.Call) []*frame {

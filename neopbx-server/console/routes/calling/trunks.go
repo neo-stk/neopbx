@@ -481,6 +481,9 @@ type trunkStatus struct {
 	// SameProvider are the other lines at the line's provider the reader
 	// may see, in multi-company mode.
 	SameProvider []providerMate `json:"same_provider"`
+	// FromUserHint is set on a line set up by hand whose provider asks for a
+	// From user it does not have, for who may read the line's sign-in name.
+	FromUserHint *calling.FromUserHint `json:"from_user_hint"`
 }
 
 type providerMate struct {
@@ -533,6 +536,9 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 	if out.SameProvider, err = h.providerMates(r, t); err != nil {
 		routeutil.Internal(w, r, "read the lines of the provider", err)
 		return
+	}
+	if authn.Grants(r).Scope("trunk.edit").All {
+		out.FromUserHint = calling.FromUserHintFor(t)
 	}
 	// A template builds the address from the account's fields, which only
 	// trunk.edit of a system role reads (hideLogin)

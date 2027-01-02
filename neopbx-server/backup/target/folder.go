@@ -20,7 +20,8 @@ type folder struct {
 	names *regexp.Regexp
 }
 
-func (f *folder) Put(ctx context.Context, name, path string) error {
+func (f *folder) Put(ctx context.Context, name, path string) (err error) {
+	defer func() { err = notAllowed(err) }()
 	if !validName(f.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
@@ -56,6 +57,17 @@ func (f *folder) Put(ctx context.Context, name, path string) error {
 		return err
 	}
 	return nil
+}
+
+// notAllowed adds what to do to the error of a folder the server's sandbox keeps
+// it from writing to (ProtectSystem in the unit of a native install). A drive
+// that is mounted read-only gives the same error, and so does its folder while
+// the drive is away.
+func notAllowed(err error) error {
+	if !errors.Is(err, syscall.EROFS) {
+		return err
+	}
+	return fmt.Errorf("%w. Is its drive mounted, and not read-only? A native install writes only to folders it was given: run systemctl edit neopbx-server, add the lines [Service] and ReadWritePaths=- followed by the target's folder, and restart it", err)
 }
 
 func (f *folder) List(ctx context.Context) ([]Object, error) {

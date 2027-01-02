@@ -385,23 +385,40 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 	return err
 }
 
-// TestTarget connects to a target and lists its backups.
-func (s *Service) TestTarget(ctx context.Context, id int64) ([]target.Object, error) {
+// TestTarget opens a target as a copy does, lists its backups, and writes a
+// small file there that it deletes again. limits says what the target's rights
+// left open (target.ErrNotTried, target.ErrStays), nil for nothing.
+func (s *Service) TestTarget(ctx context.Context, id int64) (list []target.Object, limits, err error) {
 	t, err := s.Target(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return s.listOn(ctx, t.Settings)
+	// Two at once would find each other's file
+	s.testing.Lock()
+	defer s.testing.Unlock()
+	tg, err := s.openForCopy(ctx, t)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tg.Close()
+	if list, err = tg.List(ctx); err != nil {
+		return nil, nil, err
+	}
+	err = tg.Try(ctx)
+	if errors.Is(err, target.ErrNotTried) || errors.Is(err, target.ErrStays) {
+		return list, err, nil
+	}
+	if err != nil {
+		err = &WriteError{err}
+	}
+	return list, nil, err
 }
 
-// ProbeTarget connects with settings that are not stored yet, so the
-// console can ask for a host key before saving.
-func (s *Service) ProbeTarget(ctx context.Context, st target.Settings) ([]target.Object, error) {
-	if err := st.Check(s.env.Config.BackupDir); err != nil {
-		return nil, err
-	}
-	return s.listOn(ctx, st)
-}
+// WriteError is a target that answers and takes no file.
+type WriteError struct{ Err error }
+
+func (e *WriteError) Error() string { return e.Err.Error() }
+func (e *WriteError) Unwrap() error { return e.Err }
 
 func (s *Service) listOn(ctx context.Context, st target.Settings) ([]target.Object, error) {
 	tg, err := target.Open(ctx, st, s.targetOptions)
