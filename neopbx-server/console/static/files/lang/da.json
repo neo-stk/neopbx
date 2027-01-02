@@ -2475,6 +2475,13 @@
       "star": "Stjerne"
     },
     "loading": "Indlæser",
+    "lost": {
+      "back": "Tilbage til opkaldet",
+      "coming": "Dit opkald kommer tilbage…",
+      "emergency": "Nødopkald",
+      "failed": "Dit opkald kom ikke tilbage. Prøv igen.",
+      "label": "Du var i dette opkald, da siden blev genindlæst"
+    },
     "menu": {
       "calls": "Opkald",
       "people": "Personer"

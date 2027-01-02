@@ -2475,6 +2475,13 @@
       "star": "Asterisco"
     },
     "loading": "Caricamento",
+    "lost": {
+      "back": "Torna alla chiamata",
+      "coming": "La tua chiamata sta tornando…",
+      "emergency": "Chiamata di emergenza",
+      "failed": "La tua chiamata non è tornata. Riprova.",
+      "label": "Eri in questa chiamata quando la pagina è stata ricaricata"
+    },
     "menu": {
       "calls": "Chiamate",
       "people": "Persone"

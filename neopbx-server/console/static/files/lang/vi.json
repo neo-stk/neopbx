@@ -2475,6 +2475,13 @@
       "star": "Sao"
     },
     "loading": "Đang tải",
+    "lost": {
+      "back": "Quay lại cuộc gọi",
+      "coming": "Đang lấy lại cuộc gọi của bạn…",
+      "emergency": "Cuộc gọi khẩn cấp",
+      "failed": "Không lấy lại được cuộc gọi của bạn. Hãy thử lại.",
+      "label": "Bạn đang trong cuộc gọi này khi trang được tải lại"
+    },
     "menu": {
       "calls": "Cuộc gọi",
       "people": "Nhân sự"

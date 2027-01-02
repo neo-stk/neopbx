@@ -11,6 +11,7 @@
  *   await own.refresh();                  // after each call event of the console's socket
  *   own.event(ev);                        // call.move events
  *   await own.take(callId);               // this device rings and answers by itself
+ *   await own.back(callId);               // a call of the page before this one
  *   await own.move(sipCallId, { device_id: '14' });
  */
 
@@ -20,13 +21,14 @@ import type { CallSnapshot, Snapshot } from './types.ts';
 export interface OwnCallsDeps {
 	list(): Promise<OwnCall[]>;
 	move(callId: string, target: MoveTarget): Promise<CallMove>;
-	take(callId: string, deviceId: string): Promise<CallMove>;
+	take(callId: string, deviceId: string, back?: boolean): Promise<CallMove>;
 }
 
 /** The part of the softphone this module drives. */
 export interface OwnCallsPhone {
 	snapshot(): Snapshot;
-	expectTake(callId: string, ms?: number): void;
+	expectTake(callId: string, ms?: number, emergency?: boolean, failed?: (err: unknown) => void): void;
+	hadCall(call: { id: string; sip_call_id?: string | undefined }): boolean;
 	cancelTake(callId: string): void;
 	markMoving(id: string, moving: boolean): void;
 }
@@ -36,8 +38,12 @@ export interface OwnCallsSnapshot {
 	calls: OwnCall[];
 	/** Answered calls on another device of the person, which this one may take. */
 	elsewhere: OwnCall[];
+	/** Answered calls the page before this one had on this device, the one to go back to first: it was loaded anew. */
+	lost: OwnCall[];
 	/** The newest move of each call, by the engine's call id. */
 	moves: Record<string, CallMove>;
+	/** Why this page could not answer a lost call, by the engine's call id. */
+	why: Record<string, unknown>;
 	/** The list could not be read the last time. */
 	failed: boolean;
 }
@@ -68,8 +74,13 @@ export class OwnCalls {
 	private calls: OwnCall[] = [];
 	private moves: Record<string, CallMove> = {};
 	private failed = false;
+	private why: Record<string, unknown> = {};
 	private listeners = new Set<(s: OwnCallsSnapshot) => void>();
 	private generation = 0;
+	/** The lost calls this page went back to by itself: once each. */
+	private tried = new Set<string>();
+	/** How many lost calls the last snapshot had. */
+	private shownLost = 0;
 
 	constructor(deps: OwnCallsDeps, phone: OwnCallsPhone) {
 		this.deps = deps;
@@ -87,9 +98,49 @@ export class OwnCalls {
 			elsewhere: this.calls.filter(
 				(c) => c.state === 'talking' && c.device_id !== '' && c.device_id !== mine && !c.emergency
 			),
+			lost: this.lost(),
 			moves: { ...this.moves },
+			why: { ...this.why },
 			failed: this.failed
 		};
+	}
+
+	/**
+	 * A page that is loaded anew loses its calls, and the server keeps them for a
+	 * moment (docs/web-caller.md, "After a reload"). The emergency service comes
+	 * first, also when it may be calling back, then the call the person talked in,
+	 * then the newest.
+	 */
+	private lost(): OwnCall[] {
+		const s = this.phone.snapshot();
+		if (!s.device_id || s.registration !== 'registered') return [];
+		return this.calls
+			.filter(
+				(c) =>
+					c.state === 'talking' && c.device_id === s.device_id && c.kind !== 'fax' && !this.phone.hadCall(c)
+			)
+			.sort(
+				(a, b) =>
+					Number(b.emergency) - Number(a.emergency) ||
+					Number(!!b.may_be_callback) - Number(!!a.may_be_callback) ||
+					Number(a.on_hold) - Number(b.on_hold) ||
+					b.started_at.localeCompare(a.started_at)
+			);
+	}
+
+	/** The softphone changed: a lost call that is back is lost no more. */
+	phoneChanged(): void {
+		if (this.shownLost !== this.lost().length) this.emit();
+	}
+
+	/** Goes back to a lost call by itself, unless the person is in another one. */
+	private comeBack() {
+		const [call] = this.lost();
+		if (!call || this.tried.has(call.id)) return;
+		const busy = this.phone.snapshot().calls.some((c) => c.state !== 'ended' && c.state !== 'ringing_in');
+		if (busy && !call.emergency) return;
+		this.tried.add(call.id);
+		void this.back(call.id).catch(() => undefined);
 	}
 
 	subscribe(fn: (s: OwnCallsSnapshot) => void): () => void {
@@ -100,6 +151,7 @@ export class OwnCalls {
 
 	private emit() {
 		const s = this.snapshot();
+		this.shownLost = s.lost.length;
 		for (const fn of this.listeners) fn(s);
 	}
 
@@ -119,6 +171,7 @@ export class OwnCalls {
 			this.failed = true;
 		}
 		this.emit();
+		this.comeBack();
 	}
 
 	/**
@@ -188,6 +241,35 @@ export class OwnCalls {
 			const m = await this.deps.take(callId, mine);
 			this.moves = { ...this.moves, [callId]: m };
 			this.emit();
+			return m;
+		} catch (err) {
+			this.phone.cancelTake(callId);
+			throw err;
+		}
+	}
+
+	/** Goes back to a call the page before this one had: this device rings and answers by itself. */
+	async back(callId: string): Promise<CallMove> {
+		const mine = this.deviceId();
+		if (!mine) throw new Error('owncalls: this device has no id yet');
+		const emergency = this.calls.some((c) => c.id === callId && c.emergency);
+		// The page knows before the server says so that it could not answer, maybe
+		// before the server says that it rings
+		let failed = false;
+		const set = (m: CallMove) => {
+			this.moves = { ...this.moves, [callId]: failed ? { ...m, state: 'failed' } : m };
+			this.emit();
+		};
+		this.why = { ...this.why, [callId]: undefined };
+		this.phone.expectTake(callId, undefined, emergency, (err) => {
+			failed = true;
+			this.why[callId] = err;
+			const m = this.moves[callId];
+			if (m) set(m);
+		});
+		try {
+			const m = await this.deps.take(callId, mine, true);
+			set(m);
 			return m;
 		} catch (err) {
 			this.phone.cancelTake(callId);

@@ -98,6 +98,9 @@ type MoveRequest struct {
 	// Take marks the dial with TakeHeader: the device asked for the call
 	// and answers by itself.
 	Take bool
+	// Back asks for the call on the device it is on already: the page that had
+	// it went (comeback.go). For any other device it says nothing.
+	Back bool
 	// Person, when set, is who asks: the part must be theirs.
 	Person Person
 	// Timeout is how long the new device rings; zero takes the
@@ -162,6 +165,11 @@ type moving struct {
 	// roomWaits: the new leg waits for the recording of a conference room
 	// to stop; roomCleared once it has.
 	roomWaits, roomCleared bool
+	// back: the call comes back to its own device (comeback.go). The lost leg may
+	// go meanwhile, the call waits for the new one.
+	back bool
+	// quiet puts the others on hold when that takes longer than a moment.
+	quiet *timer
 }
 
 // moveTone is what the mobile hears until its person presses 1.
@@ -261,10 +269,14 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 		// The extension's devices are the next person's (#2777)
 		return MoveState{}, ErrNotMovable
 	}
+	back := req.Back && req.DeviceID != "" && req.DeviceID == x.Device.ID
+	if back {
+		c.comeBack(x)
+	}
 	if c.move != nil {
 		return MoveState{}, ErrMoveInProgress
 	}
-	if c.holder == x {
+	if c.holder == x && c.lost != x && !back {
 		return MoveState{}, ErrMoveHeld
 	}
 	ctx, cancel := c.e.command()
@@ -280,11 +292,14 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if timeout <= 0 {
 		timeout = c.e.cfg.RingTimeout
 	}
-	m := &moving{req: req, who: u, from: x, started: c.e.now()}
+	if back {
+		timeout = comeBackRing
+	}
+	m := &moving{req: req, who: u, from: x, started: c.e.now(), back: back}
 	shown := c.moveShown(x)
 	switch {
 	case req.DeviceID != "" && req.Number == "":
-		if req.DeviceID == x.Device.ID {
+		if req.DeviceID == x.Device.ID && !back {
 			return MoveState{}, ErrMoveSameDevice
 		}
 		ctx, cancel := c.e.command()
@@ -343,6 +358,9 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 		c.failMove(MoveNoAnswer)
 		c.saveIfDirty()
 	})
+	if back {
+		c.comingBack(m)
+	}
 	st := c.moveState(m, MoveRinging, "")
 	c.publishMove(st)
 	c.Logger().Info("moving a call", "from", x.Device.ID, "to_device", req.DeviceID, "to_number", req.Number != "", "take", req.Take)
@@ -570,7 +588,7 @@ func (c *Call) completeMoveNow() error {
 	m := c.move
 	x, nl := m.from, m.leg
 	now := c.e.now()
-	if c.ended || (x.Gone && !m.awaiting) {
+	if c.ended || (x.Gone && !m.awaiting && !m.back) {
 		c.Hangup(nl, asterisk.CauseNormal, LegCancelled)
 		c.failMove(MoveCallEnded)
 		return nil
@@ -618,6 +636,9 @@ func (c *Call) completeMoveNow() error {
 	}
 	c.cancelMoveTimers(m)
 	c.move = nil
+	if c.lost == x || m.back {
+		c.cameBack(x)
+	}
 	// The new leg takes the old one's place.
 	nl.seat = x.Seat()
 	nl.Result = LegAnswered
@@ -635,6 +656,10 @@ func (c *Call) completeMoveNow() error {
 	}
 	if c.adding != nil && c.adding.by == x {
 		c.adding.by = nl
+	}
+	if c.rec.Emergency {
+		// The next server finds the call by its marks
+		c.markEmergency()
 	}
 	wasHeld := x.held
 	from := x.Device.ID
@@ -727,6 +752,9 @@ func (c *Call) failMove(reason string) {
 	c.Logger().Info("a move failed", "reason", reason)
 	c.publishMove(c.moveState(m, MoveFailed, reason))
 	c.dirty = true
+	if m.back && reason != MoveCallEnded {
+		c.notBack(m)
+	}
 }
 
 // abortMove ends a move because the call ends; End hangs up its leg.
@@ -734,11 +762,13 @@ func (c *Call) abortMove() {
 	if c.move != nil {
 		c.failMove(MoveCallEnded)
 	}
+	c.cancelTimer(&c.lostEnd)
 }
 
 func (c *Call) cancelMoveTimers(m *moving) {
 	c.cancelTimer(&m.ring)
 	c.cancelTimer(&m.confirm)
+	c.cancelTimer(&m.quiet)
 }
 
 func (c *Call) cancelTimer(t **timer) {

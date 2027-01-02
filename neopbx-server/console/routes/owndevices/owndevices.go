@@ -418,6 +418,8 @@ type moveIn struct {
 	// the mobile number of the person's forwarding settings instead.
 	DeviceID string `json:"device_id"`
 	To       string `json:"to"`
+	// Back, for a take: the page that had the call on this device went.
+	Back bool `json:"back"`
 }
 
 func (h *handlers) move(w http.ResponseWriter, r *http.Request) { h.start(w, r, false) }
@@ -562,7 +564,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request, take bool) {
 		routeutil.Internal(w, r, "move", err)
 		return
 	}
-	req := engine.MoveRequest{CallID: r.PathValue("id"), ExtensionID: routeutil.IDText(x.ID), Person: person, Take: take}
+	req := engine.MoveRequest{CallID: r.PathValue("id"), ExtensionID: routeutil.IDText(x.ID), Person: person, Take: take, Back: take && in.Back}
 	if mobile {
 		f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
 		if err != nil {
@@ -607,6 +609,9 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request, take bool) {
 		action = "call.take_started"
 	}
 	details := map[string]any{"from_device_id": st.FromDeviceID, "to_device_id": st.ToDeviceID, "to_mobile": mobile}
+	if st.FromDeviceID == st.ToDeviceID {
+		details["back"] = true
+	}
 	dept, _ := routeutil.ParseID(st.DepartmentID)
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		switch action {

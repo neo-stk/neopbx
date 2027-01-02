@@ -483,6 +483,14 @@ func (s *Service) HangUpDevice(ctx context.Context, deviceID string, invites []s
 	return s.eng.HangUpDevice(ctx, deviceID, invites)
 }
 
+// HoldLost puts the calls of a device whose page went on hold (engine.HoldLost).
+func (s *Service) HoldLost(ctx context.Context, deviceID string) (int, error) {
+	if s == nil {
+		return 0, ErrOff
+	}
+	return s.eng.HoldLost(ctx, deviceID)
+}
+
 // EndOtherCalls ends the calls of a device but those it stays for
 // (engine.EndOtherCalls, #2598).
 func (s *Service) EndOtherCalls(ctx context.Context, deviceID string, invites []string) (int, error) {

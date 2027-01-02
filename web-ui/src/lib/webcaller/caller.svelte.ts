@@ -99,7 +99,14 @@ class Caller {
 	/** A number to put into the dial field: /phone?dial= or the desktop app's phone link */
 	prefill = $state<string | null>(null);
 	/** The person's live calls on all their devices (docs/own-devices.md) */
-	own = $state.raw<OwnCallsSnapshot>({ calls: [], elsewhere: [], moves: {}, failed: false });
+	own = $state.raw<OwnCallsSnapshot>({
+		calls: [],
+		elsewhere: [],
+		lost: [],
+		moves: {},
+		why: {},
+		failed: false
+	});
 	/**
 	 * Calls of three or more that this browser joined, by the softphone's
 	 * call id: the engine's call and the others in it, read again on the
@@ -218,7 +225,7 @@ class Caller {
 		for (const s of this.stops.splice(0)) s();
 		this.phone?.phone.endSession(signedIn);
 		this.ownCalls = null;
-		this.own = { calls: [], elsewhere: [], moves: {}, failed: false };
+		this.own = { calls: [], elsewhere: [], lost: [], moves: {}, why: {}, failed: false };
 		this.profile = null;
 		this.names = {};
 		this.colleagues = [];
@@ -392,6 +399,12 @@ class Caller {
 	takeHere(callId: string): Promise<CallMove> {
 		if (!this.ownCalls) throw new Error('webcaller: not started');
 		return this.ownCalls.take(callId);
+	}
+
+	/** Goes back to a call this page had before it was loaded anew. */
+	backTo(callId: string): Promise<CallMove> {
+		if (!this.ownCalls) throw new Error('webcaller: not started');
+		return this.ownCalls.back(callId);
 	}
 
 	/** Moves a call of this device to another device of the person, or the mobile. */
@@ -739,6 +752,7 @@ class Caller {
 			void this.loadMyDevices();
 			void this.ownCalls?.refresh();
 		}
+		this.ownCalls?.phoneChanged();
 		const ringing = s.calls.filter((c) => c.state === 'ringing_in');
 		for (const c of ringing) {
 			if (this.seenRinging.has(c.id)) continue;

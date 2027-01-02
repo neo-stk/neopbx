@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -183,6 +184,29 @@ func TestOwnDevicesRoutes(t *testing.T) {
 		entries := owner.do("GET", "/api/audit-log?action=call.take_started", nil).want(t, 200, "audit").items()
 		if len(entries) != 1 {
 			t.Errorf("audit %v", entries)
+		}
+
+		// The page in the office is loaded anew and takes its own call back:
+		// only for the device that has it, and as itself
+		take := "/api/me/calls/" + id + "/take"
+		if a := office.do("POST", take, map[string]any{"device_id": web1}); a.code() != "same_device" {
+			t.Errorf("without a word of the page: %d %s", a.status, a.raw)
+		}
+		if a := office.do("POST", "/api/me/calls/"+id+"/move", map[string]any{"device_id": web1, "back": true}); a.code() != "same_device" {
+			t.Errorf("a move to the device itself: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", take, map[string]any{"device_id": web1, "back": true}); a.status != 404 {
+			t.Errorf("the owner taking uma's call: %d %s", a.status, a.raw)
+		}
+		m = office.do("POST", take, map[string]any{"device_id": web1, "back": true}).want(t, 200, "back").data()
+		if m["from_device_id"] != web1 || m["to_device_id"] != web1 || m["take"] != true {
+			t.Errorf("back %v", m)
+		}
+		waitFor(t, func() bool { return phones[web1].Ringing() })
+		phones[web1].Answer()
+		waitFor(t, func() bool { return phones[web1].Calls() == 1 && b1.TalksTo(phones[web1]) })
+		if raw := owner.do("GET", "/api/audit-log?action=call.take_started", nil).want(t, 200, "audit").raw; !strings.Contains(string(raw), `"back":true`) {
+			t.Errorf("audit %s", raw)
 		}
 
 		// Removing the laptop ends it; the desk phone stays the admin's.

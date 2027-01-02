@@ -2475,6 +2475,13 @@
       "star": "Yıldız"
     },
     "loading": "Yükleniyor",
+    "lost": {
+      "back": "Aramaya dön",
+      "coming": "Aramanız geri geliyor…",
+      "emergency": "Acil arama",
+      "failed": "Aramanız geri gelmedi. Yeniden deneyin.",
+      "label": "Sayfa yeniden yüklendiğinde bu aramadaydınız"
+    },
     "menu": {
       "calls": "Aramalar",
       "people": "Kişiler"

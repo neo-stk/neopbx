@@ -13,7 +13,7 @@ import { callerFax } from '../../../src/lib/caller/fax.svelte.ts';
 import { ui } from '../../../src/lib/caller/ui.svelte.ts';
 import { viewport } from '../../../src/lib/caller/viewport.svelte.ts';
 import type { SoftphoneState } from '../../../src/lib/softphone/softphone.svelte.ts';
-import type { CallSnapshot } from '../../../src/lib/softphone/types.ts';
+import { SoftphoneError, type CallSnapshot } from '../../../src/lib/softphone/types.ts';
 import { caller } from '../../../src/lib/webcaller/caller.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
@@ -68,7 +68,7 @@ afterEach(() => {
 	caller.phone = null;
 	caller.profile = null;
 	caller.names = {};
-	caller.own = { calls: [], elsewhere: [], moves: {}, failed: false };
+	caller.own = { calls: [], elsewhere: [], lost: [], moves: {}, why: {}, failed: false };
 });
 
 test('a running call is a bar; large it has every action and can be made small again', async () => {
@@ -295,4 +295,45 @@ test('Add to contacts on a moved call uses the far party number instead of own e
 		editing: true,
 		party: { number: '+493023125888', name: '' }
 	});
+});
+
+test('a call of the page before this one is first, with one button back to it', async () => {
+	phone([call({})]);
+	const backTo = vi.spyOn(caller, 'backTo').mockRejectedValueOnce(new Error('no'));
+	caller.own = {
+		calls: [],
+		elsewhere: [],
+		lost: [{ id: 'e1', emergency: true, remote: { extension: '', number: '112', name: '' } }],
+		moves: {},
+		why: {},
+		failed: false
+	} as unknown as typeof caller.own;
+	const { container } = render(CallHost);
+	const row = screen.getByRole('group', { name: en.caller.lost.label });
+	expect(container.querySelector('.np-calls')?.firstElementChild).toBe(row);
+	expect(within(row).getByText(en.caller.lost.emergency)).toBeVisible();
+	await fireEvent.click(within(row).getByRole('button', { name: en.caller.lost.back }));
+	expect(backTo).toHaveBeenCalledWith('e1');
+	expect(await within(row).findByText(en.caller.lost.failed)).toBeVisible();
+	backTo.mockRestore();
+});
+
+test('a call that did not come back says why', async () => {
+	phone([]);
+	caller.own = {
+		calls: [],
+		elsewhere: [],
+		lost: ['c1', 'c2'].map((id) => ({
+			id,
+			emergency: false,
+			remote: { extension: '202', number: '202', name: 'Ben' }
+		})),
+		moves: { c1: { state: 'failed' }, c2: { state: 'failed' } },
+		why: { c1: new SoftphoneError('microphone_denied') },
+		failed: false
+	} as unknown as typeof caller.own;
+	render(CallHost);
+	const rows = screen.getAllByRole('group', { name: en.caller.lost.label });
+	expect(within(rows[0]!).getByText(en.softphone.error.microphone_denied)).toBeVisible();
+	expect(within(rows[1]!).getByText(en.caller.lost.failed)).toBeVisible();
 });

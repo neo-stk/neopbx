@@ -2475,6 +2475,13 @@
       "star": "Étoile"
     },
     "loading": "Chargement",
+    "lost": {
+      "back": "Revenir à l'appel",
+      "coming": "Votre appel revient…",
+      "emergency": "Appel d'urgence",
+      "failed": "Votre appel n'est pas revenu. Réessayez.",
+      "label": "Vous étiez dans cet appel quand la page a été rechargée"
+    },
     "menu": {
       "calls": "Appels",
       "people": "Personnes"

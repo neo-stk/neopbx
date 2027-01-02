@@ -2475,6 +2475,13 @@
       "star": "Bintang"
     },
     "loading": "Memuat",
+    "lost": {
+      "back": "Kembali ke panggilan",
+      "coming": "Mengembalikan panggilan Anda…",
+      "emergency": "Panggilan darurat",
+      "failed": "Panggilan Anda tidak kembali. Coba lagi.",
+      "label": "Anda berada dalam panggilan ini saat halaman dimuat ulang"
+    },
     "menu": {
       "calls": "Panggilan",
       "people": "Orang"

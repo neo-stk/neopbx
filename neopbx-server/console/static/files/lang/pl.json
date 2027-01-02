@@ -2475,6 +2475,13 @@
       "star": "Gwiazdka"
     },
     "loading": "Wczytywanie",
+    "lost": {
+      "back": "Wróć do rozmowy",
+      "coming": "Przywracanie rozmowy…",
+      "emergency": "Połączenie alarmowe",
+      "failed": "Nie udało się przywrócić rozmowy. Spróbuj ponownie.",
+      "label": "Ta rozmowa trwała, gdy strona została przeładowana"
+    },
     "menu": {
       "calls": "Połączenia",
       "people": "Osoby"

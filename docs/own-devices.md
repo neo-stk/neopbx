@@ -148,6 +148,9 @@ mobile number of their forwarding settings:
   (`POST /api/me/calls/{id}/take` with its own device). The engine rings only that device, with the
   SIP header `X-NeoPBX-Take: <call id>`; the web caller and phone app answer such a call by
   themselves when they asked for exactly that call, and ring as usual for any other.
+- **Back after a reload**: a web caller whose page was loaded anew takes the call of its own device back, with
+  `"back": true` in the same request ([web-caller.md](web-caller.md#what-keeps-a-call-up-across-the-network)). Without it a
+  take by the device that has the call is refused (409 `same_device`).
 - **Call id on every ring**: every INVITE the engine sends to a device carries
   `X-NeoPBX-Call: <call id>`. The phone app pairs a SIP call with its push wake and with the call
   in `GET /api/me/calls` by that id, so a withheld number or two calls from the same number show

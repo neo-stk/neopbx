@@ -2475,6 +2475,13 @@
       "star": "Star"
     },
     "loading": "Loading",
+    "lost": {
+      "back": "Back to the call",
+      "coming": "Getting your call back…",
+      "emergency": "Emergency call",
+      "failed": "Your call did not come back. Try again.",
+      "label": "You were in this call as the page reloaded"
+    },
     "menu": {
       "calls": "Calls",
       "people": "People"

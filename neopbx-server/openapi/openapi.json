@@ -10032,7 +10032,7 @@
           "me"
         ],
         "summary": "Take your call from another device of yours",
-        "description": "As moving the call, from the device that wants it: the engine rings only that device, marked so the web caller and the apps answer by themselves. The same refusals as a move. Writes the audit entry call.take_started.",
+        "description": "As moving the call, from the device that wants it: the engine rings only that device, marked so the web caller and the apps answer by themselves. The same refusals as a move. With `back` a page that was loaded anew takes the call of its own device back. Writes the audit entry call.take_started.",
         "security": [
           {
             "session": []
@@ -10066,6 +10066,10 @@
                   "device_id": {
                     "type": "string",
                     "description": "The device that takes the call: the one that asks, which answers by itself when the INVITE carries the header X-NeoPBX-Take with the call's id."
+                  },
+                  "back": {
+                    "type": "boolean",
+                    "description": "The call is on this device already, and the page that had it went, as when it was loaded anew. The device rings and takes its own call back; the others are on hold until then, but never the emergency service."
                   }
                 }
               }

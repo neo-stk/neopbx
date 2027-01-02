@@ -2475,6 +2475,13 @@
       "star": "Sterretje"
     },
     "loading": "Laden",
+    "lost": {
+      "back": "Terug naar het gesprek",
+      "coming": "Je gesprek komt terug…",
+      "emergency": "Noodoproep",
+      "failed": "Je gesprek kwam niet terug. Probeer het opnieuw.",
+      "label": "Je zat in dit gesprek toen de pagina opnieuw werd geladen"
+    },
     "menu": {
       "calls": "Gesprekken",
       "people": "Personen"

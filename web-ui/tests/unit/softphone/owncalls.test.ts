@@ -69,11 +69,26 @@ class FakePhone implements OwnCallsPhone {
 	expected: string[] = [];
 	cancelled: string[] = [];
 	moving = new Map<string, boolean>();
+	registration = 'registered';
+	/** The engine's calls this page had */
+	had: string[] = [];
+	urgent: string[] = [];
 	snapshot(): Snapshot {
-		return { device_id: this.device, calls: this.calls } as unknown as Snapshot;
+		return {
+			device_id: this.device,
+			registration: this.registration,
+			calls: this.calls
+		} as unknown as Snapshot;
 	}
-	expectTake(id: string) {
+	hadCall(c: { id: string }) {
+		return this.had.includes(c.id);
+	}
+	/** Says that the page could not answer the take asked for last */
+	fails: ((err: unknown) => void) | undefined;
+	expectTake(id: string, _ms?: number, emergency = false, failed?: (err: unknown) => void) {
 		this.expected.push(id);
+		this.fails = failed;
+		if (emergency) this.urgent.push(id);
 	}
 	cancelTake(id: string) {
 		this.cancelled.push(id);
@@ -85,15 +100,15 @@ class FakePhone implements OwnCallsPhone {
 
 function setup(list: OwnCall[]) {
 	const phone = new FakePhone();
-	const sent: { take?: [string, string]; move?: [string, MoveTarget] }[] = [];
+	const sent: { take?: [string, string]; back?: string; move?: [string, MoveTarget] }[] = [];
 	let fail: Error | null = null;
 	const own = new OwnCalls(
 		{
 			list: async () => list,
-			take: async (id, device) => {
-				sent.push({ take: [id, device] });
+			take: async (id, device, back) => {
+				sent.push(back ? { back: id } : { take: [id, device] });
 				if (fail) throw fail;
-				return move(id, { take: true, from_device_id: 'desk', to_device_id: device });
+				return move(id, { take: true, from_device_id: back ? device : 'desk', to_device_id: device });
 			},
 			move: async (id, target) => {
 				sent.push({ move: [id, target] });
@@ -151,6 +166,7 @@ describe('moving a call of this device', () => {
 			ownCall('c1', 'web1', '202'),
 			ownCall('c2', 'web1', '+493023125017')
 		]);
+		phone.had.push('c1', 'c2');
 		await own.refresh();
 		await own.move(sipCall('s2', '03023125017'), { device_id: 'desk' });
 		expect(sent).toEqual([{ move: ['c2', { device_id: 'desk' }] }]);
@@ -198,6 +214,7 @@ describe('moving a call of this device', () => {
 
 	test('other events and malformed moves change nothing', async () => {
 		const { own, phone } = setup([ownCall('c1', 'web1', '202')]);
+		phone.had.push('c1');
 		await own.refresh();
 		own.event({ type: 'call.answered' });
 		own.event({ type: 'call.move', move: 'nonsense' });
@@ -211,4 +228,86 @@ test('sameNumber compares the forms of one number', () => {
 	expect(sameNumber('202', '202')).toBe(true);
 	expect(sameNumber('202', '203')).toBe(false);
 	expect(sameNumber('', '202')).toBe(false);
+});
+
+describe('calls of the page before this one', () => {
+	test('goes back by itself, once, and offers it again after that', async () => {
+		const { own, phone, sent, failWith } = setup([ownCall('c1', 'web1', '202')]);
+		phone.registration = 'connecting';
+		await own.refresh();
+		expect(own.snapshot().lost).toEqual([]);
+		phone.registration = 'registered';
+		failWith(new Error('not now'));
+		await own.refresh();
+		await own.refresh();
+		expect(sent).toEqual([{ back: 'c1' }]);
+		expect(phone.cancelled).toEqual(['c1']);
+		expect(own.snapshot().lost.map((c) => c.id)).toEqual(['c1']);
+		failWith(null);
+		await own.back('c1');
+		expect(sent).toHaveLength(2);
+		expect(phone.expected).toEqual(['c1', 'c1']);
+		expect(own.snapshot().moves.c1?.state).toBe('ringing');
+		phone.fails?.('blocked');
+		expect(own.snapshot().moves.c1?.state).toBe('failed');
+		expect(own.snapshot().why).toEqual({ c1: 'blocked' });
+		const seen: number[] = [];
+		own.subscribe((s) => seen.push(s.lost.length));
+		phone.had.push('c1');
+		own.phoneChanged();
+		own.phoneChanged();
+		expect(seen).toEqual([1, 0]);
+	});
+
+	test('offers the call again also when the page failed before the server answered', async () => {
+		const { own, phone, sent } = setup([ownCall('c1', 'web1', '202')]);
+		await own.refresh();
+		const again = own.back('c1');
+		phone.fails?.('blocked');
+		await again;
+		expect(sent).toHaveLength(2);
+		expect(own.snapshot().moves.c1?.state).toBe('failed');
+	});
+
+	test('leaves alone what this page had, what rings, a fax and other devices', async () => {
+		const { own, phone, sent } = setup([
+			ownCall('mine', 'web1', '202'),
+			ownCall('rings', 'web1', '203', { state: 'ringing' }),
+			ownCall('fax', 'web1', '204', { kind: 'fax' }),
+			ownCall('desk', 'desk', '205')
+		]);
+		phone.had.push('mine');
+		await own.refresh();
+		expect(own.snapshot().lost).toEqual([]);
+		expect(sent).toEqual([]);
+	});
+
+	test('the emergency service first, then the call the person talked in, and no other while in one', async () => {
+		const list = [
+			ownCall('held', 'web1', '202', { on_hold: true, started_at: '2026-12-07T09:05:00.000Z' }),
+			ownCall('talked', 'web1', '203'),
+			ownCall('service', 'web1', '04066969123', { may_be_callback: true, on_hold: true }),
+			ownCall('112', 'web1', '112', { emergency: true })
+		];
+		const { own, phone, sent } = setup(list);
+		await own.refresh();
+		expect(own.snapshot().lost.map((c) => c.id)).toEqual(['112', 'service', 'talked', 'held']);
+		expect(sent).toEqual([{ back: '112' }]);
+		expect(phone.urgent).toEqual(['112']);
+		phone.had.push('112');
+		phone.calls = [sipCall('s1', '112')];
+		await own.refresh();
+		expect(sent).toHaveLength(1);
+		phone.calls = [];
+		await own.refresh();
+		expect(sent).toEqual([{ back: '112' }, { back: 'service' }]);
+		expect(phone.urgent).toEqual(['112']);
+	});
+
+	test('an emergency call comes back beside another one', async () => {
+		const { own, phone, sent } = setup([ownCall('112', 'web1', '112', { emergency: true })]);
+		phone.calls = [sipCall('s1', '202')];
+		await own.refresh();
+		expect(sent).toEqual([{ back: '112' }]);
+	});
 });

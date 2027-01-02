@@ -34,7 +34,7 @@
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import { CALL_LABEL } from '#lib/softphone/labels.ts';
-	import type { CallSnapshot } from '#lib/softphone/types.ts';
+	import { SoftphoneError, type CallSnapshot } from '#lib/softphone/types.ts';
 	import { openDoor } from '#lib/api/doors.ts';
 	import type { OwnCall } from '#lib/api/owndevices.ts';
 	import type { CallFeatures, DoorView, VideoView } from './types.ts';
@@ -152,6 +152,11 @@
 		} finally {
 			takingFax = false;
 		}
+	}
+
+	/** Why a call did not come back: this page could not answer it, or the server says no more */
+	function lostWhy(err: unknown): string {
+		return err instanceof SoftphoneError ? ui.errorText(err) : t('caller.lost.failed');
 	}
 
 	// A door station (#1197): the server says whether this person may open
@@ -328,6 +333,34 @@
 </script>
 
 <div class="np-calls">
+	{#each caller.own.lost as oc (oc.id)}
+		{@const mv = caller.own.moves[oc.id] ?? null}
+		{@const coming = !!ui.taking[oc.id] || mv?.state === 'ringing'}
+		{@const err = coming
+			? ''
+			: (ui.takeErrors[oc.id] ?? (mv?.state === 'failed' ? lostWhy(caller.own.why[oc.id]) : ''))}
+		<CallRow
+			label={t('caller.lost.label')}
+			title={oc.emergency
+				? t('caller.lost.emergency')
+				: caller.nameOf(oc.remote.extension || oc.remote.number, oc.remote.name) ||
+					oc.remote.extension ||
+					formatPhone(oc.remote.number) ||
+					t('webcaller.history.hidden_number')}
+			detail={coming || err ? '' : t('caller.lost.label')}
+			glyph="call"
+			status={err || (coming ? t('caller.lost.coming') : '')}
+			error={!!err}
+		>
+			<Pill
+				tone="lime"
+				glyph="call"
+				label={t('caller.lost.back')}
+				disabled={coming}
+				onclick={() => void ui.backTo(oc.id)}
+			/>
+		</CallRow>
+	{/each}
 	{#if current && view && !ui.large}
 		<CallBar
 			call={view}

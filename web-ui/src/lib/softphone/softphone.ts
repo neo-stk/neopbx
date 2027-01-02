@@ -328,8 +328,13 @@ export class Softphone {
 	private refetching = false;
 	private cleanups: (() => void)[] = [];
 	private generation = 0;
-	/** Calls this device asked to take, by the engine's id, until when. */
-	private takes = new Map<string, number>();
+	/** Calls this device asked to take, by the engine's id, until when; emergency: one with the emergency service comes back. */
+	private takes = new Map<
+		string,
+		{ until: number; emergency: boolean; failed?: ((err: unknown) => void) | undefined }
+	>();
+	/** Every call this page had, by its session's id and the engine's (hadCall): one it takes counts once it is connected. */
+	private had: { id: string; engineId: string | null }[] = [];
 	/** Since when the server restarts while the SIP keeper holds the connection (4012); null otherwise. */
 	private restartSince: number | null = null;
 	/** Actions that wait for the socket, by call (#2356). */
@@ -1185,6 +1190,7 @@ export class Softphone {
 	private add(session: SipSession, state: CallState): Call {
 		const output = this.deps.media.output();
 		if (this.speakerId) void output.setSink(this.speakerId).catch(() => undefined);
+		if (!session.takeId) this.had.push({ id: session.id, engineId: session.engineId ?? null });
 		const c: Call = {
 			id: session.id,
 			session,
@@ -1257,6 +1263,8 @@ export class Softphone {
 		session.on('confirmed', () => {
 			this.stopTone(c);
 			if (c.state === 'ended') return;
+			if (session.takeId && !this.had.some((s) => s.id === session.id))
+				this.had.push({ id: session.id, engineId: session.engineId ?? session.takeId });
 			c.answeredAt ??= this.now();
 			c.transportAt = this.now();
 			c.pairId = null;
@@ -1558,12 +1566,13 @@ export class Softphone {
 		if (this.parting || this.closing) return;
 		const c = this.add(session, 'ringing_in');
 		const take = session.takeId;
-		const until = take ? this.takes.get(take) : undefined;
-		if (take && until !== undefined) {
+		const asked = take ? this.takes.get(take) : undefined;
+		if (take && asked) {
 			this.takes.delete(take);
-			if (until >= this.now()) {
+			if (asked.until >= this.now()) {
 				// This device asked for the call: it answers by itself.
 				c.answers = true;
+				if (asked.emergency) c.emergency = true;
 				this.emit();
 				void this.answer(c.id).then(
 					() => {
@@ -1571,7 +1580,7 @@ export class Softphone {
 						c.answers = false;
 						this.emit();
 					},
-					() => undefined
+					(err: unknown) => asked.failed?.(err)
 				);
 				return;
 			}
@@ -1582,10 +1591,20 @@ export class Softphone {
 	/**
 	 * Takes the engine's call `callId` here when it rings with the take mark
 	 * within `ms` (docs/own-devices.md): only a call this device asked for
-	 * answers by itself.
+	 * answers by itself. `failed`: this page could not answer it, and why.
 	 */
-	expectTake(callId: string, ms = 30_000): void {
-		this.takes.set(callId, this.now() + ms);
+	expectTake(callId: string, ms = 30_000, emergency = false, failed?: (err: unknown) => void): void {
+		this.takes.set(callId, { until: this.now() + ms, emergency, failed });
+	}
+
+	/**
+	 * Whether this page has or had the engine's call. One that is on this
+	 * device and never was this page's is a call of the page before it.
+	 */
+	hadCall(call: { id: string; sip_call_id?: string | undefined }): boolean {
+		return this.had.some(
+			(s) => s.engineId === call.id || (!!call.sip_call_id && s.id.startsWith(call.sip_call_id))
+		);
 	}
 
 	/** Forgets a take that did not happen. */
@@ -1766,13 +1785,24 @@ export class Softphone {
 		// It rings on meanwhile, and may be over by then. When the emergency
 		// call is over first, nothing stands against the person's Answer
 		if (
+			!c.emergency &&
 			(this.emergencyBeside(id) || this.elsewhere) &&
 			((await this.beside(id)) === 'stay' || (c.state as CallState) !== 'ringing_in')
 		)
 			return;
-		let stream: MediaStream;
+		let stream: MediaStream | null;
+		let late: Promise<MediaStream> | null = null;
+		const opening = this.openMicrophone();
 		try {
-			stream = await this.openMicrophone();
+			if (c.emergency) {
+				// The emergency service is heard at once: the microphone comes when
+				// the browser gives it, as with one that is dialled (P84a)
+				late = opening;
+				stream = await Promise.race([
+					opening.catch(() => null),
+					new Promise<null>((r) => setTimeout(() => r(null), MIC_WAIT_MS))
+				]);
+			} else stream = await opening;
 		} catch (err) {
 			this.stopTone(c);
 			c.session.hangup();
@@ -1781,6 +1811,7 @@ export class Softphone {
 		}
 		// The caller may have given up while the microphone opened
 		if ((c.state as CallState) !== 'ringing_in') {
+			void late?.catch(() => undefined);
 			if (this.liveCalls().length === 0) this.releaseMicrophone();
 			return;
 		}
@@ -1788,9 +1819,15 @@ export class Softphone {
 		this.holdOthers(c.id);
 		c.state = 'connecting';
 		this.turnTo(c);
-		const own = this.ownTrack(stream);
+		const own = stream ? this.ownTrack(stream) : null;
 		c.micTrack = own;
-		const media = own ? this.deps.media.streamOf(own) : stream;
+		if (!stream) {
+			c.silence = this.deps.media.silence();
+			c.startedSilent = true;
+			void late?.then((s) => this.putMicrophone(c, s)).catch(() => undefined);
+		}
+		const media = own ? this.deps.media.streamOf(own) : (stream ?? c.silence?.stream);
+		if (!media) return;
 		// During a restart the answer waits for the new socket and the call
 		// shows as connecting until then
 		if (this.registration === 'registered') c.session.answer(media);

@@ -2475,6 +2475,13 @@
       "star": "Stern"
     },
     "loading": "Wird geladen",
+    "lost": {
+      "back": "Zurück zum Anruf",
+      "coming": "Dein Anruf kommt zurück…",
+      "emergency": "Notruf",
+      "failed": "Dein Anruf kam nicht zurück. Versuche es noch einmal.",
+      "label": "Du warst in diesem Anruf, als die Seite neu geladen wurde"
+    },
     "menu": {
       "calls": "Anrufe",
       "people": "Personen"
