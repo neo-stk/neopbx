@@ -138,6 +138,18 @@ is asked for its PIN all the same, so nobody learns which numbers have a box.
 | 9 | | save, next | | |
 | * | | back to the main menu | back | back |
 
+Keys count from the moment the menu answers, also between its questions: whoever knows the menu types
+the box, the PIN and a choice in one go, and each question takes its keys in order without playing its
+prompt. A key that does not lead on (a wrong PIN, a choice there is not, the end of the list) clears
+the keys that wait behind it. To delete, save or forward a message or to call its caller back, the menu
+has to have begun to play it: such a key typed before does nothing and clears what waits. A message
+passed over with a key typed before it began stays new. Keys pressed while a greeting is recorded do not
+count. Whoever typed a key that did not count hears "not a valid choice" before the menu goes on.
+
+More than 64 waiting keys count as none. After them, and after a number of 32 digits, the longest the menu takes, no
+key counts until the caller has pressed none for two seconds: the end of a longer number may be another one, even an
+emergency number.
+
 The status part says the status of the extension and sets another: 1 available, 2 away, 3 do not
 disturb, 4 and 5 the two own statuses. A status that has a name of its own is called the first or
 second own status, because nothing speaks a typed name. The menu offers it only on a call the

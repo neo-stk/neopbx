@@ -155,7 +155,8 @@ type harness struct {
 	lamps   *lamps
 	media   string
 	ids     int
-	stop    context.CancelFunc
+	// restart ends the engine and starts the next server's on the calls that are up.
+	restart func()
 
 	mu     sync.Mutex
 	audits []auditRow
@@ -214,21 +215,26 @@ func newHarnessWith(t *testing.T, change func(*engine.Config), fwd ...*forwardin
 	if change != nil {
 		change(&cfg)
 	}
-	eng, err := engine.New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.eng = eng
-	svc.SetCalls(eng)
 	ctx, cancel := context.WithCancel(context.Background())
-	h.stop = cancel
-	done := make(chan struct{})
-	go func() { _ = eng.Run(ctx); close(done) }()
 	svcDone := make(chan struct{})
+	run := func() (stop func()) {
+		eng, err := engine.New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.eng = eng
+		svc.SetCalls(eng)
+		ctx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() { _ = eng.Run(ctx); close(done) }()
+		return func() { cancel(); <-done }
+	}
+	stop := run()
+	h.restart = func() { stop(); stop = run(); h.ast.Tell(asterisk.ConnectionRestored{}) }
 	go func() { _ = svc.Run(ctx); close(svcDone) }()
 	t.Cleanup(func() {
 		cancel()
-		<-done
+		stop()
 		<-svcDone
 		svc.Wait()
 	})
