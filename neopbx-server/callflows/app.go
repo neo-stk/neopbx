@@ -105,6 +105,9 @@ type app struct {
 	// anything computed from it: such a flow is not handed over a restart
 	// (#2016).
 	outside bool
+	// known is what is known of the origin of the variables' values from
+	// before the call entered this flow (reach.go).
+	known origins
 	// back is where a flow goes on that sent the call into a Discord
 	// channel, nil otherwise.
 	back *comeBack
@@ -202,6 +205,7 @@ func (a *app) Enter(c *engine.Call) {
 		maps.Copy(a.vars, b.vars)
 		maps.Copy(a.loops, b.loops)
 		a.path = append(a.path, b.path...)
+		a.knows(b.origins)
 		a.node = a.p.Nodes[b.node]
 		a.discordWay(c, b.end, b.reason)
 		return
@@ -214,6 +218,8 @@ func (a *app) Enter(c *engine.Call) {
 		maps.Copy(a.vars, f.vars)
 		maps.Copy(a.loops, f.loops)
 		a.path = append(a.path, f.path...)
+		a.knows(f.origins)
+		a.knows(f.gave)
 		for _, name := range f.outputs {
 			if v, ok := f.back[name]; ok {
 				_ = a.set(c, name, v)
@@ -235,6 +241,7 @@ func (a *app) Enter(c *engine.Call) {
 				}
 			}
 		}
+		a.knows(in.origins)
 	}
 	// Back after a call this flow put through: go on at the transfer's
 	// "after_call" way with the variables it had
@@ -244,6 +251,7 @@ func (a *app) Enter(c *engine.Call) {
 			maps.Copy(a.vars, rs.vars)
 			maps.Copy(a.loops, rs.loops)
 			a.path = append(a.path, rs.path...)
+			a.knows(rs.origins)
 			a.trace(c, "entered", "after_call", "")
 			a.goTo(c, rs.node)
 			return
@@ -1418,6 +1426,11 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 			a.fail(c, errors.New("the number lies beyond the bridge the caller came over"))
 			return
 		}
+		step, _ := numberStepOf(a.node)
+		if err := a.transferTakes(c, step, number, ref); err != nil {
+			a.fail(c, err)
+			return
+		}
 	}
 	if reach.IsZero() {
 		reach = ref
@@ -1432,7 +1445,7 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 	if after, ok := a.node.Next["after_call"]; ok {
 		// When the other side hangs up first, the caller comes back here
 		c.SetValue(valueResume, &resumeState{flow: a.ref.ID, node: after, vars: maps.Clone(a.vars),
-			loops: maps.Clone(a.loops), path: slices.Clone(a.path)})
+			loops: maps.Clone(a.loops), path: slices.Clone(a.path), origins: a.origins()})
 		c.SetValue(engine.ValueAfterCall, engine.Ref{Kind: Kind, ID: a.ref.ID})
 	}
 	a.st = stDone
@@ -1470,7 +1483,7 @@ func (a *app) discord(c *engine.Call, cfg *DiscordConfig) {
 		return
 	}
 	at := comeBack{resumeState: resumeState{flow: a.ref.ID, node: a.node.ID, vars: maps.Clone(a.vars), loops: maps.Clone(a.loops),
-		path: slices.Clone(a.path)}, step: a.step, steps: a.steps}
+		path: slices.Clone(a.path), origins: a.origins()}, step: a.step, steps: a.steps}
 	back := app{r: a.r, run: a.run, ref: a.ref, outside: a.outside, recorded: a.recorded}
 	next, err := c.DiscordFlow(cfg.ChannelID, engine.DiscordStep{
 		Alone: time.Duration(cfg.AloneSeconds) * time.Second, MaxDuration: time.Duration(cfg.MaxMinutes) * time.Minute,
@@ -2223,14 +2236,15 @@ func (a *app) subFlow(c *engine.Call, cfg *SubFlowConfig) {
 		a.leave(c, "error", "out of reach")
 		return
 	}
-	in := &inputs{flow: cfg.FlowID, vars: map[string]expr.Value{}}
+	from := a.origins()
+	in := &inputs{flow: cfg.FlowID, vars: map[string]expr.Value{}, origins: origins{}}
 	for _, name := range cfg.Inputs {
 		if v, ok := a.vars[name]; ok {
-			in.vars[name] = v
+			in.vars[name], in.origins[name] = v, from[name]
 		}
 	}
 	f := &frame{resumeState: resumeState{flow: a.ref.ID, node: a.node.ID, vars: maps.Clone(a.vars),
-		loops: maps.Clone(a.loops), path: slices.Clone(a.path)}, outputs: slices.Clone(cfg.Outputs), ran: run.Flow.Name}
+		loops: maps.Clone(a.loops), path: slices.Clone(a.path), origins: from}, outputs: slices.Clone(cfg.Outputs), ran: run.Flow.Name}
 	c.SetValue(valueStack, append(slices.Clone(st), f))
 	c.SetValue(valueInputs, in)
 	a.st = stDone
@@ -2262,14 +2276,15 @@ func (a *app) goBack(c *engine.Call) {
 		a.fail(c, engine.ErrUnreachable)
 		return
 	}
-	back := map[string]expr.Value{}
+	from := a.origins()
+	back, gave := map[string]expr.Value{}, origins{}
 	for _, name := range top.outputs {
 		if v, ok := a.vars[name]; ok {
-			back[name] = v
+			back[name], gave[name] = v, from[name]
 		}
 	}
 	f := *top
-	f.back = back
+	f.back, f.gave = back, gave
 	c.SetValue(valueStack, append(slices.Clone(st[:len(st)-1]), &f))
 	a.st = stDone
 	a.trace(c, "end", "", ResultWentBack+": "+top.flow)
@@ -2308,6 +2323,13 @@ func (a *app) makeCall(c *engine.Call, cfg *MakeCallConfig) {
 			a.leave(c, "next", number)
 			return
 		}
+	}
+	step, _ := numberStepOf(a.node)
+	if err := a.makeCallTakes(c, cfg.ExtensionID, step, number); err != nil {
+		c.Logger().Warn("the flow does not place a call", "flow", a.ref.ID, "node", a.node.ID, "err", err)
+		a.trace(c, "request", "", "call refused: "+errorText(err))
+		a.leave(c, "next", number)
+		return
 	}
 	if a.r.DryCalls {
 		a.trace(c, "request", "", cfg.When+": "+cfg.ExtensionID+" "+number)

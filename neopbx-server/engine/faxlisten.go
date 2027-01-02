@@ -625,6 +625,10 @@ func (e *Engine) takeAsFax(callID, extensionID string, box Ref, rule controlRule
 	if c.fax {
 		return ErrFaxCall
 	}
+	if c.rec.Emergency {
+		// It would put a fax machine on the line with the emergency service
+		return ErrEmergencyCall
+	}
 	mine, err := e.partyLeg(callID, extensionID, rule)
 	if err != nil {
 		return err

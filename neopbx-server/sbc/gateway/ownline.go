@@ -287,7 +287,9 @@ type ownCall struct {
 	dev    *deviceCall
 	// again places the call once more: the line may still have been busy with
 	// the call that gave way to it.
-	again  func() *deviceCall
+	again func() *deviceCall
+	// until is how long the device may be busy with it, zero for one more try.
+	until  time.Time
 	b      *bridge
 	at     netip.Addr // the gateway's address toward the phone
 	report toldCall
@@ -392,8 +394,9 @@ func (c *ownCall) replace() bool {
 	return true
 }
 
-// begin tries a call that waits at the line. invite is the phone's, as it came.
-func (o *ownLine) begin(flow string, invite *sbc.Message, number string) (*ownCall, error) {
+// begin tries a call that waits at the line. invite is the phone's, as it came. refused
+// is a call the server refused after it had taken it from the line's first try.
+func (o *ownLine) begin(flow string, invite *sbc.Message, number string, refused bool) (*ownCall, error) {
 	phone, tcp, _ := sbc.ParseFlow(flow)
 	at := o.g.toward(phone.Addr().Unmap())
 	ports, sipPort := o.s.ports()
@@ -437,14 +440,18 @@ func (o *ownLine) begin(flow string, invite *sbc.Message, number string) (*ownCa
 		o.test.hangUp()
 		late = true
 	}
-	if late || from != nil {
+	if late || refused || from != nil {
 		c.again = c.dial
+	}
+	why := "the server is away"
+	if refused {
+		why, c.until = "the server refused it", time.Now().Add(lineFree)
 	}
 	if from == nil {
 		c.dev = c.dial()
 	}
 	o.calls = append(o.calls, c)
-	o.g.log().Errorf("the server is away: an emergency call from %s goes out over the site's own line", flow)
+	o.g.log().Errorf("%s: an emergency call from %s goes out over the site's own line", why, flow)
 	return c, nil
 }
 
@@ -464,6 +471,12 @@ func (c *ownCall) moves(flow string, raw []byte) {
 	invite, err := sbc.ParseMessage(raw)
 	if err != nil {
 		return
+	}
+	for _, l := range sbc.MediaLines(invite.Body) {
+		if l.Index == c.b.index && l.Kind == "audio" && l.Port != 0 {
+			c.b.phone.wants(l)
+			break
+		}
 	}
 	c.o.mu.Lock()
 	c.invite = invite
@@ -684,13 +697,15 @@ func (c *ownCall) run(took func() bool, gave func(busy bool)) {
 				end()
 				return
 			default:
-				if c.again != nil && !mine {
+				if c.again != nil && !mine && (c.until.IsZero() || time.Now().Before(c.until)) {
 					select {
 					case <-c.stop:
 						return
 					case <-time.After(afterTest):
 					}
-					c.dev, c.again = c.again(), nil
+					if c.dev = c.again(); c.until.IsZero() {
+						c.again = nil
+					}
 					continue
 				}
 				outcome = sbc.LineFailed
@@ -1012,10 +1027,13 @@ func (o *ownLine) registers(flow string, msg *sbc.Message, answer func([]byte)) 
 			continue
 		}
 		e := expires
-		if _, p, ok := strings.Cut(strings.ToLower(v[strings.LastIndexByte(v, '>')+1:]), "expires="); ok {
-			p, _, _ = strings.Cut(p, ";")
-			if n, err := strconv.Atoi(strings.TrimSpace(p)); err == nil && n >= 0 {
-				e = min(int(localRegistration/time.Second), n)
+		_, params, _ := strings.Cut(v, uri)
+		for _, p := range strings.Split(strings.TrimPrefix(params, ">"), ";") {
+			if raw, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(p)), "expires="); ok {
+				if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 0 {
+					e = min(int(localRegistration/time.Second), n)
+				}
+				break
 			}
 		}
 		if e > 0 {

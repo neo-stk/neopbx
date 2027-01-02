@@ -124,7 +124,26 @@ func TestTheCallerEndsAnEmergencyCallThatRangAtARestart(t *testing.T) {
 // times keeps a small one, and after a restart its record still has every
 // hold, read back from the journal (#2016).
 func TestTheSnapshotStaysSmallAndTheHistoryComesFromTheJournal(t *testing.T) {
+	historyComesFromTheJournal(t, func(j *MemoryJournal) Journal { return j })
+}
+
+// newCallsJournal says of no call at once what it did so far, as of one that was
+// up for longer than a day.
+type newCallsJournal struct{ *MemoryJournal }
+
+func (newCallsJournal) OpenHistories(context.Context) (map[string]CallHistory, error) {
+	return map[string]CallHistory{}, nil
+}
+
+// A call that is not among those the journal gives back at once is asked for by
+// itself (#3595).
+func TestTheHistoryOfALongCallIsReadByItself(t *testing.T) {
+	historyComesFromTheJournal(t, func(j *MemoryJournal) Journal { return newCallsJournal{j} })
+}
+
+func historyComesFromTheJournal(t *testing.T, journal func(*MemoryJournal) Journal) {
 	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	s.cfg.Journal = journal(s.journal)
 	s.a1.Dial("202")
 	s.advance(time.Second)
 	app, err := s.ast.Application(context.Background())

@@ -71,7 +71,14 @@ func TestAFlowRecordsAllOfAPersonTheServerCalled(t *testing.T) {
 		must(t, call.Answer(ctx))
 		// The phone sends its tone all along: the person speaks
 		must(t, call.Hears(ctx, flowBeepTone))
-		time.Sleep(4 * time.Second) // the beep plays for one of them
+		// The three seconds count from when Asterisk records, which on a
+		// busy machine is a moment after the beep
+		for live := false; !live; time.Sleep(10 * time.Millisecond) {
+			var err error
+			live, err = pbx.ARI().LiveRecording(ctx, "callflows/1-"+id+"-1")
+			must(t, err)
+		}
+		time.Sleep(3 * time.Second)
 		must(t, call.SendDTMF(ctx, "#"))
 		_, err = pbx.WaitEnded(ctx, id)
 		must(t, err)

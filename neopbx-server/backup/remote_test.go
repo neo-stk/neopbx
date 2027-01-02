@@ -244,6 +244,7 @@ func (b brokenTarget) List(ctx context.Context) ([]target.Object, error) {
 	return nil, b.then(ctx, io.Discard)
 }
 func (b brokenTarget) Delete(context.Context, string) error { return nil }
+func (b brokenTarget) Try(context.Context) error            { return nil }
 func (b brokenTarget) Close() error                         { return nil }
 func (b brokenTarget) Get(ctx context.Context, _ string, w io.Writer) error {
 	if _, err := w.Write(b.head); err != nil {

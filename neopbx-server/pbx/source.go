@@ -99,6 +99,7 @@ func SystemConfig(cfg *config.Config, ariPassword string, modules []string) astc
 	s.Directories.Spool = cfg.AsteriskSpoolDir
 	s.Directories.Run = filepath.Dir(cfg.AsteriskControl)
 	s.ControlSocket = filepath.Base(cfg.AsteriskControl)
+	s.MaxFiles = maxFiles(s.MaxFiles, fileLimit())
 	s.UDP.Port = cfg.SIPPort
 	s.TCP.Port = cfg.SIPPort
 	s.TLS.Port = cfg.SIPTLSPort

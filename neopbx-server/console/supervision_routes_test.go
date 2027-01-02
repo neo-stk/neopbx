@@ -556,7 +556,7 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		qs.Follow(callsStore)
 		pres := presence.New(presence.Options{DB: db, Bus: bus})
 		callsStore.OnChange(pres.Invalidate)
-		supSvc := supervisor.New(db, nil, "en")
+		supSvc := supervisor.New(db, nil, nil)
 		parkStore := parking.For(callsStore)
 
 		src := &controlSource{dir: dir}

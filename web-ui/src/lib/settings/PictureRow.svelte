@@ -115,6 +115,7 @@
 					{accept}
 					disabled={busy}
 					bind:element={input}
+					bind:files={() => null, () => undefined}
 					aria-label={t('settings.appearance.picture_upload', { name: label })}
 					onchange={(e) => void pick(e.currentTarget.files)}
 				/>

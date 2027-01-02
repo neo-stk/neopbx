@@ -96,8 +96,8 @@ type Service struct {
 }
 
 // New makes the service. voice may be nil: refusals then only hang up.
-// language is the server's default language.
-func New(db *store.DB, voice *prompts.Library, language string) *Service {
+// language gives the server's default language.
+func New(db *store.DB, voice *prompts.Library, language func() string) *Service {
 	s := &Service{DB: db, changes: make(chan monitor.Change, 1024), tone: make(chan bool, 1)}
 	opts := monitor.Options{
 		Authorize: func(ctx context.Context, sup string, t engine.Target) error {
@@ -112,7 +112,7 @@ func New(db *store.DB, voice *prompts.Library, language string) *Service {
 	}
 	if voice != nil {
 		opts.Media = func(c *engine.Call, key string) []string {
-			p := prompts.Player{Library: voice, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", language),
+			p := prompts.Player{Library: voice, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", language()),
 				Department: c.DepartmentID()}
 			media, err := p.Media(prompts.Say(key, nil))
 			if err != nil {

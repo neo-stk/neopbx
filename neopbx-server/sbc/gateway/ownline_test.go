@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -107,7 +108,7 @@ func (d *lineDevice) line(t *testing.T) *ownLine {
 
 func (o *ownLine) calls112(t *testing.T, rtp int) *ownCall {
 	t.Helper()
-	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112")
+	c, err := o.begin("127.0.0.1:9", o.invites(t, 1, rtp), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,11 +235,11 @@ func TestACallWhosePhoneIsGoneGivesTheLineUp(t *testing.T) {
 	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		_, _ = rtp.WriteToUDP([]byte("sound"), first.b.phone.rtp.LocalAddr().(*net.UDPAddr))
 	}
-	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112"); err != errLineBusy {
+	if _, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false); err != errLineBusy {
 		t.Fatalf("a call whose phone talks loses the line: %v", err)
 	}
 	time.Sleep(400 * time.Millisecond) // the phone's battery is empty
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112")
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 3, 9), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +301,7 @@ func TestTwoCallsWithOneCallID(t *testing.T) {
 	o := d.line(t)
 	o.line.Calls = 2
 	first := o.calls112(t, 9)
-	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112")
+	second, err := o.begin("127.0.0.1:9", o.invites(t, 2, 9), "112", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,6 +471,14 @@ type aPhone struct {
 	mu    sync.Mutex
 	heard map[string][]string
 	there bool // it answers requests
+	asked map[string]int
+}
+
+// times is how often the phone got a request.
+func (p *aPhone) times(method string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.asked[method]
 }
 
 func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
@@ -479,7 +488,7 @@ func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	p := &aPhone{conn: conn, heard: map[string][]string{}, there: true}
+	p := &aPhone{conn: conn, heard: map[string][]string{}, asked: map[string]int{}, there: true}
 	go func() {
 		buf := make([]byte, 65536)
 		for {
@@ -495,6 +504,7 @@ func newAPhone(t *testing.T, at netip.AddrPort) *aPhone {
 			what := fmt.Sprint(m.Status)
 			if m.Request {
 				what = m.Method
+				p.asked[what]++
 			}
 			if list := p.heard[m.CallID()]; len(list) == 0 || list[len(list)-1] != what {
 				p.heard[m.CallID()] = append(list, what)
@@ -530,18 +540,37 @@ func (p *aPhone) said(callID string) string {
 const to112 = "<sip:112@h>"
 
 // A phone on hold sends nothing at all, as one does that leaves out silence. It is
-// asked before its call gives the line up, and any answer keeps the call, for a new
-// one as for the end after long silence. Only a phone that does not answer is gone.
+// asked before its call ends after long silence, and any answer keeps the call.
+func TestAPhoneThatAnswersKeepsItsCallThroughSilence(t *testing.T) {
+	t.Parallel()
+	d := newLineDevice(t)
+	o := d.line(t)
+	o.lost = 300 * time.Millisecond
+	held := newAPhone(t, o.opens(t))
+	held.sends("INVITE", "held", 1, to112)
+	eventually(t, "the phone is not asked again and again", func() bool { return held.times("OPTIONS") >= 3 })
+	if got := d.heard(); got != "112 200" || held.said("held") != "100 200 OPTIONS" {
+		t.Fatalf("a call on hold: the device got %s, its phone %s", got, held.said("held"))
+	}
+}
+
+// The same when a new call wants the line. Only a phone that does not answer is gone.
 func TestAPhoneThatAnswersKeepsItsCall(t *testing.T) {
 	t.Parallel()
 	d := newLineDevice(t)
 	o := d.line(t)
-	o.gone, o.lost = 200*time.Millisecond, 1500*time.Millisecond
+	o.gone = 200 * time.Millisecond
 	at := o.opens(t)
 	held, second := newAPhone(t, at), newAPhone(t, at)
+	silent := func() bool {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		return len(o.calls) == 1 && o.calls[0].quiet() >= o.gone
+	}
 	held.sends("INVITE", "held", 1, to112)
 	eventually(t, "the call is not answered", func() bool { return held.said("held") == "100 200" })
-	time.Sleep(3 * time.Second) // longer than the end after silence
+	// Heard a moment ago, the phone would not be asked
+	eventually(t, "the phone on hold is not silent", silent)
 	second.sends("INVITE", "second", 1, to112)
 	eventually(t, "the second call hears nothing", func() bool { return second.said("second") == "100 503" })
 	if got := d.heard(); got != "112 200" || held.said("held") != "100 200 OPTIONS" {
@@ -550,7 +579,7 @@ func TestAPhoneThatAnswersKeepsItsCall(t *testing.T) {
 	held.mu.Lock()
 	held.there = false // the battery is empty
 	held.mu.Unlock()
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, "the phone that is gone is not silent", silent)
 	second.sends("INVITE", "third", 1, to112)
 	eventually(t, "a phone that is gone keeps the line", func() bool { return second.said("third") == "100 200" })
 }
@@ -705,5 +734,334 @@ func TestTheLineIsNotForgottenAtOnce(t *testing.T) {
 	g.notKnown(t.Context())
 	if has() || o.reads("112") != "" {
 		t.Error("the line stays for good")
+	}
+}
+
+// A phone with +sip.instance="<urn:uuid:...>" in its Contact still stays registered while
+// the server is away, can unregister with expires=0 before +sip.instance, and receives
+// BYE/OPTIONS from the gateway during an emergency call, just like an ordinary Contact.
+func TestAPhoneWithInstanceParamRegistersAndEndsCalls(t *testing.T) {
+	for name, extra := range map[string]string{
+		"ordinary contact":  "",
+		"with sip.instance": `;+sip.instance="<urn:uuid:11111111-1111-1111-1111-111111111111>"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newLineDevice(t)
+			o := d.line(t)
+			reg := func(contact string) *sbc.Message {
+				raw := fmt.Sprintf("REGISTER sip:127.0.0.1 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:9;branch=z9hG4bK1\r\nFrom: <sip:dev-1@example.org>;tag=a\r\nTo: <sip:dev-1@example.org>\r\nCall-ID: reg1\r\nCSeq: 1 REGISTER\r\nContact: %s\r\nExpires: 300\r\nContent-Length: 0\r\n\r\n", contact)
+				m, err := sbc.ParseMessage([]byte(raw))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var reply []byte
+				if !o.registers("127.0.0.1:9", m, func(b []byte) { reply = b }) {
+					t.Fatal("REGISTER was not handled locally")
+				}
+				out, err := sbc.ParseMessage(reply)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return out
+			}
+			res := reg("<sip:dev-1@127.0.0.1:9>" + extra)
+			if got := res.Header("Contact"); got != "<sip:dev-1@127.0.0.1:9>;expires=60" {
+				t.Errorf("REGISTER reply Contact = %q, want <sip:dev-1@127.0.0.1:9>;expires=60", got)
+			}
+			unreg := reg("<sip:dev-1@127.0.0.1:9>;expires=0" + extra)
+			if got := unreg.Header("Contact"); got != "" {
+				t.Errorf("unregister reply Contact = %q, want empty", got)
+			}
+			body := "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 9 RTP/AVP 8\r\n"
+			inv, err := sbc.ParseMessage(fmt.Appendf(nil, "INVITE sip:112@127.0.0.1 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:9;branch=z9hG4bK2\r\nFrom: <sip:dev-1@example.org>;tag=a\r\nTo: <sip:112@example.org>\r\nCall-ID: c-inst\r\nCSeq: 1 INVITE\r\nContact: <sip:dev-1@127.0.0.1:9>%s\r\nContent-Type: application/sdp\r\nContent-Length: %d\r\n\r\n%s", extra, len(body), body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := o.begin("127.0.0.1:9", inv, "112", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { c.giveUp(false); c.dev.hangUp(); c.b.close(); o.drop(c) }()
+			bye := c.request("BYE")
+			if !strings.HasPrefix(string(bye), "BYE sip:dev-1@127.0.0.1:9 SIP/2.0\r\n") {
+				t.Errorf("gateway BYE = %q, want request to sip:dev-1@127.0.0.1:9", string(bye))
+			}
+		})
+	}
+}
+
+// Once a call on the site's own line is hung up before the device answered, the gateway
+// stops retransmitting INVITE 112 instead of placing a ghost emergency call later.
+// Without a hang-up, retransmissions still reach a device that becomes reachable shortly after.
+func TestDeviceCallStopsRetransmittingInviteAfterHangUp(t *testing.T) {
+	t.Run("hang up before first word", func(t *testing.T) {
+		d := newLineDevice(t)
+		d.set(func() { d.mute = true })
+		o := d.line(t)
+		c := o.calls112(t, 9)
+		defer func() { c.b.close(); o.drop(c) }()
+		eventually(t, "no initial INVITE", func() bool { return d.heard() != "" })
+		c.dev.hangUp()
+		time.Sleep(50 * time.Millisecond)
+		before := strings.Count(d.heard(), "112")
+		time.Sleep(1200 * time.Millisecond)
+		if after := strings.Count(d.heard(), "112"); after != before {
+			t.Errorf("device got %d INVITEs after hang-up (before %d): %s", after-before, before, d.heard())
+		}
+	})
+
+	t.Run("ordinary slow device without hang up", func(t *testing.T) {
+		d := newLineDevice(t)
+		d.set(func() { d.mute = true })
+		o := d.line(t)
+		c := o.calls112(t, 9)
+		defer func() { c.giveUp(false); c.dev.hangUp(); c.b.close(); o.drop(c) }()
+		eventually(t, "no initial INVITE", func() bool { return d.heard() != "" })
+		d.set(func() { d.mute = false; d.busy = false })
+		answered := false
+		for ev := range c.dev.out {
+			if ev.kind == deviceAnswered {
+				answered = true
+				c.dev.hangUp()
+				break
+			}
+			if ev.kind == deviceFailed {
+				break
+			}
+		}
+		if !answered {
+			t.Fatalf("ordinary call did not connect on retransmitted INVITE: %s", d.heard())
+		}
+	})
+}
+
+// scripted is a device that says only what a test has it say, and notes what it got.
+type scripted struct {
+	*deviceCall
+	conn net.PacketConn
+	from net.Addr
+	mu   sync.Mutex
+	got  []*sbc.Message
+	// offered runs in the call's own goroutine when the device makes it an offer
+	offered func()
+}
+
+func dialScripted(t *testing.T) *scripted {
+	t.Helper()
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	line := sbc.EmergencyLine{Address: "127.0.0.1", Port: conn.LocalAddr().(*net.UDPAddr).Port, User: "gateway", Password: "test-only"}
+	dev, err := openDevice(line, netip.MustParseAddr("127.0.0.1"), (&Gateway{}).log())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(dev.close)
+	s := &scripted{conn: conn}
+	go func() {
+		buf := make([]byte, 65536)
+		for {
+			n, from, err := conn.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if m, err := sbc.ParseMessage(buf[:n]); err == nil {
+				s.mu.Lock()
+				s.got, s.from = append(s.got, m), from
+				s.mu.Unlock()
+			}
+		}
+	}()
+	s.deviceCall = dev.dial("112", []byte("v=0\r\n"), func([]byte) []byte { s.offered(); return nil })
+	eventually(t, "no INVITE", func() bool { return s.count("INVITE", 1) > 0 })
+	return s
+}
+
+func (s *scripted) count(method string, seq uint64) (n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.got {
+		if m.Method == method && m.CSeqNumber() == seq {
+			n++
+		}
+	}
+	return n
+}
+
+// says answers the first INVITE.
+func (s *scripted) says(status int, lines ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, _ = s.conn.WriteTo(sbc.ResponseWith(s.got[0], status, "Answer", append(lines, fmt.Sprintf("Contact: <sip:l@%s>", s.conn.LocalAddr())), nil), s.from)
+}
+
+// A device whose first word comes after the gateway gave its call up has the INVITE all
+// the same, and would call the emergency services for nobody.
+func TestADeviceThatAnswersLateLosesTheCall(t *testing.T) {
+	const challenge = `WWW-Authenticate: Digest realm="line", nonce="n1", algorithm=MD5`
+	// takenBack has the device say 100 now, and the CANCEL come until it confirms the end
+	takenBack := func(t *testing.T, s *scripted) {
+		if n := s.count("CANCEL", 1); n != 0 {
+			t.Fatalf("%d CANCELs before the first word", n)
+		}
+		s.says(100)
+		time.Sleep(sipT1 / 2)
+		if n := s.count("CANCEL", 1); n != 1 {
+			t.Errorf("%d CANCELs right after the first word", n)
+		}
+		eventually(t, "no CANCEL is repeated", func() bool { return s.count("CANCEL", 1) >= 2 })
+		s.says(487)
+		eventually(t, "the end is not confirmed", func() bool { return s.count("ACK", 1) > 0 })
+		n := s.count("CANCEL", 1)
+		time.Sleep(1200 * time.Millisecond)
+		if more := s.count("CANCEL", 1); more != n {
+			t.Errorf("%d CANCELs after the end", more-n)
+		}
+	}
+	silent := func(t *testing.T, s *scripted) { // until the gateway gives the call up
+		began := time.Now()
+		var kinds []deviceKind
+		for ev := range s.out {
+			kinds = append(kinds, ev.kind)
+		}
+		if took := time.Since(began); took > deviceSilent+time.Second || !slices.Equal(kinds, []deviceKind{deviceFailed}) {
+			t.Fatalf("whoever dialled hears %v after %s", kinds, took)
+		}
+	}
+	for name, run := range map[string]func(t *testing.T, s *scripted){
+		"it tries": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			time.Sleep(time.Second)
+			takenBack(t, s)
+		},
+		"it takes the call": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			s.says(200)
+			eventually(t, "the call is not ended", func() bool { return s.count("ACK", 1) > 0 && s.count("BYE", 2) > 0 })
+			if s.count("CANCEL", 1) != 0 {
+				t.Error("a CANCEL for an answered call")
+			}
+		},
+		"it asks for the password": func(t *testing.T, s *scripted) {
+			silent(t, s)
+			s.says(401, challenge)
+			eventually(t, "no ACK", func() bool { return s.count("ACK", 1) > 0 })
+			time.Sleep(300 * time.Millisecond)
+			if s.count("INVITE", 2) != 0 {
+				t.Error("the call is dialled again with the password")
+			}
+		},
+		"after a hang-up": func(t *testing.T, s *scripted) {
+			s.hangUp()
+			time.Sleep(300 * time.Millisecond)
+			takenBack(t, s)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run(t, dialScripted(t))
+		})
+	}
+	// Both are there when the call looks, and it takes either first, so more than once
+	t.Run("a hang-up together with the question for the password", func(t *testing.T) {
+		t.Parallel()
+		for range 20 {
+			s := dialScripted(t)
+			s.mu.Lock()
+			asks, err := sbc.ParseMessage(sbc.ResponseWith(s.got[0], 401, "Unauthorized", []string{challenge}, nil))
+			s.mu.Unlock()
+			if err != nil {
+				t.Fatal(err)
+			}
+			offer, err := sbc.ParseMessage([]byte("UPDATE sip:gateway@127.0.0.1 SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1;branch=z9hG4bKu\r\nFrom: <sip:l@127.0.0.1>;tag=l\r\n" +
+				"To: <sip:gateway@127.0.0.1>;tag=g\r\nCall-ID: " + s.callID + "\r\nCSeq: 1 UPDATE\r\nContent-Type: application/sdp\r\nContent-Length: 5\r\n\r\nv=0\r\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.offered = func() {
+				s.in <- asks
+				s.hangUp()
+			}
+			s.in <- offer
+			eventually(t, "no ACK", func() bool { return s.count("ACK", 1) > 0 })
+			time.Sleep(50 * time.Millisecond)
+			if s.count("INVITE", 2) != 0 {
+				t.Fatal("the call is dialled again after the hang-up")
+			}
+		}
+	})
+}
+
+// A re-INVITE or UPDATE from a video phone with active audio and an inactive video line
+// must keep audio sendrecv, and an early UPDATE before the device sent SDP must not
+// produce a malformed 2-byte SDP body. Ordinary audio-only hold and resume offers keep
+// the same direction answers.
+func TestBridgeAgreedKeepsAudioActiveWithVideoAndEmptyBefore(t *testing.T) {
+	local := netip.MustParseAddr("127.0.0.1")
+	b, err := newBridge("20000-20999", local, local, local, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.close()
+	initial := []byte("v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40000 RTP/AVP 8\r\na=sendrecv\r\nm=video 40002 RTP/AVP 96\r\na=sendrecv\r\n")
+	if _, ok := b.offer(initial); !ok {
+		t.Fatal("offer rejected")
+	}
+	if got := b.agreed([]byte("v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40004 RTP/AVP 8\r\n"), nil, &b.phone); len(got) != 0 {
+		t.Errorf("early agreed before device SDP = %q, want empty", string(got))
+	}
+	b.phone.mu.Lock()
+	port := b.phone.to.Port()
+	b.phone.mu.Unlock()
+	if port != 40004 {
+		t.Errorf("phone RTP port after early update = %d, want 40004", port)
+	}
+	before := b.answer([]byte("v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 50000 RTP/AVP 8\r\na=sendrecv\r\nm=video 0 RTP/AVP 96\r\na=inactive\r\n"), &b.device, &b.phone)
+	for name, tc := range map[string]struct {
+		offer string
+		want  string
+	}{
+		"ordinary audio hold":             {offer: "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40004 RTP/AVP 8\r\na=sendonly\r\n", want: "a=recvonly"},
+		"ordinary audio resume":           {offer: "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40004 RTP/AVP 8\r\na=sendrecv\r\n", want: "a=sendrecv"},
+		"ordinary audio default":          {offer: "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40004 RTP/AVP 8\r\n", want: "a=sendrecv"},
+		"inactive video line":             {offer: "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40004 RTP/AVP 8\r\na=sendrecv\r\nm=video 0 RTP/AVP 96\r\na=inactive\r\n", want: "a=sendrecv"},
+		"session inactive audio sendrecv": {offer: "v=0\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\na=inactive\r\nm=audio 40004 RTP/AVP 8\r\na=sendrecv\r\n", want: "a=sendrecv"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := string(b.agreed([]byte(tc.offer), before, &b.phone))
+			audio, video, _ := strings.Cut(got, "m=video")
+			if video != " 0 RTP/AVP 96\r\na=inactive\r\n" {
+				t.Errorf("the video line says %q", video)
+			}
+			if !strings.Contains(audio, tc.want+"\r\n") || (tc.want != "a=inactive" && strings.Contains(audio, "a=inactive")) {
+				t.Errorf("agreed audio section = %q, want %s without a=inactive", audio, tc.want)
+			}
+		})
+	}
+}
+
+// When a phone answers a server challenge with a new INVITE on a different RTP port,
+// the site's emergency line updates the bridge so initial emergency audio reaches it.
+// An ordinary challenge keeping the same RTP port leaves the target unchanged.
+func TestOwnCallMovesUpdatesPhoneRTPPort(t *testing.T) {
+	for name, nextPort := range map[string]int{
+		"ordinary same port":       40000,
+		"new port after challenge": 40002,
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newLineDevice(t)
+			o := d.line(t)
+			c := o.calls112(t, 40000)
+			defer func() { c.giveUp(false); c.dev.hangUp(); c.b.close(); o.drop(c) }()
+			c.moves("127.0.0.1:9", o.invites(t, 2, nextPort).Bytes())
+			c.b.phone.mu.Lock()
+			got := c.b.phone.to.Port()
+			c.b.phone.mu.Unlock()
+			if int(got) != nextPort {
+				t.Errorf("phone RTP port after moves = %d, want %d", got, nextPort)
+			}
+		})
 	}
 }

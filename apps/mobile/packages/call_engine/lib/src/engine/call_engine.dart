@@ -38,6 +38,7 @@ class CallEngineConfig {
     AudioRouteController? audioRouteController,
     NoiseSuppressionController? noiseSuppressionController,
     this.mergeDelegate,
+    this.mayComeBack,
     this.audioCaptureConfig = const AudioCaptureConfig(),
     this.registerExpires = const Duration(seconds: 300),
     this.keepAliveInterval = const Duration(seconds: 25),
@@ -97,6 +98,12 @@ class CallEngineConfig {
 
   /// Optional server merge handler (`POST /api/calls/{id}/merge`) for three-way calls.
   final CallMergeDelegate? mergeDelegate;
+
+  /// Whether the call [callId], which the person left for another one, may go
+  /// on by itself now. [after] is the call that is over, null for one that
+  /// could not be placed. Asked where other engines may have calls too: a
+  /// call goes on by itself only when the person is in no other.
+  final bool Function(String callId, {String? after})? mayComeBack;
 
   /// Audio capture constraints (echo cancellation, noise suppression, AGC).
   final AudioCaptureConfig audioCaptureConfig;
@@ -418,7 +425,7 @@ class CallEngine {
       // Nothing came of it: the person is back where they were
       if (identical(_turnedTo, turn)) {
         _turnedTo = before;
-        await _backToDials();
+        await _backToDials(may: _mayComeBack);
         unawaited(_backToConversation(left));
       }
       rethrow;
@@ -871,7 +878,7 @@ class CallEngine {
     final call = _requireLiveCall(callId);
     if (!call.localHold) {
       if (call.putAside && call.ringsOut) {
-        await _backToDials();
+        await _backToDials(may: (other) => identical(other, call));
       }
       return;
     }
@@ -913,7 +920,8 @@ class CallEngine {
     if (!call.holdTaken) {
       await _withdrawOffer(call, pc);
     }
-    await pc.setRemoteAudioEnabled(enabled: true);
+    // Nothing is heard of a call that was left again meanwhile
+    await pc.setRemoteAudioEnabled(enabled: !call.localHold);
     _emit();
 
     // The server takes one re-INVITE at a time. A reconnect sends the
@@ -2312,9 +2320,9 @@ class CallEngine {
     _muteIdleMicrophone();
     await call.closePeerConnection();
     if (identical(_turnedTo, call)) {
-      await _backToDials();
+      await _backToDials(may: (other) => _mayComeBack(other, after: call));
       if (call.answeredAt == null) {
-        unawaited(_backToConversation(call.leftForIt));
+        unawaited(_backToConversation(call.leftForIt, after: call));
       }
     }
 
@@ -2407,9 +2415,9 @@ class CallEngine {
 
   /// The call the person turned to is over: a dial they left for it while it
   /// rang gets the microphone when it is answered.
-  Future<void> _backToDials() async {
+  Future<void> _backToDials({required bool Function(_ManagedCall call) may}) async {
     for (final call in _liveCalls()) {
-      if (call.putAside && call.ringsOut) {
+      if (call.putAside && call.ringsOut && may(call)) {
         call.putAside = false;
         await call.peerConnection?.setRemoteAudioEnabled(enabled: true);
       }
@@ -2417,11 +2425,16 @@ class CallEngine {
   }
 
   /// Nobody took the call the person placed: the conversation they left for it
-  /// ([left]) goes on. One they turned to meanwhile, or ended, stays as it is.
-  Future<void> _backToConversation(List<_ManagedCall> left) async {
+  /// ([left]) goes on. One they turned to meanwhile, or ended, stays as it is,
+  /// and so does any while the person is in another call: then they press
+  /// Resume.
+  Future<void> _backToConversation(List<_ManagedCall> left, {_ManagedCall? after}) async {
     for (final call in left) {
       if (call.isEnded || !call.localHold || !call.putAside) {
         continue;
+      }
+      if (_liveCalls().any((c) => c.ringsOut || c.answering) || !_mayComeBack(call, after: after)) {
+        return;
       }
       try {
         await resume(call.id);
@@ -2431,6 +2444,9 @@ class CallEngine {
       return;
     }
   }
+
+  bool _mayComeBack(_ManagedCall call, {_ManagedCall? after}) =>
+      _config.mayComeBack?.call(call.id, after: after?.id) ?? true;
 
   CallState _talkingState(_ManagedCall call) {
     if (call.localHold && !call.holdAsked) {

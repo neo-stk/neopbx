@@ -100,12 +100,26 @@ func TestASessionThatIsEndingCarriesItsEmergencyCallAlone(t *testing.T) {
 	}
 }
 
+// takingOver is an engine that does something right after an answer.
+type takingOver struct {
+	hangUps
+	then atomic.Pointer[func()]
+}
+
+func (e *takingOver) EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error) {
+	got, err := e.hangUps.EmergencyDevices(ctx)
+	if f := e.then.Swap(nil); f != nil {
+		(*f)()
+	}
+	return got, err
+}
+
 // The server starts during the call: the page's socket may be back before the
 // engine has the call, and stays until then.
 func TestTheSocketOfAnEndingSessionWaitsForTheEngineAfterAStart(t *testing.T) {
 	var ahead atomic.Int64
 	r := newRigWith(t, func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) })
-	calls := &hangUps{}
+	calls := &takingOver{}
 	r.proxy.EndCallsThrough(calls)
 	r.sessions.signOut("web1")
 	c, status := r.dial("account-1", "web1")
@@ -116,8 +130,16 @@ func TestTheSocketOfAnEndingSessionWaitsForTheEngineAfterAStart(t *testing.T) {
 	if r.sessions.endedForGood() {
 		t.Fatal("the session ended before the engine could say anything")
 	}
-	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true, SIPCalls: []string{"k"}}})
-	ahead.Store(int64(endingStart))
+	// The engine takes the call over just after it answered that it has none, and
+	// that is when its time after the start ends
+	took := make(chan struct{})
+	then := func() {
+		calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true, SIPCalls: []string{"k"}}})
+		ahead.Store(int64(endingStart))
+		close(took)
+	}
+	calls.then.Store(&then)
+	<-took
 	staysOpen(t, r, c)
 	calls.setEmergency(nil)
 	if code := closeCode(t, c); code != CloseSignedOut {

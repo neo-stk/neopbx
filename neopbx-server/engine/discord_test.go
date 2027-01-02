@@ -432,6 +432,20 @@ func (w *discordWorld) until(what string, ok func() bool) {
 	}
 }
 
+// untilNow is until with the clock standing still.
+func (w *discordWorld) untilNow(what string, ok func() bool) {
+	w.t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(2 * time.Millisecond) {
+		w.settle()
+		if ok() {
+			return
+		}
+		if time.Now().After(deadline) {
+			w.t.Fatalf("waited for %s; heard %s", what, w.said())
+		}
+	}
+}
+
 func (w *discordWorld) ended(id string) func() bool {
 	return func() bool {
 		r, ok := w.journal.Get(id)

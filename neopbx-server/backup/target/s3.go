@@ -370,8 +370,12 @@ func (t *s3Target) first(ctx context.Context, prefix string, n int) ([]s3Object,
 }
 
 func (t *s3Target) Mark(ctx context.Context) error {
-	sum := sha256.Sum256([]byte(markerText))
-	resp, err := t.do(ctx, http.MethodPut, t.objectURL(t.key(Marker), nil), strings.NewReader(markerText), int64(len(markerText)), hex.EncodeToString(sum[:]))
+	return t.putText(ctx, Marker, markerText)
+}
+
+func (t *s3Target) putText(ctx context.Context, name, text string) error {
+	sum := sha256.Sum256([]byte(text))
+	resp, err := t.do(ctx, http.MethodPut, t.objectURL(t.key(name), nil), strings.NewReader(text), int64(len(text)), hex.EncodeToString(sum[:]))
 	if err != nil {
 		return err
 	}
