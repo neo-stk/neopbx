@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // A hidden call goes out as the line's provider takes it (P161 (2)). Carrier

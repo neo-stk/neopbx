@@ -19,7 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // ColumnType is the kind of value a column holds, with its unit.

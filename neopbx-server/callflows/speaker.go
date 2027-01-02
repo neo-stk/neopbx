@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows/expr"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 // PromptSpeaker speaks the prompts of the catalogue from the server's

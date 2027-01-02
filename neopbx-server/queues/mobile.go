@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // mobileOffer is the outside leg of an offer to an agent's mobile (#313).

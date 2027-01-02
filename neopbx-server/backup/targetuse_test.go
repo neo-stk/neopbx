@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
 )
 
 // A target is refused for deletion while the schedule or a registered

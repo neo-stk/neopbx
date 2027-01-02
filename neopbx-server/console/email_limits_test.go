@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Mails that confirm an address are limited per account (one a minute),

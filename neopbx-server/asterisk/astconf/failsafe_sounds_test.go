@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 var (

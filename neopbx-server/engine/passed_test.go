@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // Whom the call was passed on to since it got its destination: kept over a

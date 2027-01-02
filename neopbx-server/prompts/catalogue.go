@@ -30,7 +30,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/say"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/say"
 )
 
 //go:embed catalogue.json lang/*.json lexicon/*.json

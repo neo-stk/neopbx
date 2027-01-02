@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
 )
 
 // JobSentiment scores the mood of a recorded call from its transcript

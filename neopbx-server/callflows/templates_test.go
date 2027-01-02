@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
 )
 
 // CatalogueEnv is the check's view of the real prompt catalogue.

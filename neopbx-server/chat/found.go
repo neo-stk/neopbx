@@ -8,9 +8,9 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/found"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // FoundFiles lists the chat's files a restored database does not know

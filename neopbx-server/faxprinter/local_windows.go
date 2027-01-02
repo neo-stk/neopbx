@@ -13,8 +13,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/paper"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // localWindows prints through the Windows print spooler: the pages are drawn

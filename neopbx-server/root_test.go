@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
 )
 
 // What the commands do when root runs them on the data folder of another

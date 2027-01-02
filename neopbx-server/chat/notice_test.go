@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	_ "github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore" // the queue destination kind
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/chat/channel"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	_ "github.com/neo-stk/neopbx/neopbx-server/queues/queuestore" // the queue destination kind
 )
 
 // notices records the supervisor notices as the mailer would queue them.

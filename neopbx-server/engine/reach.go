@@ -3,7 +3,7 @@ package engine
 import (
 	"errors"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // This file holds the one rule for which destinations a call may reach.

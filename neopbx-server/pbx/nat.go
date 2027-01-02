@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // natCheck keeps what the last check of the NAT settings found: it looks

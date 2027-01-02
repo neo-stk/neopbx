@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
 )
 
 // A colleague's extension dialled from a phone with a separator in front

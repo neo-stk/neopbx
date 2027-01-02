@@ -18,8 +18,8 @@ import (
 
 	_ "modernc.org/sqlite" // the driver of the staged copy's check
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/sqliteuri"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/sqliteuri"
 )
 
 // Payload paths of the database.

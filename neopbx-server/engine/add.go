@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Adding a party to a call (Engine.AddParty, docs/transfers.md, CALL-16).

@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail/mailtest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/signin"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/security"
 )
 
 func init() { signin.ResetAnswerTime = 0 }

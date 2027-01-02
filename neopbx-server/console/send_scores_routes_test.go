@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Who may send the mood scores of calls to a webhook or a lookup provider

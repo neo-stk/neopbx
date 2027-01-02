@@ -3,9 +3,9 @@ package calling
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/csvfile"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 func TestAnImportMatchesADIDExactlyByA3CXMaskOrNotAtAll(t *testing.T) {

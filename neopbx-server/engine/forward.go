@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // This file holds what features outside the engine package need to

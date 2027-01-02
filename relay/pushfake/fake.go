@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/relay"
-	"github.com/neodeskapp/neopbx/relay/protocol"
+	"github.com/neo-stk/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay/protocol"
 )
 
 const bundle = "org.neopbx.app"

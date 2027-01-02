@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakecrm"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakecrm"
 )
 
 // The server takes the answer to a sign-in only from the provider it

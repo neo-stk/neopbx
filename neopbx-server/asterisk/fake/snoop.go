@@ -3,7 +3,7 @@ package fake
 import (
 	"sort"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // The audio of snoop channels, as Asterisk's audiohooks carry it. A

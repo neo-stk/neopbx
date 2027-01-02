@@ -10,7 +10,7 @@ import (
 	"image/png"
 	"math"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // GrayPage is a printed page in gray at its resolution.
