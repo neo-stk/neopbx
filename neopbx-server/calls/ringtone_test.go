@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
-	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/forwarding"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/ringgroups"
 )
 
 // ringFreq is the first frequency of a tone zone's ringing tone, read from

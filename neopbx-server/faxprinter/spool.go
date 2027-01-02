@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // Spool takes the printouts the Windows printer writes into the account's

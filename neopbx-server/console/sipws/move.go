@@ -13,11 +13,11 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/sipkeep"
 )
 
 // Moving devices off an old SIP keeper (#2319). An update starts a newer

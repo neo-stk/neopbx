@@ -8,10 +8,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/ccitt"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/ccitt"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // What the service knows of a running fax besides the engine's reports

@@ -30,12 +30,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ws"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // Path is the console's events socket.

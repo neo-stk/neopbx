@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	intclock "github.com/neo-stk/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // In multi-company mode parking on and retrieving from a slot of another

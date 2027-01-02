@@ -5,7 +5,7 @@ package contract_test
 import (
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // The routes the console pages of trunks, numbers and call rules use

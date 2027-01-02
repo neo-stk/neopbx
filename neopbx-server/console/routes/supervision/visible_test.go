@@ -3,8 +3,8 @@ package supervision
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // The presence board shows a call as one's own to those on it now and to

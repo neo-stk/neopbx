@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/hotdesk"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	link "github.com/neo-stk/neopbx/neopbx-server/pbx"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // The pace of telling shared phones. A phone that changed hands is told at

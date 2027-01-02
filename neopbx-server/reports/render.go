@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
-	"github.com/neodeskapp/neopbx/neopbx-server/pdfdoc"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/exportfile"
+	"github.com/neo-stk/neopbx/neopbx-server/humanize"
+	"github.com/neo-stk/neopbx/neopbx-server/pdfdoc"
 )
 
 // Texts writes a report for people in one language: the report's name,

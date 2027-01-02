@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // An emergency call that carries the caller's location goes out through an

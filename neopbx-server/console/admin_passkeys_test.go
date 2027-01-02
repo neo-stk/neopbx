@@ -3,8 +3,8 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys/passkeytest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // withPasskeys signs the account in and adds a passkey for each name.

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys/passkeytest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // codeFrom signs in to ben's account with the right password and a code,

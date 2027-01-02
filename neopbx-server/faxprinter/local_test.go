@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp/ipptest"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp/ipptest"
 )
 
 // localOn is a computer whose CUPS is a scripted printer.

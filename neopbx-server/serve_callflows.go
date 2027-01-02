@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows"
+	"github.com/neo-stk/neopbx/neopbx-server/console/jobs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
 )
 
 // newFlowRuntime makes the engine side of call flows (docs/call-flows.md):

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/discord"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neo-stk/neopbx/neopbx-server/discord"
+	"github.com/neo-stk/neopbx/neopbx-server/discord/discordfake"
 )
 
 // Text from outside is plain in a message: no formatting, no link, no

@@ -5,12 +5,12 @@ import (
 	"testing"
 	"weak"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/parking"
-	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/conferences"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/hotdesk"
+	"github.com/neo-stk/neopbx/neopbx-server/parking"
+	"github.com/neo-stk/neopbx/neopbx-server/ringgroups"
 )
 
 // The stores of ring groups, parking, conferences and hot desking are one

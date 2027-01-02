@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // ErrDigits is returned for DTMF digits that are not 0-9, A-D, * or #.

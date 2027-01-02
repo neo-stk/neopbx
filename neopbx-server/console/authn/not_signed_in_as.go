@@ -3,7 +3,7 @@ package authn
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
 )
 
 // NotSignedInAs is a guard for routes that are closed while an admin is

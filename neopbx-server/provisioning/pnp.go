@@ -20,7 +20,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // SIP plug and play: a phone that starts sends a SUBSCRIBE with the event

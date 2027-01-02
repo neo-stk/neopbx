@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	link "github.com/neo-stk/neopbx/neopbx-server/pbx"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // oldFiles finds the phones whose last fetched file no longer matches

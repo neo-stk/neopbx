@@ -3,7 +3,7 @@ package supervision
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // A person's row on the live board and the switchboard shows their calls,

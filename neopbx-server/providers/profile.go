@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // The SIP headers a provider reads the caller's number from.

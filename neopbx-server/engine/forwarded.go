@@ -3,7 +3,7 @@ package engine
 import (
 	"cmp"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // What a call an extension forwards to an outside number shows
