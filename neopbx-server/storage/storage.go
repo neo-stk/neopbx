@@ -21,16 +21,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/media"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/fax"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/voicemail"
 )
 
 // The states of a disk.

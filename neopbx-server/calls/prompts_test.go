@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/pack"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/pack"
 )
 
 // promptPack is a sound pack with one German prompt, read from testdata,

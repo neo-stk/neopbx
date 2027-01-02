@@ -23,7 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite" // the SQLite driver
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/envvar"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/envvar"
 )
 
 // Dialect is the database a DB talks to.

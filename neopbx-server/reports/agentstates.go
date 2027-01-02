@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/queues/queuestore"
 )
 
 // StateTracker keeps how long queue agents spend in each state: it reads

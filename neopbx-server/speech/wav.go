@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
 )
 
 // SampleRate is the rate every engine gets: Whisper works on 16 kHz.

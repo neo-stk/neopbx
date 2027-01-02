@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Sign-in, the second factor, step-up, password links, sign in as, and

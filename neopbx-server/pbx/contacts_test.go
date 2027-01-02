@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // commandControl answers each command from a table.

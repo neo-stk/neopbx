@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/sipws"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // webDevices gives the web caller the store's web devices: the

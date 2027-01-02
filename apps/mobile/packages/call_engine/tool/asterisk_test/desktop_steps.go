@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 // The desktop app's steps (apps/mobile/tool/ci_desktop_calling.sh): the app

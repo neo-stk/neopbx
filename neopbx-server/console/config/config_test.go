@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pbxcli"
+	"github.com/neo-stk/neopbx/neopbx-server/pbxcli"
 )
 
 func env(values map[string]string) func(string) string {

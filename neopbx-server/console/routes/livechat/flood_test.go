@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	_ "github.com/neodeskapp/neopbx/neopbx-server/ringgroups" // the ring_group destination kind
-	"github.com/neodeskapp/neopbx/neopbx-server/widget"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	_ "github.com/neo-stk/neopbx/neopbx-server/ringgroups" // the ring_group destination kind
+	"github.com/neo-stk/neopbx/neopbx-server/widget"
 )
 
 // pushes counts the chat's pushes per account; everyone is online.

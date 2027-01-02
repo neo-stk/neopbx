@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // The Android app comes with the desktop app's release (the tag

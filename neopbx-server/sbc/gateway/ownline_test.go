@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // lineDevice stands for the device of a site's own line. It takes one call at a

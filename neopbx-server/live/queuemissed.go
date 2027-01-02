@@ -1,6 +1,6 @@
 package live
 
-import "github.com/neodeskapp/neopbx/neopbx-server/events"
+import "github.com/neo-stk/neopbx/neopbx-server/events"
 
 // TypeQueueMissedHandled says that someone handled an abandoned call on a
 // queue's follow-up list (#309), so the other lists drop it.

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // Asterisk calls a phone of a site at the port the relay registered it from,

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // The prompts the engine plays to a caller before it refuses a call, keys

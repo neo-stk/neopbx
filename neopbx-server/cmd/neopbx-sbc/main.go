@@ -25,8 +25,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/productversion"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc/gateway"
 )
 
 const usage = `neopbx-sbc: the remote site gateway of NeoPBX

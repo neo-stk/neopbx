@@ -35,17 +35,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/emailconfirm"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/admintoken"
+	"github.com/neo-stk/neopbx/neopbx-server/console/allowfrom"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/emailconfirm"
+	"github.com/neo-stk/neopbx/neopbx-server/console/housekeeping"
+	"github.com/neo-stk/neopbx/neopbx-server/console/session"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
 )
 
 // Options are what New needs.

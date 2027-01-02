@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 )
 
 // clock is a hand-moved clock in milliseconds.

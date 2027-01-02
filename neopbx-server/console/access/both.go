@@ -3,7 +3,7 @@ package access
 import (
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
 )
 
 // Both are the grants of an admin who is signed in as target: the rights both

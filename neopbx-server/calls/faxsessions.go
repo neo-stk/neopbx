@@ -5,9 +5,9 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ami"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/ami"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // amiPort is the manager interface's port of a test's Asterisk with

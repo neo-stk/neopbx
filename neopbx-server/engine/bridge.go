@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // A bridge is a trunk to another phone system, most often a second

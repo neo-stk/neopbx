@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
 )
 
 // The printer at sign-in (P94): with "Take printouts while NeoPBX is

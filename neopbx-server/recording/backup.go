@@ -3,8 +3,8 @@ package recording
 import (
 	"path/filepath"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // BackupGroup is the content group of the recordings in a backup. Admins

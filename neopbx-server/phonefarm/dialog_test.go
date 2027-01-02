@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/emiago/sipgo/sip"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 // natPeer is a far side built from plain UDP sockets that sends from one

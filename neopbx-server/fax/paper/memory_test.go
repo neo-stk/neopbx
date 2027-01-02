@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/paper"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // mostMemory is what printing may take at any moment, whatever the fax.

@@ -3,7 +3,7 @@ package recording
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 func TestDecideFollowsTheRules(t *testing.T) {

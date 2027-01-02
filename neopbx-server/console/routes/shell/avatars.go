@@ -5,10 +5,10 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/pictures"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
 )
 
 // avatar is one account with a picture in GET /api/users/avatars.

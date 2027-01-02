@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/firstowner"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // writeFirstOwnerFile writes the installer's file with the first owner

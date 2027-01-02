@@ -3,7 +3,7 @@ package callflows
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
 )
 
 // QueueStateOf answers the queue check from the queues' Manager: agents

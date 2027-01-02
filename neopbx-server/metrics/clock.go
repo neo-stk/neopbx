@@ -5,7 +5,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
+	"github.com/neo-stk/neopbx/neopbx-server/timesync"
 )
 
 // ClockMetrics is what the clock check found last.

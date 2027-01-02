@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 var _ asterisk.Recordings = (*Client)(nil)

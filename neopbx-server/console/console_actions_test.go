@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbxcli"
+	"github.com/neo-stk/neopbx/neopbx-server/openapi"
+	"github.com/neo-stk/neopbx/neopbx-server/pbxcli"
 )
 
 // consoleCall is a request the web app makes, found in its source.
