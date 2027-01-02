@@ -304,12 +304,33 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		// The save replaces all the keys, so one made on an older list would
 		// undo what somebody else changed since
+		// The device's own extension too: when that one moves to another company,
+		// the keys here would cross companies
+		targets := map[int64]int64{dev.ExtensionID: dev.DepartmentID}
+		for _, k := range checked {
+			if k.ExtensionID != nil {
+				targets[*k.ExtensionID] = world.Extensions[*k.ExtensionID].DepartmentID
+			}
+		}
+		if there, err := presence.HoldTargets(r.Context(), tx, targets); err != nil {
+			return err
+		} else if !there {
+			return routeutil.ErrChangedMeanwhile
+		}
 		if err := routeutil.LockRow(r.Context(), tx, "devices", dev.ID); err != nil {
+			return err
+		}
+		if err := presence.HoldKeys(r.Context(), tx, dev.ID); err != nil {
 			return err
 		}
 		now, err := presence.Keys(r.Context(), tx, dev.ID)
 		if err != nil {
 			return err
+		}
+		// A revision says nothing of the labels its reader may not see, and the
+		// ones kept above are from before the lock
+		if !sameKeys(old, now) {
+			return routeutil.ErrChangedMeanwhile
 		}
 		if cover(now, hidden); !routeutil.MatchesVersion(r, keysRevision(now)) {
 			return routeutil.ErrChangedMeanwhile

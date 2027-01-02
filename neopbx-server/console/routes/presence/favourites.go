@@ -135,14 +135,26 @@ func (h *handlers) setFavourites(w http.ResponseWriter, r *http.Request) {
 	}
 	var webChanged bool
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := presence.SetFavourites(ctx, tx, p.Account.ID, checked); err != nil {
+		targets := map[int64]int64{}
+		if hasExt {
+			targets[ext.ID] = ext.DepartmentID
+		}
+		for _, f := range checked {
+			targets[f.ExtensionID] = world.Extensions[f.ExtensionID].DepartmentID
+		}
+		if there, err := presence.HoldTargets(ctx, tx, targets); err != nil {
 			return err
+		} else if !there {
+			return presence.ErrKeyTargetHidden
 		}
 		if hasExt {
 			var err error
 			if webChanged, err = presence.SyncFavouritesToWebDevices(ctx, tx, ext.ID, checked); err != nil {
 				return err
 			}
+		}
+		if err := presence.SetFavourites(ctx, tx, p.Account.ID, checked); err != nil {
+			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{
 			Action:     "account.favourites_updated",

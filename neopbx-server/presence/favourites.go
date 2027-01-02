@@ -143,10 +143,11 @@ func SyncFavouritesFromKeys(ctx context.Context, tx *store.Tx, accountID int64, 
 }
 
 // SyncFavouritesToWebDevices replaces the BLF keys on every web device of
-// extensionID with items while preserving non-BLF keys in order. It returns
+// extensionID with items while preserving non-BLF keys in order. It comes
+// before SetFavourites in a transaction (HoldTargets). It returns
 // true when at least one web device was updated.
 func SyncFavouritesToWebDevices(ctx context.Context, tx *store.Tx, extensionID int64, items []Favourite) (bool, error) {
-	rows, err := tx.Query(ctx, `SELECT id FROM devices WHERE extension_id = ? AND kind = 'web' ORDER BY id`, extensionID)
+	rows, err := tx.Query(ctx, `SELECT id FROM devices WHERE extension_id = ? AND kind = 'web' ORDER BY id`+tx.Pick("", " FOR NO KEY UPDATE"), extensionID)
 	if err != nil {
 		return false, fmt.Errorf("list web devices: %w", err)
 	}
@@ -167,6 +168,9 @@ func SyncFavouritesToWebDevices(ctx context.Context, tx *store.Tx, extensionID i
 		return false, nil
 	}
 	for _, devID := range devIDs {
+		if err := HoldKeys(ctx, tx, devID); err != nil {
+			return false, err
+		}
 		existing, err := Keys(ctx, tx, devID)
 		if err != nil {
 			return false, err

@@ -274,3 +274,47 @@ func TestADeviceOfAnEmergencyCallLeavesWithThePersonWhoCalled(t *testing.T) {
 		})
 	}
 }
+
+// Replacing a device waits for whoever saves its keys, who holds the device
+// first and then the keys, and the two never wait for each other.
+func TestReplacingADeviceWaitsForASaveOfItsKeys(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x, _, ben, ids := handOverSetup(t, f)
+		soft := ids["Softphone"]
+		rec := journalCall("e", f.s.now().Add(-time.Minute))
+		rec.Emergency = true
+		rec.Legs = []engine.LegRecord{{Channel: "e-1", Role: engine.RoleCaller, ExtensionID: idText(x.ID), DeviceID: idText(soft), StartedAt: rec.StartedAt}}
+		f.tx(func(tx *store.Tx) error {
+			if _, err := tx.Exec(f.ctx, `INSERT INTO device_keys (device_id, position, kind, label) VALUES (?, 1, 'line', 'before')`, soft); err != nil {
+				return err
+			}
+			return writeCall(f.ctx, tx, rec)
+		})
+		x.AccountID = &ben
+		var effect MoveEffect
+		var replaced error
+		err := storetest.Behind(t, db, func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `SELECT id FROM devices WHERE id = ?`+tx.Pick("", " FOR UPDATE"), soft)
+			return err
+		}, func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE device_keys SET label = 'saved' WHERE device_id = ?`, soft)
+			return err
+		}, func() {
+			replaced = db.InTx(f.ctx, func(tx *store.Tx) (err error) {
+				effect, err = f.s.UpdateExtension(f.ctx, tx, x)
+				return err
+			})
+		})
+		if err != nil || replaced != nil {
+			t.Fatalf("the save: %v; the replacement: %v", err, replaced)
+		}
+		var label string
+		if len(effect.Added) != 1 {
+			t.Fatalf("added %+v", effect.Added)
+		}
+		if err := db.QueryRow(f.ctx, `SELECT label FROM device_keys WHERE device_id = ?`, effect.Added[0].ID).Scan(&label); err != nil || label != "saved" {
+			t.Errorf("the new device's key: %q %v, want the saved one", label, err)
+		}
+	})
+}
