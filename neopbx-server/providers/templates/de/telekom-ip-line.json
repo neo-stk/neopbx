@@ -89,6 +89,11 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "audio_maybe_unencrypted"
+        }
+      ],
       "fields": [
         {
           "id": "auth_login",

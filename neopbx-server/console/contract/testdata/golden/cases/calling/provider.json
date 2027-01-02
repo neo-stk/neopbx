@@ -145,11 +145,10 @@
          "inbound_source": "request_uri",
          "network_header": "pai",
          "notes": [
-          "Keep the postal service address correct in the Plusnet account. Plusnet uses it for emergency calls.",
-          "NAT is allowed. Leave STUN disabled and turn off SIP ALG.",
-          "Leave the SIP proxy field empty in the standard setup.",
-          "Use the assigned number block prefix, including the area code, as the SIP login.",
-          "Each block of 10, 100 or 1000 numbers has its own SIP login and its own line. The logins of one account share the password set in the Plusnet portal."
+          "The user name is the block's number with its area code and without the extension.",
+          "The sign-in data are in the provider's customer portal.",
+          "Switch SIP ALG off in your router.",
+          "Keep the address of each number up to date with the provider: it decides which emergency centre answers."
          ],
          "privacy_id": true
         },

@@ -47,6 +47,14 @@
         "MAINGAU switches on SRTP with keys in the SDP (RFC 4568) over the unencrypted transport, offered in RTP/AVP.",
         "User name and authentication name are the same, from the data sheet in the customer portal; the caller's number goes in the user part of From. Several numbers use the same login."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "ipv6_only"
+        }
+      ],
       "fields": [
         {
           "id": "login",

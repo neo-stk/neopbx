@@ -72,6 +72,29 @@
         "Innosoft's 3CX profile sends the caller's number with extension in the display name of From (\"+4353522072071\" <sip:u+435352207207@trunk.innofon.at:5160>); without a valid number there only the head number is shown. Its example INVITE also carries P-Asserted-Identity with the head number and P-Preferred-Identity with the number and extension.",
         "Two or more Innosoft trunks on one system need a change on Innosoft's side first."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "MyInno"
+          }
+        },
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "trunk.innofon.at, innotrunk.at"
+          }
+        },
+        {
+          "text": "user_is_number",
+          "values": {
+            "example": "u+435352207207"
+          }
+        },
+        {
+          "text": "several_lines_ask"
+        }
+      ],
       "fields": [
         {
           "id": "host",

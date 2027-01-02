@@ -42,6 +42,11 @@
         "COM-IN names no transport; sip.com-in.net publishes SRV records for SIP over UDP on port 5060 only (DNS, 2026-12-10).",
         "One user name and password from the order confirmation carry all numbers (SIP trunk with different numbers); the caller's number goes in P-Preferred-Identity."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

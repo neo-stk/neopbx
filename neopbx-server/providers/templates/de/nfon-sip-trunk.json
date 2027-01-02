@@ -92,6 +92,14 @@
         "Without CLIP no screening NFON replaces a caller ID that is not one of the trunk's numbers.",
         "The former Deutsche Telefon Standard registrar sip.dtst.de was switched off on 1 June 2026; its trunks use this platform."
       ],
+      "hints": [
+        {
+          "text": "incoming_international"
+        },
+        {
+          "text": "clip_order"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -226,6 +234,14 @@
         "Choose the international format for incoming numbers in the PBX endpoint's template in the configuration portal; national is the other choice.",
         "Without CLIP no screening NFON replaces a caller ID that is not one of the trunk's numbers.",
         "The former Deutsche Telefon Standard registrar sip.dtst.de was switched off on 1 June 2026; its trunks use this platform."
+      ],
+      "hints": [
+        {
+          "text": "incoming_international"
+        },
+        {
+          "text": "clip_order"
+        }
       ],
       "fields": [
         {

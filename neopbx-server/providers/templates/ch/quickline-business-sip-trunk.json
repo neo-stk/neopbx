@@ -52,6 +52,20 @@
         "The registrar's IP address, the user name and password and the number block come from the Aarenet SIP Trunk Config Center; the main number registers in the national form (0449980510) with a separate authentication name.",
         "Hold goes as a=sendonly; fax as G.711 A-law. No ALG in the system or the NAT router."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "Aarenet SIP Trunk Config Center"
+          }
+        },
+        {
+          "text": "alg_off"
+        }
+      ],
       "fields": [
         {
           "id": "host",

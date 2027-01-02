@@ -127,6 +127,23 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "proxy_per_line",
+          "values": {
+            "proxies": "business02.mnet-voip.de … business09.mnet-voip.de, business11.mnet-voip.de, business12.mnet-voip.de, business13.mnet-voip.de"
+          }
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "login",

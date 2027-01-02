@@ -107,6 +107,26 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -273,6 +293,29 @@
         "t38": false,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "encryption_enable"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -423,6 +466,29 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "fixed_ip"
+        },
+        {
+          "text": "no_nat"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "clip_order"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "numbers",

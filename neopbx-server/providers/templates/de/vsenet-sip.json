@@ -97,6 +97,20 @@
         "G.722 works only within VSE NET's network; calls into the public network use G.711 A-law. Fax goes as G.711 A-law up to 9600 bit/s; there is no T.38.",
         "Signalling must come from the address and port that registered; VSE NET does not support encryption."
       ],
+      "hints": [
+        {
+          "text": "login_split"
+        },
+        {
+          "text": "keep_port"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
+        }
+      ],
       "fields": [
         {
           "id": "host",

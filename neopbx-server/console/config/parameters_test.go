@@ -1,6 +1,11 @@
 package config
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestSessionParametersShowEffectiveLimits(t *testing.T) {
 	for _, saved := range []map[string]string{nil, {"session.idle_seconds": "59", "session.max_age_seconds": "3599"}} {
@@ -56,5 +61,32 @@ func TestParametersNameTheSourceAndHideSecrets(t *testing.T) {
 	}
 	if p := by["NEOPBX_DATABASE_URL"]; !p.Secret {
 		t.Errorf("the database address can hold a password: %+v", p)
+	}
+}
+
+// The English file carries the line of the settings table, so the page and
+// the env file template say the same, and holds no setting that is gone.
+func TestTheLanguageFilesNameEverySetting(t *testing.T) {
+	raw, err := os.ReadFile("../static/files/lang/en.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var en struct {
+		Server struct {
+			Parameters map[string]string `json:"parameters"`
+		} `json:"server"`
+	}
+	if err := json.Unmarshal(raw, &en); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range Settings {
+		name := strings.TrimPrefix(TextKey(s.Env), "server.parameters.")
+		if got := en.Server.Parameters[name]; got != s.About {
+			t.Errorf("en.json server.parameters.%s is %q, the settings table says %q", name, got, s.About)
+		}
+		delete(en.Server.Parameters, name)
+	}
+	for name := range en.Server.Parameters {
+		t.Errorf("server.parameters.%s names no setting", name)
 	}
 }

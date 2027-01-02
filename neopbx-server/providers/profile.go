@@ -52,8 +52,9 @@ type Profile struct {
 	// CallLimit is the provider's published number of calls at once, 0
 	// for none.
 	CallLimit int `json:"call_limit"`
-	// Notes are the sentences of the template an admin should read:
-	// quirks, emergency, NAT and limit notes.
+	// Hints is what a person adding the line has to know or do. The API
+	// answers them as Notes, in the reader's language.
+	Hints []Hint   `json:"-"`
 	Notes []string `json:"notes"`
 }
 
@@ -140,9 +141,6 @@ func (v Variant) profile() Profile {
 		p.PrivacyID = c.Privacy == "id"
 		p.HidesOnPrivacy = p.PrivacyID
 		p.AnonymousFrom = c.AnonymousFrom == nil || *c.AnonymousFrom
-		if c.Notes != "" {
-			p.Notes = append(p.Notes, c.Notes)
-		}
 	} else {
 		p.PrivacyID, p.AnonymousFrom = true, true
 	}
@@ -151,23 +149,11 @@ func (v Variant) profile() Profile {
 	}
 	if e := v.Emergency; e != nil {
 		p.EmergencyNumbers = slices.Clone(e.Numbers)
-		if e.Notes != "" {
-			p.Notes = append(p.Notes, e.Notes)
-		}
 	}
 	if l := v.Limits; l != nil {
 		p.CallLimit = l.MaxChannels
-		if l.Notes != "" {
-			p.Notes = append(p.Notes, l.Notes)
-		}
 	}
-	if n := v.NAT; n != nil {
-		p.Notes = append(p.Notes, n.Notes...)
-	}
-	p.Notes = append(p.Notes, v.Quirks...)
-	if p.Notes == nil {
-		p.Notes = []string{}
-	}
+	p.Hints, p.Notes = v.Hints, []string{}
 	if p.EmergencyNumbers == nil {
 		p.EmergencyNumbers = []string{}
 	}

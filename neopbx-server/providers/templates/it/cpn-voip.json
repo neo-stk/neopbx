@@ -73,6 +73,20 @@
         "The VoIP user name (6554xxxxxx) and its password are not the website login: they are in the customer area under Servizi Attivi, CheapVoIP. CPN names sip.cpn.it as the SIP proxy; its Zoiper guide still writes sip.cheapnet.it, which has the same address.",
         "Fax goes as T.38."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "Servizi Attivi › CheapVoIP"
+          }
+        },
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "6554xxxxxx"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

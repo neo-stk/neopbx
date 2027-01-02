@@ -36,6 +36,26 @@
         "VOIP2GSM wants the caller's number in national form (089123456789, never +49) and number presentation and suppression in the display name.",
         "VOIP2GSM names no transport; a.vsip.eu publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263). Keep the NAT binding alive every 30 seconds."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "a.vsip.eu"
+          }
+        },
+        {
+          "text": "user_called",
+          "values": {
+            "name": "SIP-ID"
+          }
+        },
+        {
+          "text": "portal_switch",
+          "values": {
+            "option": "SIP-Trunk"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

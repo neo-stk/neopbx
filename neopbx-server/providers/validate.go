@@ -62,6 +62,9 @@ func (t Template) check(document map[string]any) error {
 }
 
 func (v Variant) check() error {
+	if err := checkHints(v.Hints); err != nil {
+		return err
+	}
 	fields := map[string]Field{}
 	for _, field := range v.Fields {
 		if _, ok := fields[field.ID]; ok {
@@ -232,7 +235,7 @@ func isHost(host string) bool {
 
 func metadata(path string) bool {
 	root, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
-	return slices.Contains([]string{"id", "label_key", "fields", "citations", "unknown"}, root)
+	return slices.Contains([]string{"id", "label_key", "fields", "hints", "citations", "unknown"}, root)
 }
 
 func (v Variant) checkCitations(settings map[string]any, urls map[string]bool) error {

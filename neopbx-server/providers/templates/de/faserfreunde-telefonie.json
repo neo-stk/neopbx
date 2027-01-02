@@ -33,6 +33,23 @@
         "faserfreunde require SIP over IPv6; over IPv4 telephony works only now and then or not at all.",
         "faserfreunde name no transport. sip.epcan.eu publishes SRV records for SIP over UDP and TCP on port 5060, sip-0.epcan.net none (DNS, 2026-12-10); UDP works with both."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip.epcan.eu, sip-0.epcan.net"
+          }
+        },
+        {
+          "text": "user_called",
+          "values": {
+            "name": "Anschlussnummer"
+          }
+        },
+        {
+          "text": "ipv6_only"
+        }
+      ],
       "fields": [
         {
           "id": "host",

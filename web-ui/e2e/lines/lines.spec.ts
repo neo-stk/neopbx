@@ -213,7 +213,7 @@ test.describe('Providers', () => {
 			// The template names no proxy and no domain, so the sheet asks for neither
 			await expect(sheet.getByLabel('Outbound proxy')).toHaveCount(0);
 			await expect(sheet.getByLabel('SIP domain')).toHaveCount(0);
-			await expect(sheet.getByText('Leave the SIP proxy field empty in the standard setup.')).toBeVisible();
+			await expect(sheet.getByText('Switch SIP ALG off in your router.')).toBeVisible();
 			await expectNoAxeViolations(page);
 
 			await sheet.getByLabel('Name', { exact: true }).fill(name);

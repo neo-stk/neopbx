@@ -95,6 +95,23 @@
         "Several numbers can ride on one URI: the called number arrives in the national form in the user part of To, and the number shown for an outgoing call goes in P-Preferred-Identity (national form) once messagenet has switched that on for the URI; the display name of From works too.",
         "Fax goes as T.38 with redundancy (the Wildix guide sets redundancy:400)."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "Dettagli numero"
+          }
+        },
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "5xxxxxx"
+          }
+        },
+        {
+          "text": "numbers_enable"
+        }
+      ],
       "fields": [
         {
           "id": "login",

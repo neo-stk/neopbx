@@ -72,6 +72,21 @@
         "Port 5060 takes SIP from Switzerland, Liechtenstein and a list of European countries; port 56565 from every country.",
         "RTP comes from 178.250.134.101 and 178.250.134.102, ports 40000 to 50000. Calls arrive in the national form (0441234567) unless iWay changes it. Fax goes as G.711 A-law; there is no T.38. CLIP no screening is off unless ordered."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "clip_order"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "178.250.134.101, 178.250.134.102",
+            "ports": "UDP 40000–50000"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

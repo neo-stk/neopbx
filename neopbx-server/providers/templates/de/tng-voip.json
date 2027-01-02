@@ -73,6 +73,26 @@
         "Incoming numbers arrive without the leading 0 in the request URI; on number blocks also in P-Called-Party-ID. Local callers arrive without their area code unless TNG is asked to send the national form.",
         "Keep the source address and port of the registration for every call. Fax with T.38 depends on the domain; TNG has no REFER transfer and no MWI."
       ],
+      "hints": [
+        {
+          "text": "server_from_access",
+          "values": {
+            "example": "sip-gk.tng.de"
+          }
+        },
+        {
+          "text": "user_is_number",
+          "values": {
+            "example": "431…"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "keep_port"
+        }
+      ],
       "fields": [
         {
           "id": "host",

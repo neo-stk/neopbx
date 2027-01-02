@@ -36,6 +36,20 @@
         "The number registers with its area code, such as 03023125000; the user name (lcm…) and password are on the order confirmation. lünecom's guide shows the registrar in its screenshot of the settings.",
         "lünecom names no transport; sip.luenecom.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_letter"
+        },
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "lcm…"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

@@ -142,6 +142,17 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "redundant_servers"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "host",
@@ -335,6 +346,17 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "redundant_servers"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "host",

@@ -77,6 +77,11 @@
         "outbox drops P-Preferred-Identity; numbers in other forms (+, 0, 00) are normalised best effort.",
         "The access data with user, password and registrar comes with the order."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

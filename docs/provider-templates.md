@@ -53,7 +53,8 @@ the recommended transport is offered and whether a citation names a source.
 | `session_timers` | Asterisk's SIP session timer `mode`, minimum `min_seconds` and requested `interval_seconds`. |
 | `limits` | `multiple_registrations` and `multiple_channels` say whether the account can have more than one. `max_registrations` and `max_channels` hold published caps. Use `notes` for plan-dependent limits and exceptions. |
 | `nat` | `force_rport`, `rewrite_contact`, `symmetric_rtp` and plain-language `notes`. |
-| `quirks` | Short sentences about settings that need more context. |
+| `quirks` | Short English sentences about settings that need more context, for whoever maintains the template. The console does not show them, nor the `notes` of the other fields. |
+| `hints` | What a person adding the line has to know or do, shown in the Add trunk sheet in their language. Each entry names a `text` and, where it has placeholders, its `values`; see [Hints](#hints). |
 | `fields` | The account inputs. Each entry has a field `id`, a translation `label_key` and a `required` flag. The IDs are `login`, `auth_login`, `password`, `numbers`, `domain`, `host` and `proxy`. `per_number` marks a value the provider hands out for each number (each number's own password) or each block (its own login), only in a variant with `login_per_number` or `login_per_block`. Only `proxy` for the outbound proxy may be optional; left empty, requests go to the registrar itself. |
 | `citations` | Maps variant-relative JSON paths to one or more URLs from `sources`. A path can cover a whole group when its sources support every value in that group. Use individual paths when different values come from different sources. The variant ID, field definitions, citations and unknown list are catalog metadata. |
 | `unknown` | Variant-relative paths for omitted settings that the sources did not establish. For example, `/media/opus` means the sources did not establish Opus support. An explicit `false` records a documented negative. |
@@ -68,6 +69,28 @@ without `+`), `international_00` (international access prefix `00`) or
 template's country; the loader refuses it for a country without one). Other
 number format fields also accept `national` (including the national prefix)
 and `subscriber` (local number without the area code).
+
+## Hints
+
+A hint is one of a fixed set of sentences, so one translation serves every template:
+
+```json
+"hints": [
+  { "text": "alg_off" },
+  { "text": "firewall", "values": { "addresses": "192.0.2.0/24", "ports": "UDP 5060, UDP 10000–20000" } }
+]
+```
+
+The texts are `server.provider_hints.<text>` in the language files, the set with its values is
+`hintValues` in `providers/hints.go`, and the loader refuses a hint that is not in it. Values read
+the same in every language: addresses, ports, an example login, or the provider's own word for a
+menu or an option.
+
+Give a hint only for something the person has to do (order, switch on, open in the firewall) or
+look up (where the login is, what it looks like). A protocol detail the template already sets
+belongs in `quirks`. What the provider says about emergency calls always gets a hint, also when the
+server already does it. A new sentence needs its row in `hintValues` and its text in all 26 language
+files.
 
 ## Add a product
 
@@ -447,7 +470,8 @@ the format:
 | CLIR | `Profile.PrivacyID` and `AnonymousFrom` give the line's way to hide a number (`engine.Trunk.HideMode`): an anonymous From where the provider takes one, else the real number with `Privacy: id`, else none, and a hidden call does not use the line. `Profile.HidesOnPrivacy` is set only when the template's CLIR says `privacy: id`; only then does a hidden call on a P-Preferred-Identity line carry the real number in that header. A template without CLIR says nothing about how its provider hides a number, so such lines send an anonymous From alone; a template gains its CLIR when its provider's documents are read. calling.md has the details. |
 | Dialled numbers | `Profile.DialFormat`, the first format of the list the engine can write. |
 | Inbound number | `Profile.InboundSource`, `InboundHeader` and `InboundFormat`. |
-| Emergency, limits, NAT notes, quirks | `Profile.EmergencyNumbers`, `CallLimit` and `Notes` for the admin. |
+| Emergency, limits | `Profile.EmergencyNumbers` and `CallLimit`. |
+| Hints | `Profile.Hints`; the API answers them as the profile's `notes`, in the reader's language. |
 | Media | `Codecs`, `T38` (UDPTL with redundancy), `DTMF`, `SRTP` (required) or `SRTPOptional`, both SDES over TLS. |
 | Keep-alive | `QualifySeconds` for OPTIONS; `KeepAliveSeconds` for CRLF on TCP and TLS, with OPTIONS off. |
 | Session timers | `SessionTimers`, `SessionMinSeconds`, `SessionExpiresSeconds`. |

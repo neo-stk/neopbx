@@ -238,6 +238,8 @@ reads its setting from there needs a restart to see a new value.
 1. Add a row to `config.Settings` in `console/config/config.go` with its default and what it does.
 2. Add the same row to the table in `console/config/doc.go`.
 3. Read it in `config.Load` into a field of `Config`.
+4. Put what it does into every language file under `server.parameters.<name>` (lower case, without
+   `NEOPBX_`). The English text is the row's; `TestTheLanguageFilesNameEverySetting` compares them.
 
 `TestTheDocNamesEverySetting` compares the table with `Settings`, and
 `TestEveryVariableInTheCodeIsASetting` fails for a `NEOPBX_` variable the code reads that is not

@@ -57,6 +57,20 @@
         "OVHcloud's 3CX guide writes the main number and the presented number in the form 0033…; its Asterisk example dials national numbers (01 to 07, 09) and receives calls for the numbers in the national form.",
         "OVHcloud's Asterisk example allows G.711 only and registers for 1800 seconds."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "VoIP & Fax › Informations SIP"
+          }
+        },
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "0033…"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

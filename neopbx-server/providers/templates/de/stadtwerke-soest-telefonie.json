@@ -37,6 +37,11 @@
         "Each number has its own user name and password in the letter with the SIP access data.",
         "Stadtwerke Soest names no transport; sip.stadtwerke-soest.de publishes SRV records for SIP over UDP and TCP on port 5060 (DNS, 2026-12-10)."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

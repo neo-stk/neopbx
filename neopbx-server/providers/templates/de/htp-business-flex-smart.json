@@ -114,6 +114,20 @@
         "CLIP no screening is always on: From may carry any number while P-Asserted-Identity carries one of the trunk's.",
         "Fax goes in the audio; htp has no T.38. Turn ECM off on fax machines."
       ],
+      "hints": [
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "keep_port"
+        },
+        {
+          "text": "fax_ecm"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -285,6 +299,20 @@
         "Each trunk needs its own source port, and the address and port must not change while registered; keep the audio on the same public address.",
         "CLIP no screening is always on: From may carry any number while P-Asserted-Identity carries one of the trunk's.",
         "Fax goes in the audio; htp has no T.38. Turn ECM off on fax machines."
+      ],
+      "hints": [
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "keep_port"
+        },
+        {
+          "text": "fax_ecm"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
       ],
       "fields": [
         {

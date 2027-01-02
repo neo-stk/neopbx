@@ -78,6 +78,14 @@
         "htp's SBC takes SIP over UDP only.",
         "G.722 is switched off on this trunk at present."
       ],
+      "hints": [
+        {
+          "text": "server_in_your_network"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "host",

@@ -51,6 +51,14 @@
         "The user name is the phone number in the national form (051XXXXXXX); Ehiweb's support sends the password and the settings on request.",
         "Registrar, proxy and SIP domain are all sip.vivavox.it on UDP 5060. Ehiweb names G.729 as its preferred codec; NeoPBX offers G.711 on this line."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_support"
+        }
+      ],
       "fields": [
         {
           "id": "password",

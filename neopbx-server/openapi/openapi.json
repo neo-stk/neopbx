@@ -82557,7 +82557,7 @@
           "notes": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "Sentences of the template an admin should read."
+            "description": "What a person adding the line has to know or do, in the reader's language."
           }
         },
         "description": "How the call engine writes numbers for this provider and reads its calls."
@@ -106664,7 +106664,7 @@
           },
           "about": {
             "type": "string",
-            "description": "What it does, in English."
+            "description": "What it does, in the reader's language."
           }
         },
         "description": "A documented setting of the server."

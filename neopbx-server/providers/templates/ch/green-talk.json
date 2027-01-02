@@ -39,6 +39,17 @@
         "The number registers with its area code; the SIP user name and password are in my.green.ch under Telefonie, or in the letter sent with the order.",
         "Green names no transport; sip.green.ch publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "my.green.ch › Telefonie"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

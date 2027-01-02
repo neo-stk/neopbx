@@ -73,6 +73,27 @@
         "Over a Magenta business line voice is prioritised when the system marks it with TOS 184 (DSCP 46).",
         "Magenta is the brand of T-Mobile Austria and UPC Austria since May 2019, so UPC business lines are Magenta's now."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "address_enable"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "195.34.155.128/28, 195.58.163.0/25",
+            "ports": "UDP 5060, UDP 1024–65535"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

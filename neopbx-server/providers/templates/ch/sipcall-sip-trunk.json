@@ -57,6 +57,11 @@
         "One registration with the trunk main number carries every trunk participant; calls arrive with the called number in To.",
         "For SIP over TLS sipcall names a separate SIPS server on port 5061 (3CX guide). sipcall's FreePBX guide switches forced rport off and sends RTP keep-alives every second."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        }
+      ],
       "fields": [
         {
           "id": "host",

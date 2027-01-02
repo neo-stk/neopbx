@@ -51,6 +51,14 @@
         "sipload names port 5060 and no transport; the registrar's NAPTR record offers SIP over UDP only (DNS, 2026-12-10).",
         "A proxy (sip.sipload.com) is needed only in exceptional cases."
       ],
+      "hints": [
+        {
+          "text": "user_looks",
+          "values": {
+            "example": "sipxxxxxx"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

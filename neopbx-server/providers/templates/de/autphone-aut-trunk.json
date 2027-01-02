@@ -55,6 +55,29 @@
         "The account registers with its main number (032…) as the user name; the SIP user name from autphone's info sheet is the authentication name. Registering each number on its own needs autphone's support.",
         "Signalling goes to voip.autphone.com on UDP port 55060, not 5060. DTMF goes in RTP or in band."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "login_letter"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "udp_timeout",
+          "values": {
+            "seconds": "180"
+          }
+        },
+        {
+          "text": "firewall_all",
+          "values": {
+            "addresses": "176.124.36.0/24"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "auth_login",

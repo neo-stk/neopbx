@@ -11,8 +11,9 @@ import (
 
 // parameters answers GET /api/system/parameters: every documented setting
 // with its value, where it comes from and whether a change needs a
-// restart. ?q= matches part of the name, the saved key or the text;
-// ?source= keeps one source. It reads the configuration of this start and
+// restart. The text is in the reader's language. ?q= matches part of the
+// name, the saved key or the text, the English one too; ?source= keeps one
+// source. It reads the configuration of this start and
 // the settings saved now, so a saved value the server has not read yet
 // shows as saved.
 func (h *handlers) parameters(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +43,11 @@ func (h *handlers) parameters(w http.ResponseWriter, r *http.Request) {
 		if source != "" && p.Source != source {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.SavedKey+" "+p.About), q) {
+		english, key := p.About, config.TextKey(p.Name)
+		if text := kit.T(r, key, nil); text != key {
+			p.About = text
+		}
+		if q != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.SavedKey+" "+english+" "+p.About), q) {
 			continue
 		}
 		match = append(match, p)

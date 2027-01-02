@@ -9,6 +9,10 @@
   ],
   "sources": [
     {
+      "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/",
+      "read_date": "2026-12-30"
+    },
+    {
       "url": "https://www.easybell.de/hilfe/telefon-konfiguration/allgemein/allgemeine-anleitung-zur-voip-konfiguration/",
       "read_date": "2026-12-10"
     },
@@ -58,6 +62,13 @@
       "foreign_numbers": {
         "display": true
       },
+      "emergency": {
+        "numbers": [
+          "110",
+          "112"
+        ],
+        "notes": "easybell calls the emergency centre for the address of the customer's account, whatever number the call shows, and wants 110 and 112 exactly as dialled and G.711 A-law."
+      },
       "media": {
         "codecs": [
           "g722",
@@ -76,6 +87,26 @@
         "The SIP user name and password are in the customer portal under the line's settings. Older accounts use the number as the user name, newer ones a name of their own.",
         "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
         "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
+      ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_codec"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
+        }
       ],
       "fields": [
         {
@@ -97,6 +128,9 @@
       "citations": {
         "/auth": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
+        ],
+        "/emergency": [
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/"
         ],
         "/foreign_numbers": [
           "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
@@ -127,7 +161,6 @@
         "/caller_id",
         "/clir",
         "/dial_formats",
-        "/emergency",
         "/inbound",
         "/keep_alive",
         "/media/opus",
@@ -174,6 +207,13 @@
       "foreign_numbers": {
         "display": true
       },
+      "emergency": {
+        "numbers": [
+          "110",
+          "112"
+        ],
+        "notes": "easybell calls the emergency centre for the address of the customer's account, whatever number the call shows, and wants 110 and 112 exactly as dialled and G.711 A-law."
+      },
       "media": {
         "codecs": [
           "g722",
@@ -192,6 +232,26 @@
         "The SIP user name and password are in the customer portal under the line's settings. Older accounts use the number as the user name, newer ones a name of their own.",
         "Keep G.711 A-law among the codecs: easybell needs it for emergency calls.",
         "To show the caller's number on forwarded calls, choose \"PBX determines caller ID (CLIP No Screening)\" for the connection in my.easybell. From-Display, Preferred-Identity and Asserted-Identity all work as the field."
+      ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_codec"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
+        }
       ],
       "fields": [
         {
@@ -213,6 +273,9 @@
       "citations": {
         "/auth": [
           "https://en.easybell.de/help/telephone-configuration/general/voip-experteneinstellungen/"
+        ],
+        "/emergency": [
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/"
         ],
         "/foreign_numbers": [
           "https://en.easybell.de/help/questions/questions-concerning-the-telephone-connection/answer/configure-clip-no-screening/",
@@ -244,7 +307,6 @@
         "/caller_id",
         "/clir",
         "/dial_formats",
-        "/emergency",
         "/inbound",
         "/keep_alive",
         "/media/opus",

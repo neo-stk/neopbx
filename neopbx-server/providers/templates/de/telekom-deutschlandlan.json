@@ -133,6 +133,14 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "registration_number_form"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -335,6 +343,14 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "registration_number_form"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -515,6 +531,14 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "fixed_ip"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "numbers",

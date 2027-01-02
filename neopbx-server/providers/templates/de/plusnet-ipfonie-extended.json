@@ -79,6 +79,20 @@
         "t38": true,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "user_block_prefix"
+        },
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "emergency_address"
+        }
+      ],
       "fields": [
         {
           "id": "login",

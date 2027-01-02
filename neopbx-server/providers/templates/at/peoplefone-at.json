@@ -70,6 +70,24 @@
         "The registrar or proxy, the SIP user name (also the authentication name) and the password are in the customer account under SIP-Setup, SIP-Credentials.",
         "peoplefone's guide also lists G.729 and Opus; Opus works only between peoplefone customers. Signalling also answers on port 6000, and TLS on 5061."
       ],
+      "hints": [
+        {
+          "text": "login_portal_at",
+          "values": {
+            "place": "SIP-Setup › SIP-Credentials"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "95.128.80.2–95.128.80.9",
+            "ports": "UDP 8000–60000"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

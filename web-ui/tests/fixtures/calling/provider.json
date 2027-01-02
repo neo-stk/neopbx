@@ -50,10 +50,9 @@
 					"emergency_numbers": [],
 					"call_limit": 0,
 					"notes": [
-						"Keep the postal service address correct in the Plusnet account. Plusnet uses it for emergency calls.",
-						"NAT is allowed. Leave STUN disabled and turn off SIP ALG.",
-						"Leave the SIP proxy field empty in the standard setup.",
-						"Use the full assigned individual number, including the area code, as the SIP login."
+						"The user name is the phone number, written like 03023125000.",
+						"Switch SIP ALG off in your router.",
+						"Keep the address of each number up to date with the provider: it decides which emergency centre answers."
 					]
 				}
 			}

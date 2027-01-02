@@ -373,7 +373,7 @@ func TestTelekomTrunkTakesItsProxyTimersAndProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := basic.Profile(""); p.NetworkHeader != HeaderPAI || p.CallerIDFormat != "national" || len(p.Notes) == 0 {
+	if p, _ := basic.Profile(""); p.NetworkHeader != HeaderPAI || p.CallerIDFormat != "national" || len(p.Hints) == 0 {
 		t.Fatalf("Plusnet Basic profile: %+v", p)
 	}
 }

@@ -40,6 +40,14 @@
         "The SIP login and password are in the letter \"Ihre Zugangsdaten\".",
         "Intersaar names no transport; neither intersaar.de nor sip.intersaar.de publishes NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        },
+        {
+          "text": "emergency_as_dialled"
+        }
+      ],
       "fields": [
         {
           "id": "login",

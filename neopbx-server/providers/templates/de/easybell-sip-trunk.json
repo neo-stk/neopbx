@@ -6,6 +6,10 @@
   "product": "SIP-Trunk",
   "sources": [
     {
+      "url": "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/",
+      "read_date": "2026-12-30"
+    },
+    {
       "url": "https://www.easybell.de/hilfe/telefon-konfiguration/allgemein/so-koennen-sie-telefonie-verschluesseln/",
       "read_date": "2026-12-05"
     },
@@ -95,7 +99,7 @@
           "110",
           "112"
         ],
-        "notes": "Dial emergency short codes as written."
+        "notes": "easybell calls the emergency centre for the address of the customer's account, whatever number the call shows, and wants 110 and 112 exactly as dialled and G.711 A-law."
       },
       "registration": {
         "expiry_seconds": 1800
@@ -117,6 +121,26 @@
         "codec_order": "preferred",
         "g722": true
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
+        },
+        {
+          "text": "emergency_codec"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -142,6 +166,7 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
         ],
         "/emergency": [
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/",
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/foreign_numbers": [
@@ -265,7 +290,7 @@
           "110",
           "112"
         ],
-        "notes": "Dial emergency short codes as written."
+        "notes": "easybell calls the emergency centre for the address of the customer's account, whatever number the call shows, and wants 110 and 112 exactly as dialled and G.711 A-law."
       },
       "registration": {
         "expiry_seconds": 1800
@@ -288,6 +313,26 @@
         "codec_order": "preferred",
         "g722": true
       },
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "clip_portal",
+          "values": {
+            "option": "PBX determines caller ID (CLIP No Screening)"
+          }
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_line_place"
+        },
+        {
+          "text": "emergency_codec"
+        }
+      ],
       "fields": [
         {
           "id": "login",
@@ -313,6 +358,7 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
         ],
         "/emergency": [
+          "https://www.easybell.de/hilfe/fragen/fragen-zum-telefonanschluss/antwort/die-erreichbarkeit-von-notrufnummern-sicherstellen/",
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/foreign_numbers": [

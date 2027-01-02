@@ -99,6 +99,17 @@
         "t38": false,
         "dtmf": "rfc4733"
       },
+      "hints": [
+        {
+          "text": "ds_lite"
+        },
+        {
+          "text": "emergency_address"
+        },
+        {
+          "text": "emergency_site_number"
+        }
+      ],
       "fields": [
         {
           "id": "login",

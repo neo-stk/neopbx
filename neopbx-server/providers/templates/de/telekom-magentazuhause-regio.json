@@ -44,6 +44,17 @@
         "Telekom names port 5060. The registrar host has no address record, only NAPTR and SRV records for SIP over UDP on port 5060 (DNS, 2026-12-10), so the line leaves the port to DNS.",
         "Older Speedport routers need the area code dialled for local calls."
       ],
+      "hints": [
+        {
+          "text": "auth_user_looks",
+          "values": {
+            "example": "0228…@mzregio.de"
+          }
+        },
+        {
+          "text": "password_contract"
+        }
+      ],
       "fields": [
         {
           "id": "auth_login",

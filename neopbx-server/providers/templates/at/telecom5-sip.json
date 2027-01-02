@@ -47,6 +47,14 @@
         "Telecom5's Asterisk example registers with the number in the form 43… as the extension that takes the calls (register => user:password@voice.at.telecom5.net/43xxx).",
         "Telecom5 names no transport; voice.at.telecom5.net publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263)."
       ],
+      "hints": [
+        {
+          "text": "user_called",
+          "values": {
+            "name": "Tc5user"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

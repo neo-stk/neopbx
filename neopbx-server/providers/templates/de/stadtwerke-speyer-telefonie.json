@@ -38,6 +38,11 @@
         "Stadtwerke Speyer names no transport; sip.swsglasfaser.de publishes no NAPTR or SRV records (DNS, 2026-12-10), so SIP goes over UDP (RFC 3263).",
         "One login carries all numbers of the letter (SIP trunk with different numbers); the caller's number goes in the user part of From."
       ],
+      "hints": [
+        {
+          "text": "login_letter"
+        }
+      ],
       "fields": [
         {
           "id": "login",

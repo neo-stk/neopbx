@@ -132,6 +132,17 @@
         "method": "rfc3261",
         "expiry_seconds": 600
       },
+      "hints": [
+        {
+          "text": "user_with_domain"
+        },
+        {
+          "text": "emergency_as_dialled"
+        },
+        {
+          "text": "emergency_connection_first"
+        }
+      ],
       "fields": [
         {
           "id": "login",

@@ -44,6 +44,17 @@
         "fonial names no transport; sip.plusnet.de publishes SRV records for SIP over UDP (DNS, 2026-12-10).",
         "fonial asks for RTP encryption to be off."
       ],
+      "hints": [
+        {
+          "text": "login_portal"
+        },
+        {
+          "text": "proxy_from_access",
+          "values": {
+            "example": "proxyXX.sip.plusnet.de"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "proxy",

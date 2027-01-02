@@ -79,6 +79,27 @@
         "Drei's media gateways send from 194.24.130.128 to 194.24.130.254, RTP on UDP 20000 to 59999.",
         "Over a Drei internet line: UDP port 5060 without encryption."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "auth_user_looks",
+          "values": {
+            "example": "+43123456789@festnetz.drei.at"
+          }
+        },
+        {
+          "text": "own_access_only"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "194.24.130.128–194.24.130.254",
+            "ports": "UDP 20000–59999"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "auth_login",
@@ -201,6 +222,27 @@
         "Incoming calls name the called number in To or P-Called-Party-ID; the Request-URI holds the head number only.",
         "Drei's media gateways send from 194.24.130.128 to 194.24.130.254, RTP on UDP 20000 to 59999.",
         "Over another provider's internet line: TLS on port 5062 with SRTP switched on but not enforced; Drei has to enable the line's address first."
+      ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "auth_user_looks",
+          "values": {
+            "example": "+43123456789@festnetz.drei.at"
+          }
+        },
+        {
+          "text": "address_enable"
+        },
+        {
+          "text": "firewall",
+          "values": {
+            "addresses": "194.24.130.128–194.24.130.254",
+            "ports": "UDP 20000–59999"
+          }
+        }
       ],
       "fields": [
         {

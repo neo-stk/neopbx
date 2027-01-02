@@ -8,7 +8,7 @@
   way, asked in plain words; for a template only the fields its variant
   names, labelled with the provider's own words (providers.fields.*),
   with the template's notes as hints (GET /api/providers/{id},
-  profile.notes, in the provider documentation's language); for a
+  profile.notes, in the reader's language); for a
   generic trunk every field. An account where every number signs in by
   itself (login_per_number) takes its numbers one per row, each with its
   own login where the provider gives one per number, and adds one line
@@ -627,7 +627,7 @@
 				{/if}
 				{#if notes.length}
 					<Notice tone="info" title={t('trunks.notes_title', { provider: chosen.provider })}>
-						<ul class="notes" lang="en">
+						<ul class="notes">
 							{#each notes as n, i (i)}<li>{n}</li>{/each}
 						</ul>
 					</Notice>

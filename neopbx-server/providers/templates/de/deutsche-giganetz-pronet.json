@@ -78,6 +78,23 @@
         "The number format is set per connection: 00, +, country code without prefix, or national with 0.",
         "Deutsche GigaNetz supports no encryption of SIP or RTP."
       ],
+      "hints": [
+        {
+          "text": "user_called",
+          "values": {
+            "name": "Anschlussnummer"
+          }
+        },
+        {
+          "text": "alg_off"
+        },
+        {
+          "text": "udp_timeout",
+          "values": {
+            "seconds": "600"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "host",

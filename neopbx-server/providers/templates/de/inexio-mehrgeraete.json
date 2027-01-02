@@ -105,6 +105,23 @@
         "The user name is the number in international form without + (4968314711).",
         "inexio supports no encryption."
       ],
+      "hints": [
+        {
+          "text": "main_number_first"
+        },
+        {
+          "text": "user_is_number",
+          "values": {
+            "example": "4968314711"
+          }
+        },
+        {
+          "text": "udp_timeout",
+          "values": {
+            "seconds": "60"
+          }
+        }
+      ],
       "fields": [
         {
           "id": "login",

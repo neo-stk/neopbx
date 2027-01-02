@@ -87,7 +87,9 @@ type providerPage struct {
 	Country string     `json:"country"`
 }
 
-func providerOf(t providers.Template, withProfile bool) provider {
+// providerOf shows a template. With r it carries each variant's profile, whose
+// notes are the template's hints in the reader's language.
+func providerOf(t providers.Template, r *http.Request) provider {
 	p := provider{ID: t.ID, Country: t.Country, Provider: t.Provider, Product: t.Product,
 		Aliases: append([]string{}, t.Aliases...), Sources: []string{}, Variants: []providerVariant{}}
 	for _, s := range t.Sources {
@@ -105,8 +107,15 @@ func providerOf(t providers.Template, withProfile bool) provider {
 		for _, f := range v.Fields {
 			pv.Fields = append(pv.Fields, providerField{ID: f.ID, LabelKey: f.LabelKey, Required: f.Required, PerNumber: f.PerNumber})
 		}
-		if withProfile {
+		if r != nil {
 			if prof, err := t.Profile(v.ID); err == nil {
+				for _, h := range prof.Hints {
+					vars := kit.Vars{}
+					for name, value := range h.Values {
+						vars[name] = value
+					}
+					prof.Notes = append(prof.Notes, kit.T(r, h.TextKey(), vars))
+				}
 				pv.Profile = &prof
 			}
 		}
@@ -134,7 +143,7 @@ func (h *handlers) listProviders(w http.ResponseWriter, r *http.Request) {
 	items := []provider{}
 	for i, t := range list {
 		if i >= offset && len(items) < limit {
-			items = append(items, providerOf(t, false))
+			items = append(items, providerOf(t, nil))
 		}
 	}
 	kit.OK(w, r, providerPage{Items: items, Total: len(list), Limit: limit, Offset: offset, Country: plan.Country})
@@ -150,7 +159,7 @@ func (h *handlers) getProvider(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "provider", err)
 		return
 	}
-	kit.OK(w, r, providerOf(t, true))
+	kit.OK(w, r, providerOf(t, r))
 }
 
 // Trunks.
