@@ -356,3 +356,34 @@ func mobileGoesOn(t *testing.T, refused bool) {
 		t.Errorf("line 3 was dialled %d times while line 2 rings", n)
 	}
 }
+
+// The mobile rings over the line's second server while the first is down, and
+// the call log has the agent as who answered, with the line and the number.
+func TestAnAgentsMobileRingsOverTheSecondServerAndTheCallIsTheirs(t *testing.T) {
+	h, carrier, _ := mobileHarness(t, func(r *engine.Routing, c *engine.Config) {
+		tr := r.Trunks["1"]
+		tr.Second = true
+		r.Trunks["1"] = tr
+		c.TrunkDown = func(id string) bool { return id == "1" }
+	})
+	second := h.ast.AddPhone("trk-1"+engine.SecondServerSuffix, asterisk.Party{}, fake.Behaviour{AnswerAfter: 2 * time.Second, DTMF: "1", DTMFAfter: time.Second})
+	h.m.opts.Announcer = &heard{}
+	h.agents(1, fake.Behaviour{})
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 1, func(q *Queue) { q.RingMobiles, q.Ring = true, 20*time.Second }))
+	k[0].Dial("801")
+	h.advance(2500 * time.Millisecond)
+	if by := h.rec("c1").AnsweredBy; by != nil {
+		t.Errorf("answered by %+v before the agent took the call", by)
+	}
+	h.advance(2 * time.Second)
+	if len(carrier.Dials()) != 0 || !k[0].TalksTo(second) {
+		t.Fatalf("the first server has %d dials, the call over the second is up: %v", len(carrier.Dials()), k[0].TalksTo(second))
+	}
+	k[0].HangUp()
+	h.settle()
+	if by := h.rec("c1").AnsweredBy; by == nil || by.ExtensionID != "a1" || by.TrunkID != "1" || by.Number != mobileA1 {
+		t.Errorf("answered by %+v, want a1 over line 1", by)
+	}
+	h.assertClean()
+}

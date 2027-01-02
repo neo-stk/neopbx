@@ -160,7 +160,7 @@ func (c *Call) divertChecked(number, byExtensionID string, check func(Decision) 
 	// Someone else chose where the call goes now (P147a)
 	taken = true
 	if d.Kind == DecideInternal {
-		c.dest = d.Destination
+		c.goesTo(d.Destination)
 		if d.Destination.Kind == DestinationExtension {
 			x := d.Destination.Extension
 			c.rec.To = Party{ExtensionID: x.ID, Extension: x.Number, Name: x.Name, Number: d.Dialled}
@@ -243,7 +243,7 @@ func (c *Call) divertTo(dest Destination, byExtensionID string) error {
 	}
 	c.closeSegment("diverted")
 	c.state = CallRouting
-	c.dest = dest
+	c.goesTo(dest)
 	c.Logger().Info("diverted", "by", byExtensionID, "dest_kind", dest.Kind)
 	c.publish(LiveCallChanged)
 	c.Enter(app)

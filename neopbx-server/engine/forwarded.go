@@ -63,7 +63,7 @@ func (c *Call) DialOwnNumber(l *Leg) (*Leg, bool) {
 	}
 	left := c.e.cfg.OutboundRingTimeout - c.e.now().Sub(l.StartedAt)
 	tried := l.Trunk + " " + l.shown.E164
-	if c.ended || left <= 0 || c.TrunkUnusable(l.Trunk) != "" || c.ownNumber[tried] {
+	if c.ended || left <= 0 || c.LineUnusable(l.shown) != "" || c.ownNumber[tried] {
 		return nil, false
 	}
 	if c.ownNumber == nil {

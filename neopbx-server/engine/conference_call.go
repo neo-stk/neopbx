@@ -281,10 +281,11 @@ func (e *Engine) decideCallIn(ctx context.Context, r *Routing, u Extension, numb
 
 // dialNext rings the number through the next line that can take the call.
 func (d *confDial) dialNext(c *Call) error {
+	d.trunks = c.Servers(d.trunks)
 	for d.next < len(d.trunks) {
 		choice := d.trunks[d.next]
 		d.next++
-		if choice.Skipped != "" || c.e.trunkUnusable(c, choice.TrunkID, false) != "" {
+		if choice.Skipped != "" || c.LineUnusable(choice) != "" {
 			continue
 		}
 		leg, err := c.DialTrunk(choice, d.anonymous)

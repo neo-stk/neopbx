@@ -597,6 +597,9 @@ type Call struct {
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
+	// passed are the extensions a queue, a ring group or a forward passed the
+	// call on to since it got its destination (PassedTo).
+	passed []string
 	// rebounds are asked before voicemail and afterGiveUp, the last one
 	// first, when nobody takes a call people sent elsewhere (AddRebound).
 	rebounds []rebound
@@ -947,7 +950,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		return
 	}
 	dest := d.Destination
-	c.dest = dest
+	c.goesTo(dest)
 	c.Trace(TraceDestination, reachRef(dest), "")
 	if dest.Kind == DestinationExtension {
 		c.rec.To = Party{ExtensionID: dest.Extension.ID, Extension: dest.Extension.Number, Name: dest.Extension.Name, Number: d.Dialled}
@@ -1118,6 +1121,33 @@ func (c *Call) State() CallState { return c.state }
 
 // Ended reports whether the call is over.
 func (c *Call) Ended() bool { return c.ended }
+
+// goesTo gives the call the destination it is for from now on.
+func (c *Call) goesTo(dest Destination) { c.dest, c.passed = dest, nil }
+
+// PassedTo says that a queue, a ring group or a forward passes the call on to
+// ref. An extension takes it as one it was called at: its voicemail is where
+// the call goes when nobody answers.
+func (c *Call) PassedTo(ref Ref) {
+	if ref.Kind == DestinationExtension {
+		c.passed = append(c.passed, ref.ID)
+	}
+}
+
+// CalledExtensions are the extensions the call is for, the one it was passed
+// on to last first and the one it was called at last.
+func (c *Call) CalledExtensions() []string {
+	out := slices.Clone(c.passed)
+	slices.Reverse(out)
+	if c.dest.Kind == DestinationExtension {
+		id := c.dest.ID
+		if id == "" {
+			id = c.dest.Extension.ID
+		}
+		out = append(out, id)
+	}
+	return out
+}
 
 // Destination returns what the dialled number led to.
 func (c *Call) Destination() Destination { return c.dest }
@@ -1659,6 +1689,14 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	c.giveUp(outcome, cause)
 }
 
+// nextFor asks Config.Next for the application that takes a call nobody took.
+func (c *Call) nextFor(outcome Outcome) Application {
+	if c.e.cfg.Next == nil {
+		return nil
+	}
+	return c.e.cfg.Next(c, outcome)
+}
+
 func (c *Call) giveUp(outcome Outcome, cause asterisk.Cause) {
 	slot := c.offSlot
 	if slot != nil && slot.back(c, outcome) {
@@ -1668,18 +1706,33 @@ func (c *Call) giveUp(outcome Outcome, cause asterisk.Cause) {
 	if c.Rebound(outcome) {
 		return
 	}
-	if c.e.cfg.Next != nil {
-		if next := c.e.cfg.Next(c, outcome); next != nil {
-			c.Enter(next)
-			return
+	next, after := c.nextFor(outcome), func() Application {
+		f := c.afterGiveUp
+		c.afterGiveUp = nil
+		if f == nil {
+			return nil
+		}
+		return f(outcome)
+	}
+	if next != nil && c.afterGiveUp != nil && len(c.passed) > 0 {
+		// Only whom the call was passed on to takes it: who transferred it
+		// comes first, and the mailbox when they do not take it either
+		passed := c.passed
+		c.passed = nil
+		own := c.nextFor(outcome)
+		c.passed = passed
+		if own == nil {
+			if back := after(); back != nil {
+				next = back
+			}
 		}
 	}
-	if f := c.afterGiveUp; f != nil {
-		c.afterGiveUp = nil
-		if next := f(outcome); next != nil {
-			c.Enter(next)
-			return
-		}
+	if next == nil {
+		next = after()
+	}
+	if next != nil {
+		c.Enter(next)
+		return
 	}
 	if slot != nil && slot.stays(c, outcome) {
 		return
@@ -1742,6 +1795,9 @@ func (c *Call) Rebound(outcome Outcome) bool {
 		if t, ok := next.(TimedRing); ok && b.RingFor > 0 {
 			t.SetRingTimeout(b.RingFor)
 		}
+		// Whoever takes it back stands where they stood before
+		c.passed = nil
+		c.PassedTo(b.Ref)
 		c.Enter(next)
 		return true
 	}
@@ -1795,6 +1851,10 @@ func (c *Call) markAnswered(leg *Leg, now time.Time) {
 			c.rec.AnsweredBy.Extension = u.Number
 			c.rec.AnsweredBy.Name = u.Name
 		}
+	} else if x := leg.mobileOf; x.ID != "" {
+		// Somebody took it on their own mobile: the call is theirs, over that
+		// line and number
+		c.rec.AnsweredBy.ExtensionID, c.rec.AnsweredBy.Extension, c.rec.AnsweredBy.Name = x.ID, x.Number, x.Name
 	}
 }
 
@@ -1827,6 +1887,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.dropWaits()
 	pickedUp := c.pickedUp
 	c.pickedUp = false
+	c.passed = nil
 	c.cancelTimers()
 	c.lineNames = lineNames{}
 	leg.Result = LegAnswered

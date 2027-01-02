@@ -279,10 +279,11 @@ func (c *Call) addRefusal(u Extension, e164 string) string {
 // dialAddTrunk dials the added party through the next usable trunk and
 // reports whether one rings.
 func (c *Call) dialAddTrunk(a *adding) bool {
+	a.d.Trunks = c.Servers(a.d.Trunks)
 	for a.next < len(a.d.Trunks) {
 		choice := a.d.Trunks[a.next]
 		a.next++
-		if choice.Skipped != "" || c.e.trunkUnusable(c, choice.TrunkID, false) != "" {
+		if choice.Skipped != "" || c.LineUnusable(choice) != "" {
 			continue
 		}
 		choice.added, choice.helpLine = true, a.d.HelpLine

@@ -94,9 +94,19 @@ What sends a call to a box:
 |---|---|
 | `engine.Config.Next`: the extension's application gave up with no answer, busy or unavailable, and the box takes unanswered calls | busy or not available |
 | A blind transfer to an extension that does not answer (the same seam) | not available |
+| A queue, a ring group or another extension's forward passed the call on to an extension that does not answer (the same seam) | busy or not available |
 | A forwarding rule, IVR option, DID or ring group with the destination `voicemail` | busy when the rule's condition was busy |
 | The dial code `*4` with an extension's or a shared box's number after it (`*4202`) | direct |
 | A shared box's number | direct |
+
+When a call was passed on from one extension to another, the box of the one that rang last takes it. If
+that extension has no box, or its box takes no unanswered calls, the box of the one before does. A rule
+that names a mailbox or another destination goes first, and so does an exception with `rebound`, which
+brings the call back. When the extension forwards on to a queue or a ring group and nobody answers there, it is still
+the last one the call was passed to, and its box takes the call.
+
+After a blind transfer to a queue or a ring group that passes the call on, whoever transferred it is rung again first. If
+they don't answer, their box takes the call, and without one the box of the extension it was passed to.
 
 ## The dial-in menu
 

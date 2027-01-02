@@ -451,6 +451,7 @@ func (a *ringGroupApp) noAnswer(c *engine.Call) {
 		app, err := a.rt.next(c, ref)
 		if err == nil && app != nil {
 			c.EndRinging(string(outcome))
+			c.PassedTo(ref)
 			c.Enter(app)
 			return
 		}

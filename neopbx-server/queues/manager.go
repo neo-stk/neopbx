@@ -95,6 +95,9 @@ type Manager struct {
 	queues  map[string]*queueState
 	agents  map[string]*agentState
 	waiting []*caller
+	// serves are the queues' calls agents took that still go on, with them or
+	// with whoever they handed the call to.
+	serves  []*service
 	seq     int
 	overlay map[overlayKey]overlaid
 	// lamps are the queue login keys' lamps to keep set, lampState what
@@ -147,9 +150,6 @@ type agentState struct {
 	wrapUntil  time.Time
 	wrapCancel func()
 	freeSince  time.Time
-	// serves are the queue's calls the agent took that still go on, with
-	// them or with whoever they handed the call to.
-	serves []*service
 	// unreachableUntil holds back an agent none of whose devices could
 	// ring, for RetryPause, and one whose mobile rang alone and gave up,
 	// until that offer's ring time is over (holdBack).
@@ -244,6 +244,7 @@ func (m *Manager) Attach(ctx context.Context, eng *engine.Engine) error {
 		// states and the agent state report see it at once (#541), and an
 		// agent who is free again gets the next caller
 		eng.OnBusyChange(m.busyChanged)
+		eng.OnLegsChange(m.legsChanged)
 		eng.OnConnect(func() { m.syncLamps(true) })
 		if snap != nil {
 			m.apply(*snap)
@@ -883,6 +884,7 @@ func (m *Manager) overflow(cl *caller, ref engine.Ref, why string) {
 		return
 	}
 	c.Trace(engine.TraceDestination, ref, "")
+	c.PassedTo(ref)
 	c.Enter(app)
 }
 

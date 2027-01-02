@@ -28,7 +28,7 @@ func (c *Call) LeaveSilent(l *Leg, rest []TrunkChoice) {
 // another reports whether one of a leg's other lines can take a call now.
 func (c *Call) another(l *Leg) bool {
 	return slices.ContainsFunc(l.rest, func(ch TrunkChoice) bool {
-		return ch.Skipped == "" && c.e.trunkUnusable(c, ch.TrunkID, false) == ""
+		return ch.Skipped == "" && c.LineUnusable(ch) == ""
 	})
 }
 

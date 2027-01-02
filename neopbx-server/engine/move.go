@@ -398,13 +398,14 @@ func (c *Call) decideMoveNumber(u Extension, dev Device, e164 string) (Decision,
 // returns why none took it ("" when one rings).
 func (c *Call) dialMoveTrunk(m *moving) string {
 	why := string(DecideNoRoute)
+	m.trunks = c.Servers(m.trunks)
 	for m.next < len(m.trunks) {
 		choice := m.trunks[m.next]
 		m.next++
 		if choice.Skipped != "" {
 			continue
 		}
-		if r := c.e.trunkUnusable(c, choice.TrunkID, false); r != "" {
+		if r := c.LineUnusable(choice); r != "" {
 			continue
 		}
 		choice.MobileOf = m.who

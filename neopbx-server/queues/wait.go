@@ -219,6 +219,7 @@ func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
 		return
 	}
 	c.Trace(engine.TraceDestination, ref, "")
+	c.PassedTo(ref)
 	c.Enter(app)
 }
 

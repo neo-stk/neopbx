@@ -673,13 +673,14 @@ func (a *faxSend) Name() string { return "fax_send" }
 func (a *faxSend) Enter(c *Call) {}
 
 func (a *faxSend) tryNext(c *Call) {
+	a.d.Trunks = c.Servers(a.d.Trunks)
 	for a.next < len(a.d.Trunks) {
 		choice := a.d.Trunks[a.next]
 		a.next++
 		if choice.Skipped != "" {
 			continue
 		}
-		if reason := c.e.trunkUnusable(c, choice.TrunkID, false); reason != "" {
+		if reason := c.LineUnusable(choice); reason != "" {
 			c.e.noteTrunkFailure(choice.TrunkID, reason)
 			continue
 		}

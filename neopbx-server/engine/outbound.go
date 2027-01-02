@@ -2568,23 +2568,11 @@ func (ch TrunkChoice) endpoint() string {
 	return name
 }
 
-// trunkUnusable says why a call cannot use a trunk now: its call limit or
-// its department's is reached, or it is not registered. An emergency call
-// ignores both.
-func (e *Engine) trunkUnusable(c *Call, trunkID string, emergency bool) string {
-	return e.trunkUnusableExcept(c, trunkID, emergency, nil)
-}
-
-// trunkUnusableExcept is trunkUnusable without counting the legs of
-// except: the ringing consultation call a transfer ends before it dials
-// (#1237).
-func (e *Engine) trunkUnusableExcept(c *Call, trunkID string, emergency bool, except *Call) string {
-	return e.trunkUnusableAt(c, trunkID, emergency, except, false)
-}
-
-// trunkUnusableAt is trunkUnusableExcept for the line's first server, or
-// with second for its second: the line's limits count for both, the
-// registration is each server's own (#213).
+// trunkUnusableAt says why a call cannot use a line's first server now, or
+// with second its second: the line's call limit or the department's on it is
+// reached, which count for both, or that server is not registered (#213). An
+// emergency call ignores all of it. The legs of except do not count: the
+// ringing consultation call a transfer ends before it dials (#1237).
 func (e *Engine) trunkUnusableAt(c *Call, trunkID string, emergency bool, except *Call, second bool) string {
 	if emergency {
 		return ""
