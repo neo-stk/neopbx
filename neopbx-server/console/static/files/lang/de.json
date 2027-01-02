@@ -262,7 +262,7 @@
     "avatar_type": "Verwende ein Bild als JPEG, PNG, WebP oder GIF.",
     "backup_busy": "Eine Sicherung oder Wiederherstellung läuft. Warte, bis sie fertig ist.",
     "backup_corrupt": "Die Sicherungsdatei ist beschädigt. Nimm eine andere Kopie.",
-    "backup_database_kind": "Die Datenbank der Sicherung ist von anderer Art (SQLite oder PostgreSQL) als die dieses Servers.",
+    "backup_database_kind": "Die Datenbank der Sicherung lässt sich nicht ohne Verlust zwischen SQLite und PostgreSQL umziehen. Es wurde nichts geändert.",
     "backup_exists": "Eine andere Sicherung mit demselben Namen ist schon da.",
     "backup_failed": "Die Sicherung hat nicht geklappt. Das Protokoll des Servers sagt, warum.",
     "backup_leave_out": "Nur freiwillige Teile wie Aufnahmen lassen sich weglassen.",

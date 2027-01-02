@@ -262,7 +262,7 @@
     "avatar_type": "Folosește o imagine JPEG, PNG, WebP sau GIF.",
     "backup_busy": "O copie de siguranță sau o restaurare este în curs. Așteaptă să se termine.",
     "backup_corrupt": "Fișierul copiei de siguranță este deteriorat. Folosește altă copie.",
-    "backup_database_kind": "Baza de date din copia de siguranță este de alt tip (SQLite sau PostgreSQL) decât cea a acestui server.",
+    "backup_database_kind": "Baza de date din copia de siguranță nu poate fi mutată între SQLite și PostgreSQL fără pierderi. Nu s-a modificat nimic.",
     "backup_exists": "Există deja o altă copie de siguranță cu același nume.",
     "backup_failed": "Copia de siguranță a eșuat. Jurnalul serverului arată motivul.",
     "backup_leave_out": "Pot fi omise doar părțile opționale, cum ar fi înregistrările.",

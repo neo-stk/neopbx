@@ -262,7 +262,7 @@
     "avatar_type": "Gunakan gambar JPEG, PNG, WebP, atau GIF.",
     "backup_busy": "Pencadangan atau pemulihan sedang berjalan. Tunggu hingga selesai.",
     "backup_corrupt": "File cadangan rusak. Gunakan salinan lain.",
-    "backup_database_kind": "Basis data dalam cadangan berbeda jenis (SQLite atau PostgreSQL) dengan milik server ini.",
+    "backup_database_kind": "Basis data dalam cadangan tidak dapat dipindahkan antara SQLite dan PostgreSQL tanpa kehilangan data. Tidak ada yang diubah.",
     "backup_exists": "Sudah ada cadangan lain dengan nama yang sama.",
     "backup_failed": "Pencadangan gagal. Log server menjelaskan penyebabnya.",
     "backup_leave_out": "Hanya bagian opsional seperti rekaman yang dapat dilewati.",

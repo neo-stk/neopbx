@@ -92,6 +92,22 @@ func dropOldSchemas(ctx context.Context, dsn string) error {
 	if err != nil {
 		return err
 	}
+	// What a check of a move left when the server was killed
+	rows, err = conn.Query(ctx, `SELECT nspname::text FROM pg_catalog.pg_namespace
+		WHERE starts_with(nspname::text, $1) AND nspname <> $2 AND pg_catalog.obj_description(oid, 'pg_namespace') = $3`,
+		movedSchemaPrefix, *current, movedSchemaMark(*current))
+	if err != nil {
+		return err
+	}
+	moved, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, name := range moved {
+		if err := dropMoved(ctx, dsn, name); err != nil {
+			return err
+		}
+	}
 	for _, name := range old {
 		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 			// Another session that reads the old tables must not hold up

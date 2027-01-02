@@ -262,7 +262,7 @@
     "avatar_type": "Bruk et bilde i JPEG, PNG, WebP eller GIF.",
     "backup_busy": "En sikkerhetskopiering eller gjenoppretting pågår. Vent til den er ferdig.",
     "backup_corrupt": "Sikkerhetskopifilen er skadet. Bruk en annen kopi.",
-    "backup_database_kind": "Databasen i sikkerhetskopien er av en annen type (SQLite eller PostgreSQL) enn på denne serveren.",
+    "backup_database_kind": "Databasen i sikkerhetskopien kan ikke flyttes mellom SQLite og PostgreSQL uten tap. Ingenting ble endret.",
     "backup_exists": "Det finnes allerede en annen sikkerhetskopi med samme navn.",
     "backup_failed": "Sikkerhetskopieringen feilet. Serverloggen viser hvorfor.",
     "backup_leave_out": "Bare valgfrie deler som opptak kan utelates.",

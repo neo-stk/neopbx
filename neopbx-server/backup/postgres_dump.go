@@ -20,6 +20,10 @@ type postgresData struct {
 	sequences map[string]sequencePosition
 	skipped   map[string]int
 	adjusted  []string
+	// types are the types of the tables' columns and owners the tables whose
+	// columns the sequences count up, as the dump says (moveToSQLite).
+	types  map[string]map[string]string
+	owners map[string]string
 }
 
 type copyBlock struct {
@@ -35,6 +39,42 @@ type sequencePosition struct {
 
 var sequenceLine = regexp.MustCompile(`^SELECT pg_catalog\.setval\('(.+)', ([0-9]+), (true|false)\);$`)
 var restrictLine = regexp.MustCompile(`^\\(un)?restrict [A-Za-z0-9]+$`)
+
+// columnLine is a column in the CREATE TABLE of a dump, with its type.
+var columnLine = regexp.MustCompile(`^    ("?[a-z0-9_]+"?) (text|integer|bigint|bytea|timestamp with time zone|[a-z][a-z0-9_ (),\[\]]*?)( DEFAULT .*| NOT NULL.*)?,?$`)
+
+// ownerLine and identityLine say which table's column a sequence counts up,
+// the second in the lines after it.
+var (
+	ownerLine    = regexp.MustCompile(`^ALTER SEQUENCE (\S+) OWNED BY (\S+)\.[^.]+;$`)
+	identityLine = regexp.MustCompile(`^ALTER TABLE (\S+) ALTER COLUMN \S+ ADD GENERATED .* AS IDENTITY \($`)
+)
+
+// describes takes what a definition says of the tables, and answers which
+// table the next lines go on about.
+func (data *postgresData) describes(text, schema, creating, counting string) (string, string) {
+	if name, ok := strings.CutPrefix(text, "CREATE TABLE "); ok {
+		if name, ok = dumpObject(strings.TrimSuffix(name, " ("), schema); ok && len(data.types) < 4096 {
+			data.types[name] = make(map[string]string)
+			return name, ""
+		}
+		return "", ""
+	}
+	if m := identityLine.FindStringSubmatch(text); m != nil {
+		name, _ := dumpObject(m[1], schema)
+		return "", name
+	}
+	if m := ownerLine.FindStringSubmatch(text); m != nil {
+		sequence, known := dumpObject(m[1], schema)
+		if table, ok := dumpObject(m[2], schema); ok && known && len(data.owners) < 4096 {
+			data.owners[sequence] = table
+		}
+	}
+	if text == ");" {
+		return "", ""
+	}
+	return creating, counting
+}
 
 func dumpObject(name, schema string) (string, bool) {
 	base, ok := strings.CutPrefix(name, pgx.Identifier{schema}.Sanitize()+".")
@@ -52,12 +92,15 @@ func invalidDump(reason string) error {
 }
 
 func readPostgresData(ctx context.Context, file *os.File, schema string) (*postgresData, error) {
-	data := &postgresData{tables: make(map[string]copyBlock), sequences: make(map[string]sequencePosition), skipped: make(map[string]int)}
+	data := &postgresData{tables: make(map[string]copyBlock), sequences: make(map[string]sequencePosition), skipped: make(map[string]int),
+		types: make(map[string]map[string]string), owners: make(map[string]string)}
 	reader := bufio.NewReaderSize(file, 64*1024)
 	var offset int64
 	var table string
 	var block copyBlock
 	var complete bool
+	// The table whose columns, or whose column's sequence, the next lines tell
+	var creating, counting string
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -134,6 +177,17 @@ func readPostgresData(ctx context.Context, file *os.File, schema string) (*postg
 			}
 			data.sequences[name] = sequencePosition{value, parts[3] == "true"}
 		default:
+			if creating != "" {
+				if column := columnLine.FindStringSubmatch(text); column != nil && len(data.types[creating]) < 4096 {
+					data.types[creating][strings.ReplaceAll(column[1], `"`, "")] = column[2]
+				}
+			}
+			if name, ok := strings.CutPrefix(text, "    SEQUENCE NAME "); ok && counting != "" {
+				if name, ok = dumpObject(name, schema); ok {
+					data.owners[name] = counting
+				}
+			}
+			creating, counting = data.describes(text, schema, creating, counting)
 			kind, _, _ := strings.Cut(text, " ")
 			switch kind {
 			case "CREATE", "ALTER", "COMMENT", "SET", "SELECT", "GRANT", "REVOKE", "INSERT", "UPDATE", "DELETE", "DROP", "DO", "CALL", "TRUNCATE", "COPY":

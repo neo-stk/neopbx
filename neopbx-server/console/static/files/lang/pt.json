@@ -262,7 +262,7 @@
     "avatar_type": "Usa uma imagem JPEG, PNG, WebP ou GIF.",
     "backup_busy": "Está a decorrer uma cópia de segurança ou um restauro. Aguarde até terminar.",
     "backup_corrupt": "O ficheiro da cópia de segurança está danificado. Utilize outra cópia.",
-    "backup_database_kind": "A base de dados da cópia de segurança é de outro tipo (SQLite ou PostgreSQL) diferente do deste servidor.",
+    "backup_database_kind": "A base de dados da cópia de segurança não pode passar entre SQLite e PostgreSQL sem perder algo. Nada foi alterado.",
     "backup_exists": "Já existe outra cópia de segurança com o mesmo nome.",
     "backup_failed": "A cópia de segurança falhou. O registo do servidor indica o motivo.",
     "backup_leave_out": "Só podem ser omitidas partes opcionais, como gravações.",

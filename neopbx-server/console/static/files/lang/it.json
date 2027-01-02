@@ -262,7 +262,7 @@
     "avatar_type": "Usa un'immagine JPEG, PNG, WebP o GIF.",
     "backup_busy": "È già in corso un backup o un ripristino. Attendi il completamento.",
     "backup_corrupt": "Il file di backup è danneggiato. Usa un'altra copia.",
-    "backup_database_kind": "Il database del backup è di un altro tipo (SQLite o PostgreSQL) rispetto a quello di questo server.",
+    "backup_database_kind": "Il database del backup non può passare tra SQLite e PostgreSQL senza perdere qualcosa. Non è stato modificato nulla.",
     "backup_exists": "Esiste già un altro backup con questo nome.",
     "backup_failed": "Il backup non è riuscito. Il log del server indica il motivo.",
     "backup_leave_out": "Si possono escludere solo parti facoltative come le registrazioni.",

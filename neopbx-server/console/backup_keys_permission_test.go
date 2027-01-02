@@ -212,6 +212,13 @@ func TestABackupWithKeysAndItsTargetsAskForAStepUp(t *testing.T) {
 		backupEnds(t, owner)
 		script.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "the passphrase left empty by the script")
 		script.do("PUT", "/api/backups/schedule", schedule(passphrase, tgt)).want(t, 200, "the script's schedule")
+		// The backup writes into folders that go with the test
+		for end := time.Now().Add(time.Minute); owner.do("GET", "/api/backups/status", nil).want(t, 200, "status").data()["running"] != nil; {
+			if time.Now().After(end) {
+				t.Fatal("the backup is still running")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 	})
 }
 

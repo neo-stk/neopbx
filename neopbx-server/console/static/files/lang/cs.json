@@ -262,7 +262,7 @@
     "avatar_type": "Použij obrázek ve formátu JPEG, PNG, WebP nebo GIF.",
     "backup_busy": "Probíhá zálohování nebo obnova. Počkejte, až skončí.",
     "backup_corrupt": "Soubor zálohy je poškozený. Použijte jinou kopii.",
-    "backup_database_kind": "Databáze v záloze je jiného typu (SQLite nebo PostgreSQL) než databáze tohoto serveru.",
+    "backup_database_kind": "Databázi ze zálohy nelze převést mezi SQLite a PostgreSQL beze ztráty. Nic se nezměnilo.",
     "backup_exists": "Jiná záloha se stejným názvem už existuje.",
     "backup_failed": "Zálohování se nezdařilo. Příčinu najdete v záznamu serveru.",
     "backup_leave_out": "Vynechat lze jen volitelné části, například nahrávky.",

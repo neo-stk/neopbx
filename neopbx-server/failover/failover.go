@@ -809,7 +809,7 @@ func (u *upTo) Write(p []byte) (int, error) {
 // importChecked stages the file to check it, takes the stage back, and
 // keeps the file in the backup folder.
 func (s *Service) importChecked(ctx context.Context, path, pass string) (*backup.Info, error) {
-	if _, err := backup.Stage(ctx, s.env(), path, backup.StageOptions{Passphrase: pass}); err != nil {
+	if _, err := backup.Stage(ctx, s.env(), path, backup.StageOptions{Passphrase: pass, OwnKind: true}); err != nil {
 		return nil, err
 	}
 	if err := backup.Cancel(s.o.Config.DataDir); err != nil {
@@ -1008,7 +1008,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) (
 	if err != nil {
 		return err
 	}
-	staged, err := backup.Stage(ctx, env, info.Path, backup.StageOptions{Passphrase: pass})
+	staged, err := backup.Stage(ctx, env, info.Path, backup.StageOptions{Passphrase: pass, OwnKind: true})
 	if err != nil {
 		return err
 	}

@@ -328,10 +328,14 @@ func operationOf(r *http.Request, op *backup.Operation) *Operation {
 	if op == nil {
 		return nil
 	}
+	text := errorText(r, op.ErrorCode)
+	if op.Detail != "" {
+		text += " (" + op.Detail + ")"
+	}
 	out := &Operation{ID: op.ID, Kind: op.Kind, Trigger: op.Trigger, State: op.State, Step: op.Step,
 		StartedAt: httpx.TimeOf(op.StartedAt), FinishedAt: routeutil.TimeOrNil(op.FinishedAt),
 		BackupID: optional(op.BackupID), SafetyBackupID: optional(op.SafetyBackupID),
-		ErrorCode: optional(op.ErrorCode), Error: optional(errorText(r, op.ErrorCode)), Uploads: []uploadState{}, Speech: op.Speech}
+		ErrorCode: optional(op.ErrorCode), Error: optional(text), Uploads: []uploadState{}, Speech: op.Speech}
 	for _, u := range op.Uploads {
 		var e *string
 		if !u.OK {

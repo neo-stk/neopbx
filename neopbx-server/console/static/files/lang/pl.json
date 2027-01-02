@@ -262,7 +262,7 @@
     "avatar_type": "Użyj obrazu JPEG, PNG, WebP lub GIF.",
     "backup_busy": "Trwa tworzenie lub przywracanie kopii zapasowej. Poczekaj, aż się zakończy.",
     "backup_corrupt": "Plik kopii zapasowej jest uszkodzony. Użyj innej kopii.",
-    "backup_database_kind": "Baza danych w kopii zapasowej jest innego typu (SQLite lub PostgreSQL) niż na tym serwerze.",
+    "backup_database_kind": "Bazy danych z kopii zapasowej nie można przenieść między SQLite a PostgreSQL bez utraty danych. Niczego nie zmieniono.",
     "backup_exists": "Istnieje już inna kopia zapasowa o tej samej nazwie.",
     "backup_failed": "Tworzenie kopii zapasowej nie powiodło się. Powód znajdziesz w dzienniku serwera.",
     "backup_leave_out": "Pominąć można tylko opcjonalne części, takie jak nagrania.",

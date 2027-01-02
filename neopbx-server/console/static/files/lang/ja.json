@@ -262,7 +262,7 @@
     "avatar_type": "JPEG、PNG、WebP、GIF のいずれかの画像を使ってください。",
     "backup_busy": "バックアップまたは復元が実行中です。完了までお待ちください。",
     "backup_corrupt": "バックアップファイルが破損しています。別のコピーを使ってください。",
-    "backup_database_kind": "バックアップのデータベースの種類（SQLite または PostgreSQL）がこのサーバーと異なります。",
+    "backup_database_kind": "バックアップのデータベースは、SQLite と PostgreSQL の間でデータを失わずに移行できません。何も変更されていません。",
     "backup_exists": "同じ名前の別のバックアップがすでに存在します。",
     "backup_failed": "バックアップに失敗しました。サーバーログに理由が記録されています。",
     "backup_leave_out": "録音などの任意項目のみ除外できます。",

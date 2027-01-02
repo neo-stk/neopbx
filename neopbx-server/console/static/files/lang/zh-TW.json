@@ -262,7 +262,7 @@
     "avatar_type": "請使用 JPEG、PNG、WebP 或 GIF 圖片。",
     "backup_busy": "正在執行備份或還原，請等待完成。",
     "backup_corrupt": "備份檔案已損毀，請改用其他副本。",
-    "backup_database_kind": "備份中的資料庫類型（SQLite 或 PostgreSQL）與此伺服器不同。",
+    "backup_database_kind": "備份中的資料庫無法在 SQLite 與 PostgreSQL 之間無損移轉。未做任何變更。",
     "backup_exists": "已有另一個同名的備份。",
     "backup_failed": "備份失敗，請查看伺服器紀錄了解原因。",
     "backup_leave_out": "只能略過錄音等選用項目。",

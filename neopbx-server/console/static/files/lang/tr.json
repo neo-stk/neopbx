@@ -262,7 +262,7 @@
     "avatar_type": "JPEG, PNG, WebP veya GIF bir resim kullan.",
     "backup_busy": "Bir yedekleme veya geri yükleme çalışıyor. Bitmesini bekle.",
     "backup_corrupt": "Yedek dosyası bozuk. Başka bir kopya kullan.",
-    "backup_database_kind": "Yedeğin veritabanı türü (SQLite veya PostgreSQL) bu sunucununkinden farklı.",
+    "backup_database_kind": "Yedeğin veritabanı SQLite ile PostgreSQL arasında kayıpsız taşınamıyor. Hiçbir şey değiştirilmedi.",
     "backup_exists": "Aynı adlı başka bir yedek zaten var.",
     "backup_failed": "Yedekleme başarısız oldu. Nedeni sunucu günlüğünde yer alıyor.",
     "backup_leave_out": "Yalnızca kayıtlar gibi isteğe bağlı bölümler dışarıda bırakılabilir.",

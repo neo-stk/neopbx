@@ -45,13 +45,15 @@ type Operation struct {
 	// "check",
 	// "safety_backup", "prepare", and "speech" while the backup waits for
 	// the conversion of recording transcripts (see Speech).
-	Step       string         `json:"step"`
-	StartedAt  time.Time      `json:"started_at"`
-	FinishedAt time.Time      `json:"finished_at"`
-	BackupID   string         `json:"backup_id"`
-	ErrorCode  string         `json:"error_code"`
-	Error      string         `json:"error"`
-	Uploads    []UploadResult `json:"uploads"`
+	Step       string    `json:"step"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at"`
+	BackupID   string    `json:"backup_id"`
+	ErrorCode  string    `json:"error_code"`
+	Error      string    `json:"error"`
+	// Detail is the place in the database a restore refuses (MoveError).
+	Detail  string         `json:"detail,omitempty"`
+	Uploads []UploadResult `json:"uploads"`
 	// SafetyBackupID is the backup a restore made of the install first.
 	SafetyBackupID string `json:"safety_backup_id"`
 	// TargetID and TargetName are the target a restore fetches its backup
@@ -286,6 +288,9 @@ func (s *Service) finish(ctx context.Context, op *Operation, err error) {
 		op.State = "failed"
 		op.ErrorCode = ErrorCode(err)
 		op.Error = err.Error()
+		if move := (*MoveError)(nil); errors.As(err, &move) {
+			op.Detail = move.place()
+		}
 	case op.State == "running":
 		op.State = "succeeded"
 	}

@@ -48,7 +48,8 @@ const (
 var (
 	// ErrNewer: the backup was made by a newer NeoPBX.
 	ErrNewer = errors.New("the backup was made by a newer NeoPBX; update this server first")
-	// ErrDialect: SQLite into PostgreSQL or the other way round.
+	// ErrDialect: SQLite into PostgreSQL or the other way round, where that
+	// does not go (StageOptions.OwnKind, MoveError).
 	ErrDialect = errors.New("the backup's database is of another kind than this server's")
 	// ErrSecret: a backup without keys from a server with another secret.
 	ErrSecret = errors.New("the backup has no keys and was made by a server with another secret")
@@ -77,6 +78,9 @@ type StageOptions struct {
 	// File is the backup file, open already, for a caller who may not open
 	// it by its path any more; nil opens the path.
 	File *os.File
+	// OwnKind refuses a backup from the other kind of database (ErrDialect),
+	// which else moves into this server's (move.go).
+	OwnKind bool
 }
 
 // Staged is a checked backup unpacked in the restore folder.
@@ -85,6 +89,9 @@ type Staged struct {
 	Dir      string
 	// secret is the secret the restore writes, "" to keep the install's.
 	secret string
+	// db is the database to restore, of this server's kind: the backup's, or
+	// the one made of it (move).
+	db     Database
 	schema string
 }
 
@@ -170,14 +177,21 @@ func Stage(ctx context.Context, env Env, path string, o StageOptions) (*Staged, 
 	return s, nil
 }
 
-// checkVersion refuses a backup this server cannot read: one of a newer
-// NeoPBX, or with another kind of database.
-func checkVersion(env Env, head *Manifest) error {
-	dialect := store.SQLite
+// ownKind reports whether the backup's database is of this server's kind.
+func ownKind(env Env, m *Manifest) bool {
+	return m.Database.Dialect == dialectOf(env).String()
+}
+
+func dialectOf(env Env) store.Dialect {
 	if env.Config.Database.Postgres {
-		dialect = store.Postgres
+		return store.Postgres
 	}
-	known, err := store.Migrations(dialect)
+	return store.SQLite
+}
+
+// checkVersion refuses a backup of a newer NeoPBX.
+func checkVersion(env Env, head *Manifest) error {
+	known, err := store.Migrations(dialectOf(env))
 	if err != nil {
 		return err
 	}
@@ -186,9 +200,6 @@ func checkVersion(env Env, head *Manifest) error {
 	}
 	if c, ok := compareVersions(head.ProductVersion, env.Version); ok && c > 0 {
 		return ErrNewer
-	}
-	if head.Database.Dialect != dialect.String() {
-		return ErrDialect
 	}
 	return nil
 }
@@ -211,6 +222,9 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	if err := checkVersion(env, head); err != nil {
 		return nil, err
 	}
+	if o.OwnKind && !ownKind(env, head) {
+		return nil, ErrDialect
+	}
 	if err := checkSignature(secretFor(env, head), head); err != nil {
 		return nil, err
 	}
@@ -224,7 +238,8 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 			return nil, fmt.Errorf("%w: it has no passphrase and holds keys", ErrCorrupt)
 		}
 	}
-	s := &Staged{Manifest: m, Dir: dir}
+	s := &Staged{Manifest: m, Dir: dir, db: m.Database}
+	var dump *postgresData
 	dbFile := filepath.Join(dir, filepath.FromSlash(m.Database.File))
 	if _, err := os.Stat(dbFile); err != nil {
 		return nil, fmt.Errorf("%w: the database is missing", ErrCorrupt)
@@ -250,13 +265,13 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		if err != nil {
 			return nil, err
 		}
-		data, err := readPostgresData(ctx, file, s.schema)
+		dump, err = readPostgresData(ctx, file, s.schema)
 		file.Close()
 		if err != nil {
 			return nil, err
 		}
 		// The table has a row for each migration, from the first on
-		if v := data.tables["schema_migrations"].rows; v != m.SchemaVersion {
+		if v := dump.tables["schema_migrations"].rows; v != m.SchemaVersion {
 			return nil, fmt.Errorf("%w: the database is at migration %d and the manifest says %d", ErrCorrupt, v, m.SchemaVersion)
 		}
 	}
@@ -307,6 +322,11 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	// Now also for a backup whose secret this server did not have before
 	if err := checkSignature(used, m); err != nil {
 		return nil, err
+	}
+	if !ownKind(env, m) {
+		if err := s.move(ctx, env, dump); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
@@ -436,7 +456,10 @@ type RestoredBackup struct {
 	SchemaVersion  int       `json:"schema_version"`
 	// ServerID is the server that made it. Elsewhere says that its data is no
 	// earlier state of this server's (earlier).
-	ServerID                  string         `json:"server_id,omitempty"`
+	ServerID string `json:"server_id,omitempty"`
+	// MovedFrom is the kind of database the backup had when it was not this
+	// server's.
+	MovedFrom                 string         `json:"moved_from,omitempty"`
 	Elsewhere                 bool           `json:"elsewhere,omitempty"`
 	Contents                  []string       `json:"contents"`
 	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines,omitempty"`
@@ -455,11 +478,14 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
 			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...), ServerID: m.ServerID, Elsewhere: !earlier(env, m)},
 	}
+	if s.db.Dialect != m.Database.Dialect {
+		p.Backup.MovedFrom = m.Database.Dialect
+	}
 	fail := func(err error) (*Plan, error) {
 		for _, pt := range p.Parts {
 			_ = os.RemoveAll(pt.staged())
 		}
-		return nil, err
+		return nil, noRoom(err)
 	}
 	stagePart := func(name, src, target string, companions ...string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
@@ -479,16 +505,16 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string, by Re
 		return nil
 	}
 
-	if m.Database.Dialect == "sqlite" {
+	if s.db.Dialect == "sqlite" {
 		target := cfg.DatabasePath
 		if cfg.Database.DSN != "" {
 			target = cfg.Database.DSN
 		}
-		if err := stagePart("database", filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), target, target+"-wal", target+"-shm"); err != nil {
+		if err := stagePart("database", filepath.Join(s.Dir, filepath.FromSlash(s.db.File)), target, target+"-wal", target+"-shm"); err != nil {
 			return fail(err)
 		}
 	} else {
-		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), Schema: s.schema}
+		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(s.db.File)), Schema: s.schema}
 	}
 	if err := keepReplaced(env, m); err != nil {
 		return fail(err)
@@ -609,12 +635,12 @@ func CheckPrepare(env Env, s *Staged) error {
 	}
 	// The plan and the settings file of the backup go into the data folder
 	need := map[string]int64{cfg.DataDir: 0}
-	if s.Manifest.Database.Dialect == "sqlite" {
+	if s.db.Dialect == "sqlite" {
 		target := cfg.DatabasePath
 		if cfg.Database.DSN != "" {
 			target = cfg.Database.DSN
 		}
-		size, err := treeSize(filepath.Join(s.Dir, filepath.FromSlash(s.Manifest.Database.File)))
+		size, err := treeSize(filepath.Join(s.Dir, filepath.FromSlash(s.db.File)))
 		if err != nil {
 			return err
 		}
