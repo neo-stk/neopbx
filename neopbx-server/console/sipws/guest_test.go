@@ -12,8 +12,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ws"
 )
 
 const guestUser = "gst-w1-1"

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // A dial Asterisk did not answer in time says nothing about the phone it was for:

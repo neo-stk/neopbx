@@ -6,18 +6,18 @@ package mailsettings
 
 import (
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/mail"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	pbxmail "github.com/neo-stk/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neo-stk/neopbx/neopbx-server/console/securitymail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 type handlers struct {

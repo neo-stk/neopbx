@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/overview"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A base with one SIP setting for all its handsets (#2616): its handsets'

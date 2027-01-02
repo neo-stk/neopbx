@@ -20,10 +20,10 @@ import (
 
 	"github.com/quic-go/quic-go"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // Options configure the server's end of the tunnel.

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/console/media"
 )
 
 // Recordings keeps the greetings admins upload, as files Asterisk plays:

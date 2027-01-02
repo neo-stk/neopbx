@@ -3,7 +3,7 @@ package owndevices
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // A call that rings for the person says which line, queue or ring group

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // DecisionKind says what the engine does with a dialled number.

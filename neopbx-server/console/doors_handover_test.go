@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/doors"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/doors"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // Whoever has an extension of a door's list opens the door, so no way to

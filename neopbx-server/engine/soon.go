@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // The end of a call beside the loop (#3221). What ends a call goes to Asterisk outside the

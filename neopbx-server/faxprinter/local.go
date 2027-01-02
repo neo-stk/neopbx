@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/paper"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // The other direction (docs/fax.md, Through a computer): the app prints the

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys/passkeytest"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/passkeys/passkeytest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Every account notice takes its button and footer from the console

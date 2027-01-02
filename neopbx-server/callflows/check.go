@@ -12,8 +12,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows/expr"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // Finding is a problem the check found in a document. An error keeps the

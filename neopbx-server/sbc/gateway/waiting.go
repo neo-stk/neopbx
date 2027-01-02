@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // waiting are the calls phones began and the server has not answered at all,

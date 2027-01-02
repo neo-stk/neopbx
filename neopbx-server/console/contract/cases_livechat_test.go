@@ -6,7 +6,7 @@ import (
 	"encoding/base64"
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Live chat widgets (docs/live-chat.md). The seed gives Fernhill IT two

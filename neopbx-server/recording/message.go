@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
 )
 
 // ReasonFlowMessage is a message a caller left at a call flow's record

@@ -40,7 +40,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
 )
 
 func envOr(name, def string) string {

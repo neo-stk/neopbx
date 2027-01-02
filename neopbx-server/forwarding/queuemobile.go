@@ -1,7 +1,7 @@
 package forwarding
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // QueueMobile answers a queue whether its offer to an agent rings the

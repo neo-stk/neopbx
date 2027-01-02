@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
+	"github.com/neo-stk/neopbx/neopbx-server/sipfirewall"
 )
 
 // The firewall set (decisions P154, P154a, P154b, #1187). Where the
