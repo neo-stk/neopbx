@@ -5,7 +5,7 @@ Applies after refer-replaces-channel.patch, which changes the same file.
 
 --- a/res/res_pjsip_refer.c
 +++ b/res/res_pjsip_refer.c
-@@ -2184,6 +2184,38 @@
+@@ -2186,6 +2186,38 @@
  	ast_channel_unlock(session->channel);
  }
  
@@ -44,7 +44,7 @@ Applies after refer-replaces-channel.patch, which changes the same file.
  static struct ast_sip_session_supplement refer_supplement = {
  	.priority = AST_SIP_SUPPLEMENT_PRIORITY_CHANNEL + 1,
  	.incoming_request = refer_incoming_request,
-@@ -2214,6 +2246,7 @@
+@@ -2216,6 +2248,7 @@
  	ast_sip_register_service(&refer_out_of_dialog_module);
  	ast_sip_register_service(&refer_progress_module);
  	ast_sip_session_register_supplement(&refer_supplement);
@@ -52,7 +52,7 @@ Applies after refer-replaces-channel.patch, which changes the same file.
  
  	ast_module_shutdown_ref(ast_module_info->self);
  
-@@ -2222,6 +2255,7 @@
+@@ -2224,6 +2257,7 @@
  
  static int unload_module(void)
  {

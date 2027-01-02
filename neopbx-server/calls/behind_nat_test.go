@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -136,8 +137,22 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 			call("outside to inside", bob, alice, "201")
 
 			private := sys.Asterisk.IP
-			log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
-			must(t, err)
+			// The line may have signed in before the provider wrote down what it
+			// gets. It signs in again then
+			var log string
+			for again := false; ; time.Sleep(500 * time.Millisecond) {
+				log, err = carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
+				must(t, err)
+				if slices.ContainsFunc(asteriskReceived(log, sys.PublicIP), func(m string) bool { return strings.HasPrefix(m, "REGISTER ") }) {
+					break
+				}
+				must(t, ctx.Err())
+				if !again {
+					again = true
+					_, err = sys.Asterisk.CLI(ctx, "pjsip send register "+astconf.TrunkEndpoint(calls.TrunkRegistration))
+					must(t, err)
+				}
+			}
 			// From and P-Asserted-Identity carry the public address for
 			// everybody (#277, #2973)
 			if tc.streams {

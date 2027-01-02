@@ -34,7 +34,7 @@ func NewWebhooks(db *store.DB, secret string, cfg *config.Config) (*webhooks.Ser
 	}
 	return webhooks.New(webhooks.Options{
 		DB: db, Sealer: sealer,
-		BaseURL: func() string { return cfg.PublicURL },
+		BaseURL: func() string { return authn.PublicURL(context.Background(), db, cfg) },
 		ServerName: func() string {
 			if g, err := serversettings.Read(context.Background(), db); err == nil && g.ServerName != "" {
 				return g.ServerName

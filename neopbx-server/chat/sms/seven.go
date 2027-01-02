@@ -8,13 +8,14 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
@@ -77,12 +78,30 @@ func codeOf(raw json.RawMessage) string {
 
 // sevenPermanent are seven's codes a retry does not fix: a refused
 // sender or number, a refused text, a blocked or unsubscribed recipient,
-// a key without rights.
+// a key without rights, a text it sent to that number in the last three
+// minutes already.
 var sevenPermanent = map[string]bool{"201": true, "202": true, "301": true, "305": true, "401": true,
-	"403": true, "407001": true, "407002": true, "407003": true, "407004": true, "407005": true,
+	"402": true, "403": true, "407001": true, "407002": true, "407003": true, "407004": true, "407005": true,
 	"900": true, "901": true, "902": true, "903": true}
 
-// Send posts one SMS to seven.
+// sevenUnclear is seven's code for an error during sending. It does not say
+// that nothing went out.
+const sevenUnclear = "600"
+
+// sevenRefusal is the error of a code that is not "100".
+func sevenRefusal(code string) error {
+	err := fmt.Errorf("seven: code %s", cutText(code, 60))
+	switch {
+	case sevenPermanent[code]:
+		return channel.Permanent(err)
+	case code == sevenUnclear:
+		return channel.Unknown(err)
+	}
+	return err
+}
+
+// Send posts one SMS to seven. Once the request is on its way, only an
+// answer of seven's says that nobody got the text.
 func (p *Seven) Send(ctx context.Context, from, to, text string) (string, error) {
 	form := url.Values{}
 	form.Set("to", strings.TrimPrefix(to, "+"))
@@ -98,40 +117,42 @@ func (p *Seven) Send(ctx context.Context, from, to, text string) (string, error)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", "NeoPBX")
+	var onItsWay atomic.Bool
+	req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{WroteHeaders: func() { onItsWay.Store(true) }}))
 	resp, err := p.Client.Do(req)
 	if err != nil {
+		if onItsWay.Load() {
+			return "", channel.Unknown(err)
+		}
 		return "", err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return "", channel.Permanent(fmt.Errorf("seven: HTTP %d", resp.StatusCode))
-	}
-	if resp.StatusCode >= 300 {
+	case resp.StatusCode >= 500 && resp.StatusCode != http.StatusServiceUnavailable:
+		return "", channel.Unknown(fmt.Errorf("seven: HTTP %d", resp.StatusCode))
+	case resp.StatusCode >= 300:
 		return "", fmt.Errorf("seven: HTTP %d", resp.StatusCode)
+	case err != nil:
+		return "", channel.Unknown(err)
 	}
 	var a sevenAnswer
-	if err := json.Unmarshal(body, &a); err != nil {
-		// Without JSON seven answers the bare code.
-		code := strings.TrimSpace(string(body))
-		if sevenPermanent[code] {
-			return "", channel.Permanent(fmt.Errorf("seven: code %s", code))
-		}
-		return "", fmt.Errorf("seven: answer %q", cutText(code, 60))
+	code := strings.TrimSpace(string(body))
+	// Without JSON seven answers the bare code, which reads as JSON too
+	if json.Unmarshal(body, &a) == nil {
+		code = codeOf(a.Success)
 	}
-	code := codeOf(a.Success)
+	if _, err := strconv.Atoi(code); err != nil {
+		return "", channel.Unknown(fmt.Errorf("seven: answer %q", cutText(string(body), 60)))
+	}
 	if code != "100" {
-		err := fmt.Errorf("seven: code %s", code)
-		if sevenPermanent[code] {
-			return "", channel.Permanent(err)
-		}
-		return "", err
+		return "", sevenRefusal(code)
 	}
 	if len(a.Messages) == 0 {
-		return "", errors.New("seven: no message in the answer")
+		// Accepted all the same: delivery reports just find no message
+		return "", nil
 	}
 	m := a.Messages[0]
 	if !m.Success {

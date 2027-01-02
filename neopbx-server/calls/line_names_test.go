@@ -479,6 +479,8 @@ func TestALineOnTLSChecksTheNameOfItsProvider(t *testing.T) {
 				setup.Extensions[1].Devices[0].SRTP, setup.Extensions[1].Devices[0].Offline = true, true
 				if tc.right {
 					setup.StreamNames = []string{"register." + prefix + ".line-names.invalid"}
+				} else {
+					setup.Provokes = []string{"'register." + prefix + ".line-names.invalid' - "}
 				}
 				configure := setup.Configure
 				setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {

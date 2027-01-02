@@ -94,7 +94,8 @@ func init() {
 					` + q.count("s.result NOT IN ('in_call', 'status')") + ` AS rung,
 					` + q.count("s.result = 'answered'") + ` AS answered,
 					` + q.count("s.result IN ('in_call', 'status')") + ` AS skipped
-					FROM call_segments s WHERE ` + where + ` GROUP BY s.target_id, s.extension_id) a
+					FROM call_segments s JOIN calls c ON c.id = s.call_id AND ` + notCalls + ` AND NOT ` + condFaxMachine + `
+					WHERE ` + where + ` GROUP BY s.target_id, s.extension_id) a
 				JOIN ring_groups rg ON ` + q.text("rg.id") + ` = a.group_id LEFT JOIN extensions e ON ` + q.text("e.id") + ` = a.extension_id
 				WHERE ` + q.ringGroupWhere("rg"))
 			return rows, len(rows), err
@@ -129,7 +130,8 @@ func init() {
 			rows, err := q.readRows(`SELECT a.menu_id AS ivr_menu_id, m.number AS ivr_menu, m.name AS name, a.result AS result, a.keys AS keys,
 					a.calls AS calls, a.duration_ms_sum AS duration_ms_sum
 				FROM (SELECT s.target_id AS menu_id, s.result AS result, s.detail AS keys, COUNT(*) AS calls, ` + q.sum("s.duration_ms") + ` AS duration_ms_sum
-					FROM call_segments s WHERE ` + where + ` GROUP BY s.target_id, s.result, s.detail) a
+					FROM call_segments s JOIN calls c ON c.id = s.call_id AND ` + notCalls + `
+					WHERE ` + where + ` GROUP BY s.target_id, s.result, s.detail) a
 				JOIN ivr_menus m ON ` + q.text("m.id") + ` = a.menu_id WHERE ` + strings.Join(w, " AND "))
 			return rows, len(rows), err
 		},

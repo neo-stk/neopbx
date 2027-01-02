@@ -435,6 +435,48 @@ describe('the JsSIP adapter', () => {
 		expect(remote.sdp).toBe(mdns);
 	});
 
+	test('every offer of ours names the browser as the one that opens the connection (#3583)', () => {
+		const ua = createJsSIPUA(config);
+		const s = ua.call('202', {} as MediaStream);
+		const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+		const sdp = [
+			'm=audio 9 UDP/TLS/RTP/SAVPF 111',
+			'a=setup:actpass',
+			'm=video 9 UDP/TLS/RTP/SAVPF 96',
+			'a=setup:actpass',
+			''
+		].join('\r\n');
+		const sent = (originator: string, type: string, text = sdp) => {
+			const e = { originator, type, sdp: text };
+			rtc.emit('sdp', e);
+			return e.sdp;
+		};
+		// The first offer and those of a hold, a camera or a reconnect, on every line
+		for (let i = 0; i < 2; i++) expect(sent('local', 'offer')).toBe(sdp.replaceAll('actpass', 'active'));
+		// Asterisk's offers and our answers stay as they are
+		expect(sent('remote', 'offer')).toBe(sdp);
+		const answer = sdp.replaceAll('actpass', 'active');
+		expect(sent('local', 'answer', answer)).toBe(answer);
+	});
+
+	test('the picture line Firefox bundles gets the port it shares, a refused one stays refused (#3584)', () => {
+		const ua = createJsSIPUA(config);
+		const s = ua.call('202', {} as MediaStream);
+		const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+		const sent = (lines: string[], type = 'offer') => {
+			const e = { originator: 'local', type, sdp: ['v=0', ...lines, ''].join('\r\n') };
+			rtc.emit('sdp', e);
+			return e.sdp.split('\r\n').slice(1, -1);
+		};
+		const audio = ['m=audio 35095 UDP/TLS/RTP/SAVPF 109', 'a=mid:0'];
+		expect(
+			sent([...audio, 'm=video 0 UDP/TLS/RTP/SAVPF 120', 'a=bundle-only', 'a=recvonly', 'a=mid:1'])
+		).toEqual([...audio, 'm=video 35095 UDP/TLS/RTP/SAVPF 120', 'a=recvonly', 'a=mid:1']);
+		const refused = [...audio, 'm=video 0 UDP/TLS/RTP/SAVPF 120', 'a=inactive'];
+		expect(sent(refused)).toEqual(refused);
+		expect(sent(refused, 'answer')).toEqual(refused);
+	});
+
 	test('says whether a 183 brought early media, and passes the far end holding', () => {
 		const ua = createJsSIPUA(config);
 		const s = ua.call('202', {} as MediaStream);

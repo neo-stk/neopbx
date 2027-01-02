@@ -1021,6 +1021,7 @@ func TestRequestsUseARIsPathsAndParameters(t *testing.T) {
 		"DELETE /channels/c1?reason_code=26",
 		"POST /channels/c1/mute?direction=in",
 		"POST /channels/c1/dtmf?dtmf=12%23&duration=80",
+		"GET /channels/c1/variable?variable=CHANNEL%28pjsip%2Ccall-id%29",
 		"POST /channels/c1/transfer_progress?states=channel_declined",
 		"GET /channels/c1/variable?variable=CALLERID%28num%29",
 		"POST /channels/c1/continue?context=neopbx-failsafe&extension=112&priority=1",
@@ -1331,4 +1332,62 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.b.String()
+}
+
+// A phone is told how its transfer went after a value was read in the call's
+// own order. When that fails, and on a channel that is gone, it is told
+// nothing.
+func TestAPhoneIsToldHowItsTransferWent(t *testing.T) {
+	const read, tell = "GET /channels/c1/variable", "POST /channels/c1/transfer_progress"
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   []string
+		gone   bool
+	}{
+		{"told", http.StatusOK, []string{read, tell}, false},
+		{"failed", http.StatusInternalServerError, []string{read}, false},
+		{"gone", http.StatusNotFound, []string{read}, true},
+	} {
+		s := newARIServer(t)
+		s.answer("GET", "/channels/c1/variable", tc.status, `{"value":"call-1@198.51.100.7"}`)
+		err := s.client(t).TransferProgress(t.Context(), "c1", asterisk.TransferAnswered)
+		if (err == nil) != (len(tc.want) == 2) || errors.Is(err, asterisk.ErrNotFound) != tc.gone {
+			t.Errorf("%s: error %v", tc.name, err)
+		}
+		var got []string
+		for _, r := range s.recorded() {
+			got = append(got, r.Method+" "+r.Path)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: requests %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Nor is it told anything without an answer in time.
+func TestAPhoneIsToldNothingWithoutAnAnswerInTime(t *testing.T) {
+	var mu sync.Mutex
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = append(got, r.Method)
+		mu.Unlock()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	c, err := New(Config{URL: srv.URL + "/ari", Username: "neopbx", Password: "example-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := c.TransferProgress(ctx, "c1", asterisk.TransferDeclined); !errors.Is(err, asterisk.ErrUnavailable) {
+		t.Errorf("error %v, want unavailable", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !reflect.DeepEqual(got, []string{"GET"}) {
+		t.Errorf("requests %q, want only the read", got)
+	}
 }

@@ -309,6 +309,39 @@ func TestAnOlderAsteriskIsSaidOncePerStart(t *testing.T) {
 	}
 }
 
+// A build of the expected level that a later one replaced is said, and neither a
+// build we don't know nor a stock Asterisk is.
+func TestABuildThatWasReplacedIsSaid(t *testing.T) {
+	version := func(who string) string {
+		return "Asterisk 24.0.0 built by " + who + " @ neopbx-build on a x86_64 running Linux on 2026-12-20 10:00:00 UTC"
+	}
+	for _, c := range []struct {
+		version string
+		want    bool
+	}{
+		{version("neopbx level 15 24.0.0-b2ee9753e4bb"), true},
+		{version("neopbx level 15 24.0.0-97e897fb324e"), true},
+		{version("neopbx level 14 24.0.0-97e897fb324e"), false}, // Outdated says it
+		{version("neopbx level 15 24.0.0-b8bd3c992d89"), false},
+		{stockVersion, false},
+	} {
+		said := 0
+		s := NewControlOnly(&scriptControl{looks: []string{""}, version: c.version}, nil)
+		s.o.Outdated = func(AsteriskBuild) { said++ }
+		s.readBuild(context.Background())
+		if _, ok := s.AsteriskReplaced(); ok {
+			t.Errorf("%s: shown before the connection", c.version)
+		}
+		s.mu.Lock()
+		s.st.connected = true
+		s.mu.Unlock()
+		_, old := s.AsteriskOutdated()
+		if _, ok := s.AsteriskReplaced(); ok != c.want || ok && old || said != map[bool]int{true: 1}[ok || old] {
+			t.Errorf("%s: replaced %v, outdated %v, said %d times", c.version, ok, old, said)
+		}
+	}
+}
+
 // An Asterisk that names no build is not the expected build either: the
 // same notice and event log entry, and no guard.
 func TestAnUnnamedBuildIsSaidToo(t *testing.T) {

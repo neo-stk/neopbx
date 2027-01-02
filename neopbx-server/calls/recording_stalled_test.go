@@ -176,6 +176,21 @@ func TestATransferToAnEmergencyNumberDoesNotWaitForTheDatabase(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// spoken shows where a file holds one of the tones, a mark for each 100 ms.
+func spoken(samples []int16, freqs ...float64) string {
+	var b strings.Builder
+	for i := 0; i+800 <= len(samples); i += 800 {
+		mark := byte('.')
+		for _, f := range freqs {
+			if anyHeard(samples[i:i+800], f) {
+				mark = '#'
+			}
+		}
+		b.WriteByte(mark)
+	}
+	return b.String()
+}
+
 // noUnmute is an Asterisk that lets no recording be heard again.
 type noUnmute struct{ asterisk.Recordings }
 
@@ -219,10 +234,19 @@ func TestARecordingThatCannotGoOnStops(t *testing.T) {
 			if r.DurationMS < 4000 || r.DurationMS > 7500 || r.PausedMS < 1500 {
 				t.Errorf("%d ms with %d ms paused, want five seconds, the last two a pause", r.DurationMS, r.PausedMS)
 			}
+			if len(r.Pauses) != 1 {
+				t.Fatalf("the entry has the pauses %+v, want one", r.Pauses)
+			}
 			for i, s := range channels(t, svc, r) {
-				tail := s[max(0, len(s)-12000):] // one and a half seconds
-				if anyHeard(tail, a1.Tone()) || anyHeard(tail, b1.Tone()) {
-					t.Errorf("channel %d holds what was said during the pause", i)
+				// All of the file from the pause on, so a file that is shorter
+				// than the call shows nothing of before it here
+				pause := min(len(s), int(r.Pauses[0].FromMS)*8+800)
+				if anyHeard(s[pause:], a1.Tone()) || anyHeard(s[pause:], b1.Tone()) {
+					t.Errorf("channel %d holds what was said during the pause: speech at %s, the pause began at %d ms",
+						i, spoken(s, a1.Tone(), b1.Tone()), r.Pauses[0].FromMS)
+				}
+				if len(s)-pause < 4000 {
+					t.Errorf("channel %d ends %d ms after the pause began, want its silence", i, (len(s)-pause)/8)
 				}
 			}
 			pbx.AssertIdle(ctx)

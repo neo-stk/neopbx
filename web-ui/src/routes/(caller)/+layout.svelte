@@ -18,7 +18,7 @@
 	import { promptAddressOnce } from '#lib/account/address-prompt.ts';
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
-	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ApiError } from '#lib/api/client.ts';
 	import { onImpersonationChange } from '#lib/api/impersonation.ts';
@@ -414,8 +414,19 @@
 		})
 	);
 
+	// Opening a hit takes the focus out of the search field, so whoever is in it
+	// as the page changes went back there meanwhile. SvelteKit takes the focus
+	// away with every change of page; they go on typing (#3548).
+	let typing = false;
+	onNavigate(() => {
+		typing = !!search && document.activeElement === search;
+	});
 	afterNavigate(({ from, to, type }) => {
 		if (type === 'enter' || !from || !to || from.url.pathname === to.url.pathname) return;
+		if (typing) {
+			search?.focus({ preventScroll: true });
+			return;
+		}
 		main?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 	});
 

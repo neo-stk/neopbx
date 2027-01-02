@@ -316,7 +316,7 @@ func NameByBook(ctx context.Context, q store.Querier, v phonebook.Viewer, calls 
 	for i := range calls {
 		c := &calls[i]
 		p, extension := party{&c.FromNumber, &c.FromName}, c.FromExtensionID
-		if extension != "" && extension == c.OwnExtensionID {
+		if extension != "" {
 			p, extension = party{&c.ToNumber, &c.ToName}, c.ToExtensionID
 		} else if c.Anonymous {
 			continue

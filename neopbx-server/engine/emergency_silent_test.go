@@ -762,6 +762,11 @@ func TestAnEmergencyCallLeavesALineOnceItIsGone(t *testing.T) {
 	})
 	t.Run("it is hung up and the answer is lost", func(t *testing.T) {
 		h, _ := leaves(t, time.Second, 1, true)
+		// Asterisk's answer is given up beside the loop, and then line 2 dialled
+		for end := time.Now().Add(20 * time.Second); len(h.carrierB.Dials()) == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
+			h.settle()
+		}
+		h.settle()
 		want(t, h, 1, 1, 0, 1)
 		h.a1.HangUp()
 		h.settle()

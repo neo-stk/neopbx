@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -172,17 +173,11 @@ func TestAMessageDeletedWhileItsCopyIsRenamedLeavesNone(t *testing.T) {
 		t.Fatalf("archived %d, %v", n, err)
 	}
 	h.move(m, h.box(bob))
+	// The hook also sees what the service reads beside this test
+	var once atomic.Bool
 	restore := h.db.SetQueryHook(func(ctx context.Context, query string) {
-		if strings.HasPrefix(query, "UPDATE voicemail_messages SET archive_name = ?") {
-			t.Error("the row of a deleted message is changed")
-		}
-	})
-	restore()
-	once := false
-	restore = h.db.SetQueryHook(func(ctx context.Context, query string) {
 		// Right after the new copy was noted for removal, before it is written
-		if !once && strings.HasPrefix(query, "INSERT INTO voicemail_archive_removals") {
-			once = true
+		if strings.HasPrefix(query, "INSERT INTO voicemail_archive_removals") && once.CompareAndSwap(false, true) {
 			if err := h.db.InTx(h.ctx, func(tx *store.Tx) error { _, err := DeleteMessage(h.ctx, tx, m); return err }); err != nil {
 				t.Error(err)
 			}
@@ -193,7 +188,7 @@ func TestAMessageDeletedWhileItsCopyIsRenamedLeavesNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !once {
+	if !once.Load() {
 		t.Fatal("the message was not deleted meanwhile")
 	}
 	if got := names(); len(got) != 0 {

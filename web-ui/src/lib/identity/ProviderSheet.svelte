@@ -287,6 +287,7 @@
 								describedby={f.describedby}
 								accept="image/svg+xml,image/png,image/webp,.svg,.png,.webp"
 								disabled={iconBusy || form.busy}
+								bind:files={() => null, () => undefined}
 								onchange={(e) => pickIcon(e.currentTarget)}
 							/>
 							{#if iconURL}

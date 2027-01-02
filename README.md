@@ -9,8 +9,29 @@ NeoPBX is a phone system you run yourself: a Go server with a web console, a web
 on top of Asterisk. Everything it does can be done through the API, the command line and the web
 console.
 
-Its first release candidates are out for testing before 1.0: the server's 1.0.0-rc.1 and the
-desktop app's desktop-v1.0.0-rc.1 for Windows and Linux.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/web-caller-dark.png">
+  <img src="docs/assets/readme/web-caller-light.png" alt="The web caller: a running call at the top, the team with who is free, and a person's page with buttons to call, transfer and chat" width="100%">
+</picture>
+
+There are apps for Windows, Linux and Android, and desk phones work over SIP. The
+[website](https://neopbx.org) shows what it can do, and the [docs](https://docs.neopbx.org) say how to
+set it up and run it.
+
+## Install
+
+On Debian 12 or 13 or Ubuntu 22.04 or 24.04:
+
+```sh
+curl -fsSL https://neopbx.org/install | sudo bash
+```
+
+This installs the newest release with Docker Compose. The installer checks the release's signature
+and every file it uses, and says at the end where the console is and where the owner's first
+password is. Free up the [ports NeoPBX uses](https://docs.neopbx.org/development/ports/) first.
+
+The [download page](https://neopbx.org/download/) has the other ways: without Docker, as a virtual
+machine, and the apps. To run a build of main or your own, see [docs/install.md](docs/install.md).
 
 ## What is in this repository
 
@@ -19,33 +40,12 @@ desktop app's desktop-v1.0.0-rc.1 for Windows and Linux.
 | `neopbx-server/` | The server: call engine, API, command line and console in one Go binary |
 | `relay/` | The [mobile push relay](docs/push-relay.md) and its local Apple and Google fakes |
 | `web-ui/` | The web console: SvelteKit app, components, shell and their tests ([web-ui/README.md](web-ui/README.md)) |
-| `apps/` | The desktop app (`apps/desktop`) and the click to call browser extension (`apps/browser-extension`) ([docs](docs/apps.md)) |
+| `apps/` | The desktop app (`apps/desktop`), the phone app (`apps/mobile`) and the click to call browser extension (`apps/browser-extension`) ([docs](docs/apps.md)) |
 | `docker/` | Container builds: the server's image, and `docker/asterisk/`, NeoPBX's own Asterisk build ([docs](docs/asterisk-build.md)) |
 | `install/` | The installer, the Docker Compose install (manager script, compose file) and the native install with systemd units ([docs](docs/install.md)) |
 | `deploy/helm/` | The Helm chart and its checks for Kubernetes ([docs](docs/kubernetes.md)) |
 | `docs/` | Notes for people who work on NeoPBX |
 | `.github/` | The checks every pull request runs |
-
-## Trying it
-
-NeoPBX runs on Debian 12 and 13 and Ubuntu 22.04 and 24.04, with Docker Compose or natively as
-two systemd units. Install a release on a machine whose SIP, RTP and console ports are free:
-
-```sh
-curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.0.0-rc.1/install.sh
-sudo bash install.sh --release 1.0.0-rc.1            # Docker Compose
-sudo bash install.sh --native --release 1.0.0-rc.1   # systemd units, without Docker
-```
-
-The installer checks the release's signature and every file it uses. A Docker install updates to a
-newer release with `sudo /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`, which the Updates
-page shows; a native install takes it from the Updates page. The [releases](https://github.com/neo-stk/neopbx/releases) also
-have VM images for Proxmox VE, VMware, Hyper-V and VirtualBox ([docs/vm-image.md](docs/vm-image.md)).
-To run a build of main or your own instead, see [docs/install.md](docs/install.md).
-
-The installer says where the console is and where the owner's first password is.
-[docs/install.md](docs/install.md) has the ports, the settings, HTTPS behind a reverse proxy,
-updates and what is not there yet.
 
 ## Working on it
 

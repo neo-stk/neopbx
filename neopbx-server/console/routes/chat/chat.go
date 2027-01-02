@@ -1416,11 +1416,7 @@ func (h *handlers) smsOf(r *http.Request) (smsAnswer, error) {
 		ans.WebhookPath = ""
 		return ans, nil
 	}
-	public := ""
-	if h.d.Config != nil {
-		public = h.d.Config.PublicURL
-	}
-	ans.WebhookURL = routeutil.BaseURL(r, public) + st.WebhookPath
+	ans.WebhookURL = routeutil.BaseURL(r, h.d.PublicURL(r.Context())) + st.WebhookPath
 	return ans, nil
 }
 
@@ -1581,11 +1577,7 @@ func (h *handlers) webhook(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusRequestEntityTooLarge, "api_errors.upload_too_large", "body_too_large")
 		return
 	}
-	public := ""
-	if h.d.Config != nil {
-		public = h.d.Config.PublicURL
-	}
-	evs, err := p.Webhook(r, routeutil.BaseURL(r, public)+r.URL.Path, body)
+	evs, err := p.Webhook(r, routeutil.BaseURL(r, h.d.PublicURL(ctx))+r.URL.Path, body)
 	switch {
 	case errors.Is(err, sms.ErrSignature), errors.Is(err, sms.ErrReplay):
 		routeutil.Fail(w, r, http.StatusUnauthorized, "api_errors.chat_webhook_signature", "chat_webhook_signature")

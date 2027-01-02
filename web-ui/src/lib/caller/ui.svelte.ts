@@ -269,7 +269,8 @@ class CallerUi {
 		const c = caller.phone?.currentCall;
 		if (!c) return;
 		try {
-			caller.phone?.phone.sendDTMF(c.id, key);
+			// Only what the other side got shows as sent
+			if (!caller.phone?.phone.sendDTMF(c.id, key)) return;
 			this.dtmf = (this.dtmf + key).slice(-24);
 			this.flash(key);
 		} catch {

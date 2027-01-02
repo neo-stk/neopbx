@@ -1,11 +1,14 @@
 package engine
 
 import (
+	"context"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -366,4 +369,60 @@ func TestACallBackIsNotRefusedByCallLimitsOrInboundOff(t *testing.T) {
 			t.Fatal("a line that is switched off took a call")
 		}
 	})
+}
+
+// An emergency call whose number nobody knows, as one the failsafe placed,
+// keeps the limits of outside calls away for the window. It rings nobody
+// differently: MayBeCallBack goes by the number a call showed.
+func TestAnEmergencyCallWithoutAKnownNumberOpensTheWindowForLimitsOnly(t *testing.T) {
+	for name, tc := range map[string]func(t *testing.T, h *routingHarness){
+		"its record names no number": func(t *testing.T, h *routingHarness) {
+			if err := h.journal.Save(t.Context(), CallRecord{ID: "before", Emergency: true, DepartmentID: "d1",
+				StartedAt: h.clk.Now().Add(-6 * time.Minute), EndedAt: h.clk.Now().Add(-5 * time.Minute)}); err != nil {
+				t.Fatal(err)
+			}
+			h.restart(nil)
+		},
+		"the failsafe placed it while no server ran": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				_ = h.ast.SetGlobalVariable(t.Context(), astconf.FailsafeEmergencyVar, strconv.FormatInt(h.clk.Now().Add(-5*time.Minute).Unix(), 10))
+			})
+		},
+		"and Asterisk started again since": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				h.cfg.FailsafeEmergencyAt = func(context.Context) (time.Time, error) { return h.clk.Now().Add(-5 * time.Minute), nil }
+			})
+		},
+		"the engine handed it to the failsafe": func(t *testing.T, h *routingHarness) {
+			dir := h.cfg.Directory
+			h.restart(func() { h.cfg.Directory = downDirectory{h.dir} })
+			h.a1.Dial("112")
+			h.settle()
+			h.a1.HangUp()
+			h.restart(func() { h.cfg.Directory = dir })
+			h.advance(5 * time.Minute)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := callBackHarness(t)
+			window := func() (limits, rings bool) {
+				t.Helper()
+				if err := h.eng.Exec(t.Context(), func() { limits, rings = h.eng.inCallBackWindow(), h.eng.mayCallBack("", "d1", "d2") }); err != nil {
+					t.Fatal(err)
+				}
+				return limits, rings
+			}
+			if limits, _ := window(); limits {
+				t.Fatal("the window is open before any emergency call")
+			}
+			tc(t, h)
+			if limits, rings := window(); !limits || rings {
+				t.Errorf("for the limits %v, for ringing %v", limits, rings)
+			}
+			h.advance(56 * time.Minute)
+			if limits, _ := window(); limits {
+				t.Error("the window is open after the hour")
+			}
+		})
+	}
 }

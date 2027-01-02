@@ -209,3 +209,65 @@ func TestTheTestProviderNeedsATestStackDatabase(t *testing.T) {
 		}
 	})
 }
+
+// Only an answer that says so means that nobody got the text. After any
+// other one it is not sent again (channel.Unknown).
+func TestSevenSaysWhetherATextMayHaveGoneOut(t *testing.T) {
+	const sent, again, refused, unknown = "sent", "again", "refused", "unknown"
+	kind := func(err error) string {
+		switch {
+		case err == nil:
+			return sent
+		case channel.IsUnknown(err):
+			return unknown
+		case channel.IsPermanent(err):
+			return refused
+		}
+		return again
+	}
+	for _, c := range []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{"accepted", 200, `{"success":"100","messages":[{"id":"77","success":true}]}`, sent},
+		{"accepted without a message", 200, `{"success":"100","messages":[]}`, sent},
+		{"accepted as a bare code", 200, "100", sent},
+		{"no credit", 200, `{"success":"500"}`, again},
+		{"sent three minutes ago", 200, `{"success":"402"}`, refused},
+		{"an error during sending", 200, `{"success":"600"}`, unknown},
+		{"another page", 200, "<html>Welcome</html>", unknown},
+		{"too many requests", 429, "", again},
+		{"not available", 503, "", again},
+		{"server error", 500, "", unknown},
+		{"no answer behind the gateway", 504, "", unknown},
+		{"wrong key", 401, "", refused},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(c.status)
+			_, _ = io.WriteString(w, c.body)
+		}))
+		_, err := (&Seven{APIKey: "k", URL: srv.URL, Client: srv.Client()}).Send(t.Context(), "", "+493023125801", "Hello")
+		if got := kind(err); got != c.want {
+			t.Errorf("%s: %s (%v), want %s", c.name, got, err, c.want)
+		}
+		srv.Close()
+	}
+
+	hangs := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	_, err := (&Seven{APIKey: "k", URL: hangs.URL, Client: hangs.Client()}).Send(ctx, "", "+493023125801", "Hello")
+	if kind(err) != unknown {
+		t.Errorf("no answer in time: %v", err)
+	}
+	hangs.CloseClientConnections()
+	hangs.Close()
+	if _, err := (&Seven{APIKey: "k", URL: hangs.URL, Client: http.DefaultClient}).Send(t.Context(), "", "+493023125801", "Hello"); kind(err) != again {
+		t.Errorf("nobody listens: %v", err)
+	}
+}
