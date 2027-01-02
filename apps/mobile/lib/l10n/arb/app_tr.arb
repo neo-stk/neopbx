@@ -652,6 +652,7 @@
   "desktopUpdateInstall": "{version} sürümünü yükle",
   "desktopUpdateInterrupted": "Bu bilgisayardaki önceki bir yazılım kurulumu yarıda kesildi. Güncelleme yüklenmeden önce bir yöneticinin “sudo dpkg --configure -a” komutunu çalıştırması gerekir.",
   "desktopUpdateLocked": "Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.",
+  "desktopUpdateMoveApp": "Güncellemeleri almak için NeoPBX'i Uygulamalar klasörüne sürükleyin ve oradan açın.",
   "desktopUpdateNoSpace": "Bu bilgisayarda güncelleme için yeterli boş alan yok.",
   "desktopUpdateNotWritable": "NeoPBX kendi klasöründe kendini değiştiremiyor. Güncelleme almak için AppImage dosyasını değiştirebileceğin bir klasöre taşı.",
   "desktopUpdateOthersOpen": "Bu bilgisayarda başka biri NeoPBX'i açık tutuyor. Kapattıktan sonra güncellemeyi yükle.",

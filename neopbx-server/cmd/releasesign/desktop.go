@@ -32,8 +32,8 @@ var desktopPackages = map[string][]string{
 }
 
 // desktopShipped are the systems a release signs and publishes: their packages are its full set, each
-// one there and nothing else. macOS is built and checked, and ships once its packages are signed.
-var desktopShipped = []string{"linux", "windows"}
+// one there and nothing else.
+var desktopShipped = []string{"linux", "macos", "windows"}
 
 var (
 	desktopVersion = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)

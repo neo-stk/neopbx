@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,7 +95,10 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(failed: _?, failedReason: 'no_space') => l10n.desktopUpdateNoSpace,
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
-              UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,
+              UpdateState(cannotReplace: true) =>
+                defaultTargetPlatform == TargetPlatform.macOS
+                    ? l10n.desktopUpdateMoveApp
+                    : l10n.desktopUpdateNotWritable,
               UpdateState(problem: UpdateProblem.badSignature) => l10n.desktopUpdateBadSignature,
               UpdateState(
                 problem: UpdateProblem.badManifest || UpdateProblem.badDownload || UpdateProblem.unreachable,

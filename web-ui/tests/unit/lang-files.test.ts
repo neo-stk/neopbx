@@ -31,10 +31,12 @@ const APPS = [
 	'../../../apps/browser-extension/src',
 	'../../../apps/browser-extension/static'
 ].map((p) => path.resolve(__dirname, p));
-/** Their build scripts, which name the store description's key, and the phone app's list of the keys it uses (docs/mobile.md) */
-const APP_FILES = ['../../../apps/browser-extension/build.ts', '../../../apps/mobile/l10n/keys.json'].map(
-	(p) => path.resolve(__dirname, p)
-);
+/** Their build scripts, which name the store description's key, the phone app's list of the keys it uses, and what macOS asks for it (docs/mobile.md) */
+const APP_FILES = [
+	'../../../apps/browser-extension/build.ts',
+	'../../../apps/mobile/l10n/keys.json',
+	'../../../apps/mobile/tool/src/mac_texts.dart'
+].map((p) => path.resolve(__dirname, p));
 const langDir = path.resolve(__dirname, '../../../neopbx-server/console/static/files/lang');
 
 type Tree = { [k: string]: string | Tree };

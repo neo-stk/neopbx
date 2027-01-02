@@ -878,14 +878,15 @@ class DesktopRelease(unittest.TestCase):
         if "pattern:" in jobs.get("sign", "") or "merge-multiple" in jobs.get("sign", ""):
             broken.append("artifacts merged by a pattern")
         for part in ("linux", "windows", "macos"):
-            if not any(f"name: desktop-release-{part}\n" in step and f"path: parts/{part}" in step for step in sign):
+            name = "macos-signed" if part == "macos" else part
+            if not any(f"name: desktop-release-{name}\n" in step and f"path: parts/{part}" in step for step in sign):
                 broken.append(f"the {part} artifact not taken by its name into its own folder")
 
         def first(pred):
             return next((i for i, step in enumerate(sign) if pred(step)), None)
 
         check = first(lambda step: "desktop_release_check.sh" in step
-                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "macos")))
+                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "macos-sign")))
         signs = [i for i, step in enumerate(sign) if re.search(r"releasesign\"? desktop -dir", step)]
         if check is None or not signs or min(signs) < check:
             broken.append("no compare with the build jobs' sums before the sign")
@@ -915,11 +916,58 @@ class DesktopRelease(unittest.TestCase):
             broken.append("code of the repository beside the token that may write")
         if "git merge-base --is-ancestor" not in jobs.get("check", "") or "fetch-depth: 0" not in jobs.get("check", ""):
             broken.append("a tag not checked against main")
-        # What ships: Windows and Linux; macOS is built and checked, not signed or published
         moved = " ".join(re.findall(r"^\s*mv (parts/.*) dist/\s*$", jobs.get("sign", ""), re.M))
-        if "parts/macos" in moved or "parts/linux" not in moved or "parts/windows" not in moved:
-            broken.append("macOS in what is signed, or Windows or Linux missing")
+        if any(f"parts/{part}/*" not in moved for part in ("linux", "windows", "macos")):
+            broken.append("a system missing in what is signed")
         return broken
+
+    def mac_rules(self, text):
+        """What breaks about Apple's keys: one job reads them, in the environment of a tag, in steps of a tag
+        alone, and after the disk image was compared with the one its build job made."""
+        broken = []
+        jobs = _workflow_jobs(text)
+        if [job for job, body in jobs.items() if "secrets.MACOS_" in body] != ["macos-sign"]:
+            broken.append("Apple's keys outside the job that signs with them")
+        job = jobs.get("macos-sign", "")
+        steps = _steps(job)
+        if "environment: ${{ github.event_name == 'push' && 'release' || '' }}" not in job.split("steps:", 1)[0]:
+            broken.append("Apple's keys outside the environment release")
+        if "secrets." in job.split("steps:", 1)[0]:
+            broken.append("Apple's keys outside the steps that need them")
+        keyed = [i for i, step in enumerate(steps) if "secrets." in step]
+        if any("if: needs.check.outputs.publish == 'true'" not in steps[i] for i in keyed):
+            broken.append("Apple's keys in a step that runs without a tag push")
+        check = next((i for i, step in enumerate(steps) if "desktop_release_check.sh unsigned macos" in step
+                      and "needs.macos.outputs.sums" in step), None)
+        if check is None or not keyed or min(keyed) < check:
+            broken.append("no compare with the build job's image before Apple's keys")
+        if "persist-credentials: false" not in job or "ref: ${{ needs.check.outputs.commit }}" not in job:
+            broken.append("macos-sign runs something other than the tag's commit")
+        if "mac_sign.sh verify" not in (steps[max(keyed)] if keyed else ""):
+            broken.append("the signed image not checked")
+        return broken
+
+    def test_apples_keys_keep_their_rules(self):
+        text = self.read(self.WORKFLOW)
+        self.assertEqual(self.mac_rules(text), [])
+        on_a_tag = "        if: needs.check.outputs.publish == 'true'\n        env:\n          MACOS_P12_BASE64"
+        for reason, changed in {
+            "Apple's keys outside the job that signs with them":
+                text.replace("          COMMIT: ${{ needs", "          K: ${{ secrets.MACOS_P12_BASE64 }}\n          COMMIT: ${{ needs", 1),
+            "Apple's keys outside the environment release":
+                text.replace("    timeout-minutes: 150\n    environment: ${{ github.event_name == 'push' && 'release' || '' }}\n",
+                             "    timeout-minutes: 150\n    environment: release\n", 1),
+            "Apple's keys outside the steps that need them":
+                text.replace("    timeout-minutes: 150\n", "    timeout-minutes: 150\n    env:\n      K: ${{ secrets.MACOS_P12_BASE64 }}\n", 1),
+            "Apple's keys in a step that runs without a tag push": text.replace(on_a_tag, "        env:\n          MACOS_P12_BASE64", 1),
+            "no compare with the build job's image before Apple's keys":
+                text.replace("bash apps/mobile/tool/desktop_release_check.sh unsigned macos", "true", 1),
+            "macos-sign runs something other than the tag's commit": text.replace("          persist-credentials: false\n", "", 1),
+            "the signed image not checked": text.replace("          bash apps/mobile/tool/mac_sign.sh verify", "          true", 1),
+        }.items():
+            with self.subTest(reason):
+                self.assertNotEqual(changed, text, "the mutation changed nothing")
+                self.assertIn(reason, self.mac_rules(changed))
 
     def android_rules(self, text):
         """What breaks about the Android app's key in the workflow text: it is read by one job alone, on
@@ -982,7 +1030,7 @@ class DesktopRelease(unittest.TestCase):
             "artifacts merged by a pattern": lambda t, b: (
                 t.replace("          name: desktop-release-linux\n", "          pattern: desktop-release-*\n          merge-multiple: true\n          name: desktop-release-linux\n", 1), b),
             "no compare with the build jobs' sums before the sign": lambda t, b: (
-                t.replace("bash apps/mobile/tool/desktop_release_check.sh", "true", 1), b),
+                t.replace('bash apps/mobile/tool/desktop_release_check.sh "parts/', 'true "parts/', 1), b),
             "releasesign compiled in a signing step": lambda t, b: (
                 t.replace('"$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"\n          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater',
                           'go run ./cmd/releasesign desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"\n          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater', 1), b),
@@ -996,8 +1044,8 @@ class DesktopRelease(unittest.TestCase):
             "code of the repository beside the token that may write": lambda t, b: (
                 t.replace("  publish:\n", "  publish:\n    # neopbx-server\n", 1), b),
             "a tag not checked against main": lambda t, b: (t.replace("git merge-base --is-ancestor", "true", 1), b),
-            "macOS in what is signed, or Windows or Linux missing": lambda t, b: (
-                t.replace("mv parts/linux/* parts/windows/* dist/", "mv parts/linux/* parts/windows/* parts/macos/* dist/", 1), b),
+            "a system missing in what is signed": lambda t, b: (
+                t.replace("mv parts/linux/* parts/windows/* parts/macos/* dist/", "mv parts/linux/* parts/windows/* dist/", 1), b),
             "a trigger other than a tag push or a dry run by hand": lambda t, b: (t.replace("on:\n", "on:\n  pull_request:\n", 1), b),
         }
         for reason, mutate in mutations.items():

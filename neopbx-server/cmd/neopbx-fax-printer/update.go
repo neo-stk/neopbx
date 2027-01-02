@@ -153,7 +153,7 @@ type updateArgs struct {
 func parseUpdate(step string, args []string) updateArgs {
 	var a updateArgs
 	fs := flag.NewFlagSet("update "+step, flag.ExitOnError)
-	fs.StringVar(&a.kind, "kind", "", "exe or msi")
+	fs.StringVar(&a.kind, "kind", "", "exe, msi or dmg")
 	fs.StringVar(&a.dir, "dir", "", "the install folder")
 	fs.StringVar(&a.pkg, "package", "", "the checked package")
 	fs.StringVar(&a.source, "source", "", "the account's folder with the package and its signed list")
@@ -251,6 +251,12 @@ func updateHelper(args []string, sys updateSystem) int {
 		usage()
 	}
 	switch a.kind {
+	case "dmg":
+		mac := newMacSystem()
+		if mac == nil {
+			usage()
+		}
+		return updateMac(a, mac)
 	case "exe":
 		writeText(a.status, "ready")
 		if !waitForApp(sys, a.app, a.cancel) {

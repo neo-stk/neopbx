@@ -1702,7 +1702,8 @@ Who else can use the install key and the session on the same computer:
     Where this cannot work, Settings only says that the version is out and who installs it: no
     pkexec, no systemd, a system whose `/usr` is read-only, an app that runs as root, or a session
     polkit does not count as active, such as a remote one (`can-install-update`).
-  - Disk image: installed for the whole computer, with no raised step of the app's (P155a (5)):
+  - Disk image: the app replaces itself where the account may change its folder
+    ([updates.md](updates.md#macos)). Elsewhere there is no raised step of the app's (P155a (5)):
     Settings only says that the version is out and who installs it; nothing is downloaded and no
     installer is offered.
 
@@ -1798,7 +1799,8 @@ Who else can use the install key and the session on the same computer:
   `NEOPBX_DOCK=off` in the environment turns docking off on any Linux desktop.
 - Settings, "Start and phone links" and "Screen edge", show on a computer only; the dock option only where the system can dock.
 - macOS runs without the App Sandbox and with the microphone entitlement, as the Electron app;
-  the builds are unsigned (decision P60).
+  a release is signed and notarised ([updates.md](updates.md#macos)), every other build only for the
+  computer it was made on (decision P60).
 
 Building needs the system's Flutter desktop tools (Visual Studio with C++ on Windows, Xcode on
 macOS; on Linux `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libpulse-dev`),
@@ -1834,8 +1836,14 @@ The CI job `desktop app` proves it on each system:
   audio between two peer connections over ICE and DTLS-SRTP. A runner without an audio input
   device says so in the log. It also checks that the folded window is the strip's 76 px where the
   system docks, and on X11 that `_NET_WM_STRUT_PARTIAL` keeps the right edge, that the tray takes its icon (Windows and macOS), and that pressing Ctrl+Shift+Space
-  for real (xdotool on X11, SendInput on Windows) opens the folded column. Windows and macOS
-  runners have no Docker for Asterisk, so this is their test.
+  for real (xdotool on X11, SendInput on Windows) opens the folded column.
+- **Without Asterisk**: `integration_test/desktop_standin_calls_test.dart`
+  (`tool/ci_desktop_standin_calls.sh`) makes the calls on macOS runners, which have no Docker. The
+  calling harness stands in for the phone system (`CALL_ENGINE_STANDIN=1`, `standin.go`): it takes the
+  app's registration and hands the messages on to the farm's phones, whose sound goes to the app as a
+  browser's does. Ring-back, two-way sound, hold, keys, a transfer, an incoming call and 112, which is one
+  of the farm's phones, are checked by frequency through two virtual sound devices (BlackHole). What the
+  phone system itself decides is checked on Linux only.
 
 ### Packages
 
@@ -1889,8 +1897,15 @@ turn the printer off in Settings.
   has; uninstalling the MSI takes it away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
 - macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
   link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is
-  then signed again ad hoc, for no developer ID: a downloaded copy needs the owner's signature and
-  notarisation before Gatekeeper opens it without a warning.
+  then signed again ad hoc. What macOS shows when it asks for the microphone and the local network
+  is written into it in every language (`tool/mac_texts.dart`). A release is signed with our team's
+  Developer ID and the hardened runtime, notarised and stapled by `tool/mac_sign.sh`, in the job
+  `macos-sign` of the desktop release, so Gatekeeper opens it without a warning. An update is
+  installed by the fax printer program's helper (`update_mac.go`): it takes the new app out of the
+  image, checks its signature, team and version, waits until the app has ended, lets the two change
+  places and starts the new one. That one reads the helper's result as its first sign of life; without
+  it within 90 seconds, or when the new app crashes before, the old app comes back. An app the account may not change says who installs the
+  update, and one that runs from the disk image asks to be moved to Applications (`mac_install.dart`).
 - The job `desktop-packages` (`tool/ci_desktop_packages.sh`) builds and packages the app, then
   installs the deb with apt, starts it as a new person under its own X server and checks the log's
   start line for the version, and removes it again, nothing left behind. The AppImage is started

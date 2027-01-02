@@ -652,6 +652,7 @@
   "desktopUpdateInstall": "Nainstalovat verzi {version}",
   "desktopUpdateInterrupted": "Dřívější instalace softwaru v tomto počítači byla přerušena. Než půjde aktualizace nainstalovat, musí správce spustit „sudo dpkg --configure -a“.",
   "desktopUpdateLocked": "Jiný program právě instaluje software. Zkus aktualizaci znovu později.",
+  "desktopUpdateMoveApp": "Chcete-li dostávat aktualizace, přetáhněte NeoPBX do složky Aplikace a otevřete ho odtud.",
   "desktopUpdateNoSpace": "V tomto počítači není pro aktualizaci dost volného místa.",
   "desktopUpdateNotWritable": "NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.",
   "desktopUpdateOthersOpen": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",

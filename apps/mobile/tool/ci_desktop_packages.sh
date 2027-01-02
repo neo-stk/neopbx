@@ -8,7 +8,8 @@
 #   - Windows (tool/package_windows.sh, in Git Bash): the installer for one
 #     person silently, the MSI with msiexec and a preset server;
 #   - macOS (tool/package_macos.sh): the disk image, its app copied to
-#     Applications as a person would, and deleted again.
+#     Applications as a person would, updated by its own helper to a next
+#     version, back from one that crashes and one that hangs, and deleted again.
 #
 # Started, each must write its start with the build's version into the app's
 # log and keep running; removed, nothing of it may stay. Usage, from
@@ -37,6 +38,12 @@ if [ "$system" = windows ]; then
   update_keys="$(mktemp -d)"
   openssl genpkey -algorithm ed25519 -out "$update_keys/key.pem"
   NEOPBX_TEST_RELEASE_KEY="$(openssl pkey -in "$update_keys/key.pem" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')"
+  export NEOPBX_TEST_RELEASE_KEY
+fi
+# macOS: any key marks the build as a test's, whose helper takes an update that is signed ad hoc and
+# has no team (update_mac_darwin.go); nothing is signed with it
+if [ "$system" = macos ]; then
+  NEOPBX_TEST_RELEASE_KEY="$(openssl rand -hex 32)"
   export NEOPBX_TEST_RELEASE_KEY
 fi
 flutter build "$system" --release --build-name="$version" --dart-define=NEOPBX_VERSION="$version"
@@ -560,6 +567,155 @@ windows() {
   echo "MSI: installed with a preset server, started and removed"
 }
 
+# The app's own update (docs/updates.md, "macOS") with the real helper, as the app calls it: to a next
+# version that starts, to one that never gives a sign of life, and to a program that is not NeoPBX.
+macos_update() {
+  local app="$1" work next status cancel result pid old
+  work="$(mktemp -d)"
+  result="$HOME/Library/Application Support/org.neopbx.app/update-result"
+  old="$(short_version "$app")"
+
+  # An image with the app as version $1. $2, before it is signed: "hangs" gives it a program that runs and
+  # shows no life, "crashes" one that ends in a crash at its start, "another" makes it an app that is not
+  # NeoPBX.
+  image() {
+    rm -rf "$work/image"
+    mkdir "$work/image"
+    ditto "$app" "$work/image/NeoPBX.app"
+    plutil -replace CFBundleShortVersionString -string "$1" "$work/image/NeoPBX.app/Contents/Info.plist"
+    case "${2:-}" in
+      hangs | crashes)
+        local body='for (;;) sleep(60);'
+        [ "$2" = hangs ] || body='abort();'
+        printf '#include <stdlib.h>\n#include <unistd.h>\nint main(void) { %s }\n' "$body" >"$work/broken.c"
+        cc -o "$work/image/NeoPBX.app/Contents/MacOS/NeoPBX" "$work/broken.c"
+        ;;
+      another)
+        plutil -replace CFBundleIdentifier -string org.example.other "$work/image/NeoPBX.app/Contents/Info.plist"
+        ;;
+    esac
+    codesign --force --deep --sign - "$work/image/NeoPBX.app"
+    bash tool/mac_image.sh "$work/image" "$work/$1.dmg"
+  }
+  # The app's process, the oldest: a program it starts carries the app's name until it runs
+  running() { pgrep -o -f "^$app/Contents/MacOS/NeoPBX" || true; }
+  # Says what became of the app before the test fails with $1
+  lost_app() {
+    echo "processes: $(pgrep -fl "^$app/Contents/MacOS/" || echo none)" >&2
+    tail -n 12 "$(dirname "$result")"/logs/* >&2 || true
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'NeoPBX*' -mmin -10 -exec head -c 6000 {} \; >&2 || true
+    fail "$1"
+  }
+  # Starts the installed app as the Finder does and leaves its process in $pid.
+  open_app() {
+    open -n "$app"
+    pid=""
+    for _ in $(seq 1 60); do
+      pid="$(running)"
+      [ -z "$pid" ] || break
+      sleep 1
+    done
+    [ -n "$pid" ] || fail "the installed app did not start"
+    # Up to its first read of the result, which it does with the updater
+    sleep 10
+  }
+  # Hands version $1 to the helper; its answer is in $said, its process in $helper.
+  hand_over() {
+    status="$work/status-$1" cancel="$work/cancel-$1" said=""
+    "$app/Contents/MacOS/neopbx-fax-printer" update helper --kind dmg --dir "$app" --package "$work/$1.dmg" \
+      --version "$1" --result "$result" --status "$status" --cancel "$cancel" --nonce ci --app-pid "$pid" \
+      >"$work/helper-$1.log" 2>&1 &
+    helper=$!
+    for _ in $(seq 1 300); do
+      [ ! -s "$status" ] || break
+      sleep 1
+    done
+    said="$(cat "$status" 2>/dev/null || true)"
+  }
+  # Waits until the app's process $1 has ended; it is no child of this shell.
+  gone_app() {
+    local i
+    for i in $(seq 1 40); do
+      kill -0 "$1" 2>/dev/null || return 0
+      sleep 0.5
+    done
+    fail "the app still ran $((i / 2)) seconds after Quit"
+  }
+  nothing_left() {
+    local left
+    left="$(find "$(dirname "$app")" -maxdepth 1 -name '.NeoPBX-*')"
+    [ -z "$left" ] || fail "$1 left $left"
+  }
+  local said helper code
+
+  image 90.0.1
+  image 90.0.2 hangs
+  image 90.0.3 another
+  image 90.0.4 crashes
+
+  open_app
+  hand_over 90.0.1
+  [ "$said" = ready ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update was not taken: $said"; }
+  [ "$(short_version "$app")" = "$old" ] || fail "the update replaced the app while it ran"
+  swift tool/quit_event.swift "$pid" >/dev/null
+  code=0; wait "$helper" || code=$?
+  [ "$code" = 0 ] || { cat "$work/helper-90.0.1.log" >&2; fail "the update's helper ended with $code"; }
+  [ "$(short_version "$app")" = 90.0.1 ] || fail "the update left version $(short_version "$app")"
+  pid="$(running)"
+  [ -n "$pid" ] || lost_app "the new version does not run"
+  [ ! -e "$result" ] || fail "the new version did not take the result"
+  codesign --verify --deep "$app" || fail "the updated app's signature does not hold"
+  nothing_left "the update"
+  echo "disk image: updated from $old to 90.0.1 by its own helper, and started"
+
+  hand_over 90.0.3
+  code=0; wait "$helper" || code=$?
+  [ "$said" = "refused refused" ] || fail "an app that is not NeoPBX was answered with: $said"
+  [ "$(running)" = "$pid" ] || lost_app "the refused update ended the app (process $pid before)"
+  nothing_left "the refused update"
+  echo "disk image: an app that is not NeoPBX was refused, the running one stayed"
+
+  # The one from before comes back, says why, and runs on
+  local broken what from why
+  for broken in 90.0.4 90.0.2; do
+    what=crashes
+    [ "$broken" = 90.0.4 ] || what=hangs
+    hand_over "$broken"
+    [ "$said" = ready ] || { cat "$work/helper-$broken.log" >&2; fail "the version that $what was not taken: $said"; }
+    swift tool/quit_event.swift "$pid" >/dev/null
+    gone_app "$pid"
+    from=$SECONDS
+    code=0; wait "$helper" || code=$?
+    [ "$code" = 1 ] || { cat "$work/helper-$broken.log" >&2; fail "the helper of the version that $what ended with $code"; }
+    # A crash is noticed at once, only an app that hangs takes the whole 90 seconds
+    [ "$what" = hangs ] || [ $((SECONDS - from)) -le 30 ] || fail "the old version waited $((SECONDS - from)) seconds after one that $what"
+    [ "$(short_version "$app")" = 90.0.1 ] || fail "the version that $what left version $(short_version "$app")"
+    for _ in $(seq 1 60); do
+      pid="$(running)"
+      [ -z "$pid" ] || [ -e "$result" ] || break
+      sleep 1
+    done
+    [ -n "$pid" ] || lost_app "the version from before did not start again after one that $what"
+    [ ! -e "$result" ] || fail "the version from before did not read why: $(cat "$result")"
+    why="$(grep -rhs '"install_failed"' "$(dirname "$result")/logs" | grep "\"$broken\"" || true)"
+    grep -q '"start"' <<<"$why" || fail "the version from before does not say that $broken did not start: $why"
+    codesign --verify --deep "$app" || fail "the signature of the app that came back does not hold"
+    nothing_left "the version that $what"
+    echo "disk image: a version that $what at its start went, the one from before runs again $((SECONDS - from)) seconds after Quit"
+    sleep 10
+  done
+
+  swift tool/quit_event.swift "$pid" >/dev/null
+  for _ in $(seq 1 20); do
+    [ -n "$(running)" ] || break
+    sleep 1
+  done
+  [ -z "$(running)" ] || fail "the app still ran 20 seconds after Quit"
+  rm -rf "$work"
+}
+
+short_version() { plutil -extract CFBundleShortVersionString raw -o - "$1/Contents/Info.plist"; }
+
 macos() {
   local dmg mount=/Volumes/NeoPBX app=/Applications/NeoPBX.app
   dmg="$(ls "$packages"/neopbx-desktop-"$version"-macos-*.dmg)"
@@ -597,6 +753,8 @@ macos() {
   [ "${answer%% *}" = quit ] || fail "the quit at logout was answered with: $answer"
   gone "$pid" "at logout"
   echo "disk image: a plain quit asks first, the quit at logout goes through at once"
+
+  macos_update "$app"
 
   # Removed as a person would: the app to the bin.
   rm -rf "$app"

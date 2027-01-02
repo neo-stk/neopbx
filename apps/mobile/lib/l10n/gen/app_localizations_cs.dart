@@ -2222,6 +2222,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopUpdateLocked => 'Jiný program právě instaluje software. Zkus aktualizaci znovu později.';
 
   @override
+  String get desktopUpdateMoveApp =>
+      'Chcete-li dostávat aktualizace, přetáhněte NeoPBX do složky Aplikace a otevřete ho odtud.';
+
+  @override
   String get desktopUpdateNoSpace => 'V tomto počítači není pro aktualizaci dost volného místa.';
 
   @override

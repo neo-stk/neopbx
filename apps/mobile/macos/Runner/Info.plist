@@ -50,7 +50,9 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>NeoPBX uses the microphone for calls, recording voicemail greetings and audio tests.</string>
+	<string>NeoPBX uses the microphone for calls, voicemail greetings and audio tests.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>NeoPBX connects to your phone system in your own network and carries the sound of calls there.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

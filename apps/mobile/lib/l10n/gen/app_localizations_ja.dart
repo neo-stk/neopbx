@@ -2193,6 +2193,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopUpdateLocked => '現在、別のプログラムがソフトウェアをインストールしています。後でもう一度アップデートしてください。';
 
   @override
+  String get desktopUpdateMoveApp => 'アップデートを受け取るには、NeoPBX をアプリケーションフォルダにドラッグし、そこから開いてください。';
+
+  @override
   String get desktopUpdateNoSpace => 'このコンピューターにはアップデートに必要な空き容量がありません。';
 
   @override

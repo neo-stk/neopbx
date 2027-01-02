@@ -4,12 +4,11 @@
 # that prints its packages' sums; the sign job takes each system's artifact by
 # its name, checks it holds that system's full set with those sums
 # (apps/mobile/tool/desktop_release_check.sh), and only then writes the
-# manifest.json and manifest.json.sig the app's updater reads for the systems
-# that ship (Windows and Linux; macOS is built and checked, and ships once its
-# packages are signed), signed with the
+# manifest.json and manifest.json.sig the app's updater reads, signed with the
 # release key (the secret RELEASE_SIGNING_KEY of the environment release, which
 # takes only tags v* and desktop-v*; read in the key test and the signing step
-# alone, in the two jobs that name the environment on a tag push) and
+# alone, in the two jobs that name the environment on a tag push; macos-sign
+# names it too, for the keys of the disk image) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
 # The job publish, whose token alone may write to the repository, compares the files with the sign job's
 # sums and publishes the release with all of it, not as the repo's latest release (that stays the
@@ -140,6 +139,91 @@ jobs:
       runner: macos-latest
       version: ${{ needs.check.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
+
+  # The disk image signed by our team, notarised and stapled (apps/mobile/tool/mac_sign.sh). On a tag push
+  # alone it runs in the environment release, whose keys only the named steps read: what it signs is the
+  # build job's image, by its name and sum, checked before any key is in reach. A dry run signs ad hoc, so
+  # that everything but Apple's part is tried.
+  macos-sign:
+    needs: [check, macos]
+    name: macOS (signed)
+    runs-on: macos-latest
+    timeout-minutes: 150
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-macos
+          path: unsigned
+
+      - name: The image is the one the build job made
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUMS: ${{ needs.macos.outputs.sums }}
+        run: |
+          name="neopbx-desktop-$VERSION-macos-universal.dmg"
+          NAMES="$name" bash apps/mobile/tool/desktop_release_check.sh unsigned macos
+          mkdir signed
+          echo "NAME=$name" >> "$GITHUB_ENV"
+
+      # Pinned by its sum, and in place before any key is
+      - name: rcodesign
+        if: needs.check.outputs.publish == 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 -o rcodesign.tar.gz \
+            https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz
+          echo "d98372d5524226ccf9dc0eda03d4e4f5826182dabb2fc3f2bd303ed9113a748d  rcodesign.tar.gz" | shasum -a 256 -c -
+          tar -xzf rcodesign.tar.gz
+          sudo install -m 0755 apple-codesign-0.29.0-macos-universal/rcodesign /usr/local/bin/rcodesign
+
+      - name: The certificate
+        if: needs.check.outputs.publish == 'true'
+        env:
+          MACOS_P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+          MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
+        run: bash apps/mobile/tool/mac_sign.sh keychain
+
+      - name: Signed, notarised and stapled
+        if: needs.check.outputs.publish == 'true'
+        env:
+          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
+          MACOS_NOTARIZE_JSON: ${{ secrets.MACOS_NOTARIZE_JSON }}
+        run: |
+          bash apps/mobile/tool/mac_sign.sh image "$PWD/unsigned/$NAME" "$PWD/signed/$NAME"
+          bash apps/mobile/tool/mac_sign.sh verify "$PWD/signed/$NAME"
+
+      - name: Signed for this computer only (a dry run)
+        if: needs.check.outputs.publish != 'true'
+        run: |
+          bash apps/mobile/tool/mac_sign.sh image "$PWD/unsigned/$NAME" "$PWD/signed/$NAME"
+          bash apps/mobile/tool/mac_sign.sh verify "$PWD/signed/$NAME"
+
+      - name: The certificate and the key go
+        if: always()
+        run: bash apps/mobile/tool/mac_sign.sh cleanup
+
+      - name: The image's sum
+        id: sums
+        run: |
+          sums=$(bash apps/mobile/tool/desktop_release_sums.sh signed)
+          printf '%s\n' "$sums"
+          { echo "sums<<SUMS_END"; printf '%s\n' "$sums"; echo "SUMS_END"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-release-macos-signed
+          path: signed/
+          if-no-files-found: error
+          retention-days: 7
 
   android:
     needs: check
@@ -274,11 +358,11 @@ jobs:
           retention-days: 7
 
   sign:
-    needs: [check, linux, windows, macos, android, android-sign]
+    needs: [check, linux, windows, macos-sign, android, android-sign]
     # The desktop app does not wait for an Android app that failed: the release then says it has none
     if: >-
       !cancelled() && needs.check.result == 'success' && needs.linux.result == 'success' &&
-      needs.windows.result == 'success' && needs.macos.result == 'success'
+      needs.windows.result == 'success' && needs.macos-sign.result == 'success'
     name: sign and check
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -309,7 +393,7 @@ jobs:
           path: parts/windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: desktop-release-macos
+          name: desktop-release-macos-signed
           path: parts/macos
 
       # Before anything is signed: each folder holds its system's full set and nothing else, with the
@@ -319,7 +403,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           SUMS_LINUX: ${{ needs.linux.outputs.sums }}
           SUMS_WINDOWS: ${{ needs.windows.outputs.sums }}
-          SUMS_MACOS: ${{ needs.macos.outputs.sums }}
+          SUMS_MACOS: ${{ needs.macos-sign.outputs.sums }}
         run: |
           for part in linux windows macos; do
             var="SUMS_${part^^}"
@@ -327,8 +411,7 @@ jobs:
               bash apps/mobile/tool/desktop_release_check.sh "parts/$part" "$part"
           done
           mkdir dist
-          # What ships: Windows and Linux (releasesign's desktopShipped); macOS stays out of the release
-          mv parts/linux/* parts/windows/* dist/
+          mv parts/linux/* parts/windows/* parts/macos/* dist/
 
       # The Android app, when there is one: what the signing job made, with the certificate the repository
       # names (a dry run's own in a dry run), read again here
@@ -465,9 +548,10 @@ jobs:
           fi
           # Describe what this release holds and link to the matching server release and CHANGELOG.md (#2493)
           {
-            echo "The desktop and Android apps for NeoPBX ${VERSION}. The desktop packages are not signed by a certificate Windows knows:"
+            echo "The desktop and Android apps for NeoPBX ${VERSION}. The Windows packages are not signed by a certificate Windows knows:"
             echo ""
             echo '- Windows: installer (`.exe`) and MSI (`.msi`)'
+            echo '- macOS 12 and later, Apple silicon and Intel: disk image (`.dmg`)'
             echo '- Linux: `.deb`, `.rpm`, and AppImage packages'
             if [ "$ANDROID" = true ]; then
               echo "- Android 9 and later: an APK that updates itself. **It is a preview: don't make it your only phone.** It has no push service, so it stays connected to ring while it is closed. That costs battery, and Android or the battery saver of the phone's maker may still stop it, so that calls do not ring. [What you can rely on](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/mobile.md#without-push)"

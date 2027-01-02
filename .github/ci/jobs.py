@@ -266,6 +266,10 @@ GROUPS = {
         "apps/mobile/tool/ci_desktop_sound_macos.sh",
         "apps/mobile/tool/ci_sound_heard.py",
         "apps/mobile/integration_test/desktop_sound_test.dart",
+        "apps/mobile/tool/ci_desktop_standin_calls.sh",
+        "apps/mobile/integration_test/desktop_standin_calls_test.dart",
+        "apps/mobile/packages/call_engine/tool/asterisk_test/standin*",
+        "apps/mobile/tool/mac_*",
     ]
     + APPLE,
     "@android": [

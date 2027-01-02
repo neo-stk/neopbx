@@ -506,8 +506,8 @@ queue knows no priority. Three things keep a release from waiting behind tests:
 ## The desktop app
 
 The desktop app ships for Windows (an installer for one person and an MSI for every person on the
-computer) and Linux (deb, rpm and AppImage). macOS is built and checked in CI and ships once its
-packages are signed. The app checks its own releases the same way:
+computer), macOS (one disk image for Apple silicon and Intel) and Linux (deb, rpm and AppImage). The
+app checks its own releases the same way:
 a GitHub release tagged `desktop-vX.Y.Z` with `manifest.json` (product `neopbx-desktop`, one
 file per package with `os`, `arch`, `size_bytes` and `sha256`) and `manifest.json.sig`, signed
 with the same release key. The app carries a copy of `neopbx-server/updater/release-key.pub` in
@@ -519,14 +519,14 @@ not match, it installs nothing. It installs only when no call runs (docs/mobile.
 A tag `desktop-vX.Y.Z` on a commit of main starts the workflow Desktop release
 (`.github/workflows/desktop-release.yml`); a tag on any other commit is refused. Each system builds in
 a job of its own (`.github/workflows/desktop-release-build.yml`, no secrets): Windows (installer and
-MSI), macOS (disk image, built and checked, not published) and Linux (deb, rpm, AppImage), with that
+MSI), macOS (disk image, signed in the job after it) and Linux (deb, rpm, AppImage), with that
 version as build name and
 `NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`). Each job prints its packages' SHA-256
 sums as its output. The sign job takes each system's artifact by its name and checks it with
 `apps/mobile/tool/desktop_release_check.sh`: exactly that system's packages (`releasesign
 desktop-names`), with the sums its job printed. Only then does it write and sign the manifest with
 `releasesign desktop`, which needs the full set of the systems that ship (`desktopShipped`: the five
-Windows and Linux packages) and nothing else, and check it with
+Windows and Linux packages and the disk image) and nothing else, and check it with
 `releasesign desktop-verify` against the public key the app carries. The job publish then compares
 the files with the sums the sign job printed and publishes the release. Its token alone may write to
 the repository; it runs on a tag only and has no code of the repository. The
@@ -553,6 +553,42 @@ Nothing is tagged, signed with the release key or published.
 
 `releasesign desktop-verify -dir DIST -key release-key.pub -version X.Y.Z` checks a desktop release
 folder the way the app does.
+
+### macOS
+
+Two jobs of `.github/workflows/desktop-release.yml` make the disk image:
+
+1. **macos / packages** builds `neopbx-desktop-X.Y.Z-macos-universal.dmg` without any secret and prints its
+   SHA-256.
+2. **macOS (signed)** compares that sum, then signs every program in the app with our Developer ID and the
+   hardened runtime, has Apple notarise the app and the image, and staples both (`apps/mobile/tool/mac_sign.sh`).
+   It then checks the result as a Mac would (`spctl`, `stapler`), and prints its sum for the sign job.
+
+Its four secrets belong in the environment `release`, which takes only tags:
+
+| Secret | What it is |
+|---|---|
+| `MACOS_P12_BASE64` | The certificate Developer ID Application with its key, as a PKCS12 file in base64 |
+| `MACOS_P12_PASSWORD` | That file's password |
+| `MACOS_CODESIGN_IDENTITY` | The certificate's SHA-1 fingerprint |
+| `MACOS_NOTARIZE_JSON` | The App Store Connect key for the notary service, in the form `rcodesign encode-app-store-connect-api-key` writes |
+
+Without them, or when Apple does not notarise it, the job fails and nothing is published. A dry run signs
+for the runner only: all but Apple's part.
+
+The app installs an update itself when the person may change the folder it is in, which an administrator may
+for Applications. The helper beside the app (`neopbx-fax-printer update helper --kind dmg`,
+`update_mac.go`):
+
+1. takes the new app out of the image into a folder beside the old one, and refuses it when it isn't NeoPBX,
+   isn't signed by our team or has another version than announced. Nothing was changed until then;
+2. waits until the app has ended. A call or a fax that begins meanwhile cancels the update;
+3. lets the two apps change places in one step and starts the new one;
+4. deletes the old one once the new one has started. When the new one crashes, or doesn't show within 90
+   seconds that it runs, the old one comes back and starts, and Settings says that the update failed.
+
+Without the right to change the folder, Settings says that the version is out and that an administrator
+installs it. An app that runs from its disk image or from Downloads asks to be moved to Applications first.
 
 ### The Android app
 
@@ -612,8 +648,9 @@ When Android refuses an update for this reason, the app says so and names the de
 
 ### Installing an unsigned package
 
-The packages carry no code signature yet; the updater's manifest is signed, the files themselves are
-not. What that looks like:
+The packages for Windows and Linux carry no code signature yet; the updater's manifest is signed, the files
+themselves are not. The disk image for macOS is signed and notarised and opens without a warning. What the
+others look like:
 
 - Windows: the installer and the MSI start with "Windows protected your PC" (SmartScreen). **More
   info**, then **Run anyway** installs it. The MSI's administrator prompt names an unknown publisher.

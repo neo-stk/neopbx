@@ -14,17 +14,7 @@ work="${RUNNER_TEMP:-/tmp}/neopbx-sound"
 rm -rf "$work"
 mkdir -p "$work/sync"
 
-# One after the other: Homebrew's downloads side by side take each other's folder away
-brew install --cask blackhole-2ch
-brew install --cask blackhole-16ch
-brew install switchaudio-osx ffmpeg
-# The audio server takes new drivers at its start
-sudo killall coreaudiod || true
-for _ in $(seq 1 30); do
-  outputs=$(SwitchAudioSource -a -t output)
-  if grep -qx 'BlackHole 2ch' <<<"$outputs" && grep -qx 'BlackHole 16ch' <<<"$outputs"; then break; fi
-  sleep 1
-done
+bash tool/mac_sound_devices.sh
 SwitchAudioSource -a -t output
 # Both at full volume, the default last
 for out in 'BlackHole 2ch' 'BlackHole 16ch'; do

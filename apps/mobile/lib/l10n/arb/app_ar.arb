@@ -652,6 +652,7 @@
   "desktopUpdateInstall": "تثبيت الإصدار {version}",
   "desktopUpdateInterrupted": "انقطع تثبيت سابق لبرامج على هذا الكمبيوتر. يجب أن يشغّل مسؤول الأمر “sudo dpkg --configure -a” قبل أن يمكن تثبيت التحديث.",
   "desktopUpdateLocked": "يقوم برنامج آخر بتثبيت برامج في الوقت الحالي. حاول التحديث مرة أخرى لاحقًا.",
+  "desktopUpdateMoveApp": "للحصول على التحديثات، اسحب NeoPBX إلى مجلد التطبيقات وافتحه من هناك.",
   "desktopUpdateNoSpace": "لا توجد مساحة خالية كافية على هذا الكمبيوتر للتحديث.",
   "desktopUpdateNotWritable": "لا يستطيع NeoPBX استبدال نفسه في مجلده. لتلقي التحديثات، انقل ملف AppImage إلى مجلد يمكنك تعديله.",
   "desktopUpdateOthersOpen": "هناك شخص آخر فتح NeoPBX على هذا الكمبيوتر. ثبّت التحديث بعد أن يغلقه.",

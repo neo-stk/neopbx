@@ -2223,6 +2223,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopUpdateLocked => 'Şu anda başka bir program yazılım yüklüyor. Güncellemeyi daha sonra yeniden dene.';
 
   @override
+  String get desktopUpdateMoveApp =>
+      'Güncellemeleri almak için NeoPBX\'i Uygulamalar klasörüne sürükleyin ve oradan açın.';
+
+  @override
   String get desktopUpdateNoSpace => 'Bu bilgisayarda güncelleme için yeterli boş alan yok.';
 
   @override

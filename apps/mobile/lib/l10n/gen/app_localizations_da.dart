@@ -2225,6 +2225,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopUpdateLocked => 'Et andet program installerer software lige nu. Prøv opdateringen igen senere.';
 
   @override
+  String get desktopUpdateMoveApp => 'Træk NeoPBX til mappen Programmer, og åbn det derfra for at få opdateringer.';
+
+  @override
   String get desktopUpdateNoSpace => 'Der er ikke nok ledig plads på denne computer til opdateringen.';
 
   @override

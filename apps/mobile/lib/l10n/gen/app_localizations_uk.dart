@@ -2227,6 +2227,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopUpdateLocked => 'Зараз інша програма встановлює програмне забезпечення. Спробуй оновити пізніше.';
 
   @override
+  String get desktopUpdateMoveApp =>
+      'Щоб отримувати оновлення, перетягніть NeoPBX у папку «Програми» та відкрийте його звідти.';
+
+  @override
   String get desktopUpdateNoSpace => 'На цьому комп’ютері недостатньо вільного місця для оновлення.';
 
   @override

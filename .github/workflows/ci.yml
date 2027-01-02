@@ -167,7 +167,10 @@
 #                           apps/mobile/tool/ci_desktop_sound_macos.sh,
 #                           apps/mobile/tool/ci_sound_heard.py,
 #                           apps/mobile/integration_test/desktop_sound_test.dart,
-#                           apps/mobile/pubspec.yaml,
+#                           apps/mobile/tool/ci_desktop_standin_calls.sh,
+#                           apps/mobile/integration_test/desktop_standin_calls_test.dart,
+#                           apps/mobile/packages/call_engine/tool/asterisk_test/standin*,
+#                           apps/mobile/tool/mac_*, apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/packages/*/pubspec.yaml,
 #                           apps/mobile/packages/*/darwin
@@ -2984,7 +2987,8 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
-            apps/mobile/tool/ci_desktop_sound_macos.sh
+            apps/mobile/tool/ci_desktop_sound_macos.sh apps/mobile/tool/mac_sound_devices.sh \
+            apps/mobile/tool/ci_desktop_standin_calls.sh apps/mobile/tool/mac_sign.sh apps/mobile/tool/mac_image.sh
 
       - uses: ./.github/actions/flutter
         with:
@@ -3950,6 +3954,13 @@ jobs:
       - name: Ring on a chosen output, heard
         working-directory: apps/mobile
         run: bash tool/ci_desktop_sound_macos.sh
+
+      # Calls with sound in and out against a stand-in for the phone system, since the runner has no
+      # Docker for Asterisk: ring-back, hold, keys, transfer, a call coming in, and 112 to one of the
+      # test's own phones (apps/mobile/tool/ci_desktop_standin_calls.sh)
+      - name: Calls, heard in both directions
+        working-directory: apps/mobile
+        run: bash tool/ci_desktop_standin_calls.sh macos
 
       # The disk image (docs/mobile.md, "Packages"): the release build
       # packaged (tool/package_macos.sh), its app copied to Applications,
