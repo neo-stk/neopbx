@@ -126,6 +126,12 @@
 		}
 	}
 
+	// Whoever was chosen stood in the list of other words, wherever these were typed
+	$effect(() => {
+		void ui.number;
+		chosen = null;
+	});
+
 	/** The pad closes with Escape and with a press anywhere else; the field belongs to it */
 	$effect(() => {
 		if (!padOpen) return;
@@ -149,7 +155,14 @@
 	});
 </script>
 
-<div class={['np-top', phone && 'phone']} role="search">
+<!-- The hit chosen in the field stays chosen on the way to Call, also with the Tab key -->
+<div
+	class={['np-top', phone && 'phone']}
+	role="search"
+	onfocusout={(e) => {
+		if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
+	}}
+>
 	<div class="field">
 		<Glyph name="search" size={22} />
 		<input
@@ -170,7 +183,6 @@
 			spellcheck="false"
 			maxlength="60"
 			onfocus={() => (open = true)}
-			onblur={close}
 			oninput={() => {
 				open = true;
 				chosen = null;
@@ -212,7 +224,10 @@
 				aria-label={t('caller.dial.title')}
 				aria-expanded={padOpen}
 				aria-controls={padOpen ? padId : undefined}
-				onclick={() => (padOpen = !padOpen)}><Glyph name="dialpad" /></button
+				onclick={() => {
+					padOpen = !padOpen;
+					chosen = null;
+				}}><Glyph name="dialpad" /></button
 			>
 			{#if padOpen}
 				<div bind:this={padBox} id={padId} class="pad" role="group" aria-label={t('caller.dial.title')}>

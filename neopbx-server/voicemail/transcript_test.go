@@ -74,12 +74,17 @@ func TestTheMailWaitsForTheTranscript(t *testing.T) {
 	if m.TranscriptStatus != TranscriptPending {
 		t.Fatalf("transcript state %q, want pending", m.TranscriptStatus)
 	}
+	// The message is saved first, and queued right after that
+	asked := func() (int, []string) {
+		tr.mu.Lock()
+		defer tr.mu.Unlock()
+		return len(tr.queued), append([]string(nil), tr.langs...)
+	}
+	h.until("the message queued for its transcript", func() bool { n, _ := asked(); return n > 0 })
+	queued, langs := asked()
 	if n := len(mailer.mails()); n != 0 {
 		t.Fatalf("%d mails went out before the transcript", n)
 	}
-	tr.mu.Lock()
-	queued, langs := len(tr.queued), append([]string(nil), tr.langs...)
-	tr.mu.Unlock()
 	if queued != 1 || langs[0] != "en" {
 		t.Fatalf("queued %d with %v", queued, langs)
 	}

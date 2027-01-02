@@ -237,6 +237,11 @@ image. The notice links to the phone engine in Settings, which shows the build A
 level and recipe, or its build user) next to the version, and the expected level when it is
 another. `GET /api/pbx/status` has both in `asterisk.build` and `asterisk.expected_level`.
 
+A build of the expected level that a later one replaced shows as `asterisk_update` ("Asterisk needs an
+update") with the command for this kind of install; an update from the console leaves Asterisk as it is
+on a native one. The server knows these builds by their recipe refs (`replacedBuilds` in
+`pbx/signin.go`), so a build somebody made themselves shows nothing.
+
 One test of a line runs at a time (409 `trunk_test_running`); a line is tested again only 10
 seconds after its last test started, and at most 4 tests run on the server at once (429
 `trunk_test_too_soon`, with `Retry-After`). Nothing is dialled. The test writes

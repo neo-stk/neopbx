@@ -315,6 +315,11 @@ export interface GenericValues {
 }
 
 export const CALLER_ID_MODES = ['pai', 'ppi', 'from'] as const;
+export const CALLER_ID_KEY: Record<(typeof CALLER_ID_MODES)[number], string> = {
+	pai: 'trunks.cid_pai',
+	ppi: 'trunks.cid_ppi',
+	from: 'trunks.cid_from'
+};
 export const NUMBER_FORMATS = ['e164', 'e164_no_plus', 'national', 'international_00'] as const;
 export const DTMF_MODES = ['rfc4733', 'inband', 'info', 'auto'] as const;
 export const TRANSPORTS = ['udp', 'tcp', 'tls'] as const;

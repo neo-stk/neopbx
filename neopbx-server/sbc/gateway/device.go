@@ -36,6 +36,9 @@ const (
 	deviceSlow = 20 * time.Second
 	// hangUpFor is how long a BYE or a CANCEL is sent again.
 	hangUpFor = 8 * time.Second
+	// deviceLate is how long the first word of a device is waited for after its call was
+	// given up, to take the call back there: it may have the INVITE all the same.
+	deviceLate = 32 * time.Second
 )
 
 var errDeviceSilent = errors.New("the device does not answer")
@@ -296,6 +299,7 @@ type deviceCall struct {
 	stop     chan struct{} // closed to hang up
 	once     sync.Once
 	out      chan deviceEvent
+	left     bool          // out is closed; only the call's own goroutine looks at it
 	done     chan struct{} // closed when the call is over
 	// answerSDP answers an offer the device makes during the call.
 	answerSDP func(offer []byte) []byte
@@ -315,7 +319,8 @@ const (
 	deviceEnded                      // an answered call is over
 )
 
-// dial places a call. The caller reads out until deviceFailed or deviceEnded.
+// dial places a call. The caller reads out until deviceFailed or deviceEnded, and may
+// wait until it is closed: the device was told by then, or has not said a word.
 func (d *device) dial(number string, offer []byte, answerSDP func([]byte) []byte) *deviceCall {
 	c := &deviceCall{d: d, number: number, offer: offer, callID: randomID(), in: make(chan *sbc.Message, 32),
 		stop: make(chan struct{}), out: make(chan deviceEvent, 8), done: make(chan struct{}), answerSDP: answerSDP}
@@ -335,7 +340,20 @@ func (d *device) dial(number string, offer []byte, answerSDP func([]byte) []byte
 // hangUp ends the call, whatever its state.
 func (c *deviceCall) hangUp() { c.once.Do(func() { close(c.stop) }) }
 
-func (c *deviceCall) tell(kind deviceKind, msg *sbc.Message) { c.out <- deviceEvent{kind, msg} }
+func (c *deviceCall) tell(kind deviceKind, msg *sbc.Message) {
+	if !c.left {
+		c.out <- deviceEvent{kind, msg}
+	}
+}
+
+// leave has whoever dialled wait no longer. What the device says from now on only the
+// call itself hears.
+func (c *deviceCall) leave() {
+	if !c.left {
+		c.left = true
+		close(c.out)
+	}
+}
 
 func (c *deviceCall) run() {
 	defer func() {
@@ -343,7 +361,7 @@ func (c *deviceCall) run() {
 		c.d.mu.Lock()
 		delete(c.d.calls, c.callID)
 		c.d.mu.Unlock()
-		close(c.out)
+		c.leave()
 	}()
 	res, seq, uri := c.invite()
 	if res == nil || res.Status >= 300 {
@@ -421,6 +439,11 @@ func (c *deviceCall) invite() (res *sbc.Message, seq uint64, uri string) {
 	to := "<" + uri + ">"
 	auth := ""
 	for {
+		select {
+		case <-c.stop:
+			return nil, seq, uri
+		default:
+		}
 		seq++
 		br := newBranch()
 		raw := c.d.request("INVITE", uri, br, c.from, to, c.callID, seq, c.offer, c.identity, auth)
@@ -453,9 +476,9 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 		select {
 		case <-again.C:
 			switch {
-			case !heard:
+			case !heard && !stopping:
 				c.d.send(raw)
-			case stopping:
+			case heard && stopping:
 				cancel()
 			default:
 				continue
@@ -464,7 +487,10 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 			again.Reset(pause)
 		case <-silent.C:
 			if !heard {
-				return nil
+				// The call goes on elsewhere at once. The device may only be late
+				c.tell(deviceFailed, nil)
+				c.leave()
+				c.hangUp()
 			}
 		case <-over:
 			return nil
@@ -480,6 +506,9 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 				cancel()
 				pause = sipT1
 				again.Reset(pause)
+			} else {
+				again.Stop()
+				over = time.After(deviceLate)
 			}
 		case m := <-c.in:
 			if m.Request || m.CSeqNumber() != seq || m.CSeqMethod() != "INVITE" {
@@ -490,8 +519,11 @@ func (c *deviceCall) transaction(raw []byte, br, uri, to string, seq uint64) *sb
 			}
 			if !heard {
 				heard = true
-				if stopping {
+				if stopping && m.Status < 200 { // a final answer leaves nothing to cancel
+					over = time.After(hangUpFor)
 					cancel()
+					pause = sipT1
+					again.Reset(pause)
 				}
 			}
 			switch {

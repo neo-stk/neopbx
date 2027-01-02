@@ -44,6 +44,16 @@ func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
 			return owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": number, "account_id": account,
 				"department_id": dept}).want(t, 201, "extension "+number).data()["id"].(string)
 		}
+		// Without an extension the flag says who may give them one, which is
+		// what the page's Add extension waits for
+		checkMay(t, "owner on bea without an extension", mayOf(t, owner, bea), map[string]bool{"edit_extension": true,
+			"delete_extension": false, "edit_forwarding": false})
+		checkMay(t, "mia on bea without an extension", mayOf(t, s.login("mia", "mia-password", "192.0.2.191"), bea),
+			map[string]bool{"edit_extension": true})
+		// Nobody can give one to a person in no department
+		lea := s.addUser(owner, "lea", sales, "user")
+		owner.do("DELETE", "/api/departments/"+sales+"/members/"+lea, nil).want(t, 200, "lea leaves Sales")
+		checkMay(t, "owner on lea in no department", mayOf(t, owner, lea), map[string]bool{"edit_extension": false})
 		beaExt, samExt := ext("301", bea, sales), ext("401", sam, support)
 		if err := s.srv.Deps().Voicemail.Refresh(context.Background()); err != nil {
 			t.Fatal(err)

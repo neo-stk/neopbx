@@ -2,12 +2,14 @@ package security
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 )
 
 func intp(n int) *int { return &n }
@@ -121,4 +123,116 @@ func TestCallLimitsRefuseValuesOutOfRange(t *testing.T) {
 	if (DepartmentLimits{MaxCallSeconds: intp(MaxCallSecondsLimit + 1)}).Check() == nil {
 		t.Error("a department's duration out of range passed")
 	}
+}
+
+// The server's calls at once count for outside calls without a department
+// together. The first refusal says so, further ones on the same day don't.
+func TestARefusalWithoutADepartmentIsSaidOnceADay(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		g := NewCallLimits(db, clk.Now, nil)
+		g.Bus = events.NewBus()
+		sub := g.Bus.Subscribe(EventOutsideLimited)
+		if err := g.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		said := func() (limits []string) {
+			for {
+				select {
+				case ev := <-sub.Ch:
+					limits = append(limits, ev.Data["limit"])
+				default:
+					return limits
+				}
+			}
+		}
+		nobody, lena := engine.Extension{ID: engine.OutsideNobody}, engine.Extension{ID: "lena"}
+		up := make([]engine.LiveOutside, 3)
+		admit := func(u engine.Extension, live []engine.LiveOutside, want string) {
+			t.Helper()
+			if got := g.Admit(u, "+493023125000", live); got != want {
+				t.Fatalf("%s with %d calls: %q, want %q", u.ID, len(live), got, want)
+			}
+		}
+		admit(nobody, up[:2], "")
+		admit(lena, up, engine.GuardTooManyCalls)
+		if got := said(); len(got) != 0 {
+			t.Fatalf("said %v for a call that passes and an extension", got)
+		}
+		admit(nobody, up, engine.GuardTooManyCalls)
+		admit(nobody, up, engine.GuardTooManyCalls)
+		if got := said(); !slices.Equal(got, []string{"3"}) {
+			t.Fatalf("said %v, want the limit once", got)
+		}
+		clk.Add(25 * time.Hour)
+		admit(nobody, up, engine.GuardTooManyCalls)
+		if got := said(); len(got) != 1 {
+			t.Fatalf("a day later: said %v", got)
+		}
+	})
+}
+
+func TestCountryNamedNeedsTheCountryInTheListThatHolds(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		g := NewCallLimits(db, clk.Now, nil)
+		is := func(want bool) {
+			t.Helper()
+			if err := g.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := g.CountryNamed(engine.Extension{}, "+46701740605"); got != want {
+				t.Fatalf("named %v, want %v", got, want)
+			}
+		}
+		is(false) // an empty list allows every country and names none
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			l := DefaultLimits()
+			l.AllowedCountries = []string{"46"}
+			return SaveServerLimits(ctx, tx, clk.Now(), l)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		is(true)
+		if g.CountryNamed(engine.Extension{}, "+431012345") {
+			t.Error("a country beside the list is named")
+		}
+	})
+}
+
+// The most outside calls without a department at once come from the journal:
+// not those of a department, over a bridge, or one after the other.
+func TestThePeakOfOutsideCallsWithoutADepartment(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		now := newClock().Now()
+		add := func(id string, dept int, trunk string, from, to int) {
+			t.Helper()
+			at := func(m int) any { return store.TimeValue(now.Add(time.Duration(m) * time.Minute)) }
+			if _, err := db.Exec(ctx, `INSERT INTO calls (id, department_id, direction, started_at, ended_at) VALUES (?, ?, 'inbound', ?, ?)`,
+				id, dept, at(from), at(to)); err != nil {
+				t.Fatal(err)
+			}
+			for i, leg := range []struct{ role, trunk string }{{"caller", "1"}, {"callee", trunk}} {
+				if _, err := db.Exec(ctx, `INSERT INTO call_legs (call_id, position, channel_id, role, trunk_id, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+					id, i, id+idText(int64(i)), leg.role, leg.trunk, at(from), at(to)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		add("a", 0, "1", 0, 10)
+		add("b", 0, "1", 5, 20)
+		add("c", 0, "1", 10, 20)
+		add("d", 0, "1", 15, 16)
+		add("bridge", 0, "b1", 15, 16)
+		add("department", 7, "1", 15, 16)
+		add("inside", 0, "", 15, 16)
+		add("old", 0, "1", -60*24*40, 60)
+		peak, limit, err := PeakWithoutDepartment(ctx, db, now.AddDate(0, 0, -30))
+		if err != nil || peak != 3 || limit != 3 {
+			t.Fatalf("peak %d, limit %d, %v; want 3 and 3", peak, limit, err)
+		}
+	})
 }

@@ -168,7 +168,7 @@ const (
 	EmergencyAtVar = "NPBX_EMERGENCY_AT"
 	// EmergencyAtKey is the key of the same in Asterisk's database, which
 	// outlives Asterisk, in the family EmergencyAtFamily. The failsafe has an
-	// entry of its own (failsafeEmergencyKey), so neither overwrites a later call
+	// entry of its own (FailsafeEmergencyKey), so neither overwrites a later call
 	// of the other.
 	EmergencyAtFamily = fallbackFamily
 	EmergencyAtKey    = "server-emergency"

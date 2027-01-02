@@ -1308,6 +1308,10 @@
   "@chatDeliverySent": {
     "description": "Product key chat.delivery.sent"
   },
+  "chatDeliveryUnknown": "Not known whether it went out",
+  "@chatDeliveryUnknown": {
+    "description": "Product key chat.delivery.unknown"
+  },
   "chatDepartment": "Department",
   "@chatDepartment": {
     "description": "Product key mobile.chat.department"

@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -84,7 +85,14 @@ func theCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T, blocked bool) {
 		svc.SetEmergencyDetails(func(ctx context.Context, id string) pbx.EmergencyDetails {
 			return pbx.EmergencyDetails{Owner: owner.Load().(string), Push: mobile.KeptFor(ctx, id)}
 		})
-		mobile.SetKept(svc.KeptPush)
+		// during runs once in the middle of the next reload of who can be woken
+		var during atomic.Pointer[func()]
+		mobile.SetKept(func() map[string]json.RawMessage {
+			if f := during.Swap(nil); f != nil {
+				(*f)()
+			}
+			return svc.KeptPush()
+		})
 		svc.Start(context.Background())
 		t.Cleanup(svc.Stop)
 		ctx, cancel := context.WithCancel(t.Context())
@@ -139,7 +147,16 @@ func theCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T, blocked bool) {
 		waitMobile(t, "the emergency call and its device's registration", func() bool { return phone.Calls() == 1 && len(svc.KeptPush()) == 1 })
 		// Switched off it keeps what the server knows, as when it is removed
 		for _, on := range []bool{false, true} {
-			admin.do("PATCH", "/api/devices/"+device, map[string]any{"enabled": on}).want(t, 200, "switch the device")
+			patch := func() {
+				admin.do("PATCH", "/api/devices/"+device, map[string]any{"enabled": on}).want(t, 200, "switch the device")
+			}
+			during.Store(&patch)
+			if err := mobile.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !mobile.Wakeable(device) {
+				t.Errorf("switched on %v during a reload: the app cannot be woken", on)
+			}
 			if got := mobile.KeptFor(ctx, device); (len(got) > 2) != on || !on && got != nil {
 				t.Fatalf("switched on %v: registration %q", on, got)
 			}

@@ -921,6 +921,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get chatDeliverySent => 'Verstuurd';
 
   @override
+  String get chatDeliveryUnknown => 'Niet bekend of het verstuurd is';
+
+  @override
   String get chatDepartment => 'Afdeling';
 
   @override

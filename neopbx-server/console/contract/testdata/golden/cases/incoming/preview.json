@@ -155,6 +155,8 @@
       "open": [
        {
         "after_seconds": 0,
+        "during": null,
+        "elsewhere": false,
         "hidden": false,
         "id": "",
         "keys": null,

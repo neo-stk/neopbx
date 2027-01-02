@@ -379,7 +379,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// Voicemail gives every extension a box, takes the messages and runs
 	// the dial-in menu; presence shows its message lamps.
 	vm, err := voicemail.New(voicemail.Options{DB: db, Secret: secret, Bus: bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db), Library: mediaFolder.Library,
-		DefaultLanguage: func() string { return cfg.DefaultLanguage }})
+		DefaultLanguage: bundle.Default})
 	if err != nil {
 		log.Printf("FATAL: voicemail: %v", err)
 		return exitFailed
@@ -414,7 +414,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	}
 	// Parking, conference rooms and hot desking share the calling store
 	// with their routes.
-	feats, err := newCallFeatures(cfg, db, calls, secret, bus, mediaFolder.Library(), registry)
+	feats, err := newCallFeatures(bundle.Default, db, calls, secret, bus, mediaFolder.Library(), registry)
 	if err != nil {
 		log.Printf("FATAL: parking, conferences and hot desking: %v", err)
 		return exitFailed
@@ -430,14 +430,14 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// asks the limits, Asterisk gets the address list as its SIP ACL.
 	sec, callLimits := newSecurity(ctx, cfg, db, bus, calls)
 	queueService := queuestore.NewService(db, bus, serverzone.Location,
-		queues.PromptPlayer{Library: mediaFolder.Library(), Language: cfg.DefaultLanguage})
+		queues.PromptPlayer{Library: mediaFolder.Library(), Language: bundle.Default})
 	registry.Add("queues", queueService.Run)
 	// The queues follow core calling's changes too: a deleted agent's
 	// extension, a cleared destination (#361).
 	queueService.Follow(calls)
 	// Listen, whisper and barge, queue supervisors and wallboards
 	// (docs/supervisor.md); the queues' live numbers go to the console.
-	sup := supervisor.New(db, mediaFolder.Library(), cfg.DefaultLanguage)
+	sup := supervisor.New(db, mediaFolder.Library(), bundle.Default)
 	registry.Add("listen-in audit", sup.Run)
 	registry.Add("queue live push", func(ctx context.Context) { supervisor.PushQueues(ctx, db, bus) })
 	hub := live.NewHub(live.Options{Bus: bus, Lookup: feats.liveLookup(calls.Directory())})
@@ -465,7 +465,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// Call recording gives every answered call a recorder and turns
 	// Asterisk's recordings into files of the media folder.
 	rec, err := recording.New(recording.Options{Store: db, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, SpoolDir: cfg.AsteriskSpoolDir, Secret: secret,
-		Library: mediaFolder.Library(), Language: func() string { return cfg.DefaultLanguage }, Bus: bus})
+		Library: mediaFolder.Library(), Language: bundle.Default, Bus: bus})
 	if err != nil {
 		log.Printf("FATAL: recording: %v", err)
 		return exitFailed
@@ -525,8 +525,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	discordService, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret, Version: version(), I18n: bundle,
 		API: discordAPI, HTTP: discordHTTP,
 		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, LocalOnly: discordAPI != "", Version: version(), Log: slog.Default()}),
-		Sound:    discordSound(mediaFolder.Library(), cfg.DefaultLanguage),
-		Language: func() string { return cfg.DefaultLanguage }})
+		Sound:    discordSound(mediaFolder.Library(), bundle.Default),
+		Language: bundle.Default})
 	if err != nil {
 		log.Printf("FATAL: discord: %v", err)
 		return exitFailed
