@@ -28,6 +28,7 @@ FaxItem sampleFax(
   String boxId = '1',
   String boxName = 'Clara Fernhill',
   bool hasDocument = true,
+  String? sentBy,
 }) => FaxItem(
   id: id,
   direction: direction,
@@ -48,6 +49,7 @@ FaxItem sampleFax(
   boxId: boxId,
   boxName: boxName,
   hasDocument: hasDocument,
+  sentBy: sentBy,
 );
 
 /// Faxes of Fernhill IT's Clara Fernhill: new ones, read ones, one being

@@ -24,6 +24,9 @@ abstract interface class FaxRepository {
   /// How many received faxes of the person's boxes nobody opened.
   Future<int> unreadCount();
 
+  /// The id of the newest one of them, null when all were opened.
+  Future<String?> newestUnread();
+
   Future<FaxItem> get(String id);
 
   /// One page as a PNG, [width] pixels wide.
@@ -94,6 +97,12 @@ class ServerFaxRepository implements FaxRepository {
   Future<int> unreadCount() async {
     final page = await _api.listFaxes(mine: 'true', direction: 'in', unread: 'true', limit: 1);
     return page.total;
+  }
+
+  @override
+  Future<String?> newestUnread() async {
+    final page = await _api.listFaxes(mine: 'true', direction: 'in', unread: 'true', limit: 1);
+    return page.items.firstOrNull?.id;
   }
 
   @override
@@ -296,6 +305,9 @@ class FakeFaxRepository implements FaxRepository {
 
   @override
   Future<int> unreadCount() async => faxes.where((f) => f.unread).length;
+
+  @override
+  Future<String?> newestUnread() async => (await list()).items.where((f) => f.unread).firstOrNull?.id;
 
   @override
   Future<FaxItem> get(String id) async {

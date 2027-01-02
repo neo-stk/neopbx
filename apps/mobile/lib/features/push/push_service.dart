@@ -140,6 +140,7 @@ class PushService {
   StreamSubscription<tc.TelecomEvent>? _eventsSub;
   StreamSubscription<AppDevice>? _devicesSub;
   tc.PushTokens? _tokens;
+  final _platformAsked = Completer<void>();
   bool _disposed = false;
   // The alert wakes the notification settings turned off, sorted.
   List<String> _alertsOff = const [];
@@ -179,6 +180,15 @@ class PushService {
       _registered.any((k) => k.startsWith('$systemId|')) &&
       !_wakesFailing.contains(systemId);
 
+  /// Whether it is certain that no push tells this install of [systemId]'s messages:
+  /// there is none in this build, or the phone system answered so. Until a phone with
+  /// push has registered, its last registration may still reach it, so that is a no.
+  Future<bool> isOutOfReach(String systemId) async {
+    await _platformAsked.future;
+    if (!(_tokens?.pushCompiledIn ?? false)) return true;
+    return _registered.any((k) => k.startsWith('$systemId|')) && !isRegistered(systemId);
+  }
+
   /// Registers this phone with [systemId] again, so that [isRegistered]
   /// says what the server knows now: push turned off, or wakes that no
   /// longer go out (#903). The call service asks before it leaves SIP.
@@ -206,6 +216,7 @@ class PushService {
     } on Object {
       // Hosts without the telecom plugin.
     }
+    if (!_platformAsked.isCompleted) _platformAsked.complete();
   }
 
   /// The phone systems that are signed in now. A system that left the list

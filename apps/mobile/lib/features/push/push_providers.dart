@@ -117,20 +117,31 @@ AppLocalizations pushL10n(Locale? chosen) {
   return lookupAppLocalizations(matched);
 }
 
+/// [pushL10n] for a notification: the app may have started for it alone and not have read
+/// its language yet.
+Future<AppLocalizations> alertL10n(Ref ref) async {
+  Locale? chosen;
+  try {
+    chosen = await ref.read(localeProvider.future);
+  } on Object {
+    // The phone's language
+  }
+  return pushL10n(chosen);
+}
+
+/// The person's notification settings, also when the app only just started.
+Future<NotificationSettings> alertSettings(Ref ref) async {
+  try {
+    return await ref.read(notificationSettingsProvider.future);
+  } on Object {
+    return const NotificationSettings();
+  }
+}
+
 class _AppPushAlertSink implements PushAlertSink {
   _AppPushAlertSink(this._ref);
 
   final Ref _ref;
-
-  Future<NotificationSettings> _settings() async {
-    final current = _ref.read(notificationSettingsProvider).value;
-    if (current != null) return current;
-    try {
-      return await _ref.read(notificationSettingsProvider.future);
-    } on Object {
-      return const NotificationSettings();
-    }
-  }
 
   @override
   Future<void> message({required String systemId, required String conversationId}) async {
@@ -142,8 +153,8 @@ class _AppPushAlertSink implements PushAlertSink {
 
   @override
   Future<void> callEndedOffline({required String systemId}) async {
-    if (!(await _settings()).missedCalls) return;
-    final l10n = pushL10n(_ref.read(localeProvider).value);
+    if (!(await alertSettings(_ref)).missedCalls) return;
+    final l10n = await alertL10n(_ref);
     final strings = _ref.read(chatNotificationStringsProvider);
     final notifier = _ref.read(chatLocalNotifierProvider);
     await notifier.initialize(
@@ -168,8 +179,8 @@ class _AppPushAlertSink implements PushAlertSink {
 
   @override
   Future<void> fax({required String systemId, required String faxId}) async {
-    if (!(await _settings()).fax) return;
-    final l10n = pushL10n(_ref.read(localeProvider).value);
+    if (!(await alertSettings(_ref)).fax) return;
+    final l10n = await alertL10n(_ref);
     FaxItem? fax;
     try {
       final connection = await _ref.read(connectionProvider(systemId).future);
@@ -182,8 +193,8 @@ class _AppPushAlertSink implements PushAlertSink {
 
   @override
   Future<void> voicemail({required String systemId, required String messageId}) async {
-    if (!(await _settings()).voicemail) return;
-    final l10n = pushL10n(_ref.read(localeProvider).value);
+    if (!(await alertSettings(_ref)).voicemail) return;
+    final l10n = await alertL10n(_ref);
     final strings = _ref.read(chatNotificationStringsProvider);
     final notifier = _ref.read(chatLocalNotifierProvider);
     await notifier.initialize(
