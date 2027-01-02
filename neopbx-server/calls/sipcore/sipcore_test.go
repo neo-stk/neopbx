@@ -30,12 +30,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/presence"
 )
 
 const envDir = "NEOPBX_SIPCORE_DIR"

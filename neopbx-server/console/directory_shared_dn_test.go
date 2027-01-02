@@ -2,14 +2,14 @@ package console
 
 import (
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/auth/ldap"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/auth/ldap"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // dnOf is the DN and DN key of a directory account.

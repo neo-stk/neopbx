@@ -5,7 +5,7 @@ package contract_test
 import (
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Departments: each role's turn creates one, changes it, puts e2e_user in

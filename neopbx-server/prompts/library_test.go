@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/pack"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/pack"
 )
 
 // installPack writes a prompt pack of lang with every sound of the

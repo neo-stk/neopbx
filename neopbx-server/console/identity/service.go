@@ -23,17 +23,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/auth/oidc"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/housekeeping"
+	"github.com/neo-stk/neopbx/neopbx-server/console/jobs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neo-stk/neopbx/neopbx-server/console/pictures"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // Service holds the clients of the providers and plugs the directory into

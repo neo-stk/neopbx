@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // Account is what the server knows of the person a text is for.

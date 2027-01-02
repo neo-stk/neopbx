@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Calls from a blocked address (#3205, docs/security.md). Asterisk lets a

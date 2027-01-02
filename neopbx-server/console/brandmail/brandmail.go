@@ -13,7 +13,7 @@ import (
 	"html/template"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail"
 )
 
 //go:embed logo/logo-on-light-64h.png

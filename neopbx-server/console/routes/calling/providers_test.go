@@ -3,7 +3,7 @@ package calling
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/providers"
+	"github.com/neo-stk/neopbx/neopbx-server/providers"
 )
 
 func TestTheServersCountryComesFirst(t *testing.T) {

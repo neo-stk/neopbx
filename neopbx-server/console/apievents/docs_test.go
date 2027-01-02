@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
-	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/routepoints"
+	"github.com/neo-stk/neopbx/neopbx-server/webhooks"
 )
 
 var update = flag.Bool("update", false, "write the generated part of docs/call-control.md")

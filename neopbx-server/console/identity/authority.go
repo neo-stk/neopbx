@@ -6,8 +6,8 @@ import (
 	"encoding/pem"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth/ldap"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth/ldap"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Authority is the certificate authority saved for the directory

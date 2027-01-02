@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
 )
 
 // The files of adapter/ replace the simulator's of the same name; the rest

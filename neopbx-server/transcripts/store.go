@@ -10,11 +10,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/recording/storage"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
 )
 
 // The kinds of what a transcript is made of.

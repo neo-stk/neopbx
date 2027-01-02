@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // "meetings live" prints how many meetings are live, for the native

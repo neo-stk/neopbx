@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // PairOptions are the inputs of a pairing.

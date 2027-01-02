@@ -14,7 +14,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 )
 
 // The kinds of meetings.

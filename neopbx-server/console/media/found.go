@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/found"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 
 	"time"
 )

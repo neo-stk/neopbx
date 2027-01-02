@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
+	"github.com/neo-stk/neopbx/neopbx-server/exportfile"
 )
 
 var columns = []Column{{Field: "number", Names: []string{"DID"}}, {Field: "name"}}

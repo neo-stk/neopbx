@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // A widget's bucket takes WaitingChats new chats at once, then refills

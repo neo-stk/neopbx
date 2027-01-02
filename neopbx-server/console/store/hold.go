@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // On SQLite the server writes through one connection, and the file has
@@ -22,7 +22,7 @@ import (
 var holdWarnAfter = 5 * time.Second
 
 // storePackage prefixes the functions of this package in a stack.
-const storePackage = "github.com/neodeskapp/neopbx/neopbx-server/console/store."
+const storePackage = "github.com/neo-stk/neopbx/neopbx-server/console/store."
 
 // hold is a watched hold of the write connection.
 type hold struct {
@@ -161,7 +161,7 @@ func holdCaller(pcs []uintptr) string {
 
 // shortFunction drops the module path: console/routes/extensions.(*Store).Save.
 func shortFunction(name string) string {
-	return strings.TrimPrefix(name, "github.com/neodeskapp/neopbx/neopbx-server/")
+	return strings.TrimPrefix(name, "github.com/neo-stk/neopbx/neopbx-server/")
 }
 
 // shortFile keeps the folder and the name of a source file.

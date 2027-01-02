@@ -12,10 +12,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/livepush"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
-	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neo-stk/neopbx/neopbx-server/console/livepush"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/security"
 )
 
 func auditCount(t *testing.T, db *store.DB, action string) int {

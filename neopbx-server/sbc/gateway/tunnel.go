@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // How the gateway keeps its tunnel (docs/sbc.md, Reconnecting). A server that

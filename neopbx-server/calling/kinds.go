@@ -6,7 +6,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Helpers for the parts that own internal numbers and destinations of

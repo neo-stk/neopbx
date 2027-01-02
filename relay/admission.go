@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/relay/protocol"
+	"github.com/neo-stk/neopbx/relay/protocol"
 )
 
 // Limits sets how many wakes the relay admits. Zero values take the default.

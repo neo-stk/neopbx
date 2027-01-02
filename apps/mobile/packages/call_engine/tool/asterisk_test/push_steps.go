@@ -29,8 +29,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/relay"
-	"github.com/neodeskapp/neopbx/relay/pushfake"
+	"github.com/neo-stk/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay/pushfake"
 )
 
 // pushRig is the relay with the fake Google service behind it.

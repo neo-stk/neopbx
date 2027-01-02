@@ -11,10 +11,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeoidc"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/webui"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeoidc"
 )
 
 // Sign-in through an OpenID Connect provider, through the real handler,

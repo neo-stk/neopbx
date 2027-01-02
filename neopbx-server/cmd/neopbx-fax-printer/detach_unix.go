@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
 )
 
 // detach starts a program in a session of its own: it outlives the app.

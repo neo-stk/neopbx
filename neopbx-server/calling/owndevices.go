@@ -2,12 +2,12 @@ package calling
 
 import (
 	"context"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A person's own devices (docs/own-devices.md). Every browser, desktop app

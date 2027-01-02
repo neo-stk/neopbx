@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Destination is a typed reference to where a call goes: {kind, id}.
