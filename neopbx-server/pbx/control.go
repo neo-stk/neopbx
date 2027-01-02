@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -153,6 +154,26 @@ func KeepEmergencyAt(c Controller) func(ctx context.Context, at time.Time) error
 			err = fmt.Errorf("asterisk: %s", strings.TrimSpace(out))
 		}
 		return err
+	}
+}
+
+// FailsafeEmergencyAt reads engine.Config.FailsafeEmergencyAt's entry.
+func FailsafeEmergencyAt(c Controller) func(ctx context.Context) (time.Time, error) {
+	return func(ctx context.Context) (time.Time, error) {
+		family, key, _ := strings.Cut(astconf.FailsafeEmergencyKey, "/")
+		out, err := c.Command(ctx, "database get "+family+" "+key)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if strings.Contains(out, "not found") {
+			return time.Time{}, nil
+		}
+		_, v, ok := strings.Cut(out, "Value:")
+		at, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		if !ok || err != nil {
+			return time.Time{}, fmt.Errorf("asterisk: %s", strings.TrimSpace(out))
+		}
+		return time.Unix(at, 0), nil
 	}
 }
 

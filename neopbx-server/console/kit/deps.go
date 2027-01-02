@@ -216,6 +216,11 @@ type Deps struct {
 	// lookup, answered 503.
 	Permitted func(r *http.Request, permission string) (bool, error)
 
+	// PublicAddress returns the server's public console URL: the one saved in
+	// Sign-in settings (or derived from a saved certificate host), else
+	// Config.PublicURL. Nil in tests without authn.
+	PublicAddress func(ctx context.Context) string
+
 	// Restart asks the process to stop and exit with status 3, which the
 	// service manager answers with a start. nil in tests.
 	Restart func()
@@ -236,6 +241,21 @@ func (d *Deps) DefaultLanguage() string {
 		return d.Config.DefaultLanguage
 	}
 	return "en"
+}
+
+// PublicURL is the server's public console URL: the one saved in the
+// database, else the start's configuration.
+func (d *Deps) PublicURL(ctx context.Context) string {
+	if d == nil {
+		return ""
+	}
+	if d.PublicAddress != nil {
+		return d.PublicAddress(ctx)
+	}
+	if d.Config != nil {
+		return d.Config.PublicURL
+	}
+	return ""
 }
 
 // DataDir is the server's data folder, "" without a configuration.

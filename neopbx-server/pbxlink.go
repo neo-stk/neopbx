@@ -154,7 +154,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		source.Add(widget.Part{S: widgets})
 	}
 	// The failsafe's prompts, in the server's language (#232).
-	source.Add(prompts.FailsafePart{Library: voice, Language: cfg.DefaultLanguage})
+	source.Add(prompts.FailsafePart{Library: voice, Language: texts.Default})
 	journal := calling.NewJournal(db)
 	// A journal that loses calls shows in the metrics (#286)
 	mc.SetJournalSource(journal)
@@ -240,7 +240,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// A refused call plays the prompt that says why before it ends.
 	var refusals engine.Announcements
 	if voice != nil {
-		refusals = prompts.Refusals{Library: voice, DepartmentLanguage: menus.DepartmentLanguage, ServerLanguage: cfg.DefaultLanguage}
+		refusals = prompts.Refusals{Library: voice, DepartmentLanguage: menus.DepartmentLanguage, ServerLanguage: texts.Default}
 	}
 	// Route points wait for an application of the call control API.
 	points.Register(dests)
@@ -268,7 +268,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	pres.OnEntries(shared.SetEntries)
 	// Callers reach video meetings through a destination kind of their
 	// own, and Asterisk bridges them to LiveKit SIP (docs/meetings.md).
-	dialIn := attachMeetings(mt, source, dests, voice, cfg)
+	dialIn := attachMeetings(mt, source, dests, voice, texts.Default)
 	svc, err = pbx.New(pbx.Options{
 		Announcements: refusals,
 		Destinations:  dests,

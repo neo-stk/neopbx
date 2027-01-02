@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -223,5 +224,40 @@ func TestNoBackupFillsTheDiskWhileATargetIsAway(t *testing.T) {
 		w.move(w.drive+"-off", w.drive)
 		w.clock.Advance(awayDay - 14*time.Hour - 20*time.Minute)
 		w.check("the drive is back", 2, 2, false)
+	})
+}
+
+// Test opens the target as a copy does, so it says that the drive is away, and
+// it finds a folder that takes no files.
+func TestTheTestOfATargetFindsWhatACopyWould(t *testing.T) {
+	eachAwayWorld(t, func(w *awayWorld) {
+		test := func(what string, backups int, want func(error) bool) {
+			w.Helper()
+			list, limits, err := w.s.TestTarget(w.Context(), w.row.ID)
+			if len(list) != backups || limits != nil || !want(err) {
+				w.Errorf("%s: %d backups, %v, %v", what, len(list), limits, err)
+			}
+		}
+		fine := func(err error) bool { return err == nil }
+		test("before the first backup", 0, fine)
+		if _, err := os.Stat(w.drive); !os.IsNotExist(err) {
+			w.Errorf("the test left the folder it made: %v", err)
+		}
+		w.clock.Advance(awayDay)
+		test("with a backup there", 1, fine)
+		if os.Getuid() != 0 {
+			if err := os.Chmod(w.drive, 0o500); err != nil {
+				w.Fatal(err)
+			}
+			test("no right to write", 1, func(err error) bool { var e *WriteError; return errors.As(err, &e) })
+			if err := os.Chmod(w.drive, 0o700); err != nil {
+				w.Fatal(err)
+			}
+		}
+		w.move(w.drive, w.drive+"-off")
+		if err := os.Mkdir(w.drive, 0o700); err != nil {
+			w.Fatal(err)
+		}
+		test("the drive is away", 0, func(err error) bool { return errors.Is(err, copies.ErrAway) })
 	})
 }

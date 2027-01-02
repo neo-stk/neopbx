@@ -322,7 +322,7 @@ func TestACallAtTheLineGoesToTheServerToo(t *testing.T) {
 		m := sipMessage(t, "INVITE sip:112@pbx.test SIP/2.0", callID, "1 INVITE", 0)
 		d.w.note(m, newCall{flow: deskFlow, emergency: true, number: "112", raw: m.Bytes(), invite: m.Bytes(), cancel: sbc.Cancel(m),
 			away: sbc.Response(m, 503, "Service Unavailable"), answer: d.hear})
-		for key := range d.w.divert() {
+		for key := range d.w.divert(true) {
 			tries[callID] = &lineTry{giveUp: func(server bool) { gaveUp = append(gaveUp, server) }, moves: func(string, []byte) {}}
 			d.w.tries(key, tries[callID])
 		}
@@ -398,7 +398,7 @@ func TestAnotherNumberDoesNotMoveTheTry(t *testing.T) {
 	}
 	moved := 0
 	invite("112", "1")
-	for key := range d.w.divert() {
+	for key := range d.w.divert(true) {
 		d.w.tries(key, &lineTry{giveUp: func(bool) {}, moves: func(string, []byte) { moved++ }})
 	}
 	d.want("the first call", d.tunnel(9), "INVITE sos")

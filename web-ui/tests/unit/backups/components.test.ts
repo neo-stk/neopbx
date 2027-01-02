@@ -17,6 +17,7 @@ import { stepUpRequest } from '../../../src/lib/people/step-up.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import DialogHost from '#lib/ui/DialogHost.svelte';
+import ToastHost from '#lib/ui/ToastHost.svelte';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 import backups from '../../fixtures/backups/backups.json';
 import remoteBackups from '../../fixtures/backups/remote-backups.json';
@@ -297,6 +298,30 @@ describe('TargetsGroup', () => {
 		expect(server.posted(`POST ${list}/${id}/restore`)).toEqual([{ confirm: id }]);
 	});
 
+	test('a test says what the rights of the target leave open', async () => {
+		server.reply('GET /api/backup-targets', ok(targets.data));
+		const { id, name } = targets.data.items[0] as BackupTarget;
+		server.reply(
+			`POST /api/backup-targets/${id}/test`,
+			ok({
+				ok: true,
+				backups_count: 2,
+				error_code: null,
+				error: null,
+				host_key: null,
+				warning_code: 'backup_target_not_tried',
+				warning: 'No test file was written.'
+			})
+		);
+		render(TargetsGroup);
+		render(ToastHost);
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole('button', { name: `Actions for ${name}` }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Test' }));
+		expect(await screen.findByText(`${name} answers and holds 2 backups.`)).toBeInTheDocument();
+		expect(screen.getByText('No test file was written.')).toBeInTheDocument();
+	});
+
 	test('a test that meets an unknown host key asks to trust it and saves it', async () => {
 		const sftp: BackupTarget = {
 			...(targets.data.items[0] as BackupTarget),
@@ -321,7 +346,9 @@ describe('TargetsGroup', () => {
 				backups_count: 0,
 				error_code: 'backup_target_host_key',
 				error: 'not trusted',
-				host_key: { presented: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample', fingerprint: 'SHA256:abc' }
+				host_key: { presented: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample', fingerprint: 'SHA256:abc' },
+				warning_code: null,
+				warning: null
 			})
 		);
 		server.reply(

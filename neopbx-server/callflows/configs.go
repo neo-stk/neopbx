@@ -340,6 +340,7 @@ func (c *checker) configs() {
 				if c.required("number", x.Number) {
 					c.template("number", x.Number, false)
 				}
+				c.reach(x.Reach)
 			default:
 				c.err(FindChoice, "target", nil)
 			}
@@ -517,6 +518,7 @@ func (c *checker) configs() {
 			if c.required("number", x.Number) {
 				c.template("number", x.Number, false)
 			}
+			c.reach(x.Reach)
 			if x.When != "now" && x.When != "after_call" {
 				c.err(FindChoice, "when", nil)
 			}
@@ -550,6 +552,12 @@ func (c *checker) configs() {
 		}
 	}
 	c.node = nil
+}
+
+func (c *checker) reach(v string) {
+	if v != "" && !slices.Contains(reaches, v) {
+		c.err(FindChoice, "reach", nil)
+	}
 }
 
 func (c *checker) http(x *HTTPConfig) {

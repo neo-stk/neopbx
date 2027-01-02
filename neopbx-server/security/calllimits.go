@@ -1,10 +1,12 @@
 package security
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -12,8 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
@@ -198,8 +202,13 @@ type CallLimits struct {
 	// Zone is the server's time zone, which says when a day starts.
 	Zone func() *time.Location
 
+	// Bus gets EventOutsideLimited; nil is fine.
+	Bus *events.Bus
+
 	snap atomic.Pointer[limitsSnapshot]
 	mu   sync.Mutex
+	// nobodyAt is when the last EventOutsideLimited went out, in Unix time.
+	nobodyAt atomic.Int64
 
 	// ended are the calls that ended and that the reading's journal does
 	// not hold yet, by call. endedMu is held while a reading replaces the
@@ -265,6 +274,14 @@ func (c *CallLimits) CountryAllowed(u engine.Extension, e164 string) bool {
 	return c.limitsOf(s, u.DepartmentID).CountryAllowed(s.plan, e164)
 }
 
+// CountryNamed reports whether the allowed countries that hold for u name the
+// country of an outside number. An empty list, which allows every country,
+// names none.
+func (c *CallLimits) CountryNamed(u engine.Extension, e164 string) bool {
+	code := CountryCodeOf(e164)
+	return code != "" && slices.Contains(c.AllowedCountries(u.DepartmentID), code)
+}
+
 func (l Limits) CountryAllowed(plan *numbering.Plan, e164 string) bool {
 	if plan != nil && plan.Domestic(e164) {
 		return true
@@ -304,6 +321,9 @@ func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOu
 		l.MaxOutboundCalls = own.Calls
 	}
 	if l.MaxOutboundCalls > 0 && len(live) >= l.MaxOutboundCalls {
+		if u.ID == engine.OutsideNobody {
+			c.nobodyLimited(l.MaxOutboundCalls)
+		}
 		return engine.GuardTooManyCalls
 	}
 	class := Class(s.plan, e164)
@@ -332,6 +352,59 @@ func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOu
 		return engine.GuardDailyMinutes
 	}
 	return ""
+}
+
+// outsideLimitedEvery is how long EventOutsideLimited stays quiet after one.
+const outsideLimitedEvery = 24 * time.Hour
+
+// nobodyLimited says that the server's calls at once refused an outside call
+// without a department: the first time, and then once a day at most.
+func (c *CallLimits) nobodyLimited(limit int) {
+	now, last := c.now().Unix(), c.nobodyAt.Load()
+	if last != 0 && now-last < int64(outsideLimitedEvery/time.Second) || !c.nobodyAt.CompareAndSwap(last, now) {
+		return
+	}
+	c.Bus.Publish(events.Event{Type: EventOutsideLimited, Data: map[string]string{"limit": strconv.Itoa(limit)}})
+}
+
+// PeakWithoutDepartment is the most outside calls without a department that
+// were up at once since a time, from the journal, and the server's limit of
+// calls at once; 0 is no limit. A call counts from its first line's leg to its
+// last one's end. Calls over a bridge and emergency calls don't count.
+func PeakWithoutDepartment(ctx context.Context, q store.Querier, since time.Time) (peak, limit int, err error) {
+	l, err := ServerLimits(ctx, q)
+	if err != nil {
+		return 0, 0, err
+	}
+	rows, err := q.Query(ctx, `SELECT MIN(l.started_at), MAX(l.ended_at) FROM calls c JOIN call_legs l ON l.call_id = c.id
+		WHERE c.started_at >= ? AND c.department_id = 0 AND c.from_extension_id = '' AND c.emergency = 0
+			AND l.role <> 'caller' AND l.trunk_id <> '' AND l.trunk_id NOT LIKE 'b%' AND l.ended_at IS NOT NULL
+		GROUP BY c.id`, store.TimeValue(since))
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	type change struct {
+		at time.Time
+		by int
+	}
+	var changes []change
+	for rows.Next() {
+		var from, to httpx.Time
+		if err := rows.Scan(&from, &to); err != nil {
+			return 0, 0, err
+		}
+		changes = append(changes, change{from.Time, 1}, change{to.Time, -1})
+	}
+	// At the same moment the end goes first: a call that takes over from
+	// another is no second one
+	slices.SortFunc(changes, func(a, b change) int { return cmp.Or(a.at.Compare(b.at), a.by-b.by) })
+	up := 0
+	for _, x := range changes {
+		up += x.by
+		peak = max(peak, up)
+	}
+	return peak, l.MaxOutboundCalls, rows.Err()
 }
 
 // OutsideEnded implements engine.CallGuard.

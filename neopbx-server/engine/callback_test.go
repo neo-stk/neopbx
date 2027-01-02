@@ -1,11 +1,14 @@
 package engine
 
 import (
+	"context"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -257,5 +260,169 @@ func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 	h.settle()
 	if may() {
 		t.Error("a colleague's call may be a call-back")
+	}
+}
+
+// The emergency service calling back is not refused when the line's call limit
+// or the department's limit on it is full, nor when the line takes no ordinary
+// incoming calls. Once the hour is over those limits hold again.
+func TestACallBackIsNotRefusedByCallLimitsOrInboundOff(t *testing.T) {
+	t.Run("trunk call limit", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.CallLimit = 1
+		h.r.Trunks["1"] = tr
+		// Bob's call already takes the line's only place
+		h.r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+		h.carrierA.SetNumber("04066969999", answers)
+		h.b1.Dial("04066969999")
+		h.advance(2 * time.Second)
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused when the line's call limit was full")
+		}
+		h.a1.Answer()
+		h.advance(3 * time.Minute)
+		if h.a1.Calls() != 1 {
+			t.Fatal("the call-back did not stay up")
+		}
+		h.a1.HangUp()
+		h.settle()
+		// Once the hour is over the limit holds again
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window ignored the line's call limit")
+		}
+		h.b1.HangUp()
+		h.settle()
+	})
+
+	t.Run("department call limit", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.Departments = map[string]int{"d1": 1}
+		h.r.Trunks["1"] = tr
+		h.r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+		h.carrierA.SetNumber("04066969999", answers)
+		h.b1.Dial("04066969999")
+		h.advance(2 * time.Second)
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused when the department's call limit on the line was full")
+		}
+		h.a1.Answer()
+		h.advance(3 * time.Minute)
+		if h.a1.Calls() != 1 {
+			t.Fatal("the call-back did not stay up")
+		}
+		h.a1.HangUp()
+		h.settle()
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window ignored the department's call limit")
+		}
+		h.b1.HangUp()
+		h.settle()
+	})
+
+	t.Run("inbound off", func(t *testing.T) {
+		h := callBackHarness(t)
+		tr := h.r.Trunks["1"]
+		tr.Inbound = false
+		h.r.Trunks["1"] = tr
+		emergencyCall(t, h)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.a1.Ringing() {
+			t.Fatal("a call-back was refused on a line with incoming calls off")
+		}
+		h.a1.Answer()
+		h.settle()
+		h.a1.HangUp()
+		h.settle()
+		// Once the hour is over the line refuses ordinary incoming calls again
+		h.advance(EmergencyCallBackWindow + time.Minute)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("an ordinary incoming call after the window was not refused while inbound is off")
+		}
+	})
+
+	t.Run("switched off", func(t *testing.T) {
+		h := callBackHarness(t)
+		emergencyCall(t, h)
+		tr := h.r.Trunks["1"]
+		tr.Enabled = false
+		h.r.Trunks["1"] = tr
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if h.a1.Ringing() {
+			t.Fatal("a line that is switched off took a call")
+		}
+	})
+}
+
+// An emergency call whose number nobody knows, as one the failsafe placed,
+// keeps the limits of outside calls away for the window. It rings nobody
+// differently: MayBeCallBack goes by the number a call showed.
+func TestAnEmergencyCallWithoutAKnownNumberOpensTheWindowForLimitsOnly(t *testing.T) {
+	for name, tc := range map[string]func(t *testing.T, h *routingHarness){
+		"its record names no number": func(t *testing.T, h *routingHarness) {
+			if err := h.journal.Save(t.Context(), CallRecord{ID: "before", Emergency: true, DepartmentID: "d1",
+				StartedAt: h.clk.Now().Add(-6 * time.Minute), EndedAt: h.clk.Now().Add(-5 * time.Minute)}); err != nil {
+				t.Fatal(err)
+			}
+			h.restart(nil)
+		},
+		"the failsafe placed it while no server ran": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				_ = h.ast.SetGlobalVariable(t.Context(), astconf.FailsafeEmergencyVar, strconv.FormatInt(h.clk.Now().Add(-5*time.Minute).Unix(), 10))
+			})
+		},
+		"and Asterisk started again since": func(t *testing.T, h *routingHarness) {
+			h.restart(func() {
+				h.cfg.FailsafeEmergencyAt = func(context.Context) (time.Time, error) { return h.clk.Now().Add(-5 * time.Minute), nil }
+			})
+		},
+		"the engine handed it to the failsafe": func(t *testing.T, h *routingHarness) {
+			dir := h.cfg.Directory
+			h.restart(func() { h.cfg.Directory = downDirectory{h.dir} })
+			h.a1.Dial("112")
+			h.settle()
+			h.a1.HangUp()
+			h.restart(func() { h.cfg.Directory = dir })
+			h.advance(5 * time.Minute)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := callBackHarness(t)
+			window := func() (limits, rings bool) {
+				t.Helper()
+				if err := h.eng.Exec(t.Context(), func() { limits, rings = h.eng.inCallBackWindow(), h.eng.mayCallBack("", "d1", "d2") }); err != nil {
+					t.Fatal(err)
+				}
+				return limits, rings
+			}
+			if limits, _ := window(); limits {
+				t.Fatal("the window is open before any emergency call")
+			}
+			tc(t, h)
+			if limits, rings := window(); !limits || rings {
+				t.Errorf("for the limits %v, for ringing %v", limits, rings)
+			}
+			h.advance(56 * time.Minute)
+			if limits, _ := window(); limits {
+				t.Error("the window is open after the hour")
+			}
+		})
 	}
 }

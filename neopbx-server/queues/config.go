@@ -291,3 +291,9 @@ func (q Queue) says(p Prompt) Prompt {
 	p.Department, p.Set = q.DepartmentID, q.PromptSet
 	return p
 }
+
+// SendsOn reports whether the queue sends a new caller on to NoAgents at once:
+// it has that destination and none of its agents is on duty (logged in and not
+// on a break). The queue asks it for every caller, and the console's path of a
+// number shows what it answers (package incoming).
+func (q Queue) SendsOn(onDuty int) bool { return !q.NoAgents.IsZero() && onDuty == 0 }

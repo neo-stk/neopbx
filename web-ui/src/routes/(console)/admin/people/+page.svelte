@@ -26,7 +26,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
@@ -76,6 +76,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import States from '#lib/ui/States.svelte';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import AddPersonSheet from './AddPersonSheet.svelte';
 	import ChangeSeveralSheet from './ChangeSeveralSheet.svelte';
 	import ImportedLinksDialog from './ImportedLinksDialog.svelte';
@@ -92,7 +93,6 @@
 	/* ── The view, from the address ── */
 
 	const view = $derived(peopleViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.q));
 
 	function show(next: PeopleView, push = true) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -104,28 +104,10 @@
 		if (canCreate && takeIntent('add-person')) untrack(() => (adding = true));
 	});
 
-	// Typing stays instant; the list follows a moment later, on page 1.
-	// Leaving the list (a row opened right after typing) drops the pending
-	// search, so it cannot take the person back to the list
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.q)) return;
-		searchTimer = setTimeout(() => show({ ...untrack(() => view), q, page: 1 }, false), 250);
-		return () => clearTimeout(searchTimer);
-	});
-	beforeNavigate((nav) => {
-		if (nav.to?.url.pathname !== page.url.pathname) clearTimeout(searchTimer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 
 	/* ── Data: loaded once per view, then kept current by the events ── */
 
@@ -240,7 +222,7 @@
 	]);
 
 	function clearFilters() {
-		searchInput = '';
+		typed.text = '';
 		show({ q: '', department: '', reach: '', flag: '', sort: view.sort, page: 1 });
 	}
 
@@ -401,7 +383,7 @@
 		<section class="section people-list" aria-labelledby="people-list-title">
 			<h2 id="people-list-title" class="sr-only">{t('server.nav.entry_people')}</h2>
 			<div class="toolbar">
-				<div class="search"><SearchField label={t('people.search')} bind:value={searchInput} /></div>
+				<div class="search"><SearchField label={t('people.search')} bind:value={typed.text} /></div>
 				{#if departments.length > 1}
 					<Select
 						class="department-filter"

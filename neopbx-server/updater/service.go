@@ -370,6 +370,10 @@ func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release
 	}
 	rel, err := s.o.Source.Newest(ctx, s.channel(), s.o.Version)
 	if err != nil {
+		// A look that failed: the page says so on the next visit too
+		s.mu.Lock()
+		s.checkedAt, s.checkErr = s.o.Now().UTC(), err
+		s.mu.Unlock()
 		return nil, err
 	}
 	if rel == nil {
@@ -399,13 +403,17 @@ func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release
 	stage := filepath.Join(UpdatesDir(s.o.DataDir), rel.Manifest.Version)
 	// Swap copies the binary
 	defer os.RemoveAll(stage)
+	failed := Result{From: s.o.Version, To: rel.Version, Outcome: OutcomeFailed}
 	staged, err := s.o.Source.Download(ctx, rel, stage, s.o.GOOS, s.o.GOARCH)
 	if err != nil {
+		failed.At, failed.Error, failed.Reason = s.o.Now().UTC(), err.Error(), reasonOf(err)
+		_ = WriteResult(s.o.DataDir, failed)
 		return rel, err
 	}
 	prev, err := Swap(p, staged)
 	if err != nil {
-		_ = WriteResult(s.o.DataDir, Result{From: s.o.Version, To: rel.Version, Outcome: OutcomeFailed, At: s.o.Now().UTC(), Error: err.Error()})
+		failed.At, failed.Error = s.o.Now().UTC(), err.Error()
+		_ = WriteResult(s.o.DataDir, failed)
 		return rel, err
 	}
 	if err := WriteMarker(p, Marker{From: s.o.Version, To: rel.Version, PrevSHA256: prev, DataDir: s.o.DataDir, At: s.o.Now().UTC()}); err != nil {

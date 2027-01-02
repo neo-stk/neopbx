@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "ส่งไม่ถึง",
   "chatDeliveryQueued": "รอการส่งออก",
   "chatDeliverySent": "ส่งแล้ว",
+  "chatDeliveryUnknown": "ไม่ทราบว่าส่งออกไปแล้วหรือไม่",
   "chatDepartment": "แผนก",
   "chatDepartmentConversation": "ทุกคนในแผนก",
   "chatDraftPrefix": "ฉบับร่าง: {text}",

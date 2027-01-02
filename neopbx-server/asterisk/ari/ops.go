@@ -258,6 +258,19 @@ func (c *Client) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.C
 	return w.model(), nil
 }
 
+// Channels returns every channel Asterisk has.
+func (c *Client) Channels(ctx context.Context) ([]asterisk.Channel, error) {
+	var w []wireChannel
+	if err := c.do(ctx, "list channels", http.MethodGet, "channels", nil, nil, &w, nil); err != nil {
+		return nil, err
+	}
+	out := make([]asterisk.Channel, len(w))
+	for i := range w {
+		out[i] = w[i].model()
+	}
+	return out, nil
+}
+
 func (c *Client) channelCall(ctx context.Context, op, method string, id asterisk.ChannelID, sub string, q url.Values) error {
 	return c.do(ctx, op, method, ch(id)+"/"+sub, q, nil, nil, nil)
 }
@@ -395,8 +408,17 @@ func (c *Client) Continue(ctx context.Context, id asterisk.ChannelID, to asteris
 	return c.channelCall(ctx, "continue in dialplan", http.MethodPost, id, "continue", q)
 }
 
-// TransferProgress tells the phone that asked for a transfer how it goes.
+// inOrderVar is a value Asterisk reads in the call's own order; only such a
+// one will do in its place.
+const inOrderVar = "CHANNEL(pjsip,call-id)"
+
+// TransferProgress tells the phone that asked for a transfer how it goes. It
+// reads inOrderVar first, within the same ctx; without an answer the phone is
+// told nothing.
 func (c *Client) TransferProgress(ctx context.Context, id asterisk.ChannelID, state asterisk.TransferState) error {
+	if _, err := c.Variable(ctx, id, inOrderVar); err != nil {
+		return err
+	}
 	return c.channelCall(ctx, "transfer progress", http.MethodPost, id, "transfer_progress", url.Values{"states": {string(state)}})
 }
 

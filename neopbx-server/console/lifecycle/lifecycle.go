@@ -181,16 +181,28 @@ func Disable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int6
 		store.TimeValue(now), store.TimeValue(now), id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE hotdesk_devices SET extension_id = NULL, logged_in_at = NULL, updated_at = ?
-		WHERE extension_id IN (SELECT id FROM extensions WHERE account_id = ?)`, store.TimeValue(now), id); err != nil {
+	if err := leaveSharedPhones(ctx, tx, id, now); err != nil {
 		return err
 	}
 	return endAccess(ctx, tx, proof, id)
 }
 
+// leaveSharedPhones logs a disabled account out at the desk phones people
+// take turns at.
+func leaveSharedPhones(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE hotdesk_devices SET extension_id = NULL, logged_in_at = NULL, updated_at = ?
+		WHERE extension_id IN (SELECT x.id FROM extensions x JOIN accounts a ON a.id = x.account_id WHERE a.id = ? AND a.status = 'disabled')`,
+		store.TimeValue(now), id)
+	return err
+}
+
 // Enable makes a disabled account active again.
 func Enable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
 	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	// An account disabled by a release that left the person logged in there
+	if err := leaveSharedPhones(ctx, tx, id, now); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE accounts SET status = 'active', disabled_at = NULL, directory_disabled_at = NULL, updated_at = ? WHERE id = ?`,

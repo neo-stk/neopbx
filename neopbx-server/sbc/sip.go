@@ -443,12 +443,32 @@ func ResponseWith(req *Message, status int, reason string, headers []string, sdp
 // URI is the first URI of a header value such as `"Alice" <sip:a@b;x>;tag=1`,
 // "" without one.
 func URI(v string) string {
-	if i := strings.LastIndexByte(v, '<'); i >= 0 {
-		v, _, _ = strings.Cut(v[i+1:], ">")
-	} else {
-		v, _, _ = strings.Cut(v, ";")
+	inQuote, esc := false, false
+	for i := 0; i < len(v); i++ {
+		switch {
+		case esc:
+			esc = false
+		case inQuote && v[i] == '\\':
+			esc = true
+		case v[i] == '"':
+			inQuote = !inQuote
+		case !inQuote && v[i] == '<':
+			u, _, ok := strings.Cut(v[i+1:], ">")
+			if !ok {
+				return ""
+			}
+			u = strings.TrimSpace(u)
+			low := strings.ToLower(u)
+			if strings.HasPrefix(low, "sip:") || strings.HasPrefix(low, "sips:") {
+				return u
+			}
+			return ""
+		}
 	}
-	if v = strings.TrimSpace(v); !strings.HasPrefix(strings.ToLower(v), "sip") {
+	v, _, _ = strings.Cut(v, ";")
+	v = strings.TrimSpace(v)
+	low := strings.ToLower(v)
+	if !strings.HasPrefix(low, "sip:") && !strings.HasPrefix(low, "sips:") {
 		return ""
 	}
 	return v

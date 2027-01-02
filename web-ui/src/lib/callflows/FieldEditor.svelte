@@ -176,12 +176,17 @@
 {:else if field.kind === 'choice'}
 	<!-- A call that rings in Discord sounds like one, whatever a caller of the channel hears otherwise -->
 	{@const rings = node.type === 'discord' && field.name === 'waiting' && node.config.enter === 'ring'}
-	{@const options = (field.name === 'provider' ? providers : (field.options ?? []))
-		.filter((o) => o || !rings)
-		.map((o) => ({ value: o, label: choiceLabel(o) }))}
+	<!-- A step from before the setting has none until somebody chooses -->
+	{@const unset = field.name === 'reach' && !value ? [{ value: '', label: t('callflows.pick') }] : []}
+	{@const options = [
+		...unset,
+		...(field.name === 'provider' ? providers : (field.options ?? []))
+			.filter((o) => o || !rings)
+			.map((o) => ({ value: o, label: choiceLabel(o) }))
+	]}
 	<Field
 		{label}
-		hint={fieldHint(field.name)}
+		hint={field.name === 'reach' && value !== 'outside' ? undefined : fieldHint(field.name)}
 		error={errorText}
 		width={node.type === 'discord' ? undefined : field.name === 'record' ? 'host' : 'medium'}
 		required={field.required}

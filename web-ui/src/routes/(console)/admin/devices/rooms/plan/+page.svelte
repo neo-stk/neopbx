@@ -36,6 +36,7 @@
 	import Table from '#lib/ui/Table.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 
 	const PAGE_SIZE = 100;
 
@@ -44,28 +45,16 @@
 	$effect(() => setPageTitle(t('extensions.plan_title')));
 
 	const view = $derived(planViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.q));
 
 	function show(next: PlanView, push = true) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link(`/admin/devices/rooms/plan${planViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.q)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), q, page: 1 }, false), 250);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 
 	let departments = $state.raw<Department[]>([]);
 	$effect(() => {
@@ -212,7 +201,7 @@
 					<Toolbar class="plan-filters">
 						{#snippet search()}<SearchField
 								label={t('extensions.plan_search')}
-								bind:value={searchInput}
+								bind:value={typed.text}
 							/>{/snippet}
 					</Toolbar>
 					<div class="plan-table">

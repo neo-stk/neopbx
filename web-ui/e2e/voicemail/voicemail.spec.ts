@@ -83,7 +83,8 @@ test.describe('My voicemail', () => {
 		await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'New' }).click();
 		await expect(page.getByRole('row', { name: /Malte Ostermann/ })).toHaveCount(0);
 		await expect(page.getByRole('row', { name: /Lena Brandt/ })).toBeVisible();
-		await rowMenu(page, 'Actions for the message from Lena Brandt', 'Forward…');
+		// Not Lena's: speech.spec.ts proves that Ben, who listens to that mailbox, finds nothing of hers
+		await rowMenu(page, 'Actions for the message from Reception', 'Forward…');
 		const d = dialog(page, 'Forward the message');
 		await d.getByRole('combobox', { name: /To the mailbox/ }).selectOption({ label: '690 Support mailbox' });
 		const sent = nextRequest(page, 'POST', /^\/api\/voicemail\/messages\/\d+\/forward$/);

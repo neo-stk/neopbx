@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 PREFIX = "CI on main: "
 SUFFIX = " fails"
@@ -240,8 +241,16 @@ def gh(*args):
     return out
 
 
-def gh_json_lines(*args):
-    return [json.loads(l) for l in gh(*args).splitlines() if l.strip()]
+def gh_json_lines(*args, tries=4, wait=10):
+    """What a question to GitHub answers, asked again when it fails: only reads come here."""
+    for left in reversed(range(tries)):
+        try:
+            return [json.loads(l) for l in gh(*args).splitlines() if l.strip()]
+        except subprocess.CalledProcessError as e:
+            print("main_issues: gh %s: %s" % (" ".join(args[:3]), (e.stderr or "").strip()), file=sys.stderr)
+            if not left:
+                raise
+            time.sleep(wait)
 
 
 def list_open_issues(repo, mode="push"):

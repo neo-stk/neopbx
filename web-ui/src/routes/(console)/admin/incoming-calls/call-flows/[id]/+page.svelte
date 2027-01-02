@@ -111,10 +111,10 @@
 	let menu = $state.raw<MenuAt | null>(null);
 
 	/** The steps to drag from, beside the flow; the try-out takes their place while it is open */
-	let sidebar = $state(readStored('steps') !== 'hidden');
+	let sidebar = $state(readStored('sidebar') !== 'hidden');
 	function toggleSidebar() {
 		sidebar = !sidebar;
-		writeStored('steps', sidebar ? '' : 'hidden');
+		writeStored('sidebar', sidebar ? '' : 'hidden');
 	}
 
 	const PHONE = '(max-width: 767px)';
