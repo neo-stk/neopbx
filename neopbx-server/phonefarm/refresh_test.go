@@ -8,7 +8,7 @@ import (
 	"github.com/emiago/sipgo/sip"
 	"github.com/icholy/digest"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 // waitUntil polls a condition of the test's registrar.

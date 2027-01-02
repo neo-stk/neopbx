@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // Listening for fax machines next to the call (docs/fax.md, Fax

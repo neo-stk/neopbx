@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth/ldap"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
+	"github.com/neo-stk/neopbx/neopbx-server/auth/ldap"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeldap"
 
 	ldapv3 "github.com/go-ldap/ldap/v3"
 )

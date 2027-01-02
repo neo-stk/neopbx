@@ -5,7 +5,7 @@ package contract_test
 import (
 	"encoding/base64"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // The settings pages: General, Network and Appearance. Every route needs

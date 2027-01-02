@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // Asterisk asks for as many open files as the system lets it have, and no more: with too

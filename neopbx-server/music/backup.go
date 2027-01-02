@@ -3,9 +3,9 @@ package music
 import (
 	"path/filepath"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	consolemedia "github.com/neodeskapp/neopbx/neopbx-server/console/media"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	consolemedia "github.com/neo-stk/neopbx/neopbx-server/console/media"
 )
 
 // Uploaded music on hold is files next to its rows, so every backup holds it

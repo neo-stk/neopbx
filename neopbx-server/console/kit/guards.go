@@ -3,7 +3,7 @@ package kit
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // The guards go first in a route's middleware list. Each answers with the

@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	identityroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	identityroutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"image"
 	"image/color"
 	"image/png"
@@ -17,14 +17,14 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeoidc"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/identity"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeldap"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeoidc"
 )
 
 // The files of the fake identity provider and directory in the secrets

@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
+	"github.com/neo-stk/neopbx/neopbx-server/meetingsfence"
 )
 
 // The meetings fence (#2407): in the Docker install, its own container

@@ -3,8 +3,8 @@ package queuestore
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/music"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/music"
 )
 
 // A queue's music class counts as a use of the class, so music on hold

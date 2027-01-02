@@ -3,7 +3,7 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // An older release left a disabled person logged in at a desk phone people

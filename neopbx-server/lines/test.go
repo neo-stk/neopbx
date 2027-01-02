@@ -6,7 +6,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // The results of a connection test. Each names the first thing that

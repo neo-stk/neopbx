@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 func TestSecretsNeverReachTheLog(t *testing.T) {

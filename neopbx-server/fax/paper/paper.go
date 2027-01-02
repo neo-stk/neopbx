@@ -17,8 +17,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // ErrFormat is a printer that takes none of the formats.

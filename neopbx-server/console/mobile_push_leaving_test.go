@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
-	"github.com/neodeskapp/neopbx/relay"
-	"github.com/neodeskapp/neopbx/relay/protocol"
-	"github.com/neodeskapp/neopbx/relay/pushfake"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/mobilepush"
+	"github.com/neo-stk/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay/protocol"
+	"github.com/neo-stk/neopbx/relay/pushfake"
 )
 
 // When the administrator takes a person's extension away or deletes it

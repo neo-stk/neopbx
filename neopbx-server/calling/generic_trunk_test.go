@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/providers"
+	"github.com/neo-stk/neopbx/neopbx-server/providers"
 )
 
 // A generic trunk carries what a provider without a template needs: an

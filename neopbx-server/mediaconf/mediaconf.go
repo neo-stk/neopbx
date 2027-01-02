@@ -16,7 +16,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
 )
 
 // Targets of the server's defaults: the device kinds and trunks.

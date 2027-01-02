@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
 )
 
 // The carrier simulator behind the test stack (#1177). With

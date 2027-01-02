@@ -18,8 +18,8 @@ package main
 
 import (
 	"fmt"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/speech/whisper"
 	"io"
 	"os"
 	"strings"
@@ -27,8 +27,8 @@ import (
 	// The time zone data, for a system without the tzdata package.
 	_ "time/tzdata"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/envfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/envfile"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/productversion"
 )
 
 // Commit and BuildDate are set by the build with -ldflags "-X main.Commit=... -X main.BuildDate=...".

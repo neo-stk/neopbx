@@ -3,14 +3,14 @@ package console
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"image/color"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 func TestAccountChangesReachOnlyTheMembersDepartments(t *testing.T) {

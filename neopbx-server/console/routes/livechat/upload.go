@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/widget"
+	"github.com/neo-stk/neopbx/neopbx-server/widget"
 )
 
 // What a visitor's upload may send before its token's session is

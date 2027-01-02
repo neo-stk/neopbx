@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
+	"github.com/neo-stk/neopbx/neopbx-server/recording/storage"
 )
 
 // Encrypted recordings: the file is cut into chunks of chunkSize bytes and

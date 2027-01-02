@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // ErrUsedByStandby refuses deleting the backup this standby server takes over

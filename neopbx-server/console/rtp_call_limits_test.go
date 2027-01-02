@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/overview"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 // The audio port range and the call limits of trunks and bridges are

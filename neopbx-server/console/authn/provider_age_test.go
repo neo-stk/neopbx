@@ -2,15 +2,15 @@ package authn
 
 import (
 	"context"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/session"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // An app's socket that is open when its provider account turns stale

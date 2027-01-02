@@ -17,8 +17,8 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
 )
 
 // Restoring a backup that is only on a target. A target is not trusted: it

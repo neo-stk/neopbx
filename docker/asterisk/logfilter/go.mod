@@ -1,3 +1,3 @@
-module github.com/neodeskapp/neopbx/docker/asterisk/logfilter
+module github.com/neo-stk/neopbx/docker/asterisk/logfilter
 
 go 1.26.0

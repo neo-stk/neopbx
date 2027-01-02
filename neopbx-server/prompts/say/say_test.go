@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/say"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/say"
 )
 
 var catalogue = prompts.MustLoad()
