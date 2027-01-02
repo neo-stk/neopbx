@@ -48,7 +48,7 @@ describe('numbers from outside', () => {
 		expect(numberInText('no number here')).toBeNull();
 		expect(numberInText('page 12')).toBeNull();
 		// An emergency number beside another number: not one to dial
-		for (const t of ['030 23125 417 / 112', '110/03023125417', 'Call 030 23125 417 / 112 now'])
+		for (const t of ['030 23125 417 / 112', '110/03023125417', 'Call 030 23125 417 / 112 now', '1/12', 'on 1/12 at 9'])
 			expect(numberInText(t), t).toBeNull();
 		expect(numberInText('030/23125417')).toBe('03023125417');
 		expect(numberInText('030 23125 - 100')).toBe('03023125100');

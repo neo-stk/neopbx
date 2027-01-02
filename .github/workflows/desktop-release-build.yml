@@ -45,11 +45,10 @@ jobs:
 
       - uses: ./.github/actions/go
 
+      # Without its caches: they hold what a run on main left there after its builds
       - uses: ./.github/actions/flutter
         with:
           flutter-version-file: apps/mobile/pubspec.yaml
-          cache: true
-          pub-cache: true
 
       - name: Build tools and packaging tools
         if: inputs.part == 'linux'

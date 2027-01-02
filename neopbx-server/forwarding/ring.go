@@ -648,8 +648,11 @@ func (x Exception) matches(plan *numbering.Plan, caller, did string) bool {
 	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
 	}
-	return x.DID == "" || x.DID == did
+	return x.forNumber(did)
 }
+
+// forNumber reports whether an exception takes calls to a DID.
+func (x Exception) forNumber(did string) bool { return x.DID == "" || x.DID == did }
 
 var _ engine.TimedRing = (*ringer)(nil)
 

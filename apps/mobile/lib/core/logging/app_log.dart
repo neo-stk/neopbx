@@ -266,6 +266,10 @@ class AppLog {
   /// the log is off.
   Future<void> flush({Duration limit = const Duration(seconds: 10)}) => _drain(DateTime.now().add(limit));
 
+  /// Writes what waits before the last look whether the app may end:
+  /// [close] has nothing left to wait for then.
+  Future<void> settle() => flush(limit: const Duration(milliseconds: 500));
+
   /// Writes what waits, for at most [limit] in all, and ends the writer:
   /// for a quit the app controls.
   Future<void> close({Duration limit = const Duration(milliseconds: 500)}) async {

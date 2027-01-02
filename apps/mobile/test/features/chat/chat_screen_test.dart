@@ -341,6 +341,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Updated shift plan');
     await tester.pump();
+
+    // An edit the server does not take keeps its text and says so, once "Copied" is gone.
+    await tester.pump(const Duration(seconds: 3));
+    repo.failEdit = const ApiException(ApiFailure.network);
+    await tester.tap(find.bySemanticsLabel('Save'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller?.text, 'Updated shift plan');
+    expect(find.text('That did not work. Try again.'), findsOneWidget);
+    repo.failEdit = null;
+
     await tester.tap(find.bySemanticsLabel('Save'));
     await tester.pumpAndSettle();
 
@@ -967,6 +977,104 @@ void main() {
     expect(find.text('Message during disconnect'), findsOneWidget);
   });
 
+  testWidgets('catches up on every message missed, also on more than the server gives at once', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    final container = await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jonas Weber'));
+    await tester.pumpAndSettle();
+
+    repo.emitConnection(const LiveConnection(LiveStatus.waiting));
+    await tester.pump();
+    for (var i = 1; i <= 201; i++) {
+      await repo.sendMessage('1', body: 'Missed $i');
+    }
+    repo.emitConnection(const LiveConnection(LiveStatus.open));
+    await tester.pumpAndSettle();
+
+    final shown = container.read(chatThreadProvider('1')).messages.map((m) => m.body);
+    expect(shown.where((b) => b.startsWith('Missed')), [for (var i = 1; i <= 201; i++) 'Missed $i']);
+  });
+
+  testWidgets('a server that gives the same messages again is not asked forever', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jonas Weber'));
+    await tester.pumpAndSettle();
+    repo.emitConnection(const LiveConnection(LiveStatus.waiting));
+    await tester.pump();
+    for (var i = 1; i <= 100; i++) {
+      await repo.sendMessage('1', body: 'Missed $i');
+    }
+    repo.repeatsMessages = true;
+    repo.emitConnection(const LiveConnection(LiveStatus.open));
+    await tester.pumpAndSettle();
+    expect(repo.newerReads, 2);
+  });
+
+  testWidgets('messages waiting on another phone system go out once a send on the one before ends', (tester) async {
+    final cache = MemoryChatCacheStore();
+    final repoA = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    final repoB = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repoA.dispose);
+    addTearDown(repoB.dispose);
+    await cache.writeOutbox('north', const [
+      OutboxMessage(clientId: 'm-1', conversationId: '1', body: 'For north', createdAt: '2026-12-07T09:00:00Z'),
+    ]);
+    final container = await pumpApp(
+      tester,
+      systems: [fernhill(), northBranch()],
+      chatCache: cache,
+      chatRepositoryFor: (id) => id == 'fernhill' ? repoA : repoB,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    final hanging = Completer<void>();
+    repoA.holdSend = hanging.future;
+    await container.read(chatControllerProvider.notifier).enqueueMessage(conversationId: '1', body: 'For fernhill');
+    await tester.pump();
+
+    await container.read(phoneSystemsProvider.notifier).setActive('north');
+    await tester.pumpAndSettle();
+    hanging.complete();
+    await tester.pumpAndSettle();
+    expect(repoB.sentBodies, ['For north']);
+  });
+
+  testWidgets('a people search shows what was typed last, whichever answer comes last', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(tester, chatRepositoryFor: (_) => repo);
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('New conversation'));
+    await tester.pumpAndSettle();
+    final late = Completer<void>();
+    repo.holdPeople['j'] = late.future;
+    final search = find.descendant(of: find.byType(NeoSheet), matching: find.byType(TextField));
+    await tester.enterText(search, 'j');
+    await tester.pump();
+    await tester.enterText(search, 'nobody by this name');
+    await tester.pumpAndSettle();
+    late.complete();
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(NeoSheet), matching: find.text('Jonas Weber')), findsNothing);
+  });
+
   testWidgets('handles permanent outbox failure, Person sheet delete confirmation and SMS attach hiding', (
     tester,
   ) async {
@@ -1155,6 +1263,46 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Conversation actions').first);
     await tester.pumpAndSettle();
     expect(find.text('Decline'), findsNothing);
+  });
+
+  testWidgets('a text message that may have gone out does not say "Not delivered"', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nordlicht Bäckerei'));
+    await tester.pumpAndSettle();
+    repo.emitLive(
+      LiveMessage('chat.message', fixedNow, {
+        'type': 'chat.message',
+        'chat': {
+          'conversation_id': '4',
+          'message_id': '499',
+          'message': ChatMessage(
+            id: '499',
+            conversationId: '4',
+            author: const ChatParty(kind: 'account', id: '1', name: 'Clara Fernhill'),
+            body: 'It is ready',
+            attachments: const [],
+            mentions: const [],
+            clientId: '',
+            direction: 'out',
+            delivery: 'failed',
+            deliveryError: 'outcome_unknown',
+            createdAt: fixedNow.toIso8601String(),
+            deleted: false,
+          ).toJson(),
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not known whether it went out'), findsOneWidget);
+    expect(find.textContaining('Not delivered'), findsNothing);
   });
 
   testWidgets('Decline on an offered chat calls the route and the chat leaves the list (#523)', (tester) async {

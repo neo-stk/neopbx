@@ -711,6 +711,19 @@ void main() {
       expect(window.events, ['quit']);
     });
 
+    // Windows' helper runs from the folder, and the deb and rpm still wait for the install
+    for (final (kind, stays) in [('appimage', false), ('exe', true), ('deb', true)]) {
+      test('the download of an update handed over ${stays ? 'stays' : 'goes'} ($kind)', () async {
+        source = _Releases()..release('1.1.0', kind: kind);
+        debugDefaultTargetPlatformOverride = kind == 'exe' ? TargetPlatform.windows : TargetPlatform.linux;
+        final c = start(kind: kind, password: true);
+        await c.read(updatesProvider.notifier).check();
+        final folder = c.read(updatesProvider).ready!.file.parent;
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+        expect(folder.existsSync(), stays);
+      });
+    }
+
     test('one install at a time', () async {
       final gate = Completer<bool>();
       installer = (file, kind) {

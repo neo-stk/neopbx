@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -129,10 +130,10 @@ func silentForNow(back time.Duration) func(h *routingHarness) fake.Behaviour {
 }
 
 // A provider that answers checks and no calls goes before the others once, and only for the
-// seconds of the short first round. Then each line has its whole ring time in turn, for as
-// long as the caller waits: line 1 is reached when it is back after minutes.
+// seconds of the short first round. Then each line has its whole ring time in turn: line 1 is
+// reached when it is back after minutes.
 func TestALineThatOnlyAnswersChecksGoesBeforeOthersOnce(t *testing.T) {
-	h := onlyChecks(t, silentForNow(10*time.Minute), nil)
+	h := onlyChecks(t, silentForNow(3*time.Minute), nil)
 	h.advance(serverSilence + time.Second)
 	wantDials(t, h, "1 2 1 2")
 	h.advance(serverSilence)
@@ -141,11 +142,11 @@ func TestALineThatOnlyAnswersChecksGoesBeforeOthersOnce(t *testing.T) {
 	wantDials(t, h, "1 2 1 2 1")
 	h.advance(15 * time.Second)
 	before := strings.Fields(lineDials(h))
-	h.advance(4 * time.Minute)
-	if turns := len(strings.Fields(lineDials(h))) - len(before); turns < 7 || turns > 9 {
-		t.Errorf("%d turns of 30 seconds in four minutes: %q", turns, lineDials(h))
+	h.advance(2 * time.Minute)
+	if turns := len(strings.Fields(lineDials(h))) - len(before); turns < 3 || turns > 5 {
+		t.Errorf("%d turns of 30 seconds in two minutes: %q", turns, lineDials(h))
 	}
-	h.advance(5*time.Minute + 30*time.Second)
+	h.advance(45 * time.Second)
 	wantTalk(t, h, h.carrierA, "once it is back")
 	h.overAndClean()
 }
@@ -287,11 +288,13 @@ func TestARestartAsALineIsLeftForAnother(t *testing.T) {
 func TestALineThatRestsIsCheckedWhileNoLineRings(t *testing.T) {
 	h, third, _ := checkedHarness(t, "trk-2", "trk-3")
 	from := h.clk.Now()
+	var up atomic.Bool
 	h.stopEngine()
 	h.cfg.LineAnswers = func(_ context.Context, at string, _ bool) (bool, error) {
 		out := h.clk.Now().Sub(from)
 		if back := out >= 22*time.Second; at == "trk-3" && back {
 			h.ast.Phone(at).SetOnline(true)
+			up.Store(true)
 			return true, nil
 		}
 		return at == "trk-3" && out < 15*time.Second, nil
@@ -306,7 +309,16 @@ func TestALineThatRestsIsCheckedWhileNoLineRings(t *testing.T) {
 	if dials := lineDials(h); !strings.HasPrefix(dials, "1 2 3 1 2 3") || h.a1.Calls() != 1 || h.carrierA.Calls() != 0 {
 		t.Fatalf("the call does not wait, dialled %q", dials)
 	}
-	h.advance(9 * time.Second)
+	dials := lineDials(h)
+	for range 90 {
+		if h.advance(100 * time.Millisecond); up.Load() {
+			break
+		}
+	}
+	h.advance(lineOrderFor + 50*time.Millisecond)
+	// At once, not with the next check of another line
+	wantDials(t, h, dials+" 3")
+	h.advance(2 * time.Second)
 	wantTalk(t, h, third, "once it is back")
 	h.overAndClean()
 }
@@ -368,4 +380,63 @@ func TestALineThatAnswersAsItIsLeftForAnother(t *testing.T) {
 	wantDials(t, h, "1 2 1")
 	wantTalk(t, h, h.carrierA, "as it was left")
 	h.overAndClean()
+}
+
+// A line's own provider answers a check while the line says nothing, and Asterisk gives
+// no answer to the hang-up that would re-dial it. When the line then refuses the call,
+// the call moves straight to the next line instead of re-dialling the refused line from
+// a stale o.sooner. When the hang-up succeeds, the check-winning line is still dialled.
+func TestAFailedDropSilentHangupDoesNotLeaveAStaleSoonerLine(t *testing.T) {
+	t.Run("hangup fails", func(t *testing.T) {
+		h, _, _ := checkedHarness(t)
+		onlyLines(h, "1", "2")
+		port := &lineHooks{Port: h.ast}
+		h.stopEngine()
+		h.cfg.Asterisk = port
+		h.cfg.LineAnswers = func(_ context.Context, at string, _ bool) (bool, error) { return at == "trk-1", nil }
+		h.startEngine()
+		h.settle()
+		h.carrierA.SetNumber("112", saysNothing)
+		h.carrierB.SetNumber("112", saysNothing)
+		h.a1.Dial("112")
+		h.advance(2 * serverSilence)
+		wantDials(t, h, "1 2 1")
+		failed := false
+		port.set(&port.hangup, func(context.Context) error {
+			failed = true
+			return errNoAnswer
+		})
+		h.advance(serverSilence + quietAgain + ownFirst + time.Second)
+		if !failed {
+			t.Fatal("dropSilent hangup was not attempted")
+		}
+		wantDials(t, h, "1 2 1")
+		port.set(&port.hangup, nil)
+		h.carrierA.SetNumber("112", refuses)
+		h.carrierB.SetNumber("112", answers)
+		h.carrierA.Refuse(asterisk.CauseCongestion)
+		h.advance(2 * time.Second)
+		wantDials(t, h, "1 2 1 2")
+		wantTalk(t, h, h.carrierB, "after line 1 refused")
+		h.overAndClean()
+	})
+
+	t.Run("ordinary hangup succeeds", func(t *testing.T) {
+		h, _, _ := checkedHarness(t)
+		onlyLines(h, "1", "2")
+		h.stopEngine()
+		h.cfg.LineAnswers = func(_ context.Context, at string, _ bool) (bool, error) { return at == "trk-1", nil }
+		h.startEngine()
+		h.settle()
+		h.carrierA.SetNumber("112", saysNothing)
+		h.carrierB.SetNumber("112", saysNothing)
+		h.a1.Dial("112")
+		h.advance(2 * serverSilence)
+		wantDials(t, h, "1 2 1")
+		h.carrierA.SetNumber("112", answers)
+		h.advance(serverSilence + quietAgain + ownFirst + 2*time.Second)
+		wantDials(t, h, "1 2 1 1")
+		wantTalk(t, h, h.carrierA, "after re-dialling on check")
+		h.overAndClean()
+	})
 }

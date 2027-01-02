@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -939,6 +940,11 @@ func newConnectedHomeServer(t *testing.T, db *store.DB) *server {
 // remote console answering through control.
 func newConnectedHomeServerWith(t *testing.T, db *store.DB, control pbx.Controller) *server {
 	t.Helper()
+	return newConnectedHomeServerEnv(t, db, control, nil)
+}
+
+func newConnectedHomeServerEnv(t *testing.T, db *store.DB, control pbx.Controller, env map[string]string) *server {
+	t.Helper()
 	dir := t.TempDir()
 	link := &pbxLink{Fake: fake.New(iclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}
 	svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: emptyPBXSource{}, Control: control, Link: link})
@@ -954,7 +960,7 @@ func newConnectedHomeServerWith(t *testing.T, db *store.DB, control pbx.Controll
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	return newServerWith(t, db, nil, func(o *Options) {
+	return newServerWith(t, db, env, func(o *Options) {
 		o.PBX = svc
 		// The calling directory's job runs as on a server, so a reading is
 		// made once after a change and not on every request.
@@ -1491,6 +1497,44 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 			build, _ := json.Marshal(a["build"])
 			if string(build) != c.status || a["expected_level"] != float64(pbx.ExpectedAsteriskLevel) {
 				t.Errorf("%q: status build %s, expected level %v; want %s", c.version, build, a["expected_level"], c.status)
+			}
+		})
+	}
+}
+
+// Home asks for an update of a build that was replaced and says how it goes on this
+// kind of install, and nothing about a build it doesn't know or a stock one.
+func TestHomeAsksForAnUpdateOfAReplacedAsterisk(t *testing.T) {
+	const old, other, stock = "neopbx level 15 24.0.0-97e897fb324e", "neopbx level 15 24.0.0-0123456789ab", "root"
+	for _, c := range []struct {
+		name, build, kind, cluster string
+		install, command           string
+		want                       bool
+	}{
+		{"native", old, "native", "", "native", "sudo bash /opt/neopbx/neopbx.sh update --download", true},
+		{"appliance", old, "appliance", "", "native", "sudo bash /opt/neopbx/neopbx.sh update --download", true},
+		{"docker", old, "docker", "", "docker", "sudo bash /opt/neopbx/neopbx-docker.sh update", true},
+		{"kubernetes", old, "docker", "10.0.0.1", "kubernetes", "", true},
+		{"by hand", old, "binary", "", "", "", true},
+		{"somebody's own build", other, "native", "", "", "", false},
+		{"stock", stock, "native", "", "", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("KUBERNETES_SERVICE_HOST", c.cluster)
+			s := newConnectedHomeServerEnv(t, storetest.Migrated(t), &versionControl{version: "Asterisk 24.0.0 built by " + c.build + " @ h on a x86_64 running Linux on 2026-12-20 10:00:00 UTC"},
+				map[string]string{"NEOPBX_INSTALL_KIND": c.kind})
+			h := s.setup().do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+			newSchemaCheck(t).want(h, "ConsoleHome")
+			got := homeAttentionMap(t, h)[overview.AttentionAsteriskUpdate]
+			if !c.want {
+				if got != nil {
+					t.Errorf("shows %v", got)
+				}
+				return
+			}
+			want := map[string]any{"build": c.build, "install": c.install, "command": c.command}
+			if got == nil || got["severity"] != overview.SeverityWarning || !reflect.DeepEqual(got["details"], want) {
+				t.Errorf("got %v, want %v", got, want)
 			}
 		})
 	}

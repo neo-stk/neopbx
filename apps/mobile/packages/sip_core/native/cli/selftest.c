@@ -391,9 +391,10 @@ static int call_test(const char *transport, const char *codec, int srtp)
 		return failed("audio after hold", report);
 	printf("selftest: hold and resume\n");
 
-	/* Keys from a reach b one by one (RFC 4733). */
+	/* Keys from a reach b one by one (RFC 4733), also those pressed while
+	 * others are still being sent. */
 	m = mark();
-	if (sipcore_call_dtmf(acall, "159#"))
+	if (sipcore_call_dtmf(acall, "15") || sipcore_call_dtmf(acall, "9#"))
 		return failed("dtmf", NULL);
 	{
 		static const char keys[] = "159#";

@@ -271,6 +271,7 @@
   "chatDeliveryFailed": "chat.delivery.failed",
   "chatDeliveryQueued": "chat.delivery.queued",
   "chatDeliverySent": "chat.delivery.sent",
+  "chatDeliveryUnknown": "chat.delivery.unknown",
   "chatDepartment": "mobile.chat.department",
   "chatDepartmentConversation": "chat.department_conversation",
   "chatDraftPrefix": "mobile.chat.draft_prefix",

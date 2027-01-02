@@ -260,6 +260,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	// When it came in decides: a call-back that waits in a menu, a queue or
 	// a group past the window stays one
 	c.caller.calledBack = c.emergencyCallBack()
+	c.cameInWindow = e.inCallBackWindow()
 	if c.caller.calledBack {
 		c.lineStays(c.caller)
 	}
@@ -280,7 +281,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	default:
 		c.Trace(TraceNumber, Ref{}, TraceUnknown)
 	}
-	if !t.Enabled || !t.Inbound {
+	// The emergency service may call back on a line that takes no other calls, and
+	// past the limits below, but not on one that is switched off
+	if !t.Enabled || !t.Inbound && !c.caller.calledBack {
 		c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceOff)
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
 		return
@@ -290,13 +293,13 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeUnknownNumber, EndedBySystem, refuse)
 		return
 	}
-	if t.CallLimit > 0 && e.trunkCalls(t.ID, "") >= t.CallLimit {
+	if !c.caller.calledBack && t.CallLimit > 0 && e.trunkCalls(t.ID, "") >= t.CallLimit {
 		e.noteTrunkFailure(t.ID, "call_limit")
 		c.Trace(TraceIncomingLine, trunkRef(t.ID), "call_limit")
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
 		return
 	}
-	if limit := t.Departments[did.DepartmentID]; hasDID && limit > 0 && e.trunkCalls(t.ID, did.DepartmentID) >= limit {
+	if limit := t.Departments[did.DepartmentID]; !c.caller.calledBack && hasDID && limit > 0 && e.trunkCalls(t.ID, did.DepartmentID) >= limit {
 		e.noteTrunkFailure(t.ID, "department_call_limit")
 		c.Trace(TraceIncomingLine, trunkRef(t.ID), "department_call_limit")
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)

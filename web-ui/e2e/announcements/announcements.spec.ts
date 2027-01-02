@@ -90,6 +90,7 @@ test.describe('Announcements', () => {
 		const body = bodyOf(await sent) as { options: { action: string }[]; greetings: { prompt: string }[] };
 		expect(body.options.some((o) => o.action === 'dial_by_name')).toBe(true);
 		expect(body.greetings[0]?.prompt).toMatch(/^announcement\.\d+$/);
+		expect((await (await sent).response())?.status()).toBe(200);
 		await page.reload();
 		await expect(page.locator('tr.option[data-key="1"] .option-action')).toHaveValue('dial_by_name');
 	});
@@ -110,7 +111,8 @@ test.describe('Announcements', () => {
 		problems.allow.push(/http 409: DELETE .*\/api\/announcements\/\d+$|status of 409/);
 		await rowMenu(page, 'Actions for Stocktaking', 'Delete…');
 		await confirm(page, 'Delete announcement', 'Delete');
-		await expect(page.getByText(/Something still plays this announcement/)).toBeVisible();
+		// The toast, and its words for screen readers beside it
+		await expect(page.getByText(/Something still plays this announcement/).first()).toBeVisible();
 		await expect(list(page).getByRole('row', { name: /^Stocktaking/ })).toBeVisible();
 	});
 

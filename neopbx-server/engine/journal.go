@@ -174,8 +174,9 @@ type CallRecord struct {
 	Trace []TraceStep
 	// OutsideFor is who the call's outside legs count for in the call
 	// limits against toll fraud: the extension's id, or "department:<id>"
-	// for a DID or rule that points outside; OutsideNumber is the outside
-	// number (E.164). Empty for a call that never went out (#461).
+	// for a DID or rule that points outside, or OutsideNobody without a
+	// department; OutsideNumber is the outside number (E.164). Empty for a
+	// call that never went out (#461).
 	OutsideFor    string
 	OutsideNumber string
 	// EmergencyTime is how long the answered call talked with the

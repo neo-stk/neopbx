@@ -76,7 +76,7 @@ describe('a selection', () => {
 	it('is no number when an emergency number or help line stands beside another', () => {
 		const all = countries() as Plan[];
 		const home = all.find((p) => p.country === 'DE')!;
-		for (const s of ['030 23125 417 / 112', '110/03023125417', '110 / 112'])
+		for (const s of ['030 23125 417 / 112', '110/03023125417', '110 / 112', '1/12', '24/7', '9/11'])
 			expect(numberInSelection(s, home, all), s).toBeNull();
 		expect(numberInSelection('030/23125417', home, all)).toBe('03023125417');
 		expect(numberInSelection('030 23125 - 100', home, all)).toBe('03023125100');
@@ -99,6 +99,10 @@ describe('a selection', () => {
 	it('is no number when it holds words', () => {
 		expect(numberInSelection('call me at 202', DE, plans)).toBeNull();
 		expect(numberInSelection('', DE, plans)).toBeNull();
+	});
+
+	it('keeps what follows a second zero in parentheses', () => {
+		expect(numberInSelection('+49 (0)30 23125 (0)12', DE, plans)).toBe('+493023125012');
 	});
 });
 

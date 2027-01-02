@@ -43,11 +43,11 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 
 	const PAGE_SIZE = 50;
 
 	const view = $derived(eventsViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.search));
 
 	function show(next: EventsView, push = true) {
 		const search = eventsViewSearch(next);
@@ -58,21 +58,10 @@
 		});
 	}
 
-	$effect(() => {
-		const s = searchInput.trim();
-		if (s === untrack(() => view.search)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), search: s, page: 1 }, false), 300);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.search);
-	$effect(() => {
-		const s = viewSearched;
-		untrack(() => {
-			if (s !== searchInput.trim()) searchInput = s;
-		});
-	});
+	const typed = searchWord(
+		() => view.search,
+		(word) => show({ ...view, search: word, page: 1 }, false)
+	);
 
 	let rows = $state.raw<ServerEvent[]>([]);
 	let total = $state(0);
@@ -165,7 +154,7 @@
 	<FormStatus message={actionMessage} tone={actionTone} />
 	<Toolbar>
 		{#snippet search()}
-			<SearchField label={t('logs.search')} bind:value={searchInput} small />
+			<SearchField label={t('logs.search')} bind:value={typed.text} small />
 		{/snippet}
 		<Select
 			aria-label={t('logs.col_level')}
@@ -204,7 +193,7 @@
 				size="sm"
 				variant="ghost"
 				onclick={() => {
-					searchInput = '';
+					typed.text = '';
 					show({ ...EMPTY_EVENTS_VIEW });
 				}}>{t('logs.filters_clear')}</Button
 			>

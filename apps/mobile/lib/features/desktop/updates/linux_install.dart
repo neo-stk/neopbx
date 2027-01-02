@@ -39,10 +39,12 @@ String? linuxFailure(String version, {String path = linuxResult}) {
 /// The command that starts the app again: it waits for the process [app] to
 /// end, then for root's result for [token], whatever it is. Without a result
 /// it starts the app once the install's unit has ended, never while that
-/// still runs. [behind]: without taking the keyboard.
+/// still runs. [download]: the package's folder, which goes once it is
+/// installed. [behind]: without taking the keyboard.
 (String, List<String>) linuxRestart(
   int app,
   String token, {
+  required String download,
   bool hidden = false,
   bool behind = false,
   String result = linuxResult,
@@ -56,6 +58,7 @@ String? linuxFailure(String version, {String path = linuxResult}) {
     'neopbx-update',
     '$app',
     token,
+    download,
     result,
     systemctl,
     program,
@@ -68,7 +71,7 @@ String? linuxFailure(String version, {String path = linuxResult}) {
 // leaves nobody without their phone for longer
 const _restartScript = r'''
 while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
-token="$2"; result="$3"; ask="$4"; shift 4
+token="$2"; download="$3"; result="$4"; ask="$5"; shift 5
 ended=0; silent=0
 while ! grep -qs "^$token " "$result"; do
   case "$("$ask" is-active neopbx-desktop-update 2>/dev/null)" in
@@ -78,6 +81,7 @@ while ! grep -qs "^$token " "$result"; do
   esac
   sleep 0.2
 done
+if grep -qs "^$token .* installed$" "$result"; then rm -rf -- "$download"; fi
 exec "$@"
 ''';
 

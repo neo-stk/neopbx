@@ -20,4 +20,7 @@ void desktop_window_prepare(GtkWindow* window);
 
 void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger);
 
+// The app is on its way out ("closing"): it takes no second start any more.
+bool desktop_window_closing();
+
 #endif  // RUNNER_DESKTOP_WINDOW_H_

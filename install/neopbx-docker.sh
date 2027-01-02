@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.4.1-dev.50"
+VERSION="1.5.1-dev.8"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -1703,6 +1703,10 @@ wait_link() {
 		health=$(api /api/health 2>/dev/null || true)
 		grep -q '"asterisk":"connected"' <<<"$health" && {
 			ok "The server is connected to Asterisk"
+			return
+		}
+		grep -q '"asterisk":"off"' <<<"$health" && {
+			ok "Asterisk is off on this server"
 			return
 		}
 		sleep 1

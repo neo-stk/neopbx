@@ -72,6 +72,7 @@ void main() {
     // What systemctl says about the install's unit; nothing without the file
     late File unit;
     late (String, List<String>) command;
+    late Directory download;
     late Process app;
     setUp(() async {
       started = File('${dir.path}/started');
@@ -81,10 +82,13 @@ void main() {
       final systemctl = File('${dir.path}/systemctl')
         ..writeAsStringSync('#!/bin/sh\n[ "\$*" = "is-active neopbx-desktop-update" ] && cat "${unit.path}"\n');
       await Process.run('chmod', ['755', program.path, systemctl.path]);
+      download = Directory('${dir.path}/neopbx-update-1 2')..createSync();
+      File('${download.path}/p.deb').writeAsStringSync('the package');
       app = await Process.start('sleep', ['30']);
       command = linuxRestart(
         app.pid,
         'abc',
+        download: download.path,
         hidden: true,
         behind: true,
         result: result.path,
@@ -113,6 +117,17 @@ void main() {
       expect(linuxFailure('1.1.0', path: result.path), isNull);
     });
 
+    for (final (reason, stays) in [('installed', false), ('locked', true)]) {
+      test('$reason: the downloaded package ${stays ? 'stays' : 'goes'}', () async {
+        final waiter = await waiting();
+        expect(download.existsSync(), isTrue);
+        result.writeAsStringSync('abc 1.1.0 $reason\n');
+        expect(await waiter.exitCode, 0);
+        expect(download.existsSync(), stays);
+        expect(started.existsSync(), isTrue);
+      });
+    }
+
     test('without a result once the install\'s unit has ended, never while it runs', () async {
       final waiter = await waiting();
       for (final state in ['active', 'deactivating', 'activating']) {
@@ -124,6 +139,7 @@ void main() {
       unit.writeAsStringSync('inactive');
       expect(await waiter.exitCode, 0);
       expect(started.existsSync(), isTrue);
+      expect(download.existsSync(), isTrue);
     });
   });
 }

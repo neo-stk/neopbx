@@ -82,10 +82,14 @@ describe('isEmergencyNumber reads a number as the server does (P157b)', () => {
 	for (const p of plans) {
 		it(`${p.country}: every dialable string of the server's readings`, () => {
 			const list = { country: p.country, numbers: p.emergency.numbers, forms: formsByCountry[p.country]! };
-			const wrong = Object.entries(readingsByCountry[p.country]!).flatMap(([dialled, want]) => {
+			const readings = readingsByCountry[p.country]!;
+			const wrong = Object.entries(readings).flatMap(([dialled, asWritten]) => {
 				// Tones, URI parameters and letters are no number here: the
 				// app takes no such link or selection at all.
-				if (cleanNumber(dialled) === null) return [];
+				const sent = cleanNumber(dialled);
+				if (sent === null) return [];
+				// The server gets the cleaned number: "+48 (0) 112 #" as +48112#
+				const want = readings[sent] ?? asWritten;
 				return isEmergencyNumber(dialled, [list]) === (want !== '')
 					? []
 					: [`${dialled}: the server says "${want}"`];
@@ -101,7 +105,10 @@ describe('cleanNumber keeps the 0 that belongs to the number', () => {
 		expect(cleanNumber('+39 (0)6 1234567')).toBe('+39061234567');
 		expect(cleanNumber('+39 (0)333 123 4567')).toBe('+393331234567');
 		expect(cleanNumber('+48 (0)90 123 45 67')).toBe('+48901234567');
-		expect(cleanNumber('+352 (0) 113')).toBe('+3520113');
+		// An emergency number behind it is the number, as in the phone app and the extension
+		expect(cleanNumber('+352 (0) 113')).toBe('+352113');
+		expect(cleanNumber('+39 (0)112')).toBe('+39112');
+		expect(cleanNumber('+48 (0) 112')).toBe('+48112');
 		expect(
 			new Set(
 				plans

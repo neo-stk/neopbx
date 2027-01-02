@@ -18,6 +18,7 @@ import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
@@ -919,6 +920,7 @@ class _FakePushApi implements PushServerApi {
 class _PushSecretStore extends MemorySecretStore {
   Set<String> locked = const {};
   bool writable = false;
+  bool refuseDeletes = false;
 
   bool _isLocked(String key) => locked.any((id) => key == PushService.stateKey(id));
 
@@ -928,6 +930,10 @@ class _PushSecretStore extends MemorySecretStore {
   @override
   Future<void> write(String key, String value) async =>
       _isLocked(key) && !writable ? throw StateError('locked') : super.write(key, value);
+
+  @override
+  Future<void> delete(String key) async =>
+      refuseDeletes ? throw StateError('unlock prompt dismissed') : super.delete(key);
 }
 
 class _FakePushAlerts implements PushAlertSink {
@@ -1377,6 +1383,7 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
+                mayComeBack: config.mayComeBack,
                 mediaEngine: media,
                 userAgentFactory: (uaCfg) {
                   uaStarts++;
@@ -1986,6 +1993,7 @@ void main() {
         final waiting = service.current!;
         expect((waiting.party.number, waiting.phase, waiting.waitsForConnection), ('112', CallPhase.outgoing, true));
         expect(waiting.emergencyWait!.left, const Duration(milliseconds: 300));
+        expect(service.emergencyUpOn('fernhill'), isTrue, reason: 'Quit stays for it');
         expect(ua.dialedTargets, isEmpty);
         ua.simulateSocketBack();
         await placed;
@@ -2001,6 +2009,7 @@ void main() {
         await placed;
         await _pumpMicrotasks();
         expect(service.current, isNull);
+        expect(service.emergencyUpOn('fernhill'), isFalse);
         expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
       });
 
@@ -2326,6 +2335,282 @@ void main() {
         expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
       });
 
+      for (final (what, back) in [('is busy', true), ('is given up', true), ('was answered', false)]) {
+        test(
+          'the conversation ${back ? 'goes on' : 'stays on hold'} when the call placed on the other $what',
+          () async {
+            await active('branch');
+            uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+            await _pumpMicrotasks();
+            service.answer();
+            await _pumpMicrotasks();
+            final pc = media.peerConnections.single;
+            await service.call('305');
+            await _pumpMicrotasks();
+            expect((pc.microphone != null, pc.remoteAudioEnabled), (false, false));
+            final second = uas['branch']!.sessions.last;
+            if (what == 'is busy') {
+              second.simulateRemoteEnd(statusCode: 486);
+            } else {
+              if (what == 'was answered') await second.simulateRemoteAnswer();
+              await _pumpMicrotasks();
+              service.hangUp();
+            }
+            await _pumpMicrotasks(12);
+            expect(service.current?.party.number, '201');
+            expect((pc.microphone != null, pc.remoteAudioEnabled), (back, back));
+            expect(service.current?.phase, back ? CallPhase.active : CallPhase.held);
+          },
+        );
+      }
+
+      // A held call goes on by itself only when the person is in no other call
+      (bool, bool) sound(_FakePeerConnection pc) => (pc.microphone != null, pc.remoteAudioEnabled);
+      const on = (true, true), off = (false, false);
+
+      Future<_FakePeerConnection> talk(String id, String number) async {
+        uas[id]!.simulateIncoming(number: number, displayName: number);
+        await _pumpMicrotasks();
+        service.answer();
+        await _pumpMicrotasks(12);
+        return media.peerConnections.last;
+      }
+
+      /// Talks to 201 on fernhill and dials 202 there, which the engine has not placed yet. Completing the
+      /// answer lets it fail.
+      Future<(_FakePeerConnection, Completer<void>, Future<void>)> dialThatWillFail() async {
+        await active('fernhill');
+        final first = await talk('fernhill', '201');
+        final setUp = media.holdNextPeerConnection = Completer<void>();
+        uas['fernhill']!.throwOnInvite = true;
+        final dial = service.call('202');
+        await _pumpMicrotasks();
+        return (first, setUp, dial);
+      }
+
+      test('a held call stays on hold when the dial beside it fails while the person talks on the other', () async {
+        final (first, setUp, dial) = await dialThatWillFail();
+        final other = await talk('branch', '301');
+        expect(sound(other), on);
+        setUp.complete();
+        await dial;
+        await _pumpMicrotasks(12);
+        expect((sound(first), sound(other)), (off, on));
+        expect(service.current?.party.number, '301');
+
+        // The other one over, it still waits for the person: that was the last call they were in
+        uas['branch']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks(12);
+        expect(sound(first), off);
+        service.setHeld(false);
+        await _pumpMicrotasks(12);
+        expect(sound(first), on);
+      });
+
+      for (final answerFirst in [true, false]) {
+        test('only one call has the microphone when the dial fails as the other one is answered '
+            '(${answerFirst ? 'answered' : 'failed'} first)', () async {
+          final (first, setUp, dial) = await dialThatWillFail();
+          uas['branch']!.simulateIncoming(number: '301', displayName: 'Clara');
+          await _pumpMicrotasks();
+          if (answerFirst) service.answer();
+          setUp.complete();
+          if (!answerFirst) service.answer();
+          await dial;
+          await _pumpMicrotasks(20);
+          expect((sound(first), sound(media.peerConnections.last)), (off, on));
+        });
+      }
+
+      test('a held call stays on hold when the call after the dial was over before it failed', () async {
+        final (first, setUp, dial) = await dialThatWillFail();
+        await talk('branch', '301');
+        uas['branch']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks(12);
+        setUp.complete();
+        await dial;
+        await _pumpMicrotasks(12);
+        expect(sound(first), off);
+      });
+
+      test('a held call stays on hold beside an emergency call, which goes on', () async {
+        dialer.canDialResult = false;
+        final (first, setUp, dial) = await dialThatWillFail();
+        await active('branch');
+        await service.call('112');
+        await _pumpMicrotasks(12);
+        await uas['branch']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks(12);
+        final emergency = media.peerConnections.last;
+        setUp.complete();
+        await dial;
+        await _pumpMicrotasks(12);
+        expect((sound(first), sound(emergency)), (off, on));
+        expect(service.current?.party.number, '112');
+      });
+
+      test('a held call stays on hold when the dial is busy while another one is being placed', () async {
+        await active('fernhill');
+        final first = await talk('fernhill', '201');
+        await service.call('202');
+        await _pumpMicrotasks();
+        final busy = uas['fernhill']!.sessions.last;
+        await active('branch');
+        final setUp = media.holdNextPeerConnection = Completer<void>();
+        final next = service.call('305');
+        await _pumpMicrotasks();
+        busy.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        expect(sound(first), off);
+        setUp.complete();
+        await next;
+        await _pumpMicrotasks(12);
+        await uas['branch']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks(12);
+        expect((sound(first), sound(media.peerConnections.last)), (off, on));
+      });
+
+      test('with three phone systems never two calls have the microphone after a dial nobody took', () async {
+        callers['harbour'] = _FakeApiCaller()..deviceId = 'dev-3';
+        Future<void> three(String id) => sync([
+          _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+          _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+          _system('harbour', host: 'pbx3.fernhill.example', ext: '400'),
+        ], activeId: id);
+        await three('fernhill');
+        await service.call('201');
+        await _pumpMicrotasks();
+        final rings = uas['fernhill']!.sessions.last;
+        final pcRings = media.peerConnections.last;
+        final talks = await talk('branch', '301');
+        await three('harbour');
+        await service.call('401');
+        await _pumpMicrotasks();
+        uas['harbour']!.sessions.last.simulateRemoteEnd(statusCode: 486);
+        await _pumpMicrotasks(12);
+        await rings.simulateRemoteAnswer();
+        await _pumpMicrotasks(12);
+        expect([talks, pcRings].where((pc) => pc.microphone != null), hasLength(1));
+      });
+
+      test(
+        'of two calls that ring out on two phone systems, both left for a third, none comes back by itself',
+        () async {
+          callers['harbour'] = _FakeApiCaller()..deviceId = 'dev-3';
+          Future<void> dial(String id, String number) async {
+            await sync([
+              _system('fernhill', host: 'pbx1.fernhill.example', ext: '200'),
+              _system('branch', host: 'pbx2.fernhill.example', ext: '300'),
+              _system('harbour', host: 'pbx3.fernhill.example', ext: '400'),
+            ], activeId: id);
+            await service.call(number);
+            await _pumpMicrotasks();
+          }
+
+          await dial('fernhill', '201');
+          await dial('branch', '301');
+          await dial('harbour', '401');
+          uas['harbour']!.sessions.last.simulateRemoteEnd(statusCode: 486);
+          await _pumpMicrotasks(12);
+          for (final id in ['fernhill', 'branch']) {
+            await uas[id]!.sessions.last.simulateRemoteAnswer();
+            await _pumpMicrotasks(12);
+          }
+          expect(media.peerConnections.take(2).map(sound), everyElement(off));
+        },
+      );
+
+      for (final sameSystem in [true, false]) {
+        test('the conversation stays on hold when the dial on ${sameSystem ? 'its' : 'another'} system is busy '
+            'while an answer waits for the microphone', () async {
+          await active('fernhill');
+          final first = await talk('fernhill', '201');
+          final id = sameSystem ? 'fernhill' : 'branch';
+          await active(id);
+          await service.call('305');
+          await _pumpMicrotasks();
+          final busy = uas[id]!.sessions.last;
+          expect(sound(first), off);
+          final allowed = Completer<bool>();
+          permissions.microphone = PermissionState.notDetermined;
+          service.onRequestPermission = (_) => allowed.future;
+          uas['branch']!.simulateIncoming(number: '301', displayName: 'Clara');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          busy.simulateRemoteEnd(statusCode: 486);
+          await _pumpMicrotasks(12);
+          expect(sound(first), off);
+          allowed.complete(true);
+          await _pumpMicrotasks(12);
+          expect((sound(first), sound(media.peerConnections.last)), (off, on));
+        });
+      }
+
+      for (final answering in [true, false]) {
+        test('the conversation stays on hold when the dial is busy while another call '
+            '${answering ? 'is being answered' : 'is prepared'}', () async {
+          await active('fernhill');
+          final first = await talk('fernhill', '201');
+          final allowed = Completer<bool>();
+          service.onRequestPermission = (_) => allowed.future;
+          if (answering) {
+            // The answer waits for the microphone while the person dials
+            permissions.microphone = PermissionState.notDetermined;
+            uas['branch']!.simulateIncoming(number: '301', displayName: 'Clara');
+            await _pumpMicrotasks();
+            service.answer();
+            await _pumpMicrotasks();
+            permissions.microphone = PermissionState.granted;
+          }
+          await service.call('202');
+          await _pumpMicrotasks();
+          final busy = uas['fernhill']!.sessions.last;
+          expect(sound(first), off);
+          if (!answering) {
+            permissions.microphone = PermissionState.notDetermined;
+            await active('branch');
+            unawaited(service.call('305'));
+            await _pumpMicrotasks();
+            expect(uas['branch']!.sessions, isEmpty);
+          }
+          busy.simulateRemoteEnd(statusCode: 486);
+          await _pumpMicrotasks(12);
+          expect(sound(first), off);
+          allowed.complete(true);
+          await _pumpMicrotasks(12);
+          expect(sound(first), off);
+        });
+      }
+
+      for (final sameSystem in [true, false]) {
+        test('the phone\'s call system takes the conversation off hold when an unanswered dial on '
+            '${sameSystem ? 'the same' : 'another'} system ends', () async {
+          await active(sameSystem ? 'fernhill' : 'branch');
+          telecom.holdsOthers = true;
+          uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+          await _pumpMicrotasks();
+          service.answer();
+          await _pumpMicrotasks();
+          final firstTid = telecom.activeCalls.single.callId;
+          expect(telecom.calls[firstTid]?.state, tc.FakeCallState.active);
+
+          await service.call('305');
+          await _pumpMicrotasks();
+          expect(telecom.calls[firstTid]?.state, tc.FakeCallState.held);
+
+          final second = uas[sameSystem ? 'fernhill' : 'branch']!.sessions.last;
+          second.simulateRemoteEnd(statusCode: 486);
+          await _pumpMicrotasks(12);
+
+          expect(service.current?.phase, CallPhase.active);
+          expect(
+            telecom.calls[firstTid]?.state,
+            tc.FakeCallState.active,
+            reason: 'CallKit/Telecom must leave hold so the resumed call is heard',
+          );
+        });
+      }
       for (final busy in [false, true]) {
         test(
           'a dial that rings ${busy ? 'goes on when the one placed after it on the other is busy' : 'goes aside for '
@@ -2769,6 +3054,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -2864,6 +3150,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -2947,6 +3234,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -3346,6 +3634,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -3473,6 +3762,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -3536,6 +3826,7 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
+                mayComeBack: config.mayComeBack,
                 mediaEngine: media,
                 userAgentFactory: (uaCfg) {
                   final ua = _FakeSipUa(uaCfg);
@@ -3623,6 +3914,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -3729,6 +4021,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -3791,6 +4084,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -4798,6 +5092,28 @@ void main() {
       expect(service.current?.takeFaxAllowed, isFalse);
     });
 
+    test('Take as fax is not offered on an emergency call', () async {
+      final api = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      final (phone, _, localUas, _) = await phoneIn('DE', {'fernhill': api});
+      await phone.call('9112');
+      await _pumpMicrotasks();
+      final session = localUas['fernhill']!.sessions.last;
+      Future<bool?> offered({required bool emergency}) async {
+        api.ownCalls = [
+          {...ownCall(id: 'srv-1', number: '9112', sipCallId: session.id), 'emergency': emergency},
+        ];
+        phone.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+        await _pumpMicrotasks();
+        return phone.current?.takeFaxAllowed;
+      }
+
+      await session.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(await offered(emergency: false), isTrue);
+      expect(await offered(emergency: true), isFalse);
+      expect(phone.current?.phase, CallPhase.active);
+    });
+
     test('Take as fax is not offered for a colleague', () async {
       final api = _FakeApiCaller()
         ..deviceId = 'dev-app-1'
@@ -5065,6 +5381,24 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.phase, CallPhase.moved);
       expect(service.current?.movedTo, 'Desktop app');
+      service.mobileName = 'Mein Handy';
+      for (final to in [
+        {'to_device_id': 'dev-desk-2', 'to_mobile': false},
+        {'to_device_id': '', 'to_mobile': true},
+      ]) {
+        service.handleLiveMessage(
+          'fernhill',
+          LiveMessage('call.move', now, {
+            'type': 'call.move',
+            'move': {'call_id': 'srv-201', 'state': 'failed', 'reason': 'busy', 'take': false, ...to},
+          }),
+        );
+      }
+      await _pumpMicrotasks();
+      expect(notices.where((n) => n.kind == CallNoticeKind.moveBusy).map((n) => n.deviceName), [
+        'Desktop app',
+        'Mein Handy',
+      ]);
 
       // Move back to this phone -> POST /api/me/calls/srv-201/take -> auto-answers X-NeoPBX-Take INVITE!
       service.moveBack();
@@ -5184,6 +5518,7 @@ void main() {
       late _FakePushApi pushApi;
       late _FakePushAlerts alerts;
       late _PushSecretStore secrets;
+      late PhoneSystemsRepository repo;
       late List<(String, String)> recordedKeys;
       late PushService push;
 
@@ -5199,7 +5534,11 @@ void main() {
           calls: service,
           secrets: secrets,
           apiFor: (id) async => connected && signedIn.contains(id) ? pushApi : null,
-          recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
+          recordSecretKey: (id, key) async {
+            recordedKeys.add((id, key));
+            await repo.keepSecret(key);
+          },
+          deleteOwed: repo.deleteOwed,
           alerts: alerts,
           ringPoll: ringPoll,
           clock: clock,
@@ -5222,6 +5561,8 @@ void main() {
         pushApi = _FakePushApi();
         alerts = _FakePushAlerts();
         secrets = _PushSecretStore();
+        repo = PhoneSystemsRepository(preferences: MemoryPreferencesStore(), secrets: secrets);
+        addTearDown(repo.dispose);
         recordedKeys = [];
       });
 
@@ -5612,6 +5953,7 @@ void main() {
           secrets: secrets,
           apiFor: (id) async => pushApi,
           recordSecretKey: (id, key) async {},
+          deleteOwed: (key) async => false,
           alerts: alerts,
           preferences: prefs,
           clock: () => clock,
@@ -6079,6 +6421,26 @@ void main() {
       });
 
       test(
+        'a sign-in without an extension keeps its push state when the delete of the one before comes late',
+        () async {
+          final old = jsonEncode({'device_id': '', 'credential': 'A' * 44, 'server_id': 'srv-fernhill'});
+          secrets.values['push.fernhill'] = old;
+          secrets.refuseDeletes = true;
+          expect(await repo.deleteSecret('fernhill', 'push.fernhill'), isFalse);
+          secrets.refuseDeletes = false;
+
+          callers['fernhill'] = _FakeApiCaller()
+            ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+          await sync([_system('fernhill')]);
+          await startPush();
+          await _pumpUntil(() => pushApi.accountRegistered.isNotEmpty);
+          await repo.retryDeletes();
+          expect(secrets.values['push.fernhill'], contains(pushApi.accountRegistered.single.deviceCredential));
+          expect(secrets.values['push.fernhill'], isNot(old));
+        },
+      );
+
+      test(
         'a person who gets an extension moves the phone to the calling device when the app comes back (#1614)',
         () async {
           final caller = _FakeApiCaller()
@@ -6478,6 +6840,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: qMedia,
             userAgentFactory: (uaCfg) {
               final ua = _FakeSipUa(uaCfg);
@@ -6582,6 +6945,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
               uaCreations++;
@@ -6894,6 +7258,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             reconnectMin: const Duration(milliseconds: 20),
             reconnectMax: const Duration(milliseconds: 60),
@@ -7005,6 +7370,7 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
+                mayComeBack: config.mayComeBack,
                 mediaEngine: _FakeMediaEngine(),
                 userAgentFactory: _FakeSipUa.new,
                 clock: config.clock,
@@ -7083,6 +7449,7 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
+                mayComeBack: config.mayComeBack,
                 mediaEngine: _FakeMediaEngine(),
                 userAgentFactory: _FakeSipUa.new,
                 clock: config.clock,
@@ -7225,6 +7592,7 @@ void main() {
                     audioRouteController: config.audioRouteController,
                     noiseSuppressionController: config.noiseSuppressionController,
                     mergeDelegate: config.mergeDelegate,
+                    mayComeBack: config.mayComeBack,
                     mediaEngine: _FakeMediaEngine(),
                     userAgentFactory: (uaCfg) {
                       final ua = _FakeSipUa(uaCfg);
@@ -7357,6 +7725,7 @@ void main() {
             audioRouteController: config.audioRouteController,
             noiseSuppressionController: config.noiseSuppressionController,
             mergeDelegate: config.mergeDelegate,
+            mayComeBack: config.mayComeBack,
             mediaEngine: media,
             reconnectMin: const Duration(milliseconds: 20),
             reconnectMax: const Duration(milliseconds: 60),
@@ -7448,6 +7817,7 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
+                mayComeBack: config.mayComeBack,
                 mediaEngine: media ?? _FakeMediaEngine(),
                 userAgentFactory: (uaConfig) {
                   final ua = _FakeSipUa(uaConfig);

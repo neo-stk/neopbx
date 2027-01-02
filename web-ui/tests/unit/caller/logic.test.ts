@@ -686,6 +686,19 @@ describe('recent call contact helpers', () => {
 			email: '',
 			numbers: { work: '+493023125329' }
 		});
+		// Nobody knows the caller: the number is no name and no company
+		for (const [name, number] of [
+			['+493023125329', '+493023125329'],
+			['030 23125329', '+493023125329'],
+			['4711', '4711']
+		] as const)
+			expect(prefillContact(name, number)).toEqual({
+				first_name: '',
+				last_name: '',
+				company: '',
+				email: '',
+				numbers: { work: number }
+			});
 	});
 
 	test('formats external chat numbers and never repeats the customer number on the preview line', () => {

@@ -115,6 +115,8 @@ class AndroidPermissionsAdapter(
 
         if (missing.isNotEmpty()) {
             val deferred = CompletableDeferred<Unit>()
+            // A request made while the dialog of another is open takes its place: the first still gets its answer
+            pendingRequest?.complete(Unit)
             pendingRequest = deferred
             ActivityCompat.requestPermissions(
                 currentActivity,

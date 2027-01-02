@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
+import '../../../core/logging/app_log.dart';
 import '../../../core/phone_systems/phone_system.dart';
 import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/desktop_window.dart';
@@ -210,26 +211,55 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
   );
 }
 
+/// Whether an emergency call is up: Quit then shows it instead, and the
+/// person hangs up first.
+Future<bool> _staysForEmergency(Ref ref, DesktopWindow window) async {
+  final up = ref.read(emergencyUpProvider);
+  if (!(ref.read(phoneSystemsProvider).value?.systems.any((s) => up(s.id)) ?? false)) return false;
+  await window.show();
+  return true;
+}
+
 final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool>? decision;
   Future<bool> decide() async {
+    final window = ref.read(desktopWindowProvider);
+    // A new start waits for the app's end, but not for a question's answer: that one shows the window
+    Future<bool> asking(Future<bool> Function() ask) async {
+      await window.setClosing(false);
+      final quit = await ask();
+      await window.setClosing(true);
+      return quit;
+    }
+
     var confirmed = false;
     try {
+      if (await _staysForEmergency(ref, window)) return false;
+      await window.setClosing(true);
       // A hang-up that waits for the server gets a few seconds; when it
       // still waits, the person decides knowing the other side may still be
       // connected (#2324)
       final hangups = ref.read(waitingHangupsProvider);
       if (hangups.hasPendingHangups &&
           !await hangups.sendWaitingHangups(const Duration(seconds: 5)) &&
-          !await askAboutWaitingHangup(ref, ref.read(desktopWindowProvider))) {
+          !await asking(() => askAboutWaitingHangup(ref, window))) {
         return false;
       }
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
-          .confirmQuit((count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count));
+          .confirmQuit((count) => asking(() => askAboutWaitingPrintouts(ref, window, count)));
+      // One dialled while the app was closing. The log is written first: what follows takes no time
+      if (confirmed) await appLog?.settle();
+      if (confirmed && await _staysForEmergency(ref, window)) {
+        confirmed = false;
+        await ref.read(faxPrinterProvider.notifier).cancelQuit();
+      }
       return confirmed;
     } finally {
-      if (!confirmed) decision = null;
+      if (!confirmed) {
+        decision = null;
+        await window.setClosing(false);
+      }
     }
   }
 
@@ -246,6 +276,8 @@ final quitForUninstallProvider = Provider<Future<bool> Function()>(
     if (ref.read(callStateSourceProvider).current != null || ref.read(faxUploadsProvider) > 0) return false;
     final hangups = ref.read(waitingHangupsProvider);
     if (hangups.hasPendingHangups && !await hangups.sendWaitingHangups(const Duration(seconds: 5))) return false;
+    await appLog?.settle();
+    if (ref.read(callStateSourceProvider).current != null) return false;
     await ref.read(desktopWindowProvider).quit();
     return true;
   },
@@ -322,6 +354,8 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
       return;
     case InstallOutcome.notStarted:
       // Quit's question was asked and the fax printer ended with the install's: quit, without asking again
+      await appLog?.settle();
+      if (await _staysForEmergency(ref, window)) return ref.read(faxPrinterProvider.notifier).cancelQuit();
       await window.quit();
       return;
     case InstallOutcome.notNow || InstallOutcome.refused || InstallOutcome.opened:

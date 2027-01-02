@@ -19,6 +19,7 @@ class _TestHarness {
     int maxIceRestartAttempts = 3,
     FakeMicrophoneWatch? microphoneWatch,
     void Function(SipCallSession session)? onSession,
+    bool Function(String callId, {String? after})? mayComeBack,
   })  : server = FakeSipServer(digestAlgorithm: digestAlgorithm),
         media = FakeMediaEngine(),
         connectivity = FakeConnectivityMonitor(),
@@ -45,6 +46,7 @@ class _TestHarness {
         audioRouteController: audioRoute,
         noiseSuppressionController: noiseSuppression,
         mergeDelegate: mergeDelegate,
+        mayComeBack: mayComeBack,
         endedCallRetention: endedCallRetention,
         recoveryTimeout: recoveryTimeout,
         maxIceRestartAttempts: maxIceRestartAttempts,
@@ -3159,6 +3161,132 @@ void main() {
         expectAside(h, third, h.media.createdPeers.last);
         expect(h.engine.state.activeCallId, first);
         expect(h.server.clientReInvites.last.callId, isNot(first));
+        done(h, async);
+      });
+    });
+
+    for (final (what, back) in <(String, bool)>[
+      ('is busy', true),
+      ('is given up while it rings', true),
+      ('was answered', false),
+      ('was left for a third one', false),
+    ]) {
+      test(
+          'the conversation ${back ? 'goes on' : 'stays on hold'} when the '
+          'call placed beside it $what', () {
+        fakeAsync((async) {
+          final (:h, :first, :second, :media) = talkingAndRinging(async, []);
+          h.server
+            ..autoAnswerOutgoing = back || what == 'was answered'
+            ..outgoingInviteStatus = what == 'is busy' ? 486 : 200;
+          if (what == 'is given up while it rings') {
+            h.server.autoAnswerOutgoing = false;
+          }
+          late String placed;
+          unawaited(h.engine.dial('203').then((id) => placed = id));
+          async.elapse(const Duration(milliseconds: 50));
+          if (what == 'was left for a third one') {
+            answer(h, second, async);
+          }
+          if (what != 'is busy') {
+            unawaited(h.engine.hangup(placed));
+          }
+          async.elapse(const Duration(seconds: 3));
+          expect(h.engine.state.callById(placed)?.isLive ?? false, isFalse);
+          if (back) {
+            expectTalking(h, first, media);
+            expect(h.engine.state.activeCallId, first);
+          } else {
+            expectAside(h, first, media);
+          }
+          done(h, async);
+        });
+      });
+    }
+
+    for (final rings in [true, false]) {
+      test(
+          '${rings ? 'a dial that rings' : 'the conversation'} stays aside '
+          'while the person is in a call of another engine', () {
+        fakeAsync((async) {
+          final asked = <(String, String?)>[];
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+            mayComeBack: (id, {after}) {
+              asked.add((id, after));
+              return false;
+            },
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          h.server.autoAnswerOutgoing = !rings;
+          late String first, second;
+          unawaited(h.engine.dial('201').then((id) => first = id));
+          async.elapse(const Duration(seconds: 1));
+          h.server.autoAnswerOutgoing = false;
+          unawaited(h.engine.dial('203').then((id) => second = id));
+          async.elapse(const Duration(seconds: 1));
+          unawaited(h.engine.hangup(second));
+          async.elapse(const Duration(seconds: 1));
+          expect(asked, contains((first, second)));
+          if (rings) {
+            h.server.respondToOutgoingInvite(first,
+                statusCode: 200, sdp: buildTestSdp());
+            async.elapse(const Duration(seconds: 3));
+          }
+          expectAside(h, first, h.media.createdPeers.first);
+          done(h, async);
+        });
+      });
+    }
+
+    test('a call left again while it comes back stays without sound', () async {
+      for (var after = 0; after < 40; after++) {
+        final h = _TestHarness(clock: () => DateTime.utc(2026, 12, 7, 10));
+        await h.engine.start();
+        await pumpEventQueue();
+        final call = await h.engine.dial('201');
+        await pumpEventQueue();
+        await h.engine.hold(call, forAnotherCall: true);
+        final back = h.engine.resume(call);
+        for (var i = 0; i < after; i++) {
+          await Future<void>.microtask(() {});
+        }
+        await h.engine.hold(call, forAnotherCall: true);
+        await back;
+        await pumpEventQueue();
+        final media = h.media.createdPeers.first;
+        expect(
+          (media.attachedTrack, media.remoteAudioEnabled),
+          (null, false),
+          reason: 'left after $after steps',
+        );
+        expect(h.engine.state.callById(call)?.state, CallState.heldByMe);
+        await h.dispose();
+      }
+    });
+
+    test('a call the person held themselves stays on hold when another fails',
+        () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, []);
+        unawaited(h.engine.hold(first));
+        async.elapse(const Duration(seconds: 1));
+        h.server.outgoingInviteStatus = 486;
+        unawaited(h.engine.dial('203'));
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
+        done(h, async);
+      });
+    });
+
+    test('an emergency call that fails leaves the conversation on hold', () {
+      fakeAsync((async) {
+        final (:h, :first, second: _, :media) = talkingAndRinging(async, []);
+        h.server.outgoingInviteStatus = 486;
+        unawaited(h.engine.dial('112', microphoneOptional: true));
+        async.elapse(const Duration(seconds: 3));
+        expectAside(h, first, media);
         done(h, async);
       });
     });

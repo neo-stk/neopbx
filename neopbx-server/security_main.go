@@ -33,6 +33,7 @@ func newSecurity(ctx context.Context, cfg *config.Config, db *store.DB, bus *eve
 		log.Printf("WARN: the address list: %v", err)
 	}
 	limits := security.NewCallLimits(db, nil, serverzone.Location)
+	limits.Bus = bus
 	if err := limits.Refresh(ctx); err != nil {
 		log.Printf("WARN: the call limits: %v", err)
 	}

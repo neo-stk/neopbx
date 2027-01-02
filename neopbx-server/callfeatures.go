@@ -9,7 +9,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
@@ -44,9 +43,9 @@ type callFeatures struct {
 
 // newCallFeatures makes the features of a calling store. The PINs of rooms
 // and desks are hashed with a key made from the server secret; the
-// prompts come from the library in the server's default language, then
-// English.
-func newCallFeatures(cfg *config.Config, db *store.DB, calls *calling.Store, secret string, bus *events.Bus, lib *prompts.Library, registry *jobs.Registry) (*callFeatures, error) {
+// prompts come from the library in the server's default language, which
+// language gives, then English.
+func newCallFeatures(language func() string, db *store.DB, calls *calling.Store, secret string, bus *events.Bus, lib *prompts.Library, registry *jobs.Registry) (*callFeatures, error) {
 	f := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls), doors: doors.For(calls), bus: bus, onsite: &onsite.Notifier{}}
 	if err := f.rooms.UseSecret(secret); err != nil {
 		return nil, err
@@ -58,7 +57,7 @@ func newCallFeatures(cfg *config.Config, db *store.DB, calls *calling.Store, sec
 		return nil, err
 	}
 	f.desks.UseBus(bus)
-	f.speak = speaker(lib, cfg.DefaultLanguage)
+	f.speak = speaker(lib, language)
 	// What the engine asks these stores is read again in the background after
 	// each change, so no call waits for the database, an emergency call least
 	// of all (#2927).
@@ -90,7 +89,7 @@ func (f *callFeatures) codesChanged() {
 }
 
 // speaker turns the engine's prompts into media from the library.
-func speaker(lib *prompts.Library, lang string) engine.Speaker {
+func speaker(lib *prompts.Library, lang func() string) engine.Speaker {
 	if lib == nil {
 		return nil
 	}
@@ -113,16 +112,16 @@ func speaker(lib *prompts.Library, lang string) engine.Speaker {
 			list = append(list, prompts.Say(it.Key, vars))
 		}
 		// What the caller chose in a menu or a call flow comes first
-		p := prompts.Player{Library: lib, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", lang), Now: time.Now,
+		p := prompts.Player{Library: lib, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", lang()), Now: time.Now,
 			Department: c.DepartmentID(), Extension: c.Record().From.ExtensionID, Company: c.CompanyOf(c.DepartmentID())}
 		return p.Media(list...)
 	}
 }
 
 // discordSound reads an announcement as a sound for a Discord voice channel.
-func discordSound(lib *prompts.Library, lang string) func(string) ([]int16, error) {
+func discordSound(lib *prompts.Library, lang func() string) func(string) ([]int16, error) {
 	return func(key string) ([]int16, error) {
-		path, ok := lib.Recording(key, lang)
+		path, ok := lib.Recording(key, lang())
 		if !ok {
 			return nil, fmt.Errorf("the announcement %s has no recording", key)
 		}

@@ -151,6 +151,43 @@ func TestNewestPicksTheChannelsNewestSignedRelease(t *testing.T) {
 	}
 }
 
+// GitHub's API refuses questions at its limits. The downloads of its page have none, and
+// what they bring is checked as always.
+func TestAReleaseIsFoundWhenTheAPIRefuses(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.1.0", "", false, updatertest.Script("1.1.0", "", 0))
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	src.Add("1.3.0-rc.1", "", true, updatertest.Script("1.3.0-rc.1", "", 0))
+	src.RefuseTheAPI()
+	ctx := t.Context()
+	for _, channel := range []string{updater.ChannelStable, updater.ChannelPrerelease} {
+		rel, err := src.Source().Newest(ctx, channel, "1.1.0")
+		if err != nil || rel == nil || rel.Version != "1.2.0" || rel.Tag != "v1.2.0" || !strings.HasSuffix(rel.PageURL, "/releases/tag/v1.2.0") {
+			t.Fatalf("%s: %+v, %v", channel, rel, err)
+		}
+		if at, ok := rel.Asset(updatertest.BinaryName()); !ok || !strings.HasSuffix(at, "/releases/download/v1.2.0/"+updatertest.BinaryName()) {
+			t.Errorf("the binary is at %q", at)
+		}
+	}
+	if rel, err := src.Source().Newest(ctx, updater.ChannelStable, "1.2.0"); err != nil || rel != nil {
+		t.Errorf("up to date: %+v, %v", rel, err)
+	}
+	// The page names no pre-release, so nobody can say there is none
+	if rel, err := src.Source().Newest(ctx, updater.ChannelPrerelease, "1.2.0"); !errors.Is(err, updater.ErrSource) || rel != nil || !strings.Contains(err.Error(), "HTTP 403: API rate limit exceeded") {
+		t.Errorf("pre-releases: %+v, %v", rel, err)
+	}
+	if rel, err := src.Source().Exact(ctx, "1.1.0"); err != nil || rel.Version != "1.1.0" {
+		t.Errorf("one version: %+v, %v", rel, err)
+	}
+	if _, err := src.Source().Exact(ctx, "1.0.0"); !errors.Is(err, updater.ErrSource) {
+		t.Errorf("a version there is none of: %v", err)
+	}
+	src.Replace("1.2.0", updater.ManifestName, []byte(`{"schema_version":1,"version":"1.2.0"}`))
+	if _, err := src.Source().Newest(ctx, updater.ChannelStable, "1.1.0"); !errors.Is(err, updater.ErrBadSignature) {
+		t.Errorf("a replaced manifest: %v, want ErrBadSignature", err)
+	}
+}
+
 func TestTheStableChannelTakesWhatTheSignedManifestCallsARelease(t *testing.T) {
 	src := updatertest.New(t)
 	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
@@ -247,6 +284,62 @@ func TestInstallSwapsKeepsThePreviousBinaryAndAsksForARestart(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(data, "updates", "1.2.0")); err == nil {
 		t.Error("the download stays in the data folder")
+	}
+}
+
+// Whoever left the page while an update downloaded reads on the next visit
+// that it failed and why, whichever way the install takes.
+func TestAnUpdateThatFailsWhileItDownloadsSaysWhyAfterwards(t *testing.T) {
+	skipWithoutShell(t)
+	ways := map[string]func(src updater.Source, data, exe string) error{
+		"the server itself": func(src updater.Source, data, exe string) error {
+			s := updater.New(updater.Options{Source: src, Kind: updater.KindBinary, DataDir: data, Version: "1.0.0",
+				Exe: func() (string, error) { return exe, nil }})
+			_, err := s.Install(t.Context(), "ada")
+			return err
+		},
+		"the update service": func(src updater.Source, data, exe string) error {
+			_, err := updater.Apply{Source: src, DataDir: data, Binary: exe, Version: "1.0.0", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}.
+				Run(t.Context(), updater.ChannelStable, "1.2.0")
+			return err
+		},
+	}
+	for name, install := range ways {
+		for reason, spoil := range map[string]func(*updatertest.Server){
+			updater.ReasonBadRelease: func(src *updatertest.Server) {
+				src.Replace("1.2.0", updatertest.BinaryName(), []byte("#!/bin/sh\nexit 1\n"))
+			},
+			updater.ReasonSourceFailed: func(src *updatertest.Server) { src.Remove("1.2.0", updatertest.BinaryName()) },
+		} {
+			t.Run(name+", "+reason, func(t *testing.T) {
+				src := updatertest.New(t)
+				src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+				spoil(src)
+				data := t.TempDir()
+				if err := install(src.Source(), data, installBinary(t, "1.0.0")); err == nil {
+					t.Fatal("the update went through")
+				}
+				res := updater.LastResult(data)
+				if res == nil || res.Outcome != updater.OutcomeFailed || res.Reason != reason || res.From != "1.0.0" || res.To != "1.2.0" || res.At.IsZero() || res.Error == "" {
+					t.Errorf("result.json %+v, want a failed update with the reason %s", res, reason)
+				}
+			})
+		}
+	}
+}
+
+// The look for the newest release an install begins with counts like any
+// other: when it fails, the page says so on the next visit.
+func TestAnInstallThatCannotLookForTheReleaseSaysSoAfterwards(t *testing.T) {
+	src := updatertest.New(t)
+	source := src.Source()
+	src.Close()
+	s := updater.New(updater.Options{Source: source, Kind: updater.KindBinary, DataDir: t.TempDir(), Version: "1.0.0"})
+	if _, err := s.Install(t.Context(), "ada"); !errors.Is(err, updater.ErrSource) {
+		t.Fatalf("Install: %v", err)
+	}
+	if st := s.Status(); !errors.Is(st.CheckErr, updater.ErrSource) || st.CheckedAt.IsZero() || st.State != updater.StateIdle {
+		t.Errorf("status %+v", st)
 	}
 }
 

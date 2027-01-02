@@ -194,6 +194,8 @@ GrayImage straighten(GrayImage g, PageCorners corners, {int maxWidth = 1728}) {
     hh = 0;
   } else {
     final det = dx1 * dy2 - dx2 * dy1;
+    // Corners on one another or in a line hold no page
+    if (det.abs() < 1e-9) return g;
     gg = (dx3 * dy2 - dx2 * dy3) / det;
     hh = (dx1 * dy3 - dx3 * dy1) / det;
     a = x1 - x0 + gg * x1;
@@ -209,6 +211,7 @@ GrayImage straighten(GrayImage g, PageCorners corners, {int maxWidth = 1728}) {
     for (var ox = 0; ox < ow; ox++) {
       final u = (ox + 0.5) / ow;
       final z = gg * u + hh * v + 1;
+      if (z == 0) continue;
       final sx = (a * u + b * v + c) / z - 0.5;
       final sy = (d * u + e * v + f) / z - 0.5;
       final ix = sx.floor().clamp(0, w - 1);

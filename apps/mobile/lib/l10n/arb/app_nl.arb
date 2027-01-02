@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Niet afgeleverd",
   "chatDeliveryQueued": "Wacht op verzending",
   "chatDeliverySent": "Verstuurd",
+  "chatDeliveryUnknown": "Niet bekend of het verstuurd is",
   "chatDepartment": "Afdeling",
   "chatDepartmentConversation": "Iedereen op de afdeling",
   "chatDraftPrefix": "Concept: {text}",

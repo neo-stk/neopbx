@@ -64,6 +64,7 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 
 	const PAGE_SIZE = 50;
 
@@ -74,28 +75,16 @@
 	const canFind = session.isOwner || session.grants.everywhere.includes('device.view');
 
 	const view = $derived(phonesViewFromParams(page.url.searchParams));
-	let searchInput = $state(untrack(() => view.search));
 
 	function show(next: PhonesView, push = true) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link(`/admin/devices${phonesViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.search)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), search: q, page: 1 }, false), 250);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.search);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.search,
+		(word) => show({ ...view, search: word, page: 1 }, false)
+	);
 
 	const tabs = $derived([
 		{ id: 'phones', label: t('phones.tab_phones') },
@@ -261,7 +250,7 @@
 			<section class="section" aria-labelledby="phones-list-title">
 				<h2 id="phones-list-title" class="sr-only">{t('phones.tab_phones')}</h2>
 				<Toolbar class="phones-filters">
-					{#snippet search()}<SearchField label={t('phones.search')} bind:value={searchInput} />{/snippet}
+					{#snippet search()}<SearchField label={t('phones.search')} bind:value={typed.text} />{/snippet}
 					<Select
 						class="phones-filter"
 						aria-label={t('phones.filter')}
@@ -275,7 +264,7 @@
 							size="sm"
 							variant="ghost"
 							onclick={() => {
-								searchInput = '';
+								typed.text = '';
 								show({ ...view, search: '', setup: '', vendor: '', page: 1 });
 							}}>{t('phones.filters_clear')}</Button
 						>

@@ -185,7 +185,6 @@ enum CallNoticeKind {
   /// The door did not open; the detail says why.
   doorNotOpened,
   moveRinging,
-  moveDone,
   moveFailed,
   moveBusy,
   moveDeclined,

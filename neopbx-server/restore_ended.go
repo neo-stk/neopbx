@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
@@ -27,6 +28,9 @@ type keptEnded struct {
 	// were deleted and are back disabled, and open the ones that would have been
 	// either but stay on, so an owner can sign in.
 	disabled, deleted, open []string
+	// notCompared are the parts of which nothing tells what had ended
+	// (backup.Result.NotCompared), so some of it may be back.
+	notCompared []string
 }
 
 func (k keptEnded) audit(details map[string]any) {
@@ -35,28 +39,53 @@ func (k keptEnded) audit(details map[string]any) {
 	if k.tokens+k.passkeys > 0 {
 		details["stays_ended"] = fmt.Sprintf("API tokens: %d, passkeys: %d", k.tokens, k.passkeys)
 	}
-	for name, list := range map[string][]string{"accounts_kept_disabled": k.disabled, "deleted_accounts_disabled": k.deleted, "accounts_left_on": k.open} {
+	for name, list := range map[string][]string{"accounts_kept_disabled": k.disabled, "deleted_accounts_disabled": k.deleted, "accounts_left_on": k.open,
+		"not_compared": k.notCompared} {
 		if len(list) > 0 {
 			details[name] = list
 		}
 	}
 }
 
-func takeEnded(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) (keptEnded, error) {
+// takeEnded ends again what the note of the restore says has ended. told is
+// false where the audit log of the restore has nothing to say about it.
+func takeEnded(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) (k keptEnded, told bool, err error) {
 	e, err := backup.TakeEnded(cfg.DataDir)
-	if err != nil || e == nil || res.TakeOver != nil {
+	if res.TakeOver != nil {
 		// What a standby knew says nothing of the active server's database
-		return keptEnded{}, err
+		return keptEnded{}, false, err
 	}
-	k, err := carryEnded(ctx, db, e, res.RequestedByID, res.RequestedBy, time.Now())
+	if err != nil {
+		return keptEnded{notCompared: allParts()}, true, err
+	}
+	if e == nil {
+		return keptEnded{}, !putBackByWayBack(ctx, db), nil
+	}
+	k, err = carryEnded(ctx, db, e, res.RequestedByID, res.RequestedBy, time.Now())
 	if err == nil && len(k.disabled)+len(k.deleted)+len(k.open)+k.tokens+k.passkeys > 0 {
 		log.Printf("Stays as it was on this server: %d revoked API tokens, %d removed passkeys, disabled accounts %q. Deleted accounts that the backup brings back are disabled: %q. Left on, so an owner can sign in: %q",
 			k.tokens, k.passkeys, k.disabled, k.deleted, k.open)
 	}
+	if err == nil && len(k.notCompared) > 0 {
+		log.Printf("WARN: nothing tells what of these had ended on this server, so some of it may work again: %s. Look through them.", strings.Join(k.notCompared, ", "))
+	}
 	if err == nil && !k.earlier {
 		log.Printf("The backup is not an earlier state of the database it replaced: accounts that were deleted here and passkeys that were removed are back as in the backup. Look through the accounts.")
 	}
-	return k, err
+	return k, true, err
+}
+
+func allParts() []string {
+	return []string{backup.PartTokens, backup.PartAccounts, backup.PartPasskeys}
+}
+
+// putBackByWayBack reports whether the latest entry of db's audit log is that
+// of a manager's way back from an update (putBack), which ended again what has
+// ended and said so there.
+func putBackByWayBack(ctx context.Context, db *store.DB) bool {
+	var action, details string
+	err := db.QueryRow(ctx, `SELECT action, details FROM audit_log ORDER BY at DESC, id DESC LIMIT 1`).Scan(&action, &details)
+	return err == nil && action == "update.go_back_requested" && strings.Contains(details, `"earlier_state"`)
 }
 
 // carryEnded ends in db, a database that was put back, what e, the one it
@@ -88,6 +117,14 @@ func carryEnded(ctx context.Context, db *store.DB, e *backup.Ended, by int64, by
 		// False for another server's database or a later state than the one it
 		// replaced: then nothing says that what it has was ended here
 		k.earlier = e.Earlier(last)
+		// Without the whole log nobody knows whether it is one, and a deleted
+		// account and a removed passkey count as ended only in one
+		logRead := k.earlier || e.Read(backup.PartAuditLog)
+		for _, part := range allParts() {
+			if !e.Read(part) || part != backup.PartTokens && !logRead {
+				k.notCompared = append(k.notCompared, part)
+			}
+		}
 		type account struct {
 			id      int64
 			name    string
@@ -114,7 +151,7 @@ func carryEnded(ctx context.Context, db *store.DB, e *backup.Ended, by int64, by
 		}
 		if len(e.Accounts) == 0 {
 			// The accounts of before could not be read
-			return nil
+			list = nil
 		}
 		for _, a := range list {
 			was, known := e.Accounts[a.id]
@@ -144,13 +181,13 @@ func carryEnded(ctx context.Context, db *store.DB, e *backup.Ended, by int64, by
 				k.deleted = append(k.deleted, a.name)
 			}
 		}
-		if !k.earlier {
+		if !k.earlier || !e.Read(backup.PartPasskeys) {
 			return nil
 		}
 		return carryPasskeys(ctx, tx, proof, e, &k, now)
 	})
 	if err != nil {
-		return keptEnded{}, err
+		return keptEnded{notCompared: allParts()}, err
 	}
 	return k, nil
 }

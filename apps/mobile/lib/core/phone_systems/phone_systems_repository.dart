@@ -445,7 +445,7 @@ class PhoneSystemsRepository {
   /// Deletes [key] of the phone system [systemId] in the secret store (its SIP sign-in and
   /// such): one the store refuses is tried again ([retryDeletes]), also at
   /// the next start, and Settings says so. False when it is not deleted yet.
-  Future<bool> deleteSecret(String systemId, String key) async {
+  Future<bool> deleteSecret(String systemId, String key) => _secretDeletes.run(() async {
     try {
       await _withDeadline(() => secrets.delete(key));
       return true;
@@ -462,7 +462,17 @@ class PhoneSystemsRepository {
       _scheduleRetry();
       return false;
     }
-  }
+  });
+
+  /// The deletes of [deleteSecret] and their retries, one after the other, so [keepSecret] comes
+  /// before or after one, never during it.
+  final _secretDeletes = _Serial();
+
+  /// Whether the store still owes the delete of [key]: what it holds is of a sign-in that ended.
+  Future<bool> deleteOwed(String key) async => (await _readMap(pendingSecretsKey)).containsKey(key);
+
+  /// A new sign-in is about to write [key]: a delete still owed for it was for the sign-in before.
+  Future<void> keepSecret(String key) => _secretDeletes.run(() => _editSecrets((p) => p.remove(key) != null));
 
   /// The phone systems with something of an ended session still in the
   /// store, by id.
@@ -577,8 +587,12 @@ class PhoneSystemsRepository {
     }
     for (final MapEntry(key: key, value: id) in secretsLeft.entries) {
       try {
-        await _withDeadline(() => secrets.delete(key));
-        await _editSecrets((p) => p.remove(key) != null);
+        await _secretDeletes.run(() async {
+          // Kept by a new sign-in since ([keepSecret])
+          if (!await deleteOwed(key)) return;
+          await _withDeadline(() => secrets.delete(key));
+          await _editSecrets((p) => p.remove(key) != null);
+        });
         if (!ended.containsKey('session.$id')) _setFailed(id, false);
       } on Object {
         failed = true;

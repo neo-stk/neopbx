@@ -20,4 +20,7 @@ G_DECLARE_FINAL_TYPE(MyApplication,
 // session bus.
 MyApplication* my_application_new(gboolean fax_window);
 
+// Whether this process made a window: its start was not one for the app that runs.
+gboolean my_application_opened(MyApplication* self);
+
 #endif  // FLUTTER_MY_APPLICATION_H_

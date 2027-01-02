@@ -118,10 +118,18 @@ private final class FakeAudioSession: AudioSessionProtocol {
     reapplyCount += 1
   }
 
+  func useRoute(id: String?) {
+    show(id ?? "earpiece")
+  }
+
   func selectRoute(id: String) throws {
     guard routes.contains(where: { $0.id == id }) else {
       throw TelecomNativeError.routeNotFound(id)
     }
+    show(id)
+  }
+
+  private func show(_ id: String) {
     routes = routes.map { route in
       WireAudioRoute(
         id: route.id,
@@ -283,6 +291,17 @@ struct RunnerTests {
       bgEngine: bgEngine,
       tones: tones
     )
+  }
+
+  // A reply in a notification of the closed app needs Dart (#3540); a second
+  // engine beside the app's would register its phone twice.
+  @Test func dartStartsWithoutAScreenOnlyWhenItDoesNotRun() async throws {
+    let h = makeHarness()
+    h.manager.ensureDartRunning()
+    #expect(h.bgEngine.startedCount == 1)
+    _ = h.manager.attachEventSink { _ in }
+    h.manager.ensureDartRunning()
+    #expect(h.bgEngine.startedCount == 1)
   }
 
   // The call's tones play only on the session CallKit activated (#796).
@@ -580,8 +599,103 @@ struct RunnerTests {
 
     h.provider.eventDelegate?.providerDidDeactivateAudioSession()
     #expect(h.manager.isAudioSessionActive == false)
-    #expect(h.audio.resetOverridesCount == 1)
     #expect(events.contains(.audioSessionStateChanged(active: false)))
+    // The call goes on, as on hold: its route stays chosen for the next activation (#797).
+    #expect(h.audio.resetOverridesCount == 0)
+    h.provider.eventDelegate?.providerDidActivateAudioSession()
+    #expect(h.audio.reapplyCount == 2)
+
+    try await h.manager.endCall(callId: "out-1", reason: .remoteEnded)
+    #expect(h.audio.resetOverridesCount == 1)
+  }
+
+  private func outgoing(_ callId: String, _ handle: String) -> WireOutgoingCallRequest {
+    WireOutgoingCallRequest(
+      callId: callId,
+      handle: handle,
+      handleType: .phoneNumber,
+      displayName: nil,
+      hasVideo: false,
+      serverId: nil,
+      goesOnWhenRefused: false
+    )
+  }
+
+  private func hold(_ callId: String, _ onHold: Bool, _ h: Harness) throws {
+    let uuid = try #require(h.manager.uuid(for: callId))
+    h.provider.eventDelegate?.providerPerformSetHeld(uuid: uuid, onHold: onHold, fulfill: {}, fail: {})
+  }
+
+  @Test func aCallBesideAHeldOneNeverStartsOnItsSpeaker() async throws {
+    let h = makeHarness()
+    try await h.manager.startOutgoingCall(outgoing("out-1", "+493023125103"))
+    try h.manager.setAudioRoute(routeId: "speaker")
+    try hold("out-1", true, h)
+
+    // Placed, an emergency call too
+    try await h.manager.startOutgoingCall(outgoing("out-2", "112"))
+    #expect(h.audio.currentRoute()?.type == .earpiece)
+    h.provider.eventDelegate?.providerDidActivateAudioSession()
+    #expect(h.audio.currentRoute()?.type == .earpiece)
+    try await h.manager.endCall(callId: "out-2", reason: .remoteEnded)
+    #expect(h.audio.currentRoute()?.type == .earpiece)
+
+    // Back to the held one: its speaker
+    try hold("out-1", false, h)
+    #expect(h.audio.currentRoute()?.type == .speaker)
+
+    // Answered: it rings beside the speaker, and starts without it
+    try await h.manager.reportIncomingCall(
+      WireIncomingCallRequest(
+        callId: "in-1",
+        handle: "+493023125104",
+        handleType: .phoneNumber,
+        displayName: nil,
+        hasVideo: false,
+        serverId: nil
+      )
+    )
+    #expect(h.audio.currentRoute()?.type == .speaker)
+    try hold("out-1", true, h)
+    let ringing = try #require(h.manager.uuid(for: "in-1"))
+    h.provider.eventDelegate?.providerPerformAnswerCall(uuid: ringing, fulfill: {}, fail: {})
+    #expect(h.audio.currentRoute()?.type == .earpiece)
+    try h.manager.setAudioRoute(routeId: "bt-1")
+    try hold("in-1", true, h)
+    try hold("out-1", false, h)
+    #expect(h.audio.currentRoute()?.type == .speaker)
+    try hold("out-1", true, h)
+    try hold("in-1", false, h)
+    #expect(h.audio.currentRoute()?.type == .bluetooth)
+  }
+
+  @Test func aCallCallKitRefusesIsHeardWithoutTheSpeakerToo() async throws {
+    let h = makeHarness()
+    try await h.manager.startOutgoingCall(outgoing("out-1", "+493023125103"))
+    try h.manager.setAudioRoute(routeId: "speaker")
+    try hold("out-1", true, h)
+
+    // It goes out without CallKit
+    h.controller.nextError = NSError(domain: "test", code: 1)
+    await #expect(throws: (any Error).self) {
+      try await h.manager.startOutgoingCall(self.outgoing("out-2", "112"))
+    }
+    #expect(h.audio.currentRoute()?.type == .earpiece)
+    try hold("out-1", false, h)
+    #expect(h.audio.currentRoute()?.type == .speaker)
+  }
+
+  @Test func whoStaysInAMergedCallKeepsTheRouteItIsHeardOn() async throws {
+    let h = makeHarness()
+    try await h.manager.startOutgoingCall(outgoing("out-1", "+493023125103"))
+    try hold("out-1", true, h)
+    try await h.manager.startOutgoingCall(outgoing("out-2", "+493023125104"))
+    try await h.manager.reportCallConnected(callId: "out-2")
+    try hold("out-1", false, h)
+    try await h.manager.groupCalls(callId: "out-1", groupWithCallId: "out-2")
+    try h.manager.setAudioRoute(routeId: "speaker")
+    try await h.manager.endCall(callId: "out-1", reason: .remoteEnded)
+    #expect(h.audio.currentRoute()?.type == .speaker)
   }
 
   @Test func proximitySensorReportsChangesAndDisablesWhenLastCallEnds() async throws {

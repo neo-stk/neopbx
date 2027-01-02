@@ -229,8 +229,8 @@ func setSummary(ctx context.Context, q store.Querier, source, id, state, text, e
 
 // pendingSummaries lists the sources whose summary was asked for and not
 // made, for the restart.
-func pendingSummaries(ctx context.Context, q store.Querier) ([][2]string, error) {
-	rows, err := q.Query(ctx, `SELECT voicemail_message_id, recording_id FROM speech_results WHERE summary_state = ? ORDER BY id LIMIT 1000`, SummaryPending)
+func pendingSummaries(ctx context.Context, q store.Querier, limit int) ([][2]string, error) {
+	rows, err := q.Query(ctx, `SELECT voicemail_message_id, recording_id FROM speech_results WHERE summary_state = ? ORDER BY id LIMIT ?`, SummaryPending, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -253,9 +253,9 @@ func pendingSummaries(ctx context.Context, q store.Querier) ([][2]string, error)
 
 // pendingScores lists the recordings whose sentiment score was queued and
 // not made, for the restart.
-func pendingScores(ctx context.Context, q store.Querier) ([]string, error) {
+func pendingScores(ctx context.Context, q store.Querier, limit int) ([]string, error) {
 	rows, err := q.Query(ctx, `SELECT recording_id FROM speech_results WHERE sentiment_state = ? AND recording_id IS NOT NULL ORDER BY id LIMIT ?`,
-		SummaryPending, MaxQueue)
+		SummaryPending, limit)
 	if err != nil {
 		return nil, err
 	}

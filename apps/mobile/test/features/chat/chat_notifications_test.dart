@@ -137,11 +137,68 @@ void main() {
     expect(outbox.single.status, OutboxStatus.queued);
   });
 
+  test('a reply the server refuses stays in the chat as not sent, and a notification says so', () async {
+    repo.failSend = const ApiException(ApiFailure.refused, status: 429, message: 'Too many requests.');
+    final handler = makeHandler();
+    await handler.handleNotificationReply(systemId: 'fernhill', conversationId: '1', replyText: 'On my way');
+    final kept = (await cache.readOutbox('fernhill')).single;
+    expect((kept.body, kept.status, kept.error), ('On my way', OutboxStatus.failed, 'Too many requests.'));
+    expect(notifier.shown.single.conversationId, '1');
+    expect(notifier.shown.single.body, 'The message could not be sent.');
+  });
+
   test('notification tap cancels notification and opens the conversation', () async {
     final handler = makeHandler();
     await handler.handleNotificationOpen(systemId: 'fernhill', conversationId: '4');
     expect(notifier.cancelledConversations, [('fernhill', '4')]);
     expect(opened, [('fernhill', '4')]);
+  });
+
+  test('a reply typed while the app was closed goes out at its start, with no screen, and once', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final done = <Object?>[];
+    messenger.setMockMethodCallHandler(PlatformChatLocalNotifier.channel, (call) async {
+      if (call.method == 'keptActions') {
+        return [
+          {
+            'id': 'nr-1',
+            'method': 'onNotificationReply',
+            'systemId': 'fernhill',
+            'conversationId': '1',
+            'replyText': 'On my way',
+          },
+        ];
+      }
+      if (call.method == 'actionDone') done.add((call.arguments as Map)['id']);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(PlatformChatLocalNotifier.channel, null));
+    final (prefs, secrets) = storesWith([fernhill()]);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        secretStoreProvider.overrideWithValue(secrets),
+        chatCacheStoreProvider.overrideWithValue(cache),
+        chatSystemRepositoryProvider.overrideWith((ref, id) async => id == 'fernhill' ? repo : null),
+      ],
+    );
+    addTearDown(container.dispose);
+    keepChatWithoutScreen(container);
+    await pumpEventQueue();
+    expect(repo.sentBodies, ['On my way']);
+    expect((await repo.listMessages('1')).items.last.clientId, 'nr-1');
+    expect(done, ['nr-1']);
+    expect(container.read(chatControllerProvider.exists), isFalse);
+
+    // Said again by the phone, as after a reply still on its way
+    await messenger.handlePlatformMessage(
+      PlatformChatLocalNotifier.channel.name,
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('onActionKept')),
+      (_) {},
+    );
+    await pumpEventQueue();
+    expect(repo.sentBodies, hasLength(1));
   });
 
   test('populates redacted publicBody for lock screen fallback and strips control characters', () async {
@@ -257,7 +314,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       PlatformChatLocalNotifier.channel,
       (call) async {
-        calls.add(call);
+        if (call.method != 'keptActions') calls.add(call);
         return null;
       },
     );

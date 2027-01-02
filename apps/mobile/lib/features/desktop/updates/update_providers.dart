@@ -336,7 +336,13 @@ Future<InstallStart> installPackage(
         cancel: step.cancel,
         go: (busy) async {
           if (busy()) throw const UpdateTakenBack();
-          final (shell, args) = linuxRestart(pid, await step.go(), hidden: hidden, behind: behind);
+          final (shell, args) = linuxRestart(
+            pid,
+            await step.go(),
+            download: package.parent.path,
+            hidden: hidden,
+            behind: behind,
+          );
           await Process.start(shell, args, mode: ProcessStartMode.detached);
         },
       );
@@ -1166,9 +1172,12 @@ class Updates extends Notifier<UpdateState> {
         await start.cancel?.call();
         return await _notStarted(e, gate, ready, quitting: quitting);
       }
+      // In its place already; the other packages are still read, or their helper runs from the folder
+      if (updater.kind == 'appimage') await _remove(ready.file);
       _log('installing', version: version, reason: unasked ? 'quiet' : null);
       state = UpdateState(checkedAt: state.checkedAt);
       // One that began while the new version took its place goes on: the app ends once it is over
+      await appLog?.settle();
       if (busyNow()) {
         _log('restart_waits', version: version);
         state = UpdateState(inPlace: version, checkedAt: state.checkedAt);
@@ -1221,6 +1230,7 @@ class Updates extends Notifier<UpdateState> {
       if (!await gate.ask()) return InstallOutcome.cancelled;
       if (!busy()) {
         await gate.stop();
+        await appLog?.settle();
         if (!busy()) {
           _ended = true;
           await ref.read(desktopWindowProvider).quit();

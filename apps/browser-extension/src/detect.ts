@@ -110,8 +110,10 @@ function planOfInternational(digits: string, plans: readonly Plan[]): Plan | nul
 function withoutTrunkPrefix(text: string, plans: readonly Plan[]): string {
 	const p = text.startsWith('+') ? planOfInternational(digitsOf(text), plans) : null;
 	if (!p) return text;
-	const [before, after] = text.split(`(${p.national_prefix || '0'})`, 2);
-	if (after === undefined || digitsOf(before!) !== p.country_code) return text;
+	const prefix = `(${p.national_prefix || '0'})`;
+	const [before, ...parts] = text.split(prefix);
+	if (!parts.length || digitsOf(before!) !== p.country_code) return text;
+	const after = parts.join(prefix);
 	const rest = digitsOf(after);
 	const keep = p.country === 'IT' && !/^3[2-9]\d{8}$/.test(rest) && !p.emergency_and_help?.includes(rest);
 	return keep ? text : before! + after;
@@ -238,11 +240,19 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 			return null;
 		}
 	}
-	if (!t || t.length > 40 || holdsSeparateHelpNumber(t, home)) return null;
+	if (!t || t.length > 40 || isFraction(t) || holdsSeparateHelpNumber(t, home)) return null;
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = withoutTrunkPrefix(t, plans).replace(/[\s ()./-]/g, '');
 	return isDialable(cleaned, plans) ? cleaned : null;
+}
+
+/**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
 }
 
 /**

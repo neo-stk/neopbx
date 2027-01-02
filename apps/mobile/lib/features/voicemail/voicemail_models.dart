@@ -529,8 +529,9 @@ String formatVoicemailWhen(
   final local = toDisplayTime(receivedAt);
   final localNow = toDisplayTime(now);
   final timeText = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  final today = DateTime(localNow.year, localNow.month, localNow.day);
-  final day = DateTime(local.year, local.month, local.day);
+  // In UTC every day has 24 hours, also around a clock change.
+  final today = DateTime.utc(localNow.year, localNow.month, localNow.day);
+  final day = DateTime.utc(local.year, local.month, local.day);
   final diffDays = today.difference(day).inDays;
   if (diffDays == 0) return '$todayLabel, $timeText';
   if (diffDays == 1) return '$yesterdayLabel, $timeText';
