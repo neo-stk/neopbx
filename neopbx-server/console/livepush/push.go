@@ -301,6 +301,9 @@ func (s *Service) Register(reg *ws.Registry) {
 	reg.Handle(Path, s.serve)
 }
 
+// maxSaid is the largest message a client may send: {"type":"rest","on":true}.
+const maxSaid = 256
+
 func (s *Service) serve(u *ws.Upgrade) {
 	if !u.CheckOrigin() {
 		return
@@ -321,7 +324,7 @@ func (s *Service) serve(u *ws.Upgrade) {
 		u.Refuse(http.StatusServiceUnavailable)
 		return
 	}
-	conn, ok := u.Accept(ws.AcceptOptions{Kind: "console-events", Subject: "account:" + strconv.FormatInt(cs.AccountID, 10)})
+	conn, ok := u.Accept(ws.AcceptOptions{Kind: "console-events", Subject: "account:" + strconv.FormatInt(cs.AccountID, 10), Session: cs.App.SocketSession()})
 	if !ok {
 		return
 	}
@@ -331,8 +334,21 @@ func (s *Service) serve(u *ws.Upgrade) {
 	defer s.remove(c)
 	stop := s.watch(conn, c, cs)
 	defer stop()
-	if err := conn.Discard(); err != nil {
-		logging.Logf("livepush", "console events: %v", err)
+	for {
+		_, data, err := conn.ReadLimit(maxSaid)
+		if err != nil {
+			logging.Logf("livepush", "console events: %v", err)
+			return
+		}
+		// The only thing a client says here: the phone app rests, or no longer
+		// does (docs/live-events.md). Everything else is dropped.
+		var said struct {
+			Type string `json:"type"`
+			On   bool   `json:"on"`
+		}
+		if json.Unmarshal(data, &said) == nil && said.Type == "rest" {
+			conn.Rest(said.On)
+		}
 	}
 }
 

@@ -69,6 +69,14 @@ type Conn struct {
 	// silent is set when Heartbeat gave up on the peer
 	silent atomic.Bool
 
+	// reg and session are where Rest finds the other sockets of the phone
+	// app; turned and checked wake the pings (rest.go)
+	reg     *Registry
+	session string
+	resting atomic.Bool
+	turned  chan struct{}
+	checked chan struct{}
+
 	mu      sync.Mutex
 	closing bool
 	// queued is the bytes of the messages in out
@@ -100,7 +108,7 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 		ws: c, server: parent, ctx: ctx, cancel: cancel, readCtx: readCtx, readCancel: readCancel,
 		out:        make(chan outgoing, sendQueue),
 		maxPayload: maxPayload, protocol: protocol, ended: make(chan struct{}),
-		room: make(chan struct{}, 1),
+		room: make(chan struct{}, 1), turned: make(chan struct{}, 1), checked: make(chan struct{}, 1),
 	}
 	conn.wg.Add(1)
 	go conn.writer()
@@ -371,7 +379,7 @@ func (c *Conn) ping(first, interval time.Duration, drop bool) {
 		defer c.wg.Done()
 		t := time.NewTicker(first)
 		defer t.Stop()
-		missed := 0
+		missed, resting := 0, false
 		for {
 			select {
 			case <-t.C:
@@ -379,6 +387,24 @@ func (c *Conn) ping(first, interval time.Duration, drop bool) {
 					first = interval
 					t.Reset(interval)
 				}
+			case <-c.turned:
+				if on := c.resting.Load(); on != resting {
+					resting, first = on, interval
+					t.Reset(pause(interval, on))
+				}
+				continue
+			case <-c.checked:
+				if !c.resting.Load() {
+					continue
+				}
+				// Also when turned is still to be read
+				resting, first = true, interval
+				t.Reset(pause(interval, true))
+			case <-c.ctx.Done():
+				return
+			}
+			// A resting app is asked once more at once, not a minute later
+			for again := true; again; again = resting && missed > 0 {
 				ctx, cancel := context.WithTimeout(c.ctx, interval)
 				err := c.ws.Ping(ctx)
 				cancel()
@@ -394,8 +420,6 @@ func (c *Conn) ping(first, interval time.Duration, drop bool) {
 						return
 					}
 				}
-			case <-c.ctx.Done():
-				return
 			}
 		}
 	}()

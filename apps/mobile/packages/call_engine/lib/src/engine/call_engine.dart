@@ -284,6 +284,14 @@ class CallEngine {
     });
   }
 
+  bool _resting = false;
+
+  /// The app rests, connected only to ring (#3235).
+  set resting(bool on) {
+    _resting = on;
+    _ua?.resting = on;
+  }
+
   /// Whether a call can go out now: registered, and not in a server's
   /// restart with the socket still down (#2311).
   bool get canPlaceCalls =>
@@ -1287,7 +1295,7 @@ class CallEngine {
     );
 
     final ua = _createUa(uaConfig);
-    _ua = ua;
+    _ua = ua..resting = _resting;
 
     bool isMine() => identical(_ua, ua);
 

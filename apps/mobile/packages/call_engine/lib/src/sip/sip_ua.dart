@@ -90,6 +90,10 @@ enum SipStep {
 
   /// The server restarts and the SIP keeper holds the connection (4012).
   serverRestart,
+
+  /// The open socket ended otherwise, with the close code as its status; ms
+  /// since the step before.
+  socketLost,
 }
 
 /// Dialog identifiers needed for an RFC 3891 `Replaces` header.
@@ -289,6 +293,10 @@ abstract interface class SipUserAgent {
   /// Whether the socket to the server is open: during a server's restart the
   /// phone stays registered while it is not (#2311).
   bool get isConnected;
+
+  /// The app rests, connected only to ring: no keep-alive besides the socket's
+  /// own pings.
+  set resting(bool on);
 
   /// What became of a call's hang-up or answer that could not go out at
   /// once (#2324).

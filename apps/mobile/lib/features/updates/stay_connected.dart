@@ -131,6 +131,7 @@ class StayConnected extends AsyncNotifier<bool?> {
         for (final s in systems)
           if (s.signedIn && !push.isRegistered(s.id)) s,
     ];
+    ref.read(mobileCallServiceProvider).keptWithoutPush = {for (final s in wanted) s.id};
     if (wanted.isEmpty) {
       _trouble?.cancel();
       _shown = null;

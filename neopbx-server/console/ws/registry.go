@@ -86,6 +86,10 @@ type Registry struct {
 	running sync.WaitGroup
 	// open are the accepted sockets by subject and kind, oldest first.
 	open map[string][]*Conn
+	// sessions are the sockets of the phone apps' sessions, and resting the one
+	// that said its app rests (rest.go)
+	sessions map[string]map[*Conn]struct{}
+	resting  map[string]*Conn
 }
 
 // New returns a registry without sockets.
@@ -93,7 +97,7 @@ func New(opts Options) *Registry {
 	ctx, cancel := context.WithCancel(context.Background())
 	late, lateCancel := context.WithCancel(context.Background())
 	return &Registry{opts: opts, mux: http.NewServeMux(), ctx: ctx, cancel: cancel, lateCtx: late, lateCancel: lateCancel,
-		open: map[string][]*Conn{}}
+		open: map[string][]*Conn{}, sessions: map[string]map[*Conn]struct{}{}, resting: map[string]*Conn{}}
 }
 
 // Handle registers a socket path. It panics on a pattern ServeMux does not
@@ -255,6 +259,9 @@ type AcceptOptions struct {
 	Subject string
 	// Kind names the socket for the per-person limit ("live", "chat").
 	Kind string
+	// Session names the phone app's session, "" for any other client: its
+	// sockets rest together (Conn.Rest).
+	Session string
 	// MaxPayload is the largest message it takes; 0 is DefaultMaxPayload.
 	MaxPayload int64
 	// Subprotocols are the subprotocols it speaks, in order of preference.
@@ -280,6 +287,13 @@ func (u *Upgrade) Accept(opts AcceptOptions) (*Conn, bool) {
 		return nil, false
 	}
 	conn := newConn(u.ctx, c, opts.MaxPayload, c.Subprotocol())
+	if opts.Session != "" && !proxied(u.R) {
+		u.reg.join(opts.Session, conn)
+		go func() {
+			<-conn.ctx.Done()
+			u.reg.leave(conn)
+		}()
+	}
 	interval := u.reg.opts.Heartbeat
 	if interval <= 0 {
 		interval = PingInterval

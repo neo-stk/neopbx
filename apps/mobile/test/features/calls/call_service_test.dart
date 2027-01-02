@@ -385,6 +385,9 @@ class _FakeSipUa implements ce.SipUserAgent {
   bool get isConnected => connected;
 
   @override
+  bool resting = false;
+
+  @override
   void start() {
     started = true;
     Future<void>.microtask(() {
@@ -1938,6 +1941,62 @@ void main() {
       uas['fernhill']!.simulateServerRestart();
       await _pumpMicrotasks();
     }
+
+    test('a SIP connection cut twice while the app rests ends the rest at its server (#3235)', () async {
+      final before = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = before);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final said = <String>[];
+      server.listen((r) async => (await WebSocketTransformer.upgrade(r)).listen((m) => said.add(m as String)));
+      final system = _system('fernhill');
+      final connection = ServerConnection(
+        address: system.address,
+        cookies: CookieJar(),
+        caller: _FakeApiCaller(),
+        openLive: () => WebSocket.connect('ws://127.0.0.1:${server.port}'),
+      );
+      addTearDown(connection.close);
+      await service.syncSystems([system], activeSystemId: 'fernhill', connectionFor: (_) async => connection);
+      while (connection.liveEvents().state.status != LiveStatus.open) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      service
+        ..setScreenShown(false)
+        ..keptWithoutPush = {'fernhill'};
+      for (var i = 0; i < 2; i++) {
+        uas['fernhill']!.onStep!(ce.SipStep.socketLost, 0, 1006);
+        uas['fernhill']!.onStep!(ce.SipStep.socketOpen, 0, null);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(said, ['{"type":"rest","on":true}', '{"type":"rest","on":false}']);
+    });
+
+    test('kept without push, the app rests off the screen and without a call (#3235)', () async {
+      callers['fernhill'] = _FakeApiCaller();
+      callers['second'] = _FakeApiCaller();
+      final systems = [_system('fernhill'), _system('second')];
+      await sync(systems.sublist(0, 1));
+      final ua = uas['fernhill']!;
+      service.setScreenShown(false);
+      expect(ua.resting, isFalse, reason: 'push wakes it');
+      service.keptWithoutPush = {'fernhill'};
+      expect(ua.resting, isTrue);
+      await sync(systems);
+      expect(ua.resting, isTrue);
+      expect(uas['second']!.resting, isFalse, reason: 'push reaches this one');
+      service.keptWithoutPush = {'fernhill', 'second'};
+      expect(uas['second']!.resting, isTrue);
+      final call = ua.simulateIncoming(number: '203');
+      await _pumpMicrotasks();
+      expect(ua.resting, isFalse, reason: 'a call rings');
+      call.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      expect(ua.resting, isTrue);
+      service.setScreenShown(true);
+      expect(ua.resting, isFalse);
+    });
 
     test('an emergency call the server says nothing to may not have gone out, until it answers (#3219)', () async {
       callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['112'];

@@ -188,6 +188,112 @@ void main() {
     expect(got, [LiveMessage.resync]);
   });
 
+  group('an app that rests (#3235)', () {
+    late DateTime now;
+    late LiveEventSocket live;
+    late List<List<bool>> said;
+    setUp(() {
+      now = DateTime.utc(2026, 12, 29, 23);
+      said = [];
+      live = LiveEventSocket(
+        () async {
+          final socket = await sockets.opener(CookieJar())();
+          await _until(() => sockets.opened.length > said.length);
+          final heard = <bool>[];
+          said.add(heard);
+          sockets.opened.last.listen((data) {
+            final said = jsonDecode(data as String) as Map<String, Object?>;
+            if (said['type'] == 'rest') heard.add(said['on']! as bool);
+          });
+          return socket;
+        },
+        backoff: (_) => const Duration(milliseconds: 5),
+        now: () => now,
+      );
+      addTearDown(live.dispose);
+      live.start();
+    });
+    Future<void> cutAfter(Duration quiet, [int? code]) async {
+      now = now.add(quiet);
+      final before = said.length;
+      await sockets.opened.last.close(code);
+      await _until(() => said.length > before && live.state.status == LiveStatus.open);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+
+    test('tells the server, also on the next socket, and when it no longer does', () async {
+      await _until(() => live.state.status == LiveStatus.open);
+      live
+        ..rest(true)
+        ..rest(true);
+      await _until(() => said.single.isNotEmpty);
+      await cutAfter(const Duration(hours: 1));
+      live.rest(false);
+      await _until(() => said.last.length == 2);
+      expect(said, [
+        [true],
+        [true, false],
+      ]);
+    });
+
+    test('that no longer does while its socket is made anew says so on the new one', () async {
+      await _until(() => live.state.status == LiveStatus.open);
+      live.rest(true);
+      await _until(() => said.single.isNotEmpty);
+      await sockets.opened.last.close();
+      await _until(() => live.state.status == LiveStatus.waiting);
+      live.rest(false);
+      await _until(() => said.length == 2 && said.last.isNotEmpty);
+      expect(said.last, [false]);
+    });
+
+    test('whose quiet SIP connection is cut twice keeps the usual pings too', () async {
+      await _until(() => live.state.status == LiveStatus.open);
+      live.rest(true);
+      Future<void> sip(int code) async {
+        now = now.add(const Duration(minutes: 1));
+        live
+          ..sipLost(code)
+          ..sipOpened();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+
+      await sip(1006);
+      // The server's own close, and one after hours, start the count anew
+      await sip(4012);
+      await sip(1006);
+      now = now.add(const Duration(hours: 2));
+      await sip(1006);
+      await sip(1006);
+      expect(said.single, [true]);
+      await sip(1006);
+      expect(said.single, [true, false]);
+    });
+
+    test('whose quiet sockets are cut twice keeps the usual pings until its next rest', () async {
+      await _until(() => live.state.status == LiveStatus.open);
+      live.rest(true);
+      await _until(() => said.single.isNotEmpty);
+      await cutAfter(const Duration(minutes: 1));
+      // The server's own close, as when the access token ran out, is no cut
+      await cutAfter(const Duration(minutes: 1), 1001);
+      await cutAfter(const Duration(minutes: 1));
+      await cutAfter(const Duration(minutes: 1));
+      expect(said, [
+        [true],
+        [true],
+        [true],
+        [true],
+        [false],
+      ]);
+      live
+        ..rest(false)
+        ..rest(true);
+      await _until(() => said.last.length == 2);
+      expect(said.last, [false, true]);
+    });
+  });
+
   group('a read the server did not answer', () {
     late _LostCaller caller;
     late ServerConnection conn;

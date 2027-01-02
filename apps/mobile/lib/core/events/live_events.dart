@@ -78,6 +78,35 @@ Duration liveReplacedBackoff(int attempt, {Random? random}) {
   return Duration(milliseconds: (base * 1000 * jitter).round());
 }
 
+/// Counts how often in a row a connection was cut soon after it went quiet.
+class QuietCuts {
+  /// One that is cut sooner was likely cut for being quiet.
+  static const _soon = Duration(minutes: 3);
+
+  DateTime? _quietSince;
+  int _cuts = 0;
+
+  bool get tooMany => _cuts >= 2;
+
+  void quietFrom(DateTime now) => _quietSince = now;
+
+  void awake() => _quietSince = null;
+
+  void reset() {
+    _quietSince = null;
+    _cuts = 0;
+  }
+
+  /// The connection ended. Who closes it says why: only an end without a code is a cut.
+  void ended(int? code, DateTime now) {
+    final since = _quietSince;
+    if (since == null) return;
+    _quietSince = null;
+    final cut = (code == null || code == 1005 || code == 1006) && now.difference(since) < _soon;
+    _cuts = cut ? _cuts + 1 : 0;
+  }
+}
+
 /// The live event socket of one phone system: opens it, splits batches,
 /// passes resync on (and emits a synthetic `resync` when it opens and
 /// something was missed: a reconnect, failed attempts before the first open,
@@ -118,6 +147,13 @@ class LiveEventSocket {
   int _generation = 0;
   int _attempt = 0;
   int _replacedAttempt = 0;
+  bool _resting = false;
+
+  /// What the server was told last, and whether it was ever told that the app rests.
+  bool _restSaid = false;
+  bool _restEver = false;
+  final _live = QuietCuts();
+  final _sip = QuietCuts();
   LiveConnection _state = const LiveConnection(LiveStatus.stopped);
 
   /// Every message, a batch's one by one in their order.
@@ -150,6 +186,52 @@ class LiveEventSocket {
         }
       });
     }
+  }
+
+  /// Says to the server that the app rests, or no longer does: it then pings the
+  /// app's sockets together with Asterisk's check of the phone, once a minute, and
+  /// a sleeping phone wakes less often (#3235). An older server does not listen and
+  /// goes on as before.
+  void rest(bool on) {
+    if (on == _resting) return;
+    _resting = on;
+    if (on) {
+      _live.reset();
+      _sip.reset();
+    }
+    if (on != _restSaid) _sayRest();
+  }
+
+  /// The app's SIP connection opened: it rests together with this one.
+  void sipOpened() {
+    if (_restSaid) _sip.quietFrom(_now());
+  }
+
+  /// The app's SIP connection ended with [code].
+  void sipLost(int code) {
+    _sip.ended(code, _now());
+    if (_restSaid && _sip.tooMany) _sayRest();
+  }
+
+  /// Something on the way, such as a proxy, closes connections that are quiet for a
+  /// minute: both then keep the usual pings until the next rest. Once the app has
+  /// rested, each new socket says how it is: the one before may be gone without the
+  /// server knowing, with the last word on it.
+  void _sayRest() {
+    final socket = _socket;
+    if (socket == null) return;
+    final on = _resting && !_live.tooMany && !_sip.tooMany;
+    if (!on && !_restSaid && !_restEver) return;
+    socket.add(jsonEncode({'type': 'rest', 'on': on}));
+    if (on) {
+      _live.quietFrom(_now());
+      if (!_restSaid) _sip.quietFrom(_now());
+    } else {
+      _live.awake();
+      _sip.awake();
+    }
+    _restSaid = on;
+    _restEver = _restEver || on;
   }
 
   void _resync() {
@@ -197,6 +279,7 @@ class LiveEventSocket {
       _socket = socket;
       _attempt = 0;
       _set(const LiveConnection(LiveStatus.open));
+      _sayRest();
       if (behind) _resync();
       _subscription = socket.listen(
         (data) {
@@ -274,6 +357,7 @@ class LiveEventSocket {
 
   void _lost(int? closeCode) {
     _socket = null;
+    _live.ended(closeCode, _now());
     unawaited(_subscription?.cancel());
     _subscription = null;
     if (!_running) return;

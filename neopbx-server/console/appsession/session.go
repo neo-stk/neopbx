@@ -120,6 +120,15 @@ type Session struct {
 	accessUsed    bool
 }
 
+// SocketSession names a phone app's session for its sockets
+// (ws.AcceptOptions.Session), "" for any other client.
+func (s *Session) SocketSession() string {
+	if s == nil || s.Kind != "mobile" {
+		return ""
+	}
+	return s.ID
+}
+
 type Pair struct {
 	SessionID        string     `json:"session_id"`
 	TokenType        string     `json:"token_type"`

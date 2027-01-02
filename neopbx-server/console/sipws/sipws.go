@@ -38,6 +38,7 @@
 package sipws
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -96,6 +97,9 @@ const (
 	// freezer, a suspended iPhone app) keeps the socket open, and Asterisk
 	// keeps its registration, but nothing reaches the app (#868).
 	SilentAfter = 40 * time.Second
+	// checkEvery is how often Asterisk checks a device (qualify_frequency). A
+	// resting phone app (ws.Conn.Rest) says nothing but the answer.
+	checkEvery = time.Minute
 )
 
 // The close codes the browser gets besides the standard ones. The web
@@ -464,7 +468,7 @@ func (p *Proxy) Connected(deviceID string) bool {
 }
 
 // Silent reports whether the device holds a socket that carried nothing
-// from it for SilentAfter. The mobile push sends such a device a wake as
+// from it for SilentAfter, for a resting phone app a check longer. The mobile push sends such a device a wake as
 // well as ringing it over SIP: its app may be frozen.
 func (p *Proxy) Silent(deviceID string) bool {
 	if p == nil {
@@ -473,7 +477,14 @@ func (p *Proxy) Silent(deviceID string) bool {
 	p.mu.Lock()
 	l := p.open[deviceID]
 	p.mu.Unlock()
-	return l != nil && p.now().Sub(time.Unix(0, l.heard.Load())) > SilentAfter
+	if l == nil {
+		return false
+	}
+	after := SilentAfter
+	if l.browser.Resting() {
+		after += checkEvery
+	}
+	return p.now().Sub(time.Unix(0, l.heard.Load())) > after
 }
 
 // Drop closes the socket of a device at once, as when the device was
@@ -771,7 +782,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		return
 	}
 	ast.SetReadLimit(MaxUpstreamBytes)
-	conn, ok := u.Accept(ws.AcceptOptions{Kind: "sip", Subject: "account:" + strconv.FormatInt(ss.AccountID, 10), MaxPayload: MaxMessageBytes, Subprotocols: []string{Subprotocol}})
+	conn, ok := u.Accept(ws.AcceptOptions{Kind: "sip", Subject: "account:" + strconv.FormatInt(ss.AccountID, 10), Session: ss.App.SocketSession(), MaxPayload: MaxMessageBytes, Subprotocols: []string{Subprotocol}})
 	if !ok {
 		_ = ast.CloseNow()
 		return
@@ -1111,6 +1122,11 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			if hiddenWhileKept(l.kept.Load(), data) {
 				continue
 			}
+			// Asterisk's keep-alive every 90 seconds, whose answer it doesn't wait
+			// for: it would only wake the phone (#3235)
+			if l.browser.Resting() && len(bytes.Trim(data, "\r\n")) == 0 {
+				continue
+			}
 			if p.forEmergencyOnly(l) {
 				if hiddenWhileKept(keptRemoved, data) {
 					continue
@@ -1126,6 +1142,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			l.fwd.Unlock()
 			if !l.browser.SendWait(typ == websocket.MessageBinary, data) {
 				return
+			}
+			if bytes.HasPrefix(data, []byte("OPTIONS ")) {
+				l.browser.Checked()
 			}
 			// The client has the REGISTER's answer before the engine sends a
 			// held call to the new contact

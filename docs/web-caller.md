@@ -368,7 +368,8 @@ sends the browser, and a host name that starts with a digit, as a container's do
 SIP host; JsSIP drops such a request without an answer, so the qualify fails and calls to the
 browser never ring. The aor keeps one contact and replaces it on a new registration, and Asterisk
 removes the contact when its WebSocket closes. Asterisk pings each WebSocket with a double CRLF
-(RFC 5626) and the browser answers with one; the socket lets both through. See
+(RFC 5626) and the browser answers with one; the socket lets both through, except to a phone app
+that rests ([mobile.md](mobile.md#without-push)). See
 [asterisk-config.md](asterisk-config.md).
 
 The browser opens the encrypted connection of every call. For a call into the browser it answers

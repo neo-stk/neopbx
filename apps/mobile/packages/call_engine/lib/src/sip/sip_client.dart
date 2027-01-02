@@ -694,6 +694,7 @@ class SipClient implements SipUserAgent {
       unawaited(_messageSub!.cancel());
       _messageSub = null;
     }
+    final wasOpen = _socket != null;
     _socket = null;
     final wasRegistered = _registered;
     _registered = false;
@@ -731,8 +732,9 @@ class SipClient implements SipUserAgent {
       _step(SipStep.serverRestart);
       _restartRetriesLeft = _config.restartRetries;
       _restarting = true;
-    } else if (_fatalCloseCodes.contains(event.code)) {
-      _endRestart();
+    } else {
+      if (wasOpen) _step(SipStep.socketLost, event.code);
+      if (_fatalCloseCodes.contains(event.code)) _endRestart();
     }
     if (wasRegistered && !restart) {
       onUnregistered?.call();
@@ -868,13 +870,19 @@ class SipClient implements SipUserAgent {
     }
   }
 
+  /// While the app rests without push, the WebSocket's own pings are enough: each
+  /// message costs a phone battery (#3235).
+  @override
+  set resting(bool on) => _resting = on;
+  bool _resting = false;
+
   void _startKeepAlive() {
     _keepAliveTimer?.cancel();
     if (_config.keepAliveInterval <= Duration.zero) {
       return;
     }
     _keepAliveTimer = Timer.periodic(_config.keepAliveInterval, (_) {
-      if (_socket != null && _socket!.isOpen) {
+      if (!_resting && _socket != null && _socket!.isOpen) {
         try {
           _socket!.send('\r\n\r\n');
         } catch (_) {

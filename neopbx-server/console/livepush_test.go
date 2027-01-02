@@ -214,6 +214,28 @@ func TestConsoleEventsSocketFollowsTheAllowList(t *testing.T) {
 	})
 }
 
+func TestConsoleEventsSocketTakesOnlyShortMessages(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ls := newLiveServer(t, db)
+		s, status := ls.dial(ls.setup())
+		if s == nil {
+			t.Fatalf("socket refused with %d", status)
+		}
+		say := func(msg string) {
+			t.Helper()
+			if err := s.conn.Write(t.Context(), websocket.MessageText, []byte(msg)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		say(`{"type":"rest","on":true}`)
+		if err := s.conn.Ping(t.Context()); err != nil {
+			t.Fatalf("after a message it knows: %v", err)
+		}
+		say(`{"type":"rest","pad":"` + strings.Repeat("x", 300) + `"}`)
+		waitClosed(t, s, "after a long message")
+	})
+}
+
 func TestConsoleEventsSocketEndsWithTheSession(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		ls := newLiveServer(t, db)

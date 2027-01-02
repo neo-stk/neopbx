@@ -45,6 +45,11 @@ the reason `session ended`. The same check reloads the account's permissions and
 changed role changes what the socket gets from then on. While an admin is signed in as somebody, the socket
 gets no `chat.message`, `chat.conversation`, `chat.read`, `chat.typing` or `voicemail.*`. The browser ignores what it sends.
 
+The phone app says one thing on the socket: `{"type":"rest","on":true}` while it stays connected only to
+ring, and `"on":false` once it no longer does ([mobile.md](mobile.md#without-push)). It holds for all
+sockets of the app's session until one of them takes it back or the last one that said it ends. The server
+drops everything else a client sends, and closes the socket with 1009 for a message over 256 bytes.
+
 ## Frames
 
 The server sends at most one frame per 250 ms to each socket. A frame is one of:
