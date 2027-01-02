@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // ErrNoOwnBox refuses "take as fax" for a person who has no fax box of

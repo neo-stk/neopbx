@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
 )
 
 // langDir is the folder of the console's language files, from the root.

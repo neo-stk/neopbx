@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // A recording is asked for with record. When Asterisk does not answer, nobody

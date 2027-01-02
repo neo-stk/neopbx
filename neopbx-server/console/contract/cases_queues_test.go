@@ -5,7 +5,7 @@ package contract_test
 import (
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Call queues. The seed gives Fernhill IT the queues 700, 710 and 720

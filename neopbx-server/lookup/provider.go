@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // Provider is a lookup provider: where it is, how the server signs in to

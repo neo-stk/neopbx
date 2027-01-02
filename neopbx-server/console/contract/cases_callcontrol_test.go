@@ -3,7 +3,7 @@
 package contract_test
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // Route points, the live state, DTMF and the MCP endpoint. The seed gives

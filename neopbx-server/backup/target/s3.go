@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // checkEndpoint reads an S3 endpoint: https, or http when the admin

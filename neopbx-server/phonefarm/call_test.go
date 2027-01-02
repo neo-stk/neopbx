@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 // connect has caller call callee directly, lets it ring and answers it.

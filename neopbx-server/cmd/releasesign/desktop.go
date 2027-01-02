@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // desktopProduct is what the desktop app's updater asks of a manifest

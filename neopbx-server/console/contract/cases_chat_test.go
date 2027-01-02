@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // The chat: each role's turn lists its conversations and the seeded ones,

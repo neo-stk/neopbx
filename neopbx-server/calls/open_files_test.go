@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
 )
 
 // Docker starts Asterisk with a limit of 1,024 open files, which 55 to 100 calls use

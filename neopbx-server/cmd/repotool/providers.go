@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/providers"
+	"github.com/neo-stk/neopbx/neopbx-server/providers"
 )
 
 // providerDocs is "provider-docs": the table of the products in the

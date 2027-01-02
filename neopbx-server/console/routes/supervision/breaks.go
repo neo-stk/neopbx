@@ -3,10 +3,10 @@ package supervision
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
-	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/queues/queuestore"
+	"github.com/neo-stk/neopbx/neopbx-server/supervisor"
 )
 
 // breakReach says whose break the person may start or end. A break holds

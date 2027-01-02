@@ -3,7 +3,7 @@ package security
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
+	"github.com/neo-stk/neopbx/neopbx-server/sipfirewall"
 	"net/netip"
 	"slices"
 	"sync"
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // recordingFirewall is a Firewall that keeps what it was asked to do.

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/winfiles"
+	"github.com/neo-stk/neopbx/neopbx-server/winfiles"
 )
 
 // windowsCmd does what the desktop app needs Windows' own calls for:

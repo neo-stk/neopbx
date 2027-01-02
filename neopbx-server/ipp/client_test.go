@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp/ipptest"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp/ipptest"
 )
 
 func find(t *testing.T, p *ipptest.Printer) (*ipp.Client, ipp.Info) {
