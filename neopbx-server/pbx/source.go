@@ -110,6 +110,7 @@ func SystemConfig(cfg *config.Config, ariPassword string, modules []string) astc
 	if s.ExternalAddress != "" {
 		s.InterfaceAddresses = interfaceAddresses()
 	}
+	s.ClosedAddresses = ClosedAddresses()
 	if cfg.SIPIPv6 == "on" || (cfg.SIPIPv6 == "auto" && HasPublicIPv6()) {
 		s.IPv6Address = "::"
 	}

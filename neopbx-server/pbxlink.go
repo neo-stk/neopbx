@@ -365,6 +365,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		dsc.Connect(svc.Engine())
 	}
 	calls.OnChange(svc.Changed)
+	registry.Add("addresses for calls", func(ctx context.Context) { pbx.WatchClosedAddresses(ctx, svc.Changed) })
 	// A changed recording rule reaches the conferences that go on, and
 	// scheduled conferences call their people while Asterisk is connected.
 	rec.SetRooms(svc.Engine().ConferencesChanged)

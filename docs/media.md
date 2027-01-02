@@ -135,6 +135,13 @@ For web and app callers on another network:
   `[ice_host_candidates]` in `rtp.conf`, for a server behind a router with a fixed public address.
   **Offer the local addresses too** keeps the local candidates for callers in the office.
 
+Asterisk offers every address of the machine for a call's sound, and the browser or app tries each. NeoPBX leaves out
+those that nobody outside comes in by (`ice_deny` in `rtp.conf`, `pbx.ClosedAddresses`): the addresses of a bridge with no
+network card and no gateway behind it, such as Docker's, Podman's and libvirt's own networks, and of its ports. The LAN, a
+bridge over a network card, a VPN and IPv6 stay, an address in the setting above stays, and so does everything when no
+other address with a link would be left. The server looks every 10 seconds, and a network that comes or goes needs no restart of
+Asterisk. The addresses phones and providers get in SIP don't come from this list.
+
 ### Running coturn next to NeoPBX
 
 NeoPBX does not ship a TURN server. coturn is the usual one; run it next to the server, on a host
