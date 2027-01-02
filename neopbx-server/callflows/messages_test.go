@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
 )
 
 // fakeMessages keeps what a flow sends; fail makes texts and posts fail.

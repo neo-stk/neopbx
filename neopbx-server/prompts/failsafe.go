@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // The prompts the failsafe dialplan plays (#232).

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // fromCopy reads the PDF of a fax that is gone from the server, as after a

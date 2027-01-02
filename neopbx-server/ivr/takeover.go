@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // A caller in a menu stays in it across a server restart (#2016): the new

@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
 )
 
 // liveRecorder is a LiveListener that keeps what it heard.

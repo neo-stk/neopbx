@@ -7,13 +7,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/people"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/people"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // The ways a desk phone is set up.

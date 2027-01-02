@@ -2,23 +2,23 @@ package appsignin
 
 import (
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/invitations"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
-	secroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/security"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/invitations"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/limits"
+	"github.com/neo-stk/neopbx/neopbx-server/console/passkeys"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/routeutil"
+	secroutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/security"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/signin"
+	"github.com/neo-stk/neopbx/neopbx-server/console/securitymail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // An invitation in the phone app (docs/app-sign-in.md, Invitation). The app

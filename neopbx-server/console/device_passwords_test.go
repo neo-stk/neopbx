@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // New SIP passwords for several extensions at once (EXT-37, #331): a

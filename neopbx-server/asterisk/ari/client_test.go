@@ -21,7 +21,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // ariServer speaks ARI's wire format: the event WebSocket and REST

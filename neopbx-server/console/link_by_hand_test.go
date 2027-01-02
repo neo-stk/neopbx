@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // lastAudit is the details of the newest audit entry of the action.

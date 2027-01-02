@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/envfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/envvar"
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/envfile"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/envvar"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // Setting is one row of the settings table: a variable, its default as

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
-	"github.com/neodeskapp/neopbx/neopbx-server/speech/speechtest"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech/speechtest"
 )
 
 // realEngine is the installed engine the Speech engine workflow points

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 func extensionsOf(t *testing.T, cfg Config) string {

@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/routes/overview"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // With a certificate the server's own authority signed, a phone's page and

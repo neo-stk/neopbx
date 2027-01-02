@@ -3,7 +3,7 @@ package supervision
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // The board offers listening to whoever answered, among the people who talk

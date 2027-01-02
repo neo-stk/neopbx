@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // What others did to how one signs in as an account (SignInChange.What).

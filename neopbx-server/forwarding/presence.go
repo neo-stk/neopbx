@@ -3,8 +3,8 @@ package forwarding
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/presence"
 )
 
 // PresenceStatuses gives presence the statuses people set

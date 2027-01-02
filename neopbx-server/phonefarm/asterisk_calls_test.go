@@ -6,8 +6,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
 )
 
 // With the tag "calls" the package's tests run in the sandbox (package

@@ -13,11 +13,11 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
-	"github.com/neodeskapp/neopbx/neopbx-server/sites"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/productversion"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc/gateway"
+	"github.com/neo-stk/neopbx/neopbx-server/sites"
 )
 
 // A site from its creation to its deletion through the API: the devices,

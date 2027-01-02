@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target/targettest"
-	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/found"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target/targettest"
+	"github.com/neo-stk/neopbx/neopbx-server/bridges"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // eachTarget runs fn with a folder, an SFTP server and a storage.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // A call is up while the server stops or is killed. Asterisk and the gateway go on with it,

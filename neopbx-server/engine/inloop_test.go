@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // A request that ends while the loop still works on it shares no result with

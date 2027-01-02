@@ -23,7 +23,7 @@ import (
 	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
+	"github.com/neo-stk/neopbx/neopbx-server/exportfile"
 )
 
 const (

@@ -3,7 +3,7 @@ package authn
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
 )
 
 // Fewer days delete for good what the days before kept. So only a person

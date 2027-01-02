@@ -12,7 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
+	"github.com/neo-stk/neopbx/neopbx-server/sipfirewall"
 )
 
 // The firewall helper (decision P154b): the only process that holds

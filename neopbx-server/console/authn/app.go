@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/console/allowfrom"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 func (s *Service) appPrincipal(r *http.Request, token string, secure bool, host string) (*Principal, error) {

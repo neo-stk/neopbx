@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // Whom a block keeps out (Admin Home). The list also holds many thousand

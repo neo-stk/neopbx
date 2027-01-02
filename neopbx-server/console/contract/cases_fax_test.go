@@ -9,7 +9,7 @@ import (
 	"image/png"
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // faxPage is a small PNG with stripes: an upload every server turns into

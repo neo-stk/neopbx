@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/apptest"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/apptest"
 )
 
 // MissingID is what a path parameter or a variable nothing captured gets:

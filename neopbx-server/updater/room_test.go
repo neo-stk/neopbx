@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater/updatertest"
 )
 
 // bigDatabase is a database larger than the disk's free space, without the
