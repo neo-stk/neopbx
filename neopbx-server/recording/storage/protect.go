@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 const (

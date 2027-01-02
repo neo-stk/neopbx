@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clock"
 )
 
 // This file holds what features that work across calls need from the

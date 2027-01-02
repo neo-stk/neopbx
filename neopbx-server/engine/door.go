@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Door stations (#1197). A door station is an extension; during an answered

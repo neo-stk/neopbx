@@ -1,6 +1,6 @@
 package live
 
-import "github.com/neodeskapp/neopbx/neopbx-server/events"
+import "github.com/neo-stk/neopbx/neopbx-server/events"
 
 // The types of the messages of ring group calls and pages (#319).
 const (

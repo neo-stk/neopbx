@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 func TestRefusedEnrolmentsDoTheSameLookups(t *testing.T) {

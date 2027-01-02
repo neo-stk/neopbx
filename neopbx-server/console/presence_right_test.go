@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/webhooks"
 )
 
 // statusFlow is a flow that asks for the state of each extension.

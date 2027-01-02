@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // inactiveLinks counts, per area, the links across companies that grant

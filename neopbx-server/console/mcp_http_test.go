@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // mcpCall posts one JSON-RPC message to the MCP endpoint.

@@ -24,7 +24,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // testToken has the shape of a NeoPBX token: npt_, an id of 12

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // PostNotice writes a message of the server into a group of accounts, such

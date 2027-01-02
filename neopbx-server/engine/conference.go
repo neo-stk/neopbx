@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Conference rooms: audio conferences on a mixing bridge of their own.

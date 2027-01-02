@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/voicemail"
 )
 
 // Unfinished jobs stay in the database: a transcript, summary or score that

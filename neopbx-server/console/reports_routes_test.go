@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/pdfdoc/pdftest"
-	"github.com/neodeskapp/neopbx/neopbx-server/reports"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/pdfdoc/pdftest"
+	"github.com/neo-stk/neopbx/neopbx-server/reports"
 )
 
 // reportRows runs a report over the journal world's day (2026-12-04) and

@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
 )
 
 // A person's devices through the real Asterisk (docs/own-devices.md): the

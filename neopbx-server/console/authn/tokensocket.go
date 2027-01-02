@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/admintoken"
+	"github.com/neo-stk/neopbx/neopbx-server/console/allowfrom"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // TokenSocket is the API token behind an open socket of the call control

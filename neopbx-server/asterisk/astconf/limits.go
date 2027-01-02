@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // The limit of SIP requests (#409). NeoPBX's own Asterisk module

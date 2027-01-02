@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The app's icon is a disc with the NeoPBX mark: an adaptive icon on Android
 /// (the launcher cuts it to its shape), round files for launchers that take
 /// none, and on iOS a full tile without an alpha channel. The files come
-/// unchanged from neodeskapp/branding (neopbx/android, neopbx/png).
+/// unchanged from neo-stk/branding (neopbx/android, neopbx/png).
 void main() {
   const res = 'android/app/src/main/res';
 
@@ -57,7 +57,7 @@ void main() {
 
   test('notifications have the one-colour mark as their small icon and the lime as accent (#886)', () {
     final icon = File('$res/drawable/ic_stat_neopbx.xml').readAsStringSync();
-    expect(icon, contains('From neodeskapp/branding, neopbx/make_logo.py'));
+    expect(icon, contains('From neo-stk/branding, neopbx/make_logo.py'));
     expect(icon, contains('android:viewportWidth="24"'));
     expect(icon, contains('android:fillType="evenOdd"'));
 

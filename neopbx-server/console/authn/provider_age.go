@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/lifecycle"
 )
 
 // A provider has no lookup like the directory's: the server cannot ask it

@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // ShowName says where the name of the number or the queue a call came in

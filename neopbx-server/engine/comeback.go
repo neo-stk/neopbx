@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // A web page that is loaded anew loses the calls it had: the sound and the keys

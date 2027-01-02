@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay"
 )
 
 func TestParseLimits(t *testing.T) {

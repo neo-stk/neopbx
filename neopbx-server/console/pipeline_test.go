@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
 )
 
 // noSignIn are seams that let every request through as nobody, so a bearer

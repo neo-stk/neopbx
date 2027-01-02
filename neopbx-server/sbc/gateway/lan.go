@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // lanSide is what the gateway serves on the office's network: SIP on one

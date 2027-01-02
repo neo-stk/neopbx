@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater/updatertest"
 )
 
 func managerScript(version string) []byte {

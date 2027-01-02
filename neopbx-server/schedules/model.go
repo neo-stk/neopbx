@@ -12,9 +12,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/announcements"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // Problem is a refusal the routes answer as it is: an HTTP status and a

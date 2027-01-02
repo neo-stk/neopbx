@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/say"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/say"
 )
 
 // Sound is one sound file of a language: a whole prompt, or the piece of a

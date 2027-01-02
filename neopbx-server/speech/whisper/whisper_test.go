@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
 )
 
 func TestMain(m *testing.M) {

@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay"
 )
 
 func main() {
