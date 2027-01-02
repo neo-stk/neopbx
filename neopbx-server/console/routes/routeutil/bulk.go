@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The one shape of a request that changes several records at once

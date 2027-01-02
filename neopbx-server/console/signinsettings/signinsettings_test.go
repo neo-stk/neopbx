@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	pbxmail "github.com/neo-stk/neopbx/neopbx-server/console/mail"
 )
 
 // A handler that changes a sign-in setting on a route that did not

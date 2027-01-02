@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
 )
 
 // recorded is a harness whose flows hand messages to a recording service on

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // limitGuard lets an extension have max outside calls at once, and none

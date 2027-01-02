@@ -23,15 +23,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/doors"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/doors"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
+	intclock "github.com/neo-stk/neopbx/neopbx-server/internal/clock"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // Who sets a door up: door.edit in the door's department. The code and

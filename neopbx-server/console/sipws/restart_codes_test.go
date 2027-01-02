@@ -13,10 +13,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
-	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ws"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/sipkeep"
 )
 
 // restartRig is one device's socket through a server whose SIP keeper (or

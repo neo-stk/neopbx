@@ -3,8 +3,8 @@ package live
 import (
 	"encoding/json"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
 )
 
 // Queue is a queue's live numbers as the queue engine publishes them

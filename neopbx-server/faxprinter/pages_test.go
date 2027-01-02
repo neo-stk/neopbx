@@ -15,7 +15,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 var updateGolden = flag.Bool("update", false, "write testdata/golden-pages.json anew")

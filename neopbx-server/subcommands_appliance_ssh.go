@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // runApplianceSSH carries out the SSH change the console asked for

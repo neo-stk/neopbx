@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
-	"github.com/neodeskapp/neopbx/neopbx-server/widget"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/chat/channel"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/widget"
 )
 
 // connect carries the widget's visitors into the chat as the channel

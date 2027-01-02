@@ -11,8 +11,8 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
-	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
+	"github.com/neo-stk/neopbx/neopbx-server/csvfile"
+	"github.com/neo-stk/neopbx/neopbx-server/exportfile"
 )
 
 // The formats of an import or an export.

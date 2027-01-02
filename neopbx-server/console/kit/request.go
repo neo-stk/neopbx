@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/csrf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
+	"github.com/neo-stk/neopbx/neopbx-server/console/csrf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/console/limits"
+	"github.com/neo-stk/neopbx/neopbx-server/console/middleware"
 )
 
 // The answers of the limiters and of the body steps come before a route or

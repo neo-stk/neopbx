@@ -4,7 +4,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Talk is the answered call: its parties in the call's bridge, two of

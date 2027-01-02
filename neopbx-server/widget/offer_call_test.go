@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 	// The ring groups' destination kind, for a widget's call destination.
-	_ "github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
+	_ "github.com/neo-stk/neopbx/neopbx-server/ringgroups"
 )
 
 // The offer of a call (#516) is off at 0, else 30 to 1800 seconds, and

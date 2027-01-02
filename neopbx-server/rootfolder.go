@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
 )
 
 // errAccountsToo is a folder that the account of the data folder has a say

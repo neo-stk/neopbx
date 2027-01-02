@@ -8,7 +8,7 @@ import (
 	"math"
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // speech is half a second of a speech-like sound as a 16-bit 8 kHz WAV

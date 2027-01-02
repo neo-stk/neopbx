@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/envvar"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/envvar"
 )
 
 // switchFlag is an on/off flag. The flag alone turns it on; -name=value

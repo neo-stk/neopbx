@@ -23,7 +23,7 @@ import (
 	"github.com/pion/dtls/v3"
 	"github.com/pion/srtp/v3"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 type stack struct {

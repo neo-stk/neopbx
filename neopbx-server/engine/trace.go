@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // The routing trace of a call (#537): each decision the engine took about

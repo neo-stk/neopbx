@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // A printout waiting to go out as a fax, in memory only: from the moment

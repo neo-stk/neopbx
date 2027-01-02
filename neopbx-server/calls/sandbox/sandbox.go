@@ -34,7 +34,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/docker"
 )
 
 // The variables the sandbox reads. They are test tools, not settings of

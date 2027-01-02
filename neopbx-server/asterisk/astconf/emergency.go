@@ -3,7 +3,7 @@ package astconf
 import (
 	"sort"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // The emergency numbers of a country, and every form people and phones
