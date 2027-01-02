@@ -124,7 +124,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_COPYDATA:
-      if (HandleSecondStart(hwnd, lparam)) return TRUE;
+      if (const LRESULT answer = HandleSecondStart(hwnd, lparam)) return answer;
       break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();

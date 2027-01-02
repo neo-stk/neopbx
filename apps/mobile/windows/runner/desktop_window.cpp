@@ -48,6 +48,8 @@ struct State {
   LONG_PTR ex_style = 0;
   // The tray is there: closing the window hides it instead.
   bool close_to_tray = false;
+  // The app is on its way out (DesktopWindowClosing).
+  DesktopClosing closing = DesktopClosing::kNo;
   // Closing without the tray: the app writes its log first (close_flow.h).
   CloseFlow close;
   // Hidden while docked: the edge is given back until it shows again.
@@ -443,6 +445,13 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       const auto* on = std::get_if<bool>(call.arguments());
       g_state.close_to_tray = on != nullptr && *on;
       result->Success();
+    } else if (method == "closing") {
+      const auto* on = std::get_if<bool>(call.arguments());
+      const auto* why = std::get_if<std::string>(call.arguments());
+      g_state.closing = why != nullptr && *why == "update" ? DesktopClosing::kForUpdate
+                        : on != nullptr && *on             ? DesktopClosing::kYes
+                                                           : DesktopClosing::kNo;
+      result->Success();
     } else if (method == "quit") {
       g_state.close_to_tray = false;
       g_state.close.OnQuit();
@@ -514,6 +523,8 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
     }
   });
 }
+
+DesktopClosing DesktopWindowClosing() { return g_state.closing; }
 
 std::optional<LRESULT> HandleDesktopCloseToTray(HWND window, UINT message) {
   if (message != WM_CLOSE || !g_state.close_to_tray) return std::nullopt;

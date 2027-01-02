@@ -719,7 +719,9 @@ PushKit and Android self-managed `ConnectionService`).
   `mobileCallServiceProvider`) keeps one `CallEngine` running for every signed-in phone system.
   Each system obtains short-lived SIP credentials for its app-session-linked calling device from
   `POST /api/app/sip-credentials` (`client_kind` `"mobile"`, `devices.kind` `"app"`) and ICE servers
-  from `GET /api/media/ice-servers`, then registers over `/ws/sip` authenticated with a fresh DPoP
+  from `GET /api/media/ice-servers`, both at once and the ICE servers for two seconds at most (they count
+  when they come later; a call dialled or answered before their first answer waits for it, two seconds
+  at most, and rings meanwhile), then registers over `/ws/sip` authenticated with a fresh DPoP
   proof per upgrade through `ServerConnection.openSipSocket`. Outgoing calls use the active system;
   incoming calls ring on every signed-in system, signing out or removing a system unregisters and
   ends its calls, and `/ws/sip` close codes `4401` (checked against `POST /api/app/refresh` so IP
@@ -1160,10 +1162,11 @@ Who else can use the install key and the session on the same computer:
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
-  uniqueness on the session bus (`linux/runner/my_application.cc`), where a start that finds the
-  running app closing waits for its end, up to 30 seconds, and then opens the app with its own link
-  (`main.cc`; not while an update installs, which starts the app itself); on macOS LaunchServices runs
-  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
+  uniqueness on the session bus (`linux/runner/my_application.cc`, `main.cc`). On both a start that
+  finds the running app closing waits for its end, up to 30 seconds, and then opens the app with its
+  own link; not while an update installs, which starts the app itself. On macOS LaunchServices runs
+  one app (`LSMultipleInstancesProhibited`) and sends links as Apple events; an app that gets a start or
+  a link while it closes starts itself again with it once it has ended (`AppDelegate.swift`). The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:
   - `neopbx://enrol` and `neopbx://invite` go to the sign-in, as on a phone;
