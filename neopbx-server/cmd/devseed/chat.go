@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/chat/sms"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/chat/sms"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // seedChat gives the chat pages data (docs/chat.md): a direct

@@ -19,15 +19,15 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc/gateway"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc/gateway"
 )
 
 // With the tag "calls" the package's tests run in the sandbox (package

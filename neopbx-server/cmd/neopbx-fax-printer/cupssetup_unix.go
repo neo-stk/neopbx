@@ -8,7 +8,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
 )
 
 // cupsSetupCmd is the admin step (faxprinter.RootSetup): run as root by the

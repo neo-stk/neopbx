@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Reaches reports whether the permission reaches the account: its scope

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
 )
 
 // A phone that learned the dialog of someone else's call (from a packet

@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/imap"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail/imap"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // MailSettingsKey is the row of server_config that holds the settings of

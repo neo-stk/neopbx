@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/alerts"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/chat"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/failover"
-	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
+	"github.com/neo-stk/neopbx/neopbx-server/alerts"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/chat"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/failover"
+	"github.com/neo-stk/neopbx/neopbx-server/metrics"
 )
 
 // While a standby cannot fetch or check the active server's backup, its Admin

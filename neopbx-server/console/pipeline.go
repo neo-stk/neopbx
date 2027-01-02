@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/csrf"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
-	secroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/security"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/csrf"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/console/middleware"
+	secroutes "github.com/neo-stk/neopbx/neopbx-server/console/routes/security"
 )
 
 // step is one step of the request pipeline.

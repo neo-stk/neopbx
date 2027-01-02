@@ -3,7 +3,7 @@ package prompts
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/pack"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/pack"
 )
 
 // What names no set (a queue, voicemail, the failsafe) plays the default

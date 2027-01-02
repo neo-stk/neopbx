@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/realnet"
+	"github.com/neo-stk/neopbx/neopbx-server/realnet"
 )
 
 // fakeInstance answers the API requests a run makes up to its test call,

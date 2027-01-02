@@ -3,7 +3,7 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A line set up by hand at a provider that asks for a From user says so with

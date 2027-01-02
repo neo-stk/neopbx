@@ -3,9 +3,9 @@ package supervision
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
-	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neo-stk/neopbx/neopbx-server/live"
+	"github.com/neo-stk/neopbx/neopbx-server/presence"
+	"github.com/neo-stk/neopbx/neopbx-server/queues"
 )
 
 // isAgentFree is the one test the ribbon, the queue cards and the agents

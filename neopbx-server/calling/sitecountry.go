@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // A site can have its own country (P156): the emergency numbers of that

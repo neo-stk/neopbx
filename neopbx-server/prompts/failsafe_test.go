@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/pack"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/pack"
 )
 
 // The failsafe's prompts are the sound files of the server's language,

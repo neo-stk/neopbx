@@ -13,7 +13,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
+	"github.com/neo-stk/neopbx/neopbx-server/openapi"
 )
 
 // The schema check holds the answers and the request bodies of the suite

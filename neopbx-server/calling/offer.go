@@ -4,8 +4,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // transports is what the store knows of the SIP transports the server

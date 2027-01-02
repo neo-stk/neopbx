@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/copies"
 )
 
 // marks is the server's mark on the target t (copies.Marks).

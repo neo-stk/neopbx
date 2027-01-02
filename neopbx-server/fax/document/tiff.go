@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/ccitt"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/ccitt"
 )
 
 // Limits bound what a document may be.

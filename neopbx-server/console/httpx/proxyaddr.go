@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/clientaddr"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/clientaddr"
 )
 
 // TrustProxy decides which hops in front of the server may speak for the

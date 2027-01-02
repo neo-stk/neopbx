@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning/dbstore"
 )
 
 // The phones step: the store reads the seeded phones back with their

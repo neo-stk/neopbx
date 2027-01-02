@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/cleantext"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/cleantext"
 )
 
 // Guard limits the requests of one address and locks an address out after

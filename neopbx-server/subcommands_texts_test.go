@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/serversettings"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The VM image's console screen takes its texts from the language files,

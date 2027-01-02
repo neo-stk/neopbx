@@ -40,8 +40,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/embedfs"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/embedfs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 )
 
 // dist is the build the binary carries. Without cmd/embed-webui it holds

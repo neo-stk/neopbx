@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/realnet"
+	"github.com/neo-stk/neopbx/neopbx-server/realnet"
 )
 
 func TestRealnetRefusesANumberOffTheListBeforeAnythingElse(t *testing.T) {

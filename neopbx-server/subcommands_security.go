@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neo-stk/neopbx/neopbx-server/security"
 )
 
 // The local commands of the attack protection (docs/security.md): the

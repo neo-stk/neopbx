@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/embedfs"
+	"github.com/neo-stk/neopbx/neopbx-server/console/embedfs"
 )
 
 func TestRunCopiesABuildAndStampsTheConsoleFiles(t *testing.T) {

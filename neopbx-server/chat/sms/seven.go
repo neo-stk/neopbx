@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
+	"github.com/neo-stk/neopbx/neopbx-server/chat/channel"
 )
 
 // SevenAPI is seven's address for sending.

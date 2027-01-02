@@ -16,9 +16,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
-	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/productversion"
+	"github.com/neo-stk/neopbx/neopbx-server/sipkeep"
 )
 
 // The SIP keeper (#2016, package sipkeep) holds the web callers'

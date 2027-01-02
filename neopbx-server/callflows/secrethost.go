@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows/expr"
 )
 
 // A flow's secret goes to one host only, the one it was saved for

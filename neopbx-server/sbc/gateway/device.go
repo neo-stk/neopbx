@@ -15,7 +15,7 @@ import (
 
 	"github.com/icholy/digest"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
+	"github.com/neo-stk/neopbx/neopbx-server/sbc"
 )
 
 // The gateway as a SIP client of the device that has the site's own emergency

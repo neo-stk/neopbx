@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"regexp"
 
-	consolemedia "github.com/neodeskapp/neopbx/neopbx-server/console/media"
+	consolemedia "github.com/neo-stk/neopbx/neopbx-server/console/media"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/found"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
 )
 
 // Found lists the uploaded music a restored database does not know (package

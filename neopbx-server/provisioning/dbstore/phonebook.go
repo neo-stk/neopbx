@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
-	"github.com/neodeskapp/neopbx/neopbx-server/presence"
-	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/phonebook"
+	"github.com/neo-stk/neopbx/neopbx-server/presence"
+	prov "github.com/neo-stk/neopbx/neopbx-server/provisioning"
 )
 
 // Contacts implements provisioning.Phonebooks (#2664): the extensions and

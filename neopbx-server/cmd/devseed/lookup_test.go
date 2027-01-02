@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
-	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neo-stk/neopbx/neopbx-server/lookup"
 )
 
 func TestTheSeedPointsNeoDeskAtTheFakeOne(t *testing.T) {
