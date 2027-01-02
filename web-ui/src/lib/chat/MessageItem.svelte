@@ -14,7 +14,7 @@
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import { authorAvatar, DELIVERY_KEY, isPicture, mentionsMe, systemText } from './logic.ts';
+	import { authorAvatar, deliveryKey, isPicture, mentionsMe, systemText } from './logic.ts';
 
 	interface Props {
 		message: ChatMessage;
@@ -137,9 +137,7 @@
 				{#if m.edited_at && !m.deleted}<span>{t('chat.edited')}</span>{/if}
 				{#if pending}<span>{t('chat.sending')}</span>{/if}
 				{#if m.delivery && !pending}
-					<span class={['delivery', m.delivery === 'failed' && 'failed']}
-						>{t(DELIVERY_KEY[m.delivery] ?? '')}</span
-					>
+					<span class={['delivery', m.delivery === 'failed' && 'failed']}>{t(deliveryKey(m))}</span>
 				{/if}
 				{#if seen}<span>{t('chat.seen')}</span>{/if}
 			</div>

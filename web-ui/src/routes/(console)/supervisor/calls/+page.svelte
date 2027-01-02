@@ -52,6 +52,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import RecordingSheet from './recordings/RecordingSheet.svelte';
 
 	const PAGE_SIZE = 50;
@@ -71,7 +72,6 @@
 				: 'calls'
 	);
 
-	let searchInput = $state(untrack(() => view.q));
 	let moreOpen = $state(untrack(() => hasAdvancedCallFilters(view)));
 
 	function show(next: SupervisorCallsView, push = true) {
@@ -80,22 +80,10 @@
 		void goto(link(`${base}${supervisorCallsViewSearch(next)}`), { replace: !push, reset: false });
 	}
 
-	// Keep debounced search box synced with URL
-	$effect(() => {
-		const trimmed = searchInput.trim();
-		if (trimmed === untrack(() => view.q)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), q: trimmed, page: 1 }, false), 280);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (searchInput.trim() !== q) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 	$effect(() => {
 		if (hasAdvancedCallFilters(view)) moreOpen = true;
 	});
@@ -368,7 +356,7 @@
 		show({ ...view, transcript: true, source, page: 1 });
 	}
 	function clearAllFilters() {
-		searchInput = '';
+		typed.text = '';
 		moreOpen = false;
 		show(EMPTY_SUPERVISOR_CALLS_VIEW);
 	}
@@ -444,7 +432,7 @@
 				<input
 					id="sup-calls-search"
 					type="search"
-					bind:value={searchInput}
+					bind:value={typed.text}
 					placeholder={mode === 'transcripts'
 						? t('speech.search_label')
 						: t('supervisor.calls_search_placeholder')}

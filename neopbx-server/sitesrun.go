@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	siteroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/onsite"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
@@ -37,10 +39,10 @@ type siteParts struct {
 // secret is the server's, "" on a standby server, which has the same one and
 // answers for no tunnel of the server that runs.
 //
-// ports is the row of the phones' ports, and check has Asterisk ask devices
-// whether they are there. secrets opens the passwords of the sites' own emergency
+// ports is the row of the phones' ports, and link asks Asterisk about the devices and
+// their calls. secrets opens the passwords of the sites' own emergency
 // lines, and tell hears of the calls over them.
-func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports string, check func(context.Context, []string),
+func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports string, link *pbx.Service,
 	secrets sites.Secrets, tell func(onsite.Notice)) *siteParts {
 	p := &siteParts{https: newConnListener(), http: newConnListener()}
 	asterisk := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(cfg.SIPPort))
@@ -49,7 +51,7 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports 
 		resetKey = []byte("sites tunnel reset key\x00" + secret)
 	}
 	p.svc = sites.New(sites.Options{
-		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: check,
+		DB: db, Asterisk: asterisk, ResetKey: resetKey, Ports: ports, Check: link.CheckDevices, Calls: siteCalls(link),
 		Secrets: secrets, LineCalled: siteLineCalled(db, tell),
 		Pins: func() []string {
 			if m == nil {
@@ -70,6 +72,22 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager, secret, ports 
 		},
 	})
 	return p
+}
+
+// siteCalls lists the calls of devices for the sites' relay.
+func siteCalls(link *pbx.Service) func(context.Context, func(string) bool) ([]sites.LiveCall, error) {
+	return func(ctx context.Context, of func(string) bool) ([]sites.LiveCall, error) {
+		calls, err := link.DeviceCalls(ctx, of)
+		if errors.Is(err, pbx.ErrNotConnected) {
+			err = sites.ErrNotYet
+		}
+		out := make([]sites.LiveCall, 0, len(calls))
+		for _, c := range calls {
+			out = append(out, sites.LiveCall{Device: c.Device, CallID: c.CallID, FromPhone: c.Inbound, Up: c.Up, Dialled: c.Dialled,
+				Audio: sites.LivePorts{Here: c.Audio[0], There: c.Audio[1]}, Video: sites.LivePorts{Here: c.Video[0], There: c.Video[1]}})
+		}
+		return out, err
+	}
 }
 
 // setHandler starts the phones' listeners of the gateways' provisioning

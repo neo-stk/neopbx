@@ -20,7 +20,7 @@ import {
 } from './harness.ts';
 
 /**
- * Video between colleagues (#396), with Chromium's fake camera, through
+ * Video between colleagues (#396), with the browser's fake camera, through
  * NeoPBX's Asterisk and call engine. Ada (201) and Dana (204) are web
  * devices that may carry video; Erik (205) is a web device whose
  * department has video calls between colleagues off, so his endpoint
@@ -89,6 +89,11 @@ async function large(page: Page): Promise<void> {
 	await expect(page.locator('.np-call')).toBeVisible();
 }
 
+/** What the page plays can be measured in Chromium alone; connection.spec.ts checks Firefox's sound. */
+async function hearsOnly(page: Page, id: string, hz: number): Promise<void> {
+	if (test.info().project.name !== 'firefox') await browserHearsOnly(page, id, hz);
+}
+
 /**
  * The call screen with both pictures in light and dark, on a phone and a
  * desktop, once the far picture moves after each change of layout (with
@@ -119,7 +124,7 @@ test('two colleagues see each other, each camera only by its own click', async (
 	const id = await dial(page, '204');
 	const danaId = await answer(dana);
 	await expectCallState(page, id, 'active');
-	await browserHearsOnly(page, id, BROWSER_TONE);
+	await hearsOnly(page, id, BROWSER_TONE);
 	await large(page);
 	await large(dana);
 
@@ -179,7 +184,7 @@ test('with its camera on, a call to a desk phone stays audio both ways and offer
 	await expectCallState(page, id, 'active');
 	// The camera goes on anyway, as a page could do it by itself
 	await phoneDo(page, 'turnOnCamera', id);
-	await browserHearsOnly(page, id, benTone);
+	await hearsOnly(page, id, benTone);
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
 	await large(page);
 	// No toggle and no pictures: the server does not mark the call
@@ -198,7 +203,7 @@ test('a call with a colleague whose department has video calls off stays audio',
 	const id = await dial(page, '205');
 	const erikId = await answer(erik);
 	await expectCallState(page, id, 'active');
-	await browserHearsOnly(page, id, BROWSER_TONE);
+	await hearsOnly(page, id, BROWSER_TONE);
 	// Erik's endpoint offers no video, so his call has no video line that works
 	const erikCamera = await erik.evaluate(async (callId) => {
 		const w = window as unknown as {
@@ -229,6 +234,7 @@ const PAST_THE_TIMEOUT = 65_000;
 test('a web call without a camera goes on past the audio timeout, talking and on hold, and ends in time once the browser is gone (#3016)', async ({
 	page
 }) => {
+	test.skip(test.info().project.name === 'firefox', 'ends a Chromium of its own');
 	test.setTimeout(240_000);
 	await open(page, ADA);
 	// A browser process of its own for Dana, to be killed
@@ -281,6 +287,7 @@ test('a web call without a camera goes on past the audio timeout, talking and on
 test('a video call goes on once the camera is off, and ends when the browser is gone (#3016)', async ({
 	page
 }) => {
+	test.skip(test.info().project.name === 'firefox', 'ends a Chromium of its own');
 	test.setTimeout(240_000);
 	await open(page, ADA);
 	// A browser process of its own for Dana, to be killed

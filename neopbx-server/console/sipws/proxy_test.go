@@ -65,6 +65,13 @@ func newFakeAsterisk(t *testing.T) *fakeAsterisk {
 
 func (f *fakeAsterisk) url() string { return "ws" + strings.TrimPrefix(f.srv.URL, "http") + "/ws" }
 
+// sockets is how many sockets came so far.
+func (f *fakeAsterisk) sockets() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.conns)
+}
+
 func (f *fakeAsterisk) last() *websocket.Conn {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -19,22 +19,32 @@ settings its own part runs on:
 
 | First step | The step after it |
 |---|---|
-| Menu | Its keys, and where the call goes when the caller presses no key (after the menu's wait). A menu with office hours of its own sends the call on by them when the number sets none, or notes its separate hours on the number's page. |
+| Menu | Its keys, and where the call goes when the caller presses no key (after the menu's wait). A menu with office hours of its own sends the call on by them when the number sets none. |
 | Ring group | Its no-answer destination, after its ring time (for a hunt, the ring time of each reachable member in turn); at once, and marked offline, when no member has a device online or a phone app woken by push. |
-| Queue | Its timeout destination, after its maximum wait; nothing when callers wait without limit. |
-| Person (extension) | Their status's rule for outside callers that nobody answered (`forwarding.State.Expect`), after the ring time; at once when nothing rings (do not disturb, no device online and no phone app woken by push). Without a rule, their voicemail box when it takes unanswered calls, else the call ends. |
+| Queue | Its timeout destination, after its maximum wait; nothing when callers wait without limit. With no agent on duty (logged in and not on a break) it is marked so, and its destination for that takes the call at once (`queues.Queue.SendsOn`, which the queue itself asks). While the phone engine does not run, the stored logins count. |
+| Person (extension) | Their status's rule for outside callers that nobody answered (`forwarding.State.Expect`), after the ring time; at once when nothing rings (do not disturb, no device online and no phone app woken by push). Without a rule, their voicemail box when it takes unanswered calls, else the call ends. An exception that takes every call at any time comes before all of it, unless the person forwards all calls (`forwarding.State.ExpectExceptions`). |
 
 A number whose line is off or that has no destination refuses calls; the line says so. The
 path is that of a caller no caller rule picks out: rules for single callers are counted in
-`caller_rules`. Forwarding exceptions for single callers and hours are noted on the number's
-page.
+`caller_rules`.
+
+Where the path depends on something it cannot tell, its first step says so in a few words, and the
+ordinary case says nothing:
+
+| Words | When |
+|---|---|
+| only during {name} (`during`) | An inbound rule for every caller, or a menu, follows other office hours than the ones the line is told for, and the call goes elsewhere outside them. "Only at some times" when the person may not see those hours, or there are several. |
+| not every call (`elsewhere`) | The person has forwarding exceptions for some callers or times that can take a call from outside to this number, or only a break or a holiday of such other office hours changes the path. It stands alone when other office hours count too. |
+
+The number's page also counts the exceptions and links to where each is changed.
 
 `calls/incoming_test.go` proves the line against real calls: numbers set up in different ways
 (a menu, its keys and a nested submenu, closed office hours with and without their own
 destination, a holiday today, a manual close, a break right now, a rule for every caller and a
 matching caller rule, a trunk's default, a menu nobody answers, a queue whose longest wait
 sends the caller on, a person on do not disturb and one forwarding to a mobile, a ring group
-with no member online, a fax number, and a number that refuses) are called from the carrier
+with no member online, a queue without an agent on duty, a forwarding exception, a rule with office hours of
+its own, a fax number, and a number that refuses) are called from the carrier
 simulator, and each call ends where the line says.
 
 ## Routes
@@ -51,5 +61,5 @@ departments the destination pickers show (`number.view`, `route.view`, `trunk.vi
 menu's keys, a ring group's, a queue's and a person's next step need the view permission of
 their own page in their department (`ivr.view`, `ringgroup.view`, `queue.view`, and
 `extension.view`, `extension.edit`, `forwarding.edit` or `status.edit`). A person's next step, which follows
-their status, and that they are offline show only when the signed-in person sees their presence; office hours are named with `officehours.view`; the reason
+their status, that they are offline and that some calls go elsewhere show only when the signed-in person sees their presence; office hours are named with `officehours.view`; the reason
 "line off" when `trunk.view` reaches the line.

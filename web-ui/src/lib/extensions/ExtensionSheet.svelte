@@ -56,11 +56,13 @@
 		departments: readonly Department[];
 		/** For a new extension: the account it belongs to (an account's page) */
 		account?: Pick<User, 'id' | 'display_name'> | null;
+		/** For a new extension: the department it starts with, the default one when left out */
+		department?: string;
 		onclose: () => void;
 		onsaved: (x: Extension) => void;
 	}
 
-	let { extension, departments, account = null, onclose, onsaved }: Props = $props();
+	let { extension, departments, account = null, department = '', onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => extension === null);
 	const canPickAccount = can('account.view');
@@ -68,7 +70,12 @@
 	const canSetDIDs = canWrite('number.edit');
 
 	const firstDepartment = untrack(
-		() => extension?.department_id ?? departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? ''
+		() =>
+			extension?.department_id ??
+			departments.find((d) => d.id === department)?.id ??
+			departments.find((d) => d.is_default)?.id ??
+			departments[0]?.id ??
+			''
 	);
 
 	const form = createForm({

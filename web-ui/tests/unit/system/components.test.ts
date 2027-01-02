@@ -160,6 +160,19 @@ describe('UpdatesTab on the VM image', () => {
 		expect(screen.queryByRole('button', { name: /^Go back/ })).toBeNull();
 	});
 
+	test('says why the last update failed', async () => {
+		server.reply(
+			'GET /api/system/updates',
+			ok({
+				...appliance,
+				last_result: { ...appliance.last_result, outcome: 'failed', reason: 'source_failed' }
+			})
+		);
+		render(UpdatesTab);
+		expect(await screen.findByText('The update from 0.0.79 to 0.0.80 failed')).toBeInTheDocument();
+		expect(screen.getByText('The release source did not answer. Try again later.')).toBeInTheDocument();
+	});
+
 	test('goes back only after saying that the changes since the update are lost', async () => {
 		server.reply('GET /api/system/updates', ok(appliance));
 		server.reply('POST /api/system/updates/go-back', {

@@ -30,8 +30,8 @@ const FailsafeMaxLength = time.Minute
 // or recordings applies the configuration again (Library.OnChange).
 type FailsafePart struct {
 	Library *Library
-	// Language is the server's default language.
-	Language string
+	// Language gives the server's default language, read at each apply.
+	Language func() string
 	// Log gets a prompt left out (nil: slog.Default).
 	Log *slog.Logger
 }
@@ -55,7 +55,7 @@ func (p FailsafePart) Fill(_ context.Context, m *pbx.Model) error {
 // media folder with a + or @ in its path): Asterisk's configuration
 // refuses such a path, and one prompt must never stop every apply.
 func (p FailsafePart) files(key string) []string {
-	player := Player{Library: p.Library, Languages: Languages("", "", "", p.Language)}
+	player := Player{Library: p.Library, Languages: Languages("", "", "", p.Language())}
 	media, err := player.Media(Say(key, nil))
 	if err != nil {
 		return nil

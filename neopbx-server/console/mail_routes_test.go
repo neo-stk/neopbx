@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
 func init() { signin.ResetAnswerTime = 0 }
@@ -460,5 +461,96 @@ func TestMailSettingsKeepThePasswordOnlyForTheSameServer(t *testing.T) {
 		b["password"] = "another password"
 		owner.do("PUT", "/api/settings/mail", b).want(t, 200, "another server with its password")
 		owner.do("PUT", "/api/settings/mail", body("", 0, "")).want(t, 200, "mail off")
+	})
+}
+
+// Changing the server's default language in Settings > General takes effect
+// at once for security mails and attack-protection notices to accounts that
+// have no language of their own.
+func TestMailsFollowChangedDefaultLanguage(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, fake)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.example.org"}).want(t, 200, "public url")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@example.org', language = '' WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/settings/general", map[string]any{"default_language": "de"}).want(t, 200, "default language")
+		owner.do("POST", "/api/users", map[string]any{"username": "jonas", "email": "jonas@example.org", "first_name": "Jonas"}).want(t, 201, "welcome")
+		owner.do("PATCH", "/api/security/settings", map[string]any{"notify_mail": true}).want(t, 200, "security notices")
+		for range 50 {
+			if s.srv.security.Failed(t.Context(), security.Attempt{Kind: security.SourceSIPPassword, Address: "198.51.100.55", Username: "201"}) {
+				break
+			}
+		}
+		if err := s.srv.security.SendNotices(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.deliver()
+		byTo := map[string]parsed{}
+		for _, raw := range fake.Mails() {
+			m := readMail(t, raw)
+			byTo[m.to] = m
+		}
+		for _, addr := range []string{"jonas@example.org", "olivia@example.org"} {
+			m, ok := byTo[addr]
+			if !ok {
+				t.Fatalf("no mail to %s (got %v)", addr, byTo)
+			}
+			if m.lang != "de" {
+				t.Errorf("mail to %s went out in %q, want de (subject %q)", addr, m.lang, m.subject)
+			}
+		}
+	})
+}
+
+// Setting or changing the console address in Sign-in settings takes effect at
+// once, without a restart, for SMS webhook URLs, site pairing commands, live
+// chat embed links and server alert mails.
+func TestSavedPublicURLAppliesWithoutRestart(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, fake)
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@example.org' WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.example.org"}).want(t, 200, "public url")
+
+		sms := owner.do("GET", "/api/chat/sms", nil).want(t, 200, "sms").data()
+		if u, _ := sms["webhook_url"].(string); !strings.HasPrefix(u, "https://pbx.example.org/") {
+			t.Errorf("sms webhook_url = %q, want prefix https://pbx.example.org/", u)
+		}
+		siteID := owner.do("POST", "/api/sites", map[string]any{"name": "Branch"}).want(t, 201, "site").data()["id"].(string)
+		code := owner.do("POST", "/api/sites/"+siteID+"/code", nil).want(t, 200, "site code").data()
+		if srv, _ := code["server"].(string); srv != "https://pbx.example.org" {
+			t.Errorf("site code server = %q, want https://pbx.example.org", srv)
+		}
+		dept := defaultDepartment(t, owner)
+		widgetID := owner.do("POST", "/api/live-chat/widgets", map[string]any{
+			"name": "Website", "department_id": dept, "allowed_origins": []string{"https://shop.example.org"},
+		}).want(t, 201, "widget").data()["id"].(string)
+		embed := owner.do("GET", "/api/live-chat/widgets/"+widgetID+"/embed", nil).want(t, 200, "embed").data()
+		if u, _ := embed["script_url"].(string); !strings.HasPrefix(u, "https://pbx.example.org/") {
+			t.Errorf("widget script_url = %q, want prefix https://pbx.example.org/", u)
+		}
+		owner.do("PATCH", "/api/security/settings", map[string]any{"notify_mail": true}).want(t, 200, "security notices")
+		for range 50 {
+			if s.srv.security.Failed(t.Context(), security.Attempt{Kind: security.SourceSIPPassword, Address: "198.51.100.56", Username: "202"}) {
+				break
+			}
+		}
+		if err := s.srv.security.SendNotices(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.deliver()
+		mails := fake.Mails()
+		if len(mails) != 1 {
+			t.Fatalf("got %d security mails, want 1", len(mails))
+		}
+		if m := readMail(t, mails[0]); !strings.Contains(m.text, "https://pbx.example.org/") {
+			t.Errorf("security alert mail omitted saved public_url: %s", m.text)
+		}
 	})
 }

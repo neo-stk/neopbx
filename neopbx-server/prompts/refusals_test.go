@@ -41,7 +41,7 @@ func TestARefusedCallPlaysItsPromptInTheDepartmentsLanguage(t *testing.T) {
 		Asterisk: ast, Directory: directory, Journal: journal, Clock: clk,
 		NewID:   func() string { return "c1" },
 		Routing: engine.StaticRouting{R: &engine.Routing{Plan: plan}},
-		Announcements: Refusals{Library: lib, ServerLanguage: "en",
+		Announcements: Refusals{Library: lib, ServerLanguage: func() string { return "en" },
 			DepartmentLanguage: func(id int64) string {
 				if id == 7 {
 					return "de"

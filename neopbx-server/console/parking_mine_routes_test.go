@@ -91,6 +91,8 @@ func TestMyParkedCallsAreTheOnesIMayTakeBack(t *testing.T) {
 		if _, err := svc.Apply(ctx); err != nil {
 			t.Fatal(err)
 		}
+		// A call before the server is connected is nobody's
+		waitMobile(t, "the link to Asterisk", svc.Connected)
 
 		park := func(caller *fake.Phone, to, peer, slot string) string {
 			caller.Dial(to)

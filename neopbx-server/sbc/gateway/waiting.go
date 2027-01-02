@@ -49,7 +49,12 @@ type waitingCall struct {
 	trying, tried bool
 	try           *lineTry
 	line          bool // the call is the line's
-	other         string
+	// server is a call the server took from the line's try, if only with 100, and may
+	// dial now. When it refuses it after all, refused has the line dial it once more,
+	// after before, its first try, is over at the device.
+	server, refused bool
+	before          *lineTry
+	other           string
 }
 
 // lineTry is a call the site's own line dials. waiting.mu guards it.
@@ -66,6 +71,9 @@ type lineTry struct {
 	// rings and waits for it.
 	moved chan struct{}
 	rings bool
+	// over is closed once the device has confirmed the end of the try, or was asked
+	// for it long enough.
+	over chan struct{}
 }
 
 // newCall is a phone's INVITE of a new call.
@@ -103,6 +111,9 @@ const (
 	// phoneCallsAgain is how long a phone has to answer the server's challenge with
 	// a new INVITE until the line's try for it ends.
 	phoneCallsAgain = 5 * time.Second
+	// serverTries is how long the gateway remembers a call the server took from the line
+	// and neither answers nor refuses.
+	serverTries     = 10 * time.Minute
 	maxWaitingBytes = 2 << 20
 )
 
@@ -228,10 +239,28 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 			c.due = false
 			return true
 		}
-		if t := c.try; t != nil && (m.Status == 401 || m.Status == 407) {
+		if c.server && refusedByServer(m.Status) {
+			// Its lines did not take the call: the site's own gets it again, and the phone
+			// hears nothing of the refusal
+			c.server, c.refused, c.sent, c.due = false, true, false, false
+			return true
+		}
+		t := c.try
+		switch {
+		case t != nil && (m.Status == 401 || m.Status == 407):
 			w.challenged(tryKey(flow, m), t, c.number, m.CSeqNumber())
-		} else if t != nil {
+		case t != nil:
 			t.giveUp(true)
+			if m.Status < 200 {
+				// The server may dial from now on, so the line must not
+				c.try, c.trying, c.due = nil, false, false
+				if c.before == nil {
+					c.server, c.before = true, t
+					return false
+				}
+			}
+		case c.server && m.Status < 200:
+			return false
 		}
 		w.drop(key)
 		return false
@@ -240,6 +269,16 @@ func (w *waiting) answered(flow string, m *sbc.Message) (late bool) {
 		c.settled, c.due = true, false
 	}
 	return true
+}
+
+// refusedByServer reports whether a final answer says that the server could not place a
+// call. Nobody takes a call again that somebody refused or hung up.
+func refusedByServer(status int) bool {
+	switch status {
+	case 401, 407, 486, 487, 600, 603:
+		return false
+	}
+	return status >= 300
 }
 
 // repeated takes a phone's message of a call the gateway answered: the INVITE
@@ -274,8 +313,13 @@ func (w *waiting) cancelled(flow string, m *sbc.Message, answer func([]byte)) bo
 		return false
 	}
 	w.mu.Lock()
-	_, c := w.find(flow, m)
+	key, c := w.find(flow, m)
 	if c == nil || c.refusal != nil {
+		w.mu.Unlock()
+		return false
+	}
+	if c.server { // which answers it
+		w.drop(key)
 		w.mu.Unlock()
 		return false
 	}
@@ -303,14 +347,15 @@ func (w *waiting) ofLine(flow string, m *sbc.Message) bool {
 	return c != nil && c.line
 }
 
-// divert are the calls the site's own line may try, which it does now.
-func (w *waiting) divert() map[string]*waitingCall {
+// divert are the calls the site's own line may try, which it does now: with away all
+// that wait, else the ones the server refused.
+func (w *waiting) divert(away bool) map[string]*waitingCall {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	out := map[string]*waitingCall{}
 	for key, c := range w.calls {
-		if c.refusal == nil && c.number != "" && !c.trying && !c.tried {
-			c.trying = true
+		if c.refusal == nil && c.number != "" && !c.trying && !c.tried && (c.refused || away && !c.server) {
+			c.trying, c.refused = true, false
 			out[key] = c
 		}
 	}
@@ -353,8 +398,8 @@ func (w *waiting) tries(key string, t *lineTry) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	c := w.calls[key]
-	if c == nil || c.refusal != nil {
-		t.giveUp(c == nil)
+	if c == nil || c.refusal != nil || !c.trying {
+		t.giveUp(c == nil || c.refusal == nil)
 		return
 	}
 	t.key, c.try = key, t
@@ -372,6 +417,9 @@ func (w *waiting) untried(t *lineTry, later bool) {
 			return
 		}
 	}
+	if c := w.calls[t.key]; c != nil && c.try != t {
+		return // the server has it meanwhile
+	}
 	w.waits(t.key, later)
 }
 
@@ -383,10 +431,30 @@ func (w *waiting) unbegun(key string, later bool) {
 }
 
 func (w *waiting) waits(key string, later bool) {
-	if c := w.calls[key]; c != nil && c.refusal == nil {
+	if c := w.calls[key]; c != nil && c.refusal == nil && !c.server {
 		c.trying, c.tried, c.try = false, !later, nil
 		c.due = true
 	}
+}
+
+// open reports whether a call still waits for somebody to take it.
+func (w *waiting) open(c *waitingCall) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return c.refusal == nil
+}
+
+// lost ends the wait of a call that neither the server nor the line took. It returns
+// what its phone hears, nil when the call is over already or somebody has it.
+func (w *waiting) lost(c *waitingCall) []byte {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if c.refusal != nil || c.server {
+		return nil
+	}
+	c.trying, c.try = false, nil
+	c.close(c.away)
+	return c.away
 }
 
 // taken makes a call the line's: the server's answers do not reach the phone any
@@ -408,7 +476,7 @@ func (w *waiting) taken(t *lineTry, own func()) *waitingCall {
 		}
 	}
 	c := w.calls[t.key]
-	if c == nil || c.refusal != nil {
+	if c == nil || c.refusal != nil || c.try != t {
 		return nil
 	}
 	c.try, c.trying, c.line = nil, false, true
@@ -427,7 +495,7 @@ func (w *waiting) refuseIf(is func(*waitingCall) bool) []*waitingCall {
 	var list []*waitingCall
 	w.mu.Lock()
 	for _, c := range w.calls {
-		if c.refusal == nil && !c.trying && is(c) {
+		if c.refusal == nil && !c.trying && !c.server && !c.refused && is(c) {
 			c.close(c.away)
 			list = append(list, c)
 		}
@@ -444,7 +512,7 @@ func (w *waiting) refuseIf(is func(*waitingCall) bool) []*waitingCall {
 func (w *waiting) tidy(now time.Time) []*waitingCall {
 	w.mu.Lock()
 	for key, c := range w.calls {
-		if age := now.Sub(c.at); c.refusal != nil && (age > oweLimit || c.settled && age > phoneWaits) {
+		if age := now.Sub(c.at); c.refusal != nil && (age > oweLimit || c.settled && age > phoneWaits) || c.server && age > serverTries {
 			w.drop(key)
 		}
 	}
@@ -459,7 +527,7 @@ func (w *waiting) again() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, c := range w.calls {
-		c.due = !c.settled
+		c.due = !c.settled && !c.server
 	}
 }
 

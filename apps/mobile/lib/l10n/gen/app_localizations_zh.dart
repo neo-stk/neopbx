@@ -908,6 +908,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatDeliverySent => '已发送';
 
   @override
+  String get chatDeliveryUnknown => '不确定是否已发送';
+
+  @override
   String get chatDepartment => '部门';
 
   @override
@@ -5899,6 +5902,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get chatDeliverySent => '已傳送';
+
+  @override
+  String get chatDeliveryUnknown => '不確定是否已傳送';
 
   @override
   String get chatDepartment => '部門';

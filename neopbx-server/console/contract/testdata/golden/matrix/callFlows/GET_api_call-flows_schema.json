@@ -518,6 +518,12 @@
          "number": {
           "type": "string"
          },
+         "reach": {
+          "enum": [
+           "internal",
+           "outside"
+          ]
+         },
          "when": {
           "enum": [
            "now",
@@ -832,6 +838,12 @@
          },
          "number": {
           "type": "string"
+         },
+         "reach": {
+          "enum": [
+           "internal",
+           "outside"
+          ]
          },
          "target": {
           "enum": [

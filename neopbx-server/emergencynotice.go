@@ -29,7 +29,7 @@ func tellOnSite(ctx context.Context, n *onsite.Notifier, db *store.DB, srv *cons
 		},
 		Post: srv.Chat().PostNotice, Ring: link.MakeCall,
 		Player: func(_ context.Context, extensionID string) prompts.Player {
-			return prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", cfg.DefaultLanguage), Extension: extensionID, Location: serverzone.Location()}
+			return prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", deps.DefaultLanguage()), Extension: extensionID, Location: serverzone.Location()}
 		}}
 	n.Places = func(ctx context.Context) (onsite.Places, error) { return onsite.Read(ctx, db) }
 	n.Describe = func(ctx context.Context, notice *onsite.Notice) error { return onsite.Describe(ctx, db, notice) }

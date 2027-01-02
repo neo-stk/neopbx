@@ -237,6 +237,11 @@ image. The notice links to the phone engine in Settings, which shows the build A
 level and recipe, or its build user) next to the version, and the expected level when it is
 another. `GET /api/pbx/status` has both in `asterisk.build` and `asterisk.expected_level`.
 
+A build of the expected level that a later one replaced shows as `asterisk_update` ("Asterisk needs an
+update") with the command for this kind of install; an update from the console leaves Asterisk as it is
+on a native one. The server knows these builds by their recipe refs (`replacedBuilds` in
+`pbx/signin.go`), so a build somebody made themselves shows nothing.
+
 One test of a line runs at a time (409 `trunk_test_running`); a line is tested again only 10
 seconds after its last test started, and at most 4 tests run on the server at once (429
 `trunk_test_too_soon`, with `Retry-After`). Nothing is dialled. The test writes
@@ -393,7 +398,8 @@ answered with an error, is not tried again.
 
 The caller hears the ringing tone the whole time, also between two lines and while lines are checked. When no line
 took the call they hear the announcement. That is after about seven minutes at the latest with the default ring time,
-or once every line of a longer route had its turn. A line that rings then keeps its ring time.
+or once every line of a longer route had its turn. Before it, the line that rang last, or that played a tone or an
+announcement without answering, still has the outbound ring time (two minutes): the emergency service may answer late.
 
 An emergency call never ends while a line that only rang could still be tried. A line that was
 left at the ring time is kept: once every line of the route has been tried, the call goes back to

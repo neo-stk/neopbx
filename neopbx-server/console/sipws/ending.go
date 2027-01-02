@@ -68,8 +68,9 @@ func (p *Proxy) mayReturn(ctx context.Context, ss authn.SocketSession, deviceID 
 	if deviceID != ss.Ending {
 		return false
 	}
+	asked := p.now() // as in keep
 	d, ok := p.staysForEmergency(ctx, deviceID)
-	return ok && d.OnCall || p.now().Sub(p.started) < endingStart
+	return ok && d.OnCall || asked.Sub(p.started) < endingStart
 }
 
 // EndSessionsAfterCalls ends the sessions that waited for an emergency call

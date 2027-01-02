@@ -184,6 +184,15 @@ engine reports with `POST /channels/{id}/transfer_progress` (`channel_answered` 
 `channel_declined`), which Asterisk passes on to the phone in a NOTIFY, and Asterisk repeats the
 event with that state (the engine ignores the repeat). No dialplan is involved.
 
+The server tells the phone beside the engine's loop, one answer at a time for each call and in order,
+so no other call waits for the phone, and neither does the transfer. Each answer has two seconds. A
+phone that cannot be told in that time hears nothing from the server: a transfer that was taken goes
+on and the phone's call ends, a refused one leaves the call as it was. The phone is then left alone
+for 30 seconds or until its call ends. A transfer that is taken meanwhile ends the phone's call at
+once.
+
+A server that starts while a phone is being told takes the call over and hangs that phone up.
+
 A transfer from a trunk's channel is declined: only an extension hands a call on. Asterisk refuses it
 itself (603), because every trunk's endpoint is written with `allow_transfer = no`, so this holds with
 the server down too. A provider can also ask for a call on a new connection (INVITE with Replaces).

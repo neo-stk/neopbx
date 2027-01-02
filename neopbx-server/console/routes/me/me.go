@@ -847,14 +847,18 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 }
 
 // mayUseAddress refuses another console address than the one in use unless an
-// owner asks: every link of a sign-in mail follows it.
-func (h *handlers) mayUseAddress(w http.ResponseWriter, r *http.Request, address string) bool {
+// owner asks: every link of a sign-in mail follows it. changed is false when
+// the address is unchanged, so nothing is written.
+func (h *handlers) mayUseAddress(w http.ResponseWriter, r *http.Request, address string) (changed, ok bool) {
 	set, err := h.a.Settings(r.Context())
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)
-		return false
+		return false, false
 	}
-	return address == set.PublicURL || signinsettings.OwnerOnly(w, r)
+	if address == set.PublicURL {
+		return false, true
+	}
+	return true, signinsettings.OwnerOnly(w, r)
 }
 
 // saveSettings saves the settings that are sent. An allow list that does
@@ -886,16 +890,20 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if in.PasskeySignIn != nil {
 		values[authn.KeyPasskeySignIn] = map[bool]string{true: "1", false: "0"}[*in.PasskeySignIn]
 	}
+	publicURLChanged := false
 	if in.PublicURL != nil {
 		u, err := config.ParsePublicURL(*in.PublicURL)
 		if err != nil {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.public_url_invalid", "public_url_invalid")
 			return
 		}
-		if !h.mayUseAddress(w, r, u) {
+		var ok bool
+		if publicURLChanged, ok = h.mayUseAddress(w, r, u); !ok {
 			return
 		}
-		values[authn.KeyPublicURL] = u
+		if publicURLChanged {
+			values[authn.KeyPublicURL] = u
+		}
 	}
 	changed := []string{}
 	num := func(v *int64, key, name string, min, max int64) bool {
@@ -931,7 +939,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		values[pictures.KeyFromSignIn] = map[bool]string{true: "1", false: "0"}[*in.PicturesFromSignIn]
 		changed = append(changed, "pictures_from_sign_in")
 	}
-	if in.PublicURL != nil {
+	if publicURLChanged {
 		changed = append(changed, "public_url")
 	}
 	if in.APITokensChangeSignIn != nil {
@@ -956,7 +964,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		changed = append(changed, "console_allow_from")
 	}
 	ctx := r.Context()
-	if in.PublicURL != nil {
+	if publicURLChanged {
 		ok, err := routeutil.ConsoleAddressAgrees(ctx, h.d, map[string]string{authn.KeyPublicURL: values[authn.KeyPublicURL]})
 		if err != nil {
 			routeutil.Internal(w, r, "settings", err)

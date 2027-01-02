@@ -40,6 +40,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import { KIND_KEY } from '#lib/webcaller/contacts.ts';
 	import EntrySheet from './EntrySheet.svelte';
 	import ImportSheet from './ImportSheet.svelte';
@@ -74,22 +75,10 @@
 		});
 	}
 
-	let searchInput = $state(untrack(() => view.q));
-	$effect(() => {
-		const q = searchInput.trim();
-		if (q === untrack(() => view.q)) return;
-		const timer = setTimeout(() => show({ ...untrack(() => view), q, page: 1 }, false), 250);
-		return () => clearTimeout(timer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.q);
-	$effect(() => {
-		const q = viewSearched;
-		untrack(() => {
-			if (q !== searchInput.trim()) searchInput = q;
-		});
-	});
+	const typed = searchWord(
+		() => view.q,
+		(word) => show({ ...view, q: word, page: 1 }, false)
+	);
 
 	let rows = $state.raw<PhonebookEntry[]>([]);
 	let total = $state(0);
@@ -247,7 +236,7 @@
 			<Toolbar>
 				{#snippet search()}<SearchField
 						label={t('webcaller.contacts.search')}
-						bind:value={searchInput}
+						bind:value={typed.text}
 					/>{/snippet}
 				{#if departments.length > 1}
 					<Select

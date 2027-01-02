@@ -198,9 +198,22 @@ func (b *bridge) agreed(offer, before []byte, from *side) []byte {
 			from.wants(l)
 		}
 	}
+	if len(before) == 0 {
+		return nil
+	}
 	way := "a=sendrecv"
+	sec := -1
 	for _, l := range strings.Split(strings.ReplaceAll(string(offer), "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(l, "m=") {
+			sec++
+			continue
+		}
+		if sec != -1 && sec != b.index {
+			continue
+		}
 		switch l {
+		case "a=sendrecv":
+			way = l
 		case "a=sendonly":
 			way = "a=recvonly"
 		case "a=recvonly":
@@ -213,7 +226,7 @@ func (b *bridge) agreed(offer, before []byte, from *side) []byte {
 	index := -1
 	for _, l := range strings.Split(strings.TrimRight(strings.ReplaceAll(string(before), "\r\n", "\n"), "\n"), "\n") {
 		switch {
-		case l == "a=sendrecv", l == "a=sendonly", l == "a=recvonly", l == "a=inactive":
+		case (index == -1 || index == b.index) && (l == "a=sendrecv" || l == "a=sendonly" || l == "a=recvonly" || l == "a=inactive"):
 			continue
 		case strings.HasPrefix(l, "m="):
 			if index == b.index {

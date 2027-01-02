@@ -215,6 +215,8 @@
 				<span>{t('system.updates.incomplete')}</span>
 			{:else if status.last_result.reason === 'asterisk_waits'}
 				<span>{t('system.updates.asterisk_waits')}</span>
+			{:else if status.last_result.reason}
+				<span>{t(`api_errors.update_${status.last_result.reason}`)}</span>
 			{/if}
 		</span>
 	{/if}

@@ -166,7 +166,12 @@ test.describe('taking faxes as the owner', () => {
 		await expect(page.getByRole('checkbox', { name: /^Takes faxes/ })).toHaveCount(0);
 	});
 
-	test('fax has one entry: Supervisor, Calls, Faxes, and the old address leads there', async ({ page }) => {
+	test('fax has one entry: Supervisor, Calls, Faxes, and the old address leads there', async ({
+		page,
+		problems
+	}) => {
+		// The list opens the newest fax, and another file's test may delete that one meanwhile
+		problems.allow.push(/^http 404: GET .*\/api\/faxes\/\d+(\/pages\/\d+\?width=\d+)?$|status of 404/);
 		await open(page, '/admin/incoming-calls', 'Numbers');
 		await expect(page.getByRole('link', { name: 'Fax numbers' })).toHaveCount(0);
 		await page.goto(`${UI}/admin/incoming-calls/fax`);
