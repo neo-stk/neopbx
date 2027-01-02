@@ -210,6 +210,9 @@ class CallEngine {
   double? _capturedSeconds;
   bool _captureSeen = false;
   int _captureStalls = 0;
+
+  /// The calls say that the microphone they have delivered nothing yet (#1507).
+  bool _silentMic = false;
   Timer? _micRetryTimer;
   int _micRetryTicksLeft = 0;
   bool _recoveringMic = false;
@@ -601,6 +604,7 @@ class CallEngine {
           'Incoming INVITE has no SDP offer',
         );
       }
+      call.receiveOnly = isRemoteHoldSdp(remoteOffer);
       await pc.setRemoteOffer(remoteOffer);
       await pc.attachLocalTrack(mic);
       await pc.setRemoteAudioEnabled(enabled: true);
@@ -767,6 +771,7 @@ class CallEngine {
       call.holdTaken = true;
       // Resumed meanwhile, the call has another offer on its way
       if (!call.isEnded && call.localHold && answer.isNotEmpty) {
+        call.receiveOnly = isRemoteHoldSdp(answer);
         await pc.setRemoteAnswer(answer);
       }
     }();
@@ -937,6 +942,7 @@ class CallEngine {
       final answer = await call.session.sendReInvite(offer);
       call.holdTaken = false;
       if (!call.isEnded && answer.isNotEmpty) {
+        call.receiveOnly = isRemoteHoldSdp(answer);
         await pc.setRemoteAnswer(answer);
       }
     } catch (e) {
@@ -1912,6 +1918,7 @@ class CallEngine {
             return;
           }
           if (answer.isNotEmpty) {
+            call.receiveOnly = isRemoteHoldSdp(answer);
             await pc.setRemoteAnswer(answer);
           }
           if (call.isEnded) {
@@ -2145,6 +2152,7 @@ class CallEngine {
       call.state = CallState.earlyMedia;
       final pc = call.peerConnection;
       if (pc != null) {
+        call.receiveOnly = isRemoteHoldSdp(remoteSdp);
         await pc.setRemoteAnswer(remoteSdp, provisional: true);
         call.lastProvisionalRemoteSdp = remoteSdp;
         await pc.setRemoteAudioEnabled(enabled: !call.isAside);
@@ -2169,6 +2177,7 @@ class CallEngine {
         ? remoteSdp
         : (call.lastProvisionalRemoteSdp ?? '');
     if (pc != null && finalSdp.isNotEmpty) {
+      call.receiveOnly = isRemoteHoldSdp(finalSdp);
       await pc.setRemoteAnswer(finalSdp);
       call.lastProvisionalRemoteSdp = null;
       await pc.setRemoteAudioEnabled(enabled: !call.isAside);
@@ -2232,7 +2241,7 @@ class CallEngine {
       return pc.createReInviteOffer(direction: dir);
     }
 
-    call.remoteHold = isRemoteHoldSdp(remoteSdp);
+    call.remoteHold = call.receiveOnly = isRemoteHoldSdp(remoteSdp);
     await pc.setRemoteOffer(remoteSdp);
 
     final SdpDirection answerDir;
@@ -2265,7 +2274,7 @@ class CallEngine {
     if (pc == null) {
       return;
     }
-    call.remoteHold = isRemoteHoldSdp(remoteSdp);
+    call.remoteHold = call.receiveOnly = isRemoteHoldSdp(remoteSdp);
     await pc.setRemoteAnswer(remoteSdp);
     if (call.isEnded) {
       return;
@@ -2606,6 +2615,7 @@ class CallEngine {
     }
     final mic = _micTrack;
     _micTrack = null;
+    _silentMic = false;
     // A retry still opening a microphone does not keep it for no call.
     _micGeneration++;
     _capturedSeconds = null;
@@ -2642,6 +2652,7 @@ class CallEngine {
     var changed = false;
     final now = _config.clock();
     List<RtcStatEntry>? sending;
+    var connected = false;
     for (final call in _liveCalls()) {
       final pc = call.peerConnection;
       if (pc == null || call.answeredAt == null) {
@@ -2652,10 +2663,11 @@ class CallEngine {
         if (call.isEnded) {
           continue;
         }
-        // A call on hold, or one the other side holds (receive-only),
-        // sends no sound: its capture says nothing about the microphone.
-        if (!call.localHold && !call.remoteHold) {
-          sending ??= raw;
+        // A call on hold, or one that only receives, sends no sound: its
+        // capture says nothing about the microphone.
+        if (!call.localHold && !call.receiveOnly && sending == null) {
+          sending = raw;
+          connected = pc.iceState == PeerIceState.connected || pc.iceState == PeerIceState.completed;
         }
         call.statistics = parseCallStatistics(raw, sampledAt: now);
         changed = true;
@@ -2667,7 +2679,7 @@ class CallEngine {
       _emit();
     }
     if (!_disposed && _started) {
-      _checkCapture(sending);
+      _checkCapture(sending, connected: connected);
     }
   }
 
@@ -2689,7 +2701,7 @@ class CallEngine {
     if (watch == null || _disposed || !_started) {
       return;
     }
-    if (_liveCalls().any((c) => c.microphoneLost)) {
+    if (!_silentMic && _liveCalls().any((c) => c.microphoneLost)) {
       await _recoverMicrophone(afterChange: true);
       return;
     }
@@ -2834,6 +2846,7 @@ class CallEngine {
     final mic = _micTrack;
     _lostDevice = mic?.deviceId ?? _lostDevice;
     _micTrack = null;
+    _silentMic = false;
     _captureTrack = null;
     await mic?.dispose();
     _emit();
@@ -2907,6 +2920,7 @@ class CallEngine {
   }
 
   void _microphoneBack() {
+    _silentMic = false;
     var changed = false;
     for (final call in _liveCalls()) {
       if (call.microphoneLost) {
@@ -2926,7 +2940,12 @@ class CallEngine {
   /// the person has muted it, or no call sends sound (on hold, held by the
   /// other side), there is nothing to read: the count starts from zero when
   /// a call sends sound again.
-  void _checkCapture(List<RtcStatEntry>? report) {
+  ///
+  /// A microphone that has delivered nothing since the call began counts too
+  /// (#1507): on a computer whose privacy settings block it, or while another
+  /// program holds it, it still opens. A quiet one delivers samples all the
+  /// time. Only once the call is [connected]: before, WebRTC may take none.
+  void _checkCapture(List<RtcStatEntry>? report, {required bool connected}) {
     if (_config.mediaEngine.microphoneWatch == null) {
       return;
     }
@@ -2960,15 +2979,34 @@ class CallEngine {
       }
       return;
     }
-    if (before == null) {
+    if (before == null || (!lost && !_captureSeen && !connected)) {
       return;
     }
     _captureStalls++;
-    if (lost || !_captureSeen) {
+    if (lost && !_silentMic) {
       return;
     }
     if (_captureStalls >= _config.microphoneStallPolls) {
-      unawaited(_loseMicrophone());
+      if (_captureSeen) {
+        unawaited(_loseMicrophone());
+      } else {
+        _sayMicrophoneSilent();
+      }
+    }
+  }
+
+  /// Every answered call says that its microphone delivers nothing. It keeps
+  /// it, so that one that only starts late is heard from its first sound: it
+  /// is opened again when the person asks for it, or when it is gone.
+  void _sayMicrophoneSilent() {
+    _silentMic = true;
+    final silent = _liveCalls().where((c) => c.answeredAt != null && !c.microphoneLost).toList();
+    for (final call in silent) {
+      call.microphoneMissing = true;
+      call.microphoneLost = true;
+    }
+    if (silent.isNotEmpty) {
+      _emit();
     }
   }
 
@@ -3119,6 +3157,10 @@ class _ManagedCall {
 
   bool localHold = false;
   bool remoteHold = false;
+
+  /// The other side takes no sound, as an announcement from its first answer
+  /// on: WebRTC captures nothing for this call then.
+  bool receiveOnly = false;
   bool answering = false;
 
   /// Placed with the microphone optional: it goes on when capture fails.

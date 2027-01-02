@@ -1314,11 +1314,17 @@ Who else can use the install key and the session on the same computer:
   watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
   the `media-source` statistics). When the one in use is unplugged and another is left, the call
   goes on with the system's own and says so in the call strip ("Microphone changed to" with its
-  name); when none is left, or no sound arrives for three samples (6 s), the call says the
+  name); when none is left, or the captured time stands still for three samples (6 s), the call says the
   microphone is off and offers no Mute, and the engine opens it again when the devices change and
   every 2 s for 2 minutes, until the call is heard capturing sound again: a sample without a
-  capture report changes nothing. Nothing is sampled while the call is muted, on hold or held by
-  the other side (it sends no sound then), and the count starts from zero when it sends again. A
+  capture report changes nothing. A call also says so when its microphone delivers nothing from the
+  start, counted from when the call is connected (#1507): one the system's privacy settings block,
+  or a computer without one, still opens. Such a microphone stays on the call, so that a headset
+  that starts late is heard from its first sound; it is opened again when the person presses Turn on
+  microphone, and goes when the system says it is gone. A quiet or silent one is not meant: the
+  captured time grows on Windows, macOS and Linux as long as the microphone runs, whatever is heard.
+  Nothing is sampled while the call is muted, on hold or only receives (the other side holds it, or
+  plays an announcement), and the count starts from zero when it sends again. A
   new microphone a call does not take leaves it with the one it had. A retry or a switch belongs to
   the calls it started for: one that finishes after the last call ended closes what it opened, so
   no microphone stays open between calls. None of this ends a call or puts it on hold, an

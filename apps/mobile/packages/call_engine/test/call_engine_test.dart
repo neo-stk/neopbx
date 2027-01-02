@@ -4726,6 +4726,161 @@ void main() {
       });
     });
 
+    group('a microphone that delivers nothing from the start (#1507)', () {
+      void run(void Function(FakeAsync async, _TestHarness h, String id, FakePeerConnection pc) body) {
+        fakeAsync((async) {
+          final (:h, :id, :pc) = call(async, watch: FakeMicrophoneWatch());
+          body(async, h, id, pc);
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+
+      bool missing(_TestHarness h, String id) => h.engine.state.callById(id)!.microphoneMissing;
+
+      test('the call says so once it is connected and keeps it, and one that starts late is heard', () {
+        run((async, h, id, pc) {
+          final mic = h.media.openedTracks.last;
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = <RtcStatEntry>[capture(mic, 0)];
+          async.elapse(const Duration(seconds: 6));
+          expect(missing(h, id), isFalse, reason: 'a headset may take a moment');
+          async.elapse(const Duration(seconds: 2));
+          expect(missing(h, id), isTrue);
+          expect(h.engine.state.callById(id)!.isLive, isTrue);
+
+          // It stays on the call, also when the computer's devices change
+          h.media.watch!.set(<String>['headset', 'webcam']);
+          async.elapse(const Duration(minutes: 3));
+          expect(pc.attachedTrack, same(mic));
+          expect(mic.disposed, isFalse);
+          expect(h.media.openedTracks, hasLength(1));
+
+          pc.nextStats = <RtcStatEntry>[capture(mic, 0.5)];
+          async.elapse(const Duration(seconds: 2));
+          expect(missing(h, id), isFalse);
+        });
+      });
+
+      test('the person asks for it: it is opened again; the system says it is gone: it goes', () {
+        run((async, h, id, pc) {
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = <RtcStatEntry>[capture(h.media.openedTracks.last, 0)];
+          async.elapse(const Duration(seconds: 8));
+          unawaited(h.engine.retryMicrophone(id));
+          async.flushMicrotasks();
+          expect(h.media.openedTracks, hasLength(2));
+          expect(pc.attachedTrack, same(h.media.openedTracks.last));
+          expect(missing(h, id), isTrue, reason: 'nothing heard of it yet');
+
+          h.media.watch!.set(const <String>[]);
+          async.flushMicrotasks();
+          expect(pc.attachedTrack, isNull);
+          expect(missing(h, id), isTrue);
+        });
+      });
+
+      test('a call answered since says so too', () {
+        run((async, h, id, pc) {
+          final mic = h.media.openedTracks.last;
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = <RtcStatEntry>[capture(mic, 0)];
+          async.elapse(const Duration(seconds: 8));
+          late String second;
+          unawaited(h.engine.dial('202').then((v) => second = v));
+          async.elapse(const Duration(seconds: 1));
+          h.media.createdPeers.last
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = <RtcStatEntry>[capture(mic, 0)];
+          async.elapse(const Duration(seconds: 12));
+          expect(missing(h, second), isTrue);
+        });
+      });
+
+      for (final incoming in [true, false]) {
+        test(
+            'a call that only receives from its first ${incoming ? 'offer' : 'answer'} on does not count, '
+            'until it sends', () {
+          fakeAsync((async) {
+            final h = _TestHarness(
+              clock: () => async.getClock(DateTime.utc(2026, 12, 12, 10, 0)).now(),
+              microphoneWatch: FakeMicrophoneWatch(),
+            );
+            unawaited(h.engine.start());
+            async.flushMicrotasks();
+            final announcement = buildTestSdp(direction: SdpDirection.sendonly);
+            late String id;
+            if (incoming) {
+              id = h.server.sendIncomingInvite(sdp: announcement);
+              async.flushMicrotasks();
+              unawaited(h.engine.answer(id));
+              async.flushMicrotasks();
+              h.server.sendAckForIncoming(id);
+            } else {
+              h.server.autoAnswerOutgoing = false;
+              unawaited(h.engine.dial('201').then((v) => id = v));
+              async.flushMicrotasks();
+              h.server.respondToOutgoingInvite(id, statusCode: 200, sdp: announcement);
+            }
+            async.flushMicrotasks();
+            expect(h.engine.state.callById(id)!.state, CallState.answered);
+            h.media.createdPeers.last
+              ..emitIceState(PeerIceState.connected)
+              ..nextStats = <RtcStatEntry>[capture(h.media.openedTracks.last, 0)];
+            async.elapse(const Duration(seconds: 30));
+            expect(missing(h, id), isFalse);
+
+            unawaited(h.server.sendRemoteReInvite(id, direction: SdpDirection.sendrecv));
+            async.elapse(const Duration(seconds: 10));
+            expect(missing(h, id), isTrue);
+            unawaited(h.dispose());
+            async.flushMicrotasks();
+          });
+        });
+      }
+
+      test('a quiet person is not told so: the microphone delivers silence', () {
+        run((async, h, id, pc) {
+          final mic = h.media.openedTracks.last;
+          pc.emitIceState(PeerIceState.connected);
+          for (var i = 0; i < 30; i++) {
+            pc.nextStats = <RtcStatEntry>[capture(mic, 2.0 * i)];
+            async.elapse(const Duration(seconds: 2));
+            expect(missing(h, id), isFalse);
+          }
+        });
+      });
+
+      test('nor while the call still connects, nor one who has muted, until they are heard again', () {
+        run((async, h, id, pc) {
+          pc.nextStats = <RtcStatEntry>[capture(h.media.openedTracks.last, 0)];
+          async.elapse(const Duration(seconds: 20));
+          expect(missing(h, id), isFalse, reason: 'not connected');
+          h.engine.setMuted(muted: true);
+          pc.emitIceState(PeerIceState.connected);
+          async.elapse(const Duration(seconds: 20));
+          h.engine.setMuted(muted: false);
+          async.flushMicrotasks();
+          expect(missing(h, id), isFalse, reason: 'muted until now');
+          async.elapse(const Duration(seconds: 8));
+          expect(missing(h, id), isTrue);
+        });
+      });
+
+      test('nor where the statistics do not say what was captured', () {
+        run((async, h, id, pc) {
+          pc
+            ..emitIceState(PeerIceState.connected)
+            ..nextStats = const <RtcStatEntry>[];
+          async.elapse(const Duration(seconds: 20));
+          expect(missing(h, id), isFalse);
+        });
+      });
+    });
+
     test('the microphones are watched only while a call is live', () {
       fakeAsync((async) {
         final watch = FakeMicrophoneWatch(<String>['headset']);
