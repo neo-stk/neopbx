@@ -131,22 +131,92 @@ func (e *Engine) phoneTransferOf(x *Leg, ev asterisk.ChannelTransfer) error {
 	return err
 }
 
-// declineTransfer tells a phone its transfer did not happen; it keeps its
-// call.
-func (e *Engine) declineTransfer(id asterisk.ChannelID) {
-	ctx, cancel := e.command()
-	defer cancel()
-	if err := e.port.TransferProgress(ctx, id, asterisk.TransferDeclined); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-		e.log.Warn("could not tell a phone its transfer was refused", "channel", id, "err", err)
+// transferTellTime is how long telling a phone how its transfer goes may take.
+const transferTellTime = 2 * time.Second
+
+// transferTellPause: a phone that couldn't be told is left alone for a while.
+const transferTellPause = 30 * time.Second
+
+// transferAnswer is what a phone is told about its transfer, and what comes
+// after it, told or not (nil for nothing).
+type transferAnswer struct {
+	state asterisk.TransferState
+	then  func()
+}
+
+func (a transferAnswer) over() {
+	if a.then != nil {
+		a.then()
 	}
 }
 
-// progress tells the phone behind l how its transfer goes.
-func (c *Call) progress(l *Leg, state asterisk.TransferState) {
-	id := l.Channel
-	c.Do("transfer progress", func(ctx context.Context, p asterisk.Port) error {
-		return p.TransferProgress(ctx, id, state)
+// tellTransfer tells the phone on a channel how its transfer goes, beside the
+// loop, so no other call and no step of this one waits for that phone. One
+// answer goes out at a time, in order. A refusal that waits already does for
+// the next one too, and after "answered" there is nothing more to say: the
+// call leaves the phone. During transferTellPause the phone is told nothing.
+func (e *Engine) tellTransfer(id asterisk.ChannelID, a transferAnswer) {
+	if e.transferPauses[id] != nil {
+		a.over()
+		return
+	}
+	waiting := e.transferAnswers[id]
+	if n := len(waiting); a.state == asterisk.TransferDeclined && (n > 1 || n == 1 && waiting[0].state != a.state) {
+		return
+	}
+	if e.transferAnswers == nil {
+		e.transferAnswers = map[asterisk.ChannelID][]transferAnswer{}
+	}
+	e.transferAnswers[id] = append(waiting, a)
+	if len(waiting) == 0 {
+		e.sendTransferAnswer(id)
+	}
+}
+
+func (e *Engine) sendTransferAnswer(id asterisk.ChannelID) {
+	a := e.transferAnswers[id][0]
+	e.besideFor(min(transferTellTime, e.cfg.CommandTimeout), func(ctx context.Context, p asterisk.Port) error {
+		return p.TransferProgress(ctx, id, a.state)
+	}, func(err error) {
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not tell a phone how its transfer went", "channel", id, "state", a.state, "err", err)
+		}
+		a.over()
+		rest := e.transferAnswers[id][1:]
+		if errors.Is(err, context.DeadlineExceeded) {
+			e.pauseTransferAnswers(id)
+			for _, a := range rest {
+				a.over()
+			}
+			rest = nil
+		}
+		if len(rest) > 0 {
+			e.transferAnswers[id] = rest
+			e.sendTransferAnswer(id)
+			return
+		}
+		delete(e.transferAnswers, id)
 	})
+}
+
+// pauseTransferAnswers begins a channel's transferTellPause; the channel's end
+// ends it too (resumeTransferAnswers).
+func (e *Engine) pauseTransferAnswers(id asterisk.ChannelID) {
+	if e.transferPauses == nil {
+		e.transferPauses = map[asterisk.ChannelID]*timer{}
+	}
+	e.transferPauses[id] = e.after(transferTellPause, func() { delete(e.transferPauses, id) })
+}
+
+func (e *Engine) resumeTransferAnswers(id asterisk.ChannelID) {
+	e.cancel(e.transferPauses[id])
+	delete(e.transferPauses, id)
+}
+
+// declineTransfer tells a phone its transfer did not happen; it keeps its
+// call.
+func (e *Engine) declineTransfer(id asterisk.ChannelID) {
+	e.tellTransfer(id, transferAnswer{state: asterisk.TransferDeclined})
 }
 
 // saveDirty saves every live call whose record changed.
@@ -334,9 +404,6 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 
 	// The transfer is taken.
 	taken = true
-	if phone {
-		c.progress(x, asterisk.TransferAnswered)
-	}
 	if d.Kind == DecideEmergency && !c.rec.Emergency {
 		// The call goes to an emergency number: it is an emergency call
 		// while the emergency service is on it (P138b)
@@ -344,7 +411,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		c.Logger().Warn("emergency call by transfer", "number", c.e.loggable(d.Number), "extension", u.Number)
 	}
 	c.closeSegment(string(LegTransferred))
-	c.letGo(x, LegTransferred)
+	c.letGoOf(x, phone)
 	if x == c.caller {
 		c.caller = r
 	}
@@ -426,13 +493,35 @@ func (c *Call) hangUpReplacedLater(y *Leg, result LegResult) {
 
 // letGo takes x out of the call's parties and hangs it up with result.
 func (c *Call) letGo(x *Leg, result LegResult) {
+	c.takeOut(x, result)
+	c.Hangup(x, asterisk.CauseNormal, result)
+}
+
+// letGoOf is letGo for the leg whose call was transferred. When its phone
+// asked for the transfer, the phone is told first that it worked. The leg
+// counts as gone at once, and it is hung up whether the phone could be told
+// or not.
+func (c *Call) letGoOf(x *Leg, phone bool) {
+	if !phone || x.Gone || x.unmade {
+		c.letGo(x, LegTransferred)
+		return
+	}
+	c.takeOut(x, LegTransferred)
+	x.leaving = true
+	c.hungUp(x, asterisk.CauseNormal, nil)
+	c.e.tellTransfer(x.Channel, transferAnswer{
+		state: asterisk.TransferAnswered, then: func() { c.askHangup(x, asterisk.CauseNormal) },
+	})
+}
+
+// takeOut takes x out of the call's parties with result.
+func (c *Call) takeOut(x *Leg, result LegResult) {
 	c.dropParty(x)
 	if c.holder == x {
 		c.holder = nil
 	}
 	x.Result = result
 	c.syncLeg(x)
-	c.Hangup(x, asterisk.CauseNormal, result)
 }
 
 // unholdFor stops the music Asterisk plays to l because another party's
@@ -534,9 +623,6 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if err1 != nil {
 		return err1
 	}
-	if phone {
-		c1.progress(x, asterisk.TransferAnswered)
-	}
 	c1.endAdd("")
 	c2.endAdd("")
 	// r2 moves from c2 into c1's bridge.
@@ -631,7 +717,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		if x.held {
 			c1.unholdFor(r1)
 		}
-		c1.letGo(x, LegTransferred)
+		c1.letGoOf(x, phone)
 		if x == c1.caller {
 			c1.caller = r1
 		}

@@ -445,6 +445,39 @@ func startServing(t *testing.T, ast *fakeAsterisk) (*Keeper, string, <-chan stru
 	return k, sock, done
 }
 
+// The server asks its keepers every few seconds for as long as it runs.
+func TestAskingAKeeperLeavesNoConnectionOpen(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opened, open atomic.Int32
+	srv := &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) }),
+		ConnState: func(_ net.Conn, s http.ConnState) {
+			switch s {
+			case http.StateNew:
+				opened.Add(1)
+				open.Add(1)
+			case http.StateClosed:
+				open.Add(-1)
+			}
+		},
+	}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	for range 3 {
+		if _, err := StatusOf(t.Context(), sock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Drain(t.Context(), sock); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the connections to close", func() bool { return opened.Load() == 4 && open.Load() == 0 })
+}
+
 // The status says the build and the start, so the server can take the
 // newest of two keepers (#2319).
 func TestTheStatusSaysTheVersionAndTheStart(t *testing.T) {

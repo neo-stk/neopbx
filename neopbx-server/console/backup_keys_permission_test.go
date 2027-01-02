@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -208,7 +209,22 @@ func TestABackupWithKeysAndItsTargetsAskForAStepUp(t *testing.T) {
 			owner.do(r.method, r.path, r.body).want(t, r.status, r.what+" after the step-up")
 		}
 		owner.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "the passphrase removed after the step-up")
+		backupEnds(t, owner)
 		script.do("PUT", "/api/backups/schedule", schedule(map[string]any{"passphrase": ""})).want(t, 200, "the passphrase left empty by the script")
 		script.do("PUT", "/api/backups/schedule", schedule(passphrase, tgt)).want(t, 200, "the script's schedule")
 	})
+}
+
+// backupEnds waits for a backup made by hand: it works beside the request, in
+// folders that go with the test.
+func backupEnds(t *testing.T, c *client) {
+	t.Helper()
+	for end := time.Now().Add(60 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if st := c.do("GET", "/api/backups/status", nil).want(t, 200, "backup status").data(); st["running"] == nil && st["last"] != nil {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("the backup does not end")
+		}
+	}
 }

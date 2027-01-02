@@ -1701,6 +1701,21 @@ check "go_back runs rollback --yes, records went_back and clears previous_versio
 
 UNIT_DIR=/etc/systemd/system
 
+# --- wait_link with Asterisk off (standby server) ---
+rm -f "$work/wl.sleeps"
+wl_out=$(
+	# shellcheck disable=SC2329
+	api() { echo '{"data":{"status":"ok","asterisk":"off"}}'; }
+	# shellcheck disable=SC2329
+	sleep() { echo s >>"$work/wl.sleeps"; }
+	wait_link 2>&1
+)
+wl_sleeps=0
+[ -f "$work/wl.sleeps" ] && wl_sleeps=$(wc -l <"$work/wl.sleeps")
+check "wait_link returns at once when Asterisk is off on a standby server" "0 0 1" \
+	"$wl_sleeps $(grep -c 'WARNING:' <<<"$wl_out") $(grep -c 'Asterisk is off' <<<"$wl_out")"
+rm -f "$work/wl.sleeps"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

@@ -122,8 +122,8 @@ func renderFailure(d *kit.Deps, r recipient, op backup.Operation) (pbxmail.Mail,
 	if len(failed) > 0 {
 		c.Facts = append(c.Facts, brandmail.Fact{Label: t("server.mail.backup_failed.targets", nil), Value: strings.Join(failed, ", ")})
 	}
-	if d.Config != nil && d.Config.PublicURL != "" {
-		c.Button, c.URL = t("server.mail.backup_failed.action", nil), d.ConsoleURL(d.Config.PublicURL, "/admin/settings/backup")
+	if base := d.PublicURL(context.Background()); base != "" {
+		c.Button, c.URL = t("server.mail.backup_failed.action", nil), d.ConsoleURL(base, "/admin/settings/backup")
 	}
 	c.Heading, c.Preheader = subject, c.Paragraphs[0]
 	text, html, err := brandmail.Render(c)

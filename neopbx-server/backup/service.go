@@ -133,6 +133,9 @@ type Service struct {
 	targetOptions target.Options
 	full          func(ctx context.Context, more int64) bool
 
+	// testing is held by the TestTarget that runs
+	testing sync.Mutex
+
 	mu      sync.Mutex
 	running *Operation
 	last    *Operation

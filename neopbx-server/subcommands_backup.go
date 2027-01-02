@@ -684,6 +684,11 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	details := map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}
 	if told {
 		kept.audit(details)
+		if len(kept.notCompared) > 0 {
+			if err := backup.NoteNotCompared(cfg.DataDir, kept.notCompared); err != nil {
+				log.Printf("WARN: note what could not be compared with the database from before: %v", err)
+			}
+		}
 	}
 	if res.FromTarget != "" {
 		details["target"] = res.FromTarget

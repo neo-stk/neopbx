@@ -362,17 +362,15 @@ func (s *Service) finish(j *job, d Done) {
 	s.kick()
 }
 
-// Run runs the queue until ctx ends: first the jobs a stopped server
-// left, then what comes.
+// Run runs the queue until ctx ends: the jobs a stopped server left, and
+// what comes.
 func (s *Service) Run(ctx context.Context) {
 	s.mu.Lock()
 	s.started = true
 	s.mu.Unlock()
-	if err := s.recover(ctx); err != nil {
-		s.log.Warn("could not pick up the unfinished speech jobs", "err", err)
-	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	wg.Go(func() { s.pickUpLeft(ctx) })
 	wg.Go(func() {
 		for {
 			err := s.recordingKey.ProtectExisting(ctx, s.o.Store, s.log)
@@ -410,58 +408,6 @@ func (s *Service) Run(ctx context.Context) {
 		case <-time.After(time.Minute):
 		}
 	}
-}
-
-// recover queues what a stopped server left: messages and recordings
-// whose transcript was asked for, and summaries.
-func (s *Service) recover(ctx context.Context) error {
-	if s.o.Voicemail != nil {
-		list, err := voicemail.PendingTranscripts(ctx, s.o.Store, MaxQueue)
-		if err != nil {
-			return err
-		}
-		for _, m := range list {
-			b, err := voicemail.GetBox(ctx, s.o.Store, m.BoxID)
-			if err != nil {
-				continue
-			}
-			s.queueVoicemail(m, b, b.Language)
-		}
-	}
-	if s.o.Recording != nil {
-		rows, err := s.o.Store.Query(ctx, `SELECT id, transcript_auto FROM recordings WHERE transcript_state = ? ORDER BY started_at LIMIT ?`,
-			recording.TranscriptPending, MaxQueue)
-		if err != nil {
-			return err
-		}
-		var jobs []*job
-		for rows.Next() {
-			var id string
-			var auto int
-			if err := rows.Scan(&id, &auto); err == nil {
-				jobs = append(jobs, &job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1, Auto: auto == 1})
-			}
-		}
-		rows.Close()
-		for _, j := range jobs {
-			s.add(j)
-		}
-	}
-	list, err := pendingSummaries(ctx, s.o.Store)
-	if err != nil {
-		return err
-	}
-	for _, p := range list {
-		s.add(&job{Kind: JobSummary, Source: p[0], SourceID: p[1], Priority: 2})
-	}
-	scores, err := pendingScores(ctx, s.o.Store)
-	if err != nil {
-		return err
-	}
-	for _, id := range scores {
-		s.add(&job{Kind: JobSentiment, Source: SourceRecording, SourceID: id, Priority: 2})
-	}
-	return nil
 }
 
 // QueueItem is a job as the status lists it.

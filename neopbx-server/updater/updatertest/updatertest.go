@@ -48,6 +48,15 @@ type Server struct {
 	// Requests counts the requests per path.
 	Requests map[string]int
 	slow     map[string]time.Duration
+	refused  bool
+}
+
+// RefuseTheAPI makes the API answer 403, as GitHub does at its limits. The page's
+// downloads go on.
+func (s *Server) RefuseTheAPI() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refused = true
 }
 
 type release struct {
@@ -66,7 +75,7 @@ func New(t testing.TB) *Server {
 
 // Source is an updater.Source on this server that trusts the test key.
 func (s *Server) Source() updater.Source {
-	return updater.Source{Base: s.URL + "/repos/neo-stk/neopbx", Keys: []ed25519.PublicKey{s.Key.Public().(ed25519.PublicKey)}}
+	return updater.Source{Base: s.URL + "/repos/neo-stk/neopbx", Web: s.URL + "/neo-stk/neopbx", Keys: []ed25519.PublicKey{s.Key.Public().(ed25519.PublicKey)}}
 }
 
 // Add publishes a release with the binary for the running platform,
@@ -165,7 +174,23 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return out
 	}
+	const page = "/neo-stk/neopbx/releases"
+	if rest, ok := strings.CutPrefix(r.URL.Path, page+"/latest/download/"); ok {
+		for i := len(s.releases) - 1; i >= 0; i-- {
+			if !s.releases[i].prerelease {
+				http.Redirect(w, r, "/download/"+s.releases[i].tag+"/"+rest, http.StatusFound)
+				return
+			}
+		}
+	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, page+"/download/"); ok {
+		http.Redirect(w, r, "/download/"+rest, http.StatusFound)
+		return
+	}
 	switch {
+	case s.refused && strings.HasPrefix(r.URL.Path, "/repos/"):
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message": "API rate limit exceeded"}`))
 	case r.URL.Path == base:
 		out := []rel{}
 		for i := len(s.releases) - 1; i >= 0; i-- {

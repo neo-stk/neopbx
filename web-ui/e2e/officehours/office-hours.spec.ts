@@ -59,8 +59,18 @@ test.describe('Office hours as the owner', () => {
 	test('the week grid takes a break on Saturday and saves it with the holidays', async ({ page }) => {
 		await openSeeded(page);
 		// Firefox runs after Chromium on the same server: start from a closed Saturday
+		// that is saved, since the page sends only what changed
 		const saturday = page.getByRole('switch', { name: 'Saturday open' });
-		if ((await saturday.getAttribute('aria-checked')) === 'true') await saturday.click();
+		if ((await saturday.getAttribute('aria-checked')) === 'true') {
+			await saturday.click();
+			const closed = page.waitForResponse(
+				(r) => r.request().method() === 'PATCH' && /\/api\/schedules\/\d+$/.test(r.url())
+			);
+			await page.getByRole('button', { name: 'Save', exact: true }).click();
+			expect((await closed).ok()).toBe(true);
+			await page.reload();
+			await expect(saturday).toHaveAttribute('aria-checked', 'false');
+		}
 		await saturday.click();
 		await page.getByLabel('Saturday, open from').fill('10:00');
 		await page.getByLabel('Saturday, open until').fill('09:00');

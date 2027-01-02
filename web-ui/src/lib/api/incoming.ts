@@ -11,6 +11,14 @@ import type { IVROption } from './ivr.ts';
 import type { Destination } from './schedules.ts';
 import { pageOf } from './users.ts';
 
+export const IncomingSchedule = v.object({
+	id: v.string(),
+	name: v.string(),
+	state: v.string(),
+	hidden: v.boolean()
+});
+export type IncomingSchedule = v.InferOutput<typeof IncomingSchedule>;
+
 export interface IncomingStep {
 	kind: string;
 	id: string;
@@ -18,6 +26,10 @@ export interface IncomingStep {
 	name: string;
 	hidden: boolean;
 	offline: boolean;
+	/** Office hours the path is not told for: calls take it only while they are open */
+	during: IncomingSchedule | null;
+	/** Some calls do not take this path, and it cannot tell which */
+	elsewhere: boolean;
 	when: string;
 	after_seconds: number;
 	reason: string;
@@ -36,19 +48,13 @@ export const IncomingStep: v.GenericSchema<IncomingStep> = v.object({
 	name: v.string(),
 	hidden: v.boolean(),
 	offline: v.boolean(),
+	during: v.nullable(IncomingSchedule),
+	elsewhere: v.boolean(),
 	when: v.string(),
 	after_seconds: v.number(),
 	reason: v.string(),
 	keys: v.nullable(v.array(v.object({ key: v.string(), step: v.lazy(() => IncomingStep) })))
 });
-
-export const IncomingSchedule = v.object({
-	id: v.string(),
-	name: v.string(),
-	state: v.string(),
-	hidden: v.boolean()
-});
-export type IncomingSchedule = v.InferOutput<typeof IncomingSchedule>;
 
 const Steps = v.array(IncomingStep);
 

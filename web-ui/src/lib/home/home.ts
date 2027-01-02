@@ -178,6 +178,19 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_asterisk_outdated_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'asterisk_update': {
+			const how = {
+				native: 'home.att_asterisk_update_native',
+				docker: 'home.att_asterisk_update_docker',
+				kubernetes: 'home.att_asterisk_update_kubernetes'
+			}[d.install ?? ''];
+			const why = t('home.att_asterisk_update_detail');
+			return {
+				title: t('home.att_asterisk_update_title'),
+				detail: how ? `${why} ${t(how, { command: d.command ?? '' })}` : why,
+				actionLabel: t('home.att_engine_action')
+			};
+		}
 		case 'opus_missing':
 			return {
 				title: t('home.att_opus_missing_title'),
@@ -523,6 +536,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: tn('home.att_flow_messages_title_one', 'home.att_flow_messages_title_other', item.count),
 				detail: t('home.att_flow_messages_detail', { names: d.names ?? formatNumber(item.count) }),
+				actionLabel: t('home.att_flow_messages_action')
+			};
+		case 'call_flow_numbers_internal':
+			return {
+				title: tn('home.att_flow_reach_title_one', 'home.att_flow_reach_title_other', item.count),
+				detail: t('home.att_flow_reach_detail', { names: d.names ?? formatNumber(item.count) }),
 				actionLabel: t('home.att_flow_messages_action')
 			};
 		case 'backup_failed': {
@@ -889,6 +908,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_rtp_small_title'),
 				detail: t('home.att_rtp_small_detail', { calls: d.calls ?? '', limits: d.limits ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'outside_calls_without_department':
+			return {
+				title: t('home.att_outside_at_once_title', { limit: d.limit ?? '' }),
+				detail: t('home.att_outside_at_once_detail', { calls: d.calls ?? '', limit: d.limit ?? '' }),
+				actionLabel: t('home.att_outside_at_once_action')
 			};
 		case 'update_ready':
 			return {

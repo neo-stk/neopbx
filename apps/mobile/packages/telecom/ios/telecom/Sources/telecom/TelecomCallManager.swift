@@ -522,6 +522,12 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     }
   }
 
+  func ensureDartRunning() {
+    if eventSink == nil {
+      _ = backgroundEngineStarter.ensureEngineRunning()
+    }
+  }
+
   /// Handles a push payload synchronously so PushKit VoIP pushes always report to CallKit immediately.
   func handlePushPayload(
     _ payload: WirePushWakePayload,

@@ -260,6 +260,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	// When it came in decides: a call-back that waits in a menu, a queue or
 	// a group past the window stays one
 	c.caller.calledBack = c.emergencyCallBack()
+	c.cameInWindow = e.inCallBackWindow()
 	if c.caller.calledBack {
 		c.lineStays(c.caller)
 	}
