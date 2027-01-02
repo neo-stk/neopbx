@@ -77,7 +77,7 @@ func (c *Call) DialOwnNumber(l *Leg) (*Leg, bool) {
 	c.Logger().Warn("the line did not take a forwarded call with its caller's number, tried again with the line's own; switch other numbers off on this line",
 		"trunk", l.Trunk)
 	c.Trace(TraceLine, trunkRef(l.Trunk), TraceOwnNumber)
-	c.After("outbound", left)
+	c.afterDial(again, "outbound", left)
 	c.LeaveSilent(again, l.rest)
 	return again, true
 }

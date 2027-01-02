@@ -1009,12 +1009,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 			if choice.atLast {
 				wait = connectSilence // its checks took too long
 			}
-			c.After(hearTimer, wait)
+			c.afterDial(leg, hearTimer, wait)
 		}
 		if rest > 0 {
 			// Both attempts share the line's time (o.ends)
 			o.limited = o.limited && o.hasNextHop()
-			c.After("outbound", rest)
+			c.afterDial(leg, "outbound", rest)
 		} else {
 			o.ends, o.limited = c.e.now().Add(c.e.cfg.OutboundRingTimeout), false
 			if o.emergency && !o.noSign && choice.Location == "" {
@@ -2211,7 +2211,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		if again, ok := c.DialOwnNumber(leg); ok {
 			o.leg, o.ends = again, leg.StartedAt.Add(c.e.cfg.OutboundRingTimeout)
 			if o.noSign {
-				c.After(hearTimer, c.e.firstWord(again.Trunk))
+				c.afterDial(again, hearTimer, c.e.firstWord(again.Trunk))
 			}
 			c.rec.CallerIDPresented = again.presentedOn()
 			return
@@ -2366,6 +2366,19 @@ func (c *Call) DialTrunk(choice TrunkChoice, anonymous bool) (*Leg, error) {
 		choice.ShownE164 = ""
 		return c.dialTrunk(choice, anonymous, nil, nil)
 	}
+	if err == nil && leg.awaitsPlace && leg.shown.ShownE164 != "" {
+		// The same for a dial that waits for its place
+		leg.instead = func() asterisk.OriginateRequest {
+			c.Logger().Info("Asterisk did not place a forwarded call with its caller's number, dialled with the line's own", "trunk", choice.TrunkID)
+			was := leg.presentedOn()
+			choice.ShownE164 = ""
+			req, _ := c.lineRequest(leg, choice, anonymous, nil, nil)
+			if c.rec.CallerIDPresented == was {
+				c.rec.CallerIDPresented = leg.presentedOn()
+			}
+			return req
+		}
+	}
 	return leg, err
 }
 
@@ -2409,6 +2422,29 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		}
 	}
 	c.addLeg(l)
+	timeout := c.e.cfg.OutboundRingTimeout
+	req, callLimit := c.lineRequest(l, choice, anonymous, into, extra)
+	if c.awaitPlace(l, callLimit, req) {
+		c.AfterDials("outbound", timeout)
+		return l, nil
+	}
+	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.Originate(ctx, req)
+		return err
+	})
+	if err != nil {
+		l.Result = LegUnavailable
+		l.gone(now)
+		l.Destroyed = true
+		c.syncLeg(l)
+		return l, err
+	}
+	c.After("outbound", timeout)
+	return l, nil
+}
+
+// lineRequest is the dial of a leg on its line, with how many calls the line takes at once.
+func (c *Call) lineRequest(l *Leg, choice TrunkChoice, anonymous bool, into *asterisk.DialplanTarget, extra map[string]string) (asterisk.OriginateRequest, int) {
 	// chan_pjsip writes From and P-Asserted-Identity from the outgoing
 	// channel's connected line. The dial names no caller channel, which
 	// would copy the caller's own number there, so the connected line
@@ -2521,8 +2557,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		vars["GEOLOC_PROFILE(allow_routing_use)"] = "yes"
 	}
 	l.countOnTrunk(c.rec.DepartmentID)
-	timeout := c.e.cfg.OutboundRingTimeout
-	limit := timeout + 5*time.Second
+	limit := c.e.cfg.OutboundRingTimeout + 5*time.Second
 	if choice.last {
 		// An Asterisk that stood still ends no line by its own limit that the
 		// call still waits for (staysAtRingTime)
@@ -2532,27 +2567,15 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	if choice.byAddress {
 		dial = "PJSIP/" + endpoint + "/sip:" + choice.Number + "@" + strings.TrimPrefix(c.e.addressOf(choice), "sip:")
 	}
-	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, asterisk.OriginateRequest{
-			ID:        l.Channel,
-			Endpoint:  dial,
-			CallerID:  shown,
-			Timeout:   limit,
-			AppArgs:   []string{"leg", c.ID},
-			Variables: vars,
-			Dialplan:  into,
-		})
-		return err
-	})
-	if err != nil {
-		l.Result = LegUnavailable
-		l.gone(now)
-		l.Destroyed = true
-		c.syncLeg(l)
-		return l, err
-	}
-	c.After("outbound", timeout)
-	return l, nil
+	return asterisk.OriginateRequest{
+		ID:        l.Channel,
+		Endpoint:  dial,
+		CallerID:  shown,
+		Timeout:   limit,
+		AppArgs:   []string{"leg", c.ID},
+		Variables: vars,
+		Dialplan:  into,
+	}, trunk.CallLimit
 }
 
 // endpoint is the PJSIP endpoint the choice dials: the line's, or its

@@ -79,6 +79,8 @@ type snoopRef struct {
 	call *Call
 	comp Companion
 	gone bool
+	// hangsUp is set while its hang-up is out at the end of the call: the bridge waits for it.
+	hangsUp bool
 	// mix is the recording of a conference room the channel listens for, in
 	// room, to the channel of; it has no companion of the call.
 	mix  *confMix
@@ -522,11 +524,25 @@ func (c *Call) SnoopFor(comp Companion, leg *Leg, id asterisk.ChannelID, spy ast
 // HangupSnoop ends a snoop channel a companion made.
 func (c *Call) HangupSnoop(id asterisk.ChannelID) {
 	ref, ok := c.e.snoops[id]
-	if !ok || ref.gone {
+	if !ok || ref.gone || ref.hangsUp {
 		return
 	}
-	err := c.Do("hang up snoop", func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) })
-	if err == nil || errors.Is(err, asterisk.ErrNotFound) {
+	ask := func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) }
+	if c.ending {
+		if !c.e.soon(ask, func(err error, late bool) {
+			ref.gone = ref.gone || err == nil || errors.Is(err, asterisk.ErrNotFound)
+			if late {
+				ref.hangsUp = false
+				c.hangups--
+				c.cleanedUp()
+			}
+		}) {
+			ref.hangsUp = true
+			c.hangups++
+		}
+		return
+	}
+	if err := c.Do("hang up snoop", ask); err == nil || errors.Is(err, asterisk.ErrNotFound) {
 		ref.gone = true
 	}
 }

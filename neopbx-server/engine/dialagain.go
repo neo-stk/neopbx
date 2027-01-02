@@ -117,16 +117,25 @@ func (c *Call) dialled(l *Leg, req asterisk.OriginateRequest, until time.Time, e
 	case !over && unanswered(err) && c.e.now().Before(until):
 		req.ID = c.renameLeg(l)
 		c.e.after(dialAgainWait, func() { c.tryDial(l, req, until) })
+	case !over && l.instead != nil && !unanswered(err):
+		req, l.instead = l.instead(), nil
+		req.ID = c.renameLeg(l)
+		c.tryDial(l, req, until)
 	default:
 		c.dialWent()
 		if over {
 			return
 		}
-		if !errors.Is(err, ErrNotRegistered) {
+		cause := asterisk.CauseSubscriberAbsent
+		switch {
+		case l.Trunk != "":
+			cause = asterisk.CauseCongestion // the next line has its turn
+			c.Logger().Warn("Asterisk did not make a channel on a line", "trunk", l.Trunk, "err", err)
+		case !errors.Is(err, ErrNotRegistered):
 			c.Logger().Warn("Asterisk did not make a channel; its phone counts as out of reach", "device", l.Device.ID, "err", err)
 		}
 		l.Result = LegUnavailable
-		c.e.dispatch(l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseSubscriberAbsent})
+		c.e.dispatch(l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: cause})
 	}
 	if c.dirty && !c.ended {
 		c.save()

@@ -391,6 +391,16 @@ type Engine struct {
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
+	// stepWaited is how long this step of the loop waited for answers of soon, soonOut since when
+	// those are out that it did not get.
+	stepWaited time.Duration
+	soonOut    map[chan error]time.Time
+	// placeWaits look again whether their line has a place (takePlace).
+	placeWaits []func()
+	// telling is set while the time of the last emergency call is on its way to Asterisk,
+	// tellNext the last one asked for (tellEmergencyAt).
+	telling  bool
+	tellNext string
 	// linesDown says since when a line's check gets no answer, by its endpoint.
 	linesDown map[string]time.Time
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
@@ -582,6 +592,7 @@ func (e *Engine) Run(ctx context.Context) error {
 			fn()
 			e.stepDone()
 		}
+		e.stepWaited = 0
 	}
 }
 
