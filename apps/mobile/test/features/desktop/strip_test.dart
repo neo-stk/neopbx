@@ -42,6 +42,16 @@ import '../../support/harness.dart';
 import '../../support/settings.dart';
 
 /// Calls that come after the app is up, as they do.
+/// Says late whether it is on the screen.
+class _SlowWindow extends FixedDesktopWindow {
+  _SlowWindow() : super(const DockCapabilities(DockMode.appBar));
+
+  final answer = Completer<bool>();
+
+  @override
+  Future<bool> visible() => answer.future;
+}
+
 class _Calls implements CallStateSource {
   final _changes = StreamController<CallViewState?>.broadcast();
 
@@ -1243,6 +1253,24 @@ void main() {
       await _settle(tester);
       expect(window.undocks, undocks + 1, reason: 'the frame and the window rules come back');
       expect(window.events.last, 'show');
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    testWidgets('a call answered before the window says that it is hidden brings no incoming window', (tester) async {
+      final calls = _Calls();
+      final window = _SlowWindow();
+      final (container, _) = await _pump(tester, callSource: calls, window: window);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window
+        ..shown = false
+        ..events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      window.answer.complete(false);
+      await _settle(tester);
+      expect(window.events, isEmpty);
       expect(container.read(stripProvider).popup, isFalse);
     }, variant: _desktop);
 

@@ -444,7 +444,7 @@ void main() {
           trayViewProvider.overrideWithValue(shown ?? view),
           callStarterProvider.overrideWithValue(calls),
           waitingHangupsProvider.overrideWithValue(hangups ?? const _NoHangups()),
-          emergencyUpProvider.overrideWithValue((_) => false),
+          anyEmergencyUpProvider.overrideWithValue(() => false),
           preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
           if (updates != null) updatesProvider.overrideWith(() => updates),

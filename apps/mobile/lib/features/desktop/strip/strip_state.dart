@@ -262,8 +262,8 @@ Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) asyn
   final popped = ref.read(stripProvider).popup;
   if (ringing && !popped && prev?.phase != CallPhase.incoming) {
     if (await window.visible() || !ref.mounted) return;
-    // Over by now, or the window is up for a call that rang meanwhile
-    if (ref.read(currentCallProvider).value == null || ref.read(stripProvider).popup) return;
+    // Over or answered by now, or the window is up for a call that rang meanwhile
+    if (ref.read(currentCallProvider).value?.phase != CallPhase.incoming || ref.read(stripProvider).popup) return;
     strip.setPopup(true);
     await window.popup(width: popupSize.width.round(), height: popupSize.height.round());
   } else if (!ringing && popped) {
