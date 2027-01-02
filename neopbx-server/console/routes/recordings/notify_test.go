@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/recording"
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
+	pbxmail "github.com/neo-stk/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/signinproof"
+	"github.com/neo-stk/neopbx/neopbx-server/console/static"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/recording"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // Recording storage alert mails format the time in the recipient's time zone,

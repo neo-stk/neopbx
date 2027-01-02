@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // The apps the SIP keeper kept while the server restarted (#3247). Their

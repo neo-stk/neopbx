@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
-	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/brandmail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/i18n"
+	pbxmail "github.com/neo-stk/neopbx/neopbx-server/console/mail"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/serverzone"
 )
 
 // Mailer queues the mails about new messages.

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/reports"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/reports"
 )
 
 // The seed gives the reports pages something to show: the support queue

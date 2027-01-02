@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/siplogins"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // TestEveryWayToAPhonesLoginsCounts (decision P98): a phone's URL, its QR

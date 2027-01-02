@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // ConferenceCompanion runs next to a conference room while people are in

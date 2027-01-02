@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/carriersim"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neo-stk/neopbx/neopbx-server/calls"
 )
 
 // movingCallerPerl calls from the carrier's address and, once the test says

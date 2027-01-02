@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // Where a picture came from.

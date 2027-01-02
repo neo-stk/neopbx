@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/go-text/typesetting/font"
-	"github.com/neodeskapp/neopbx/neopbx-server/pdfdoc/pdftest"
+	"github.com/neo-stk/neopbx/neopbx-server/pdfdoc/pdftest"
 )
 
 // TestEveryConsoleStringHasAFont: every character of every console

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakecrm"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakecrm"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeneodesk"
 )
 
 // The OAuth 2 sign-in at a lookup provider and what the web caller searches

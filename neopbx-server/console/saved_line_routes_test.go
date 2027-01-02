@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/calling"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // What an easybell line saved by 1.0.0 registers as (migration 0106) stays

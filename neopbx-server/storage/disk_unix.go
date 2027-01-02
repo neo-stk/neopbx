@@ -2,7 +2,7 @@
 
 package storage
 
-import "github.com/neodeskapp/neopbx/neopbx-server/diskspace"
+import "github.com/neo-stk/neopbx/neopbx-server/diskspace"
 
 // diskSpace is the size and the free space for unprivileged users of the
 // file system path is on, and its device.

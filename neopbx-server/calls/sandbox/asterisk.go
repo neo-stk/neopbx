@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/docker"
 )
 
 // AsteriskBin is the Asterisk binary in the image.

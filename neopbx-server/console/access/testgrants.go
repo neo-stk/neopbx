@@ -1,6 +1,6 @@
 package access
 
-import "github.com/neodeskapp/neopbx/neopbx-server/auth"
+import "github.com/neo-stk/neopbx/neopbx-server/auth"
 
 // TestGrants are grants of an account without a system role that holds
 // the listed permissions in each department, for tests of the parts that

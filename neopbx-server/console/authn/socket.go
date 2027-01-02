@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/console/allowfrom"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/console/session"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // SocketSession is the browser session behind a long-lived socket that

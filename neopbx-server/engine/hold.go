@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Hold comes two ways:

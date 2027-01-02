@@ -3,7 +3,7 @@ package store_test
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store/storetest"
 )
 
 // TestPostgresRunsWithoutItsJIT: it takes seconds to compile a report that

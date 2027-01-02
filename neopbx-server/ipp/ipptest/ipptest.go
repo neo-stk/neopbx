@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // Job is a job the printer got.

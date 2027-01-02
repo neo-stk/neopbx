@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Companion runs next to a call's application once the call is answered,

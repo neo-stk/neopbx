@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // listener is a TCP port the start opens or must leave free, and the

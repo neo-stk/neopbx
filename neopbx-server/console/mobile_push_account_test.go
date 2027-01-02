@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/relay"
-	"github.com/neodeskapp/neopbx/relay/protocol"
-	"github.com/neodeskapp/neopbx/relay/pushfake"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/relay"
+	"github.com/neo-stk/neopbx/relay/protocol"
+	"github.com/neo-stk/neopbx/relay/pushfake"
 )
 
 // A person without an extension registers their phone for the account's

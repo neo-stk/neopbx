@@ -3,7 +3,7 @@ package bridges
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
+	"github.com/neo-stk/neopbx/neopbx-server/bridges"
 )
 
 // What lets more outside calls in over a bridge, or lets another server place

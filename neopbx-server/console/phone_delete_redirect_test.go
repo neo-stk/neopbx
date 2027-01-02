@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
-	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
+	"github.com/neo-stk/neopbx/neopbx-server/console/siplogins"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning"
+	"github.com/neo-stk/neopbx/neopbx-server/provisioning/dbstore"
 )
 
 // failingPhoneDelete fails the first delete of a phone after the vendor's

@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // RuleOrder works out the positions that put the outbound rules of list

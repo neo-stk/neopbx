@@ -3,7 +3,7 @@ package pbx
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neo-stk/neopbx/neopbx-server/logging"
 )
 
 // A line that signs in for a whole block of numbers (RFC 6140, #211) needs

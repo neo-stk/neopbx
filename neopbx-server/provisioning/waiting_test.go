@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neo-stk/neopbx/neopbx-server/certs"
 )
 
 // A DECT base's page says since when the base lacks its settings of now:
