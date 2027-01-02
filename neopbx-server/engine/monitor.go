@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Helpers for a call that listens to another call: listen, whisper and

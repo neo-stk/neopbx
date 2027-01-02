@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/console/appsession"
+	"github.com/neo-stk/neopbx/neopbx-server/console/authn"
+	"github.com/neo-stk/neopbx/neopbx-server/console/kit"
 )
 
 var errMustEnrol = errors.New("app sign-in: the account must enrol a second factor")

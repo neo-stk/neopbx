@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // Controller runs commands on Asterisk's remote console.

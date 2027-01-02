@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/target"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The name of a copy has the SHA-256 of the file, so that the server can tell

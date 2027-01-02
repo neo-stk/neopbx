@@ -27,7 +27,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
+	"github.com/neo-stk/neopbx/neopbx-server/console/ssrfguard"
 )
 
 // The kinds of target.

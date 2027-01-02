@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // TestBigSystemRouteSpeed measures the list routes on a big system: 3,000

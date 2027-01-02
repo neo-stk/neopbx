@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neo-stk/neopbx/neopbx-server/audio"
 )
 
 // A 48 kHz upload is converted at 16 kHz, the highest rate written, so

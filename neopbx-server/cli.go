@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pbxcli"
+	"github.com/neo-stk/neopbx/neopbx-server/pbxcli"
 )
 
 // The command line (package pbxcli) lives in the server binary. It runs

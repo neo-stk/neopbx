@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neo-stk/neopbx/neopbx-server/speech"
 )
 
 // Program is the file name of the helper in the engine folder.

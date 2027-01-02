@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/imap"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/imaptest"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail/imap"
+	"github.com/neo-stk/neopbx/neopbx-server/console/mail/imaptest"
 )
 
 func TestTheClientReadsAndFlagsMails(t *testing.T) {

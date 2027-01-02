@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A contact is found by e-mail address (#2842): only providers whose mapping

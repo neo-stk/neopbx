@@ -8,7 +8,7 @@
 // a native desktop app can take the window over and keep the printer.
 package faxprinter
 
-import "github.com/neodeskapp/neopbx/neopbx-server/ipp"
+import "github.com/neo-stk/neopbx/neopbx-server/ipp"
 
 // The messages are package ipp's, which the server prints with too.
 type (

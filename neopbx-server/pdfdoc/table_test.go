@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pdfdoc/pdftest"
+	"github.com/neo-stk/neopbx/neopbx-server/pdfdoc/pdftest"
 )
 
 // TestTableRepeatsItsHeadersOnEveryPage: a table longer than a page

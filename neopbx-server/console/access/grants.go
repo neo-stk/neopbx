@@ -34,7 +34,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neo-stk/neopbx/neopbx-server/auth"
 )
 
 // Level is a panel access level.

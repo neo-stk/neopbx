@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+import "github.com/neo-stk/neopbx/neopbx-server/console/contract"
 
 // App invitations (docs/app-sign-in.md, Invitation): the owner makes a new
 // account without a password in every role's turn, each role tries to

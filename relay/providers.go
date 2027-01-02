@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/relay/protocol"
+	"github.com/neo-stk/neopbx/relay/protocol"
 )
 
 const (

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
-	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
-	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/paper"
+	"github.com/neo-stk/neopbx/neopbx-server/faxprinter"
+	"github.com/neo-stk/neopbx/neopbx-server/ipp"
 )
 
 // edge is the border every sheet keeps, in inches.

@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
 )
 
 // The second process is this test binary. As a test wants it, it starts

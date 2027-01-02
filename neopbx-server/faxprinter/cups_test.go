@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // fakeCUPSD answers on a Unix socket as cupsd does: 401 with PeerCred

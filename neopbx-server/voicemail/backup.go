@@ -3,8 +3,8 @@ package voicemail
 import (
 	"path/filepath"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // Messages and greetings are files next to their rows, so a backup holds

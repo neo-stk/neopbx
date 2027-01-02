@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/discord"
-	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
+	"github.com/neo-stk/neopbx/neopbx-server/discord"
+	"github.com/neo-stk/neopbx/neopbx-server/discord/discordfake"
 )
 
 // A voice gateway that delivers its DAVE messages late, twice, out of

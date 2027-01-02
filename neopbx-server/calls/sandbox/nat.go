@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
+	"github.com/neo-stk/neopbx/neopbx-server/calls/docker"
 )
 
 // A server behind a NAT, as in an office: Asterisk's machine has a private

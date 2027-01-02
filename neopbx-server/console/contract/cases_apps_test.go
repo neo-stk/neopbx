@@ -2,7 +2,7 @@
 
 package contract_test
 
-import "github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+import "github.com/neo-stk/neopbx/neopbx-server/console/contract"
 
 func init() {
 	version := map[string]string{"X-NeoPBX-App-Version": "1"}

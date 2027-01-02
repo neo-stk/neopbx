@@ -9,7 +9,7 @@ import (
 	"image/png"
 	"net/url"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
+	"github.com/neo-stk/neopbx/neopbx-server/console/contract"
 )
 
 // What the console's shell asks around every page: the bootstrap, the

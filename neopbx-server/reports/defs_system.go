@@ -1,7 +1,7 @@
 package reports
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
 	"strings"
 )
 

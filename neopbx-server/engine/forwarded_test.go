@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // Only the leg of the caller who came in counts: a leg this server dialled that
