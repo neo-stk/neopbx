@@ -1347,11 +1347,9 @@ class SignInFlow extends Notifier<SignInState> {
     }
   }
 
-  /// The person saved the recovery codes: store the phone system.
-  Future<void> recoveryCodesSaved() {
-    state = state.copyWith(recoveryCodes: const []);
-    return finishSetup();
-  }
+  /// The person saved the recovery codes: store the phone system. They stay on
+  /// the screen until it is stored.
+  Future<void> recoveryCodesSaved() => finishSetup();
 
   /// The sign-in is set: rotate to the full session and store the phone
   /// system like any other sign-in. The setup stays open until it is stored,
@@ -1508,6 +1506,7 @@ class SignInFlow extends Notifier<SignInState> {
     state = state.copyWith(
       step: SignInStep.done,
       busy: false,
+      recoveryCodes: const [],
       signedOutReason: AppSignOutReason.none,
       clearPendingEnrolment: true,
     );

@@ -238,11 +238,27 @@ void main() {
     await keyring.write('push.sys-1', 'old');
     keyring.refuseDeletes = true;
     expect(await repo.deleteSecret('sys-1', 'push.sys-1'), isFalse);
+    expect(repo.deleteFailures.value, {'sys-1'});
     keyring.refuseDeletes = false;
     await repo.keepSecret('push.sys-1');
+    expect(repo.deleteFailures.value, isEmpty, reason: 'nothing is left behind any more');
     await keyring.write('push.sys-1', 'new');
     await repo.retryDeletes();
     expect(keyring.values['push.sys-1'], 'new');
+  });
+
+  test('Settings says that something is left behind until all of it is gone', () async {
+    keyring.refuseDeletes = true;
+    await expectLater(repo.forgetSession(system, sessionId: 'app-sess-1'), throwsA(isA<SessionDeleteFailed>()));
+    for (final key in ['push.sys-1', 'sip.sys-1']) {
+      await keyring.write(key, 'old');
+      expect(await repo.deleteSecret('sys-1', key), isFalse);
+    }
+    await repo.keepSecret('push.sys-1');
+    expect(repo.deleteFailures.value, {'sys-1'});
+    keyring.refuseDeletes = false;
+    await repo.retryDeletes();
+    expect(repo.deleteFailures.value, isEmpty);
   });
 
   test('a session ended here is never read again, also by a new start, while its item is still there', () async {

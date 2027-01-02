@@ -302,7 +302,8 @@ class FaxController extends AsyncNotifier<FaxState> {
 
   Future<void> loadMore() async {
     final current = state.value;
-    if (current == null || current.loadingMore || !current.hasMore) return;
+    // Another box chosen, its first page on its way: this list may stay all the same
+    if (current == null || current.loadingMore || !current.hasMore || current.boxId != _listed) return;
     final gen = _gen;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
