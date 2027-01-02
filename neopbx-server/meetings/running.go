@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/backup/copies"
+	"github.com/neo-stk/neopbx/neopbx-server/console/auditlog"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // The drive with the recordings can go or come back while one runs (#2925).

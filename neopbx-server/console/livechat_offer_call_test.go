@@ -3,7 +3,7 @@ package console
 import (
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // A widget's offer of a call (#516) through the admin routes: it is set,

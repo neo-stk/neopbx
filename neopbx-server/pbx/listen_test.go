@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
 )
 
 // NEOPBX_SIP_BIND puts every SIP listener and the audio on one address

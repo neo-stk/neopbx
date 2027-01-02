@@ -3,7 +3,7 @@ package pbx
 import (
 	"context"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // SendFax starts a fax call for an extension (engine.SendFax).

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/fake"
 )
 
 // TestTheOwnPhoneListensWithoutAPINAndTheLampGoesOut: *97 from the

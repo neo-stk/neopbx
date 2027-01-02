@@ -3,7 +3,7 @@ package queues
 import (
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neo-stk/neopbx/neopbx-server/engine"
 )
 
 // placeCallback calls a booked callback back once it is the caller's

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
 )
 
 // DestinationOption is a destination people can pick: its reference, the

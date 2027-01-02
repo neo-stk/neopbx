@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
-	"github.com/neodeskapp/neopbx/neopbx-server/updater"
+	"github.com/neo-stk/neopbx/neopbx-server/console/config"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/dbupdate"
+	"github.com/neo-stk/neopbx/neopbx-server/updater"
 )
 
 // lastRan makes the data folder of a server that ran an older version.

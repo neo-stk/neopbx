@@ -3,8 +3,8 @@ package live
 import (
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
-	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neo-stk/neopbx/neopbx-server/console/httpx"
+	"github.com/neo-stk/neopbx/neopbx-server/events"
 )
 
 // The types of the messages of parking, conference rooms and hot desking.

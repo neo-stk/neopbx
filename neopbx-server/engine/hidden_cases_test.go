@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/engine/hiddencases"
+	"github.com/neo-stk/neopbx/neopbx-server/engine/hiddencases"
 )
 
 // The engine reads each case as the line entry of the dial plan does

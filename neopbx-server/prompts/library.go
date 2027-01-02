@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/prompts/pack"
+	"github.com/neo-stk/neopbx/neopbx-server/prompts/pack"
 )
 
 // The language order the resolver uses, first match wins:

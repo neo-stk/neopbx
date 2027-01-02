@@ -3,7 +3,7 @@ package engine
 import (
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // Asterisk gives a recording only about half of the audio of a channel it

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/examplenumbers"
-	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neo-stk/neopbx/neopbx-server/examplenumbers"
+	"github.com/neo-stk/neopbx/neopbx-server/phonefarm"
 )
 
 func TestParseRecordsJoinsTheLinesOfACall(t *testing.T) {

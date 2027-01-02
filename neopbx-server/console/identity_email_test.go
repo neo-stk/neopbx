@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeoidc"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeoidc"
 )
 
 // The e-mail address a provider sends: it follows the provider at each

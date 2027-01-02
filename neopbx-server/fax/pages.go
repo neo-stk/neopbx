@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neo-stk/neopbx/neopbx-server/fax/document"
 )
 
 // Pictures of a fax's pages for the web caller: one page of a stored fax,

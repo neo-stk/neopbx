@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
 )
 
 // What people do (the presence group) goes to a webhook only while the person

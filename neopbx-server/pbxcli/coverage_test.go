@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
+	"github.com/neo-stk/neopbx/neopbx-server/openapi"
 )
 
 // specOperation is what the coverage tests read of an operation in

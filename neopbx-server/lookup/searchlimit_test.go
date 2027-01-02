@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakecrm"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neo-stk/neopbx/neopbx-server/console/access"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakecrm"
+	"github.com/neo-stk/neopbx/neopbx-server/internal/fakeneodesk"
 )
 
 func TestSearchesAreLimitedByPersonAndProvider(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
+	"github.com/neo-stk/neopbx/neopbx-server/console/branding"
 )
 
 // favicon is the NeoPBX favicon, the file of web-ui/static/img/brand

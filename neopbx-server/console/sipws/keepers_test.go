@@ -15,7 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
+	"github.com/neo-stk/neopbx/neopbx-server/sipkeep"
 )
 
 // keeperAt starts a SIP keeper of version for ast at socket; "" is a

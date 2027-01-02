@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neo-stk/neopbx/neopbx-server/backup"
 )
 
 // writeRestoreFile puts one of the files a restore leaves into the data

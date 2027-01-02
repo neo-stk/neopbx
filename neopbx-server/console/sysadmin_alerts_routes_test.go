@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/alerts"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
+	"github.com/neo-stk/neopbx/neopbx-server/alerts"
+	"github.com/neo-stk/neopbx/neopbx-server/console/store"
+	"github.com/neo-stk/neopbx/neopbx-server/eventlog"
 )
 
 func TestSystemNotificationsMailEachTopicOncePerInterval(t *testing.T) {

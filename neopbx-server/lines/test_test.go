@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // fakeAsterisk plays Asterisk for a connection test on a clock of its

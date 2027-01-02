@@ -5,14 +5,14 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
+	"github.com/neo-stk/neopbx/neopbx-server/sipfirewall"
 	"net/netip"
 	"slices"
 	"sync/atomic"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
-	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neo-stk/neopbx/neopbx-server/pbx"
 )
 
 // Part writes the address list into Asterisk's configuration: the blocked

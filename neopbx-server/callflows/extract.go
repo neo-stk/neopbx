@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
+	"github.com/neo-stk/neopbx/neopbx-server/callflows/expr"
 )
 
 // extract takes values out of a JSON answer by dotted paths

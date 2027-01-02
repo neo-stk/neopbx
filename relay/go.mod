@@ -1,4 +1,4 @@
-module github.com/neodeskapp/neopbx/relay
+module github.com/neo-stk/neopbx/relay
 
 go 1.26.0
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neo-stk/neopbx/neopbx-server/asterisk"
 )
 
 // tone has a caller hear the ringing tone from now on, or no more. Asterisk is asked beside the

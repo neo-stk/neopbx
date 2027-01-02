@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/examplenumbers"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neo-stk/neopbx/neopbx-server/examplenumbers"
+	"github.com/neo-stk/neopbx/neopbx-server/numbering"
 )
 
 // numbersTable is where the table of numbers-check lives, from the root.
