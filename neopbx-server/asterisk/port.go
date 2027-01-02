@@ -42,6 +42,9 @@ type Port interface {
 	Originate(ctx context.Context, req OriginateRequest) (Channel, error)
 	// Channel returns a channel's current state.
 	Channel(ctx context.Context, id ChannelID) (Channel, error)
+	// Channels returns the current state of every channel Asterisk has, those of
+	// other applications and of the dialplan too, in one question.
+	Channels(ctx context.Context) ([]Channel, error)
 	// Answer answers a channel that rings in the application.
 	Answer(ctx context.Context, id ChannelID) error
 	// Ring sends ringing to the channel's far end; StopRing ends it.

@@ -176,6 +176,19 @@ image and cannot do it: `res_pjsip` refuses to unload while it is in use (ARI an
 `modules.conf` and `asterisk.conf` are read only when the process starts. A restart takes about
 ten seconds: Asterisk waits that long for the ARI application's task processor on the way down.
 
+### Open files
+
+Every call needs files and sockets of Asterisk's: a call of two about ten, and about 18 when it is recorded.
+systemd lets it have 65,536 (`LimitNOFILE`), a container often only 1,024 at first, which 55 to 100 calls use
+up. So the server writes `maxfiles = 65536` into `asterisk.conf`, and Asterisk raises its limit to it when it
+starts. When the machine allows the server's own container less than that, it writes that number instead:
+Asterisk would stay at 1,024 when it asks for more than it may have. `asterisk -rx "core show settings"` says
+what it has. The other containers need nothing: the server, the SIP keeper, the meetings' fence and LiveKit's
+programs are written in Go, which raises the limit by itself, and Valkey does so too.
+
+The calls at once also need ports for sound, two for each side of a call: the default range
+10082 to 10999 is enough for about 229 calls of two ([install.md](install.md), `NEOPBX_RTP_PORT_END`).
+
 ### The control socket
 
 Everything in the server that runs a console command shares one `pbx.Control` (`pbx.NewControl`). Asterisk

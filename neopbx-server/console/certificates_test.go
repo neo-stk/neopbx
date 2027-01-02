@@ -262,6 +262,14 @@ func TestCertificateHostAndConsoleAddressStayOneAddress(t *testing.T) {
 		if a := address(); a != "https://pbx.fernhill-it.example" {
 			t.Errorf("the address does not follow the host name: %v", a)
 		}
+		// Saving another account setting with the derived address echoed back
+		// must not pin server.public_url and block later host name changes
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example", "sessions_per_account": 7}).want(t, 200, "unchanged derived address")
+		owner.do("PATCH", "/api/certificates/settings", map[string]any{"public_host": "pbx2.fernhill-it.example"}).want(t, 200, "rename host while address follows it")
+		if a := address(); a != "https://pbx2.fernhill-it.example" {
+			t.Errorf("the address stopped following the host name: %v", a)
+		}
+		owner.do("PATCH", "/api/certificates/settings", map[string]any{"public_host": "pbx.fernhill-it.example"}).want(t, 200, "host back")
 		if a := owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://console.fernhill-it.example"}); a.status != 409 || a.code() != "console_address_mismatch" {
 			t.Errorf("an address on another host: %d %s", a.status, a.raw)
 		}

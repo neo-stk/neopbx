@@ -33,9 +33,7 @@ func (v voicemailSeam) Queue(m voicemail.Message, b voicemail.Box, language stri
 // queueVoicemail queues a message's transcript. A full queue gives the
 // message up at once, so its mail goes out without the text.
 func (s *Service) queueVoicemail(m voicemail.Message, b voicemail.Box, boxLanguage string) {
-	lang := s.language(boxLanguage)
-	id := strconv.FormatInt(m.ID, 10)
-	if !s.add(&job{Kind: JobTranscript, Source: SourceVoicemail, SourceID: id, Language: lang, Priority: 0, Auto: m.TranscriptAuto}) {
+	if !s.add(voicemailJob(s, m, boxLanguage)) {
 		s.log.Warn("the speech queue is full; a voicemail message goes without a transcript", "message", m.ID)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

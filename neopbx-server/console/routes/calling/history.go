@@ -93,6 +93,7 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 	slices.SortStableFunc(events, func(a, b historyEvent) int {
 		return cmp.Or(b.At.Time.Compare(a.At.Time), cmp.Compare(a.Kind, b.Kind), cmp.Compare(b.ID, a.ID))
 	})
+	events = events[:min(len(events), maxHistoryDepth)]
 	events = events[min(offset, len(events)):]
 	// No page reaches past the depth, so the total ends there too
 	kit.OK(w, r, page(slices.Clip(append([]historyEvent{}, events[:min(limit, len(events))]...)), min(total, maxHistoryDepth), limit, offset))

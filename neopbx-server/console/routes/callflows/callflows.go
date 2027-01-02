@@ -70,6 +70,12 @@ func Register(d *kit.Deps, a *authn.Service, flows *callflows.Store, discord *di
 		Hours: func(ctx context.Context, id string, at time.Time) (engine.HoursState, error) {
 			return schedules.New(d.Store).HoursState(ctx, id, at)
 		},
+		Guard: func() engine.CallGuard {
+			if d.Calling == nil {
+				return nil
+			}
+			return d.Calling.Guard()
+		},
 		// A try runs the published versions of the flows it runs.
 		Flows: flows}
 	// The prompts play as long as on a call: call.seconds and time-outs

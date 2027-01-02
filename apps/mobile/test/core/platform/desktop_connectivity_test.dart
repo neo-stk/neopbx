@@ -38,28 +38,37 @@ void main() {
     late _Route route;
     late List<String> servers;
     late bool named;
+    late int lookups;
     late List<NetworkStatus> said;
     late DesktopConnectivityMonitor monitor;
 
     // testWidgets for its clock, and because it finds a timer left behind
-    void run(String what, Future<void> Function(Future<void> Function(Duration) elapse) body) =>
-        testWidgets(what, (tester) async {
-          route = _Route();
-          servers = ['pbx.fernhill.example'];
-          named = true;
-          said = [];
-          monitor = DesktopConnectivityMonitor(
-            servers: () => servers,
-            route: () => route,
-            lookup: (host) async => named ? [InternetAddress('198.51.100.7')] : throw const SocketException('no name'),
-          );
-          final sub = monitor.changes.listen(said.add);
-          await tester.pump(const Duration(seconds: 10));
-          await body(tester.pump);
-          // Awaited, the end of a stream never comes on this clock
-          unawaited(sub.cancel());
-          unawaited(monitor.dispose());
-        });
+    void run(
+      String what,
+      Future<void> Function(Future<void> Function(Duration) elapse) body, {
+      bool startsOffline = false,
+    }) => testWidgets(what, (tester) async {
+      route = _Route();
+      servers = ['pbx.fernhill.example'];
+      named = !startsOffline;
+      if (startsOffline) route.from = null;
+      said = [];
+      lookups = 0;
+      monitor = DesktopConnectivityMonitor(
+        servers: () => servers,
+        route: () => route,
+        lookup: (host) async {
+          lookups++;
+          return named ? [InternetAddress('198.51.100.7')] : throw const SocketException('no name');
+        },
+      );
+      final sub = monitor.changes.listen(said.add);
+      await tester.pump(const Duration(seconds: 10));
+      await body(tester.pump);
+      // Awaited, the end of a stream never comes on this clock
+      unawaited(sub.cancel());
+      unawaited(monitor.dispose());
+    });
 
     run('says nothing while its network stays', (elapse) async {
       await elapse(const Duration(minutes: 5));
@@ -86,6 +95,38 @@ void main() {
       await elapse(const Duration(seconds: 3));
       expect(said.last.connected, isTrue);
       expect(said, hasLength(2));
+    });
+
+    run('says that the network is there when the app started without one', (elapse) async {
+      expect(said, isEmpty);
+      route.from = '192.0.2.10';
+      named = true;
+      await elapse(const Duration(seconds: 3));
+      expect(said.single.connected, isTrue);
+    }, startsOffline: true);
+
+    run('says that the network is gone right after it changed, and that the same one is back', (elapse) async {
+      route.from = '203.0.113.4';
+      while (said.isEmpty) {
+        await elapse(const Duration(milliseconds: 100));
+      }
+      route.from = null;
+      named = false;
+      await elapse(const Duration(seconds: 3));
+      expect(said.last.connected, isFalse);
+      route.from = '203.0.113.4';
+      named = true;
+      await elapse(const Duration(seconds: 3));
+      expect(said.map((n) => n.connected), [true, false, true]);
+    });
+
+    run('looks its servers up again on another network', (elapse) async {
+      final asked = lookups;
+      await elapse(const Duration(minutes: 1));
+      expect(lookups, asked);
+      route.from = '203.0.113.4';
+      await elapse(const Duration(minutes: 1));
+      expect(lookups, asked + 1);
     });
 
     run('does not say a network it only passes through', (elapse) async {

@@ -203,6 +203,9 @@ func (f *Fake) respondLocked(c *channel, b Behaviour) {
 	case b.Progress:
 		f.afterLocked(c, b.RespondAfter, func() {
 			f.emitLocked(asterisk.Dial{At: f.at(), Caller: f.snapshotLocked(c.caller), Peer: c.Channel, Status: asterisk.DialProgress})
+			if b.AnswerAfter > 0 {
+				f.afterLocked(c, b.AnswerAfter, func() { f.answerByPhoneLocked(c) })
+			}
 		})
 	default:
 		f.afterLocked(c, b.RespondAfter, func() {
@@ -256,6 +259,20 @@ func (f *Fake) sendDigitsLocked(c *channel, digits string) {
 			}
 		}
 	}
+}
+
+// Channels lists every channel.
+func (f *Fake) Channels(ctx context.Context) ([]asterisk.Channel, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "list channels"); err != nil {
+		return nil, err
+	}
+	var out []asterisk.Channel
+	for _, c := range f.channels {
+		out = append(out, c.Channel)
+	}
+	return out, nil
 }
 
 // Channel returns a channel.

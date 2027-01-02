@@ -549,12 +549,12 @@ func TestAnUnreadableEventIsTriedAgain(t *testing.T) {
 			}
 		}
 		exec(`ALTER TABLE webhook_events RENAME TO webhook_events_away`)
-		r.s.attempt(ctx, mustID(d.ID))
+		r.attempt(mustID(d.ID))
 		exec(`ALTER TABLE webhook_events_away RENAME TO webhook_events`)
 		if d = r.deliveries(w)[0]; d.Status != StatusPending || d.Attempts != 2 {
 			t.Fatalf("after a read that failed: %+v", d)
 		}
-		r.s.attempt(ctx, mustID(d.ID))
+		r.attempt(mustID(d.ID))
 		if d = r.deliveries(w)[0]; d.Status != StatusSucceeded {
 			t.Errorf("once the event can be read: %+v", d)
 		}
@@ -593,4 +593,107 @@ func TestCallRecordsDoNotWaitForOneAnother(t *testing.T) {
 			t.Fatalf("%d of %d records after %s", n, calls, calls*delay/2)
 		}
 	}
+}
+
+// attempt makes an attempt of a delivery now, whenever it is due.
+func (r *rig) attempt(id int64) {
+	r.t.Helper()
+	c := claim{id, r.s.o.Now().Add(lockFor)}
+	if _, err := r.s.o.DB.Exec(r.t.Context(), `UPDATE webhook_deliveries SET locked_until = ? WHERE id = ?`, store.TimeValue(c.lock), id); err != nil {
+		r.t.Fatal(err)
+	}
+	r.s.attempt(r.t.Context(), c)
+}
+
+// A delayed failure from an old receiver does not overwrite a cancelled
+// delivery or disable a webhook that was already pointed at a new address.
+func TestLateResponseFromReplacedWebhookDoesNotPauseNewTarget(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		r := newRig(t, db)
+		arrived := make(chan struct{})
+		release := make(chan struct{})
+		oldRecv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			close(arrived)
+			<-release
+			w.WriteHeader(http.StatusGone)
+		}))
+		defer oldRecv.Close()
+		newRecv := newReceiver(t, http.StatusOK)
+
+		w, _ := r.create("CRM", oldRecv.URL, []string{TypeCallStarted, TypeCallEnded}, 0)
+		r.s.Emit(ctx, TypeCallStarted, "1", exampleCall(TypeCallStarted))
+		sem := make(chan struct{}, 2)
+		var wg sync.WaitGroup
+		r.s.Step(ctx, sem, &wg)
+		<-arrived
+
+		oldID := r.deliveries(w)[0].ID
+		// Point the webhook at the new working receiver while the old 410 is in flight.
+		err := db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			w, err = r.s.Update(ctx, tx, owner, w.id(), Input{
+				Name: w.Name, URL: newRecv.URL, Events: w.Events,
+				AllowedNetworks: w.AllowedNetworks, Enabled: true,
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.s.Changed()
+		r.s.Emit(ctx, TypeCallEnded, "1", exampleCall(TypeCallEnded))
+
+		close(release)
+		wg.Wait()
+
+		got, err := Get(ctx, db, w.id())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Enabled || got.PausedReason != "" || got.Failures != 0 {
+			t.Errorf("updated webhook after late 410: enabled=%v reason=%q failures=%d", got.Enabled, got.PausedReason, got.Failures)
+		}
+		oldDel, err := GetDelivery(ctx, db, owner, w.id(), mustID(oldID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if oldDel.Status != StatusCancelled {
+			t.Errorf("cancelled delivery changed to %q", oldDel.Status)
+		}
+
+		r.step()
+		if n := len(newRecv.requests()); n != 1 {
+			t.Errorf("new receiver got %d requests, want 1", n)
+		}
+	})
+}
+
+// An attempt about to begin as the webhook gets a new address sends nothing
+// there: the event was meant for the old one.
+func TestAnAttemptThatLostItsDeliverySendsNothing(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		r := newRig(t, db)
+		before, after := newReceiver(t, http.StatusOK), newReceiver(t, http.StatusOK)
+		w, _ := r.create("CRM", before.URL, []string{TypeCallStarted}, 0)
+		r.s.Emit(ctx, TypeCallStarted, "1", exampleCall(TypeCallStarted))
+		if _, err := r.s.fanOut(ctx); err != nil {
+			t.Fatal(err)
+		}
+		due, err := r.s.claimDue(ctx, 20)
+		if err != nil || len(due) != 1 {
+			t.Fatalf("due %v: %v", due, err)
+		}
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			_, err := r.s.Update(ctx, tx, owner, w.id(), Input{Name: w.Name, URL: after.URL, Events: w.Events, AllowedNetworks: w.AllowedNetworks, Enabled: true})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		r.s.attempt(ctx, due[0])
+		if n, m := len(before.requests()), len(after.requests()); n != 0 || m != 0 {
+			t.Errorf("%d requests to the old address and %d to the new one", n, m)
+		}
+	})
 }

@@ -110,6 +110,12 @@ const (
 	// an address that is not typed out (#545).
 	FindMailRecording = "mail_recording_invalid"
 	FindMailRecipient = "mail_recording_recipient"
+	// FindReachInternal: nobody chose what the step may reach, and as the
+	// number comes from the caller it reaches internal numbers only.
+	// FindReachOpen: the same with a number from elsewhere, which may go
+	// outside.
+	FindReachInternal = "number_reach_internal"
+	FindReachOpen     = "number_reach_open"
 )
 
 // FindingCodes lists every code, so a test can check each has its
@@ -120,7 +126,7 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
 	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindMusic, FindDiscordAnswers, FindDiscordWrites, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
-	FindMailRecording, FindMailRecipient}
+	FindMailRecording, FindMailRecipient, FindReachInternal, FindReachOpen}
 
 // Env is what the check asks the server: whether the prompts,
 // destinations, schedules, extensions and secrets a document names
@@ -152,6 +158,11 @@ type Env struct {
 	// Flow reports whether another flow with this id exists and is in the
 	// flow's reach; the flow itself is not another.
 	Flow func(id string) bool
+	// Others are the published versions of the other flows that may run this
+	// one or be run by it, by id; it is asked only when the check needs to
+	// know where a variable's value comes from. Nil or an error takes what
+	// another flow gives back as the caller's.
+	Others func() (map[string]*Program, error)
 	// Self is the flow's own id: a transfer or a fallback to it starts the
 	// flow again from the top, which is warned about (#1013).
 	Self string
@@ -310,6 +321,7 @@ func Check(doc Document, env Env) (*Program, []Finding) {
 	c.configs()
 	c.graph()
 	c.recordWithoutYes()
+	c.numberReach()
 	if c.out == nil {
 		c.out = []Finding{}
 	}

@@ -55,6 +55,11 @@ type Options struct {
 	// Check has Asterisk ask devices ("dev-5") whether they are there, once
 	// their site's gateway is back; nil leaves that to Asterisk's own rounds.
 	Check func(ctx context.Context, users []string)
+	// Calls lists the calls Asterisk has with the devices of says yes to ("dev-5"). With
+	// it the calls of a site keep their sound when the server starts anew; nil leaves
+	// them silent. With an error Asterisk could not tell about all of them; without a connection to it
+	// that is ErrNotYet.
+	Calls func(ctx context.Context, of func(device string) bool) ([]LiveCall, error)
 	// Secrets opens the passwords of the sites' own emergency lines; without it
 	// no gateway gets such a line.
 	Secrets Secrets
@@ -77,6 +82,8 @@ type Service struct {
 	tests    map[int64]*LineTest // the last test call of each site
 	reports  map[int64]*reportShare
 	ports    *ports
+
+	looks looks
 
 	amu      sync.Mutex
 	assign   Assignment
@@ -166,6 +173,11 @@ type siteConn struct {
 	media  *sbc.Media
 	ctx    context.Context
 	cancel context.CancelFunc
+	// began is when the relay did, nextLook when the next look for calls from before it
+	// may be (missed), in nanoseconds, and pause the time to that one (takeBack).
+	began    time.Time
+	nextLook atomic.Int64
+	pause    time.Duration
 
 	mu        sync.Mutex
 	link      sbc.Link
@@ -614,11 +626,12 @@ func (s *Service) attach(site Site, l sbc.Link, remote string, line lineConn) *s
 	sc := s.live[site.ID]
 	if sc == nil {
 		ctx, cancel := context.WithCancel(context.Background())
-		sc = &siteConn{s: s, id: site.ID, name: site.Name, bind: s.o.Bind(site.ID), flows: map[string]*flow{}, ctx: ctx, cancel: cancel}
+		sc = &siteConn{s: s, id: site.ID, name: site.Name, bind: s.o.Bind(site.ID), flows: map[string]*flow{}, ctx: ctx, cancel: cancel, began: time.Now()}
 		sc.media = &sbc.Media{Bind: sc.bind, Advertise: sc.bind, Max: maxMedia, Target: s.o.AsteriskMedia,
-			Emergency: numbering.EmergencyAnywhere, Send: sc.sendMedia}
+			Emergency: numbering.EmergencyAnywhere, Send: sc.sendMedia, Missed: sc.missed}
 		s.live[site.ID] = sc
 		go sc.sweep()
+		sc.missed()
 		sc.mu.Lock()
 		s.mu.Unlock()
 		sc.reopen()

@@ -446,6 +446,15 @@ describe('the bar of a running call', () => {
 		expect(on.large).toHaveBeenCalledOnce();
 	});
 
+	test('a recorded call says Recording, not Record, which reads like a button; another says nothing', () => {
+		const { unmount } = bar({ recordingSeconds: 12 });
+		expect(screen.getByRole('button', { name: /^Nordlicht Bäckerei .*Recording/ })).toBeVisible();
+		expect(screen.queryByText('Record')).toBeNull();
+		unmount();
+		bar();
+		expect(screen.queryByText(/Record/)).toBeNull();
+	});
+
 	test('on hold offers Resume and says since when; a second call leaves no room for a transfer', () => {
 		bar({ held: true, heldSeconds: 42 }, { two: true });
 		expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();

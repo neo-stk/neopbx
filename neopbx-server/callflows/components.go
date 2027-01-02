@@ -139,6 +139,9 @@ type (
 		// Number is a template that gives an outside number in E.164 or as
 		// dialled.
 		Number string `json:"number"`
+		// Reach is what a number from a template may reach: ReachInternal or
+		// ReachOutside; "" is a step from before the setting (reach.go).
+		Reach string `json:"reach,omitempty"`
 	}
 
 	DiscordConfig struct {
@@ -279,6 +282,9 @@ type (
 		Number      string `json:"number"`
 		// When is "now" or "after_call": a callback once the caller hung up.
 		When string `json:"when"`
+		// Reach is as a transfer's. Without it the caller's own number is
+		// called back.
+		Reach string `json:"reach,omitempty"`
 	}
 
 	LogConfig struct {
@@ -515,7 +521,8 @@ var Components = []Component{
 	{Type: TypeTransfer, Category: "call", Terminal: true, Ports: []Port{{Name: "after_call", Optional: true}},
 		config: func() any { return &TransferConfig{} },
 		Fields: []Field{{Name: "target", Kind: FieldChoice, Required: true, Options: []string{"destination", "number"}, Default: "destination"},
-			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate}}},
+			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate},
+			{Name: "reach", Kind: FieldChoice, Options: reaches, Default: ReachInternal}}},
 	{Type: TypeDiscord, Category: "call", Terminal: true, Waits: true,
 		Ports: append(ports(string(engine.DiscordNoAnswer), string(engine.DiscordUnavailable)),
 			Port{Name: string(engine.DiscordNotAllowed), Optional: true}, Port{Name: string(engine.DiscordEnded), Optional: true}, Port{Name: string(engine.DiscordTimeUp), Optional: true},
@@ -587,7 +594,8 @@ var Components = []Component{
 		Fields: []Field{{Name: "event", Kind: FieldText, Required: true}, {Name: "variables", Kind: FieldVariables}}},
 	{Type: TypeMakeCall, Category: "phone_system", Ports: ports("next"), config: func() any { return &MakeCallConfig{} },
 		Fields: []Field{{Name: "extension_id", Kind: FieldExtension, Required: true}, {Name: "number", Kind: FieldTemplate, Required: true},
-			{Name: "when", Kind: FieldChoice, Required: true, Options: []string{"now", "after_call"}, Default: "after_call"}}},
+			{Name: "when", Kind: FieldChoice, Required: true, Options: []string{"now", "after_call"}, Default: "after_call"},
+			{Name: "reach", Kind: FieldChoice, Options: reaches, Default: ReachInternal}}},
 	{Type: TypeTagCall, Category: "phone_system", Ports: ports("next"), config: func() any { return &TagCallConfig{} },
 		Fields: []Field{{Name: "tag", Kind: FieldText, Required: true}}},
 	{Type: TypeShowCallerAs, Category: "phone_system", Ports: ports("next"), config: func() any { return &ShowCallerAsConfig{} },

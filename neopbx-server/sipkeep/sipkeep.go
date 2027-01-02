@@ -675,7 +675,8 @@ func Drain(ctx context.Context, socket string) (State, error) {
 }
 
 func keeperCall(ctx context.Context, socket, method, path string, out *State) error {
-	hc := &http.Client{Transport: &http.Transport{DialContext: ownUserDial(socket)}}
+	// Each call has a client of its own, so nobody would use an idle connection again
+	hc := &http.Client{Transport: &http.Transport{DialContext: ownUserDial(socket), DisableKeepAlives: true}}
 	req, err := http.NewRequestWithContext(ctx, method, "http://keeper"+path, nil)
 	if err != nil {
 		return err

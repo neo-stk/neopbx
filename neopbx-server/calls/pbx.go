@@ -152,6 +152,10 @@ type Setup struct {
 	// for the test that is its own authority.
 	Certificate     func(asterisk, tests string) (certPEM, keyPEM []byte, err error)
 	OmitFailureLogs bool
+	// Provokes are parts of the warnings the test has Asterisk write on
+	// purpose: they are no fault of the configuration when they come while it
+	// starts.
+	Provokes []string
 	// IPv6 puts the PBX's Asterisk on an IPv6 network of the run too, so
 	// it has a global IPv6 host address as a hosted server does (#256).
 	// The phones stay on IPv4.
@@ -568,9 +572,14 @@ func Start(t *testing.T, s Setup) *PBX {
 	cancel()
 	ctx, stop := context.WithTimeout(context.Background(), time.Minute)
 	defer stop()
-	if problems, err := p.Asterisk.Problems(ctx); err != nil {
+	problems, err := p.Asterisk.Problems(ctx)
+	if err != nil {
 		t.Fatal(err)
-	} else if len(problems) > 0 {
+	}
+	problems = slices.DeleteFunc(problems, func(line string) bool {
+		return slices.ContainsFunc(s.Provokes, func(part string) bool { return strings.Contains(line, part) })
+	})
+	if len(problems) > 0 {
 		if s.OmitFailureLogs {
 			t.Fatalf("Asterisk reported %d warnings while loading the configuration", len(problems))
 		}

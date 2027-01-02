@@ -103,6 +103,11 @@ type Config struct {
 	// database, for the failsafe (astconf.EmergencyAtKey). It runs beside the
 	// loop. Nil leaves it out.
 	KeepEmergencyAt func(ctx context.Context, at time.Time) error
+	// FailsafeEmergencyAt reads from Asterisk's database when the failsafe's last
+	// emergency call ended, zero for none (astconf.FailsafeEmergencyKey). It runs
+	// beside the loop. Nil reads the global variable only, which an Asterisk that
+	// started again has forgotten.
+	FailsafeEmergencyAt func(ctx context.Context) (time.Time, error)
 	// EmergencyDialled hears of each call to an emergency number, also one a
 	// transfer makes, once its first line was dialled (#2696). It runs in the
 	// loop and must not block. A help line such as 988 tells nobody. Nil drops
@@ -292,6 +297,12 @@ type Engine struct {
 	// kept are the devices the SIP keeper holds without their app since the
 	// server's restart (kept.go, #3247)
 	kept map[string]*keptDevice
+	// transferAnswers are the answers to phones about their transfers, by
+	// channel: the first is on its way, the others wait for it (transfer.go)
+	transferAnswers map[asterisk.ChannelID][]transferAnswer
+	// transferPauses are the channels whose phones could not be told and are
+	// left alone for a while (transfer.go)
+	transferPauses map[asterisk.ChannelID]*timer
 	// goneINVITEs are the INVITEs of clients that are gone and whose call
 	// is not here yet, by SIP Call-ID (keepermove.go)
 	goneINVITEs map[string]goneINVITE
@@ -411,8 +422,14 @@ type Engine struct {
 	// were up, for the takeover; no other one is read once noHistory is set, and
 	// the journal adds what is missing (CallRecord.Continued).
 	emergenciesUnread bool
-	histories         map[string]CallHistory
-	noHistory         bool
+	// unshownAt is when an emergency call was last up of which nobody knows the
+	// number it showed: one the failsafe placed, or one whose record names none. It
+	// counts for the limits of outside calls only (inCallBackWindow).
+	// failsafeUnread: Asterisk has not said yet when the failsafe had one.
+	unshownAt      time.Time
+	failsafeUnread bool
+	histories      map[string]CallHistory
+	noHistory      bool
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
@@ -852,6 +869,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 	case asterisk.ConnectionRestored:
 		e.contacts.Forget()
 		clear(e.linesDown)
+	case asterisk.ChannelDestroyed:
+		e.resumeTransferAnswers(ev.Channel.ID)
+	case asterisk.StasisEnd:
+		e.resumeTransferAnswers(ev.Channel.ID)
 	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
@@ -889,6 +910,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		// Snapshot writes that waited for the connection
 		e.snaps.next()
 		e.tellFailsafe() // an Asterisk that started again has forgotten it
+		e.askFailsafe(0)
 		for name, g := range e.givenUp {
 			e.lookFor(name, g) // it may have begun unseen
 		}

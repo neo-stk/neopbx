@@ -64,6 +64,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { searchWord } from '#lib/util/searchword.svelte.ts';
 	import RecordingSheet from './RecordingSheet.svelte';
 
 	const PAGE_SIZE = 50;
@@ -135,24 +136,10 @@
 		void goto(link(`${base}${viewSearch(next)}`), { replace: true, reset: false });
 	}
 
-	let searchInput = $state(untrack(() => view.number));
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const value = searchInput.trim();
-		if (value === untrack(() => view.number)) return;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => show({ ...untrack(() => view), number: value, page: 1 }), 250);
-		return () => clearTimeout(searchTimer);
-	});
-	// Only a change of the search in the address may set the field: another
-	// filter changing the address must not undo what is being typed.
-	const viewSearched = $derived(view.number);
-	$effect(() => {
-		const value = viewSearched;
-		untrack(() => {
-			if (value !== searchInput.trim()) searchInput = value;
-		});
-	});
+	const typed = searchWord(
+		() => view.number,
+		(word) => show({ ...view, number: word, page: 1 })
+	);
 
 	const directionOptions = $derived([
 		{ value: '', label: t('recordings.direction_any') },
@@ -332,7 +319,7 @@
 	<section class="section" aria-labelledby="recordings-title">
 		<h2 id="recordings-title" class="sr-only">{t('server.nav.recordings')}</h2>
 		<Toolbar class="recording-filters">
-			{#snippet search()}<SearchField label={t('recordings.search')} bind:value={searchInput} />{/snippet}
+			{#snippet search()}<SearchField label={t('recordings.search')} bind:value={typed.text} />{/snippet}
 			<Select
 				class="direction-filter"
 				aria-label={t('recordings.col_direction')}
