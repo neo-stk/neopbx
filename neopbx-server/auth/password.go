@@ -90,6 +90,22 @@ func UseTestCost() {
 	cost.Store(1000)
 }
 
+// spent counts the rounds this process did for passwords.
+var spent atomic.Int64
+
+// SpentRounds is how many rounds the process did for passwords so far: what a
+// check costs, however busy the machine is (tests).
+func SpentRounds() int64 { return spent.Load() }
+
+// derive does the work of a password hash.
+func derive(password string, salt []byte, iterations, length int) ([]byte, error) {
+	key, err := pbkdf2.Key(sha256.New, password, salt, iterations, length)
+	if err == nil {
+		spent.Add(int64(iterations))
+	}
+	return key, err
+}
+
 // HashPassword makes the stored form of a password at
 // PasswordIterations.
 func HashPassword(password string) (string, error) {
@@ -103,7 +119,7 @@ func HashPasswordFrom(random io.Reader, iterations int, password string) (string
 	if _, err := io.ReadFull(random, salt); err != nil {
 		return "", fmt.Errorf("auth: make a salt: %w", err)
 	}
-	key, err := pbkdf2.Key(sha256.New, password, salt, iterations, keyLength)
+	key, err := derive(password, salt, iterations, keyLength)
 	if err != nil {
 		return "", fmt.Errorf("auth: hash the password: %w", err)
 	}
@@ -118,7 +134,7 @@ func VerifyPassword(stored, password string) bool {
 	if !ok {
 		return false
 	}
-	got, err := pbkdf2.Key(sha256.New, password, salt, iterations, len(want))
+	got, err := derive(password, salt, iterations, len(want))
 	if err != nil {
 		return false
 	}
@@ -130,7 +146,7 @@ func VerifyPassword(stored, password string) bool {
 // it is not told apart by its time.
 func SpendPasswordTime(password string) {
 	salt := []byte(strings.Repeat("x", saltLength))
-	_, _ = pbkdf2.Key(sha256.New, password, salt, int(cost.Load()), keyLength)
+	_, _ = derive(password, salt, int(cost.Load()), keyLength)
 }
 
 // NeedsRehash reports a stored hash made with fewer iterations than new

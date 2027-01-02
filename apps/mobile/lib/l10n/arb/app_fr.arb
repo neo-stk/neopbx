@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Non distribué",
   "chatDeliveryQueued": "En attente d'envoi",
   "chatDeliverySent": "Envoyé",
+  "chatDeliveryUnknown": "On ne sait pas s'il est parti",
   "chatDepartment": "Service",
   "chatDepartmentConversation": "Tout le monde dans le service",
   "chatDraftPrefix": "Brouillon : {text}",

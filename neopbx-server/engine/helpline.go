@@ -178,6 +178,7 @@ func (e *Engine) judgeHeld() {
 			c.helpLine = true
 		}
 		if c.rec.Emergency {
+			e.noteUnshown(e.now())
 			c.Logger().Warn("emergency call taken by the failsafe", "number", e.loggable(c.rec.To.Number))
 		}
 		c.save()

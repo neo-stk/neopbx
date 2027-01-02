@@ -210,6 +210,8 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 			a.varsDurableJSON, a.varsQueued = string(b), string(b)
 		}
 	}
+	// The snapshot does not say where a value another flow gave back came from
+	a.knows(a.p.returned())
 	a.loops = st.Loops
 	if a.loops == nil {
 		a.loops = map[string]int{}

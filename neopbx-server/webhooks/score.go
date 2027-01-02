@@ -95,10 +95,11 @@ func (s *Service) forget(a *attemptResult, deliveryID int64, plain Event) {
 }
 
 // holdBack leaves a locked delivery for later. It is no attempt.
-func (s *Service) holdBack(ctx context.Context, id int64) {
+func (s *Service) holdBack(ctx context.Context, c claim) {
 	now := s.o.Now()
-	if _, err := s.o.DB.Exec(context.WithoutCancel(ctx), `UPDATE webhook_deliveries SET locked_until = NULL, next_attempt_at = ?, updated_at = ?
-		WHERE id = ? AND status = 'pending'`, store.TimeValue(now.Add(scoreEvery)), store.TimeValue(now), id); err != nil {
-		logging.Logf("webhooks", "ERROR: hold back delivery %d: %v", id, err)
+	held, args := c.held()
+	if _, err := s.o.DB.Exec(context.WithoutCancel(ctx), `UPDATE webhook_deliveries SET locked_until = NULL, next_attempt_at = ?, updated_at = ?`+held,
+		append([]any{store.TimeValue(now.Add(scoreEvery)), store.TimeValue(now)}, args...)...); err != nil {
+		logging.Logf("webhooks", "ERROR: hold back delivery %d: %v", c.id, err)
 	}
 }

@@ -164,7 +164,9 @@ type May struct {
 	// and PUT /api/users/{id}/sign-in-source, which take account.edit in every department (P151, #1826).
 	ReleaseDirectoryEntry bool `json:"release_directory_entry"`
 	// EditExtension and DeleteExtension: the extension's routes
-	// (extension.edit, extension.delete in its department).
+	// (extension.edit, extension.delete in its department). For a person
+	// without an extension EditExtension says whether the reader may give
+	// them one: POST /api/extensions.
 	EditExtension   bool `json:"edit_extension"`
 	DeleteExtension bool `json:"delete_extension"`
 	// EditStatus: the extension's status (one's own, or status.edit or
@@ -204,6 +206,11 @@ func (h *handlers) may(ctx context.Context, g *access.Grants, p Person, id int64
 		own := id == g.AccountID && g.ActsForSelf() || m.EditExtension
 		m.EditStatus = own || g.HasIn("status.edit", dept)
 		m.EditForwarding = own || g.HasIn("forwarding.edit", dept)
+	} else {
+		var err error
+		if m.EditExtension, err = h.mayAddExtension(ctx, g, id); err != nil {
+			return m, err
+		}
 	}
 	if box, ok := routeutil.ParseID(p.VoicemailBoxID); ok {
 		var dept int64
@@ -214,6 +221,35 @@ func (h *handlers) may(ctx context.Context, g *access.Grants, p Person, id int64
 		m.EditVoicemail = err == nil && g.HasIn("voicemail.edit", dept)
 	}
 	return m, nil
+}
+
+// mayAddExtension reports whether the reader may give the account its
+// extension: extension.edit in a department the account can have one in, and
+// no extension yet, also none the reader does not see.
+func (h *handlers) mayAddExtension(ctx context.Context, g *access.Grants, id int64) (bool, error) {
+	scope := g.Scope("extension.edit")
+	if scope.None() {
+		return false, nil
+	}
+	var has int
+	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM extensions WHERE account_id = ?`, id).Scan(&has); err != nil || has > 0 {
+		return false, err
+	}
+	target, err := access.Load(ctx, h.d.Store, id)
+	if err != nil {
+		return false, err
+	}
+	if scope.All {
+		// Without a department and a system role no department takes them
+		return target.SystemRole != "" || len(target.Memberships()) > 0, nil
+	}
+	for d := range target.Memberships() {
+		if scope.Contains(d) {
+			return true, nil
+		}
+	}
+	// A system role reaches every department without a membership
+	return target.SystemRole != "" && (id == g.AccountID && g.ActsForSelf() || g.CanManage(target, "account.edit")), nil
 }
 
 // candidate is what the list reads of every account it may show before

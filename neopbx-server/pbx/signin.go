@@ -133,6 +133,19 @@ func (b AsteriskBuild) Outdated() bool {
 	return b.Read && b.Level < ExpectedAsteriskLevel
 }
 
+// replacedBuilds are the recipe tags of builds of the expected level that a later
+// one replaced: they can do all this server asks for, and are to be updated all the
+// same. A tag not named here, such as one of somebody's own build, is left alone.
+var replacedBuilds = map[string]bool{
+	"24.0.0-b2ee9753e4bb": true,
+	"24.0.0-97e897fb324e": true,
+}
+
+// Replaced reports whether the build is one of replacedBuilds and not Outdated.
+func (b AsteriskBuild) Replaced() bool {
+	return b.Level >= ExpectedAsteriskLevel && replacedBuilds[b.Ref]
+}
+
 var buildUserRE = regexp.MustCompile(`built by (.+?) @ `)
 var levelRE = regexp.MustCompile(`^neopbx level ([0-9]+) (\S+)$`)
 
@@ -189,14 +202,16 @@ func (s *Service) readBuild(ctx context.Context) {
 		logging.Logf("pbx", "WARN: Asterisk did not say which build it is: %v", err)
 		return
 	}
-	if !b.Outdated() {
+	if !b.Outdated() && !b.Replaced() {
 		return
 	}
 	s.mu.Lock()
 	said := s.outdatedSaid
 	s.outdatedSaid = true
 	s.mu.Unlock()
-	if b.User == "" {
+	if b.Replaced() {
+		logging.Logf("pbx", "WARN: a later build of Asterisk replaced this one (%s); update it at a moment without calls", b.Ref)
+	} else if b.User == "" {
 		logging.Logf("pbx", "WARN: Asterisk did not name its build, so it is not the build this server expects (level %d) and the sign-in guard is off; update NeoPBX at a moment without calls, and if the Asterisk image is pinned, remove the pin", ExpectedAsteriskLevel)
 	} else {
 		logging.Logf("pbx", "WARN: Asterisk is not the build this server expects (level %d, %q; expected level %d); update NeoPBX at a moment without calls, and if the Asterisk image is pinned, remove the pin", b.Level, b.User, ExpectedAsteriskLevel)
@@ -410,4 +425,15 @@ func (s *Service) AsteriskOutdated() (b AsteriskBuild, ok bool) {
 		return AsteriskBuild{}, false
 	}
 	return s.st.build, true
+}
+
+// AsteriskReplaced returns the build of the connected Asterisk when a later one of
+// the same level replaced it (AsteriskBuild.Replaced).
+func (s *Service) AsteriskReplaced() (b AsteriskBuild, ok bool) {
+	if s == nil {
+		return AsteriskBuild{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.build, s.st.connected && s.st.build.Replaced()
 }

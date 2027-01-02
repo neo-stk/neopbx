@@ -94,14 +94,23 @@ func TestTheLiveStateSeesASharedPhoneAsItsPerson(t *testing.T) {
 }
 
 // What the engine's parts say is in the language the caller chose in a menu
-// or a call flow, before the server's.
+// or a call flow, before the server's, which may change while it runs.
 func TestTheSpeakerTakesTheCallersLanguage(t *testing.T) {
 	lib := prompts.NewLibrary(prompts.MustLoad())
 	lib.SetAnnouncements(map[string]prompts.Announcement{"1": {Files: map[string]string{"de": "/a/de", "en": "/a/en"}}})
-	call := &engine.Call{}
-	call.SetValue(engine.ValueLanguage, "en")
-	media, err := speaker(lib, "de")(call, engine.Say{Key: "announcement.1"})
-	if err != nil || len(media) != 1 || !strings.Contains(media[0], "/a/en") {
-		t.Fatalf("a caller who chose English hears %v, %v", media, err)
+	server := "de"
+	speak := speaker(lib, func() string { return server })
+	hears := func(what, want string, call *engine.Call) {
+		t.Helper()
+		media, err := speak(call, engine.Say{Key: "announcement.1"})
+		if err != nil || len(media) != 1 || !strings.Contains(media[0], want) {
+			t.Errorf("%s hears %v, %v", what, media, err)
+		}
 	}
+	chose := &engine.Call{}
+	chose.SetValue(engine.ValueLanguage, "en")
+	hears("a caller who chose English", "/a/en", chose)
+	hears("a caller who chose none", "/a/de", &engine.Call{})
+	server = "en"
+	hears("a caller after the server's language changed", "/a/en", &engine.Call{})
 }

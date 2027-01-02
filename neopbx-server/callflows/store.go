@@ -2,15 +2,18 @@ package callflows
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -198,6 +201,9 @@ func ScopedEnv(ctx context.Context, q store.Querier, flowID, dept int64) (Env, e
 			f, err := Get(ctx, q, n)
 			return err == nil && f.DepartmentID == dept
 		},
+		Others: func() (map[string]*Program, error) {
+			return publishedPrograms(ctx, q, `f.department_id = ? AND f.id <> ?`, dept, flowID)
+		},
 		Self: func() string {
 			if flowID == 0 {
 				return ""
@@ -272,6 +278,65 @@ func (s *Store) load(ctx context.Context) (map[int64]*Running, error) {
 		r.Program, r.Secrets, r.Hosts = prog, secrets, hosts
 	}
 	return out, nil
+}
+
+// LimitedNumbers lists the flows of the scope, by name, whose published
+// version has a step that reaches internal numbers because the number comes
+// from the caller and nobody chose what the step may reach.
+func LimitedNumbers(ctx context.Context, q store.Querier, scope access.Scope) ([]Flow, error) {
+	programs, err := publishedPrograms(ctx, q, `1 = 1`)
+	if err != nil {
+		return nil, err
+	}
+	var out []Flow
+	for id, o := range originsAcross(programs) {
+		if !programs[id].limitedNumbers(o) {
+			continue
+		}
+		n, _ := strconv.ParseInt(id, 10, 64)
+		f, err := Get(ctx, q, n)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		if err == nil && scope.Contains(f.DepartmentID) {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b Flow) int { return cmp.Or(strings.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID)) })
+	return out, nil
+}
+
+// unreadable are the published versions publishedPrograms warned about, by flow
+// and version: once each is enough.
+var unreadable sync.Map
+
+// publishedPrograms compiles the published versions of the flows (f) a condition
+// takes, by id. A stored one that cannot be read is left out and logged.
+func publishedPrograms(ctx context.Context, q store.Querier, cond string, args ...any) (map[string]*Program, error) {
+	rows, err := q.Query(ctx, `SELECT f.id, v.version, v.document FROM call_flows f JOIN call_flow_versions v ON v.flow_id = f.id AND v.version = f.published_version
+		WHERE `+cond, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*Program{}
+	for rows.Next() {
+		var id int64
+		var version int
+		var raw string
+		if err := rows.Scan(&id, &version, &raw); err != nil {
+			return nil, err
+		}
+		doc, err := readStored(raw)
+		if err != nil {
+			if _, said := unreadable.LoadOrStore([2]int64{id, int64(version)}, true); !said {
+				slog.Warn("call flows: a published version cannot be read", "flow", id, "version", version, "err", err)
+			}
+			continue
+		}
+		out[strconv.FormatInt(id, 10)], _ = Check(doc, Env{})
+	}
+	return out, rows.Err()
 }
 
 const columns = `f.id, f.number, f.department_id, f.name, f.description, f.published_version, f.draft_changed,

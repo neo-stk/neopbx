@@ -771,7 +771,7 @@ func (o *OutboundDial) dropSilent(c *Call, leg *Leg) {
 		c.hungUp(leg, asterisk.CauseNormal, err)
 		if !c.ended && c.app == Application(o) && o.leg == leg && o.dropped == leg {
 			if !leg.Gone {
-				o.dropped = nil
+				o.dropped, o.sooner = nil, nil
 				if leg.State != LegUp {
 					c.After(hearTimer, time.Second)
 				}

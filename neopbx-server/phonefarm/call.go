@@ -600,6 +600,12 @@ func (p *Phone) findReplaced(value string) *Call {
 	return c
 }
 
+// Dialog is the call's Call-ID and the tags of this phone and of the far
+// side, for a request a test writes itself.
+func (c *Call) Dialog() (callID, ours, theirs string) {
+	return c.callID, c.localTag, c.remoteTag()
+}
+
 // remoteTag is the far side's tag of the dialog.
 func (c *Call) remoteTag() string {
 	c.mu.Lock()

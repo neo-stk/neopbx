@@ -257,6 +257,16 @@ test('waiting callers show their place and marks, and the agents list holds only
 		page.on('request', (r) => {
 			if (new URL(r.url()).pathname === '/api/supervisor/live') requests.push(r.method());
 		});
+		// The changes the server tells the board about, which it asks again after
+		const changes: string[] = [];
+		page.on('websocket', (ws) => {
+			if (!ws.url().endsWith('/ws/console-events')) return;
+			ws.on('framereceived', ({ payload }) => {
+				const said = JSON.parse(String(payload)) as { type?: string; events?: { type: string }[] };
+				for (const e of said.events ?? [said])
+					if (/^(call|queue|parking|extension|pbx)\.|^resync$/.test(e.type ?? '')) changes.push(e.type ?? '');
+			});
+		});
 		await open(page, '/supervisor/live', 'Live');
 		await expect(page.getByRole('heading', { name: 'Active calls' })).toBeVisible();
 		await page.waitForTimeout(800);
@@ -277,10 +287,20 @@ test('waiting callers show their place and marks, and the agents list holds only
 		expect(burst).toBeLessThanOrEqual(Math.ceil(seconds / 0.4) + 2);
 		await expectNoAxeViolations(page);
 
-		// Idle: the board asks nothing while the callers wait
-		const idleFrom = requests.length;
-		await page.waitForTimeout(6_000);
-		expect(requests.length - idleFrom, 'requests while two callers wait quietly').toBeLessThanOrEqual(0);
+		let idle = -1;
+		// Idle: the board asks nothing while the callers wait. Six seconds in which
+		// nothing changed: the queue is quiet, so one of three such stretches is
+		await expect(async () => {
+			const changed = changes.length;
+			// What the changes before asked for is done
+			await page.waitForTimeout(500);
+			const asked = requests.length;
+			await page.waitForTimeout(6_000);
+			const said = changes.slice(changed);
+			if (said.length === 0) idle = requests.length - asked;
+			expect(said, 'changes while two callers wait quietly').toEqual([]);
+		}).toPass({ timeout: 20_000 });
+		expect(idle, 'requests while two callers wait quietly').toBe(0);
 
 		// Over the service level of 30 seconds the row says so
 		await expect(first.getByText('Past the SLA time')).toBeVisible({ timeout: 40_000 });

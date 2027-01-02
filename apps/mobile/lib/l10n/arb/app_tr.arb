@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Teslim edilmedi",
   "chatDeliveryQueued": "Gönderilmeyi bekliyor",
   "chatDeliverySent": "Gönderildi",
+  "chatDeliveryUnknown": "Gönderilip gönderilmediği bilinmiyor",
   "chatDepartment": "Departman",
   "chatDepartmentConversation": "Departmandaki herkes",
   "chatDraftPrefix": "Taslak: {text}",

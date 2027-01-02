@@ -179,6 +179,19 @@ async function openDemo(page: Page, scenario: string): Promise<void> {
 		.toBe('registered');
 }
 
+/** Both sides are connected: only then does a call take tones */
+async function expectCallUp(page: Page): Promise<void> {
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { neopbxWebCaller?: { snapshot: { calls: { state: string }[] } } })
+						.neopbxWebCaller?.snapshot.calls[0]?.state
+			)
+		)
+		.toBe('active');
+}
+
 test.describe('the recorded calls (#417)', () => {
 	// Mira Novak (300) has the seeded recordings of the support line
 	test.use({ role: 'manager' });
@@ -953,6 +966,8 @@ test.describe('on a desktop', () => {
 		await page.getByRole('button', { name: 'Answer' }).click();
 		const bar = page.getByRole('region', { name: 'Call with Nordlicht Bäckerei' });
 		await expect(bar).toBeVisible();
+		// The bar comes with the answer, a moment before the call is up and takes tones
+		await expectCallUp(page);
 		await page.locator('.np-list-tabs').click({ position: { x: 300, y: 20 } });
 		await page.keyboard.type('42');
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.dtmf).toBe('42');
@@ -972,7 +987,11 @@ test.describe('on a desktop', () => {
 			.getByRole('navigation', { name: 'Sections' })
 			.getByRole('link', { name: /^People/ })
 			.click();
-		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		await expect(page).toHaveURL(/\/phone\/team/);
+		const jonas = page.locator('.np-row', { hasText: 'Jonas Weber' });
+		// The calls went with their list: there he may stand under two days
+		await expect(jonas).toHaveCount(1);
+		await jonas.click();
 		const person = page.getByRole('article');
 		// Transfer beside Call, and it asks how
 		await expect(person.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
@@ -985,7 +1004,7 @@ test.describe('on a desktop', () => {
 		await bar.getByRole('button', { name: /^Nordlicht Bäckerei/ }).click();
 		await expect(person.getByRole('heading', { level: 2, name: 'Nordlicht Bäckerei' })).toBeVisible();
 		await expect(person.getByRole('button', { name: /^Transfer/ })).toHaveCount(0);
-		await page.locator('.np-row', { hasText: 'Jonas Weber' }).click();
+		await jonas.click();
 		await bar.getByRole('button', { name: 'Show the call large' }).click();
 		const large = page.locator('.np-call');
 		await large.getByRole('button', { name: 'Audio' }).click();
@@ -1487,6 +1506,38 @@ test.describe('Call calls the marked person', () => {
 		const [, wanted] = await findPeople(page, 'an');
 		await row.getByRole('gridcell').last().click();
 		await expect.poll(() => called(page)).toEqual([wanted!.number]);
+	});
+
+	test('whoever types again while a person still opens keeps the field and its results (#3548)', async ({
+		page
+	}) => {
+		await openDemo(page, 'idle');
+		const [, opened] = await findPeople(page, 'an');
+		// The page of the person comes only once somebody typed again
+		let arrives = () => {};
+		const typed = new Promise<void>((r) => (arrives = r));
+		await page.route(/\/immutable\/.*\.js$/, async (route) => {
+			await typed;
+			await route.continue();
+		});
+		const results = page.getByRole('grid', { name: 'Search results' });
+		await results.getByRole('row').nth(1).getByRole('gridcell').first().click();
+		const field = page.getByRole('combobox', { name: 'Name or number' });
+		await field.click();
+		await field.fill('b');
+		arrives();
+		await expect(page.getByRole('heading', { level: 2, name: opened!.name })).toBeVisible();
+		await page.keyboard.type('e');
+		await expect(field).toHaveValue('be');
+		await expect(field).toBeFocused();
+		await expect(results).toBeVisible();
+
+		// Whoever only opens somebody hears the new page's heading
+		await field.fill('an');
+		await page.keyboard.press('Enter');
+		await expect(field).not.toBeFocused();
+		await page.getByRole('link', { name: 'Calls', exact: true }).first().click();
+		await expect(page.locator('h1')).toBeFocused();
 	});
 
 	test('nobody stays marked once the field is cleared or the dial pad opens', async ({ page }) => {

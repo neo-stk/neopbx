@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"math"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +46,21 @@ func (p lateStop) StopRecording(ctx context.Context, name string) error {
 	p.onStop()
 	time.Sleep(1500 * time.Millisecond)
 	return p.Port.StopRecording(context.WithoutCancel(ctx), name)
+}
+
+// firstStart notes when the first recording began at the latest: Asterisk has
+// confirmed it.
+type firstStart struct {
+	asterisk.Port
+	began *atomic.Int64
+}
+
+func (p firstStart) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	err := p.Port.Record(ctx, req)
+	if err == nil {
+		p.began.CompareAndSwap(0, time.Now().UnixNano())
+	}
+	return err
 }
 
 const (
@@ -259,11 +275,12 @@ func TestAMixedRecordingKeepsItsTimeWhileKeysArePressed(t *testing.T) {
 // say is in the file, and it holds the others up to then (#2996).
 func TestAConferencesFileEndsBeforeWhoMissedTheNoticeSpeaksWhateverKeysWerePressed(t *testing.T) {
 	t.Parallel()
+	var began atomic.Int64
 	r := openRecordedRoomWith(t, nil, func(setup *calls.Setup, room *engine.ConferenceRoom) {
 		room.DTMFPassthrough = true
 		run := setup.RunInEngine
 		setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
-			cfg.Asterisk = lateStop{cfg.Asterisk, func() {}}
+			cfg.Asterisk = firstStart{lateStop{cfg.Asterisk, func() {}}, &began}
 			return run(cfg)
 		}
 	})
@@ -285,9 +302,12 @@ func TestAConferencesFileEndsBeforeWhoMissedTheNoticeSpeaksWhateverKeysWerePress
 		t.Errorf("the first file holds bob from %v on, who had not heard the notice", at)
 	}
 	length, clock := time.Duration(rows[0].DurationMS)*time.Millisecond, back.Sub(rows[0].StartedAt.Time)
-	t.Logf("the first file lasts %v, bob came back after %v", length, clock)
-	if length < clock-2*exact || length > clock+500*time.Millisecond {
-		t.Errorf("the first file lasts %v, bob came back after %v", length, clock)
+	// The entry begins when the server asked for the file. Asterisk begins it
+	// a moment later, and from then on nothing is missing
+	starting := time.Unix(0, began.Load()).Sub(rows[0].StartedAt.Time)
+	t.Logf("the first file lasts %v, bob came back after %v, Asterisk began within %v", length, clock, starting)
+	if length < clock-starting-2*exact || length > clock+500*time.Millisecond {
+		t.Errorf("the first file lasts %v, bob came back after %v and Asterisk began within %v", length, clock, starting)
 	}
 	if !anyHeard(files[0], r.a1.Tone()) || tones(files[0], cardNumber) > 0 {
 		t.Errorf("the first file holds alice: %v, tones of keys: %v", anyHeard(files[0], r.a1.Tone()), tones(files[0], cardNumber))

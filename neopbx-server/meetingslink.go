@@ -129,7 +129,7 @@ func ensureSIP(ctx context.Context, svc *meetings.Service) {
 // attachMeetings puts dial-in into the engine: LiveKit SIP's endpoint
 // into Asterisk's configuration, the destination kind, and dial-out with
 // the organiser's extension.
-func attachMeetings(svc *meetings.Service, source *pbx.SettingsSource, dests *engine.Destinations, voice *prompts.Library, cfg *config.Config) *meetings.DialIn {
+func attachMeetings(svc *meetings.Service, source *pbx.SettingsSource, dests *engine.Destinations, voice *prompts.Library, defaultLanguage func() string) *meetings.DialIn {
 	if svc == nil {
 		return nil
 	}
@@ -146,7 +146,11 @@ func attachMeetings(svc *meetings.Service, source *pbx.SettingsSource, dests *en
 			if err == nil {
 				lang = dep.Language
 			}
-			return prompts.Languages("", "", lang, cfg.DefaultLanguage)
+			fallback := ""
+			if defaultLanguage != nil {
+				fallback = defaultLanguage()
+			}
+			return prompts.Languages("", "", lang, fallback)
 		}}
 	dests.Register(meetings.Kind, d)
 	svc.SetDialer(d, func(ctx context.Context, accountID int64) (string, error) {

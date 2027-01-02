@@ -31,14 +31,16 @@ void main() {
     // Nothing else can connect after the window did
     expect(FileSystemEntity.typeSync(socketPath), FileSystemEntityType.notFound);
 
-    final lines = <Map<String, Object?>>[];
-    utf8.decoder
-        .bind(socket)
+    // The lines come over a real socket, whenever the system brings them
+    final both = utf8.decoder
+        .bind(socket.asBroadcastStream())
         .transform(const LineSplitter())
-        .listen((line) => lines.add(jsonDecode(line) as Map<String, Object?>));
+        .map((line) => jsonDecode(line) as Map<String, Object?>)
+        .take(2)
+        .toList();
     await process.state({'page': 1, 'pages': 3});
     await process.show();
-    await pumpEventQueue();
+    final lines = await both;
     expect(lines.map((line) => line['type']), ['state', 'show']);
     expect(lines.first['data'], {'page': 1, 'pages': 3});
 

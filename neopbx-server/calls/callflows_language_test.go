@@ -112,7 +112,7 @@ func TestTheLanguageAFlowChoseIsTheQueuesToo(t *testing.T) {
 	pbx := calls.Start(t, s)
 	t.Cleanup(rt.Wait)
 	lib := tonePacks(t, pbx, cat, map[string]float64{"de": toneDE, "en": toneEN})
-	player.set(queues.PromptPlayer{Library: lib, Language: "en"})
+	player.set(queues.PromptPlayer{Library: lib, Language: func() string { return "en" }})
 	pbx.WaitRegistered()
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
