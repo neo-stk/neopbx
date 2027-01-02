@@ -105,6 +105,16 @@ func (h *handlers) sources(r *http.Request) (incoming.Sources, error) {
 			return slices.ContainsFunc(devs, func(d engine.Device) bool { return h.mobile.Wakeable(d.ID) })
 		}
 	}
+	if h.d.Queues != nil && h.d.Queues.Manager != nil {
+		// While the phone engine does not run the queues, the paths count the
+		// logins the store has
+		if live, err := h.d.Queues.Manager.Summaries(ctx); err == nil {
+			s.OnDuty = func(id string) (int, bool) {
+				q, ok := live[id]
+				return q.OnDuty(), ok
+			}
+		}
+	}
 	if h.d.Fax != nil {
 		s.FaxDetect = h.d.Fax.DetectNumbers()
 	}

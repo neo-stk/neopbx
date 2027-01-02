@@ -63,7 +63,14 @@
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
-	import { GENERIC, TRANSPORTS, fieldLabelKey, toE164 } from '#lib/trunks/trunks.ts';
+	import {
+		CALLER_ID_KEY,
+		CALLER_ID_MODES,
+		GENERIC,
+		TRANSPORTS,
+		fieldLabelKey,
+		toE164
+	} from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -126,6 +133,9 @@
 		g_port: string;
 		g_username: string;
 		g_from_domain: string;
+		g_from_user: string;
+		/** Which header carries the number shown (pai, ppi, from) */
+		g_caller_id_mode: string;
 		/** The host every request goes through (#393): '' for none */
 		g_proxy: string;
 		g_proxy_port: string;
@@ -170,6 +180,8 @@
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
 			g_from_domain: tr.settings.from_domain ?? '',
+			g_from_user: tr.settings.from_user ?? '',
+			g_caller_id_mode: tr.settings.caller_id_mode || 'pai',
 			g_proxy: tr.settings.outbound_proxy ?? '',
 			g_proxy_port: tr.settings.outbound_proxy_port ? String(tr.settings.outbound_proxy_port) : '',
 			g_second_host: tr.settings.second_server?.host ?? '',
@@ -282,6 +294,8 @@
 				v.g_port !== before.g_port ||
 				v.g_username !== before.g_username ||
 				v.g_from_domain !== before.g_from_domain ||
+				v.g_from_user !== before.g_from_user ||
+				v.g_caller_id_mode !== before.g_caller_id_mode ||
 				v.g_proxy !== before.g_proxy ||
 				v.g_proxy_port !== before.g_proxy_port ||
 				v.called_from !== before.called_from ||
@@ -315,6 +329,9 @@
 					port: Number(v.g_port) || 0,
 					username: v.g_username.trim(),
 					from_domain: v.g_from_domain.trim(),
+					from_user: v.g_from_user.trim(),
+					caller_id_mode:
+						v.g_caller_id_mode === before.g_caller_id_mode ? tr.settings.caller_id_mode : v.g_caller_id_mode,
 					outbound_proxy: v.g_proxy.trim(),
 					outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
 					second_server: second,
@@ -729,6 +746,16 @@
 				<span class="band-title"><Status tone={words.tone} label={t(words.key)} /></span>
 				<p>{@render bandText()}</p>
 				{#if status?.names_unanswered}<p>{t('lines.names_unanswered')}</p>{/if}
+				{#if status?.from_user_hint}
+					{@const asked = status.from_user_hint}
+					<p>
+						{t('lines.from_user_asked', { provider: asked.provider, value: asked.value })}
+						{#if asked.caller_id_mode === 'pai' || asked.caller_id_mode === 'ppi'}
+							{t('lines.from_user_asked_mode', { mode: t(CALLER_ID_KEY[asked.caller_id_mode]) })}
+						{/if}
+						{#if asked.portal}{t('lines.from_user_asked_portal')}{/if}
+					</p>
+				{/if}
 				{#if testLine.message}
 					<p class={['test-line', `is-${testLine.tone}`]}>{testLine.message}</p>
 				{:else if canEdit && status?.registers && status.state !== 'off'}
@@ -806,6 +833,29 @@
 								autocomplete="off"
 								readonly={!canEdit}
 								bind:value={form.values.g_from_domain}
+							/>
+						</div>
+						{#if canEdit}
+							<div class="row">
+								<label for="pr-g_from_user"
+									>{t('trunks.from_user')}<span class="hint">{t('trunks.from_user_hint')}</span></label
+								>
+								<Input
+									id="pr-g_from_user"
+									class="mono"
+									autocomplete="off"
+									bind:value={form.values.g_from_user}
+								/>
+							</div>
+						{/if}
+						<div class="row">
+							<label for="pr-g_caller_id_mode">{t('trunks.caller_id_mode')}</label>
+							<Select
+								id="pr-g_caller_id_mode"
+								width="host"
+								disabled={!canEdit}
+								options={CALLER_ID_MODES.map((m) => ({ value: m, label: t(CALLER_ID_KEY[m]) }))}
+								bind:value={form.values.g_caller_id_mode}
 							/>
 						</div>
 						<div class="row">

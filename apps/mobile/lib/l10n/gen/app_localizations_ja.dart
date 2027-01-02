@@ -908,6 +908,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDeliverySent => '送信済み';
 
   @override
+  String get chatDeliveryUnknown => '送信されたかどうか不明';
+
+  @override
   String get chatDepartment => '部署';
 
   @override

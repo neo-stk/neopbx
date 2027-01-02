@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "未配信",
   "chatDeliveryQueued": "送信待ち",
   "chatDeliverySent": "送信済み",
+  "chatDeliveryUnknown": "送信されたかどうか不明",
   "chatDepartment": "部署",
   "chatDepartmentConversation": "部署の全員",
   "chatDraftPrefix": "下書き: {text}",

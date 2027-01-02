@@ -33,7 +33,7 @@ func TestTheFailsafePlaysTheServersLanguage(t *testing.T) {
 	fill := func(lang string) astconf.FailsafeSounds {
 		t.Helper()
 		m := pbx.Model{}
-		if err := (FailsafePart{Library: lib, Language: lang}).Fill(context.Background(), &m); err != nil {
+		if err := (FailsafePart{Library: lib, Language: func() string { return lang }}).Fill(context.Background(), &m); err != nil {
 			t.Fatal(err)
 		}
 		return m.Asterisk.Emergency.Sounds
@@ -95,7 +95,7 @@ func TestAPromptTheFailsafeCannotPlayIsLeftOutAndTheConfigurationApplies(t *test
 	m := pbx.Model{Asterisk: astconf.Defaults()}
 	m.Asterisk.System.ARIPassword = "test-only-ari-password"
 	m.Asterisk.Modules = pbx.Modules()
-	part := FailsafePart{Library: lib, Language: "de", Log: slog.New(slog.NewTextHandler(&logged, nil))}
+	part := FailsafePart{Library: lib, Language: func() string { return "de" }, Log: slog.New(slog.NewTextHandler(&logged, nil))}
 	if err := part.Fill(context.Background(), &m); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestALongFailsafePromptIsLeftOut(t *testing.T) {
 		lib.SetCustom(map[CustomKey]string{{Language: "de", Sound: sound}: tc.path})
 		var logged bytes.Buffer
 		m := pbx.Model{}
-		part := FailsafePart{Library: lib, Language: "de", Log: slog.New(slog.NewTextHandler(&logged, nil))}
+		part := FailsafePart{Library: lib, Language: func() string { return "de" }, Log: slog.New(slog.NewTextHandler(&logged, nil))}
 		if err := part.Fill(context.Background(), &m); err != nil {
 			t.Fatal(err)
 		}

@@ -908,6 +908,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatDeliverySent => '보냄';
 
   @override
+  String get chatDeliveryUnknown => '보내졌는지 알 수 없음';
+
+  @override
   String get chatDepartment => '부서';
 
   @override

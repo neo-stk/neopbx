@@ -920,6 +920,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatDeliverySent => 'Terkirim';
 
   @override
+  String get chatDeliveryUnknown => 'Tidak diketahui apakah terkirim';
+
+  @override
   String get chatDepartment => 'Departemen';
 
   @override

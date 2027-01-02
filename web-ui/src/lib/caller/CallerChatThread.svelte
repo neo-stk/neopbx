@@ -25,7 +25,7 @@
 		type ChatMessage
 	} from '#lib/api/chat.ts';
 	import { conversationVisitor, type Visitor } from '#lib/api/livechat.ts';
-	import { dayBreaks, DELIVERY_KEY, startsGroup, STATE_KEY, systemText } from '#lib/chat/logic.ts';
+	import { dayBreaks, deliveryKey, startsGroup, STATE_KEY, systemText } from '#lib/chat/logic.ts';
 	import VisitorFacts from '#lib/livechat/VisitorFacts.svelte';
 	import { dayKey, formatBytes, formatNumber, formatPhone, formatTime } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
@@ -435,7 +435,7 @@
 								c.kind !== 'direct' &&
 								!(c.kind === 'external' && m.author.kind === 'contact') &&
 								startsGroup(prev, m)}
-							{@const deliveryKey = m.delivery ? DELIVERY_KEY[m.delivery] : undefined}
+							{@const delivery = deliveryKey(m)}
 							{#if breaks.has(m.id)}
 								<li class="day" aria-hidden="true">{dayWord(m.created_at)}</li>
 							{/if}
@@ -478,8 +478,8 @@
 										{/if}
 										<div class="stamp">
 											{#if m.edited_at && !m.deleted}<span>{t('chat.edited')}</span>{/if}
-											{#if deliveryKey}
-												<span>{t(deliveryKey)}</span>
+											{#if delivery}
+												<span>{t(delivery)}</span>
 											{/if}
 											<time datetime={m.created_at}>{formatTime(m.created_at)}</time>
 										</div>

@@ -252,23 +252,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 		Lockout:             time.Duration(num(KeyLoginLockout, c.LoginLockoutSeconds)) * time.Second,
 		AddressMaxFailures:  int(num(KeyAddressMaxFailures, c.LoginAddressMaxFailures)),
 		RequireSecondFactor: c.RequireSecondFactor,
-		PublicURL:           c.PublicURL,
+		PublicURL:           PublicURLOf(saved, c),
 		PasskeySignIn:       saved[KeyPasskeySignIn] != "0",
 		TokensChangeSignIn:  saved[KeyTokensChangeSignIn] == "1",
-	}
-	if v, ok := saved[KeyPublicURL]; ok && strings.TrimSpace(v) != "" {
-		if u, err := config.ParsePublicURL(v); err == nil {
-			out.PublicURL = u
-		}
-	} else if v, ok := saved[KeyPublicHost]; ok && c.HTTPS && (c.PublicURL == "" || c.PublicURLDerived) {
-		// No console address of its own: with HTTPS on it follows the
-		// certificate's host name, as config.Load makes it at the start
-		if h, err := config.CheckPublicHost(v); err == nil {
-			out.PublicURL = ""
-			if h != "" {
-				out.PublicURL = config.HTTPSURL(h, c.HTTPSPort)
-			}
-		}
 	}
 	// A saved value, on or off, wins over NEOPBX_REQUIRE_SECOND_FACTOR.
 	if v, ok := saved[KeyRequireSecond]; ok {
@@ -281,6 +267,42 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	s.cached, s.cachedAt = out, time.Now()
 	s.mu.Unlock()
 	return out, nil
+}
+
+// PublicURLOf resolves the console's public URL from saved settings over c.
+func PublicURLOf(saved map[string]string, c *config.Config) string {
+	out := ""
+	if c != nil {
+		out = c.PublicURL
+	}
+	if v, ok := saved[KeyPublicURL]; ok && strings.TrimSpace(v) != "" {
+		if u, err := config.ParsePublicURL(v); err == nil {
+			return u
+		}
+	} else if v, ok := saved[KeyPublicHost]; ok && c != nil && c.HTTPS && (c.PublicURL == "" || c.PublicURLDerived) {
+		// No console address of its own: with HTTPS on it follows the
+		// certificate's host name, as config.Load makes it at the start
+		if h, err := config.CheckPublicHost(v); err == nil {
+			if h != "" {
+				return config.HTTPSURL(h, c.HTTPSPort)
+			}
+			return ""
+		}
+	}
+	return out
+}
+
+// PublicURL reads the console's public URL from db over c.
+func PublicURL(ctx context.Context, db *store.DB, c *config.Config) string {
+	if db != nil {
+		if saved, err := db.AllConfig(ctx); err == nil {
+			return PublicURLOf(saved, c)
+		}
+	}
+	if c != nil {
+		return c.PublicURL
+	}
+	return ""
 }
 
 func (s *Service) MailURL(ctx context.Context) string {

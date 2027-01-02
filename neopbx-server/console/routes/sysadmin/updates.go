@@ -438,6 +438,9 @@ func (h *handlers) logResult(ctx context.Context) {
 	_ = h.d.Store.SetConfig(ctx, keyResultLoggedAt, at)
 }
 
+// updateCheckAgain is when a look for a release that failed is repeated.
+const updateCheckAgain = time.Hour
+
 // runUpdateChecks logs the last install's outcome and looks for a release
 // once a day while the setting is on.
 func (h *handlers) runUpdateChecks(ctx context.Context) {
@@ -458,6 +461,7 @@ func (h *handlers) runUpdateChecks(ctx context.Context) {
 		cancel()
 		if st.CheckErr != nil && ctx.Err() == nil {
 			log.Printf("WARN: update: the daily look for a release: %v", st.CheckErr)
+			wait = updateCheckAgain
 		}
 		h.announce(ctx, st)
 	}

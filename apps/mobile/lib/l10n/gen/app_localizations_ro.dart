@@ -921,6 +921,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get chatDeliverySent => 'Trimis';
 
   @override
+  String get chatDeliveryUnknown => 'Nu se știe dacă a fost trimis';
+
+  @override
   String get chatDepartment => 'Departament';
 
   @override

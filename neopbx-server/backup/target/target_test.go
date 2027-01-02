@@ -70,6 +70,12 @@ func backupFile(t *testing.T, content string) string {
 func exercise(t *testing.T, tg Target) {
 	t.Helper()
 	ctx := context.Background()
+	if err := tg.Try(ctx); err != nil {
+		t.Errorf("try: %v", err)
+	}
+	if _, there, err := tg.(Files).Has(ctx, TestFile); err != nil || there {
+		t.Errorf("try left its file: %v, %v", there, err)
+	}
 	if err := tg.Put(ctx, nameA, backupFile(t, "first backup")); err != nil {
 		t.Fatalf("put: %v", err)
 	}

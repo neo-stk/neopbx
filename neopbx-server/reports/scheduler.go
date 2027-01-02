@@ -96,6 +96,10 @@ type stretch struct{ from, to time.Time }
 // nobody could get one: a report that keeps failing does not grow for ever.
 const maxHeld = 7 * 24 * time.Hour
 
+// tryAgain is when a due report is tried again that could not be run at all,
+// because the database did not answer.
+const tryAgain = 5 * time.Minute
+
 // RunDue sends every enabled schedule whose time has come and sets its
 // next time. It returns how many it sent or tried.
 func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
@@ -123,27 +127,42 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 		if err != nil {
 			continue
 		}
-		// The next time is set first, so a report that fails is not
-		// tried again every half minute.
 		at, hours := now, stretch{}
 		if sched.Frequency == Hourly {
 			at = now.Add(-settle)
 			_, end := RunHour(at, sched.Location(s.zone()))
 			hours = stretch{sched.coveredUntil, end}
 		}
-		next := sched.NextRun(at, sched.Location(s.zone()))
+		due := &dueRun{next: sched.NextRun(at, sched.Location(s.zone())), again: now.Add(tryAgain)}
+		// Set first, so a report that cannot be run is not tried again every
+		// half minute. The run sets its next time with its mails: without a
+		// run, the report still comes
 		if _, err := s.DB.Exec(ctx, `UPDATE report_schedules SET next_run_at = ?, last_run_at = ? WHERE id = ?`,
-			store.TimeValue(next), store.TimeValue(now), id); err != nil {
+			store.TimeValue(due.again), store.TimeValue(now), id); err != nil {
 			return 0, err
 		}
 		if sched.Frequency == Hourly && !hours.from.Before(hours.to) {
+			if err := due.done(ctx, s.DB, id); err != nil {
+				return 0, err
+			}
 			continue
 		}
-		if _, err := s.send(ctx, sched, "schedule", hours); err != nil {
+		if _, err := s.send(ctx, sched, "schedule", due, hours); err != nil {
 			logging.Logf("reports", "WARN: scheduled report %d: %v", id, err)
 		}
 	}
 	return len(ids), nil
+}
+
+// dueRun is the run of a schedule whose time has come.
+type dueRun struct{ next, again time.Time }
+
+// done sets the schedule's next time, unless a save has set another one
+// since.
+func (d *dueRun) done(ctx context.Context, q store.Querier, id int64) error {
+	_, err := q.Exec(ctx, `UPDATE report_schedules SET next_run_at = ? WHERE id = ? AND next_run_at = ?`,
+		store.TimeValue(d.next), id, store.TimeValue(d.again))
+	return err
 }
 
 // recipientAccount is what a mail to a recipient needs.
@@ -163,11 +182,12 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	if sched.Frequency == Hourly {
 		hours.from, hours.to = RunHour(s.now(), sched.Location(s.zone()))
 	}
-	return s.send(ctx, sched, kind, hours)
+	return s.send(ctx, sched, kind, nil, hours)
 }
 
-// send is Send with the hours an hourly report covers.
-func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours stretch) (ScheduleRun, error) {
+// send is Send with the hours an hourly report covers, and with the next time
+// of a run that is due. An error says that nothing was sent or recorded.
+func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, due *dueRun, hours stretch) (ScheduleRun, error) {
 	now := s.now()
 	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent, FailedRecipients: []string{}}
 	first, last := sched.RunPeriod(now, sched.Location(s.zone()))
@@ -188,9 +208,12 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 		fail(RunSkipped, "owner_gone")
 	default:
 		g, err := access.Load(ctx, s.DB, owner)
-		if err != nil {
+		if errors.Is(err, access.ErrNoAccount) {
 			fail(RunSkipped, "owner_gone")
 			break
+		}
+		if err != nil {
+			return run, err
 		}
 		scope = g.Scope(def.ScopePermission())
 		// In multi-company mode the report stays in the schedule's
@@ -269,6 +292,11 @@ func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, hours
 			run.Status, run.Error = RunSkipped, "no_recipients"
 		} else if run.Status == RunSent && len(run.FailedRecipients) > 0 {
 			run.Error = "recipients_failed"
+		}
+		if due != nil {
+			if err := due.done(ctx, tx, sched.ID); err != nil {
+				return err
+			}
 		}
 		if sched.Frequency == Hourly && kind == "schedule" {
 			// With the mails, so nobody gets a call twice. Once somebody got

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -78,10 +79,12 @@ const snapRetry = 5 * time.Second
 // did not take is tried again after snapRetry. Its fields belong to the
 // loop.
 type snapStore struct {
-	e       *Engine
-	queued  map[asterisk.ChannelID]snapEntry
-	order   []asterisk.ChannelID
-	writing bool
+	// dropping are the gone channels whose snapshot is still read (drop).
+	dropping map[asterisk.ChannelID]bool
+	e        *Engine
+	queued   map[asterisk.ChannelID]snapEntry
+	order    []asterisk.ChannelID
+	writing  bool
 	// index holds the channels whose snapshot may exist; dirty the shards
 	// to write; known the shards whose contents the engine knows.
 	index map[asterisk.ChannelID]bool
@@ -349,6 +352,7 @@ func (st *snapStore) loadShards(alive []asterisk.ChannelID) {
 		}
 		alive = app.Channels
 	}
+	var gone []asterisk.ChannelID
 	for n := range snapIndexShards {
 		if st.known[n] {
 			continue
@@ -371,11 +375,118 @@ func (st *snapStore) loadShards(alive []asterisk.ChannelID) {
 				st.index[ch] = true
 			}
 			if !slices.Contains(alive, ch) {
-				st.put(nil, ch, "")
+				gone = append(gone, ch)
 			}
 		}
 	}
 	st.next()
+	st.drop(gone)
+}
+
+// drop removes the snapshots of channels that are gone, and the bridges those
+// name that are empty now: everybody hung up while no server ran. Asterisk
+// lists no empty bridge for the application, so no other clean-up finds them
+// (#3324). A snapshot Asterisk does not tell goes unread.
+func (st *snapStore) drop(gone []asterisk.ChannelID) {
+	e := st.e
+	forget := func() {
+		for _, id := range gone {
+			delete(st.dropping, id)
+			st.put(nil, id, "")
+		}
+		st.next()
+	}
+	if len(gone) == 0 || e.theirs {
+		// Another client had the application: the bridges may be its calls'
+		forget()
+		return
+	}
+	if st.dropping == nil {
+		st.dropping = map[asterisk.ChannelID]bool{}
+	}
+	for _, id := range gone {
+		st.dropping[id] = true
+	}
+	calls, timeout := map[asterisk.BridgeID]string{}, e.cfg.CommandTimeout
+	e.besideFor(dropTime, func(ctx context.Context, p asterisk.Port) error {
+		// Each question has the time of any other, and the first one without an
+		// answer is the last
+		for _, id := range gone {
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			v, err := p.GlobalVariable(ctx, SnapshotVar(id))
+			cancel()
+			if silence(err) {
+				return err
+			}
+			var s adoptSnapshot
+			if err != nil || v == "" || json.Unmarshal([]byte(v), &s) != nil {
+				continue
+			}
+			for _, b := range append([]string{s.Bridge, s.HoldBridge}, s.Bridges...) {
+				if b != "" {
+					calls[asterisk.BridgeID(b)] = s.Call
+				}
+			}
+		}
+		for b := range calls {
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			br, err := p.Bridge(ctx, b)
+			cancel()
+			if silence(err) {
+				return err
+			}
+			if err != nil || len(br.Channels) > 0 {
+				delete(calls, b)
+			}
+		}
+		return nil
+	}, func(err error) {
+		forget()
+		if err == nil && len(calls) > 0 {
+			e.after(e.cfg.OrphanGrace, func() { e.endEmpty(calls) })
+		}
+	})
+}
+
+// dropTime is how long the snapshots of gone channels may take to read.
+const dropTime = 30 * time.Second
+
+// endEmpty destroys bridges of calls that are over, unless somebody has them
+// or is in them again. Asterisk is asked beside the loop, so no call waits for
+// it, and the first question without an answer is the last.
+func (e *Engine) endEmpty(calls map[asterisk.BridgeID]string) {
+	if !e.connected || e.theirs {
+		return
+	}
+	var empty []asterisk.BridgeID
+	for id, call := range calls {
+		if _, ok := e.bridges[id]; ok || e.calls[call] != nil || e.heldBridges[id] || e.confBridge(id) || e.discordBridge(id) {
+			continue
+		}
+		empty = append(empty, id)
+	}
+	if len(empty) == 0 {
+		return
+	}
+	timeout := e.cfg.CommandTimeout
+	e.besideFor(dropTime, func(ctx context.Context, p asterisk.Port) error {
+		for _, id := range empty {
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			br, err := p.Bridge(ctx, id)
+			if err == nil && len(br.Channels) == 0 {
+				err = p.DestroyBridge(ctx, id)
+			}
+			cancel()
+			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+				return fmt.Errorf("bridge %s: %w", id, err)
+			}
+		}
+		return nil
+	}, func(err error) {
+		if err != nil {
+			e.log.Warn("could not remove the empty bridges of calls that are over", "err", err)
+		}
+	})
 }
 
 // read returns the snapshot kept for a channel: the global variable, or,
@@ -424,7 +535,7 @@ func (st *snapStore) read(id asterisk.ChannelID) (string, error) {
 // ordinary call's keeps its own.
 func (st *snapStore) sweep() {
 	for id := range st.index {
-		if st.e.unknownChannel(id) && !st.e.unmarked[id] {
+		if st.e.unknownChannel(id) && !st.e.unmarked[id] && !st.dropping[id] {
 			st.put(nil, id, "")
 		}
 	}

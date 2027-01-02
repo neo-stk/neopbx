@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Ei toimitettu",
   "chatDeliveryQueued": "Odottaa lähetystä",
   "chatDeliverySent": "Lähetetty",
+  "chatDeliveryUnknown": "Ei tiedetä, lähtikö viesti",
   "chatDepartment": "Osasto",
   "chatDepartmentConversation": "Kaikki osastolla",
   "chatDraftPrefix": "Luonnos: {text}",

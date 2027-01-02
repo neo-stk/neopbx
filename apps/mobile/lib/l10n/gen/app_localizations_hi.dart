@@ -917,6 +917,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get chatDeliverySent => 'भेजा गया';
 
   @override
+  String get chatDeliveryUnknown => 'पता नहीं कि यह भेजा गया या नहीं';
+
+  @override
   String get chatDepartment => 'विभाग';
 
   @override

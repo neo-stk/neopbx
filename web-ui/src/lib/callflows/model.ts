@@ -38,10 +38,32 @@ export function portsOf(node: FlowNode, cat: Catalogue | null): string[] {
 	return out;
 }
 
+/**
+ * Whether a step's number may come from the caller or another system, so that
+ * somebody has to choose what it may reach. A step that calls the caller's own
+ * number back needs no choice.
+ */
+export function asksReach(type: string, config: Config): boolean {
+	const number = typeof config.number === 'string' ? config.number : '';
+	const names = [...number.matchAll(/\{\{(.*?)\}\}/gs)].map((m) => m[1]?.trim());
+	if (type === 'transfer') return config.target === 'number' && names.length > 0;
+	return type === 'make_call' && names.some((n) => n !== 'caller.number' && n !== 'caller.original');
+}
+
+/** Keeps the choice of what a step may reach only where it is asked for; a new one starts with internal numbers */
+export function withReach(type: string, before: Config, after: Config): Config {
+	const { reach, ...rest } = after;
+	if (!asksReach(type, after)) return rest;
+	if (reach || asksReach(type, before)) return after;
+	return { ...rest, reach: 'internal' };
+}
+
 /** The settings a new node of a component starts with */
 export function defaultsOf(comp: Component): Config {
 	const cfg: Config = {};
 	for (const f of comp.fields ?? []) {
+		// Set once the number asks for it (withReach)
+		if (f.name === 'reach') continue;
 		switch (f.kind) {
 			case 'prompts':
 			case 'keys':

@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "No entregado",
   "chatDeliveryQueued": "En espera de envío",
   "chatDeliverySent": "Enviado",
+  "chatDeliveryUnknown": "No se sabe si salió",
   "chatDepartment": "Departamento",
   "chatDepartmentConversation": "Todos en el departamento",
   "chatDraftPrefix": "Borrador: {text}",

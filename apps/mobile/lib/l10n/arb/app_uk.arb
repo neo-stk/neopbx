@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Не доставлено",
   "chatDeliveryQueued": "Очікує надсилання",
   "chatDeliverySent": "Надіслано",
+  "chatDeliveryUnknown": "Невідомо, чи надіслано",
   "chatDepartment": "Відділ",
   "chatDepartmentConversation": "Усі у відділі",
   "chatDraftPrefix": "Чернетка: {text}",

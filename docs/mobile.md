@@ -14,7 +14,7 @@ pad on the start side and the five list tabs on the end side.
 
 | What | Version | Why |
 |---|---|---|
-| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there |
+| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there and compares the SDK with its sum. For another version, `python3 -I .github/actions/flutter/update_sums.py X.Y.Z` writes the sums of the SDK and of Android's engine |
 | iOS | 16.0 and later, iPhone and iPad | CallKit with PushKit (iOS 13 and later), passkeys through `ASAuthorizationPlatformPublicKeyCredentialProvider` (16 and later), `ASWebAuthenticationSession` with ephemeral sessions |
 | Android | 9 (API 28) and later, phones and tablets | A self-managed `ConnectionService` (8.0 and later) and passkeys through the Credential Manager (9 and later) |
 | Windows | 10 and later, x64 | Flutter's Windows embedder; CNG for the install key |
@@ -486,9 +486,14 @@ SMS where the server and permissions allow it).
 - **Platform channels.** `org.neopbx.app/chat_platform` handles system browser links, file and
   photo pickers, camera capture, opening or saving received files, and the cache folder.
   `org.neopbx.app/chat_notifications` shows and cancels local notifications and returns tap and
-  inline-reply actions. On Android a reply or a read mark is kept on the phone until the app has
+  inline-reply actions. A reply (on Android also a read mark) is kept on the phone until the app has
   dealt with it (`keptActions`, `actionDone`), and starts the engine without a screen when the app
-  is closed. Both live in `ios/Runner/AppDelegate.swift` and
+  is closed. On the iPhone `NotificationResponses` is there before any engine, holds the tap that
+  starts the app until Dart listens, and tells iOS that a reply is done once it was sent or queued,
+  after 25 seconds at the latest; it then goes out at the next start. The replies lie in the chat's
+  folder that no backup takes (`kept_replies.json`); one that can't be written is said to be not
+  sent. Only without a screen does the reply start an engine of its own, as a screen that iOS makes
+  for it brings the app's. Both live in `ios/Runner/AppDelegate.swift` and
   `android/app/src/main/kotlin/org/neopbx/app/{ChatPlatform,PhotoMetadataStripper,ChatNotifications}.kt`.
 
 ## Voicemail

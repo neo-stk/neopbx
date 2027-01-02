@@ -159,7 +159,64 @@ func (c *Call) noteEmergencyEnd() {
 	}
 	if (c.rec.Emergency || c.rec.EmergencyTime > 0) && c.rec.CallerIDPresented != "" {
 		c.e.noteEmergency(c.rec.DepartmentID, c.rec.TrunkID, c.rec.CallerIDPresented, c.e.now())
+	} else if c.rec.Emergency || c.rec.EmergencyTime > 0 {
+		c.e.noteUnshown(c.e.now())
 	}
+}
+
+// noteUnshown remembers an emergency call of which nobody knows the number it
+// showed (Engine.unshownAt).
+func (e *Engine) noteUnshown(at time.Time) {
+	if at.After(e.unshownAt) {
+		e.unshownAt = at
+	}
+}
+
+// failsafeTries is how often askFailsafe asks for Asterisk's database, which
+// the engine can do without.
+const failsafeTries = 5
+
+// askFailsafe asks Asterisk beside the loop when the failsafe last had an
+// emergency call up: the journal has none of the calls it placed while no
+// server ran. Until the answer every call may be the call back.
+func (e *Engine) askFailsafe(tries int) {
+	e.failsafeUnread = true
+	var last time.Time
+	var kept error
+	e.beside(func(ctx context.Context, p asterisk.Port) error {
+		v, err := p.GlobalVariable(ctx, astconf.FailsafeEmergencyVar)
+		if err != nil {
+			return err
+		}
+		if at, err := strconv.ParseInt(v, 10, 64); err == nil && at > 0 {
+			last = time.Unix(at, 0)
+		}
+		if read := e.cfg.FailsafeEmergencyAt; read != nil {
+			var at time.Time
+			if at, kept = read(ctx); at.After(last) {
+				last = at
+			}
+		}
+		return nil
+	}, func(err error) {
+		if !last.IsZero() {
+			e.noteUnshown(last)
+		}
+		switch {
+		case !e.connected: // asked again once connected
+		case err != nil || kept != nil && tries+1 < failsafeTries:
+			e.after(journalPauseMax, func() {
+				if e.connected && e.failsafeUnread {
+					e.askFailsafe(tries + 1)
+				}
+			})
+		default:
+			e.failsafeUnread = false
+			if kept != nil {
+				e.log.Warn("Asterisk's database does not say when the failsafe had an emergency call", "err", kept)
+			}
+		}
+	})
 }
 
 // journalWait is how long the engine waits at its start for what it reads from
@@ -270,6 +327,7 @@ func (e *Engine) takeEmergencies(recs []CallRecord, start time.Time) {
 			at = start
 		}
 		if r.CallerIDPresented == "" {
+			e.noteUnshown(at)
 			continue
 		}
 		all = append(all, e.recentOf(r.DepartmentID, r.TrunkID, r.CallerIDPresented, at))
@@ -314,6 +372,25 @@ func (c *Call) emergencyCallBack() bool {
 		return false
 	}
 	return c.e.mayCallBack(c.rec.DepartmentID)
+}
+
+// callBackToNobody reports whether a call that came in on a line for no
+// department may be the emergency service calling back, as far as the limits of
+// outside calls go: it came in, or is asked about, within the window of any
+// emergency call. The number that call showed may be one no department has, so
+// which department made it says nothing here.
+func (c *Call) callBackToNobody() bool {
+	return c.rec.Direction == DirectionInbound && c.rec.DepartmentID == "" && c.caller != nil && c.caller.Trunk != "" &&
+		(c.cameInWindow || c.e.inCallBackWindow())
+}
+
+// inCallBackWindow reports whether any emergency call was up in the last
+// EmergencyCallBackWindow, also one whose number nobody knows, or the journal
+// or Asterisk has not said yet whether one was.
+func (e *Engine) inCallBackWindow() bool {
+	now := e.now()
+	return e.emergenciesUnread || e.failsafeUnread || !e.unshownAt.IsZero() && now.Sub(e.unshownAt) <= EmergencyCallBackWindow ||
+		slices.ContainsFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) <= EmergencyCallBackWindow })
 }
 
 // mayCallBack reports whether the emergency service may call back at a

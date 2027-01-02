@@ -119,7 +119,7 @@ func TestQueuePromptsPlayFromTheSoundPack(t *testing.T) {
 		p.tone[id] = booked
 	}
 
-	m := queues.New(queues.Options{RetryPause: time.Second, Announcer: queues.PromptPlayer{Library: p.lib, Language: "en"}})
+	m := queues.New(queues.Options{RetryPause: time.Second, Announcer: queues.PromptPlayer{Library: p.lib, Language: func() string { return "en" }}})
 	q := support(func(q *queues.Queue) {
 		q.PositionEvery = 4 * time.Second
 		q.Callback, q.CallbackAfter, q.CallbackKey = queues.CallbackOffer, 8*time.Second, "2"
@@ -177,7 +177,7 @@ func TestAQueueSpeaksWithTheDefaultPromptSet(t *testing.T) {
 	p.tone[next[0]] = packs
 	p.lib.SetRecordings(map[prompts.CustomKey]string{{Set: 1, Language: "en", Sound: next[0]}: recorded("own")}, prompts.Sets{Standard: 1})
 
-	m := queues.New(queues.Options{Announcer: queues.PromptPlayer{Library: p.lib, Language: "en"}})
+	m := queues.New(queues.Options{Announcer: queues.PromptPlayer{Library: p.lib, Language: func() string { return "en" }}})
 	q := support(func(q *queues.Queue) {
 		q.PositionEvery = 3 * time.Second
 		for i := range q.Agents {

@@ -919,6 +919,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get chatDeliverySent => 'Skickat';
 
   @override
+  String get chatDeliveryUnknown => 'Det är okänt om det skickades';
+
+  @override
   String get chatDepartment => 'Avdelning';
 
   @override

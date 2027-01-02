@@ -916,6 +916,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get chatDeliverySent => 'Odesláno';
 
   @override
+  String get chatDeliveryUnknown => 'Není známo, zda byla odeslána';
+
+  @override
   String get chatDepartment => 'Oddělení';
 
   @override

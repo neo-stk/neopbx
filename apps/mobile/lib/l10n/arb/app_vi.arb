@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Chưa giao",
   "chatDeliveryQueued": "Đang chờ gửi",
   "chatDeliverySent": "Đã gửi",
+  "chatDeliveryUnknown": "Không rõ đã gửi hay chưa",
   "chatDepartment": "Phòng ban",
   "chatDepartmentConversation": "Mọi người trong phòng ban",
   "chatDraftPrefix": "Bản nháp: {text}",

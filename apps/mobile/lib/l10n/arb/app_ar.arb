@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "لم تُسلَّم",
   "chatDeliveryQueued": "بانتظار الإرسال",
   "chatDeliverySent": "أُرسلت",
+  "chatDeliveryUnknown": "من غير المعروف ما إذا كانت قد أُرسلت",
   "chatDepartment": "القسم",
   "chatDepartmentConversation": "الجميع في القسم",
   "chatDraftPrefix": "مسودة: {text}",

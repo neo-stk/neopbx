@@ -15,7 +15,9 @@ The list also holds what used 80 % of its time limit (limits.py, again.py).
 
 A test that guards emergency calls, permissions, hidden numbers, the consent to
 a recording or whose certificates are trusted is also listed when its second
-try failed, and its first failure's log goes into a comment.
+try failed, and its first failure's log goes into a comment. Not when more than
+BROKEN tests of the run failed twice: then the branch is broken, such as by a
+migration with a wrong number, and nothing of it is chance.
 
 Environment: GH_REPO, RUN_URL, RUN_WHAT (the branch or "main"), GH_TOKEN with
 issues: write, TODAY (for the tests).
@@ -30,6 +32,8 @@ import sys
 
 TITLE = "Tests that fail by chance"
 MOST = 40
+# More tests than this that failed twice in one run are a branch that is broken
+BROKEN = 5
 KEEP = 150
 START, END = "<!-- chance:start", "chance:end -->"
 INTRO = """A test is here because it failed and then passed when the same job repeated it, on the same commit. The run was green. Each line is a fault in the test or in the product: docs/flaky-tests.md says how to find it. Whoever fixed one takes its line out by ticking it.
@@ -76,6 +80,8 @@ def read(folder):
             if test:
                 out.append({"test": test, "second": r["second"], "guard": r.get("guard") is True,
                             "log": clean_log(r["log"]) if isinstance(r.get("log"), str) else ""})
+    if sum(r["second"] == "failed" for r in out) > BROKEN:
+        out = [r for r in out if r["second"] != "failed"]
     return out[:MOST]
 
 

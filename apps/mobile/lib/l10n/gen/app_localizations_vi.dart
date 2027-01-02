@@ -917,6 +917,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatDeliverySent => 'Đã gửi';
 
   @override
+  String get chatDeliveryUnknown => 'Không rõ đã gửi hay chưa';
+
+  @override
   String get chatDepartment => 'Phòng ban';
 
   @override

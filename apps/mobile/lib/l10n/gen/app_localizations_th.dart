@@ -912,6 +912,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get chatDeliverySent => 'ส่งแล้ว';
 
   @override
+  String get chatDeliveryUnknown => 'ไม่ทราบว่าส่งออกไปแล้วหรือไม่';
+
+  @override
   String get chatDepartment => 'แผนก';
 
   @override

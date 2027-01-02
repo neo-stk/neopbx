@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "नहीं पहुँचा",
   "chatDeliveryQueued": "भेजने की प्रतीक्षा में",
   "chatDeliverySent": "भेजा गया",
+  "chatDeliveryUnknown": "पता नहीं कि यह भेजा गया या नहीं",
   "chatDepartment": "विभाग",
   "chatDepartmentConversation": "विभाग में सभी",
   "chatDraftPrefix": "ड्राफ़्ट: {text}",

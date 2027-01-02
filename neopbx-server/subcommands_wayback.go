@@ -98,6 +98,8 @@ func putBack(ctx context.Context, db *store.DB, e *backup.Ended) error {
 		k, carryErr := carryEnded(ctx, db, e, actor.ID, actor.Name, time.Now())
 		k.audit(details)
 		err = errors.Join(err, carryErr)
+	} else {
+		details["not_compared"] = allParts()
 	}
 	return errors.Join(err, auditlog.Write(ctx, db, actor, auditlog.Entry{Action: "update.go_back_requested", TargetType: "server", Details: details}))
 }

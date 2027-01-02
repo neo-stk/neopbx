@@ -326,6 +326,12 @@ func New(o Options) (*Server, error) {
 		SecondFactor: cfg.RateLimitSecondFactor,
 		OnRefused:    func(limit string) { o.Metrics.Auth().RateLimited(limit) },
 	})
+	defaultLang := func() string {
+		if def := o.I18n.Default(); def != "" {
+			return def
+		}
+		return cfg.DefaultLanguage
+	}
 	var house *housekeeping.Service
 	var mailer *mail.Service
 	var madeCalling bool
@@ -344,11 +350,11 @@ func New(o Options) (*Server, error) {
 			o.Calling.OnChange(o.Presence.Invalidate)
 		}
 		if o.Supervisor == nil {
-			o.Supervisor = supervisor.New(o.Store, nil, "")
+			o.Supervisor = supervisor.New(o.Store, nil, defaultLang)
 		}
 		if o.Voicemail == nil {
 			if o.Voicemail, err = voicemail.New(voicemail.Options{DB: o.Store, Secret: o.Secret, Bus: o.Bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), Now: o.Now,
-				DefaultLanguage: func() string { return cfg.DefaultLanguage }}); err != nil {
+				DefaultLanguage: defaultLang}); err != nil {
 				return nil, err
 			}
 			o.Voicemail.Follow(o.Calling)
@@ -374,7 +380,7 @@ func New(o Options) (*Server, error) {
 		o.Jobs.Add("status schedule", func(ctx context.Context) { fw.Run(ctx, 0) })
 		if o.Fax == nil {
 			o.Fax = fax.New(fax.Options{DB: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), SpoolDir: cfg.AsteriskSpoolDir, I18n: o.I18n, Bus: o.Bus,
-				Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage },
+				Now: o.Now, DefaultLanguage: defaultLang,
 				MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 			if err := o.Fax.Reload(context.Background()); err != nil {
 				return nil, err
@@ -463,7 +469,7 @@ func New(o Options) (*Server, error) {
 	speechService := o.Speech
 	if speechService == nil && o.Store != nil {
 		if speechService, err = transcripts.New(transcripts.Options{Store: o.Store, Secret: o.Secret, Dir: filepath.Join(cfg.DataDir, "speech"),
-			Voicemail: o.Voicemail, Recording: rec, DefaultLanguage: func() string { return cfg.DefaultLanguage }}); err != nil {
+			Voicemail: o.Voicemail, Recording: rec, DefaultLanguage: defaultLang}); err != nil {
 			return nil, err
 		}
 		speechService.CleanTemp()
@@ -527,6 +533,7 @@ func New(o Options) (*Server, error) {
 	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)
 	var phones *provisioning.Service
 	if auth != nil {
+		d.PublicAddress = auth.MailURL
 		store := o.PhoneStore
 		if store == nil {
 			store = provisioning.NewMemoryStore()
@@ -543,8 +550,8 @@ func New(o Options) (*Server, error) {
 	}
 	if o.Security != nil && mailer != nil {
 		o.Security.SetNotifier(&security.MailNotifier{DB: o.Store, Mail: mailer, I18n: o.I18n,
-			Language: func() string { return cfg.DefaultLanguage },
-			BaseURL:  func() string { return d.ConsoleURL(cfg.PublicURL, "") },
+			Language: d.DefaultLanguage,
+			BaseURL:  func() string { return d.ConsoleURL(d.PublicURL(context.Background()), "") },
 			Zone:     serverzone.Location})
 	}
 	if o.Widgets == nil && o.Store != nil {
@@ -717,7 +724,7 @@ func NewPush(db *store.DB, secret string, cfg *config.Config) (*webpush.Service,
 	if err != nil {
 		return nil, err
 	}
-	return webpush.New(webpush.Options{DB: db, Sealer: sealer, Subject: func() string { return cfg.PublicURL }}), nil
+	return webpush.New(webpush.Options{DB: db, Sealer: sealer, Subject: func() string { return authn.PublicURL(context.Background(), db, cfg) }}), nil
 }
 
 // Chat is the chat service, nil without a store.

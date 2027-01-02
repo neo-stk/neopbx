@@ -126,6 +126,7 @@
       "asterisk": "off",
       "calls_up": 0,
       "enabled": false,
+      "from_user_hint": null,
       "host": "192.0.2.10",
       "last_error": "",
       "last_error_at": null,

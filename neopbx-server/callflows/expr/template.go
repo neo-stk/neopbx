@@ -95,6 +95,16 @@ func (t *Template) Secrets() []string {
 	return out
 }
 
+// Fixed reports whether the template is plain text without an expression.
+func (t *Template) Fixed() bool {
+	for _, p := range t.parts {
+		if p.expr != nil || p.secret != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // Names lists the variables the template reads.
 func (t *Template) Names() []string {
 	var out []string

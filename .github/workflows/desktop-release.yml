@@ -243,11 +243,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Without its caches: they hold what a run on main left there after its builds
       - uses: ./.github/actions/flutter
         with:
           flutter-version-file: apps/mobile/pubspec.yaml
-          cache: true
-          pub-cache: true
 
       - name: Packages
         working-directory: apps/mobile

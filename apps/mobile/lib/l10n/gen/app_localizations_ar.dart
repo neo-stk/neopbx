@@ -914,6 +914,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatDeliverySent => 'أُرسلت';
 
   @override
+  String get chatDeliveryUnknown => 'من غير المعروف ما إذا كانت قد أُرسلت';
+
+  @override
   String get chatDepartment => 'القسم';
 
   @override

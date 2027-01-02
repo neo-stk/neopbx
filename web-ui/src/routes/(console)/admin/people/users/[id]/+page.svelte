@@ -138,24 +138,34 @@
 	let boxError = $state('');
 	let extensionError = $state('');
 
+	/** The first load of the person shown, with its parts */
+	let loaded = Promise.resolve();
+
 	/**
 	 * Loads the person and the form. `keep` (a live resync, an action that
 	 * takes effect at once) keeps what the admin edited and has not saved yet.
 	 */
 	async function load(keep = false) {
-		const extensionWas = person?.extension?.id;
+		let extensionWas = person?.extension?.id;
 		const boxWas = box?.id;
-		const versions = versionsNow();
+		let versions = versionsNow();
 		try {
 			const { engine: state, may: mayHere, ...p } = await getPerson(id);
+			const first = !person;
 			person = p;
 			engine = state;
 			may = mayHere;
 			loadError = null;
 			notFound = false;
+			if (first) {
+				// The form shows from here on: what is typed while the parts load stays
+				reset();
+				extensionWas = p.extension?.id;
+				versions = versionsNow();
+			}
 			await Promise.all([loadForwarding(p, keep), loadBox(p, keep), loadExtensionVersion(p, keep)]);
 			const edits =
-				keep && dirty
+				(keep || first) && dirty
 					? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values }
 					: null;
 			reset();
@@ -265,7 +275,7 @@
 		void id;
 		untrack(() => {
 			person = null;
-			void load();
+			loaded = load();
 			void roleList.load();
 		});
 	});
@@ -436,6 +446,10 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (!person || busy) return;
+		// A Save right after the page came waits for the versions its parts go out with
+		busy = true;
+		await loaded;
+		busy = false;
 		const before = JSON.parse(initial) as Values;
 		const v = $state.snapshot(values) as Values;
 		if (v.email && !v.email.includes('@')) {

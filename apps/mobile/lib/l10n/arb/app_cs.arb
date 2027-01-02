@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "Nedoručeno",
   "chatDeliveryQueued": "Čeká na odeslání",
   "chatDeliverySent": "Odesláno",
+  "chatDeliveryUnknown": "Není známo, zda byla odeslána",
   "chatDepartment": "Oddělení",
   "chatDepartmentConversation": "Všichni v oddělení",
   "chatDraftPrefix": "Koncept: {text}",

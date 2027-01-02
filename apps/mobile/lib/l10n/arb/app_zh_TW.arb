@@ -272,6 +272,7 @@
   "chatDeliveryFailed": "未送達",
   "chatDeliveryQueued": "等待傳送",
   "chatDeliverySent": "已傳送",
+  "chatDeliveryUnknown": "不確定是否已傳送",
   "chatDepartment": "部門",
   "chatDepartmentConversation": "部門全體成員",
   "chatDraftPrefix": "草稿：{text}",

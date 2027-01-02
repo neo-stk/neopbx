@@ -919,6 +919,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chatDeliverySent => 'Надіслано';
 
   @override
+  String get chatDeliveryUnknown => 'Невідомо, чи надіслано';
+
+  @override
   String get chatDepartment => 'Відділ';
 
   @override

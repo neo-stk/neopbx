@@ -919,6 +919,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get chatDeliverySent => 'Lähetetty';
 
   @override
+  String get chatDeliveryUnknown => 'Ei tiedetä, lähtikö viesti';
+
+  @override
   String get chatDepartment => 'Osasto';
 
   @override
