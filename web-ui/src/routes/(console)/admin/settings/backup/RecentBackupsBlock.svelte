@@ -56,6 +56,13 @@
 
 	let { canRun, canRestore, onstatus, between }: Props = $props();
 
+	/** What a restore could not compare with the server from before (last_restore.not_compared) */
+	const PART = {
+		api_tokens: 'audit.area_token',
+		accounts: 'audit.area_account',
+		passkeys: 'account.passkeys'
+	} as const;
+
 	let rows = $state.raw<Backup[]>([]);
 	let status = $state.raw<BackupStatus | null>(null);
 	let loading = $state(true);
@@ -228,11 +235,16 @@
 			<p class="notice-text">{lr.error}</p>
 		</Notice>
 	{:else}
-		<Notice tone="ok" title={t('backups.restored_title')}>
+		<Notice tone={lr.not_compared.length ? 'warning' : 'ok'} title={t('backups.restored_title')}>
 			<p class="notice-text">
 				{t('backups.restored_text', { by: lr.requested_by || t('backups.someone') })}
 				<Time value={lr.restored_at} kind="dateTime" />
 			</p>
+			{#if lr.not_compared.length}<p class="notice-text">
+					{t('backups.restored_not_compared', {
+						parts: formatWords(lr.not_compared.map((p) => t(PART[p])))
+					})}
+				</p>{/if}
 			{#if lr.safety_backup_id}<p class="notice-text">
 					{t('backups.restored_safety', { id: lr.safety_backup_id })}
 				</p>{/if}

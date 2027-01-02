@@ -126,7 +126,7 @@ export const UNCONFIRMED_KEY: Record<string, string> = {
 	pnp_next_to_asterisk: 'phones.unconfirmed_pnp_next_to_asterisk',
 	user_agent_firmware: 'phones.unconfirmed_user_agent_firmware',
 	device_certificate_mac: 'phones.unconfirmed_device_certificate_mac',
-	phonebook_paging: 'phones.unconfirmed_phonebook_paging',
+	paging: 'phones.unconfirmed_paging',
 	sha1_certificates: 'phones.unconfirmed_sha1_certificates',
 	redirect_not_built: 'phones.unconfirmed_redirect_not_built',
 	user_agent_form: 'phones.unconfirmed_user_agent_form',

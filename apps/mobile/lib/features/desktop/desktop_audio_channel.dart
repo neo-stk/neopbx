@@ -127,9 +127,8 @@ class DesktopAudioChannel extends MethodChannel {
   Future<Object?> _handle(String method, Map<Object?, Object?> args) async {
     switch (method) {
       case 'load':
-        await _halt();
+        await _clear();
         _wav = _Wav.parse(args['bytes']! as Uint8List);
-        _at = Duration.zero;
         return <Object?, Object?>{'durationMs': _length.inMilliseconds};
       case 'play':
         final at = _position;
@@ -160,9 +159,7 @@ class DesktopAudioChannel extends MethodChannel {
           'playing': _since != null && at < _length,
         };
       case 'stop':
-        await _halt();
-        _wav = null;
-        _at = Duration.zero;
+        await _clear();
       // A computer has one output here: no earpiece to choose.
       case 'setRoute':
         break;
@@ -198,6 +195,14 @@ class DesktopAudioChannel extends MethodChannel {
   static Future<Uint8List> _stretched(Uint8List pcm, int rate, int channels, double speed) =>
       Isolate.run(() => stretchPcm(pcm, sampleRate: rate, channels: channels, speed: speed));
 
+  Future<void> _clear() async {
+    await _halt();
+    final pcm = _wav?.pcm;
+    if (pcm != null) pcm.fillRange(0, pcm.length, 0);
+    _wav = null;
+    _at = Duration.zero;
+  }
+
   Future<void> _halt() async {
     if (_since == null) return;
     _since = null;
@@ -224,7 +229,8 @@ class _Wav {
           // More than any recording has would overflow the system players
           if (pcm16 && channels > 0 && channels <= 8) rate = data.getUint32(body + 4, Endian.little);
         } else if (tag(at) == 'data' && rate != null && rate > 0 && rate <= 192000) {
-          return _Wav(Uint8List.sublistView(bytes, body, body + size), rate, channels);
+          // A copy: the voicemail wipes the bytes it handed over once they are loaded
+          return _Wav(bytes.sublist(body, body + size), rate, channels);
         }
         at = body + size + (size & 1);
       }

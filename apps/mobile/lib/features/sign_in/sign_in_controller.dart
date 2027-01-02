@@ -21,6 +21,7 @@ import '../../core/platform/enrolment_platform.dart';
 import '../../core/platform/install_key.dart';
 import '../../core/platform/passkey_sign_in.dart';
 import '../../core/storage/linux_secret_store.dart';
+import '../../core/storage/stores.dart';
 import 'enrolment_uri.dart';
 import 'provider_sign_in.dart';
 
@@ -110,8 +111,8 @@ enum SignInProblem {
   unknown,
 }
 
-/// A key no secret is kept under: reading it asks the keyring whether it is
-/// there at all.
+/// A key no secret stays under: reading it asks the keyring whether it is
+/// there at all, and writing it whether it opens.
 const _keyringProbe = 'keyring.probe';
 
 /// The secret store entry of an invitation setup the person has not finished
@@ -343,9 +344,14 @@ class SignInFlow extends Notifier<SignInState> {
   /// flow is gone, when it can no longer read providers.
   late InstallKeyStore _keys;
 
+  /// Read once for the same reason: a setup that is stored after the person
+  /// left still has to be forgotten.
+  late SecretStore _secrets;
+
   @override
   SignInState build() {
     _keys = ref.read(installKeyStoreProvider);
+    _secrets = ref.read(secretStoreProvider);
     ref.onDispose(_disposeResources);
     return const SignInState();
   }
@@ -496,7 +502,13 @@ class SignInFlow extends Notifier<SignInState> {
   /// said, or the person left.
   Future<bool> _keyringAnswers() async {
     try {
-      await ref.read(secretStoreProvider).read(_keyringProbe);
+      final store = _secrets;
+      await store.read(_keyringProbe);
+      // A locked keyring finds nothing without a word; a write asks the person to open it
+      if (store is SecretStoreLock && !await store.isUnlocked()) {
+        await store.write(_keyringProbe, '1');
+        await store.delete(_keyringProbe);
+      }
     } on SecretStoreException {
       if (ref.mounted) state = _noKeyring();
       return false;
@@ -1125,17 +1137,30 @@ class SignInFlow extends Notifier<SignInState> {
       keyStore: ref.read(installKeyStoreProvider),
       readStored: () async => _setupSession ?? current,
       writeStored: (next) async {
-        _setupSession = current = next;
-        final saved = await _readUnfinishedSetup();
-        if (saved != null && saved['key_id'] == next.keyId) {
-          saved['session'] = next.encode();
-          await _writeUnfinishedSetup(saved);
-        }
+        current = next;
+        await _keepSetupSession(next);
         return true;
       },
       onRevoked: (_, _) async {},
       lock: ref.read(sessionRefreshLockProvider),
     );
+  }
+
+  /// The setup goes on with [next], also at the next start: the server ends a
+  /// session that comes back with a token from before.
+  Future<void> _keepSetupSession(AppSessionCredentials next) async {
+    _setupSession = next;
+    final saved = await _readUnfinishedSetup();
+    if (saved == null || saved['key_id'] != next.keyId) return;
+    await _writeUnfinishedSetup({...saved, 'session': next.encode()});
+  }
+
+  /// The server took the person's own password or passkey: from here on only
+  /// the phone system has to be stored, also at the next start.
+  Future<void> _setupIsDone() async {
+    final saved = await _readUnfinishedSetup();
+    if (saved == null || saved['key_id'] != _setupSession?.keyId) return;
+    await _writeUnfinishedSetup({...saved, 'done': true});
   }
 
   Future<void> _saveUnfinishedSetup(ServerAddress address, InvitationDetails details, AppInstall install) async {
@@ -1155,7 +1180,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   Future<void> _writeUnfinishedSetup(Map<String, Object?> value) async {
     try {
-      await ref.read(secretStoreProvider).write(unfinishedSetupKey, jsonEncode(value));
+      await _secrets.write(unfinishedSetupKey, jsonEncode(value));
     } on Object {
       // Without the keyring the setup lasts as long as this run of the app.
     }
@@ -1163,7 +1188,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   Future<Map<String, Object?>?> _readUnfinishedSetup() async {
     try {
-      final raw = await ref.read(secretStoreProvider).read(unfinishedSetupKey);
+      final raw = await _secrets.read(unfinishedSetupKey);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       return decoded is Map<String, Object?> ? decoded : <String, Object?>{};
@@ -1174,7 +1199,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   Future<void> _forgetUnfinishedSetup() async {
     try {
-      await ref.read(secretStoreProvider).delete(unfinishedSetupKey);
+      await _secrets.delete(unfinishedSetupKey);
     } on Object {
       // Nothing stored.
     }
@@ -1188,6 +1213,13 @@ class SignInFlow extends Notifier<SignInState> {
     final saved = await _readUnfinishedSetup();
     if (saved == null || !ref.mounted) return false;
     final session = AppSessionCredentials.decode(saved['session'] as String?);
+    // Stored already, and the app ended before it forgot the setup: its key is the phone system's now
+    final systems = (await ref.read(phoneSystemsProvider.future)).systems;
+    if (session != null && systems.any((s) => s.installKeyId == session.keyId)) {
+      await _forgetUnfinishedSetup();
+      return false;
+    }
+    if (!ref.mounted) return false;
     final allowHttp = ref.read(appConfigProvider).allowPlainHttp;
     final address = ServerAddress.stored(saved['address'] as String? ?? '', allowPlainHttp: allowHttp);
     if (session == null || address == null || !session.refreshExpiresAt.isAfter(DateTime.now().toUtc())) {
@@ -1218,7 +1250,9 @@ class SignInFlow extends Notifier<SignInState> {
       address: address,
       invitation: details,
       username: details.username,
+      setupDone: saved['done'] == true,
     );
+    if (state.setupDone) await finishSetup();
     return true;
   }
 
@@ -1234,10 +1268,13 @@ class SignInFlow extends Notifier<SignInState> {
     state = state.copyWith(busy: true, clearProblem: true);
     try {
       await connection.api.setAppSetupPassword(body: SetAppSetupPasswordBody(password: password));
+      await _setupIsDone();
       if (!ref.mounted) return;
       await finishSetup();
     } on ApiException catch (e) {
       if (!ref.mounted) return;
+      // The answer to an earlier try got lost: the sign-in is set
+      if (e.code == 'setup_not_required') return finishSetup();
       state = _setupFailed(e);
     } on SecretStoreException {
       if (!ref.mounted) return;
@@ -1283,6 +1320,7 @@ class SignInFlow extends Notifier<SignInState> {
           name: install?.name ?? 'NeoPBX',
         ),
       );
+      await _setupIsDone();
       if (!ref.mounted) return;
       if (done.recoveryCodes.isEmpty) {
         await finishSetup();
@@ -1298,6 +1336,7 @@ class SignInFlow extends Notifier<SignInState> {
       state = state.copyWith(busy: false, problem: SignInProblem.passkeyFailed);
     } on ApiException catch (e) {
       if (!ref.mounted) return;
+      if (e.code == 'setup_not_required') return finishSetup();
       state = _setupFailed(e);
     } on SecretStoreException {
       if (!ref.mounted) return;
@@ -1323,8 +1362,10 @@ class SignInFlow extends Notifier<SignInState> {
     if (connection == null) return;
     state = state.copyWith(busy: true, clearProblem: true);
     try {
-      await connection.refreshAppSession();
-      await _finishWith(_setupSession!, username: state.invitation?.username ?? state.username);
+      if (!await connection.refreshAppSession()) {
+        throw const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid');
+      }
+      await _finishWith(_setupSession!, username: state.invitation?.username ?? state.username, setup: true);
       _closeSetup();
       await _forgetUnfinishedSetup();
     } on ApiException catch (e) {
@@ -1377,7 +1418,8 @@ class SignInFlow extends Notifier<SignInState> {
   Future<void> _finish(AppTokenPair pair, {required String username}) =>
       _finishWith(AppSessionCredentials.fromPair(pair, keyId: _pendingKeyId!), username: username);
 
-  Future<void> _finishWith(AppSessionCredentials session, {required String username}) async {
+  /// [setup]: of an invitation, which goes on when this fails.
+  Future<void> _finishWith(AppSessionCredentials session, {required String username, bool setup = false}) async {
     final address = state.address!;
     final keyId = _pendingKeyId!;
     final existing = (await ref.read(phoneSystemsProvider.future)).byAddress(address);
@@ -1393,6 +1435,7 @@ class SignInFlow extends Notifier<SignInState> {
       readStored: () async => current,
       writeStored: (next) async {
         current = next;
+        if (setup) await _keepSetupSession(next);
         return true;
       },
       onRevoked: (_, _) async {},
@@ -1454,7 +1497,7 @@ class SignInFlow extends Notifier<SignInState> {
       if (ref.mounted) {
         _pendingKeyId = keyId;
         _pendingInstall = pendingInstall;
-      } else {
+      } else if (!setup) {
         await _deleteKeyBestEffort(keyId);
       }
       rethrow;

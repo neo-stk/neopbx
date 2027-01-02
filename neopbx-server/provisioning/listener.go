@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"net"
 	"net/http"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,8 @@ type directKey struct{}
 // sender.
 func PhoneOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || !strings.HasPrefix(r.URL.Path, URLPrefix) || strings.Contains(r.URL.Path, "..") {
+		posts := r.Method == http.MethodPost && IsPhonebookFile(path.Base(r.URL.Path))
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead && !posts) || !strings.HasPrefix(r.URL.Path, URLPrefix) || strings.Contains(r.URL.Path, "..") {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.WriteHeader(http.StatusNotFound)

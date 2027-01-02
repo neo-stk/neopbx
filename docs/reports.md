@@ -244,8 +244,8 @@ They do not get that period again, also not with the next hourly report.
 Each run is a row of the run history: `sent`, `failed`, `skipped` or `empty`, the period, the rows, the
 mails queued and why it sent nothing (`owner_gone`, `owner_no_permission`, `mail_not_configured`,
 `no_recipients`, `report_failed`, `recipients_failed`). A failed run also writes an event. The job "scheduled reports"
-looks for due schedules every 30 seconds; a run sets the next time first, so a failing report is not
-tried again at once. `POST /api/report-schedules/{id}/send` runs a schedule now; a schedule is
+looks for due schedules every 30 seconds. A run sets the schedule's next time together with its mails, also
+when it fails. When there is no run, because the database did not answer, the report comes five minutes later. `POST /api/report-schedules/{id}/send` runs a schedule now; a schedule is
 sent by hand at most 3 times in 10 minutes, and one more answers 429 (`report_send_rate_limited`)
 with `Retry-After`. Every change and
 every run writes an audit entry (`report_schedule.created`, `.updated`, `.deleted`, `.sent`). A run

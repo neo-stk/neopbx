@@ -410,8 +410,8 @@ const InstallScript = "https://raw.githubusercontent.com/neo-stk/neopbx/main/ins
 // server is the console's address: the public address of the settings,
 // else the address the person reached the console at.
 func (h *handlers) server(r *http.Request) string {
-	if h.d.Config != nil && h.d.Config.PublicURL != "" {
-		if u, err := url.Parse(h.d.Config.PublicURL); err == nil && u.Host != "" {
+	if raw := h.d.PublicURL(r.Context()); raw != "" {
+		if u, err := url.Parse(raw); err == nil && u.Host != "" {
 			return "https://" + u.Host
 		}
 	}

@@ -123,7 +123,10 @@ export async function phonebookEntryOf(number: string, signal?: AbortSignal): Pr
  * name with "&" or three or more words goes into company.
  */
 export function prefillContact(name: string, number: string): ContactPrefill {
-	const clean = name.trim();
+	// A caller nobody knows has the number for a name
+	const named = name.trim();
+	const unknown = named === number.trim() || (PHONE_TEXT.test(named) && samePhoneNumber(named, number));
+	const clean = unknown ? '' : named;
 	const parts = clean ? clean.split(/\s+/) : [];
 	let first_name = '';
 	let last_name = '';

@@ -497,11 +497,7 @@ func (h *handlers) embed(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	public := ""
-	if h.d.Config != nil {
-		public = h.d.Config.PublicURL
-	}
-	kit.OK(w, r, EmbedOf(routeutil.BaseURL(r, public), x))
+	kit.OK(w, r, EmbedOf(routeutil.BaseURL(r, h.d.PublicURL(r.Context())), x))
 }
 
 // Visitor is what an agent sees of a visitor.

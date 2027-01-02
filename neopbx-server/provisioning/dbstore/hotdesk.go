@@ -15,12 +15,15 @@ import (
 const hotDeskFeature = "hotdesk"
 
 // sharedPhone reads whether people take turns at a device, and the
-// extension logged in at it, 0 for nobody. An extension that was turned off
-// counts as nobody, so the phone gives up its keys.
+// extension logged in at it, 0 for nobody. An extension that was turned off,
+// or whose person's account is disabled, counts as nobody, so the phone gives
+// up its keys.
 func (s *Store) sharedPhone(ctx context.Context, device int64) (*prov.Shared, int64, error) {
 	var person, department int64
-	err := s.db.QueryRow(ctx, `SELECT COALESCE(x.id, 0), COALESCE(x.department_id, 0) FROM hotdesk_devices h
-		LEFT JOIN extensions x ON x.id = h.extension_id AND x.enabled = 1 WHERE h.device_id = ?`, device).Scan(&person, &department)
+	err := s.db.QueryRow(ctx, `SELECT CASE WHEN a.status = 'disabled' THEN 0 ELSE COALESCE(x.id, 0) END,
+		CASE WHEN a.status = 'disabled' THEN 0 ELSE COALESCE(x.department_id, 0) END FROM hotdesk_devices h
+		LEFT JOIN extensions x ON x.id = h.extension_id AND x.enabled = 1
+		LEFT JOIN accounts a ON a.id = x.account_id WHERE h.device_id = ?`, device).Scan(&person, &department)
 	if isNoRows(err) {
 		return nil, 0, nil
 	}

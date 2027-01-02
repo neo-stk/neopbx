@@ -113,6 +113,7 @@ type mitelData struct {
 	SyslogOff                 bool
 	DailyResync               bool
 	Authority                 string
+	Phonebook                 *Phonebook
 }
 
 // folder sets the phone's own folder as its configuration server.
@@ -276,8 +277,14 @@ func mitelView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		warn("Mitel phones resync once a day, not every %d minutes; NeoPBX sets the daily check", p.ResyncMinutes)
 		d.DailyResync = true
 	}
-	if p.Phonebook != nil || len(p.Paging) > 0 || p.Firmware != nil {
-		warn("set the Mitel phone book, paging and firmware on the phone")
+	if pb := p.Phonebook; pb != nil {
+		// The file has no way to write a quotation mark
+		named := *pb
+		named.Name = csvField(pb.Name)
+		d.Phonebook = &named
+	}
+	if len(p.Paging) > 0 || p.Firmware != nil {
+		warn("set the Mitel paging and firmware on the phone")
 	}
 	return d, nil
 }

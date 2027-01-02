@@ -4,11 +4,11 @@
 #
 #   native/build.sh <target> <out-dir>
 #
-# Targets: linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64 (run
-# on that system); android-arm64-v8a, android-armeabi-v7a, android-x86_64
-# (ANDROID_NDK_HOME set, ANDROID_API the lowest Android, default 28);
-# ios-arm64, ios-sim-arm64, ios-sim-x64 (on macOS with Xcode). IOS_VERSION
-# and MACOS_VERSION are the lowest versions (16.0, 11.0).
+# Targets: linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64,
+# windows-arm64 (run on that system); android-arm64-v8a, android-armeabi-v7a,
+# android-x86_64 (ANDROID_NDK_HOME set, ANDROID_API the lowest Android,
+# default 28); ios-arm64, ios-sim-arm64, ios-sim-x64 (on macOS with Xcode).
+# IOS_VERSION and MACOS_VERSION are the lowest versions (16.0, 11.0).
 #
 # Sources are fetched at the commits in versions.env into SIPCORE_SRC
 # (default <out-dir>/src). JOBS limits the parallel compile jobs (default 4).
@@ -37,6 +37,13 @@ p() { if [ $win = 1 ]; then cygpath -m "$1"; else echo "$1"; fi; }
 
 fetch() { # name repo tag commit
 	local dir=$src/$1
+	if [ -z "${SIPCORE_SRC:-}" ] && [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" != "$4" ]; then
+		# versions.env names another commit than the last build here had:
+		# nothing built from the old one stays. Clones in a SIPCORE_SRC of
+		# the caller's are never deleted.
+		rm -rf "$dir" "$out/build" "$prefix"
+		mkdir -p "$prefix"
+	fi
 	if [ ! -d "$dir/.git" ]; then
 		say "fetching $1 $3"
 		git -c advice.detachedHead=false clone -q --depth 1 -b "$3" "$2" "$dir"
@@ -98,6 +105,10 @@ windows-x64)
 	cmake_args+=(-A x64)
 	modules="$modules;wasapi"
 	;;
+windows-arm64)
+	cmake_args+=(-A ARM64)
+	modules="$modules;wasapi"
+	;;
 android-*)
 	abi=${target#android-}
 	ndk=${ANDROID_NDK_HOME:?ANDROID_NDK_HOME}
@@ -149,7 +160,7 @@ esac
 # OpenSSL for every system but Linux (which has its own): built here,
 # static, no programs, so nothing of the build machine's ends up in the app.
 case $target in
-windows-x64)
+windows-x64|windows-arm64)
 	fetch openssl "$OPENSSL_REPO" "$OPENSSL_TAG" "$OPENSSL_COMMIT"
 	if [ ! -f "$prefix/lib/libssl.lib" ]; then
 		say "building OpenSSL for $target"
@@ -162,21 +173,48 @@ windows-x64)
 		done
 		[ -n "$perl" ] || { say "OpenSSL needs Strawberry Perl (or OPENSSL_PERL)"; exit 1; }
 		vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-		vs=$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
+		[ -x "$vswhere" ] || vswhere="/c/Program Files/Microsoft Visual Studio/Installer/vswhere.exe"
+		case $target in
+		windows-x64)
+			vs_req=Microsoft.VisualStudio.Component.VC.Tools.x86.x64
+			vcvars_arg=x64
+			ossl=VC-WIN64A
+			;;
+		windows-arm64)
+			vs_req=Microsoft.VisualStudio.Component.VC.Tools.ARM64
+			ossl=VC-WIN64-ARM
+			;;
+		esac
+		vs=$("$vswhere" -latest -products '*' -requires "$vs_req" \
 			-property installationPath | tr -d '\r')
-		[ -n "$vs" ] || { say "OpenSSL needs Visual Studio's C++ tools"; exit 1; }
+		[ -n "$vs" ] || { say "OpenSSL needs Visual Studio's C++ tools ($vs_req)"; exit 1; }
+		if [ "$target" = windows-arm64 ]; then
+			# Native ARM64 tools on an ARM64 host (Git Bash runs under Prism
+			# with PROCESSOR_ARCHITECTURE=AMD64, while uname -s ends in -ARM64),
+			# x64-hosted cross tools when building from an x64 host.
+			vs_unix=$(cygpath -u "$vs")
+			vcvars_arg=amd64_arm64
+			case "$(uname -s):${PROCESSOR_ARCHITECTURE:-}:${PROCESSOR_ARCHITEW6432:-}" in
+			*-ARM64:*|*:ARM64:*|*:*:ARM64)
+				for cl in "$vs_unix"/VC/Tools/MSVC/*/bin/Hostarm64/arm64/cl.exe; do
+					[ -x "$cl" ] && vcvars_arg=arm64 && break
+				done
+				;;
+			esac
+		fi
 		# no-asm: no NASM to install; AES for SRTP and TLS stays fast enough
 		# for calls.
 		cat > "$out/openssl/sipcore-build.bat" <<BAT
 @echo off
-call "$(cygpath -w "$vs")\VC\Auxiliary\Build\vcvars64.bat" > nul || exit /b 1
-"$(cygpath -w "$perl")" Configure VC-WIN64A no-shared no-asm no-tests no-apps no-docs ^
-  --prefix="$(cygpath -w "$prefix")" --openssldir="$(cygpath -w "$prefix")\ssl" --libdir=lib > nul || exit /b 1
-nmake /nologo build_libs > nul || exit /b 1
-nmake /nologo install_dev > nul || exit /b 1
+call "$(cygpath -w "$vs")\VC\Auxiliary\Build\vcvarsall.bat" $vcvars_arg || exit /b 1
+where cl nmake
+"$(cygpath -w "$perl")" Configure $ossl no-shared no-asm no-tests no-apps no-docs ^
+  --prefix="$(cygpath -w "$prefix")" --openssldir="$(cygpath -w "$prefix")\ssl" --libdir=lib || exit /b 1
+nmake /nologo build_libs || exit /b 1
+nmake /nologo install_dev || exit /b 1
 BAT
 		(cd "$out/openssl" && MSYS2_ARG_CONV_EXCL='*' cmd /c sipcore-build.bat) > "$out/build-openssl.log" 2>&1 ||
-			{ tail -40 "$out/build-openssl.log"; exit 1; }
+			{ tail -60 "$out/build-openssl.log"; exit 1; }
 	fi
 	openssl_root=$prefix
 	;;
@@ -254,7 +292,15 @@ build() { # name source-dir extra-args...
 		{ tail -20 "$out/build-$name.log"; exit 1; }
 }
 
-build opus "$src/opus" -DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF -DOPUS_INSTALL_CMAKE_CONFIG_MODULE=ON
+opus_args=(-DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF -DOPUS_INSTALL_CMAKE_CONFIG_MODULE=ON)
+if [ "$target" = windows-arm64 ]; then
+	# Opus 1.6.1 enables runtime ARM detection on Windows ARM64, where
+	# celt/arm/armcpu.c probes with 32-bit ARM __emit opcodes and
+	# arm_dnn_map.c references disabled DNN symbols. Plain C is fast enough
+	# for voice calls.
+	opus_args+=(-DOPUS_DISABLE_INTRINSICS=ON)
+fi
+build opus "$src/opus" "${opus_args[@]}"
 build libg722 "$here/libg722" -DG722_SRC="$(p "$src/libg722")"
 build speexdsp "$here/speexdsp" -DSPEEXDSP_SRC="$(p "$src/speexdsp")"
 build re "$src/re" -DLIBRE_BUILD_SHARED=OFF -DLIBRE_BUILD_STATIC=ON -DUSE_OPENSSL=ON -DUSE_ZLIB=OFF
@@ -273,4 +319,28 @@ done
 
 build sipcore "$here" -DSIPCORE_TARGET="$target" -DSIPCORE_MODULES="$modules" \
 	-Dre_DIR="$(p "$prefix/lib/cmake/re")"
+
+# Verify Windows PE binaries carry the target's machine type (0x8664 x64,
+# 0xaa64 arm64) so a wrong-arch binary cannot slip through.
+check_pe_machine() { # file want-hex
+	local file=$1 want=$2 off sig mach
+	off=$(od -An -tu4 -j 60 -N 4 "$file" | tr -d ' \r\n')
+	sig=$(od -An -tx1 -j "$off" -N 4 "$file" | tr -d ' \r\n')
+	mach=$(od -An -tx2 -j "$((off + 4))" -N 2 "$file" | tr -d ' \r\n')
+	if [ "$sig" != "50450000" ] || [ "$mach" != "$want" ]; then
+		say "$file: PE machine 0x$mach (sig $sig), want 0x$want"
+		exit 1
+	fi
+}
+case $target in
+windows-x64) want_pe=8664 ;;
+windows-arm64) want_pe=aa64 ;;
+*) want_pe="" ;;
+esac
+if [ -n "$want_pe" ]; then
+	for bin in "$prefix/bin/sipcore.dll" "$prefix/bin/sipcore-cli.exe" "$prefix/bin/sipcore-patches-test.exe"; do
+		check_pe_machine "$bin" "$want_pe"
+	done
+fi
+
 say "done: $out/prefix"

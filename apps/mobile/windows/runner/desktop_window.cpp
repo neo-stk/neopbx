@@ -174,14 +174,17 @@ void Dock(bool right, int width, int reserve, bool focus) {
   SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
   ClearIntegratedFrame(hwnd);
   g_state.popup = false;
-  g_state.hidden_docked = false;
+  g_state.right = right;
+  g_state.width = width;
+  g_state.reserve = reserve;
+  // In the tray it stays there and takes its edge when it shows
+  // (HandleDesktopWindowMessage).
+  g_state.hidden_docked = !IsWindowVisible(hwnd);
+  if (g_state.hidden_docked) return;
   if (!g_state.registered) {
     APPBARDATA abd = Data();
     g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
   }
-  g_state.right = right;
-  g_state.width = width;
-  g_state.reserve = reserve;
   Place();
   if (focus) SetForegroundWindow(hwnd);
 }
@@ -573,19 +576,22 @@ std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPA
     if (g_state.close.OnWritten()) PostMessage(window, WM_CLOSE, 0, 0);
     return 0;
   }
-  if (message == WM_SHOWWINDOW && lparam == 0) {
-    // Hidden, the strip gives its edge back; shown again, it takes it.
-    if (!wparam && g_state.registered) {
-      APPBARDATA abd = Data();
-      SHAppBarMessage(ABM_REMOVE, &abd);
-      g_state.registered = false;
-      g_state.hidden_docked = true;
-    } else if (wparam && g_state.hidden_docked && !g_state.popup && !g_state.registered) {
-      APPBARDATA abd = Data();
-      g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
-      g_state.hidden_docked = false;
-      if (g_state.registered) PostMessage(window, kPlaceMessage, 0, 0);
-    }
+  // Hidden, the strip gives its edge back; shown again, it takes it.
+  if (message == WM_SHOWWINDOW && lparam == 0 && !wparam && g_state.registered) {
+    APPBARDATA abd = Data();
+    SHAppBarMessage(ABM_REMOVE, &abd);
+    g_state.registered = false;
+    g_state.hidden_docked = true;
+  }
+  // SetWindowPos shows a window without WM_SHOWWINDOW.
+  const bool shown = (message == WM_SHOWWINDOW && lparam == 0 && wparam) ||
+                     (message == WM_WINDOWPOSCHANGED &&
+                      (reinterpret_cast<const WINDOWPOS*>(lparam)->flags & SWP_SHOWWINDOW) != 0);
+  if (shown && g_state.hidden_docked && !g_state.popup && !g_state.registered) {
+    APPBARDATA abd = Data();
+    g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
+    g_state.hidden_docked = false;
+    if (g_state.registered) PostMessage(window, kPlaceMessage, 0, 0);
   }
   if (message == kPlaceMessage) {
     if (g_state.registered) Place();

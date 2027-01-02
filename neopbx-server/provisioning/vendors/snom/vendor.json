@@ -31,7 +31,7 @@
     {"title": "Snom Service Hub: release pages naming the last firmware of the end-of-life models (10.1.64.14 D120, 10.1.73.16 D305, D375 and D765, 10.1.57.14 D745, 10.1.175.10 D345 and D725, 10.1.184.14 D712, 10.1.198.19 D315, 10.1.215.13 D715)", "version": "pages as of 2026-12-10", "url": "https://service.snom.com/spaces/wiki/pages/241402149/10.1.175.10+Release"}
   ],
   "client_ca": ["snom-sha256-ca.crt", "snom-sha256-phone1.crt"],
-  "unconfirmed": ["user_agent_firmware", "device_certificate_mac", "phonebook_paging", "sha1_certificates", "redirect_not_built", "pnp_next_to_asterisk"],
+  "unconfirmed": ["user_agent_firmware", "device_certificate_mac", "paging", "sha1_certificates", "redirect_not_built", "pnp_next_to_asterisk"],
   "firmware_hosts": ["downloads.snom.com"],
   "check_sync": {"resync": "check-sync;reboot=false", "reboot": "check-sync;reboot=true"},
   "redirect": "snom-sraps",

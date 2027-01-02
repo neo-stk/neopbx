@@ -71,6 +71,29 @@ describe('ChatState', () => {
 		await vi.waitFor(() => expect(s.conversations.find((c) => c.id === '7')?.unread_count).toBe(0));
 	});
 
+	test('after a lost socket every message missed is read, also more than one answer holds', async () => {
+		const s = state();
+		await s.loadList('failed');
+		await s.select('7', 'failed');
+		const all = Array.from({ length: 401 }, (_, i) => msg(String(12 + i)));
+		api.listMessages.mockImplementation(async (_: string, q: { after_id?: string; limit: number }) =>
+			page(all.filter((m) => Number(m.id) > Number(q.after_id)).slice(0, q.limit))
+		);
+		s.onEvent({ type: 'resync' });
+		await vi.waitFor(() => expect(s.messages.at(-1)?.id).toBe('412'));
+		expect(s.messages).toHaveLength(403);
+		// A server that gives the same messages again is not asked forever
+		let asked = 0;
+		api.listMessages.mockImplementation(async (_: string, q: { after_id?: string; limit: number }) => {
+			if (q.after_id && ++asked > 5) throw new Error('asked forever');
+			return page(all.slice(-q.limit));
+		});
+		s.onEvent({ type: 'resync' });
+		await vi.waitFor(() => expect(asked).toBeGreaterThan(0));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(asked).toBe(1);
+	});
+
 	test('nothing is marked read while the tab is hidden', async () => {
 		looking = false;
 		const s = state();
@@ -112,6 +135,28 @@ describe('ChatState', () => {
 		);
 		await sending;
 		expect(s.messages.map((m) => m.id)).toEqual(['10', '11', '12']);
+	});
+
+	test('a message that went out before its answer came keeps saying so', async () => {
+		const s = state();
+		await s.loadList('failed');
+		await s.select('7', 'failed');
+		let resolve: (m: unknown) => void = () => {};
+		api.sendMessage.mockReturnValue(new Promise((r) => (resolve = r)));
+		const sending = s.send({ body: 'On my way' });
+		const queued = msg('12', {
+			body: 'On my way',
+			author: { kind: 'account', id: '1', name: 'Clara' },
+			client_id: api.sendMessage.mock.calls[0]?.[1]?.client_id as string,
+			direction: 'out',
+			delivery: 'queued'
+		});
+		const sent = { ...queued, delivery: 'sent' };
+		s.onEvent({ type: 'chat.message', chat: { conversation_id: '7', message_id: '12', message: sent } });
+		resolve(queued);
+		await sending;
+		expect(s.messages.map((m) => [m.id, m.delivery]).at(-1)).toEqual(['12', 'sent']);
+		expect(s.messages).toHaveLength(3);
 	});
 
 	test('a failed send takes the pending message away again', async () => {

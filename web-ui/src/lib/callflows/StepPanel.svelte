@@ -29,7 +29,15 @@
 	import { optionalPorts } from './lanes.ts';
 	import { greetingOf, withGreeting } from './menu.ts';
 	import MenuOptions from './MenuOptions.svelte';
-	import { componentOf, findingsOfField, portsOf, pruneEdges, updateNode } from './model.ts';
+	import {
+		asksReach,
+		componentOf,
+		findingsOfField,
+		portsOf,
+		pruneEdges,
+		updateNode,
+		withReach
+	} from './model.ts';
 	import { NEEDED } from './needed.ts';
 	import { isAttachment, messageVariables, offersAttachment, stepReason } from './restricted.ts';
 	import WaySelect from './WaySelect.svelte';
@@ -54,6 +62,7 @@
 	const shown = (f: CatalogueField) =>
 		!(node.type === 'transfer' && f.name === 'destination' && node.config.target !== 'destination') &&
 		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number') &&
+		!(f.name === 'reach' && !asksReach(node.type, node.config)) &&
 		// Another class of music only where music plays, or where one is set all the same
 		!(
 			node.type === 'discord' &&
@@ -115,7 +124,11 @@
 			if (field.name === 'waiting' && value !== 'music' && config.music_class) config.music_class = '';
 			if (field.name === 'enter' && value !== 'ring' && config.sound_ring) config.sound_ring = '';
 		}
-		let next = updateNode(d.doc, node.id, { config });
+		let next = updateNode(d.doc, node.id, {
+			config: ['transfer', 'make_call'].includes(node.type)
+				? withReach(node.type, node.config, config)
+				: config
+		});
 		if (field.kind === 'variable' && typeof value === 'string' && value)
 			next = ensureVariable(next, value, kindOf(field.name));
 		if ((field.kind === 'assignments' || field.kind === 'extracts') && Array.isArray(value))

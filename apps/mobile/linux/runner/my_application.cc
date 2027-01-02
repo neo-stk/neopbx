@@ -5,6 +5,8 @@
 #include <gdk/gdkwayland.h>
 #endif
 
+#include <sysexits.h>
+
 #include <cstring>
 
 #include "desktop_shortcuts.h"
@@ -14,7 +16,8 @@
 
 // One NeoPBX per session: GApplication registers APPLICATION_ID on the
 // session bus, and a second start hands its command line (a tel: link, the
-// identity provider's way back) to the running app and ends. The channel
+// identity provider's way back) to the running app and ends. One that comes
+// while that app closes waits for its end (main.cc). The channel
 // org.neopbx.app/desktop_links gives Dart the start's links ("start") and
 // each later batch ("onLinks"): lib/core/platform/desktop_links.dart.
 struct _MyApplication {
@@ -178,6 +181,8 @@ static void my_application_activate(GApplication* application) {
 static int my_application_command_line(GApplication* application,
                                        GApplicationCommandLine* command_line) {
   MyApplication* self = MY_APPLICATION(application);
+  // Nothing of it is taken: the new start keeps its links and asks again (main.cc)
+  if (self->window != nullptr && desktop_window_closing()) return EX_TEMPFAIL;
   gchar** argv = g_application_command_line_get_arguments(command_line, nullptr);
   char** args = (argv != nullptr && argv[0] != nullptr) ? argv + 1 : argv;
   if (self->window == nullptr) {
@@ -239,6 +244,8 @@ static void my_application_class_init(MyApplicationClass* klass) {
 static void my_application_init(MyApplication* self) {
   self->start_links = g_ptr_array_new_with_free_func(g_free);
 }
+
+gboolean my_application_opened(MyApplication* self) { return self->window != nullptr; }
 
 MyApplication* my_application_new(gboolean fax_window) {
   // Set the program name to the application ID, which helps various systems

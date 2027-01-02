@@ -45,6 +45,10 @@ func (m *Manager) callbackEnded(cl *caller, ext string, rec engine.CallRecord) {
 	if a := m.agents[ext]; a != nil && a.offer == cl {
 		a.offer = nil
 	}
+	if cl.gone {
+		// Settled when the agent handed the call on, or its queue is gone
+		return
+	}
 	agentAnswered := rec.From.DeviceID != ""
 	switch {
 	case !agentAnswered:
@@ -70,5 +74,5 @@ func (m *Manager) callbackEnded(cl *caller, ext string, rec engine.CallRecord) {
 		m.callerNotice(NoticeCallbackFailed, cl, m.eng.Now())
 		m.remove(cl, "callback_failed")
 	}
-	m.talkEnded(q.cfg.ID, ext, rec.TalkDuration())
+	m.talkEnded(q.cfg.ID, ext, rec.TalkDuration(), false)
 }

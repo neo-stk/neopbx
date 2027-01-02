@@ -517,6 +517,9 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
     let area = screen.visibleFrame
     let x = right ? area.maxX - width : area.minX
     w.setFrame(NSRect(x: x, y: area.minY, width: width, height: area.height), display: true)
+    // In the tray it stays there: ordering it to the front would show it.
+    // Minimised, as after a start at sign-in, isVisible is false too.
+    if !w.isVisible && !w.isMiniaturized { return }
     if focus {
       NSApp.activate(ignoringOtherApps: true)
       w.makeKeyAndOrderFront(nil)

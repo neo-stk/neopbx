@@ -23,14 +23,25 @@ import (
 // removalTime: the run goes on to the next target, what is left waits for
 // the next run, and the settings page says why.
 func TestATargetThatHangsEndsTheRemovalsAfterTheirTime(t *testing.T) {
-	// Longer than the deletes before the hang take on a busy machine
-	defer func(d time.Duration) { removalTime = d }(removalTime)
-	removalTime = 2 * time.Second
+	ctx, stop := removalLimit(t.Context())
+	if at, ok := ctx.Deadline(); !ok || time.Until(at) > removalTime || time.Until(at) < removalTime-time.Minute {
+		t.Fatalf("the removals have until %v, want %s", at, removalTime)
+	}
+	stop()
+	// The time is over once the target hangs, however long the deletes before
+	// it took
+	var over context.CancelCauseFunc
+	defer func(f func(context.Context) (context.Context, context.CancelFunc)) { removalLimit = f }(removalLimit)
+	removalLimit = func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, over = context.WithCancelCause(ctx)
+		return ctx, func() { over(nil) }
+	}
 	kind := Kind{Dir: "fax", Names: regexp.MustCompile(`^[abcd]\.pdf$`), Table: "faxes", Removals: "fax_archive_removals", Config: "fax"}
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		hang := true
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if hang && strings.HasSuffix(r.URL.Path, "/b.pdf") {
+				over(errRemovalTime)
 				<-r.Context().Done()
 				return
 			}

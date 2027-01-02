@@ -470,8 +470,8 @@ owner's acceptance run):
   How the MAC appears in the device certificate (the page says "in the CN"); separators are ignored.
   That SRTP "optional" works as `user_srtp on` with `user_savp off` against Asterisk. The function
   key values `icom`, `orbit` and `dtmf` with an argument (the type list names the types, the
-  examples only show `speed` and `blf`). Remote phone book and multicast paging: no setting was
-  found in the documents, so the driver leaves them out with a warning. Syslog over TCP or TLS is
+  examples only show `speed` and `blf`). Multicast paging: no setting was
+  found in the documents, so the driver leaves it out with a warning. Syslog over TCP or TLS is
   not documented.
 - Snom D335 and D862: no index page names the D335's keys, and the two pages that name the D862's
   disagree (0 to 31 and 0 to 35). Both get the 32 keys every page and the comparison list agree on
@@ -536,7 +536,7 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
 | Device certificate | not checked ([below](#device-certificates)) |
-| Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys |
+| Left on the phone | language (Mitel loads language packs), tones, paging, firmware, auto answer of every call, bottom softkeys |
 
 The own `<MAC>.cfg` repeats the folder and `dhcp config option override`, so the phone keeps to it, and
 names itself in `config files mandatory download`: a phone that does not get it keeps the configuration
@@ -679,7 +679,7 @@ C450HD's module keys follow its own from 8); `system/ntp/*` with the zone's offs
 | By hand | the phone's own URL as the static provisioning URL, with the provisioning method Static |
 | Resync | no NOTIFY event is documented |
 | Device certificate | not checked ([below](#device-certificates)) |
-| Left on the phone | the admin password (the phone takes it only encrypted by AudioCodes' tool), daylight saving dates, tones, BLF, DTMF, intercom, voicemail and park keys (no key type), polling, phone book, paging, syslog, firmware, Opus (the manual does not say which models have it) |
+| Left on the phone | the admin password (the phone takes it only encrypted by AudioCodes' tool), daylight saving dates, tones, BLF, DTMF, intercom, voicemail and park keys (no key type), polling, paging, syslog, firmware, Opus (the manual does not say which models have it) |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names
 AudioCodes and a 400HD model); the TLS versions; the exact value `Static` of `provisioning/method`
@@ -1571,10 +1571,18 @@ audit log names the old and the new target.
 
 ## The phonebook
 
-The files of Yealink and Grandstream phones name `phonebook.xml` in the phone's own folder
-(`/provisioning/<id>/<token>/phonebook.xml`, `provisioning/phonebook.go`), and the server writes it
-in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). What is in it:
+The files of Yealink, Grandstream, Snom, Mitel and AudioCodes phones name `phonebook.xml` in the phone's
+own folder (`/provisioning/<id>/<token>/phonebook.xml`, `provisioning/phonebook.go`; `.csv` for Mitel and
+`.txt` for AudioCodes), and the server writes it in the maker's format. What is in it:
 [phonebook.md](phonebook.md#on-desk-phones).
+
+| Phones | Setting | Format | Entries | Source |
+|---|---|---|---|---|
+| Yealink | `remote_phonebook.data.1.url` | `YealinkIPPhoneDirectory` | 2000 | Administrator's Guides |
+| Grandstream | `phonebook.download.server` | `AddressBook` | 2000 | GXP Series XML Phonebook Guide |
+| Snom desk phones with firmware 10.1.178.0 or newer; not the D120, D305, D345, D375, D725, D745 and D765, whose last firmware is older | `extdir_url`, `extdir_name`, `extdir_interval` | `tbook` 2.0 | 1000 | Snom Service Hub, Remote XML Directory |
+| Mitel 6800 and 6900 | `directory 1`, `directory 1 name`, `directory 1 enabled` | CSV with 17 fields, then the numbers | 2000 | Administrator Guide 6.4 SP3, CSV-based directories |
+| AudioCodes 400HD | `provisioning/corporate_directory_uri`, `lync/corporate_directory/enabled` | name, office, home, mobile | 700 | 400HD Series Administrator's Manual, 6.1.2 |
 
 - A Yealink phone gets an address of its own for each person, `phonebook-<extension>-<account>-<department>.xml`,
   so after a login or another person on the extension it loads another list. The server ignores the ids
@@ -1584,6 +1592,16 @@ in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). 
   guides name no such setting.
 - A Grandstream phone copies the list into its own contacts, where only the next load replaces it. Its file
   names the folder, the phone adds `phonebook.xml` itself, and while it may show nothing it gets an empty list.
+- A Snom phone copies the list into its own directory too, so it is treated the same: one address, and an
+  empty list while it may show nothing. The list says `complete="true"`, the only way an entry goes from the
+  phone, so entries somebody typed in at the phone go as well. Snom phones ask with POST, which the server
+  takes for this file alone. Snom advises a restart of the phone after its first file with these settings.
+- A Mitel phone gets an address of its own for each person, as a Yealink phone does, and none while it may
+  show nothing. It loads the list with its files: at a start, at the daily check and after a `check-sync`.
+- An AudioCodes phone gets the same, but a shared one loads none: its manual names no NOTIFY, so nobody could
+  tell it of a logout. It loads the list at a start and by its own polling. A second number of a kind takes a
+  line of its own.
+- Mitel and AudioCodes name no way to write a comma in a field, so commas and quotation marks become spaces.
 - The request passes every check of a file with a password: the token of the phone's URL, HTTPS, the
   model and the MAC address of the user agent, the device certificate, and the first-contact rules. A
   new URL for the phone ends the old address of the phonebook too. There is no phonebook on the MAC
@@ -1595,11 +1613,14 @@ in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). 
 - The audit log (`phone.config_fetched` with the file) has an entry when another list went out, or the
   same to another address or program, and the fetch log (reason `phonebook`) one more an hour. It does not change what the phone's page shows as its last fetch.
 - Phones ask again every six hours, shared phones as often as the maker allows: Yealink every hour,
-  Grandstream every five minutes, its GXV33xx every two hours. What a phone loaded stays on it until then.
+  Grandstream every five minutes, its GXV33xx every two hours, Snom every hour. What a phone loaded stays on it until then.
 - The job `shared-phones` tells a phone to fetch its files after a login or logout, and within a minute after a
   change of its extension (another person, another department, turned off).
 - `phonebook` in the provisioning settings (**Phones load the phonebook**) turns it on
   and off: on for a new server, off on one from before (migration 0126). A phone with a phonebook address of its own keeps that one, and door stations get none.
+- Not confirmed on a real Snom, Mitel or AudioCodes phone: all of the above, that Mitel and AudioCodes take an
+  HTTPS address where their examples show TFTP and a file name, and that a Snom phone loads the list again when its
+  files change.
 - Not confirmed on a real phone: that Yealink and Grandstream phones ask for the phonebook with the
   same user agent as for their files, and whether a phone reloads it at once when its files change. If a Grandstream
   phone does not, a shared one shows the last person's list for up to five minutes after a logout.

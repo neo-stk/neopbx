@@ -314,7 +314,10 @@ test('rings on a background system during a live call without interrupting and b
 			registration: 'registered',
 			in_call: true,
 			ringing: [],
-			active_calls: [{ call_id: 'live-a', number: '201', name: 'Jonas Weber' }]
+			active_calls: [
+				{ call_id: 'held-a', number: '202', name: 'Lea Brandt' },
+				{ call_id: 'live-a', number: '201', name: 'Jonas Weber' }
+			]
 		});
 	});
 	// Answered call on A triggers callPage (#528)
@@ -362,7 +365,7 @@ test('rings on a background system during a live call without interrupting and b
 		.toEqual([{ action: 'answer', call_id: 'ring-b' }]);
 	await expect
 		.poll(() => pageA.evaluate(() => (window as unknown as { __actions: unknown[] }).__actions))
-		.toEqual([{ action: 'hold', call_id: 'live-a' }]);
+		.toEqual([{ action: 'hold', call_id: '' }]);
 
 	const bVisible = await app.evaluate(({ BrowserWindow }, bUrl) => {
 		const w = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().startsWith(bUrl));

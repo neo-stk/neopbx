@@ -347,7 +347,9 @@ class NativeVoicemailPlayer implements VoicemailAudioPlayer {
     final clamped = position < Duration.zero
         ? Duration.zero
         : (_state.duration > Duration.zero && position > _state.duration ? _state.duration : position);
-    _emit(_state.copyWith(position: clamped));
+    // Back from the end: play goes on from here, not from the start
+    final back = _state.status == VoicemailPlaybackStatus.completed && clamped < _state.duration;
+    _emit(_state.copyWith(position: clamped, status: back ? VoicemailPlaybackStatus.paused : null));
     await _invoke('seek', {'positionMs': clamped.inMilliseconds});
   }
 
@@ -485,7 +487,9 @@ class FakeVoicemailAudioPlayer implements VoicemailAudioPlayer {
     final clamped = position < Duration.zero
         ? Duration.zero
         : (_state.duration > Duration.zero && position > _state.duration ? _state.duration : position);
-    _emit(_state.copyWith(position: clamped));
+    // Back from the end: play goes on from here, not from the start
+    final back = _state.status == VoicemailPlaybackStatus.completed && clamped < _state.duration;
+    _emit(_state.copyWith(position: clamped, status: back ? VoicemailPlaybackStatus.paused : null));
   }
 
   @override

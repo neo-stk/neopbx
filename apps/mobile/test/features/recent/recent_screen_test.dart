@@ -443,6 +443,35 @@ void main() {
     expect(find.text('Saved to contacts'), findsOneWidget);
   });
 
+  testWidgets('another filter closes a call that is not in its list, also when a refresh from before answers later', (
+    tester,
+  ) async {
+    final outgoing = FakeRecentRepository.sample(now: fixedNow).items
+        .firstWhere((call) => call.kind == RecentCallKind.outgoing);
+    final container = await pumpApp(
+      tester,
+      size: const Size(1180, 820),
+      overrides: [
+        recentRepositoryProvider.overrideWithValue(FakeRecentRepository(items: [outgoing])),
+        recentNowProvider.overrideWithValue(() => fixedNow),
+      ],
+    );
+    final recent = container.read(recentListProvider.notifier);
+    recent.selectCall(outgoing.id);
+    await tester.pumpAndSettle();
+    await recent.setFilter(RecentFilter.outgoing);
+    await tester.pumpAndSettle();
+    expect(container.read(recentListProvider).requireValue.selectedId, outgoing.id);
+    expect(find.text('Call back'), findsOneWidget);
+
+    final refreshing = recent.refresh();
+    await recent.setFilter(RecentFilter.missed);
+    await refreshing;
+    await tester.pumpAndSettle();
+    expect(container.read(recentListProvider).requireValue.filter, RecentFilter.missed);
+    expect(find.text('Call back'), findsNothing);
+  });
+
   testWidgets('recent adapts to tablet split-view, RTL Arabic, 200% text and meets accessibility guidelines', (
     tester,
   ) async {

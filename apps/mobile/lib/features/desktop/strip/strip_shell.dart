@@ -850,8 +850,9 @@ class _Column extends ConsumerWidget {
   /// the people and numbers that match.
   Widget _content(WidgetRef ref, StripState strip) {
     if (strip.query.isEmpty) return shell;
-    if (!_filtersInPlace(strip.section)) return _keepDraft(ref, shell, _Results(query: strip.query));
-    final number = extractPastedPhoneNumber(strip.query);
+    final StripState(:query, :pasted) = strip;
+    if (!_filtersInPlace(strip.section)) return _keepDraft(ref, shell, _Results(query: query, pasted: pasted));
+    final number = _numberIn(query, pasted: pasted);
     if (number == null || number.isEmpty) return shell;
     return Column(
       children: [
@@ -1074,29 +1075,38 @@ class _CallNumber extends ConsumerWidget {
   }
 }
 
-/// The number typed in the field, null for a name. Enter calls it whoever
-/// matches, so 112 never reaches the extension 1120.
-String? _typedNumber(String query) => isNameQuery(query) ? null : extractPastedPhoneNumber(query);
+/// The number in the field's text. One that was typed is called as typed, such
+/// as 0, *8 or *67 before a number; a pasted text is read for the number in it.
+String? _numberIn(String text, {required bool pasted}) {
+  if (isNameQuery(text) || (pasted && !_oneKey.hasMatch(text))) return extractPastedPhoneNumber(text);
+  final typed = dialDigits(text);
+  return typed.isEmpty || typed == '+' ? null : typed;
+}
 
-/// Enter in the field: the typed number, or a name's first match.
+/// What is left of a pasted text the person cut down to a digit, or a code of one (*8).
+final _oneKey = RegExp(r'^\s*[*#]?\d\s*$');
+
+/// Enter in the field: the number, or a name's first match. Without a letter
+/// it is never somebody who only matches, so 112 never reaches the extension
+/// 1120.
 Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async {
   final query = text.trim();
   if (query.isEmpty) return;
-  final typed = _typedNumber(query);
+  final inText = _numberIn(query, pasted: ref.read(stripProvider).pasted);
   final String? number;
-  if (typed != null) {
-    number = typed;
+  if (!isNameQuery(query)) {
+    number = inText;
   } else if (section == StripSection.team) {
     // The first colleague the list shows, or the number in the text.
     final first = ref.read(teamProvider).value?.filteredColleagues.firstOrNull;
-    number = first?.number ?? extractPastedPhoneNumber(query);
+    number = first?.number ?? inText;
   } else if (section == StripSection.contacts) {
     // The first contact the list shows, or the number in the text.
     final first = ref.read(contactsProvider).value?.activeList.firstOrNull;
-    number = first?.primaryCallableNumber?.number ?? extractPastedPhoneNumber(query);
+    number = first?.primaryCallableNumber?.number ?? inText;
   } else {
     final matches = await ref.read(stripMatchesProvider(query).future);
-    number = matches.isNotEmpty ? matches.first.number : extractPastedPhoneNumber(query);
+    number = matches.isNotEmpty ? matches.first.number : inText;
   }
   if (number == null || number.isEmpty) return;
   ref.read(stripProvider.notifier).type('');
@@ -1112,15 +1122,17 @@ final stripMatchesProvider = FutureProvider.family<List<DialContact>, String>((r
 });
 
 class _Results extends ConsumerWidget {
-  const _Results({required this.query});
+  const _Results({required this.query, required this.pasted});
 
   final String query;
+  final bool pasted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final matches = ref.watch(stripMatchesProvider(query)).value ?? const <DialContact>[];
-    final number = extractPastedPhoneNumber(query);
+    final number = _numberIn(query, pasted: pasted);
+    final name = isNameQuery(query);
     Widget row(
       String name,
       String sub,
@@ -1159,8 +1171,8 @@ class _Results extends ConsumerWidget {
     );
     final country = ref.watch(systemCountryProvider).value;
     final offered = number != null && !matches.any((m) => sameNumber(m.number, number, country: country));
-    // A typed number is what Enter calls, so it stands above the matches.
-    final numberFirst = offered && (matches.isEmpty || _typedNumber(query) != null);
+    // A number is what Enter calls, so it stands above the matches.
+    final numberFirst = offered && (matches.isEmpty || !name);
     final numberRow = offered ? row(formatNumber(number), l10n.call, number, first: numberFirst, person: false) : null;
     return ListView(
       key: const ValueKey('strip-results'),
@@ -1174,7 +1186,7 @@ class _Results extends ConsumerWidget {
               m.extension ?? formatNumber(m.number),
             ].join(', '),
             m.number,
-            first: i == 0 && !numberFirst,
+            first: i == 0 && !numberFirst && (name || number != null),
             presence: m.presence,
           ),
         if (!numberFirst) ?numberRow,

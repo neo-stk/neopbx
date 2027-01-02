@@ -53,8 +53,9 @@ var publicRoutes = map[string]bool{
 	"GET /api/kiosk/wallboard": true,
 	// Desk phones fetch their files with their URL, user agent and
 	// certificate, not a sign-in (docs/provisioning.md)
-	"GET /provisioning/{id}/{token}/{file}": true,
-	"GET /provisioning/mac/{file}":          true,
+	"GET /provisioning/{id}/{token}/{file}":  true,
+	"POST /provisioning/{id}/{token}/{file}": true,
+	"GET /provisioning/mac/{file}":           true,
 	// A remote site's gateway redeems its one-time code (docs/sbc.md)
 	"POST /api/sites/pair": true,
 	// The browser extension starts and polls its pairing with its own

@@ -100,18 +100,17 @@ const EMERGENCY_NUMBERS = new Set([
 	'10111'
 ]);
 
-/**
- * Calling codes of the server's countries whose numbers have no national
- * prefix (Italy, Luxembourg, Poland): a 0 after them belongs to the number.
- */
-const KEEP_ZERO = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
-
 /** What people write numbers with goes; null when what is left is no number. */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim();
-	// "+49 (0)30 ...": the national prefix in parentheses is not dialled,
-	// where the country has one ("+39 (0)6 ..." keeps it, as the server does)
-	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all, cc: string) => (KEEP_ZERO.has(cc) ? all : `+${cc}`));
+	// "+49 (0)30 ...": the national prefix in parentheses is not dialled. Only
+	// landlines in Italy begin with the zero ("+39 (0)6 ..."), neither mobiles
+	// there ("+39 (0)333 123 4567") nor emergency numbers
+	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all: string, cc: string) => {
+		const rest = t.slice(all.length).replace(/\D/g, '');
+		const keep = cc === '39' && !/^3[2-9]\d{8}$/.test(rest) && !EMERGENCY_NUMBERS.has(rest);
+		return keep ? all : `+${cc}`;
+	});
 	t = t.replace(/[\s\u00a0()./-]/g, '');
 	return NUMBER.test(t) ? t : null;
 }
@@ -291,16 +290,53 @@ export function linkInArgs(argv: readonly string[]): string | null {
 }
 
 /**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
+}
+
+/**
+ * Whether a text holds an emergency number or help line beside another
+ * number: "030 23125 417 / 112" is not one number to dial. What only goes
+ * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
+ * and so does "030 23125 - 112": that is how an extension is written.
+ */
+function holdsSeparateHelpNumber(text: string): boolean {
+	const parts = text
+		.split('/')
+		.map((p) => p.trim())
+		.filter((p) => /\d/.test(p));
+	const help = (p: string) => EMERGENCY_NUMBERS.has(p.replace(/\s/g, ''));
+	if (parts.length < 2 || !parts.some(help)) return false;
+	// A code that hides or shows the caller's number, the 9 for an outside
+	// line, a country or area code
+	const before = parts
+		.slice(0, -1)
+		.join('')
+		.replace(/[\s()]/g, '');
+	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
+	if (!help(parts[0]!) && help(parts.at(-1)!) && prefix) return false;
+	if (parts.length === 2) return true;
+	// Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
+	// "0800 / 100 / 2030"
+	return /\s\/|\/\s/.test(text) && [parts[0]!, parts.at(-1)!].some((p) => help(p) && p.length > 2);
+}
+
+/**
  * The number in a selected text: the whole selection when it is a number,
  * else the first run in it that reads as one (at least three digits).
  */
 export function numberInText(text: string): string | null {
 	const t = text.trim();
 	if (!t || t.length > 200) return null;
-	const whole = LINK_SCHEME.test(t) ? numberOfLink(t) : cleanNumber(t);
-	if (whole) return whole;
+	const link = LINK_SCHEME.test(t);
+	const whole = link ? numberOfLink(t) : cleanNumber(t);
+	const noNumber = (s: string) => isFraction(s) || holdsSeparateHelpNumber(s);
+	if (whole) return !link && noNumber(t) ? null : whole;
 	for (const m of t.matchAll(/\+?\(?\d[\d\s\u00a0()./-]{1,30}\d/g)) {
-		const n = cleanNumber(m[0]);
+		const n = noNumber(m[0]) ? null : cleanNumber(m[0]);
 		if (n && n.replace(/\D/g, '').length >= 3) return n;
 	}
 	return null;

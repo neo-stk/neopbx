@@ -14,7 +14,7 @@ pad on the start side and the five list tabs on the end side.
 
 | What | Version | Why |
 |---|---|---|
-| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there |
+| Flutter | 3.50.2 (Dart 3.14.2), pinned in `pubspec.yaml` (`environment.flutter`) | The stable release at the start; CI reads it from there and compares the SDK with its sum. For another version, `python3 -I .github/actions/flutter/update_sums.py X.Y.Z` writes the sums of the SDK and of Android's engine |
 | iOS | 16.0 and later, iPhone and iPad | CallKit with PushKit (iOS 13 and later), passkeys through `ASAuthorizationPlatformPublicKeyCredentialProvider` (16 and later), `ASWebAuthenticationSession` with ephemeral sessions |
 | Android | 9 (API 28) and later, phones and tablets | A self-managed `ConnectionService` (8.0 and later) and passkeys through the Credential Manager (9 and later) |
 | Windows | 10 and later, x64 | Flutter's Windows embedder; CNG for the install key |
@@ -486,7 +486,14 @@ SMS where the server and permissions allow it).
 - **Platform channels.** `org.neopbx.app/chat_platform` handles system browser links, file and
   photo pickers, camera capture, opening or saving received files, and the cache folder.
   `org.neopbx.app/chat_notifications` shows and cancels local notifications and returns tap and
-  inline-reply actions. Both live in `ios/Runner/AppDelegate.swift` and
+  inline-reply actions. A reply (on Android also a read mark) is kept on the phone until the app has
+  dealt with it (`keptActions`, `actionDone`), and starts the engine without a screen when the app
+  is closed. On the iPhone `NotificationResponses` is there before any engine, holds the tap that
+  starts the app until Dart listens, and tells iOS that a reply is done once it was sent or queued,
+  after 25 seconds at the latest; it then goes out at the next start. The replies lie in the chat's
+  folder that no backup takes (`kept_replies.json`); one that can't be written is said to be not
+  sent. Only without a screen does the reply start an engine of its own, as a screen that iOS makes
+  for it brings the app's. Both live in `ios/Runner/AppDelegate.swift` and
   `android/app/src/main/kotlin/org/neopbx/app/{ChatPlatform,PhotoMetadataStripper,ChatNotifications}.kt`.
 
 ## Voicemail
@@ -804,7 +811,9 @@ PushKit and Android self-managed `ConnectionService`).
   the self-managed `ConnectionService` on Android without placing SIP usernames, tokens or
   passwords in handles or logs. On iOS, CallKit owns `AVAudioSession` activation and bridges
   `didActivate`/`didDeactivate` to WebRTC's `RTCAudioSession`; ringback tones play without
-  activating `AVAudioSession` on their own. On Android, Telecom owns the audio mode, audio focus
+  activating `AVAudioSession` on their own. A route the person chooses on iOS is the one of the call
+  they hear: a new call starts on the earpiece or the headset, also beside a held call on the
+  speaker, and the held one gets its route back when they return to it. On Android, Telecom owns the audio mode, audio focus
   and the route of every call it carries (`FlutterWebRTC`'s internal `AudioSwitch` is disabled):
   the routes come from the connection's endpoint callbacks, a change is asked of Telecom, and the
   call screen shows a route only once Telecom reports it (`TelecomAudioRouteBridge`,
@@ -1151,7 +1160,9 @@ Who else can use the install key and the session on the same computer:
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
-  uniqueness on the session bus (`linux/runner/my_application.cc`); on macOS LaunchServices runs
+  uniqueness on the session bus (`linux/runner/my_application.cc`), where a start that finds the
+  running app closing waits for its end, up to 30 seconds, and then opens the app with its own link
+  (`main.cc`; not while an update installs, which starts the app itself); on macOS LaunchServices runs
   one app (`LSMultipleInstancesProhibited`) and sends links as Apple events. The channel
   `org.neopbx.app/desktop_links` gives Dart the start's links and each later one
   (`DesktopLinks`), and `classifyDesktopLink` (`lib/features/desktop/`) tells them apart:
@@ -1457,6 +1468,8 @@ Who else can use the install key and the session on the same computer:
   with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
   default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
   without the extension) the window closes and starts as usual, and the setting is not shown.
+- **Quit during an emergency call**, also one dialled while the app closes: the app stays and shows
+  the call, which the person hangs up first.
 - **The end of the computer's session**: the app quits without its question. On Linux the session
   manager's SIGTERM (or a closed terminal's SIGHUP) ends it with code 0 after the log line
   `session_ending` with `source` `sigterm` or `sighup` (`lib/app/session_end.dart`);
@@ -1646,7 +1659,8 @@ Who else can use the install key and the session on the same computer:
     new file is in place. Whether the app comes back in the tray or with its window is settled when
     the file is moved. When the new one ends with an error in its first 20 seconds while the session
     goes on, the shell puts the old one back and starts it; being told to end, as at a sign-out or a
-    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. When
+    shutdown, is no such error. The app takes the old file away once it has run for 25 seconds. The
+    download goes as soon as the new file is in its place. When
     the shell does not start, the old file goes back. A file that is no longer the one the app was
     started from is neither replaced nor kept. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it. Two accounts that share one
@@ -1679,7 +1693,8 @@ Who else can use the install key and the session on the same computer:
     the repositories' signature checks as they are. A shutdown before that ends it, and it takes its
     folder away. Meanwhile a second install on the computer is told that one is on its way. What
     came of it is in `/var/lib/neopbx-desktop/result`; a small shell of the account's waits for that
-    and starts the app again, installed or not, and never while the unit runs.
+    and starts the app again, installed or not, and never while the unit runs. Once the package is
+    installed the shell takes its download folder away; after a failure the folder stays.
     An install that broke off is repaired by the next one, also at the same version. After a dpkg
     that was killed, also in the middle of this install, apt-get installs nothing
     until `dpkg --configure -a` has run. That finishes other packages too, so the step leaves it to the

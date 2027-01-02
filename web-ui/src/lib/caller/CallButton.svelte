@@ -26,6 +26,10 @@
 	aria-label={label}
 	aria-keyshortcuts="Enter"
 	{disabled}
+	onmousedown={(e) => {
+		// Beside the field, which keeps the focus and with it the hit this button calls
+		if (inline) e.preventDefault();
+	}}
 	{onclick}
 >
 	<Glyph name="call" /><span>{text}</span>

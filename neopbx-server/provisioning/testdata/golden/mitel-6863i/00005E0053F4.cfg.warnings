@@ -4,4 +4,4 @@ Mitel takes an admin password of up to 15 letters and digits; the phone keeps it
 NeoPBX gives Mitel phones one time server
 set auto answer for line 2 on the Mitel phone
 set the Mitel call progress tones on the phone
-set the Mitel phone book, paging and firmware on the phone
+set the Mitel paging and firmware on the phone

@@ -2,6 +2,7 @@ package console
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -97,7 +98,7 @@ func (s *Server) csrfGate(protector *csrf.Protector) kit.Middleware {
 		gated := protector.Gate(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p := authn.From(r)
-			if p != nil && p.App != nil || len(r.Cookies()) == 0 && s.deps.Router.MachineCallOf(r) {
+			if p != nil && p.App != nil || noSignInCookie(r) && s.deps.Router.MachineCallOf(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -108,6 +109,12 @@ func (s *Server) csrfGate(protector *csrf.Protector) kit.Middleware {
 			gated.ServeHTTP(w, r)
 		})
 	}
+}
+
+// noSignInCookie reports whether a request carries no cookie but the CSRF
+// token's own, which names nobody: a phone keeps the one it got with a file.
+func noSignInCookie(r *http.Request) bool {
+	return !slices.ContainsFunc(r.Cookies(), func(c *http.Cookie) bool { return c.Name != csrf.CookieName })
 }
 
 // bodyTimeout is how long a request body may take to arrive

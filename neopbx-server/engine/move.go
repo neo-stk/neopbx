@@ -143,7 +143,9 @@ type MoveState struct {
 
 // moving is a move that rings.
 type moving struct {
-	req     MoveRequest
+	req MoveRequest
+	// who moves the call: their mobile is them (Leg.mobileOf).
+	who     Extension
 	from    *Leg
 	leg     *Leg
 	started time.Time
@@ -278,7 +280,7 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if timeout <= 0 {
 		timeout = c.e.cfg.RingTimeout
 	}
-	m := &moving{req: req, from: x, started: c.e.now()}
+	m := &moving{req: req, who: u, from: x, started: c.e.now()}
 	shown := c.moveShown(x)
 	switch {
 	case req.DeviceID != "" && req.Number == "":
@@ -405,6 +407,7 @@ func (c *Call) dialMoveTrunk(m *moving) string {
 		if r := c.e.trunkUnusable(c, choice.TrunkID, false); r != "" {
 			continue
 		}
+		choice.MobileOf = m.who
 		leg, err := c.dialTrunk(choice, false, nil, nil)
 		c.Cancel("outbound")
 		if errors.Is(err, ErrLimited) {

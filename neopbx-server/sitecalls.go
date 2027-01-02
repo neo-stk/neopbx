@@ -63,7 +63,7 @@ func siteLineCalled(db *store.DB, tell func(onsite.Notice)) func(context.Context
 			}
 			return now
 		}
-		rec := engine.CallRecord{ID: id, Direction: engine.DirectionOutbound, Emergency: true, To: engine.Party{Number: c.Number},
+		rec := engine.CallRecord{ID: id, Direction: engine.DirectionEmergency, Emergency: true, To: engine.Party{Number: c.Number},
 			StartedAt: at(c.At), AnsweredAt: at(c.AnsweredAt), EndedAt: at(c.EndedAt), EndedBy: engine.EndedByCaller}
 		code := eventlog.CodeSiteEmergencyCall
 		switch c.Outcome {

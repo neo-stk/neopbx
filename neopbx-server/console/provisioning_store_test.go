@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -276,6 +277,56 @@ func TestPhonesGetThePhonesPortOnThePublicHostUntilAnAddressIsSet(t *testing.T) 
 		url = owner.do("GET", "/api/phones/"+id+"/provisioning", nil).want(t, 200, "provisioning").data()["url"].(string)
 		if !strings.HasPrefix(url, "https://phones.example.com/provisioning/") {
 			t.Fatalf("the phone's URL after an address was set: %s", url)
+		}
+	})
+}
+
+// A Snom phone asks for its phonebook with POST and without a browser's token,
+// through the whole pipeline, and with POST for nothing else (#2664).
+func TestASnomPhoneAsksForItsPhonebookWithPost(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		head := defaultDepartment(t, owner)
+		devID, _ := storeDevice(t, owner, head, "201")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "202", "name": "Ben Krause", "department_id": head}).want(t, 201, "a colleague")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example", "phonebook": true}).want(t, 200, "settings")
+		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:04:13:AA:BB:01", "model": "snom-d385", "device_id": devID}).
+			want(t, 201, "create").data()["id"].(string)
+		path := strings.TrimPrefix(owner.do("GET", "/api/phones/"+id+"/provisioning", nil).want(t, 200, "provisioning").data()["url"].(string), "https://pbx.example")
+		path = path[:strings.LastIndexByte(path, '/')+1]
+		phone := s.client("198.51.100.20")
+		phone.https = true
+		phone.headers["User-Agent"] = "Mozilla/4.0 (compatible; snomD385-SIP 10.1.198.19 1.1.5-dev 000413AABB01 SXM:0 UXM:0 UXMC:0)"
+		file := phone.send("GET", path+"snom-000413AABB01.xml", nil, "")
+		if file.status != 200 || !strings.Contains(string(file.raw), path+"phonebook.xml</extdir_url>") {
+			t.Fatalf("the phone's file: %d %s", file.status, file.raw)
+		}
+		if len(phone.cookies) != 0 {
+			t.Errorf("the phone got cookies: %v", phone.cookies)
+		}
+		for _, method := range []string{"POST", "GET"} {
+			if book := phone.send(method, path+"phonebook.xml", nil, ""); book.status != 200 || !strings.Contains(string(book.raw), "<first_name>Ben Krause</first_name>") {
+				t.Errorf("%s: %d %s", method, book.status, book.raw)
+			}
+		}
+		// A phone still has the token's cookie of an earlier version; one that
+		// comes with a session is a browser's
+		phone.cookies["neopbx_csrf"] = &http.Cookie{Name: "neopbx_csrf", Value: "old"}
+		if book := phone.send("POST", path+"phonebook.xml", nil, ""); book.status != 200 {
+			t.Errorf("with an old token cookie: %d %s", book.status, book.raw)
+		}
+		phone.cookies["neopbx.sid"] = owner.cookies["neopbx.sid"]
+		if book := phone.send("POST", path+"phonebook.xml", nil, ""); book.status != 403 {
+			t.Errorf("with a session and no token: %d", book.status)
+		}
+		clear(phone.cookies)
+		if got := phone.send("POST", path+"snom-000413AABB01.xml", nil, ""); got.status != 404 || strings.Contains(string(got.raw), "user_pass") {
+			t.Errorf("its file with POST: %d", got.status)
+		}
+		if got := phone.send("POST", strings.Replace(path, id+"/", id+"/x", 1)+"phonebook.xml", nil, ""); got.status != 404 {
+			t.Errorf("with another token: %d", got.status)
 		}
 	})
 }

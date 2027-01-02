@@ -137,13 +137,15 @@ class ContactSearchIndex {
           }
         }
       } else {
-        if (entry.number == digits || entry.local == digits || entry.local == queryCanonical) {
+        // An extension is only itself, never the end of an outside number
+        final local = entry.extension == null ? queryCanonical : digits;
+        if (entry.number == digits || entry.local == digits || entry.local == local) {
           score = 100;
         } else if (entry.extension != null && entry.extension!.startsWith(digits)) {
           score = 85;
         } else if (entry.local.startsWith(digits) ||
             entry.number.startsWith(digits) ||
-            (queryCanonical.isNotEmpty && entry.local.startsWith(queryCanonical))) {
+            (local.isNotEmpty && entry.local.startsWith(local))) {
           score = 70;
         } else if (digits.length > 1) {
           var t9Match = false;

@@ -44,20 +44,26 @@
 
 	$effect(() => {
 		const q = search.trim();
+		// An answer to what was typed before counts no more
+		let current = true;
 		const id = setTimeout(
 			() =>
 				void untrack(async () => {
 					try {
-						people = (await listPeople(q)).items.filter((p) => p.id !== me && p.id !== c.assignee?.id);
+						const page = await listPeople(q);
+						if (current) people = page.items.filter((p) => p.id !== me && p.id !== c.assignee?.id);
 					} catch (err) {
-						error = err instanceof Error && err.message ? err.message : t('chat.people_failed');
+						if (current) error = err instanceof Error && err.message ? err.message : t('chat.people_failed');
 					} finally {
-						loading = false;
+						if (current) loading = false;
 					}
 				}),
 			250
 		);
-		return () => clearTimeout(id);
+		return () => {
+			current = false;
+			clearTimeout(id);
+		};
 	});
 
 	async function submit() {

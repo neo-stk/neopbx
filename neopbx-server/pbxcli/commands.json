@@ -4651,7 +4651,7 @@
     },
     {
       "name": "backups target-test",
-      "summary": "Connect to a backup target and count the backups there.",
+      "summary": "Connect to a backup target, count the backups there and write a small test file.",
       "description": "An SFTP server whose host key is not trusted yet answers with the key it showed; compare its fingerprint and pass the key to backups target-change --host-key.",
       "route": "POST /api/backup-targets/{id}/test",
       "permission": "backup.restore",
@@ -26602,6 +26602,10 @@
     {
       "route": "GET /provisioning/{id}/{token}/{file}",
       "reason": "What desk phones fetch, with their own URL, user agent and certificate; neopbx phones config shows the files."
+    },
+    {
+      "route": "POST /provisioning/{id}/{token}/{file}",
+      "reason": "How a Snom desk phone asks for its phonebook, with its own URL, user agent and certificate."
     },
     {
       "route": "GET /provisioning/mac/{file}",

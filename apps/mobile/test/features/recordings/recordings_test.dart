@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
@@ -43,9 +44,15 @@ class _Recordings implements RecordingsRepository {
   List<RecordingEntry> items;
   ApiException? refusal;
 
+  /// The list waits for it.
+  Completer<void>? hold;
+
   @override
-  Future<({List<RecordingEntry> items, int total})> list({required int limit, int offset = 0}) async =>
-      (items: items.skip(offset).take(limit).toList(), total: items.length);
+  Future<({List<RecordingEntry> items, int total})> list({required int limit, int offset = 0}) async {
+    final page = (items: items.skip(offset).take(limit).toList(), total: items.length);
+    await hold?.future;
+    return page;
+  }
 
   @override
   Future<void> delete(String id) async {
@@ -247,6 +254,42 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(player.state.isPlaying, isFalse);
+  });
+
+  test('a list from before another phone system was chosen is dropped, and a deleted recording stays away', () async {
+    final a = _Recordings([for (var i = 0; i < 60; i++) _entry('A$i')]), b = _Recordings([_entry('B')]);
+    final c = ProviderContainer(
+      overrides: [
+        recordingsRepositoryProvider.overrideWithValue(a),
+        liveEventMessagesProvider.overrideWith((ref) => const Stream.empty()),
+        recordingAudioPlayerProvider.overrideWithValue(FakeRecordingAudioPlayer()),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(recordingsProvider, (_, _) {});
+    await c.read(recordingsProvider.future);
+    final controller = c.read(recordingsProvider.notifier);
+    Iterable<String> shown() => c.read(recordingsProvider).requireValue.items.map((r) => r.id);
+
+    a.hold = Completer<void>();
+    final more = controller.loadMore();
+    await controller.delete(a.items.first);
+    a.hold!.complete();
+    await more;
+    expect(shown(), isNot(contains('A0')));
+    expect(shown(), contains('A59'));
+
+    a.hold = Completer<void>();
+    final refresh = controller.refresh();
+    c.updateOverrides([
+      recordingsRepositoryProvider.overrideWithValue(b),
+      liveEventMessagesProvider.overrideWith((ref) => const Stream.empty()),
+      recordingAudioPlayerProvider.overrideWithValue(FakeRecordingAudioPlayer()),
+    ]);
+    await c.read(recordingsProvider.future);
+    a.hold!.complete();
+    await refresh;
+    expect(shown(), ['B']);
   });
 
   test('without a connection a delete fails instead of taking the recording off the list', () async {

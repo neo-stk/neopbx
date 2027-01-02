@@ -58,6 +58,12 @@ final Provider<DialContactsRepository> dialContactsProvider = Provider<DialConta
   } on FlutterError {
     // Pure Dart unit tests run without a WidgetsBinding.
   }
+  // Read late, after a first try that failed: the numbers are compared by its rules now
+  ref.listen(systemCountryProvider, (prev, next) {
+    if (prev == null || !prev.hasValue || prev.value == next.value) return;
+    repo.invalidate();
+    ref.read(_dialContactsRevisionProvider.notifier).bump();
+  });
   ref.listen(liveEventMessagesProvider, (prev, next) {
     final msg = next.value;
     if (msg == null) return;

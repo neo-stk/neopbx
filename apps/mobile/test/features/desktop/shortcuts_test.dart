@@ -244,6 +244,13 @@ void main() {
       shortcuts.press(ShortcutAction.callSelection);
       await settle();
       expect(starter.called, ['03023125417']);
+
+      // Two numbers are selected: the copied one is not meant
+      shortcuts.selected = '030 23125 417 / 112';
+      shortcuts.press(ShortcutAction.callSelection);
+      await settle();
+      expect(starter.called, hasLength(1));
+      expect(window.events, ['show']);
     });
 
     test('Answer answers a ringing call; Hang up declines it, or ends a running one', () async {

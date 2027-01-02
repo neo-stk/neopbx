@@ -177,14 +177,25 @@ String faxNumberKey(String n) {
   return d.replaceAll('+', '');
 }
 
+/// Whether [query], three or more digits, is in [number], also in the national form.
+bool faxNumberMatches(String number, String query) {
+  final digits = query.replaceAll(RegExp(r'[^\d]'), '');
+  if (digits.length < 3) return false;
+  if (faxNumberKey(number).contains(faxNumberKey(query))) return true;
+  // Other countries: 0662 0123456 and 0043 662 0123456 are +436620123456 too
+  final remote = number.replaceAll(RegExp(r'[^\d+]'), '');
+  if (digits.startsWith('00')) return remote.startsWith('+${digits.substring(2)}');
+  return digits.startsWith('0') &&
+      !remote.startsWith('+49') &&
+      RegExp('^\\+\\d{1,3}${digits.substring(1)}').hasMatch(remote);
+}
+
 bool faxMatches(FaxItem f, String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return true;
   if (f.remoteName.toLowerCase().contains(q)) return true;
   if (f.subject.toLowerCase().contains(q) || f.boxName.toLowerCase().contains(q)) return true;
-  final digits = q.replaceAll(RegExp(r'[^\d]'), '');
-  if (digits.length < 3 || RegExp('[a-z]').hasMatch(q)) return false;
-  return faxNumberKey(f.remoteNumber).contains(faxNumberKey(q));
+  return !RegExp('[a-z]').hasMatch(q) && faxNumberMatches(f.remoteNumber, q);
 }
 
 final faxControllerProvider = AsyncNotifierProvider<FaxController, FaxState>(FaxController.new);
@@ -194,6 +205,9 @@ final faxControllerProvider = AsyncNotifierProvider<FaxController, FaxState>(Fax
 class FaxController extends AsyncNotifier<FaxState> {
   static const pageSize = 100;
   int _gen = 0;
+
+  /// The box whose faxes the list has: while another one's load, still the one before.
+  String? _listed;
 
   FaxRepository get _repo {
     final repo = ref.read(faxRepositoryProvider);
@@ -219,6 +233,7 @@ class FaxController extends AsyncNotifier<FaxState> {
     final boxes = await repo.myBoxes();
     final page = await repo.list(limit: pageSize);
     if (gen != _gen) return state.value ?? const FaxState();
+    _listed = null;
     return FaxState(system: system, boxes: boxes, items: page.items, total: page.total);
   }
 
@@ -238,27 +253,46 @@ class FaxController extends AsyncNotifier<FaxState> {
       return;
     }
     final gen = ++_gen;
+    if (current.loadingMore) state = AsyncData(current.copyWith(loadingMore: false));
     try {
       final boxes = await _repo.myBoxes();
       final boxId = boxes.any((b) => b.id == current.boxId) ? current.boxId : null;
       final page = await _repo.list(boxId: boxId, limit: pageSize);
       if (gen != _gen || !ref.mounted) return;
-      state = AsyncData(
-        (state.value ?? current).copyWith(boxes: boxes, boxId: () => boxId, items: page.items, total: page.total),
-      );
+      _firstPage((state.value ?? current).copyWith(boxes: boxes, boxId: () => boxId), page);
     } on Object {
-      // The list stays; pull to refresh tries again.
+      // The list stays, under its own box; pull to refresh tries again.
+      if (gen != _gen || !ref.mounted) return;
+      state = AsyncData((state.value ?? current).copyWith(boxId: () => _listed));
     }
   }
 
-  Future<void> selectBox(String? boxId) async {
+  /// Shows the faxes of [boxId]; false when they could not be loaded: the box
+  /// shown before is chosen again, as the list still has its faxes.
+  Future<bool> selectBox(String? boxId) async {
     final current = state.value;
-    if (current == null) return;
-    state = AsyncData(current.copyWith(boxId: () => boxId));
+    if (current == null) return true;
+    state = AsyncData(current.copyWith(boxId: () => boxId, loadingMore: false));
     final gen = ++_gen;
-    final page = await _repo.list(boxId: boxId, limit: pageSize);
-    if (gen != _gen || !ref.mounted) return;
-    state = AsyncData(state.value!.copyWith(items: page.items, total: page.total));
+    final FaxListPage page;
+    try {
+      page = await _repo.list(boxId: boxId, limit: pageSize);
+    } on Object {
+      if (gen != _gen || !ref.mounted) return true;
+      state = AsyncData(state.value!.copyWith(boxId: () => _listed));
+      return false;
+    }
+    if (gen != _gen || !ref.mounted) return true;
+    _firstPage(state.value!, page);
+    return true;
+  }
+
+  /// Shows [page] as the whole list; a next page still on its way goes on
+  /// after the list before and is dropped ([loadMore]).
+  void _firstPage(FaxState current, FaxListPage page) {
+    _gen++;
+    _listed = current.boxId;
+    state = AsyncData(current.copyWith(items: page.items, total: page.total, loadingMore: false));
   }
 
   void setQuery(String q) {
@@ -269,9 +303,11 @@ class FaxController extends AsyncNotifier<FaxState> {
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || current.loadingMore || !current.hasMore) return;
+    final gen = _gen;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
       final page = await _repo.list(boxId: current.boxId, limit: pageSize, offset: current.items.length);
+      if (gen != _gen || !ref.mounted) return;
       final have = {for (final f in current.items) f.id};
       state = AsyncData(
         state.value!.copyWith(
@@ -285,6 +321,7 @@ class FaxController extends AsyncNotifier<FaxState> {
         ),
       );
     } on Object {
+      if (gen != _gen || !ref.mounted) return;
       state = AsyncData(state.value!.copyWith(loadingMore: false));
     }
   }

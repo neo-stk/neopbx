@@ -42,6 +42,9 @@ type waitApp struct {
 	// booked is set when the caller booked a callback; the call ends
 	// after the confirmation.
 	booked bool
+	// positionEvery and comfortEvery are the intervals the announcement
+	// timers run at now; 0 while they do not.
+	positionEvery, comfortEvery time.Duration
 	// leaving is where the caller goes once the prompt that tells them
 	// why ends (Queue.LeavePrompts); nil while they wait.
 	leaving *leaving
@@ -71,20 +74,13 @@ func (a *waitApp) Enter(c *engine.Call) {
 	}
 	now := c.Now()
 	q.stats.Calls++
-	rec := c.Record()
-	number, internal := rec.From.Extension, true
-	if number == "" {
-		number, internal = rec.From.Number, false
-	}
+	number, name, internal := onTheLine(c)
 	m.seq++
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: now,
-		number: number, internal: internal, name: rec.From.Name,
+		number: number, internal: internal, name: name,
 		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))),
-	}
-	if rec.Anonymous {
-		cl.number = ""
 	}
 	if MatchCaller(q.cfg.PriorityCallers, cl.number) {
 		cl.priority = 1
@@ -96,7 +92,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 		q.stats.Full++
 		a.turnAway(c, q.cfg.Full, "full", PromptFull)
 		return
-	case !q.cfg.NoAgents.IsZero() && m.loggedIn(q) == 0:
+	case q.cfg.SendsOn(m.loggedIn(q)):
 		q.stats.NoAgents++
 		a.turnAway(c, q.cfg.NoAgents, "no_agents", PromptNoAgents)
 		return
@@ -112,13 +108,8 @@ func (a *waitApp) Enter(c *engine.Call) {
 	if q.cfg.SLA > 0 {
 		c.After(timerSLA, q.cfg.SLA)
 	}
-	if q.cfg.PositionEvery > 0 {
-		c.After(timerPosition, q.cfg.PositionEvery)
-	}
-	if q.cfg.ComfortEvery > 0 && len(q.cfg.Comfort) > 0 {
-		c.After(timerComfort, q.cfg.ComfortEvery)
-	}
-	if q.cfg.Callback == CallbackOffer && cl.number != "" {
+	a.announceEvery(c)
+	if q.cfg.Callback == CallbackOffer && cl.callable() {
 		c.After(timerCallback, q.cfg.CallbackAfter)
 	}
 	if skills, _ := q.cfg.Strategy.skills(); skills && q.cfg.Escalation != EscalateAvailability && q.cfg.Escalation != "" && q.cfg.EscalationAfter > 0 {
@@ -137,6 +128,64 @@ func (a *waitApp) Enter(c *engine.Call) {
 		c.OpenSegmentFor(SegmentWait, q.ref(), "", "")
 	}
 	m.publish(q)
+}
+
+// announceEvery sets the timers of the announcements at the queue's
+// intervals: when the caller comes, and when the queue's settings change
+// while they wait. A timer whose interval stays runs on.
+func (a *waitApp) announceEvery(c *engine.Call) {
+	cfg := a.cl.q.cfg
+	comfort := cfg.ComfortEvery
+	if len(cfg.Comfort) == 0 {
+		comfort = 0
+	}
+	set := func(name string, now *time.Duration, every time.Duration) {
+		every = max(every, 0)
+		if *now == every {
+			return
+		}
+		*now = every
+		if every == 0 {
+			c.Cancel(name)
+			return
+		}
+		c.After(name, every)
+	}
+	set(timerPosition, &a.positionEvery, cfg.PositionEvery)
+	set(timerComfort, &a.comfortEvery, comfort)
+}
+
+// onTheLine is who waits: the one on the line now as the caller, who after
+// a transfer is the party transferred in, never whoever started the call.
+// The number is "" for one who hid it; internal says it is an extension's.
+func onTheLine(c *engine.Call) (number, name string, internal bool) {
+	if p := c.LineCaller(); !p.Original {
+		return p.Number, p.Name, p.ExtensionID != ""
+	}
+	rec := c.Record()
+	number, internal = rec.From.Extension, true
+	if number == "" {
+		number, internal = rec.From.Number, false
+	}
+	if rec.Anonymous {
+		number = ""
+	}
+	return number, rec.From.Name, internal
+}
+
+// callable reports whether the caller has a number a callback can dial.
+func (cl *caller) callable() bool {
+	digits := 0
+	for i, r := range cl.number {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case r == '+' && i == 0, strings.ContainsRune(" -./()*#", r):
+		default:
+			return false
+		}
+	}
+	return digits > 0
 }
 
 // escalate looks for agents of the next skill level each time the
@@ -384,6 +433,11 @@ func (a *waitApp) playbackDone(c *engine.Call) {
 // offer.
 func (a *waitApp) dtmf(c *engine.Call, digit string) {
 	q := a.cl.q
+	if a.leaving != nil || a.cl.gone {
+		// The queue sends the caller on already: they have no place left
+		// that a callback could keep
+		return
+	}
 	if q.cfg.Callback != CallbackOffer || !a.offered || digit != q.cfg.CallbackKey || a.booked {
 		return
 	}
@@ -409,6 +463,9 @@ func (a *waitApp) book(c *engine.Call) {
 	}
 	clear(cl.ringers)
 	clear(cl.tried)
+	// An introduction that still plays holds nothing back any more: the
+	// agents talk to a caller who is called back
+	a.intro, cl.holdOffers = false, false
 	cl.call = nil
 	cl.callback = &callbackState{number: cl.number, booked: c.Now()}
 	m.callerNotice(NoticeCallbackBooked, cl, c.Now())
@@ -476,7 +533,7 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 			// caller is no timeout yet.
 			return
 		}
-		if q.cfg.CallbackOnTimeout && cl.number != "" {
+		if q.cfg.CallbackOnTimeout && cl.callable() {
 			q.stats.TimedOut++
 			a.book(c)
 			return
@@ -491,11 +548,15 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 		m.publish(q)
 	case timerPosition:
 		a.announcePosition(c)
-		c.After(timerPosition, q.cfg.PositionEvery)
+		c.After(timerPosition, a.positionEvery)
 	case timerComfort:
 		a.playComfort(c)
-		c.After(timerComfort, q.cfg.ComfortEvery)
+		c.After(timerComfort, a.comfortEvery)
 	case timerCallback:
+		if q.cfg.Callback != CallbackOffer {
+			// The queue offers none any more
+			return
+		}
 		key := q.cfg.CallbackKey
 		if a.play(c, Prompt{ID: PromptCallbackOffer, Key: key}) {
 			a.offered = true

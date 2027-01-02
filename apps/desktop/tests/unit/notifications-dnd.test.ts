@@ -6,7 +6,11 @@ import {
 	shouldSilenceSound,
 	type DndProbeDeps
 } from '../../src/dnd.ts';
-import { actionFromNotificationIndex, buildIncomingNotification } from '../../src/notifications.ts';
+import {
+	actionFromNotificationIndex,
+	buildIncomingNotification,
+	RingingOrder
+} from '../../src/notifications.ts';
 
 const texts = {
 	incomingTitle: 'Incoming call',
@@ -17,6 +21,27 @@ const texts = {
 };
 
 describe('incoming call notifications and system do not disturb', () => {
+	it('keeps the newest ring last across phone systems, also when a picture arrives late', () => {
+		const order = new RingingOrder();
+		const a = {
+			system_id: 'a',
+			system_name: 'Fernhill IT',
+			call_id: '1',
+			name: 'Lea Brandt',
+			number: '202',
+			multi_system: true,
+			other_call_active: false
+		};
+		const b = { ...a, system_id: 'b', system_name: 'Branch Office', name: 'Jonas Weber' };
+		order.update([b]);
+		expect(order.update([a, b])).toEqual([b, a]);
+		const pictured = { ...b, picture: 'data:image/png;base64,abc' };
+		expect(order.update([a, pictured])).toEqual([pictured, a]);
+		// Ended and rung again, it is the newest
+		order.update([a]);
+		expect(order.update([a, b])).toEqual([a, b]);
+	});
+
 	it('builds notifications with Answer and Decline actions and names the system when several exist', () => {
 		const single = buildIncomingNotification({
 			systemId: 's1',

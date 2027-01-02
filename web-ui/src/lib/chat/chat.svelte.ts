@@ -188,7 +188,9 @@ export class ChatState {
 		this.messages = [...this.messages, pending];
 		try {
 			const m = await sendMessage(c.id, { ...input, client_id });
-			if (this.selectedId === c.id) this.messages = upsertMessage(this.messages, m);
+			// A live event that came before this answer is newer: it may say already that it went out
+			if (this.selectedId === c.id && !this.messages.some((x) => x.id === m.id))
+				this.messages = upsertMessage(this.messages, m);
 			this.patch(c.id, { last_read_id: m.id, unread_count: 0, last_message_at: m.created_at });
 			return m;
 		} catch (err) {
@@ -373,12 +375,19 @@ export class ChatState {
 	/** After a lost socket: the messages after the newest one shown. */
 	private async catchUp(): Promise<void> {
 		const id = this.selectedId;
-		const after = newestId(this.messages);
+		let after = newestId(this.messages);
 		if (!id) return;
 		try {
-			const page = await listMessages(id, after ? { after_id: after, limit: 200 } : { limit: PAGE_SIZE });
-			if (id !== this.selectedId) return;
-			for (const m of page.items) this.messages = upsertMessage(this.messages, m);
+			const limit = after ? 200 : PAGE_SIZE;
+			for (;;) {
+				const page = await listMessages(id, after ? { after_id: after, limit } : { limit });
+				if (id !== this.selectedId) return;
+				for (const m of page.items) this.messages = upsertMessage(this.messages, m);
+				// After an id the server answers the oldest first, and never says that there are more
+				const last = newestId(page.items);
+				if (!after || page.items.length < limit || last === after) break;
+				after = last;
+			}
 			void this.reload(id);
 		} catch {
 			// The next event or reload tries again

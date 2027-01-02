@@ -231,8 +231,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	if inRoute {
 		o.otherServer(e, other)
 	}
-	if hop == nil && inRoute && s.Dial != nil && snapHop != nil && !carried && !snapHop.HangupAt.IsZero() && e.now().Before(s.Dial.Ends) {
-		// It was left for saying nothing (dropSilent)
+	if hop == nil && inRoute && s.Dial != nil && snapHop != nil && !carried && (!snapHop.HangupAt.IsZero() || snapHop.Ringing.IsZero()) && e.now().Before(s.Dial.Ends) {
+		// It was left for saying nothing (dropSilent). Without the time of the hang-up it
+		// may have been too: that can be out a moment before it is saved
 		choice.silent = true
 		o.owe(choice)
 	} else if hop == nil && inRoute && s.Dial != nil && snapHop != nil {

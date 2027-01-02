@@ -65,6 +65,54 @@ export const EMERGENCY: ReadonlySet<string> = new Set(
 	)
 );
 
+/**
+ * Removes the national prefix in brackets after a country code, which is not
+ * dialled: "+49 (0)30 ...". Only landlines in Italy begin with the zero
+ * ("+39 (0)6 ..."), neither mobiles there ("+39 (0)333 123 4567") nor
+ * emergency numbers.
+ */
+export function withoutTrunkZero(text: string): string {
+	return text.replace(TRUNK, (all: string, code: string) => {
+		const rest = text.slice(all.length).replace(/\D/g, '');
+		return code === '+39' && !/^3[2-9]\d{8}$/.test(rest) && !EMERGENCY.has(rest) ? all : code;
+	});
+}
+
+/**
+ * A few digits with a slash and no area code before it, such as "1/12", "24/7"
+ * or "9/11": a date, a fraction, nobody's number.
+ */
+function isFraction(text: string): boolean {
+	return /^\s*[1-9][\d\s]*(?:\/[\d\s]+)+$/.test(text) && text.replace(/\D/g, '').length <= 6;
+}
+
+/**
+ * Whether a text holds an emergency number or help line beside another
+ * number: "030 23125 417 / 112" is not one number to dial. What only goes
+ * before a number is none, so "0711/112", "0049/112" and "#31#/112" stay one,
+ * and so does "030 23125 - 112": that is how an extension is written.
+ */
+function holdsSeparateHelpNumber(text: string): boolean {
+	const parts = text
+		.split('/')
+		.map((p) => p.trim())
+		.filter((p) => HAS_DIGIT.test(p));
+	const help = (p: string | undefined) => EMERGENCY.has((p ?? '').replaceAll(' ', ''));
+	if (parts.length < 2 || !parts.some(help)) return false;
+	// A code that hides or shows the caller's number, the 9 for an outside
+	// line, a country or area code
+	const before = parts
+		.slice(0, -1)
+		.join('')
+		.replace(/[\s()]/g, '');
+	const prefix = /^(?:[*#]\d{2}#?|3651|141|067)?9?(?:\+\d{0,6}|00\d{0,6}|0\d{0,5}|\d)?$/.test(before);
+	if (!help(parts[0]) && help(parts.at(-1)) && prefix) return false;
+	if (parts.length === 2) return true;
+	// Of several groups some look like one: "06 / 39 / 98 / 17 / 78",
+	// "0800 / 100 / 2030"
+	return /\s\/|\/\s/.test(text) && [parts[0] ?? '', parts.at(-1) ?? ''].some((p) => help(p) && p.length > 2);
+}
+
 /** The whole of `text` matches `re` (a global regex used with match) */
 function whole(re: RegExp, text: string): boolean {
 	const m = text.match(new RegExp(re.source, re.flags.replace('g', '')));
@@ -109,7 +157,7 @@ function cleanChunk(text: string): string {
 		body = body.slice(service[0].length).trimStart();
 	}
 	if (DOUBLE_ZERO.test(body)) body = `+${body.slice(2)}`;
-	body = body.replace(TRUNK, '$1');
+	body = withoutTrunkZero(body);
 	return dialDigits(`${prefix}${body}`);
 }
 
@@ -145,7 +193,7 @@ function unwrapUri(uri: string): string | null {
 
 function notAPhoneNumber(token: string): boolean {
 	const t = token.trim();
-	if (!t) return true;
+	if (!t || isFraction(t) || holdsSeparateHelpNumber(t)) return true;
 	if (whole(ISO_DATE, t) || whole(DOTTED_DATE, t) || DASHED_DATE.test(t)) return true;
 	if (whole(TIME, t) || whole(IPV4, t) || DECIMAL.test(t)) return true;
 	return SEMVER.test(t) && t.replace(/\D/g, '').length <= 6;

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -370,13 +371,15 @@ func TestTheJSONSchemaTakesValidDocuments(t *testing.T) {
 
 func TestEveryFieldOfEveryConfigIsInTheCatalogue(t *testing.T) {
 	for _, c := range Components {
-		raw, _ := json.Marshal(c.config())
-		var m map[string]any
-		_ = json.Unmarshal(raw, &m)
+		m := map[string]bool{}
+		for typ, i := reflect.TypeOf(c.config()).Elem(), 0; i < typ.NumField(); i++ {
+			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+			m[name] = true
+		}
 		var names []string
 		for _, f := range c.Fields {
 			names = append(names, f.Name)
-			if _, ok := m[f.Name]; !ok {
+			if !m[f.Name] {
 				t.Errorf("%s: the catalogue names %s, the config lacks it", c.Type, f.Name)
 			}
 		}

@@ -2,5 +2,5 @@ AudioCodes takes the admin password only encrypted by its own tool; set it on th
 set auto answer for line 2 on the AudioCodes phone
 set the AudioCodes call progress tones on the phone
 set the AudioCodes daylight saving dates on the phone
-set the AudioCodes phone book, paging, syslog and firmware on the phone
+set the AudioCodes paging, syslog and firmware on the phone
 set the AudioCodes provisioning period on the phone

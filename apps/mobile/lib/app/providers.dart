@@ -1304,6 +1304,9 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
   return ref.watch(connectionProvider(id).future);
 });
 
+/// The time before a country that could not be read is asked for again.
+const countryReadAgain = Duration(seconds: 30);
+
 /// The country of the phone system in use, whose rules its people's numbers
 /// follow; null while it is not known.
 final systemCountryProvider = FutureProvider<String?>((ref) async {
@@ -1319,6 +1322,7 @@ final systemCountryProvider = FutureProvider<String?>((ref) async {
   try {
     return country = (await connection.api.getEmergencyNumbers()).country;
   } on Object {
+    if (ref.mounted) ref.onDispose(Timer(countryReadAgain, ref.invalidateSelf).cancel);
     return null;
   }
 });

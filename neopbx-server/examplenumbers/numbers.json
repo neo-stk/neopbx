@@ -66,6 +66,14 @@
         {"prefix": "+35320", "what": "020 xxx xxxx"},
         {"prefix": "+353890110", "what": "mobile, 089 011 0000 to 0999"}
       ]
+    },
+    {
+      "country": "Sweden",
+      "source": "https://www.svt.se/kultur/hundratals-telefonnummer-reserveras-for-film-tv-och-bocker",
+      "read_date": "2026-12-29",
+      "ranges": [
+        {"pattern": "\\+467017406(0[5-9]|[1-9][0-9])", "what": "mobile, 070-174 06 05 to 06 99"}
+      ]
     }
   ],
   "unassignable": [
@@ -206,6 +214,8 @@
     {"number": "+390612345679", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
     {"number": "+390111234567", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
     {"number": "+393331234567", "why": "a placeholder for Italy, where no range is reserved for made-up numbers"},
+    {"number": "+3903331234567", "why": "the placeholder +393331234567 written with a 0 in brackets, which a mobile does not have"},
+    {"number": "+390351234567", "why": "a placeholder for Italy, a landline whose area code begins with 3 like a mobile"},
     {"number": "+3901121234", "why": "an Italian number that begins like an emergency number"},
     {"number": "+39061234567890", "why": "too long to be an Italian number"},
     {"number": "+35247961234", "why": "a placeholder for Luxembourg, where no range is reserved for made-up numbers"},
@@ -224,7 +234,18 @@
     {"number": "+39061234567", "why": "a placeholder for Italy, written with its 0 in brackets"},
     {"number": "+241482121", "why": "what the French poison centre 0241 482121 reads as when dialled with one 0 too many"},
     {"number": "+493020601060", "why": "what a Luxembourg help line's digits read as in Berlin"},
-    {"number": "+8001110111", "why": "0800 111 0 111 dialled with 00 by mistake"}
+    {"number": "+8001110111", "why": "0800 111 0 111 dialled with 00 by mistake"},
+    {"number": "+43810123456", "why": "an Austrian shared-cost number (0810); no range is reserved for made-up numbers"},
+    {"number": "+447000000000", "why": "a British personal number (070) of zeros; no 070 range is reserved"},
+    {"number": "+18009765501", "why": "a North American toll-free number with the exchange 976"},
+    {"number": "+80800000000", "why": "a number of zeros at +808, the code of the international shared-cost service"},
+    {"number": "+870000000000", "why": "a number of zeros at +870, a code of satellite services"},
+    {"number": "+878000000000000", "why": "a number of zeros at +878, the code of universal personal numbers"},
+    {"number": "+881000000000", "why": "a number of zeros at +881, a code of satellite services"},
+    {"number": "+882000000000", "why": "a number of zeros at +882, a code of international networks"},
+    {"number": "+883000000000", "why": "a number of zeros at +883, a code of international networks"},
+    {"number": "+88800000000", "why": "a number of zeros at +888, a code that is no country"},
+    {"number": "+979000000000", "why": "a number of zeros at +979, the code of the international premium-rate service"}
   ],
   "published": [
     {"number": "+4911833", "why": "a published directory enquiry number, refused by default"},

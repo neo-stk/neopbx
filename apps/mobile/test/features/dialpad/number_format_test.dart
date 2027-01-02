@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/features/calls/emergency_numbers.dart';
 import 'package:neopbx/features/dialpad/number_format.dart';
 
 void main() {
@@ -58,6 +59,15 @@ void main() {
     expect(formatNumber('12345678'), '123 456 78');
   });
 
+  test('the zero after +39 belongs to a landline, not to a mobile or a number of another country', () {
+    expect(formatNumber('+39 (0)6 1234 5678'), formatNumber('+390612345678'));
+    expect(sameNumber('+39 (0)6 1234 5678', '+390612345678'), isTrue);
+    expect(EmergencyNumbers.normalize('+39 (0)6 1234 5678'), '+390612345678');
+    expect(formatNumber('+39 (0)333 123 4567'), formatNumber('+393331234567'));
+    expect(sameNumber('+48 (0)90 123 45 67', '+48901234567'), isTrue);
+    expect(EmergencyNumbers.normalize('+49 (0)30 23125 417'), '+493023125417');
+  });
+
   test('anything that is not a number stays as it is', () {
     expect(formatNumber('Lea'), 'Lea');
     expect(formatNumber('*20*202'), '*20*202');
@@ -82,9 +92,11 @@ void main() {
   });
 
   test('the same number written two ways', () {
-    expect(sameNumber('+49 30 23125 417', '030 23125 417'), isTrue);
+    expect(sameNumber('+49 30 23125 417', '030 23125 417', country: 'DE'), isTrue);
     expect(sameNumber('0049 30 23125 417', '+49 (0)30 23125-417'), isTrue);
-    expect(sameNumber('+49 30 23125 417', '030 23125 418'), isFalse);
+    expect(sameNumber('+49 30 23125 417', '030 23125 418', country: 'DE'), isFalse);
+    // Not Germany's while the country is not known
+    expect(sameNumber('+49 30 23125 417', '030 23125 417'), isFalse);
     // A national number is the phone system's country's
     expect(sameNumber('+49 30 23125 417', '030 23125 417', country: 'AT'), isFalse);
     expect(sameNumber('+43 1 0123456', '01 0123456', country: 'AT'), isTrue);

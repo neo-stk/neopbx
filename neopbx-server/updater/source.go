@@ -39,6 +39,8 @@ type Release struct {
 	// source states them (unsigned: good for an estimate only).
 	assets map[string]string
 	sizes  map[string]int64
+	// direct is where its files are when the source's list was not to be had.
+	direct string
 	// manifestSum is the SHA-256 of the checked manifest's bytes (Exact).
 	manifestSum string
 }
@@ -46,6 +48,9 @@ type Release struct {
 // Asset is the download address of one of the release's files.
 func (r *Release) Asset(name string) (string, bool) {
 	u, ok := r.assets[name]
+	if !ok && r.direct != "" {
+		return r.direct + url.PathEscape(name), true
+	}
 	return u, ok
 }
 
@@ -56,7 +61,10 @@ func (r *Release) AssetSize(name string) int64 { return r.sizes[name] }
 // Source finds releases. Base is the repository's API address; a test
 // passes its own server.
 type Source struct {
-	Base   string
+	Base string
+	// Web is the repository's page, whose downloads have none of the API's
+	// limits; empty takes GitHub's for a Base there, and none for another.
+	Web    string
 	Client *http.Client
 	Keys   []ed25519.PublicKey
 }
@@ -124,7 +132,7 @@ func (s Source) Newest(ctx context.Context, channel, current string) (*Release, 
 	}
 	var list []ghRelease
 	if err := s.getJSON(ctx, strings.TrimSuffix(s.Base, "/")+"/releases?per_page=30", &list); err != nil {
-		return nil, err
+		return s.latest(ctx, channel, current, err)
 	}
 	var best *ghRelease
 	bestVersion := ""
@@ -187,12 +195,74 @@ func (s Source) Exact(ctx context.Context, version string) (*Release, error) {
 	}
 	var r ghRelease
 	if err := s.getJSON(ctx, strings.TrimSuffix(s.Base, "/")+"/releases/tags/v"+url.PathEscape(version), &r); err != nil {
-		return nil, err
+		return s.tagged(ctx, version, err)
 	}
 	rel := &Release{Tag: r.Tag, Version: version, PageURL: r.HTMLURL, assets: map[string]string{}, sizes: map[string]int64{}}
 	for _, a := range r.Assets {
 		rel.assets[a.Name], rel.sizes[a.Name] = a.URL, a.Size
 	}
+	return s.checked(ctx, rel, version)
+}
+
+// web is the address of the repository's page without a slash at its end, empty
+// when there is none.
+func (s Source) web() string {
+	if s.Web != "" {
+		return strings.TrimSuffix(s.Web, "/")
+	}
+	if repo, ok := strings.CutPrefix(strings.TrimSuffix(s.Base, "/"), "https://api.github.com/repos/"); ok {
+		return "https://github.com/" + repo
+	}
+	return ""
+}
+
+// latest is Newest without the API, which did not answer with why: GitHub's page has
+// the newest full release under an address of its own. A release that does not check
+// is an error here too; when the page does not answer either, why is.
+func (s Source) latest(ctx context.Context, channel, current string, why error) (*Release, error) {
+	if s.web() == "" || ctx.Err() != nil {
+		return nil, why
+	}
+	data, err := s.fetch(ctx, &Release{direct: s.web() + "/releases/latest/download/"}, ManifestName, maxManifestBytes)
+	if err != nil {
+		return nil, why
+	}
+	// Only which version to look at; its manifest is checked there
+	var named struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(data, &named) != nil || !versionPattern.MatchString(named.Version) {
+		return nil, why
+	}
+	if c, ok := Compare(named.Version, current); ok && c <= 0 {
+		if channel == ChannelPrerelease {
+			return nil, why // only the list names those
+		}
+		return nil, nil
+	}
+	rel, err := s.tagged(ctx, named.Version, why)
+	if err == nil && rel.Manifest.Prerelease && channel != ChannelPrerelease {
+		return nil, fmt.Errorf("%w: %s is the latest release, its signed manifest says pre-release", ErrBadManifest, rel.Version)
+	}
+	return rel, err
+}
+
+// tagged is Exact without the API, which did not answer with why.
+func (s Source) tagged(ctx context.Context, version string, why error) (*Release, error) {
+	if s.web() == "" || ctx.Err() != nil {
+		return nil, why
+	}
+	tag := "v" + version
+	rel, err := s.checked(ctx, &Release{Tag: tag, Version: version, PageURL: s.web() + "/releases/tag/" + url.PathEscape(tag),
+		direct: s.web() + "/releases/download/" + url.PathEscape(tag) + "/"}, version)
+	if errors.Is(err, ErrSource) {
+		return nil, why
+	}
+	return rel, err
+}
+
+// checked reads the manifest of a release of that version and checks it.
+func (s Source) checked(ctx context.Context, rel *Release, version string) (*Release, error) {
 	data, err := s.fetch(ctx, rel, ManifestName, maxManifestBytes)
 	if err != nil {
 		return nil, err
@@ -226,12 +296,24 @@ func (s Source) getJSON(ctx context.Context, address string, into any) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: HTTP %d", ErrSource, res.StatusCode)
+		return fmt.Errorf("%w: HTTP %d%s", ErrSource, res.StatusCode, reason(res.Body))
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(into); err != nil {
 		return fmt.Errorf("%w: %v", ErrSource, err)
 	}
 	return nil
+}
+
+// reason is what GitHub says about a refusal, for the log.
+func reason(body io.Reader) string {
+	var said struct {
+		Message string `json:"message"`
+	}
+	if json.NewDecoder(io.LimitReader(body, 1<<16)).Decode(&said) != nil || said.Message == "" {
+		return ""
+	}
+	line := []rune(strings.Join(strings.Fields(said.Message), " "))
+	return ": " + string(line[:min(len(line), 200)])
 }
 
 func (s Source) fetch(ctx context.Context, rel *Release, name string, limit int64) ([]byte, error) {

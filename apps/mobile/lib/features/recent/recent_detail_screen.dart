@@ -392,7 +392,7 @@ class _RecentDetailViewState extends ConsumerState<RecentDetailView> {
     final time = intl.DateFormat.Hm(tag).format(at);
     final day = DateTime(at.year, at.month, at.day);
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     if (day == today) return '${l10n.commonToday}, $time';
     if (day == yesterday) return '${l10n.commonYesterday}, $time';
     final date = intl.DateFormat.yMMMd(tag).format(at);

@@ -287,6 +287,7 @@ final callNotificationsProvider = Provider<void>((ref) {
   // rang meanwhile), the notification is replaced, so Answer always answers
   // the call it names.
   String? shownFor;
+  var posts = 0;
   String? keyOf(CallViewState? c) =>
       c != null && c.phase == CallPhase.incoming ? '${c.party.number}|${c.party.name}|${c.line ?? ''}' : null;
   final sub = notifier.actions.listen((action) {
@@ -307,6 +308,7 @@ final callNotificationsProvider = Provider<void>((ref) {
   ref.onDispose(sub.cancel);
   void show(CallViewState call, String key) {
     shownFor = key;
+    final post = ++posts;
     final l10n = pushL10n(ref.read(localeProvider).value);
     final party = call.party;
     final body = [
@@ -317,6 +319,8 @@ final callNotificationsProvider = Provider<void>((ref) {
       // Hidden in the tray, the small incoming-call window shows the call
       // instead (incomingPopupProvider).
       if (!await ref.read(desktopWindowProvider).visible()) return;
+      // Over by now, on the screen of the app, or another one rings
+      if (post != posts || shownFor != key) return;
       await notifier.showIncoming(
         title: party.name.isEmpty ? l10n.desktopIncomingTitle : party.name,
         body: body.isEmpty ? l10n.desktopIncomingTitle : body,

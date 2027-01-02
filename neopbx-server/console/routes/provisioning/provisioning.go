@@ -136,6 +136,8 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	}
 	d.Router.Get(prov.URLPrefix+"{id}/{token}/{file}", h.phoneFile)
 	d.Router.Get(prov.URLPrefix+prov.MACFolder+"/{file}", h.phoneFile)
+	// A Snom phone asks for its phonebook with POST
+	d.Router.Post(prov.URLPrefix+"{id}/{token}/{file}", h.phonebookByPost, kit.MachineCall)
 
 	view, edit := d.RequirePermission("device.view"), d.RequirePermission("device.edit")
 	d.Router.Get("/api/provisioning/vendors", h.vendors, view)
@@ -248,6 +250,16 @@ func runPnP(ctx context.Context, svc *prov.Service) {
 
 func (h *handlers) phoneFile(w http.ResponseWriter, r *http.Request) {
 	h.svc.ServePhone(w, r, prov.RequestOf(r, kit.ClientIP(r), kit.Secure(r)))
+}
+
+// phonebookByPost answers a phone that asks for its phonebook with POST. Every
+// other file is asked for with GET.
+func (h *handlers) phonebookByPost(w http.ResponseWriter, r *http.Request) {
+	if !prov.IsPhonebookFile(r.PathValue("file")) {
+		http.NotFound(w, r)
+		return
+	}
+	h.phoneFile(w, r)
 }
 
 // loadSettings reads the saved provisioning settings over the server's

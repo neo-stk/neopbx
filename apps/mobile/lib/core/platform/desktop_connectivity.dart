@@ -40,6 +40,14 @@ class DesktopConnectivityMonitor implements ConnectivityMonitor {
   Timer? _timer;
   bool _looking = false;
   final Map<String, List<InternetAddress>> _known = {};
+
+  /// Names to look up again: from another network they can lead elsewhere.
+  /// Until then the addresses known still tell whether there is a network.
+  final Set<String> _stale = {};
+
+  /// No name was known yet and none could be looked up: the app may have
+  /// started without a network.
+  bool _nameless = false;
   NetworkStatus _current = const NetworkStatus.online(NetworkType.other);
   NetworkStatus? _seen;
 
@@ -91,15 +99,21 @@ class DesktopConnectivityMonitor implements ConnectivityMonitor {
     final hosts = servers().toSet();
     _known.removeWhere((host, _) => !hosts.contains(host));
     for (final host in hosts) {
-      if (_known.containsKey(host)) continue;
+      if (_known.containsKey(host) && !_stale.contains(host)) continue;
       try {
         final found = await _lookup(host).timeout(const Duration(seconds: 5));
-        if (found.isNotEmpty) _known[host] = found;
+        if (found.isNotEmpty) {
+          _known[host] = found;
+          _stale.remove(host);
+        }
       } on Object {
         // No name server now: asked again the next time
       }
     }
-    if (_known.isEmpty) return null;
+    if (_known.isEmpty) {
+      if (hosts.isNotEmpty) _nameless = true;
+      return null;
+    }
     final from = <String>{
       for (final addresses in _known.values)
         for (final type in [InternetAddressType.IPv4, InternetAddressType.IPv6])
@@ -114,10 +128,15 @@ class DesktopConnectivityMonitor implements ConnectivityMonitor {
 
   void _take(NetworkStatus next) {
     // The first answer only says where the app already is
-    final first = _current.connected && _current.address.isEmpty && next.connected;
+    final first = _current.connected && _current.address.isEmpty && next.connected && !_nameless;
     _current = next;
-    // A name can lead elsewhere from another network
-    _known.clear();
+    if (next.connected) {
+      _stale.addAll(_known.keys);
+    } else {
+      // Back online once the name server is there again too
+      _known.clear();
+      _stale.clear();
+    }
     if (!first && !_changes.isClosed) _changes.add(next);
   }
 

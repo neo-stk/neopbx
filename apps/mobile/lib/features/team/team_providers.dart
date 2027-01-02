@@ -51,7 +51,7 @@ class TeamState {
       for (final c in snapshot.colleagues)
         if ((!favouritesOnly || snapshot.favouriteIds.contains(c.extensionId)) &&
             (selectedDepartmentId == null || c.departmentId == selectedDepartmentId) &&
-            (q.isEmpty || _matches(c, q, qDigits, snapshot.country)))
+            (q.isEmpty || _matches(c, q, dialDigits(q), qDigits, snapshot.country)))
           c,
     ];
   }
@@ -68,11 +68,11 @@ class TeamState {
 
   TeamColleague? byId(String id) => snapshot.colleagues.where((c) => c.extensionId == id).firstOrNull;
 
-  static bool _matches(TeamColleague c, String lower, String digits, String? country) {
+  static bool _matches(TeamColleague c, String lower, String typed, String digits, String? country) {
     if (c.name.toLowerCase().contains(lower)) return true;
     if (c.departmentName.toLowerCase().contains(lower)) return true;
     if (c.number.toLowerCase().contains(lower)) return true;
-    if (digits.isNotEmpty && canonicalNumber(c.number, country: country).contains(digits)) return true;
+    if (typed.isNotEmpty && c.number.contains(typed)) return true;
     for (final n in c.extraNumbers) {
       if (n.number.toLowerCase().contains(lower)) return true;
       if (digits.isNotEmpty && canonicalNumber(n.number, country: country).contains(digits)) return true;
@@ -120,6 +120,11 @@ class TeamController extends AsyncNotifier<TeamState> {
       final msg = next.value;
       if (msg == null) return;
       _onLiveMessage(msg);
+    });
+
+    // Read late, after a first try that failed: a colleague's numbers are compared by its rules
+    ref.listen(systemCountryProvider, (prev, next) {
+      if (prev != null && prev.hasValue && prev.value != next.value) unawaited(refresh());
     });
 
     _unlisted.clear();

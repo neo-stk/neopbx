@@ -255,10 +255,13 @@ func parseID(v string) (int64, bool) {
 func pinScope(extensionID string) string { return "hotdesk:" + extensionID }
 
 const deviceColumns = `h.device_id, d.name, d.extension_id, home.number, home.department_id, h.logout_time,
-	h.idle_calls, h.extension_id, COALESCE(x.number, ''), COALESCE(x.name, ''), h.logged_in_at, h.created_at, h.updated_at`
+	h.idle_calls, CASE WHEN a.status = 'disabled' THEN NULL ELSE h.extension_id END,
+	CASE WHEN a.status = 'disabled' THEN '' ELSE COALESCE(x.number, '') END,
+	CASE WHEN a.status = 'disabled' THEN '' ELSE COALESCE(x.name, '') END,
+	CASE WHEN a.status = 'disabled' THEN NULL ELSE h.logged_in_at END, h.created_at, h.updated_at`
 
 const deviceFrom = ` FROM hotdesk_devices h JOIN devices d ON d.id = h.device_id JOIN extensions home ON home.id = d.extension_id
-	LEFT JOIN extensions x ON x.id = h.extension_id`
+	LEFT JOIN extensions x ON x.id = h.extension_id LEFT JOIN accounts a ON a.id = x.account_id`
 
 func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 	var x Device
@@ -377,6 +380,15 @@ func (s *Store) Login(ctx context.Context, tx *store.Tx, deviceID, extensionID i
 	if !u.Allowed {
 		return 0, ErrNotAllowed
 	}
+	if ext.AccountID != nil {
+		var status string
+		if err := tx.QueryRow(ctx, `SELECT status FROM accounts WHERE id = ?`, *ext.AccountID).Scan(&status); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
+		if status == access.StatusDisabled {
+			return 0, ErrNotAllowed
+		}
+	}
 	multi, err := access.MultiCompany(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -402,17 +414,22 @@ func (s *Store) Login(ctx context.Context, tx *store.Tx, deviceID, extensionID i
 // Logout logs whoever is logged in at a shared phone out. It reports the
 // extension that was logged in, 0 for nobody.
 func (s *Store) Logout(ctx context.Context, tx *store.Tx, deviceID int64) (int64, error) {
-	var ext *int64
-	err := tx.QueryRow(ctx, `SELECT extension_id FROM hotdesk_devices WHERE device_id = ?`, deviceID).Scan(&ext)
+	var raw, ext *int64
+	err := tx.QueryRow(ctx, `SELECT h.extension_id, CASE WHEN a.status = 'disabled' THEN NULL ELSE h.extension_id END
+		FROM hotdesk_devices h LEFT JOIN extensions x ON x.id = h.extension_id LEFT JOIN accounts a ON a.id = x.account_id
+		WHERE h.device_id = ?`, deviceID).Scan(&raw, &ext)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotHotDesk
 	}
-	if err != nil || ext == nil {
+	if err != nil || raw == nil {
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE hotdesk_devices SET extension_id = NULL, logged_in_at = NULL, updated_at = ? WHERE device_id = ?`,
 		store.TimeValue(s.now()), deviceID)
-	return *ext, err
+	if err != nil || ext == nil {
+		return 0, err
+	}
+	return *ext, nil
 }
 
 // GetUser reads an extension's hot desking.
