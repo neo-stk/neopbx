@@ -36,7 +36,7 @@ func (c *Call) another(l *Leg) bool {
 // not. While Asterisk cannot say it asks again.
 func (c *Call) hearLeg(l *Leg) {
 	l.word = nil
-	if l.awaitsPlace {
+	if l.unmade {
 		l.word = c.e.after(time.Second, func() { c.hearLeg(l) }) // not dialled yet
 		return
 	}

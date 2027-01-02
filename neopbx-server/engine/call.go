@@ -118,7 +118,7 @@ type Leg struct {
 	// station is in it (door.go).
 	absorbed bool
 	// unmade: Asterisk did not answer the leg's dial, and has made no channel for
-	// it yet (dialAgain), or the dial waits: for its app (kept.go), for a hang-up (soon.go).
+	// it yet (dialAgain), its answer is out (place), or the dial waits: for its app (kept.go), for a hang-up (soon.go).
 	unmade bool
 	// mark is what CallerVar says of the caller of an emergency call.
 	mark string
@@ -136,6 +136,9 @@ type Leg struct {
 	// (awaitPlace). instead is what is dialled when Asterisk refuses that, nil for nothing.
 	awaitsPlace bool
 	instead     func() asterisk.OriginateRequest
+	// answered goes on with Asterisk's answer to a dial that was out, nil for the
+	// application hearing of it as an event.
+	answered func(err error)
 	// asking: a try is out, or the hang-up of a silent leg. The events of its channel
 	// wait in early until Asterisk's answer says whether it is the leg's (dialled), or
 	// whether the leg is gone (leaveLeg).
@@ -1306,19 +1309,17 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		old.afterHangup = append(old.afterHangup, func() { c.tryDial(l, req, c.e.now().Add(dialAgainFor)) })
 		return l, nil
 	}
-	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, req)
-		return err
-	})
-	if unanswered(err) && !c.rec.Emergency {
-		c.dialAgain(l, req)
-		return l, nil
+	until := c.e.now()
+	if !c.rec.Emergency {
+		until = until.Add(dialAgainFor)
 	}
-	if err != nil {
-		l.Result = LegUnavailable
-		l.gone(now)
-		l.Destroyed = true
-		c.syncLeg(l)
+	out, err := c.place(l, req, until)
+	switch {
+	case out:
+	case unanswered(err) && !c.rec.Emergency:
+		c.dialAgain(l, req)
+	case err != nil:
+		c.notDialled(l)
 		return l, err
 	}
 	return l, nil

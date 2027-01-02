@@ -334,10 +334,12 @@ func TestALineWhoseHangupIsOutTakesItsNextCallAfterIt(t *testing.T) {
 		t.Fatalf("the line was dialled %d times beside its last call", n)
 	}
 	h.a1.Dial("112")
-	h.handled()
-	if n := len(h.carrierA.Dials()); n != 2 {
-		t.Fatalf("112 is not dialled: %d dials", n)
+	for began := time.Now(); len(h.carrierA.Dials()) != 2; time.Sleep(time.Millisecond) {
+		if time.Since(began) > time.Second {
+			t.Fatalf("112 is not dialled: %d dials", len(h.carrierA.Dials()))
+		}
 	}
+	h.handled()
 	h.a1.HangUp()
 	h.handled()
 	release()
@@ -639,8 +641,10 @@ func TestAnEmergencyCallDoesNotWaitForAHangup(t *testing.T) {
 			h.a1.HangUp()
 			h.handled()
 			call(t, h)
-			if n := phoneDials(h, h.b1); n != 2 {
-				t.Errorf("bob's phone was dialled %d times", n)
+			for began := time.Now(); phoneDials(h, h.b1) != 2; time.Sleep(time.Millisecond) {
+				if time.Since(began) > time.Second {
+					t.Fatalf("bob's phone was dialled %d times", phoneDials(h, h.b1))
+				}
 			}
 			release()
 			h.settle()

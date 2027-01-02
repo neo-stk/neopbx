@@ -32,25 +32,18 @@ func (c *Call) DialEndpoint(endpoint, number string, shown asterisk.Party, timeo
 	if timeout > 0 {
 		backstop = timeout + 5*time.Second
 	}
-	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, asterisk.OriginateRequest{
-			ID:        l.Channel,
-			Endpoint:  endpoint,
-			CallerID:  shown,
-			Timeout:   backstop,
-			AppArgs:   []string{"leg", c.ID},
-			Variables: vars,
-		})
-		return err
-	})
+	_, err := c.place(l, asterisk.OriginateRequest{
+		ID:        l.Channel,
+		Endpoint:  endpoint,
+		CallerID:  shown,
+		Timeout:   backstop,
+		AppArgs:   []string{"leg", c.ID},
+		Variables: vars,
+	}, now)
 	if err != nil {
-		l.Result = LegUnavailable
-		l.gone(now)
-		l.Destroyed = true
-		c.syncLeg(l)
-		return l, err
+		c.notDialled(l)
 	}
-	return l, nil
+	return l, err
 }
 
 // EndpointCall asks the engine for a call that starts with a leg to an

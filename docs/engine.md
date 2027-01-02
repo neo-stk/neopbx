@@ -238,6 +238,13 @@ taken. A new call to that phone is dialled after it, and one that needs that pla
 (`awaitPlace`); only that call waits. An emergency call waits for neither, nor does one placed by a click, nor the
 emergency service that calls back a phone.
 
+**A dial goes out the same way** (`place` in `engine/dialagain.go`, #3221), to a phone, a line or a meeting. Without an answer
+within that quarter of a second the leg waits: Asterisk has made no channel for it yet, what its channel tells waits for the
+answer too, and its ring time begins with it. A leg that is hung up meanwhile is hung up in Asterisk as soon as there is a
+channel. An outside call stays where it is until then (`OutboundDial.awaitsDial`): it dials no other line, and what comes to
+it in between has its turn after the answer (`whenDialled`). So an emergency call whose dial gets no answer goes on to its
+next line after the command timeout, as if the loop had waited, and never rings on two.
+
 ### What it needs
 
 ```go
